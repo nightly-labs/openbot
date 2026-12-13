@@ -1,4 +1,4 @@
-import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString, isValueArray } from "./runtime-values";
 
 export const HEALTH_TYPES = [
   "steps",
@@ -422,7 +422,7 @@ function readOptionalNumber(value: unknown): number | null | undefined {
 }
 
 function readWorkout(value: unknown): HealthWorkout | null {
-  if (!Array.isArray(value) || value.length !== 5) return null;
+  if (!isValueArray(value) || value.length !== 5) return null;
   const [activity, start, minutes, energy, distance] = value;
   const at = isoTime(start);
   const energyKcal = readOptionalNumber(energy);

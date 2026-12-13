@@ -388,7 +388,8 @@ replica statement in `off`. A start of a known session makes 0 D1 statements in 
 ## Object source
 
 Plan item B1. `HOST_TRUTH_SOURCE` (`d1`, `drain`, `object`) makes HostState the source of truth for
-the open remote sessions of its host. It is `d1` in production, `env.preview` and `env.test`. The
+the open remote sessions of its host. It is `object` in production (from 2026-12-13, `d1` before)
+and `d1` in `env.preview` and `env.test`. The
 object source is on only when the value is `object` or `drain`, `HOST_TRUTH_MODE` and
 `TICKET_TRUTH_MODE` are both `read`, and `HOST_STATE` is bound. Code:
 `apps/auth-api/src/server/host-truth-source.ts` (Worker side), `host-truth-outbox.ts` (D1 copy),
@@ -499,7 +500,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 

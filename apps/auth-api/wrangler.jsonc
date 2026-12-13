@@ -80,7 +80,7 @@
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
     "HOST_TRUTH_MODE": "read",
-    "HOST_TRUTH_SOURCE": "d1",
+    "HOST_TRUTH_SOURCE": "object",
     "HOST_TRUTH_SAMPLE": "100",
     "HOST_TRUTH_SWEEP": "200",
     "HOST_TRUTH_READ_WAIT_MS": "50",
@@ -119,7 +119,7 @@
     "SERVER_WALLET_CACHE": "on",
     "TOKEN_OWNER_READS": "on",
     "EXTENSION_SIGN_IN_LIST_MODE": "object",
-    "TRUTH_ADD_BACK_CUTS": "list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress",
+    "TRUTH_ADD_BACK_CUTS": "list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members",
     "CATALOG_CACHE": "on",
     "SITE_UPLOAD_BATCH_READS": "on",
     "SESSION_FEED_SHARED": "on"

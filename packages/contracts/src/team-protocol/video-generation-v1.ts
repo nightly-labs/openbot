@@ -1,5 +1,6 @@
 import { isVideoGenerationInfo, type VideoGenerationInfo } from "../ipc-conversation-messages";
-import { isDynamicRecord, isString } from "../runtime-values";
+import { parseJsonValue } from "../json-value";
+import { isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import type { TeamProtocolV7BaseJsonObject, TeamProtocolV7BaseJsonValue } from "./v7-base";
 
 export const TEAM_VIDEO_GENERATION_CAPABILITY = "video-generation-v1";
@@ -21,14 +22,14 @@ export function withConversationVideoGeneration(
   source: unknown,
 ): TeamProtocolV7BaseJsonValue {
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
-  const fromMessages = Array.isArray(source.messages) ? source.messages : [];
+  const fromMessages = isValueArray(source.messages) ? source.messages : [];
   const fromReferences = isDynamicRecord(source.references) ? Object.values(source.references) : [];
   const candidates: Array<{ id: string; value: TeamProtocolV7BaseJsonValue; size: number }> = [];
   for (const message of [...[...fromMessages].reverse(), ...fromReferences]) {
     if (!isDynamicRecord(message) || message.videoGeneration === undefined) continue;
     if (!isVideoGenerationInfo(message.videoGeneration)) throw new Error("Invalid conversation video generation.");
     const json = JSON.stringify(v1VideoGeneration(message.videoGeneration));
-    if (isString(message.id)) candidates.push({ id: message.id, value: JSON.parse(json), size: json.length });
+    if (isString(message.id)) candidates.push({ id: message.id, value: parseJsonValue(json), size: json.length });
   }
   if (candidates.length === 0) return projected;
   const values = new Map<string, TeamProtocolV7BaseJsonValue>();

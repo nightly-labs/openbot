@@ -16,7 +16,10 @@ export function withAgentErrorLink(
 ): TeamProtocolV8BaseJsonValue {
   if (!isDynamicRecord(projected) || projected.type !== "error") return projected;
   if (!isDynamicRecord(source) || source.link === undefined) return projected;
-  if (isAgentErrorLink(source.link)) return { ...projected, link: source.link };
+  if (isAgentErrorLink(source.link)) {
+    const error = { ...projected, link: source.link };
+    return error;
+  }
   if (sending) return projected;
   throw new Error("Invalid agent error link.");
 }
