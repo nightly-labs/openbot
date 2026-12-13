@@ -94,7 +94,7 @@ export const messages = {
   "settings.keepRunning.title": "讓 OpenBot 在背景保持執行",
   "settings.keepRunning.description": "關閉視窗後，讓進行中的任務繼續執行。",
   "settings.menuBar.title": "在選單列中顯示 OpenBot",
-  "settings.menuBar.description": "透過選單列圖示開啟或退出 OpenBot。",
+  "settings.menuBar.description": "從選單列詢問螢幕內容或開啟 OpenBot。",
   "settings.keepAwake.title": "讓這台電腦保持喚醒",
   "settings.keepAwake.description": "電腦接通電源時，自動化任務會按時執行。顯示器仍可關閉。",
   "settings.keepAwakeOnBattery.title": "使用電池時也保持喚醒",

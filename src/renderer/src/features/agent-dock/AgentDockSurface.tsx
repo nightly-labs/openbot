@@ -29,6 +29,7 @@ import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-j
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 import { windowExtent, windowShape } from "../../window-shape";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
+import { openScreenAsk } from "../screen-ask/screen-ask-preference";
 import {
   AGENT_DOCK_STRIP_FEEL,
   AGENT_DOCK_STRIP_REST,
@@ -91,6 +92,7 @@ export function AgentDockSurface() {
   const { t, errorMessage } = useText();
   const [presentation, setPresentation] = createSignal<AgentDockPresentation | null>(null);
   const [closeRequest, setCloseRequest] = createSignal(0);
+  const [screenChat, setScreenChat] = createSignal<AgentDockSeatRef | null>(null);
   const [blurRequest, setBlurRequest] = createSignal(0);
   const [tucked, setTuckedSignal] = createSignal(false);
   let isTucked = false;
@@ -256,6 +258,9 @@ export function AgentDockSurface() {
   onSettled(() => {
     const unsubscribe = agentDockPort().agentDock.onPresentation(apply);
     const stopCloseChat = agentDockPort().agentDock.onCloseChat(() => setCloseRequest((value) => value + 1));
+    const stopScreenChat = agentDockPort().agentDock.onScreenChat((question) => {
+      if (presentation()?.serverId === question.serverId) setScreenChat({ kind: "agent", id: question.agentId });
+    });
     void agentDockPort()
       .agentDock.getPresentation()
       .then((value) => {
@@ -331,6 +336,7 @@ export function AgentDockSurface() {
     return () => {
       unsubscribe();
       stopCloseChat();
+      stopScreenChat();
       menus.disconnect();
       document.removeEventListener("mouseover", onPointer);
       document.removeEventListener("mousemove", onPointer);
@@ -345,8 +351,9 @@ export function AgentDockSurface() {
   const atEdge = (event: MouseEvent) =>
     presentation()?.edge === "left" ? event.clientX < EDGE_STRIP : event.clientX >= window.innerWidth - EDGE_STRIP;
 
-  const seats = createMemo((): AgentDockSeat[] =>
-    (presentation()?.seats ?? []).map(
+  const seats = createMemo((): AgentDockSeat[] => {
+    const dock = presentation();
+    const shown = (dock?.seats ?? []).map(
       (seat): AgentDockSeat =>
         seat.kind === "agent"
           ? {
@@ -362,8 +369,12 @@ export function AgentDockSurface() {
               state: seat.state ?? undefined,
               temporary: seat.temporary,
             },
-    ),
-  );
+    );
+    const request = screenChat();
+    const visitor = request && dock?.available.find((agent) => agent.id === request.id);
+    if (visitor) shown.push({ kind: "agent", agent: visitor, mood: "idle", state: undefined, temporary: true });
+    return shown;
+  });
   const availableChannels = createMemo(() => (presentation()?.availableChannels ?? []).map(uiChannel));
   const chats = createMemo(() => {
     const bySeat = new Map<string, AgentDockChatModel>();
@@ -485,8 +496,13 @@ export function AgentDockSurface() {
   });
 
   const serverId = createMemo(() => presentation()?.serverId ?? null);
+  const askScreen = () => {
+    const server = serverId();
+    if (server && presentation()?.canAskScreen) return (agentId: string) => openScreenAsk(server, agentId);
+  };
   const voice = createAgentDockVoice(() => serverId() ?? "local");
   createEffect(serverId, () => {
+    setScreenChat(null);
     chatOpen = false;
     shelfShown = false;
     dragging = false;
@@ -499,10 +515,11 @@ export function AgentDockSurface() {
         <>
           <AgentDock
             seats={seats()}
-            available={presentation()?.available ?? []}
+            available={presentation()?.available.filter((agent) => agent.id !== screenChat()?.id) ?? []}
             availableChannels={availableChannels()}
             chat={chat}
             closeRequest={closeRequest()}
+            openRequest={screenChat()}
             blurRequest={blurRequest()}
             voice={voice}
             side={presentation()?.edge ?? "right"}
@@ -526,6 +543,7 @@ export function AgentDockSurface() {
                 .catch(() => undefined);
             }}
             onOpenChange={(seat) => {
+              if (seat?.kind !== "agent" || seat.id !== screenChat()?.id) setScreenChat(null);
               chatOpen = seat !== null;
               sync();
               void perform({ type: "open-chat", serverId: server, seat: seat && contractSeat(seat) }).catch(
@@ -587,6 +605,7 @@ export function AgentDockSurface() {
                   : { type: "open-agent", serverId: server, agentId: seat.id },
               ).catch(() => undefined)
             }
+            onAskScreen={askScreen()}
             onOpenWindow={(agentId) =>
               void perform({ type: "open-window", serverId: server, agentId }).catch(() => undefined)
             }

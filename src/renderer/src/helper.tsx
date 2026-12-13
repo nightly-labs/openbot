@@ -8,6 +8,7 @@ import { ComputerUseHighlightSurface } from "./features/computer-use/ComputerUse
 import { ComputerUsePermissionHelp, permissionFromQuery } from "./features/computer-use/ComputerUsePermissionHelp";
 import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSurface";
+import { ScreenAskSurface } from "./features/screen-ask/ScreenAskSurface";
 import { I18nProvider } from "./i18n-context";
 import { syncLogoColor } from "./logo-color";
 import "./styles.css";
@@ -38,12 +39,10 @@ render(() => {
         <BrowserDockSurface />
       </I18nProvider>
     );
-  if (surface === "agent-dock")
+  if (surface === "agent-dock" || surface === "screen-ask")
     return (
       <I18nProvider waitForLanguage>
-        <ChatChartProvider>
-          <AgentDockSurface />
-        </ChatChartProvider>
+        <ChatChartProvider>{surface === "screen-ask" ? <ScreenAskSurface /> : <AgentDockSurface />}</ChatChartProvider>
       </I18nProvider>
     );
   if (surface === "computer-use-highlight")

@@ -32,6 +32,16 @@ OpenBot is ready for production use. A new release ships almost every day.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
 - A persistent embedded browser that agents can open, inspect, and control.
+- Ask about the screen. Press `Option+Space` on Mac or `Alt+Q` on Windows or Linux.
+  On Mac, click the OpenBot icon in the menu bar and select **Ask about the screen**.
+  To show the icon, turn on **Settings > App behavior > Show OpenBot in the menu bar**.
+  The Agent Dock chat menu has the same action. Click a highlight or drag to select an area.
+  Use the pencil to add marks or hide details. Check the agent and
+  server, then type or dictate a question. Only the marked selection goes to the main chat.
+  The reply opens in the Agent Dock when available, or in a floating chat. Press `Esc` to leave
+  the editor or cancel the selection. In **Settings > Keyboard**, click the keys beside
+  **Ask about the screen** and press a new shortcut. Press `Esc` to cancel. Use **Reset**
+  to restore the default. The switch turns off only the shortcut.
 - Optional Computer Use on macOS, Windows and Linux through the `cua-driver` binary in the release, which OpenBot starts as its own child process and gives to every provider.
 - Per-agent model, reasoning, profile, notification, browser, and panel state.
 - Local data and privacy-safe diagnostics exports from the account menu.

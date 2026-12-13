@@ -1734,10 +1734,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               if (!detail || trigger?.kind !== "trigger" || trigger.fields.trigger !== "schedule") return;
               if (detail.summary.paused) return;
               if (runs.openRuns().some((run) => run.workflowId === input.workflowId)) return;
+              const scheduledFor = yield* attempt(input.claim);
+              if (!scheduledFor) return;
               yield* begin(detail, trigger, {
                 source: "schedule",
-                scheduledFor: input.scheduledFor,
-                idempotencyKey: `workflow:${input.nodeId}:${input.scheduledFor}`,
+                scheduledFor,
+                idempotencyKey: `workflow:${input.nodeId}:${scheduledFor}`,
                 payload: null,
               });
             }),

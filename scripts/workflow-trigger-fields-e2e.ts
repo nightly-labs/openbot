@@ -338,7 +338,7 @@ try {
     ]),
   );
   await runCauseEffect(
-    workflows.startScheduled({ workflowId: scheduleId, nodeId: "trigger", scheduledFor: "2026-11-23T09:30:00.000Z" }),
+    workflows.startScheduled({ workflowId: scheduleId, nodeId: "trigger", claim: () => "2026-11-23T09:30:00.000Z" }),
   );
   const scheduleRun = await lastRun(scheduleId);
   check(

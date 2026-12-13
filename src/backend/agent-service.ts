@@ -1036,6 +1036,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       () => [this.#routines, this.#channelRoutines, ...(options.extraRoutineSources?.() ?? [])],
       () => this.#initialized && !this.#stopping,
       (code, error) => this.#emitError(code, error),
+      this.#forkRoutineRun,
     );
     this.#waits = new AgentWaits({
       store: new AgentWaitStore({ database: store.database }),
@@ -1089,10 +1090,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             scheduledFor: run.scheduledFor,
           }).pipe(Effect.map((outcome) => outcome === "skip"));
         },
-        forkRun: (run) => {
-          if (this.#scope.state._tag === "Closed") return;
-          Effect.runFork(run.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
-        },
+        forkRun: this.#forkRoutineRun,
         routineDeleted: (agentId, routineId) => {
           const keys = options.agentApiKeys;
           const removeKey = keys ? removeWebhookSecretKey(keys, agentId, routineId) : Effect.void;
@@ -2622,7 +2620,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         runsTurn: (agentId) => this.#runsTurn(agentId),
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
-          return this.#interruptTurn(agentId, turnId, undefined, mayStop).pipe(
+          return this.#interruptTurn(agentId, turnId, undefined, mayStop, true).pipe(
             Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
             Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
             toToolOperationFailed,
@@ -3064,6 +3062,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(Effect.mapError((cause) => new AgentLifecycleFailed({ operation: "delete table", cause })));
   }).bind(this);
 
+  readonly #forkRoutineRun = (run: Effect.Effect<void>) => {
+    if (this.#scope.state._tag === "Closed") return;
+    Effect.runFork(run.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+
   armRoutines(): void {
     this.#routineTimer.arm();
   }
@@ -3074,6 +3077,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   resumeRoutines(): void {
     this.#routineTimer.resume();
+  }
+
+  recheckProviderSignInsAfterWake(): void {
+    this.#providers.recheckSignInsAfterWake();
   }
 
   holdRoutines(): void {
@@ -6368,9 +6375,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#boot.backfillMessageSearch().pipe(Effect.forkIn(this.#scope));
     if (options.rosterLoaded) yield* options.rosterLoaded;
     if (options.beforeProviderStart) yield* options.beforeProviderStart;
-    yield* this.#providers
-      .start()
-      .pipe(Effect.mapError((error) => new AgentLifecycleFailed({ operation: "start providers", cause: error.cause })));
+    if (this.#stopping) return;
+    const starting = yield* this.#providers.start().pipe(
+      Effect.mapError((error) => new AgentLifecycleFailed({ operation: "start providers", cause: error.cause })),
+      Effect.forkIn(this.#scope, { startImmediately: true }),
+    );
+    const started = yield* Fiber.await(starting);
+    if (this.#stopping) return;
+    yield* started;
     yield* lifecycleStep("publish queues", () => {
       for (const agent of this.#store.list()) this.#mailboxSync.emitQueue(agent.id);
     });
@@ -6380,14 +6392,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       { discard: true },
     );
     yield* this.#routines
-      .resumePendingRuns()
+      .resumePendingRuns(this.#forkRoutineRun)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "resume agent routines", cause: failure.cause }),
         ),
       );
     yield* this.#channelRoutines
-      .resumePendingRuns()
+      .resumePendingRuns(this.#forkRoutineRun)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "resume channel routines", cause: failure.cause }),
@@ -8037,7 +8049,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         task.agentId,
         task.taskId,
         turnId,
-        this.#interruptTurn(task.agentId, turnId, task.threadId),
+        this.#interruptTurn(task.agentId, turnId, task.threadId, undefined, byUser),
       );
     } else if (byUser) yield* this.#tasks.releaseAfterLostWork(task.taskId);
     this.#tasks.changed(task.agentId);
@@ -8850,13 +8862,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : (this.#tasks.threadForDelivery(deliveryId) ?? this.messaging.threadForDelivery(deliveryId));
   }
 
-  interrupt(agentId: string, turnId: string, executionThreadId?: string): Effect.Effect<void, AgentLifecycleFailed> {
+  interrupt(
+    agentId: string,
+    turnId: string,
+    executionThreadId?: string,
+    options: { dropsQueued?: boolean } = {},
+  ): Effect.Effect<void, AgentLifecycleFailed> {
     return Effect.suspend(() => {
       if (!executionThreadId) this.#stoppedTurns.set(agentId, turnId);
       const taskId = executionThreadId ? this.#tasks.taskForThread(executionThreadId) : null;
       const endContinuation =
         executionThreadId && taskId === null ? Effect.void : this.#drain.endPlanContinuation(agentId, taskId);
-      const stop = this.#interruptTurn(agentId, turnId, executionThreadId);
+      const stop = this.#interruptTurn(agentId, turnId, executionThreadId, undefined, options.dropsQueued === true);
       return endContinuation.pipe(
         Effect.andThen(executionThreadId ? stop : this.#steerAfterFailedStop(agentId, null, turnId, stop)),
       );
@@ -8869,6 +8886,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     turnId: string,
     executionThreadId?: string,
     mayStop?: () => boolean,
+    dropsQueued = false,
   ) {
     const agent = yield* this.#store
       .existing(agentId)
@@ -8927,7 +8945,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const session = this.#runningSession(agent, targetThreadId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
-    const response = yield* client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse).pipe(
+    const stopParams = {
+      threadId: session,
+      turnId,
+      ...(dropsQueued && client.provider === "claude" ? { cancelQueued: true } : {}),
+    };
+    const response = yield* client.request("turn/interrupt", stopParams, decodeRecordResponse).pipe(
       Effect.catchIf(
         (failure) => !mayStop && isCodexTurnNotRunning(failure.cause) && this.#turnRunsOnlyInSnapshot(agentId, turnId),
         () => Effect.succeed({ turnActive: false }),

@@ -300,6 +300,7 @@ export class ProviderAccounts {
     }
     const command = support.signIn;
     const codeSignIn = code ? support.codeSignIn : undefined;
+    const addedFromBrowserAccount = added && !code && "kind" in command && !googleSignInByOpenBot(onHost);
     if (!added && !codeSignIn && "kind" in command) {
       if (this.#host.isAccountBusy(provider, account.id))
         return yield* accountFailure(sourceText("error.provider.cliBusyReconnect", { provider: name }));
@@ -413,7 +414,7 @@ export class ProviderAccounts {
         );
       }),
     ).pipe(
-      Effect.andThen(this.#check(account, true)),
+      Effect.andThen(this.#check(account, true, addedFromBrowserAccount)),
       Effect.andThen(this.#host.signedIn?.(provider, account.id) ?? Effect.void),
       Effect.onError((cause) =>
         Cause.hasInterruptsOnly(cause)
@@ -851,7 +852,15 @@ export class ProviderAccounts {
             return this.#keptOrFailedUsage(account, kept());
           }),
         ),
+        Effect.map((limit) => limit ?? this.#unreadIdleAccountUsage(account)),
       );
+  }
+
+  #unreadIdleAccountUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    if (!homeSupport(account.provider)?.usageLeavesSession) return null;
+    const reading = this.#usage.get(account.id)?.limit;
+    if (reading) return usageWindowResetSince(reading, 0) ? null : reading;
+    return { ...readFailedUsageLimit(account.provider, null), accountId: account.id };
   }
 
   #noteUsageFailure(accountId: string, error: { readonly cause: unknown }, forgets: number): void {
@@ -940,6 +949,7 @@ export class ProviderAccounts {
     this: ProviderAccounts,
     account: StoredProviderAccount,
     afterSignIn = false,
+    addedFromBrowserAccount = false,
   ) {
     const provider = account.provider;
     const cli = this.#host.cli(provider);
@@ -989,7 +999,12 @@ export class ProviderAccounts {
           ) {
             this.#forgetUsage(account.id);
             return yield* accountFailure(
-              sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
+              sourceText(
+                addedFromBrowserAccount
+                  ? "error.provider.accountAlreadyAddedFromBrowser"
+                  : "error.provider.accountAlreadyAdded",
+                { provider: providerLabel(provider) },
+              ),
             );
           }
           const keySignIn = homeSupport(provider)?.keySignIn;

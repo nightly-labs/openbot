@@ -60,6 +60,7 @@ import {
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
   decodeHostProviderAccounts,
+  decodeHostProviderAccountUsage,
   decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
@@ -4333,7 +4334,18 @@ try {
             codexLiveVoiceAccount = accountId;
             return accountModelsStatus();
           }),
-        getProviderAccountUsage: unused("providerAccounts.getProviderAccountUsage"),
+        getProviderAccountUsage: () =>
+          Effect.succeed({
+            limits: [
+              {
+                id: "antigravity",
+                accountId: ULTRA_ACCOUNT,
+                primary: null,
+                secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_000_000_000 },
+              },
+              { id: "antigravity", accountId: FREE_ACCOUNT, primary: null, secondary: null, readFailed: true },
+            ],
+          }),
         listAgents: () => [],
         updateAgent: unused("providerAccounts.updateAgent"),
         signInProviderAccountOnHost: unused("providerAccounts.signInProviderAccountOnHost"),
@@ -7315,6 +7327,39 @@ try {
           ],
         ),
       summary(listed),
+    );
+  }
+
+  {
+    const read = (capabilities: string[]) =>
+      call("POST", PROVIDER_ACCOUNTS_ROUTES.usage, {
+        token: adaToken,
+        json: {},
+        capabilities,
+        protocol: TEAM_PROTOCOL_V9,
+      });
+    const decode = (response: { status: number; body: unknown }) =>
+      decodeHostProviderAccountUsage(
+        PROVIDER_ACCOUNTS_CODECS.get(PROVIDER_ACCOUNTS_ROUTES.usage)?.response(response.status, response.body),
+      );
+    const plain = await read([PROVIDER_ACCOUNTS_CAPABILITY]);
+    const withFlag = await read([PROVIDER_ACCOUNTS_CAPABILITY, TEAM_USAGE_READ_FAILED_CAPABILITY]);
+    const expected = [
+      {
+        id: "antigravity",
+        accountId: ULTRA_ACCOUNT,
+        primary: null,
+        secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_000_000_000 },
+      },
+      { id: "antigravity", accountId: FREE_ACCOUNT, primary: null, secondary: null },
+    ];
+    check(
+      "the account usage route answers with its frozen fields when an added account has no usage reading, with and without usage-read-failed-v1",
+      plain.status === 200 &&
+        withFlag.status === 200 &&
+        isDeepStrictEqual(decode(plain).limits, expected) &&
+        isDeepStrictEqual(decode(withFlag).limits, expected),
+      [summary(plain), summary(withFlag)],
     );
   }
 

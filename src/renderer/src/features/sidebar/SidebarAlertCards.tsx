@@ -1,17 +1,26 @@
 import { canAdministerServer, type ServerSummary, type TeamPresenceMember } from "@openbot/contracts/ipc";
 import { SidebarMachineCard } from "@openbot/ui/features/sidebar/SidebarMachineCard";
 import { SidebarStorageCard } from "@openbot/ui/features/sidebar/SidebarStorageCard";
-import { createMemo, Show } from "solid-js";
+import { createEffect, createMemo, Show } from "solid-js";
 import { createMachineCard } from "./machine-card";
 import { type SidebarCardsPort, sidebarPort } from "./sidebar-port";
 import { createStorageCard } from "./storage-card";
 
 export function createSidebarAlertCards(
   server: () => ServerSummary | undefined,
+  settingsOpen: () => boolean,
   port: () => SidebarCardsPort = sidebarPort,
 ) {
   const storageCard = createStorageCard(server, port);
   const machineCard = createMachineCard(server, port);
+  createEffect(
+    () => ({ open: settingsOpen(), storage: storageCard.target(), machine: machineCard.target() }),
+    ({ open, storage, machine }, previous) => {
+      if (open || !previous?.open) return;
+      if (storage) storageCard.refresh(storage);
+      if (machine) machineCard.refresh(machine);
+    },
+  );
   const footerCard = createMemo(() => {
     const machine = machineCard.card();
     const storage = storageCard.card();
@@ -30,10 +39,6 @@ export function createSidebarAlertCards(
     storage: () => {
       const shown = footerCard();
       return shown?.kind === "storage" ? shown.card : null;
-    },
-    refresh: () => {
-      storageCard.refresh();
-      machineCard.refresh();
     },
   };
 }

@@ -169,11 +169,14 @@ const Conversation = createSimpleContext({
       const auth = centralAuth();
       return auth.status === "signed_in" ? auth.user.id : null;
     });
-    createEffect(signedInAccount, (account, previous) => {
-      if (previous === undefined || account === previous) return;
-      prefetchedConversationPages.clear();
-      if (account) clearUiErrors(currentText().t("chat.errorStatus.readState"));
-    });
+    createEffect(
+      () => ({ account: signedInAccount(), readError: currentText().t("chat.errorStatus.readState") }),
+      ({ account, readError }, previous) => {
+        if (!previous || account === previous.account) return;
+        prefetchedConversationPages.clear();
+        if (account) clearUiErrors(readError);
+      },
+    );
 
     const [conversations, writeConversations] = createStore<Record<string, ConversationState>>({});
     const rawAgentMessageBodies = new Map<string, string>();
@@ -1438,21 +1441,22 @@ const Conversation = createSimpleContext({
       }
     }
 
-    const messagePins: ConversationMessagePins = {
-      list: (agentId) => conversationPort().agent.listPinnedMessages(agentId, activeServerId()),
-      set: (input) => conversationPort().agent.setMessagePinned(input, activeServerId()),
-      subscribe: (agentId, changed) => {
-        const serverId = activeServerId();
-        return conversationPort().agent.onScopedEvent((scoped) => {
-          if (
-            scoped.serverId === serverId &&
-            scoped.event.type === "message-pins-changed" &&
-            scoped.event.agentId === agentId
-          )
-            changed();
-        });
-      },
-    };
+    const messagePins = createMemo<ConversationMessagePins>(() => {
+      const serverId = activeServerId();
+      return {
+        list: (agentId) => conversationPort().agent.listPinnedMessages(agentId, serverId),
+        set: (input) => conversationPort().agent.setMessagePinned(input, serverId),
+        subscribe: (agentId, changed) =>
+          conversationPort().agent.onScopedEvent((scoped) => {
+            if (
+              scoped.serverId === serverId &&
+              scoped.event.type === "message-pins-changed" &&
+              scoped.event.agentId === agentId
+            )
+              changed();
+          }),
+      };
+    });
 
     async function deleteAgentMessage(
       agentId: string,

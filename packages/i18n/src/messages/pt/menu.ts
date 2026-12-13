@@ -25,6 +25,7 @@ export const messages = {
     "Se você sair do OpenBot, os agentes param. Mantenha-o aberto para que terminem. Para mostrar a janela de novo, abra o OpenBot.",
   "menu.closeKeepRunning": "Continuar",
   "menu.trayOpen": "Abrir o OpenBot",
+  "menu.trayToggle": "Mostrar ou ocultar o OpenBot",
   "menu.trayQuit": "Sair do OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Uso do computador",
