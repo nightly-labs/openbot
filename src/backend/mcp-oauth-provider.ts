@@ -163,6 +163,8 @@ const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 const MCP_REVOCATION_TIMEOUT_MS = 5_000;
 
+const MAX_NEEDED_SCOPE_LENGTH = 16_384;
+
 export type McpSignInOffer = "none" | "offered" | "refused";
 
 export interface McpSignIn {
@@ -305,6 +307,7 @@ export class McpOAuth implements McpOAuthAuthority {
     if (key === null || stored?.tokens?.access_token !== rejected) return true;
     const neededScope = scopeUnion(stored.neededScope, scopeNotGranted(scope, stored.tokens.scope));
     if (!neededScope) return false;
+    if (neededScope.length > MAX_NEEDED_SCOPE_LENGTH) return Boolean(stored.neededScope);
     if (neededScope !== stored.neededScope) yield* this.#options.storage.write(key, { ...stored, neededScope });
     return true;
   }).bind(this);

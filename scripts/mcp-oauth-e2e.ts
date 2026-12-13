@@ -1042,6 +1042,14 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
         challenge,
       );
     }
+    const listOf = (prefix: string) => Array.from({ length: 900 }, (_, index) => `${prefix}:${index}`).join(" ");
+    const firstOfTwo = await scopeRefusal(`Bearer error="insufficient_scope", scope="${listOf("first")}"`);
+    assert.equal(firstOfTwo.needsSignIn, true);
+    resource.setScopeChallenge(`Bearer error="insufficient_scope", scope="${listOf("second")}"`);
+    const tooLong = await refusedCall("too long");
+    resource.setScopeChallenge(null);
+    assert.ok(tooLong instanceof McpError && tooLong.message.includes(sourceText("error.backend.mcpOAuthScopeNeeded")));
+    assert.equal(records.get(direct.url)?.neededScope, listOf("first"), "A scope list over the limit was stored.");
     records.set(direct.url, mcpOAuthRecordSchema.parse({ ...beforeScope, neededScope: "" }));
     assert.equal(
       oauth.needsSignIn(direct.url),
@@ -1054,6 +1062,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       longScopeLength: longScope.length,
       longScopeKept: true,
       unnamedOrGrantedScopeKeepsSignIn: 3,
+      storedScopeLimited: true,
       olderEmptyNeededScopeIgnored: true,
     };
 
