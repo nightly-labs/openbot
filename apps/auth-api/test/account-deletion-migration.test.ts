@@ -4,6 +4,7 @@ import {
   ACCOUNT_DELETION_DUE_SQL,
   ACCOUNT_DELETION_MAX_ATTEMPTS,
   ACCOUNT_DELETION_PAID_PLANS_SQL,
+  ACCOUNT_DELETION_PAID_SERVERS_SQL,
   ACCOUNT_DELETION_SHARED_SERVERS_SQL,
 } from "../src/server/account-deletion";
 import {
@@ -110,18 +111,21 @@ describe("account deletion migration", () => {
     const paid = plan(database, ACCOUNT_DELETION_PAID_PLANS_SQL);
     expect(paid).toContain("billing_subscriptions_user");
     expect(paid).toContain("licenses_user");
-    expect(paid).toContain("hosted_servers_owner");
+    const paidServers = plan(database, ACCOUNT_DELETION_PAID_SERVERS_SQL);
+    expect(paidServers).toContain("hosted_servers_owner");
     const shared = plan(database, ACCOUNT_DELETION_SHARED_SERVERS_SQL);
     expect(shared).toContain("remote_hosts_owner_user_id");
-    for (const scan of [due, paid, shared])
+    for (const scan of [due, paid, paidServers, shared])
       expect(scan).not.toMatch(
         /SCAN (users|billing_subscriptions|licenses|hosted_servers|remote_hosts|remote_memberships|custom_server_offers)\b(?! USING)/,
       );
 
     const count = (sql: string, userId: string) => ({ count: Number(database.prepare(sql).get(userId)?.count) });
-    expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "payer").count).toBe(1);
-    expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "owner").count).toBe(0);
-    expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "custom").count).toBe(1);
+    const paidCount = (userId: string) =>
+      count(ACCOUNT_DELETION_PAID_PLANS_SQL, userId).count + count(ACCOUNT_DELETION_PAID_SERVERS_SQL, userId).count;
+    expect(paidCount("payer")).toBe(1);
+    expect(paidCount("owner")).toBe(0);
+    expect(paidCount("custom")).toBe(1);
     expect(count(ACCOUNT_DELETION_SHARED_SERVERS_SQL, "owner").count).toBe(1);
     expect(count(ACCOUNT_DELETION_SHARED_SERVERS_SQL, "member").count).toBe(0);
 

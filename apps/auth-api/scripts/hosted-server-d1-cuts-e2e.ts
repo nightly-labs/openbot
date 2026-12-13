@@ -379,7 +379,7 @@ async function activityCuts(probe: Probe) {
         used.desired_state === "running" &&
         used.next_run_at === nextRunAt &&
         (used.last_active_at ?? 0) >= before &&
-        primaryCalls(use).length === (cut === "on" ? 1 : 2),
+        primaryCalls(use).length === (cut === "on" ? 1 : 3),
       { result: summary(use), row: used },
     );
     const routine = await probe(options, activity(`hs-routine-${cut}`, false, nextRunAt));
@@ -391,7 +391,7 @@ async function activityCuts(probe: Probe) {
         routined.desired_state === "idle" &&
         routined.next_run_at === nextRunAt &&
         routined.last_active_at === null &&
-        primaryCalls(routine).length === (cut === "on" ? 1 : 2),
+        primaryCalls(routine).length === (cut === "on" ? 1 : 3),
       { result: summary(routine), row: routined },
     );
     const kept = await probe(options, activity(`hs-routine-${cut}`, true));
