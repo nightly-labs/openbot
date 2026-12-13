@@ -135,8 +135,11 @@ export async function routeChannels(
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
   if (input.type === "save") requireChatForAddedAgents(context, input, channels, hiddenAgentIds);
   const channel = await runCauseEffect(
-    channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
-      keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
+    channels.command(
+      input,
+      { id: member.id, name: member.name ?? "Team member" },
+      (queued) => keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
+      context.fromChrome,
     ),
   );
   if (input.type === "send") context.sentMessage(input.operationId);
