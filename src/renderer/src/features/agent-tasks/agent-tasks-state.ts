@@ -882,25 +882,32 @@ export function createAgentTasks(options: AgentTasksOptions) {
     });
   }
 
+  function taskReadHandler(agentId: string, taskId: string) {
+    if (!readable() || state.history[taskId]?.hasNewer) return undefined;
+    return (throughMessageId: string) => {
+      if (readMarks.get(taskId) === throughMessageId) return;
+      readMarks.set(taskId, throughMessageId);
+      nextUnreadRequest(agentId);
+      setUnread(agentId, taskId, 0);
+      marking.add(taskId);
+      void port()
+        .markTaskRead({ agentId, taskId, throughMessageId })
+        .then((read) => {
+          if (readMarks.get(taskId) !== throughMessageId) return;
+          marking.delete(taskId);
+          if (scopeIsCurrent()) setUnread(agentId, taskId, read.unreadCount);
+        })
+        .catch(() => {
+          if (readMarks.get(taskId) !== throughMessageId) return;
+          marking.delete(taskId);
+          readMarks.delete(taskId);
+          if (scopeIsCurrent()) loadUnread(agentId);
+        });
+    };
+  }
+
   function markTaskRead(agentId: string, taskId: string, throughMessageId: string): void {
-    if (!readable() || readMarks.get(taskId) === throughMessageId || state.history[taskId]?.hasNewer) return;
-    readMarks.set(taskId, throughMessageId);
-    nextUnreadRequest(agentId);
-    setUnread(agentId, taskId, 0);
-    marking.add(taskId);
-    void port()
-      .markTaskRead({ agentId, taskId, throughMessageId })
-      .then((read) => {
-        if (readMarks.get(taskId) !== throughMessageId) return;
-        marking.delete(taskId);
-        if (scopeIsCurrent()) setUnread(agentId, taskId, read.unreadCount);
-      })
-      .catch(() => {
-        if (readMarks.get(taskId) !== throughMessageId) return;
-        marking.delete(taskId);
-        readMarks.delete(taskId);
-        if (scopeIsCurrent()) loadUnread(agentId);
-      });
+    taskReadHandler(agentId, taskId)?.(throughMessageId);
   }
 
   async function taskMessages(agentId: string, taskId: string): Promise<ConversationSnapshot["messages"]> {
@@ -1044,6 +1051,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     canDeleteMessage,
     deleteTaskMessage,
     markTaskRead,
+    taskReadHandler,
     markAllTasksRead,
     taskHasMessage,
     loadMessage,

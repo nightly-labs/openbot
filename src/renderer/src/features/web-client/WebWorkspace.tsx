@@ -1956,12 +1956,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         ),
     },
   };
-  const alertCards = createSidebarAlertCards(server, () => machineCalls);
-  createEffect(
+  const alertCards = createSidebarAlertCards(
+    server,
     () => serverSettings.state.open,
-    (open, wasOpen) => {
-      if (!open && wasOpen) alertCards.refresh();
-    },
+    () => machineCalls,
   );
   const hostedSiteCalls: ServerHostedSitesOptions["api"] = {
     list: async (serverId) =>

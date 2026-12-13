@@ -187,7 +187,11 @@ function collectMethods(value: unknown, path: string, into: Map<string, BridgeMe
 function checkCall(run: PreloadRun, path: string, method: BridgeMethod, expected: ExpectedMethod) {
   const start = run.calls.length;
   try {
-    method(() => undefined);
+    const result = method(() => undefined);
+    if (expected.kind === "event") {
+      if (typeof result === "function") result();
+      else failures.push(`window.openbot.${path} did not return an unsubscribe function.`);
+    }
   } catch (error) {
     failures.push(`window.openbot.${path} threw: ${error instanceof Error ? error.message : String(error)}.`);
     return;
