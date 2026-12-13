@@ -415,7 +415,7 @@ import {
   type ImportHistoryThreadInput,
 } from "./agent-history-transfer";
 import type { AgentStore } from "./agent-store";
-import { type AgentTaskBranchFailed, AgentTasks } from "./agent-tasks/agent-tasks";
+import { type AgentTaskBranchFailed, AgentTasks, type ShownTaskReport } from "./agent-tasks/agent-tasks";
 import { type AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-thread-store";
 import { AgentWaitStore } from "./agent-waits/agent-wait-store";
 import { AgentWaits } from "./agent-waits/agent-waits";
@@ -535,6 +535,7 @@ interface AgentServiceEvents {
   creditMedia: [report: CreditMediaReport];
   contextCompaction: [report: AgentContextCompactionReport];
   liveVoice: [event: VoiceLiveEvent, memberId: string | null];
+  taskReportShown: [report: ShownTaskReport];
   geminiLive: [event: GeminiLiveEvent, memberId: string | null];
 }
 
@@ -938,7 +939,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#mailboxSync.emitQueue(agentId);
           this.#drain.scheduleDrain(agentId);
         },
-        reportShown: (agentId, reportId, text) => this.#reportShown(agentId, reportId, text),
+        reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         archived: Effect.fn("AgentService.archivedTasks")(function* (
           this: AgentService,
@@ -9157,8 +9158,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
-  #reportShown(agentId: string, reportId: string, text: string): Effect.Effect<void> {
-    this.#liveVoice.sayReport(agentId, reportId, text);
+  taskReportShownInMainChat(taskId: string, turnId: string): boolean {
+    return this.#tasks.reportShownInMainChat(taskId, turnId);
+  }
+
+  #reportShown(report: ShownTaskReport): Effect.Effect<void> {
+    const { agentId, messageId, text } = report;
+    this.#liveVoice.sayReport(agentId, messageId, text);
+    this.emit("taskReportShown", report);
     return this.#store.updatePreview(agentId, withDashboardPageLinkTitles(text)).pipe(
       Effect.tap(() => Effect.sync(() => this.#emit({ type: "agents-changed", agents: this.listAgents() }))),
       Effect.catch((failure) => Effect.sync(() => this.#emitError("message_preview_failed", failure.cause, agentId))),

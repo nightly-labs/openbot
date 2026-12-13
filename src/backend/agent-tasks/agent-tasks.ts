@@ -72,6 +72,7 @@ const TASK_REPORT_RUNNING_LIMIT = 8;
 const SHOWN_REPORTS_IN_TURN_NOTE = 3;
 
 const NOTED_REPORTS_KEPT = 200;
+const DIRECT_REPORTS_KEPT = 200;
 
 const BRIEF_TURNS_KEPT = 200;
 
@@ -101,13 +102,22 @@ export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
 });
 
+export interface ShownTaskReport {
+  agentId: string;
+  threadId: string;
+  turnId: string;
+  messageId: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
   defaultTaskLimit(): number;
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
-  reportShown(agentId: string, reportId: string, text: string): Effect.Effect<void>;
+  reportShown(report: ShownTaskReport): Effect.Effect<void>;
   turnActive(agentId: string, threadId: string): boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
@@ -159,6 +169,7 @@ export class AgentTasks implements TaskLanes {
   readonly #pendingReports = new Map<string, number>();
   readonly #briefTurns = new Map<string, string>();
   readonly #notedReports = new Set<string>();
+  readonly #directReports = new Set<string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -963,6 +974,7 @@ export class AgentTasks implements TaskLanes {
         if (!task) return false;
         const announced = !event.quiet && !event.continues;
         const reports = announced && this.#reportsTurn(task, event);
+        const direct = reports && this.#decideDirectReport(task, event);
         this.#progress.delete(task.taskId);
         this.#store.setOutcome(
           task.taskId,
@@ -979,7 +991,7 @@ export class AgentTasks implements TaskLanes {
             routine: task.routineId !== null,
             turn: event,
           });
-          if (reports) this.#hooks.fork(this.#reportOnce(task, event));
+          if (reports) this.#hooks.fork(this.#reportOnce(task, event, direct));
         }
         return true;
       }
@@ -1000,9 +1012,9 @@ export class AgentTasks implements TaskLanes {
     return !stopped || this.#userStops.get(task.taskId) === event.turnId;
   }
 
-  #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent): Effect.Effect<void> {
+  #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent, direct: boolean): Effect.Effect<void> {
     this.#pendingReports.set(task.taskId, (this.#pendingReports.get(task.taskId) ?? 0) + 1);
-    return this.#report(task, event).pipe(
+    return this.#report(task, event, direct).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           const left = (this.#pendingReports.get(task.taskId) ?? 1) - 1;
@@ -1017,6 +1029,7 @@ export class AgentTasks implements TaskLanes {
     this: AgentTasks,
     ended: AgentThreadRecord,
     event: AgentTurnCompletedEvent,
+    direct: boolean,
   ): Effect.fn.Return<void> {
     const task = this.#store.task(ended.taskId) ?? ended;
     if (event.status === "completed")
@@ -1030,9 +1043,17 @@ export class AgentTasks implements TaskLanes {
     const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId)?.trim() ?? "";
     const shownId = shownReportId(task.taskId, event.turnId);
     const mainThreadId = this.#hooks.agent(task.agentId)?.threadId ?? null;
-    if (event.status === "completed" && mainThreadId !== null && this.#showsReportDirectly(task, answer, shownId)) {
-      if (this.#showReport(task, mainThreadId, event.turnId, shownId, answer))
-        yield* this.#hooks.reportShown(task.agentId, shownId, answer);
+    if (direct && mainThreadId !== null) {
+      const createdAt = this.#showReport(task, mainThreadId, event.turnId, shownId, answer);
+      if (createdAt !== null)
+        yield* this.#hooks.reportShown({
+          agentId: task.agentId,
+          threadId: mainThreadId,
+          turnId: event.turnId,
+          messageId: shownId,
+          text: answer,
+          createdAt,
+        });
       return;
     }
     const text = taskReportText(task, event.status, answer);
@@ -1060,6 +1081,21 @@ export class AgentTasks implements TaskLanes {
     if (queued) this.#hooks.queued(task.agentId);
   });
 
+  #decideDirectReport(task: AgentThreadRecord, event: AgentTurnCompletedEvent): boolean {
+    if (event.status !== "completed" || !this.#hooks.agent(task.agentId)?.threadId) return false;
+    const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId)?.trim() ?? "";
+    const shownId = shownReportId(task.taskId, event.turnId);
+    if (!this.#showsReportDirectly(task, answer, shownId)) return false;
+    this.#directReports.add(shownId);
+    const oldest = this.#directReports.values().next().value;
+    if (this.#directReports.size > DIRECT_REPORTS_KEPT && oldest !== undefined) this.#directReports.delete(oldest);
+    return true;
+  }
+
+  reportShownInMainChat(taskId: string, turnId: string): boolean {
+    return this.#directReports.has(shownReportId(taskId, turnId));
+  }
+
   #showsReportDirectly(task: AgentThreadRecord, answer: string, shownId: string): boolean {
     return (
       shownId.length <= INPUT_LIMITS.identifier &&
@@ -1086,19 +1122,13 @@ export class AgentTasks implements TaskLanes {
     return false;
   }
 
-  #showReport(task: AgentThreadRecord, threadId: string, turnId: string, id: string, text: string): boolean {
+  #showReport(task: AgentThreadRecord, threadId: string, turnId: string, id: string, text: string): string | null {
     const chat = this.#conversation.ensureSnapshot(task.agentId, threadId);
-    if (chat.messages.some((message) => message.id === id)) return false;
-    chat.messages.push({
-      id,
-      author: "assistant",
-      source: "assistant",
-      text,
-      createdAt: new Date().toISOString(),
-      status: "completed",
-    });
+    if (chat.messages.some((message) => message.id === id)) return null;
+    const createdAt = new Date().toISOString();
+    chat.messages.push({ id, author: "assistant", source: "assistant", text, createdAt, status: "completed" });
     this.#conversation.emitConversation(chat, "conversation.task-report-shown", { taskId: task.taskId, turnId });
-    return true;
+    return createdAt;
   }
 
   shownReports(
