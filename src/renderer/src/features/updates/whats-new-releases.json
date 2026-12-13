@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Update your joined server to 0.89.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ask an agent about part of your screen. Press Option+Space on Mac or Alt+Q on Windows or Linux, select an area, then type or dictate your question.",
+          "Dashboard pages. Ask an agent to make a page with numbers, charts, tables and buttons, and publish it to the web if you want.",
+          "After a Claude or Codex agent replies, the message field can show a suggested next message. Press Tab to use it.",
+          "Codex agents on GPT-6.3 Astra can use Persistent mode to keep working on a long task without a new message from you.",
+          "You can delete the default local server and restore it within 30 days."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Joined servers connect and reconnect faster, and send less data.",
+          "The sidebar shows one usage ring for each provider. Select a ring to compare account limits and reset times."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Stop now stops a Claude agent that works on a long step, and its queued messages.",
+          "Gemini no longer asks you to sign in again after a short loss of the network."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Update your joined server to 0.88.0 to use the new server features."],
