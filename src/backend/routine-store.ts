@@ -25,6 +25,7 @@ import type { EventFilter, EventJsonValue, EventRoutineOwner } from "@openbot/co
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import {
+  collapseMissedOccurrences,
   nextRoutineOccurrence,
   nextValidRoutineOccurrence,
   normalizeRoutineSchedule,
@@ -40,6 +41,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database/database-rows";
+import { withTransaction } from "./database/sqlite-transaction";
 import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 import { hasWebhookReceipt, insertWebhookReceipt, revokeRoutineWebhooks } from "./webhook-route-store";
@@ -777,6 +779,33 @@ export class RoutineStore {
     );
   }
 
+  protected recordDueRun(
+    routine: OwnedRoutine,
+    now: Date,
+    skipReason: string | null,
+    handleId: string | null = null,
+  ): OwnedRoutineRun | null {
+    const { trigger, timezone } = routine;
+    const due = new Date(trigger.nextRunAt);
+    const { scheduledFor, nextRunAt } =
+      trigger.schedule.kind === "once"
+        ? { scheduledFor: due, nextRunAt: null }
+        : collapseMissedOccurrences(trigger.schedule, timezone, due, now);
+    const at = scheduledFor.toISOString();
+    const latest = this.#latestScheduledRun(trigger.id, trigger.nextRunAt, at, skipReason !== null);
+    if (latest !== at && skipReason && nextRunAt) {
+      const first = latest ? nextRoutineOccurrence(trigger.schedule, timezone, new Date(latest)) : due;
+      this.#skipOccurrenceRow(routine, first, scheduledFor, nextRunAt, skipReason);
+      return null;
+    }
+    return withTransaction(this.database.connection, () => {
+      const run = latest === at || skipReason ? null : this.createRunRow(routine, trigger.id, "scheduled", at);
+      if (nextRunAt) this.advanceTrigger(routine.id, trigger.id, nextRunAt.toISOString());
+      else this.completeTrigger(routine.id, trigger.id, now);
+      return run && handleId && !run.handleId ? this.attachHandleRow(run.id, handleId) : run;
+    });
+  }
+
   skipMissed(now = new Date(), held?: RoutineHoldWindow): void {
     for (const routine of this.#allActive()) {
       const { missedPolicy, trigger } = routine;
@@ -794,26 +823,33 @@ export class RoutineStore {
         );
         continue;
       }
-      const ran = this.#latestScheduledRun(trigger.id, trigger.nextRunAt);
-      const first = ran ? nextRoutineOccurrence(trigger.schedule, routine.timezone, new Date(ran)) : new Date(due);
-      if (first.getTime() > now.getTime()) {
-        this.advanceTrigger(routine.id, trigger.id, first.toISOString());
+      const missed = missedOccurrences(trigger.schedule, routine.timezone, new Date(due), now);
+      const catchUp = missedPolicy === "run-once";
+      const until = catchUp ? missed.previous : missed.last;
+      const next = catchUp ? missed.last : missed.next;
+      if (catchUp && this.#latestScheduledRun(trigger.id, missed.last.toISOString(), missed.last.toISOString())) {
+        this.advanceTrigger(routine.id, trigger.id, missed.next.toISOString());
         continue;
       }
-      const missed = missedOccurrences(trigger.schedule, routine.timezone, first, now);
-      if (missedPolicy === "run-once") {
-        if (!missed.previous) continue;
-        const count = missed.truncated ? missed.count : missed.count - 1;
-        this.#recordMissed(routine, { first, until: missed.previous, count }, missed.last);
-      } else {
-        this.#recordMissed(routine, { first, until: missed.last, count: missed.count }, missed.next);
+      if (!until) continue;
+      const recorded = this.#latestScheduledRun(trigger.id, trigger.nextRunAt, until.toISOString(), true);
+      if (recorded === until.toISOString()) {
+        this.advanceTrigger(routine.id, trigger.id, next.toISOString());
+        continue;
       }
+      const first = recorded
+        ? nextRoutineOccurrence(trigger.schedule, routine.timezone, new Date(recorded))
+        : new Date(due);
+      const count = recorded
+        ? missedOccurrences(trigger.schedule, routine.timezone, first, until).count
+        : missed.count - (catchUp && !missed.truncated ? 1 : 0);
+      this.#recordMissed(routine, { first, until, count }, next);
     }
   }
 
   #settleMissedOnce(routine: OwnedRoutine, now: Date, missedPolicy: RoutineMissedPolicy | undefined): void {
     const { trigger } = routine;
-    if (this.#latestScheduledRun(trigger.id, trigger.nextRunAt)) {
+    if (this.#latestScheduledRun(trigger.id, trigger.nextRunAt, trigger.nextRunAt)) {
       this.completeTrigger(routine.id, trigger.id, now);
       return;
     }
@@ -845,9 +881,15 @@ export class RoutineStore {
   }
 
   completeTrigger(routineId: string, triggerId: string, now = new Date()): void {
-    const { commandPrefix, eventPrefix, routineAggregate, routineTable } = this.tables;
+    const { commandPrefix, eventPrefix, routineAggregate, routineTable, triggerTable } = this.tables;
+    const current = databaseRow(
+      this.database.connection
+        .prepare(`SELECT last_event_sequence FROM ${triggerTable} WHERE trigger_id = ? AND routine_id = ?`)
+        .get(triggerId, routineId),
+    );
+    if (!current) return;
     this.database.dispatch(
-      `${commandPrefix}-trigger:complete:${triggerId}`,
+      `${commandPrefix}-trigger:complete:${triggerId}:${requiredNumberColumn(current, "last_event_sequence")}`,
       [
         {
           aggregateType: routineAggregate,
@@ -865,23 +907,19 @@ export class RoutineStore {
     );
   }
 
-  #latestScheduledRun(triggerId: string, from: string): string | null {
+  #latestScheduledRun(triggerId: string, from: string, through: string, includeSkippedRange = false): string | null {
+    const end = includeSkippedRange ? "COALESCE(missed_until, scheduled_for)" : "scheduled_for";
     const row = this.database.connection
       .prepare(
-        `SELECT MAX(scheduled_for) AS scheduled_for FROM ${this.tables.runTable}
-         WHERE trigger_id = ? AND run_kind = 'scheduled' AND scheduled_for >= ?`,
+        `SELECT MAX(${end}) AS last_time FROM ${this.tables.runTable}
+         WHERE trigger_id = ? AND run_kind = 'scheduled' AND scheduled_for <= ?`,
       )
-      .get(triggerId, from);
-    return isDynamicRecord(row) && typeof row.scheduled_for === "string" ? row.scheduled_for : null;
+      .get(triggerId, through);
+    if (!isDynamicRecord(row) || !isString(row.last_time) || row.last_time < from) return null;
+    return row.last_time > through ? through : row.last_time;
   }
 
-  protected skipOccurrenceRow(
-    routine: OwnedRoutine,
-    due: Date,
-    scheduledFor: Date,
-    nextRunAt: Date,
-    reason: string,
-  ): void {
+  #skipOccurrenceRow(routine: OwnedRoutine, due: Date, scheduledFor: Date, nextRunAt: Date, reason: string): void {
     const { runTable, ownerColumn } = this.tables;
     const { schedule } = routine.trigger;
     const { count } = missedOccurrences(schedule, routine.timezone, due, scheduledFor);
@@ -918,7 +956,7 @@ export class RoutineStore {
     const missedUntil = until.toISOString();
     const next = nextRunAt.toISOString();
     this.database.dispatch(
-      `${commandPrefix}-trigger:skipped:${triggerId}:${missedUntil}`,
+      `${commandPrefix}-trigger:extend-skipped:${runId}:${missedUntil}`,
       [
         {
           aggregateType: runAggregate,
@@ -970,7 +1008,7 @@ export class RoutineStore {
     const until = skipped.count > 1 ? skipped.until.toISOString() : null;
     const next = nextRunAt?.toISOString() ?? null;
     this.database.dispatch(
-      `${commandPrefix}-trigger:${reason ? "skipped" : "missed"}:${triggerId}:${scheduledFor}`,
+      `${commandPrefix}-trigger:${reason ? "skip-start" : "missed"}:${triggerId}:${scheduledFor}`,
       [
         {
           aggregateType: runAggregate,
