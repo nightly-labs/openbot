@@ -140,6 +140,13 @@
   overflow-wrap: anywhere;
 }
 
+.question-prompt-body {
+  min-width: 0;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-md);
+  line-height: var(--openbot-leading-md);
+}
+
 .question-prompt-detail {
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
@@ -363,7 +370,8 @@
   display: grid;
 }
 
-.question-prompt-section .question-prompt-title {
+.question-prompt-section .question-prompt-title,
+.question-prompt-section .question-prompt-body {
   padding: 0 var(--openbot-space-2) var(--openbot-space-1);
   color: var(--openbot-text-muted);
 }
