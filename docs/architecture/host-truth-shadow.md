@@ -500,7 +500,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,ticket,flush,batch,members` in production (`list` from 2026-12-07, `start`, `owner` and `activity` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -605,6 +605,51 @@ cut names separated by commas:
   change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
   settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is on in
   production (from 2026-12-12) and in env.test.
+- **`register`.** This cut lowers the primary statements of a host register (`registerHost` in
+  `remote-control-plane.ts`). One primary statement reads the host, the membership of the caller and
+  the hosted server reservation. Before the cut, these were three statements. The reservation is
+  always read from the primary. The hosted absence cache is used as before when there is no
+  reservation row. When the read shows that the caller is the active owner of the host, the register
+  does not write the owner membership again. Then the host write has a condition: the caller must
+  still be the active owner. When an owner transfer or a host removal occurs between the read and the
+  write, the host write changes no row, and the register is refused with `host_owner_mismatch`. The
+  credential does not change and the owner membership does not come back. One statement reads back
+  the host and the active membership of the caller. The ownership checks, the reservation rule, the
+  credential rotation, the `DELETE` of the key handovers and the `remote-auth-changed` row do not
+  change. The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
+- **`ingress`.** This cut moves the reads of a host ingress ticket (`issueIngressTickets` in
+  `remote-control-plane.ts`, `POST /v2/remote/hosts/$id/ingress-tickets`) off the primary. A POST
+  request reads the primary. Thus, before the cut, each ticket read the home row (`SELECT signal_home,
+  ingress_signal_home FROM remote_hosts`) and the route batch on the primary. With the cut:
+  - The home row (`#ingressHomeRow`) comes from the session at the client bookmark. When the host
+    sends no bookmark, the home row comes from a replica session (`first-unconstrained`). When that
+    session has no row, the Worker reads the primary. The home row is not an auth check. A replica
+    home that is less than 1 s old is the same risk that the colo cache of the homes
+    (`SIGNAL_ROUTE_CACHE_TTL_S`) and `ingressHome` accept now: one ticket can use the old home, and
+    the Worker can write `ingress_signal_home` one more time.
+  - When the ticket asks only for webhook and Telegram routes, the route batch runs in the session at
+    the client bookmark when the host sends `X-OpenBot-D1-Bookmark`. That session shows all the writes
+    that the host saw before. Thus, a route
+    that the host registered is in the ticket. The desktop host sends the bookmark that it got from
+    its last account request. When the host sends no bookmark, the route batch stays on the primary.
+    The reason is the webhook route: after a host registers a webhook route
+    (`host-events-service.ts`), it calls `WebhookRelay.refresh()` at once. This reconnects the ingress
+    socket and asks for a new ticket less than 1 s after the primary write. The host does not ask
+    for a ticket on a timer, and Signal resumes the ingress socket with the routes of the old ticket.
+    Thus, a replica that does not have the new route yet keeps the route out of the ticket until the
+    next reconnect, and Signal sends 503 for that route. A replica read without a bookmark is not
+    safe for this case. A ticket that also asks for Slack or Discord routes reads all routes on the
+    primary: the browser writes those routes in the OAuth callback, and the host bookmark does not
+    show that write.
+  - The webhook query compares `account_id` with the `owner_user_id` of the authenticated host, not
+    with a subquery on `remote_hosts`. The ticket signs the same value as `userId`. Thus, the owner
+    guard uses no replica data. The host authentication (`authenticateHost`) does not change.
+  - A route that is removed less than 1 s before the ticket can be in a ticket from the session. A
+    primary read can also occur just before a remove, so this is not a new risk. Signal removes a
+    webhook route that has a `linkedAt` before the revoke (`#webhookRouteFloor`). Signal adds a new
+    Telegram chat to the ingress socket directly (`linkTelegramChat`), so the ticket does not have to
+    show a new chat.
+  - The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -632,6 +677,20 @@ retry. For the other cuts, the script checks:
 - `credits`: with a settled `billing` truth, a credit change reads no main D1 bookmark, and
   AccountLive gets the `credits` change. With the truth `main` or with a hold, the change keeps the
   `first-primary` bookmark read. With the cut off, each credit change reads the bookmark.
+- `register`: a repeat register of an owned host with its stored credential makes 1 statement
+  (3 with the cut off). A repeat register with a new credential makes 8 statements (11 with the cut
+  off), writes no owner membership, rotates the credential and increases the auth epoch. A first
+  register makes the host and the owner membership. A member that is not the owner and a host that
+  another account reserved, or that has a deleted reservation, are refused on both sides. An owner
+  transfer between the read and the write is refused on both sides and does not give the owner role
+  back. A host removal between the read and the write is refused with the cut on and gives no owner
+  membership. With the cut off, the register gives the owner membership back.
+- `ingress`: with a client bookmark, a ticket reads the home row and the webhook routes from no
+  primary session. Without a bookmark, a ticket reads the home row from no primary session, and the
+  routes come from the primary. Each ticket has only the routes of the host owner and no revoked
+  route. When the replica session has no home row, the ticket reads the primary and keeps the stored
+  home. A wrong machine token gets no ticket. With the cut off, the two checks of the primary reads
+  fail.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.
