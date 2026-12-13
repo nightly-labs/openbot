@@ -372,13 +372,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
-  "server.settings.experimentalEmail": "E-posta",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-posta",
+  "server.settings.emailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
-  "server.settings.experimentalEmailDefault": "Varsayılan posta kutusu",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Varsayılan posta kutusu",
+  "server.settings.emailDefaultDescription":
     "E-posta sayfası bu posta kutusuyla açılır. Önceki sürümün uygulamaları yalnızca bu posta kutusunu gösterir.",
-  "server.settings.experimentalMailboxEmpty": "Önce bir posta kutusu bağla.",
+  "server.settings.emailMailboxEmpty": "Önce bir posta kutusu bağla.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",
   "server.settings.creditsCard": "Krediler",

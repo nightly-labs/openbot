@@ -1218,6 +1218,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-slack
 
+      - name: Run the workflow email E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:workflow-email
+
       - name: Run the workflow channel output E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-channel-output
@@ -1476,6 +1480,7 @@ jobs:
             .openbot-build/workflow-discord-e2e/
             .openbot-build/workflow-telegram-e2e/
             .openbot-build/workflow-slack-e2e/
+            .openbot-build/workflow-email-e2e/
             .openbot-build/workflow-channel-output-e2e/
             .openbot-build/workflow-agent-tools-e2e/
             .openbot-build/workflow-join-e2e/

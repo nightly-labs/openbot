@@ -79,6 +79,15 @@ const SLACK: readonly WorkflowTriggerField[] = [
   field("thread_id", "text", data("threadId"), true),
 ];
 
+const EMAIL: readonly WorkflowTriggerField[] = [
+  field("from", "text", data("from")),
+  field("from_name", "text", data("fromName"), true),
+  field("subject", "text", data("subject")),
+  field("text", "text", data("text")),
+  field("files", "yes/no", data("files")),
+  field("message_id", "text", data("messageId"), true),
+];
+
 const TRIGGER_FIELDS: ReadonlyMap<string, readonly WorkflowTriggerField[]> = new Map<
   WorkflowTriggerType,
   readonly WorkflowTriggerField[]
@@ -88,6 +97,7 @@ const TRIGGER_FIELDS: ReadonlyMap<string, readonly WorkflowTriggerField[]> = new
   ["discord", DISCORD],
   ["telegram", TELEGRAM],
   ["slack", SLACK],
+  ["email", EMAIL],
 ]);
 
 export function workflowTriggerFields(node: Pick<WorkflowNode, "kind" | "fields">): readonly WorkflowTriggerField[] {

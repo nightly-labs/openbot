@@ -4,6 +4,8 @@ import {
   type AgentTaskInput,
   type ConversationSnapshot,
   type DraftAttachment,
+  type EmailOverview,
+  type EmailSettings,
   MESSAGING_LIMITS,
   type OpenBotDesktopApi,
   type ServerSummary,
@@ -30,6 +32,7 @@ import {
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { WORKFLOWS_AGENT_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-agent-files-v1";
 import { WORKFLOWS_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-answers-v1";
+import { WORKFLOWS_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-email-v1";
 import { WORKFLOWS_MEDIA_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-account-v1";
 import { WORKFLOWS_MEDIA_CLIPS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-clips-v1";
 import { WORKFLOWS_MEDIA_SIZE_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-size-v1";
@@ -40,6 +43,7 @@ import { WORKFLOWS_STEP_SETTINGS_CAPABILITY } from "@openbot/contracts/team-prot
 import type {
   WorkflowChannel,
   WorkflowDiscordServer,
+  WorkflowEmailMailbox,
   WorkflowPlace,
   WorkflowSlackWorkspace,
   WorkflowTelegramChat,
@@ -79,6 +83,7 @@ export interface WorkflowHost {
   discordServers(): Promise<WorkflowDiscordServer[]>;
   telegramChats(): Promise<WorkflowTelegramChat[]>;
   slackWorkspaces(): Promise<WorkflowSlackWorkspace[]>;
+  emailMailboxes(): Promise<WorkflowEmailMailbox[]>;
   agentLevels(): Promise<AgentAccessLevels | null>;
   githubSupported(): boolean;
   githubManageSupported(): boolean;
@@ -123,6 +128,31 @@ export function checkPicture(file: File, maxBytes: number, clips: boolean): stri
   if (!mimeType) throw new Error(t(clips ? "error.workflow.assetType" : "error.workflow.pictureType"));
   if (file.size > maxBytes) throw new Error(t("error.attachment.fileTooLarge"));
   return mimeType;
+}
+
+export async function workflowEmailMailboxes(
+  settings: () => Promise<EmailSettings>,
+  overview: () => Promise<EmailOverview>,
+): Promise<WorkflowEmailMailbox[]> {
+  if (!(await settings()).enabled) return [];
+  const { accounts, folders, rules, domainRules = [] } = await overview();
+  return accounts.map((account) => {
+    const watched = new Set(
+      [...rules, ...domainRules].filter((rule) => rule.accountId === account.id).map((rule) => rule.folderPath),
+    );
+    return {
+      accountId: account.id,
+      address: account.address,
+      folders: folders
+        .filter(
+          (folder) =>
+            folder.accountId === account.id &&
+            folder.selectable &&
+            (folder.role === "inbox" || folder.path.toUpperCase() === "INBOX" || watched.has(folder.path)),
+        )
+        .map((folder) => ({ path: folder.path, name: folder.name })),
+    };
+  });
 }
 
 export function keptPicture(fileId: string, file: File, mimeType: string, previewUrl: string | null): StoredFileRow {
@@ -365,6 +395,13 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
           name: option.connectionName,
           channels: option.places.map((place) => ({ id: place.id, name: place.name.replace(/^#/u, "") })),
         }));
+    },
+    async emailMailboxes() {
+      if (!serverCanAdminister(server(), WORKFLOWS_EMAIL_CAPABILITY)) return [];
+      return workflowEmailMailboxes(
+        () => window.openbot.email.settings(serverId),
+        () => window.openbot.email.overview(serverId),
+      ).catch(() => []);
     },
     async agentLevels() {
       if (local() || serverRoleCanAdminister(server())) return null;

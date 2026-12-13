@@ -381,13 +381,12 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "הצג את דף ה-CRM לבעלים ולמנהלים, אפשר לסוכנים לקרוא את ה-CRM וסנכרן את Stripe. כשמכבים אותו, הנתונים נשארים.",
-  "server.settings.experimentalEmail": "דואר",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "דואר",
+  "server.settings.emailDescription":
     "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",
-  "server.settings.experimentalEmailDefault": "תיבת דואר ברירת מחדל",
-  "server.settings.experimentalEmailDefaultDescription":
-    "דף האימייל נפתח בתיבה זו. אפליקציות מגרסה קודמת מציגות רק את התיבה הזו.",
-  "server.settings.experimentalMailboxEmpty": "חבר תיבת דואר תחילה.",
+  "server.settings.emailDefault": "תיבת דואר ברירת מחדל",
+  "server.settings.emailDefaultDescription": "דף האימייל נפתח בתיבה זו. אפליקציות מגרסה קודמת מציגות רק את התיבה הזו.",
+  "server.settings.emailMailboxEmpty": "חבר תיבת דואר תחילה.",
   "server.settings.agentDefaultsTitle": "ברירות מחדל של סוכנים",
   "server.settings.threadsCard": "שרשורים ואזור זמן",
   "server.settings.creditsCard": "קרדיטים",

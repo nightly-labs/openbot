@@ -112,6 +112,7 @@ const WORKFLOW_RUN_KINDS: Record<WorkflowRunSource, string> = {
   discord: "Discord message run",
   telegram: "Telegram message run",
   slack: "Slack message run",
+  email: "new email run",
 };
 
 export type DeliveryInputItem =

@@ -69,6 +69,7 @@ import { migration as migration0075 } from "./0075-agent-routine-check-script";
 import { migration as migration0076 } from "./0076-messaging-group-every-message";
 import { migration as migration0077 } from "./0077-agent-thread-workflow";
 import { migration as migration0078 } from "./0078-thread-file-history";
+import { migration as migration0079 } from "./0079-email-workflows";
 import type { OpenBotMigration } from "./migration";
 
 /** Every migration, in order. A new migration is a new file with the next version, added at the end. */
@@ -144,4 +145,5 @@ export const MIGRATIONS: readonly OpenBotMigration[] = [
   migration0076,
   migration0077,
   migration0078,
+  migration0079,
 ];

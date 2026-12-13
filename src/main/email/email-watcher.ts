@@ -1,11 +1,15 @@
 import type { EmailDomainRule, EmailErrorCode, EmailRule } from "@openbot/contracts/ipc";
 import { emailDomainCovers } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Scope } from "effect";
-import type { ImapFlow } from "imapflow";
+import type { FetchMessageObject, ImapFlow } from "imapflow";
 import { refsByFolder } from "./email-apply";
 import { emailError } from "./email-errors";
 import { closeImap, connectImap, failureContext, type ImapSession, imapSession, type MailAccess } from "./email-imap";
+import { messageTime, person } from "./email-list";
 import type { EmailError } from "./email-operations";
+import type { EmailAutoSubmitted } from "./email-send";
+import { hasAttachments } from "./email-structure";
+import { messageIds, parseHeaderBlock } from "./email-text";
 import type { EmailThrottle } from "./email-throttle";
 
 const INBOX = "INBOX";
@@ -14,11 +18,26 @@ const LAST_BACKOFF_MS = 5 * 60_000;
 const POLL_MS = 2 * 60_000;
 const SETTLE_MS = 1_000;
 const FIRST_PASS_MESSAGES = 100;
+const ARRIVAL_WINDOW_MS = 24 * 60 * 60_000;
+
+export interface EmailArrival {
+  accountId: string;
+  folderPath: string;
+  uid: number | null;
+  messageId: string | null;
+  from: { name: string; address: string };
+  subject: string;
+  at: string;
+  files: boolean;
+  automatic: EmailAutoSubmitted | null;
+}
 
 export interface EmailWatcherOptions {
   rules: (accountId: string) => readonly EmailRule[];
   domainRules: (accountId: string) => readonly EmailDomainRule[];
   onMail: (accountId: string) => void;
+  wantsArrivals: (accountId: string) => boolean;
+  onArrived: (arrivals: readonly EmailArrival[]) => void;
   onState: (accountId: string, error: EmailErrorCode | null) => void;
   throttle: EmailThrottle;
 }
@@ -103,39 +122,113 @@ function batches(uids: readonly number[]): number[][] {
   return result;
 }
 
+interface InboxPass {
+  accountId: string;
+  rules: SenderRules;
+  arrivals: boolean;
+}
+
+function automaticOf(message: FetchMessageObject): EmailAutoSubmitted | null {
+  const headers = parseHeaderBlock(message.headers);
+  const submitted = (headers.get("auto-submitted") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  const precedence = (headers.get("precedence") ?? "").trim().toLowerCase();
+  if (submitted === "auto-replied" || precedence === "auto_reply") return "auto-replied";
+  return submitted && submitted !== "no" ? "auto-generated" : null;
+}
+
+function arrivalOf(
+  accountId: string,
+  message: FetchMessageObject,
+  folderPath: string,
+  uid: number | null,
+): EmailArrival {
+  const sender = person(message.envelope?.from?.[0] ?? message.envelope?.sender?.[0]);
+  return {
+    accountId,
+    folderPath,
+    uid,
+    messageId: messageIds(message.envelope?.messageId)[0] ?? null,
+    from: sender,
+    subject: message.envelope?.subject ?? "",
+    at: new Date(messageTime(message) || Date.now()).toISOString(),
+    files: hasAttachments(message.bodyStructure),
+    automatic: automaticOf(message),
+  };
+}
+
+function recent(message: FetchMessageObject, now: number): boolean {
+  const received = message.internalDate ? new Date(message.internalDate).getTime() : now;
+  return Number.isFinite(received) && now - received <= ARRIVAL_WINDOW_MS;
+}
+
 const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
   session: ImapSession,
-  rules: SenderRules,
+  pass: InboxPass,
   seen: SeenInbox | null,
 ) {
-  return yield* session.withMailbox(INBOX, (mailbox) =>
+  const { rules } = pass;
+  const found: EmailArrival[] = [];
+  const reached = yield* session.withMailbox(INBOX, (mailbox) =>
     Effect.gen(function* () {
       const validity = String(mailbox.uidValidity);
-      const afterUid = seen?.validity === validity ? seen.uid : 0;
+      const known = seen?.validity === validity;
+      const afterUid = known ? seen.uid : 0;
       const empty = rules.exact.length === 0 && rules.domains.length === 0;
-      if (empty && afterUid === 0) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
-      const found = yield* session.call((client) =>
+      const reports = pass.arrivals && known;
+      if (empty && afterUid === 0 && !reports) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
+      const searched = yield* session.call((client) =>
         client.search(afterUid > 0 ? { uid: `${afterUid + 1}:*` } : { all: true }, { uid: true }),
       );
-      const uids = newUids(found || [], afterUid);
+      const uids = newUids(searched || [], afterUid);
       const reached: SeenInbox = { validity, uid: Math.max(afterUid, uids[0] ?? 0, mailbox.uidNext - 1) };
       const destinationOf = senderMatches(rules);
-      if (uids.length === 0 || empty) return reached;
+      if (uids.length === 0 || (empty && !reports)) return reached;
+      const now = Date.now();
       for (const batch of batches(uids)) {
         const fetched = yield* session.call((client) =>
-          client.fetchAll(batch, { uid: true, envelope: true }, { uid: true }),
+          client.fetchAll(
+            batch,
+            reports
+              ? {
+                  uid: true,
+                  envelope: true,
+                  bodyStructure: true,
+                  internalDate: true,
+                  headers: ["auto-submitted", "precedence"],
+                }
+              : { uid: true, envelope: true },
+            { uid: true },
+          ),
         );
         const moves = fetched.flatMap((message) => {
           const destination = destinationOf(message.envelope?.from?.[0]?.address);
           return destination && destination !== INBOX ? [{ folderPath: destination, uid: message.uid }] : [];
         });
+        const movedTo = new Map<number, string>();
+        const newUid = new Map<number, number>();
         for (const [destination, moved] of refsByFolder(moves)) {
-          yield* session.call((client) => client.messageMove(moved, destination, { uid: true })).pipe(Effect.ignore);
+          const result = yield* session
+            .call((client) => client.messageMove(moved, destination, { uid: true }))
+            .pipe(Effect.catch(() => Effect.succeed(false as const)));
+          if (!result) continue;
+          for (const uid of moved) movedTo.set(uid, destination);
+          if (result.uidMap) for (const [from, to] of result.uidMap) newUid.set(from, to);
+        }
+        if (!reports) continue;
+        for (const message of fetched) {
+          if (!recent(message, now)) continue;
+          const destination = movedTo.get(message.uid);
+          found.push(
+            destination
+              ? arrivalOf(pass.accountId, message, destination, newUid.get(message.uid) ?? null)
+              : arrivalOf(pass.accountId, message, INBOX, message.uid),
+          );
         }
       }
       return reached;
     }),
   );
+  return { reached, arrivals: found.sort((left, right) => left.at.localeCompare(right.at)) };
 });
 
 const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
@@ -151,7 +244,17 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
         const session = imapSession(client, failureContext(access.account, options.throttle));
         const signals = listen(client);
         options.onState(accountId, null);
-        inbox.seen = yield* applyRules(session, rulesFor(options, accountId), inbox.seen);
+        const pass = (): InboxPass => ({
+          accountId,
+          rules: rulesFor(options, accountId),
+          arrivals: options.wantsArrivals(accountId),
+        });
+        const check = Effect.fn("EmailWatcher.check")(function* () {
+          const result = yield* applyRules(session, pass(), inbox.seen);
+          inbox.seen = result.reached;
+          if (result.arrivals.length > 0) options.onArrived(result.arrivals);
+        });
+        yield* check();
         while (!signals.closed) {
           const woke = yield* Effect.raceFirst(
             Effect.as(nextSignal(signals), true),
@@ -167,7 +270,7 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
           const arrived = signals.arrived;
           signals.pending = false;
           signals.arrived = false;
-          if (arrived) inbox.seen = yield* applyRules(session, rulesFor(options, accountId), inbox.seen);
+          if (arrived) yield* check();
           options.onMail(accountId);
         }
         return yield* Effect.fail<EmailError>(emailError("network"));
@@ -176,10 +279,13 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
   );
 });
 
-function watchAccount(access: MailAccess, options: EmailWatcherOptions): Effect.Effect<never> {
+function watchAccount(
+  access: MailAccess,
+  options: EmailWatcherOptions,
+  inbox: { seen: SeenInbox | null },
+): Effect.Effect<never> {
   return Effect.suspend(() => {
     let backoff = FIRST_BACKOFF_MS;
-    const inbox: { seen: SeenInbox | null } = { seen: null };
     return Effect.forever(
       Effect.gen(function* () {
         const started = Date.now();
@@ -195,6 +301,7 @@ function watchAccount(access: MailAccess, options: EmailWatcherOptions): Effect.
 
 export class EmailWatcher {
   readonly #options: EmailWatcherOptions;
+  readonly #inboxes = new Map<string, { seen: SeenInbox | null }>();
   #scope: Scope.Closeable | null = null;
 
   constructor(options: EmailWatcherOptions) {
@@ -206,7 +313,14 @@ export class EmailWatcher {
       yield* this.stop();
       const scope = Scope.makeUnsafe();
       this.#scope = scope;
-      for (const access of accesses) yield* Effect.forkIn(watchAccount(access, this.#options), scope);
+      const inboxes = this.#inboxes;
+      for (const accountId of inboxes.keys())
+        if (!accesses.some((access) => access.account.id === accountId)) inboxes.delete(accountId);
+      for (const access of accesses) {
+        const inbox = inboxes.get(access.account.id) ?? { seen: null };
+        inboxes.set(access.account.id, inbox);
+        yield* Effect.forkIn(watchAccount(access, this.#options, inbox), scope);
+      }
     });
   }
 

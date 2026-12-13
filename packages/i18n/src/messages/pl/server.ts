@@ -383,13 +383,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Pokaż stronę CRM właścicielom i administratorom, pozwól agentom czytać CRM i synchronizuj Stripe. Po wyłączeniu dane zostają.",
-  "server.settings.experimentalEmail": "Poczta",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Poczta",
+  "server.settings.emailDescription":
     "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",
-  "server.settings.experimentalEmailDefault": "Domyślna skrzynka",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Domyślna skrzynka",
+  "server.settings.emailDefaultDescription":
     "Strona poczty otwiera się na tej skrzynce. Aplikacje z wcześniejszej wersji pokazują tylko tę skrzynkę.",
-  "server.settings.experimentalMailboxEmpty": "Najpierw połącz skrzynkę.",
+  "server.settings.emailMailboxEmpty": "Najpierw połącz skrzynkę.",
   "server.settings.agentDefaultsTitle": "Ustawienia domyślne agentów",
   "server.settings.threadsCard": "Wątki i strefa czasowa",
   "server.settings.creditsCard": "Kredyty",
