@@ -1505,7 +1505,7 @@ export class AttentionRegistry {
         ),
       );
       if (this.#takeovers.get(input.requestId) !== pending) return;
-      pending.pageAlerts = secret.pageAlerts?.() ?? [];
+      pending.pageAlerts = secret.pageAlerts();
       if (outcome === "submitted") {
         const vault = pending.vaultLoginId
           ? `OpenBot filled saved login ${pending.vaultLoginId}; the user did not type it.`

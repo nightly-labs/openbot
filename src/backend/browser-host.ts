@@ -449,7 +449,7 @@ export interface PreparedBrowserSecret {
   vaultFillable: boolean;
   withCode: boolean;
   submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
-  pageAlerts?(): readonly string[];
+  pageAlerts(): readonly string[];
   cancel(): void;
 }
 

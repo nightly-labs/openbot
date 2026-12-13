@@ -543,7 +543,7 @@ async function main(): Promise<void> {
       assert.equal(alerted.outcome._tag === "Success" && alerted.outcome.success, "submitted");
       assert(alerted.elapsedMs < 9_000, `The secure fill waited ${alerted.elapsedMs} ms on the alert.`);
       assert.deepEqual(await page(alerted.contents), { saved: SECURE_PASSWORD, host: "smtp.example.test" });
-      const alerts = alerted.prepared.pageAlerts?.() ?? [];
+      const alerts = alerted.prepared.pageAlerts();
       assert.equal(alerts.length, 1, "The agent did not get the alert text.");
       assert.match(alerts[0] ?? "", /^Saved for /);
       assert(!alerts.some((alert) => alert.includes(SECURE_PASSWORD)), "The alert text kept the filled password.");
@@ -557,7 +557,7 @@ async function main(): Promise<void> {
       assert.equal(secureInputFailure(asked.outcome.failure), SECURE_SUBMIT_ASKED);
       assert(asked.elapsedMs < 5_000, `The secure fill waited ${asked.elapsedMs} ms on the question.`);
       assert.equal((await box).message, "Replace the saved settings?");
-      assert.equal(asked.prepared.pageAlerts?.().length ?? 0, 0);
+      assert.equal(asked.prepared.pageAlerts().length, 0);
       phase("secure-submit-question-takeover");
       await runCauseEffect(host.beginTakeover(asked.tabId));
       host.endTakeover(asked.tabId, true);
@@ -581,7 +581,7 @@ async function main(): Promise<void> {
       phase("secure-submit-plain");
       const plain = await secureFill("Save");
       assert.equal(plain.outcome._tag === "Success" && plain.outcome.success, "submitted");
-      assert.equal(plain.prepared.pageAlerts?.().length ?? 0, 0);
+      assert.equal(plain.prepared.pageAlerts().length, 0);
       assert.equal((await page(plain.contents)).saved, SECURE_PASSWORD);
       recordCases("secure-submit-without-dialog");
     }
