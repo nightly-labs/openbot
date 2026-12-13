@@ -303,6 +303,7 @@ import {
 import {
   apiKeyFormSpec,
   BROWSER_TAKEOVER_BLOCKS_TOOLS,
+  browserUserControlHeldResult,
   browserUserControlResult,
   healthFormSpec,
   locationFormSpec,
@@ -1124,7 +1125,11 @@ export class OpenBotToolRouter {
               return;
             }
             const userControl = (tabId: string) =>
-              this.#browser.awaitUserControlRelease(tabId).pipe(Effect.as(browserUserControlResult()));
+              this.#browser
+                .awaitUserControlRelease(tabId)
+                .pipe(
+                  Effect.map((released) => (released ? browserUserControlResult() : browserUserControlHeldResult())),
+                );
             const operation = Effect.gen({ self: this }, function* () {
               const heldTabId = this.#browser.userControlTabFor(params);
               if (heldTabId) return yield* userControl(heldTabId);
