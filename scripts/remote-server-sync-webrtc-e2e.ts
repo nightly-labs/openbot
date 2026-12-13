@@ -357,6 +357,7 @@ class LoopbackLink {
   injectedCapabilitiesRequired = 0;
   #probe: { requestId: string; peerId: string; held: string | ArrayBuffer } | null = null;
   readonly hostEvents: TeamProtocolV2EventFrame[] = [];
+  recordHostEvents = false;
   eventGate: Promise<void> | null = null;
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
@@ -407,7 +408,7 @@ class LoopbackLink {
       return Effect.sync(() => queueMicrotask(() => this.host.emit("data", probe.peerId, "rpc", probe.held)));
     }
     const frame = channel === "events" ? eventFrame(data) : null;
-    if (frame) this.hostEvents.push(frame);
+    if (frame && this.recordHostEvents) this.hostEvents.push(frame);
     const message = syncEvent(frame);
     if (message && this.dropSyncEvent?.(message)) {
       this.dropSyncEvent = null;
@@ -1184,9 +1185,9 @@ try {
   await step(
     "A slow events channel gets only the newest agent list and runtime snapshot, with no sequence gap",
     async () => {
-      const start = loopback.hostEvents.length;
+      loopback.recordHostEvents = true;
       const resetsBefore = resets();
-      const sent = () => loopback.hostEvents.slice(start);
+      const sent = () => loopback.hostEvents;
       const payloadType = (frame: TeamProtocolV2EventFrame) =>
         frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
           ? frame.payload.type
@@ -1214,11 +1215,13 @@ try {
         loopback.eventGate = null;
         release();
       }
+      const hasNewestList = () => sent().some((frame) => JSON.stringify(frame).includes("Newest list"));
       const frames = await until(client, () => {
         const types = sent().map(payloadType);
         const marker = types.indexOf("browser-user-control-changed");
-        return marker !== -1 && types.lastIndexOf("runtime-snapshot") > marker ? sent() : null;
+        return marker !== -1 && types.lastIndexOf("runtime-snapshot") > marker && hasNewestList() ? [...sent()] : null;
       });
+      loopback.recordHostEvents = false;
       const types = frames.map(payloadType);
       const sequences = frames.flatMap((frame) => (frame.type === "event" ? [frame.sequence] : []));
       assert.equal(sequences.length, frames.length, "The host sent event-reset on a slow events channel.");
@@ -1236,8 +1239,8 @@ try {
       const newest = lists.findIndex((list) => list.includes("Newest list"));
       const marker = types.indexOf("browser-user-control-changed");
       assert.ok(
-        newest !== -1 && newest < marker,
-        `The newest agent list did not keep the place of the older one: ${types.join(", ")}.`,
+        newest > marker,
+        `The newest agent list came before an event that the host sent earlier: ${types.join(", ")}.`,
       );
       return {
         emittedSnapshots: 25,

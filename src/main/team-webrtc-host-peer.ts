@@ -209,11 +209,10 @@ const MAXIMUM_KEPT_RESPONSES = 1_000;
 const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
 const MAXIMUM_DESKTOP_STREAMS = 6;
-const AGENT_LIST_STATE = "agents-changed";
 const LATEST_STATE_EVENTS: ReadonlyMap<string, string> = new Map([
   ["runtime-snapshot", "runtime-snapshot"],
-  ["agents-changed", AGENT_LIST_STATE],
-  ["bots-changed", AGENT_LIST_STATE],
+  ["agents-changed", "agents-changed"],
+  ["bots-changed", "agents-changed"],
   ["browser-changed", "browser-changed"],
   ["browser-control-changed", "browser-control-changed"],
 ]);
@@ -1266,12 +1265,11 @@ export class TeamWebRtcHostPeer {
       this.#events.length >= MAXIMUM_BUFFERED_EVENTS ||
       this.#eventCharacters + event.frame.length > MAXIMUM_BUFFERED_EVENT_CHARACTERS
     ) {
+      if (this.#events.length > 0) this.#eventResetPending = true;
       this.#events.splice(0);
       this.#eventCharacters = 0;
-      this.#eventResetPending = true;
     }
-    if (replaced && event.latestState === AGENT_LIST_STATE) this.#events.splice(index, 0, event);
-    else this.#events.push(event);
+    this.#events.push(event);
     this.#eventCharacters += event.frame.length;
   }
 
