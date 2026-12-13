@@ -117,7 +117,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import {
   CLIENT_COMPUTER_CAPABILITY,
-  type ClientComputerCommandEvent,
+  type ClientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   readTeamClientKind,
@@ -1361,7 +1361,7 @@ export class TeamApiServer {
     return this.#sendClientSessionEvent(memberId, sessionId, CLIENT_BROWSER_CAPABILITY, event);
   }
 
-  #sendClientComputerCommand(memberId: string, sessionId: string, event: ClientComputerCommandEvent): boolean {
+  #sendClientComputerCommand(memberId: string, sessionId: string, event: ClientComputerEvent): boolean {
     return this.#sendClientSessionEvent(memberId, sessionId, CLIENT_COMPUTER_CAPABILITY, event);
   }
 
@@ -1369,7 +1369,7 @@ export class TeamApiServer {
     memberId: string,
     sessionId: string,
     capability: string,
-    event: ClientBrowserCommandEvent | ClientComputerCommandEvent,
+    event: ClientBrowserCommandEvent | ClientComputerEvent,
   ): boolean {
     const payload = JSON.stringify(event);
     let sent = false;

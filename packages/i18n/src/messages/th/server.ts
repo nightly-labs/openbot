@@ -906,6 +906,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "แสดงเนื้อหาของโฟลเดอร์ {path}",
   "server.computer.approve.open": "เปิด {target}",
   "server.computer.approve.screenshot": "จับภาพหน้าจอของจอแสดงผลหลัก",
+  "server.computer.approve.rename": "เปลี่ยนชื่อคอมพิวเตอร์เครื่องนี้เป็น {name}",
   "server.computer.approve.deny": "ปฏิเสธ",
   "server.computer.approve.allow": "อนุญาต",
   "server.computer.approve.always": "อนุญาตเอเจนต์นี้เสมอ",

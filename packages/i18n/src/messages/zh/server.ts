@@ -875,6 +875,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "显示文件夹 {path} 的内容",
   "server.computer.approve.open": "打开 {target}",
   "server.computer.approve.screenshot": "截取主显示器的截图",
+  "server.computer.approve.rename": "将这台电脑重命名为 {name}",
   "server.computer.approve.deny": "不允许",
   "server.computer.approve.allow": "允许",
   "server.computer.approve.always": "始终允许该助手",

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,7 +8,7 @@ import {
   decodeClientComputerAnswer,
   decodeClientComputerPresence,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { runUserComputerTool, userComputerTurnNote } from "../src/backend/agent/client-computer-tools";
 import {
   type ClientComputerApproval,
@@ -83,24 +84,29 @@ async function main() {
     {
       computerId: () => machine.id,
       computerName: () => machine.name,
-      renameComputer: async (name) => {
-        machine.name = name;
-        client.reconcile();
-      },
+      renameComputer: (name) =>
+        Effect.sync(() => {
+          machine.name = name;
+          client.reconcile();
+        }),
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
       access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
       serverName: () => "Team VPS",
-      post: async (_serverId, route, body) => {
-        const wire = JSON.parse(JSON.stringify(body));
-        if (route === CLIENT_COMPUTER_ROUTES.presence) {
-          hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
-          posts.push({ route, body: wire, accepted: true });
-          return;
-        }
-        const accepted = hub.resolve(MEMBER_ID, SESSION_ID, decodeClientComputerAnswer(wire));
-        posts.push({ route, body: wire, accepted });
-        if (!accepted) throw new Error("404 clientComputerCommandUnknown");
-      },
+      post: (_serverId, route, body) =>
+        Effect.try({
+          try: () => {
+            const wire = JSON.parse(JSON.stringify(body));
+            if (route === CLIENT_COMPUTER_ROUTES.presence) {
+              hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
+              posts.push({ route, body: wire, accepted: true });
+              return;
+            }
+            const accepted = hub.resolve(MEMBER_ID, SESSION_ID, decodeClientComputerAnswer(wire));
+            posts.push({ route, body: wire, accepted });
+            if (!accepted) throw new Error("404 clientComputerCommandUnknown");
+          },
+          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        }),
     },
     {
       approve: (request, signal) => {
@@ -119,7 +125,7 @@ async function main() {
           ),
         );
       },
-      screenshot: async () => ({ base64: PIXEL, width: 1440, height: 900 }),
+      screenshot: () => Effect.succeed({ base64: PIXEL, width: 1440, height: 900 }),
       imageFile: async () => ({ base64: PIXEL, width: 16, height: 16 }),
       open: async (target) => {
         opened.push(target);
@@ -132,21 +138,25 @@ async function main() {
     {
       computerId: () => "machine-bob-linux",
       computerName: () => "Build box",
-      renameComputer: async () => undefined,
+      renameComputer: () => Effect.void,
       sharedServerIds: () => [SERVER_ID],
       access: () => "full",
       serverName: () => "Team VPS",
-      post: async (_serverId, route, body) => {
-        const wire = JSON.parse(JSON.stringify(body));
-        if (route === CLIENT_COMPUTER_ROUTES.presence)
-          hub.setPresence(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerPresence(wire));
-        else if (!hub.resolve(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerAnswer(wire)))
-          throw new Error("404 clientComputerCommandUnknown");
-      },
+      post: (_serverId, route, body) =>
+        Effect.try({
+          try: () => {
+            const wire = JSON.parse(JSON.stringify(body));
+            if (route === CLIENT_COMPUTER_ROUTES.presence)
+              hub.setPresence(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerPresence(wire));
+            else if (!hub.resolve(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerAnswer(wire)))
+              throw new Error("404 clientComputerCommandUnknown");
+          },
+          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        }),
     },
     {
       approve: async () => "deny",
-      screenshot: async () => ({ base64: PIXEL, width: 1, height: 1 }),
+      screenshot: () => Effect.succeed({ base64: PIXEL, width: 1, height: 1 }),
       imageFile: async () => null,
       open: async () => undefined,
     },
@@ -161,6 +171,20 @@ async function main() {
   });
   const tool = (args: unknown, agent = AGENT) => Effect.runPromise(runUserComputerTool(hub, [MEMBER_ID], agent, args));
   const shared = () => hub.computers(MEMBER_ID)[0] ?? null;
+  const results = () => posts.filter((post) => post.route === CLIENT_COMPUTER_ROUTES.result).length;
+  const pidFile = async (name: string) => {
+    const file = join(home, name);
+    if (
+      !(await until(() =>
+        readFile(file, "utf8").then(
+          (value) => value.trim() !== "",
+          () => false,
+        ),
+      ))
+    )
+      return null;
+    return Number((await readFile(file, "utf8")).trim());
+  };
 
   try {
     client.reconcile();
@@ -229,6 +253,35 @@ async function main() {
       { wrote, appended, read, binary, listed, missing, questions: asked.length },
     );
 
+    execFileSync("mkfifo", [join(home, "pipe")]);
+    const fifo = await tool({ action: "read_file", path: "~/pipe" });
+    await writeFile(join(home, "long.txt"), "x".repeat(200_000));
+    const long = await tool({ action: "read_file", path: "~/long.txt" });
+    check(
+      "read_file refuses a special file such as a FIFO and reads at most 150 KB of a long file",
+      !fifo.success &&
+        text(fifo).includes("is not a regular file") &&
+        long.success &&
+        text(long).endsWith("[Only the first 146 KB of 195 KB were read.]"),
+      { fifo, long: text(long).slice(-80) },
+    );
+
+    const resultsBeforeCancel = results();
+    const cancelled = Effect.runFork(
+      runUserComputerTool(hub, [MEMBER_ID], AGENT, {
+        action: "run",
+        command: `sleep 30 & echo $! > "${join(home, "cancel.pid")}"; wait`,
+      }),
+    );
+    const cancelPid = await pidFile("cancel.pid");
+    await Effect.runPromise(Fiber.interrupt(cancelled));
+    const cancelEnded = cancelPid !== null && (await until(() => !alive(cancelPid)));
+    check(
+      "when the agent turn stops, the host cancels the command and the computer stops its process and sends no result",
+      cancelEnded && results() === resultsBeforeCancel,
+      { cancelPid, cancelEnded, results: results() - resultsBeforeCancel },
+    );
+
     const started = Date.now();
     const slow = await tool({
       action: "run",
@@ -260,18 +313,22 @@ async function main() {
       { picture: text(picture), opening, opened },
     );
 
-    const questionsBeforeRename = asked.length;
+    answers.push("deny");
+    const refusedRename = await tool({ action: "rename_machine", name: "Other name" }, OTHER_AGENT);
+    answers.push("allow");
     const renamed = await tool({ action: "rename_machine", name: "  Work   Mac " }, OTHER_AGENT);
     const renamedOnHost = await until(() => shared()?.name === "Work Mac");
+    const renameQuestions = asked.slice(-2).map((request) => request.command);
     check(
-      "rename_machine renames the computer without a question, and the host and the next turn note use the new name",
-      renamed.success &&
+      "rename_machine asks in ask mode; a denied rename keeps the name, and an allowed one reaches the host and the next turn note",
+      !refusedRename.success &&
+        renamed.success &&
         text(renamed).includes('"bob-mac" to "Work Mac"') &&
         machine.name === "Work Mac" &&
         renamedOnHost &&
-        asked.length === questionsBeforeRename &&
+        renameQuestions.every((command) => command.kind === "rename") &&
         userComputerTurnNote(hub.computers(MEMBER_ID)).includes('"Work Mac"'),
-      { renamed, machine, questions: asked.length - questionsBeforeRename },
+      { refusedRename, renamed, machine, renameQuestions },
     );
 
     second.reconcile();
@@ -345,6 +402,19 @@ async function main() {
       { fullRun, questions: asked.length - before },
     );
 
+    const longRun = tool({ action: "run", command: `sleep 30 & echo $! > "${join(home, "share.pid")}"; wait` });
+    const sharePid = await pidFile("share.pid");
+    settings.sharing = false;
+    client.reconcile();
+    const sharingStopped = await longRun;
+    const shareEnded = sharePid !== null && (await until(() => !alive(sharePid)));
+    check(
+      "turning sharing off stops a running command and its process, and the agent gets not-shared",
+      !sharingStopped.success && text(sharingStopped).includes("does not share a computer") && shareEnded,
+      { sharingStopped, sharePid, shareEnded },
+    );
+
+    settings.sharing = true;
     settings.access = "ask";
     client.reconcile();
     await until(() => shared()?.access === "ask");

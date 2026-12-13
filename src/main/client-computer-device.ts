@@ -1,4 +1,7 @@
-import { CLIENT_COMPUTER_LIMITS } from "@openbot/contracts/team-protocol/client-computer-v1";
+import {
+  CLIENT_COMPUTER_LIMITS,
+  type ClientComputerCommand,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { Effect } from "effect";
 import { type Dialog, type NativeImage, nativeImage, type Shell } from "electron";
@@ -7,7 +10,6 @@ import type {
   ClientComputerApproval,
   ClientComputerApprovalRequest,
   ClientComputerDevice,
-  ClientComputerDeviceCommand,
   ClientComputerImage,
 } from "./client-computer-client";
 
@@ -39,7 +41,7 @@ function shortened(value: string): string {
   return value.length <= DETAIL_LIMIT ? value : `${value.slice(0, DETAIL_LIMIT)}…`;
 }
 
-function approvalDetail(t: AppTranslate, command: ClientComputerDeviceCommand): string {
+function approvalDetail(t: AppTranslate, command: ClientComputerCommand): string {
   switch (command.kind) {
     case "run":
       return t("server.computer.approve.run", {
@@ -58,6 +60,8 @@ function approvalDetail(t: AppTranslate, command: ClientComputerDeviceCommand): 
       return t("server.computer.approve.open", { target: shortened(command.target) });
     case "screenshot":
       return t("server.computer.approve.screenshot");
+    case "rename":
+      return t("server.computer.approve.rename", { name: command.name });
   }
 }
 
@@ -91,14 +95,14 @@ export function electronComputerDevice(options: ClientComputerDeviceOptions): Cl
       });
       return APPROVAL_ANSWERS[response] ?? "deny";
     },
-    async screenshot() {
-      const capture = await Effect.runPromise(
-        options.captureScreen().pipe(Effect.mapError((error) => new Error(error.reason))),
-      );
-      const image = encodeComputerImage(nativeImage.createFromBuffer(Buffer.from(capture.png)));
-      if (image === null) throw new Error("The screenshot is empty.");
-      return image;
-    },
+    screenshot: () =>
+      options.captureScreen().pipe(
+        Effect.mapError((error) => new Error(error.reason)),
+        Effect.flatMap((capture) => {
+          const image = encodeComputerImage(nativeImage.createFromBuffer(Buffer.from(capture.png)));
+          return image === null ? Effect.fail(new Error("The screenshot is empty.")) : Effect.succeed(image);
+        }),
+      ),
     async imageFile(file: string) {
       return encodeComputerImage(nativeImage.createFromPath(file));
     },

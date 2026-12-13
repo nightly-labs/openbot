@@ -915,6 +915,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "Показать содержимое папки {path}",
   "server.computer.approve.open": "Открыть {target}",
   "server.computer.approve.screenshot": "Сделать снимок основного экрана",
+  "server.computer.approve.rename": "Переименовать этот компьютер в {name}",
   "server.computer.approve.deny": "Запретить",
   "server.computer.approve.allow": "Разрешить",
   "server.computer.approve.always": "Всегда разрешать этому агенту",

@@ -6,6 +6,7 @@ import {
   type ClientComputerAnswer,
   type ClientComputerCommand,
   type ClientComputerCommandEvent,
+  type ClientComputerEvent,
   type ClientComputerInfo,
   type ClientComputerPresence,
   type ClientComputerResult,
@@ -14,7 +15,7 @@ import {
 import { Effect } from "effect";
 import { type ClientComputer, ClientComputerFailed } from "../backend/agent/client-computer-tools";
 
-type Deliver = (memberId: string, sessionId: string, event: ClientComputerCommandEvent) => boolean;
+type Deliver = (memberId: string, sessionId: string, event: ClientComputerEvent) => boolean;
 
 interface Presence {
   memberId: string;
@@ -158,6 +159,7 @@ export class ClientComputerHub implements ClientComputer {
         this.#pending.delete(event.id);
         resume(Effect.succeed(refused(event.id, "not-shared")));
       }).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => this.#cancel(event.id))),
         Effect.timeoutOrElse({
           duration: this.#timing.waitMs(command),
           orElse: () => Effect.succeed(refused(event.id, "timeout")),
@@ -192,7 +194,15 @@ export class ClientComputerHub implements ClientComputer {
     this.#deliver.clear();
   }
 
-  #send(memberId: string, sessionId: string, event: ClientComputerCommandEvent): boolean {
+  #cancel(id: string): void {
+    const pending = this.#pending.get(id);
+    if (!pending) return;
+    this.#pending.delete(id);
+    if (!pending.undelivered)
+      this.#send(pending.memberId, pending.sessionId, { type: CLIENT_COMPUTER_EVENT, id, cancel: true });
+  }
+
+  #send(memberId: string, sessionId: string, event: ClientComputerEvent): boolean {
     let delivered = false;
     for (const deliver of this.#deliver) delivered = deliver(memberId, sessionId, event) || delivered;
     return delivered;

@@ -117,7 +117,7 @@ import {
   CLIENT_COMPUTER_CAPABILITY,
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerAccess,
-  type ClientComputerCommandEvent,
+  type ClientComputerEvent,
   clientComputerName,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
@@ -263,7 +263,7 @@ interface RemoteServerEvents {
   machineAlert: [serverId: string, event: MachineAlertEvent];
   liveVoice: [serverId: string, event: LiveVoiceEvent];
   geminiLive: [serverId: string, event: GeminiLiveVoiceEvent];
-  clientComputerCommand: [serverId: string, event: ClientComputerCommandEvent];
+  clientComputerCommand: [serverId: string, event: ClientComputerEvent];
   syncChanged: [serverId: string, name: string];
   remoteChatContent: [serverId: string, enabled: boolean];
   attachmentDownload: [progress: AttachmentDownloadProgress];

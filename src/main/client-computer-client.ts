@@ -12,6 +12,7 @@ import {
   type ClientComputerAnswer,
   type ClientComputerCommand,
   type ClientComputerCommandEvent,
+  type ClientComputerEvent,
   type ClientComputerInfo,
   type ClientComputerPlatform,
   type ClientComputerPresence,
@@ -42,12 +43,12 @@ export interface ClientComputerImage {
 export interface ClientComputerApprovalRequest {
   serverName: string;
   agentName: string;
-  command: ClientComputerDeviceCommand;
+  command: ClientComputerCommand;
 }
 
 export interface ClientComputerDevice {
   approve(request: ClientComputerApprovalRequest, signal: AbortSignal): Promise<ClientComputerApproval>;
-  screenshot(): Promise<ClientComputerImage>;
+  screenshot(): Effect.Effect<ClientComputerImage, Error>;
   imageFile(file: string): Promise<ClientComputerImage | null>;
   open(target: string): Promise<void>;
 }
@@ -55,11 +56,11 @@ export interface ClientComputerDevice {
 export interface ClientComputerServers {
   computerId(): string;
   computerName(): string;
-  renameComputer(name: string): Promise<void>;
+  renameComputer(name: string): Effect.Effect<void, Error>;
   sharedServerIds(): readonly string[];
   access(serverId: string): ClientComputerAccess | null;
   serverName(serverId: string): string;
-  post(serverId: string, route: string, body: unknown): Promise<void>;
+  post(serverId: string, route: string, body: unknown): Effect.Effect<void, Error>;
 }
 
 export interface ClientComputerMachine {
@@ -88,7 +89,11 @@ function ioFailure(cause: unknown, subject: string): ClientComputerFailed {
   if (code === "ENOENT") return failed("not-found", subject);
   if (code === "EACCES" || code === "EPERM") return failed("failed", `No permission: ${subject}`);
   if (code === "EISDIR") return failed("failed", `${subject} is a folder. Use list_directory.`);
-  return failed("failed", cause instanceof Error ? cause.message : String(cause));
+  return failed("failed", causeText(cause));
+}
+
+function causeText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 function io<A>(subject: string, run: () => Promise<A>): Effect.Effect<A, ClientComputerFailed> {
@@ -208,13 +213,19 @@ function runShell(
 ): Effect.Effect<RunOutcome, ClientComputerFailed> {
   const shell = shellCommand(machine);
   return Effect.callback<RunOutcome, ClientComputerFailed>((resume) => {
-    const child = spawn(shell.file, [...shell.args, command], {
-      cwd,
-      env: machine.environment,
-      detached: machine.platform !== "win32",
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(shell.file, [...shell.args, command], {
+        cwd,
+        env: machine.environment,
+        detached: machine.platform !== "win32",
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+      });
+    } catch (cause) {
+      resume(Effect.fail(ioFailure(cause, shell.file)));
+      return;
+    }
     const output = new OutputCapture();
     child.stdout?.on("data", output.add);
     child.stderr?.on("data", output.add);
@@ -272,21 +283,30 @@ function looksBinary(bytes: Buffer): boolean {
   return bytes.subarray(0, BINARY_PROBE_BYTES).includes(0);
 }
 
-const readTextFile = Effect.fn("ClientComputer.readTextFile")(function* (file: string, size: number) {
-  const bytes = yield* io(file, async () => {
-    const handle = await open(file, "r");
-    try {
-      const buffer = Buffer.alloc(Math.min(size, TEXT_LIMIT_BYTES));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-      return buffer.subarray(0, bytesRead);
-    } finally {
-      await handle.close();
+async function readStart(file: string): Promise<{ bytes: Buffer; more: boolean }> {
+  const handle = await open(file, "r");
+  try {
+    const buffer = Buffer.alloc(TEXT_LIMIT_BYTES + 1);
+    let filled = 0;
+    while (filled < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
+      if (bytesRead === 0) break;
+      filled += bytesRead;
     }
-  });
-  if (looksBinary(bytes)) return `${file} is a binary file (${sizeText(size)}). It was not read.`;
+    return { bytes: buffer.subarray(0, Math.min(filled, TEXT_LIMIT_BYTES)), more: filled > TEXT_LIMIT_BYTES };
+  } finally {
+    await handle.close();
+  }
+}
+
+const readTextFile = Effect.fn("ClientComputer.readTextFile")(function* (file: string, size: number) {
+  const { bytes, more } = yield* io(file, () => readStart(file));
+  if (looksBinary(bytes))
+    return `${file} is a binary file (${sizeText(Math.max(size, bytes.length))}). It was not read.`;
   const text = cleanText(bytes.toString("utf8"));
-  if (size <= bytes.length) return text;
-  return `${text}\n[Only the first ${sizeText(bytes.length)} of ${sizeText(size)} were read.]`;
+  if (!more) return text;
+  const total = size > bytes.length ? ` of ${sizeText(size)}` : "";
+  return `${text}\n[Only the first ${sizeText(bytes.length)}${total} were read.]`;
 });
 
 const listDirectory = Effect.fn("ClientComputer.listDirectory")(function* (directory: string) {
@@ -327,6 +347,10 @@ function imageResult(image: ClientComputerImage, text: string): ClientComputerRe
 
 export type ClientComputerDeviceCommand = Exclude<ClientComputerCommand, { kind: "rename" }>;
 
+function runKey(serverId: string, id: string): string {
+  return `${serverId}\n${id}`;
+}
+
 export const runClientComputerCommand = Effect.fn("ClientComputer.run")(function* (
   machine: ClientComputerMachine,
   device: ClientComputerDevice,
@@ -345,6 +369,7 @@ export const runClientComputerCommand = Effect.fn("ClientComputer.run")(function
       const file = resolve(command.path);
       const info = yield* io(file, () => stat(file));
       if (info.isDirectory()) return yield* failed("failed", `${file} is a folder. Use list_directory.`);
+      if (!info.isFile()) return yield* failed("failed", `${file} is not a regular file.`);
       if (IMAGE_EXTENSIONS.has(path.extname(file).toLowerCase()) && info.size <= IMAGE_FILE_LIMIT_BYTES) {
         const image = yield* io(file, () => device.imageFile(file));
         if (image) return imageResult(image, `Picture ${file}, ${sizeText(info.size)}`);
@@ -368,10 +393,7 @@ export const runClientComputerCommand = Effect.fn("ClientComputer.run")(function
       return { text: `Opened ${target}.`, image: null };
     }
     case "screenshot": {
-      const image = yield* Effect.tryPromise({
-        try: () => device.screenshot(),
-        catch: (cause) => failed("failed", cause instanceof Error ? cause.message : String(cause)),
-      });
+      const image = yield* device.screenshot().pipe(Effect.mapError((cause) => failed("failed", cause.message)));
       return imageResult(image, "Screenshot of the main display");
     }
   }
@@ -392,8 +414,7 @@ export class ClientComputerClient {
   readonly #machine: ClientComputerMachine;
   readonly #sent = new Map<string, string>();
   readonly #allowed = new Map<string, Set<string>>();
-  readonly #approvals = new Map<string, Set<AbortController>>();
-  readonly #running = new Set<Fiber.Fiber<void>>();
+  readonly #running = new Map<string, { serverId: string; fiber: Fiber.Fiber<void> }>();
   readonly #approvalTurn = Semaphore.makeUnsafe(1);
   readonly #refresh: ReturnType<typeof setInterval>;
   #disposed = false;
@@ -410,22 +431,36 @@ export class ClientComputerClient {
     this.#announce(false);
   };
 
-  readonly receive = (serverId: string, event: ClientComputerCommandEvent): void => {
+  readonly receive = (serverId: string, event: ClientComputerEvent): void => {
     if (this.#disposed) return;
+    const key = runKey(serverId, event.id);
+    if ("cancel" in event) {
+      this.#interrupt(key);
+      return;
+    }
+    if (this.#running.has(key)) return;
     const fiber = Effect.runFork(this.#handle(serverId, event));
-    this.#running.add(fiber);
-    fiber.addObserver(() => this.#running.delete(fiber));
+    this.#running.set(key, { serverId, fiber });
+    fiber.addObserver(() => {
+      if (this.#running.get(key)?.fiber === fiber) this.#running.delete(key);
+    });
   };
 
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
     clearInterval(this.#refresh);
-    for (const controllers of this.#approvals.values()) for (const controller of controllers) controller.abort();
-    for (const fiber of this.#running) Effect.runFork(Fiber.interrupt(fiber));
+    for (const key of [...this.#running.keys()]) this.#interrupt(key);
     for (const serverId of this.#sent.keys())
-      void this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false });
+      Effect.runFork(this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false }));
     this.#sent.clear();
+  }
+
+  #interrupt(key: string): void {
+    const running = this.#running.get(key);
+    if (!running) return;
+    this.#running.delete(key);
+    Effect.runFork(Fiber.interrupt(running.fiber));
   }
 
   #info(access: ClientComputerAccess): ClientComputerInfo | null {
@@ -453,27 +488,33 @@ export class ClientComputerClient {
       if (!refresh && this.#sent.get(serverId) === body) continue;
       if (access === "full") this.#allowed.delete(serverId);
       this.#sent.set(serverId, body);
-      void this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, presence).then((sent) => {
-        if (!sent && this.#sent.get(serverId) === body) this.#sent.delete(serverId);
-      });
+      Effect.runFork(
+        this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, presence).pipe(
+          Effect.tap((sent) =>
+            Effect.sync(() => {
+              if (!sent && this.#sent.get(serverId) === body) this.#sent.delete(serverId);
+            }),
+          ),
+        ),
+      );
     }
     for (const serverId of [...this.#sent.keys()]) {
       if (shared.has(serverId)) continue;
       this.#sent.delete(serverId);
       this.#stopSharing(serverId);
-      void this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false });
+      Effect.runFork(this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false }));
     }
   }
 
   #stopSharing(serverId: string): void {
     this.#allowed.delete(serverId);
-    for (const controller of this.#approvals.get(serverId) ?? []) controller.abort();
+    for (const [key, running] of [...this.#running]) if (running.serverId === serverId) this.#interrupt(key);
   }
 
-  async #post(serverId: string, route: string, body: unknown): Promise<boolean> {
-    return this.#servers.post(serverId, route, body).then(
-      () => true,
-      () => false,
+  #post(serverId: string, route: string, body: unknown): Effect.Effect<boolean> {
+    return this.#servers.post(serverId, route, body).pipe(
+      Effect.as(true),
+      Effect.catch(() => Effect.succeed(false)),
     );
   }
 
@@ -481,9 +522,8 @@ export class ClientComputerClient {
     const deadline = Date.now() + CLIENT_COMPUTER_APPROVAL_MS;
     return this.#answer(serverId, event, deadline).pipe(
       Effect.catch((error) => Effect.succeed(error)),
-      Effect.flatMap((exit) =>
-        Effect.promise(() => this.#post(serverId, CLIENT_COMPUTER_ROUTES.result, answerFor(event.id, exit))),
-      ),
+      Effect.catchDefect((defect) => Effect.succeed(failed("failed", causeText(defect)))),
+      Effect.flatMap((exit) => this.#post(serverId, CLIENT_COMPUTER_ROUTES.result, answerFor(event.id, exit))),
       Effect.asVoid,
     );
   }
@@ -497,19 +537,17 @@ export class ClientComputerClient {
     return Effect.gen(function* () {
       if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
       const command = event.command;
-      if (command.kind === "rename") return yield* self.#rename(command.name);
-      yield* self.#approve(serverId, event, command, deadline);
+      yield* self.#approve(serverId, event, deadline);
       if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+      if (command.kind === "rename") return yield* self.#rename(command.name);
       return yield* runClientComputerCommand(self.#machine, self.#device, command);
     });
   }
 
   #rename(name: string): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     const previous = this.#servers.computerName();
-    return Effect.tryPromise({
-      try: () => this.#servers.renameComputer(name),
-      catch: (cause) => failed("failed", cause instanceof Error ? cause.message : String(cause)),
-    }).pipe(
+    return this.#servers.renameComputer(name).pipe(
+      Effect.mapError((cause) => failed("failed", cause.message)),
       Effect.map(() => ({
         text: `Renamed the computer "${previous}" to "${this.#servers.computerName()}". All servers that it shares with see the new name.`,
         image: null,
@@ -520,7 +558,6 @@ export class ClientComputerClient {
   #approve(
     serverId: string,
     event: ClientComputerCommandEvent,
-    command: ClientComputerDeviceCommand,
     deadline: number,
   ): Effect.Effect<void, ClientComputerFailed> {
     if (this.#servers.access(serverId) === "full" || this.#allowed.get(serverId)?.has(event.agentId)) {
@@ -529,7 +566,7 @@ export class ClientComputerClient {
     const decision = Effect.suspend(() => {
       if (this.#allowed.get(serverId)?.has(event.agentId)) return Effect.succeed<ClientComputerApproval>("allow");
       if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
-      return this.#askPerson(serverId, event, command, deadline);
+      return this.#askPerson(serverId, event, deadline);
     });
     return this.#approvalTurn
       .withPermits(1)(decision)
@@ -549,28 +586,19 @@ export class ClientComputerClient {
   #askPerson(
     serverId: string,
     event: ClientComputerCommandEvent,
-    command: ClientComputerDeviceCommand,
     deadline: number,
   ): Effect.Effect<ClientComputerApproval, ClientComputerFailed> {
     return Effect.callback<ClientComputerApproval, ClientComputerFailed>((resume) => {
       const controller = new AbortController();
-      const controllers = this.#approvals.get(serverId) ?? new Set<AbortController>();
-      controllers.add(controller);
-      this.#approvals.set(serverId, controllers);
-      const forget = () => {
-        controllers.delete(controller);
-        if (controllers.size === 0) this.#approvals.delete(serverId);
-      };
       const expiry = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
       const request = {
         serverName: this.#servers.serverName(serverId),
         agentName: event.agentName,
-        command,
+        command: event.command,
       };
       this.#device.approve(request, controller.signal).then(
         (answer) => {
           clearTimeout(expiry);
-          forget();
           if (!controller.signal.aborted) resume(Effect.succeed(answer));
           else
             resume(
@@ -579,14 +607,12 @@ export class ClientComputerClient {
         },
         () => {
           clearTimeout(expiry);
-          forget();
           resume(Effect.fail(failed("timeout", "")));
         },
       );
       return Effect.sync(() => {
         clearTimeout(expiry);
         controller.abort();
-        forget();
       });
     });
   }

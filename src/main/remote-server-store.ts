@@ -274,6 +274,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
     servers: readonly StoredRemoteServerView[],
   ): Effect.fn.Return<void, RemoteWorkflowError> {
     this.#state.servers = [...servers];
+    this.#state.computerSharing = Object.fromEntries(
+      Object.entries(this.#state.computerSharing).filter(([serverId]) => this.has(serverId)),
+    );
     if (this.#state.activeServerId !== LOCAL_SERVER_ID && !this.has(this.#state.activeServerId)) {
       this.setActiveServerId(LOCAL_SERVER_ID);
     }
@@ -451,6 +454,8 @@ export class RemoteServerStore implements RemoteServerDirectory {
             serverNotifications: structuredClone(this.#state.serverNotifications),
             browserEgressServerIds: [...this.#state.browserEgressServerIds],
             computerSharing: { ...this.#state.computerSharing },
+            computerId: this.#state.computerId,
+            computerName: this.#state.computerName,
           }),
         ),
       ),

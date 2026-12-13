@@ -1191,21 +1191,24 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   home folder, shell and approval mode of each shared computer. `machine` (a name or an id) chooses the
   computer; it is necessary when the member shares more than one, and an unknown or shared name gives a
   text with the names. `list_machines` answers on the host and sends nothing to a computer.
-  `rename_machine` sends the `rename` command; the desktop saves the name with no approval question,
-  because it changes only the label. A turn of many people, a routine run or a message from another agent reaches no
+  `rename_machine` sends the `rename` command, which needs the same approval as the other actions. A
+  rename to the current name answers on the host, and a name that another shared computer has fails
+  there. A turn of many people, a routine run or a message from another agent reaches no
   computer. A failure text that the computer sends is redacted before the model sees it.
 - **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
   "Always allow this agent") with the agent, the server and the full command. "Always allow this agent" lasts for that agent
   and server until the app quits, the mode changes or sharing stops. The approval deadline counts from
   the arrival of the command, so a question that waits behind another one cannot run a command that the
-  host already stopped waiting for. Turning sharing off closes the open questions, and the command does
-  not run.
+  host already stopped waiting for. Turning sharing off closes the open questions and stops the running
+  commands of that server, and the host answers "not shared". When the host stops waiting for a command
+  (the agent turn stops or its deadline ends), it sends the same event with `{ id, cancel: true }`, and
+  the desktop closes the question or stops the command and sends no result.
 - **Execution.** `run` starts the user's login shell (`$SHELL -lc`, `/bin/sh` when `SHELL` is not an
   absolute path; PowerShell on Windows) in its own process group, with no input. At the deadline it
   ends the whole group (`SIGTERM`, then `SIGKILL` after 2 s; `taskkill /T` on Windows). The result has
   the exit code and the start and end of the output (150 KB at most, terminal control characters
-  removed). `read_file` reads at most 150 KB and does not read a binary file; a picture comes back as a
-  JPEG. `list_directory` shows at most 1000 entries. `open` passes `http`, `https` and `mailto` links to
+  removed). `read_file` reads at most 150 KB of a regular file (also when the size is 0, as in `/proc`), refuses
+  other file types and does not read a binary file; a picture comes back as a JPEG. `list_directory` shows at most 1000 entries. `open` passes `http`, `https` and `mailto` links to
   the default browser and opens other targets as a path. `screenshot` captures the main display as a
   JPEG of at most 700,000 base64 characters. `~` and relative paths start at the home folder.
 

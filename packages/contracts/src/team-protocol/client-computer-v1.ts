@@ -68,6 +68,14 @@ export type ClientComputerCommandEvent = {
   command: ClientComputerCommand;
 };
 
+export type ClientComputerCancelEvent = {
+  type: typeof CLIENT_COMPUTER_EVENT;
+  id: string;
+  cancel: true;
+};
+
+export type ClientComputerEvent = ClientComputerCommandEvent | ClientComputerCancelEvent;
+
 export type ClientComputerResult = { text: string; image: string | null };
 
 export const CLIENT_COMPUTER_FAILURE_CODES = ["denied", "not-shared", "not-found", "timeout", "failed"] as const;
@@ -100,6 +108,11 @@ export function clientComputerName(value: unknown): string {
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim();
   return name.length >= 1 && name.length <= CLIENT_COMPUTER_LIMITS.name ? name : invalid();
+}
+
+function commandLine(value: unknown): string {
+  const result = text(value, CLIENT_COMPUTER_LIMITS.command, 1);
+  return result.includes("\0") ? invalid() : result;
 }
 
 function path(value: unknown): string {
@@ -159,7 +172,7 @@ export function decodeClientComputerCommand(value: unknown): ClientComputerComma
     case "run":
       return {
         kind: "run",
-        command: text(value.command, CLIENT_COMPUTER_LIMITS.command, 1),
+        command: commandLine(value.command),
         cwd: value.cwd === null ? null : path(value.cwd),
         timeoutMs: whole(value.timeoutMs, CLIENT_COMPUTER_LIMITS.runMinMs, CLIENT_COMPUTER_LIMITS.runMaxMs),
       };
@@ -185,8 +198,10 @@ export function decodeClientComputerCommand(value: unknown): ClientComputerComma
   }
 }
 
-export function clientComputerCommandEvent(value: unknown): ClientComputerCommandEvent | null {
+export function clientComputerEvent(value: unknown): ClientComputerEvent | null {
   if (!isDynamicRecord(value) || value.type !== CLIENT_COMPUTER_EVENT) return null;
+  if (value.cancel === true)
+    return { type: CLIENT_COMPUTER_EVENT, id: text(value.id, CLIENT_COMPUTER_LIMITS.commandId, 1), cancel: true };
   return {
     type: CLIENT_COMPUTER_EVENT,
     id: text(value.id, CLIENT_COMPUTER_LIMITS.commandId, 1),

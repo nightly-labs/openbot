@@ -1014,6 +1014,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "عرض محتويات المجلد {path}",
   "server.computer.approve.open": "فتح {target}",
   "server.computer.approve.screenshot": "التقاط لقطة شاشة للشاشة الرئيسية",
+  "server.computer.approve.rename": "إعادة تسمية هذا الكمبيوتر إلى {name}",
   "server.computer.approve.deny": "رفض",
   "server.computer.approve.allow": "سماح",
   "server.computer.approve.always": "السماح دائمًا لهذا الوكيل",

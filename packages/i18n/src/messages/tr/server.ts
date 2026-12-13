@@ -881,6 +881,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "{path} klasörünün içeriğini göster",
   "server.computer.approve.open": "{target} öğesini aç",
   "server.computer.approve.screenshot": "Ana ekranın ekran görüntüsünü al",
+  "server.computer.approve.rename": "Bu bilgisayarın adını {name} olarak değiştir",
   "server.computer.approve.deny": "Geri çevir",
   "server.computer.approve.allow": "Kabul et",
   "server.computer.approve.always": "Bu ajana her zaman izin ver",

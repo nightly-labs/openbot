@@ -4726,11 +4726,11 @@ export async function createApplicationServices({
     {
       computerId: () => remoteServers.computerId(),
       computerName: () => remoteServers.computerName(),
-      renameComputer: (name) => Effect.runPromise(remoteServers.renameComputer(name)),
+      renameComputer: (name) => remoteServers.renameComputer(name),
       sharedServerIds: () => remoteServers.sharedComputerServerIds(),
       access: (serverId) => remoteServers.computerSharingAccess(serverId),
       serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,
-      post: (serverId, route, body) => Effect.runPromise(remoteServers.postClientComputer(serverId, route, body)),
+      post: (serverId, route, body) => remoteServers.postClientComputer(serverId, route, body),
     },
     electronComputerDevice({
       dialog,

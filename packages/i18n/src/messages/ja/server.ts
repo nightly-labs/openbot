@@ -868,6 +868,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "フォルダー {path} の内容を表示する",
   "server.computer.approve.open": "{target} を開く",
   "server.computer.approve.screenshot": "メインディスプレイのスクリーンショットを撮る",
+  "server.computer.approve.rename": "このコンピューターの名前を {name} に変更する",
   "server.computer.approve.deny": "拒否",
   "server.computer.approve.allow": "許可",
   "server.computer.approve.always": "このエージェントを常に許可",

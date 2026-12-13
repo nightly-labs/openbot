@@ -922,6 +922,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "Toon de inhoud van de map {path}",
   "server.computer.approve.open": "Open {target}",
   "server.computer.approve.screenshot": "Maak een screenshot van het hoofdscherm",
+  "server.computer.approve.rename": "Wijzig de naam van deze computer in {name}",
   "server.computer.approve.deny": "Weigeren",
   "server.computer.approve.allow": "Toestaan",
   "server.computer.approve.always": "Deze agent altijd toestaan",

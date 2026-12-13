@@ -340,7 +340,7 @@ import {
   CLIENT_COMPUTER_CAPABILITY,
   CLIENT_COMPUTER_ROUTES,
   type ClientComputerCommandEvent,
-  clientComputerCommandEvent,
+  clientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
@@ -22532,8 +22532,8 @@ try {
       socket.addEventListener("message", (message) => {
         const value = JSON.parse(String(message.data));
         if (isDynamicRecord(value) && value.type === "chat-colors-changed") declared = true;
-        const event = clientComputerCommandEvent(value);
-        if (event) events.push(event);
+        const event = clientComputerEvent(value);
+        if (event && !("cancel" in event)) events.push(event);
         for (const wake of waiters) wake();
       });
       await new Promise<void>((resolveOpen, reject) => {

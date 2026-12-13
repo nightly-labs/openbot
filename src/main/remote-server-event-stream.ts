@@ -10,7 +10,7 @@ import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
-import type { ClientComputerCommandEvent } from "@openbot/contracts/team-protocol/client-computer-v1";
+import type { ClientComputerEvent } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   supportsTeamCapability,
   type TeamCurrentCapability,
@@ -122,7 +122,7 @@ export interface RemoteEventStreamOptions {
   onMachineAlert: (serverId: string, event: MachineAlertEvent) => void;
   onLiveVoice: (serverId: string, event: LiveVoiceEvent) => void;
   onGeminiLive: (serverId: string, event: GeminiLiveVoiceEvent) => void;
-  onClientComputerCommand: (serverId: string, event: ClientComputerCommandEvent) => void;
+  onClientComputerCommand: (serverId: string, event: ClientComputerEvent) => void;
   onOffline: (serverId: string) => void;
   onChanged: () => void;
   onEventsOpen: (serverId: string) => void;

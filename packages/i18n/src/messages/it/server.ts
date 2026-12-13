@@ -886,6 +886,7 @@ export const messages = {
   "server.computer.approve.listDirectory": "Mostra il contenuto della cartella {path}",
   "server.computer.approve.open": "Apri {target}",
   "server.computer.approve.screenshot": "Acquisisci uno screenshot dello schermo principale",
+  "server.computer.approve.rename": "Rinomina questo computer in {name}",
   "server.computer.approve.deny": "Rifiuta",
   "server.computer.approve.allow": "Consenti",
   "server.computer.approve.always": "Consenti sempre questo agente",
