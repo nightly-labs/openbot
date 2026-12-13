@@ -27,6 +27,7 @@ export interface FirstRunFlowProps extends SetupProviderProps {
   logoVariant?: AppLogoVariant;
   existingServers?: readonly FirstRunServer[];
   onOpenServer?: (serverId: string, provider: AgentProviderId) => Promise<boolean>;
+  onJoinServer: () => void;
 }
 
 const TEAM_SIZE = 7;
@@ -161,7 +162,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
 
   function trackStep(
     action: "viewed" | "next" | "back" | "skipped",
-    path: FirstRunPath | "existing" = state.path,
+    path: FirstRunPath | "existing" | "join" = state.path,
   ): void {
     desktopAnalytics.track("onboarding_step", { step: shownStep(), action, ...(path ? { path } : {}) });
   }
@@ -272,6 +273,12 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     setState((current) => {
       current.openingServer = null;
     });
+  }
+
+  function joinServer(): void {
+    props.onAnalyticsChoice(state.analytics, state.analyticsTouched);
+    trackStep("next", "join");
+    props.onJoinServer();
   }
 
   function startNew(): void {
@@ -390,6 +397,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
                         reason={blockedReason()}
                         onStartFree={startFree}
                         onUsePlan={usePlan}
+                        onJoinServer={joinServer}
                         analytics={state.analytics}
                         analyticsAsked={state.analyticsAsked}
                         onAnalyticsChange={(enabled) =>
@@ -409,6 +417,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
                       disabled={busy()}
                       onOpen={(server) => void openServer(server)}
                       onStartNew={startNew}
+                      onJoinServer={joinServer}
                       onOpenTerms={() => void onboardingPort().openUrl(TERMS_URL)}
                       onOpenPrivacy={() => void onboardingPort().openUrl(PRIVACY_URL)}
                     />

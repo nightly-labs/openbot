@@ -90,6 +90,7 @@ export const messages = {
   "onboarding.choice.subscription": "使用我的 AI 訂閱",
   "onboarding.choice.subscriptionDetail": "ChatGPT、Claude 或 Grok 訂閱",
   "onboarding.choice.startFreeInstead": "改用免費模型",
+  "onboarding.choice.join": "有邀請？加入伺服器",
   "onboarding.existing.title": "歡迎回來。",
   "onboarding.existing.description": "你的帳戶已在使用 OpenBot。開啟一台伺服器，在這裡繼續。",
   "onboarding.existing.open": "開啟 {name}",

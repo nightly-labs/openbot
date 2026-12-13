@@ -52,6 +52,8 @@ export function AppAccessGate() {
   );
   const updates = useUpdates();
   const [requiredUpdateDismissed, setRequiredUpdateDismissed] = createSignal(false);
+  const [joinChosen, setJoinChosen] = createSignal(false);
+  const backToFirstRun = () => (setup.pendingInviteUrl().trim() ? undefined : () => setJoinChosen(false));
   const updateRequired = () => updates.status().requiredVersion !== undefined && !requiredUpdateDismissed();
   const languageLoaded = createMemo<boolean>((was) => was === true || i18n.ready());
   const started = () => setup.setupLoaded() && platform.appInfo() !== null && languageLoaded();
@@ -155,7 +157,7 @@ export function AppAccessGate() {
                 >
                   <Show when={!setup.setupReadFailed()} fallback={<SetupReadError />}>
                     <Show
-                      when={setup.pendingInviteUrl().trim()}
+                      when={setup.pendingInviteUrl().trim() || joinChosen()}
                       fallback={
                         <Loading fallback={<LoadingScreen />}>
                           <FirstRunFlow
@@ -175,6 +177,7 @@ export function AppAccessGate() {
                             logoVariant={platform.appInfo()?.variant ?? "production"}
                             existingServers={accountServers()}
                             onOpenServer={openServerDuringSetup}
+                            onJoinServer={() => setJoinChosen(true)}
                           />
                         </Loading>
                       }
@@ -192,6 +195,7 @@ export function AppAccessGate() {
                           onPreviewInvite={setup.previewInvite}
                           onJoinRemote={joinRemoteDuringSetup}
                           onLogout={auth.logoutCentralAccount}
+                          onBack={backToFirstRun()}
                         />
                       </Loading>
                     </Show>

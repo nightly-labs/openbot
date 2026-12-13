@@ -13,6 +13,7 @@ export interface FirstRunChoiceProps {
   reason: string;
   onStartFree: () => void;
   onUsePlan: () => void;
+  onJoinServer: () => void;
   analytics: boolean;
   analyticsAsked: boolean;
   onAnalyticsChange: (enabled: boolean) => void;
@@ -85,6 +86,15 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
           />
         </Show>
       </div>
+      <Button
+        type="button"
+        variant="link"
+        class="first-run-join"
+        disabled={props.disabled}
+        onClick={() => props.onJoinServer()}
+      >
+        {t("onboarding.choice.join")}
+      </Button>
       <ConsentNotice onOpenTerms={() => props.onOpenTerms()} onOpenPrivacy={() => props.onOpenPrivacy()} />
       <Show when={props.reason}>
         {(reason) => (

@@ -785,6 +785,10 @@ html:active-view-transition-type(open)::view-transition-new(*) {
   color: var(--openbot-text-dim);
 }
 
+.first-run-join {
+  margin-top: var(--openbot-space-4);
+}
+
 .first-run-choice-reason {
   margin-top: var(--openbot-space-3);
 }

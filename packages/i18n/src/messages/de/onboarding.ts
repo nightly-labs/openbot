@@ -95,6 +95,7 @@ export const messages = {
   "onboarding.choice.subscription": "Mein KI-Abo nutzen",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude oder Grok",
   "onboarding.choice.startFreeInstead": "Lieber kostenlose Modelle",
+  "onboarding.choice.join": "Hast du eine Einladung? Server beitreten",
   "onboarding.existing.title": "Willkommen zurück.",
   "onboarding.existing.description": "Dein Konto nutzt OpenBot bereits. Öffne einen Server, um hier weiterzumachen.",
   "onboarding.existing.open": "{name} öffnen",

@@ -93,6 +93,7 @@ export const messages = {
   "onboarding.choice.subscription": "Utiliser mon abonnement IA",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude ou Grok",
   "onboarding.choice.startFreeInstead": "Plutôt les modèles gratuits",
+  "onboarding.choice.join": "Vous avez une invitation ? Rejoindre un serveur",
   "onboarding.existing.title": "Bon retour.",
   "onboarding.existing.description": "Votre compte utilise déjà OpenBot. Ouvrez un serveur pour continuer ici.",
   "onboarding.existing.open": "Ouvrir {name}",

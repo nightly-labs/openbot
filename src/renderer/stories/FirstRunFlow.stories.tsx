@@ -26,6 +26,7 @@ const args: FirstRunFlowProps = {
   platform: "darwin",
   onSave: fn(async (_provider: AgentProviderId) => undefined),
   onAnalyticsChoice: fn(),
+  onJoinServer: fn(),
   onAddCustomProvider: fn(async () => "restarted" as const),
   customProviders: [],
 };

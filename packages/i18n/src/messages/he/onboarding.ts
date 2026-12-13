@@ -90,6 +90,7 @@ export const messages = {
   "onboarding.choice.subscription": "שימוש במנוי שלי לבינה מלאכותית",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude או Grok",
   "onboarding.choice.startFreeInstead": "שימוש במודלים חינמיים במקום",
+  "onboarding.choice.join": "יש לך הזמנה? הצטרפות לשרת",
   "onboarding.existing.title": "ברוכים השבים.",
   "onboarding.existing.description": "בחשבון שלך כבר יש OpenBot. יש לפתוח שרת כדי להמשיך כאן.",
   "onboarding.existing.open": "פתיחת {name}",
