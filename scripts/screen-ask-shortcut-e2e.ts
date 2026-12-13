@@ -30,6 +30,7 @@ const report = {
   menuBarWithShortcutOff: testMenuBar ? false : null,
   reset: expectConflict ? null : false,
   conflictKeptPrevious: expectConflict ? false : null,
+  resetAll: false,
   preferencesRestored: false,
 };
 const enableKey = "openbot:screen-ask-shortcut";
@@ -60,6 +61,10 @@ async function binding() {
   return { enabled: values.enabled, shortcut: parseShortcutOverrides(values.shortcuts).askScreen };
 }
 
+async function savedShortcuts() {
+  return parseShortcutOverrides(await page.evaluate((key) => localStorage.getItem(key), shortcutsKey));
+}
+
 function savedBinding(enabled: boolean, code?: string | null) {
   return waitFor(
     page,
@@ -73,6 +78,15 @@ function savedBinding(enabled: boolean, code?: string | null) {
 async function startRecording() {
   await record.click();
   await record.getByText(t("settings.shortcuts.recording"), { exact: true }).waitFor();
+}
+
+async function checkDefaultConflict() {
+  const platform = process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux";
+  const shortcut = shortcutText(defaultShortcut("askScreen", { platform, browser: false }), platform, t);
+  await page
+    .getByRole("alert")
+    .filter({ hasText: t("agent.screenAsk.taken", { shortcut }) })
+    .waitFor();
 }
 
 async function checkMenuBar() {
@@ -123,7 +137,11 @@ try {
   assert.deepEqual(custom.shortcut, { code, ctrl: true, alt: true, shift: true, meta: false });
   report.recorded = true;
   const search = t("settings.shortcuts.command.globalSearch");
-  await page.getByRole("button", { name: t("settings.shortcuts.change", { command: search }), exact: true }).click();
+  const recordSearch = page.getByRole("button", {
+    name: t("settings.shortcuts.change", { command: search }),
+    exact: true,
+  });
+  await recordSearch.click();
   await page.keyboard.press(`Control+Alt+Shift+${key}`);
   const warning = page.getByText(t("settings.shortcuts.refused.taken", { command: title }), { exact: true });
   await warning.waitFor();
@@ -150,19 +168,32 @@ try {
     .getByRole("button", { name: t("settings.shortcuts.reset"), exact: true })
     .click();
   if (expectConflict) {
-    const platform = process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux";
-    const shortcut = shortcutText(defaultShortcut("askScreen", { platform, browser: false }), platform, t);
-    await page
-      .getByRole("alert")
-      .filter({ hasText: t("agent.screenAsk.taken", { shortcut }) })
-      .waitFor();
+    await checkDefaultConflict();
     assert.deepEqual(await savedBinding(true, code), custom);
     report.conflictKeptPrevious = true;
   } else {
     const reset = await savedBinding(true, null);
     assert.equal(reset.shortcut, undefined);
     report.reset = true;
+    await startRecording();
+    await page.keyboard.press(`Control+Alt+Shift+${key}`);
+    assert.deepEqual(await savedBinding(true, code), custom);
   }
+
+  await recordSearch.click();
+  await page.keyboard.press("Control+Alt+Shift+y");
+  await waitFor(page, "custom search shortcut", savedShortcuts, (value) => value.globalSearch?.code === "KeyY", 5_000);
+  await page.getByRole("button", { name: t("settings.shortcuts.resetAll"), exact: true }).click();
+  const remaining = await waitFor(
+    page,
+    "reset all shortcuts",
+    savedShortcuts,
+    (value) => !value.globalSearch && (expectConflict || !value.askScreen),
+    5_000,
+  );
+  assert.deepEqual(remaining, expectConflict ? { askScreen: custom.shortcut } : {});
+  if (expectConflict) await checkDefaultConflict();
+  report.resetAll = true;
 } finally {
   try {
     await page.evaluate((items) => {
@@ -179,7 +210,8 @@ try {
     );
     report.preferencesRestored = true;
   } finally {
-    report.passed = report.preferencesRestored && (report.reset === true || report.conflictKeptPrevious === true);
+    report.passed =
+      report.preferencesRestored && report.resetAll && (report.reset === true || report.conflictKeptPrevious === true);
     process.stdout.write(`${writeReport(name, report)}\n`);
     await client.close();
   }

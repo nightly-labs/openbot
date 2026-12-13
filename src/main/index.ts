@@ -2114,11 +2114,11 @@ if (!hasSingleInstanceLock) {
         void Effect.runPromise(agentDock.reconcileWindow()).catch((error) =>
           logger.error("Unable to place the agent dock:", toLogValue(error)),
         );
-      const closeSelection = () => built.screenAsk.close();
-      screen.on("display-removed", closeSelection);
-      screen.on("display-metrics-changed", closeSelection);
-      powerMonitor.on("lock-screen", closeSelection);
-      powerMonitor.on("suspend", closeSelection);
+      const interruptSelection = () => built.screenAsk.interrupt();
+      screen.on("display-removed", interruptSelection);
+      screen.on("display-metrics-changed", interruptSelection);
+      powerMonitor.on("lock-screen", interruptSelection);
+      powerMonitor.on("suspend", interruptSelection);
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);

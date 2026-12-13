@@ -48,6 +48,7 @@ interface SelectionWindow {
   snapshot: Deferred.Deferred<ScreenAskSnapshot, Error> | null;
   claimed: boolean;
   sending: boolean;
+  closeAfterSend: boolean;
   abort: AbortController;
   target: ScreenAskTarget | null;
 }
@@ -206,6 +207,7 @@ export class ScreenAskWindowController {
       snapshot: Deferred.makeUnsafe<ScreenAskSnapshot, Error>(),
       claimed: false,
       sending: false,
+      closeAfterSend: false,
       abort: new AbortController(),
       target: null,
     };
@@ -283,7 +285,7 @@ export class ScreenAskWindowController {
 
   ready(): void {
     const entry = this.#selection;
-    if (!entry || entry.snapshot || entry.target || entry.window.isVisible()) return;
+    if (!entry || entry.snapshot || entry.target || entry.sending || entry.window.isVisible()) return;
     entry.window.show();
     entry.window.focus();
     if (process.platform === "linux") forceActivateX11Window(entry.window);
@@ -304,6 +306,15 @@ export class ScreenAskWindowController {
     }
   }
 
+  interrupt(): void {
+    const entry = this.#selection;
+    if (entry?.sending) {
+      this.#clearDraft();
+      entry.closeAfterSend = true;
+      entry.window.hide();
+    } else this.close();
+  }
+
   setSending(sending: boolean): void {
     const entry = this.#selection;
     if (!entry || entry.target || entry.snapshot || entry.sending === sending) return;
@@ -316,7 +327,7 @@ export class ScreenAskWindowController {
 
   rememberDraft({ serverId, agentId, text }: ScreenAskDraft): void {
     const entry = this.#selection;
-    if (!entry || entry.target || this.#workspace?.serverId !== serverId) return;
+    if (!entry || entry.target || entry.closeAfterSend || this.#workspace?.serverId !== serverId) return;
     if (!this.#workspace.agents.some((agent) => agent.id === agentId)) return;
     this.#clearDraft();
     if (text) this.#draft = { serverId, agentId, text };
@@ -337,6 +348,10 @@ export class ScreenAskWindowController {
     const { bounds } = entry.display;
     if (selection.x + selection.width > bounds.width || selection.y + selection.height > bounds.height) {
       throw new Error("The selection is outside the display.");
+    }
+    if (entry.closeAfterSend) {
+      this.close();
+      return;
     }
     this.#clearDraft();
     entry.sending = false;

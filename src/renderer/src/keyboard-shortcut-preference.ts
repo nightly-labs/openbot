@@ -68,9 +68,10 @@ export function setShortcut(command: ShortcutCommand, key: ShortcutChord | null)
   setOverridesSignal(next);
 }
 
-export function resetShortcuts(): void {
-  writeOverrides({});
-  setOverridesSignal({});
+export function resetShortcuts(keep?: ShortcutCommand): void {
+  const next = keep ? withShortcut({}, keep, overrides()[keep] ?? null) : {};
+  writeOverrides(next);
+  setOverridesSignal(next);
 }
 
 function currentShortcut(command: ShortcutCommand): ShortcutChord {

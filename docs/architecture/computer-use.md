@@ -26,10 +26,12 @@ window. **Open main chat** shows the main thread in OpenBot.
 The main renderer sends messages to the floating window from the first question onward. It uses
 the delivery ID that the chat stores. If the main chat shows older messages, the renderer reads
 the latest page separately. The main process checks the sender window and the chat target.
-Closing the window ends the subscription. A server change, display change, screen lock, or sleep
-closes the window and clears the draft. If the selector loses focus before the user presses Send,
-the window closes immediately. During a send the window hides until the upload and delivery finish.
-The main process can restore only the question text for the same server and agent for 60 seconds.
+Closing the window ends the subscription. A server change closes the window and clears the draft.
+A display change, screen lock, or sleep clears the draft and closes the window. If a send is in
+progress, the window stays hidden until the send finishes. It then closes without opening the reply.
+If the selector loses focus before the user presses Send, the window closes immediately. The main
+process can restore only the question text for the same server and agent for 60 seconds.
+If the selector loses focus during a send, the window stays hidden until delivery.
 The desktop client uses the existing message and attachment operations on a joined server.
 
 The default shortcut is Option+Space on Mac and Alt+Q on Windows and Linux.
@@ -37,6 +39,8 @@ Settings > Keyboard uses the same recorder and device preferences as the other s
 The recorder pauses the global shortcut while it listens for keys. The main process accepts
 only supported keys and modifiers. It builds the Electron accelerator itself. The renderer
 saves a new shortcut after successful registration. Turning it off keeps the selected keys.
+If the default screen shortcut is in use, **Reset all** keeps the current screen shortcut
+and resets the other shortcuts.
 The OpenBot icon in the Mac menu bar shows the active shortcut beside **Ask about the screen**.
 The action also works with the shortcut off. It leaves the foreground app in place for capture.
 When a remote user or an agent controls the computer, the stop actions stay at the top.

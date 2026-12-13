@@ -72,7 +72,10 @@ export function configuredScreenShortcut(next: ScreenAskStatus, change: ScreenSh
   setStatus(next);
   if (!change) return;
   if (next === "on") applyChange(change);
-  else if (next === "taken") setRejected(requestedKey(change));
+  else {
+    if (change.resetAll) resetShortcuts("askScreen");
+    if (next === "taken") setRejected(requestedKey(change));
+  }
   setPending(null);
 }
 
