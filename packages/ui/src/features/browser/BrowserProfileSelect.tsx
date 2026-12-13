@@ -62,8 +62,7 @@ export function BrowserProfileSelect(props: BrowserProfileSelectProps) {
   const choices = (): BrowserProfileChoice[] => {
     const ids = (props.profiles ?? []).map((profile) => profile.id);
     const missing = props.value !== "shared" && props.value !== "agent" && !ids.includes(props.value);
-    const own = props.value === "agent" ? ["agent"] : [];
-    return ["shared", ...own, ...ids, ...(missing ? [props.value] : []), NEW_PROFILE];
+    return ["shared", "agent", ...ids, ...(missing ? [props.value] : []), NEW_PROFILE];
   };
 
   function label(choice: BrowserProfileChoice): string {
