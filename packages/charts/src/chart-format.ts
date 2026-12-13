@@ -36,8 +36,13 @@ export function formatX(value: ChartX): string {
 export function timeTickFormat(spanMs: number): (value: Date) => string {
   if (spanMs <= 2 * DAY_MS) return (value) => (isMidnight(value) ? dayAndMonth : hourAndMinute).format(value);
   if (spanMs <= 120 * DAY_MS) return (value) => dayAndMonth.format(value);
-  if (spanMs <= 730 * DAY_MS) return (value) => (value.getMonth() === 0 ? monthAndYear : monthOnly).format(value);
+  if (spanMs <= 730 * DAY_MS) return (value) => monthTickFormat(value).format(value);
   return (value) => yearOnly.format(value);
+}
+
+function monthTickFormat(value: Date): Intl.DateTimeFormat {
+  if (value.getDate() !== 1) return dayAndMonth;
+  return value.getMonth() === 0 ? monthAndYear : monthOnly;
 }
 
 export function numericCell(cell: ChartCell): number | null {
