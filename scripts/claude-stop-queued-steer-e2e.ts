@@ -346,7 +346,7 @@ try {
     await runCauseEffect(
       standIn.request("turn/interrupt", { threadId: session, turnId: heldTurnId }, (value: unknown) => value),
     );
-  } else await runCauseEffect(agents.interrupt(agent.id, heldTurnId));
+  } else await runCauseEffect(agents.interrupt(agent.id, heldTurnId, undefined, { dropsQueued: true }));
   const drained = await waitFor("the stand-in to end the stopped turn", () =>
     cliEvents().find((entry) => entry.event === "drained"),
   );

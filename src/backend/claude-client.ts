@@ -1327,7 +1327,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           Effect.timeoutOption(CLAUDE_STEER_CANCEL_MS),
           Effect.ignore,
         ),
-      { discard: true },
+      { concurrency: "unbounded", discard: true },
     );
   }
 
@@ -1428,9 +1428,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         if (stopped) {
           stopped.stopRequested = true;
           yield* this.#closeIfStopIgnored(runtime, stopped);
-          if (dropsQueued && !runtime.cancelsQueuedOnStop) yield* this.#cancelQueuedSteers(runtime, stopped);
+          if (dropsQueued && !(runtime.cancelsQueuedOnStop && stopped.promptStarted))
+            yield* this.#cancelQueuedSteers(runtime, stopped);
         }
-        const cancelQueued = dropsQueued && runtime.cancelsQueuedOnStop;
+        const cancelQueued = dropsQueued && runtime.cancelsQueuedOnStop && stopped?.promptStarted === true;
         yield* providerCall(() => runtime.query.interrupt(cancelQueued ? { cancelQueued } : undefined)).pipe(
           Effect.catch((failure) =>
             (stopped && (this.#threads.get(runtime.id) !== runtime || runtime.activeTurn !== stopped)) ||
