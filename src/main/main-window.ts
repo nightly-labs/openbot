@@ -218,7 +218,6 @@ export function createMainWindowController({
   let rendererStoppedDialogOpen = false;
   let closeConfirmationOpen = false;
   let closeConfirmed = false;
-  const leavingFullScreenToHide = new WeakSet<BrowserWindow>();
 
   function reloadStoppedRenderer(window: BrowserWindow): void {
     setImmediate(() => {
@@ -298,11 +297,8 @@ export function createMainWindowController({
       window.hide();
       return;
     }
-    if (leavingFullScreenToHide.has(window)) return;
-    leavingFullScreenToHide.add(window);
     window.once("leave-full-screen", () => {
-      leavingFullScreenToHide.delete(window);
-      if (!window.isDestroyed()) window.hide();
+      if (!window.isDestroyed() && !window.isFullScreen()) window.hide();
     });
     window.setFullScreen(false);
   }
