@@ -5747,7 +5747,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const agent = this.#conversation.requireKnownAgent(agentId);
       if (mainChatBusy(agent)) throw busy();
       return agent.threadId
-        ? { threadId: agent.threadId, messageIds: this.#store.database.threadMessageIds(agent.threadId) }
+        ? {
+            threadId: agent.threadId,
+            messageIds: this.#store.database.threadMessageIds(agent.threadId),
+            sessions: this.#store.database.listProviderSessions(agent.threadId),
+          }
         : null;
     });
     if (!target) return;
@@ -5783,8 +5787,26 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
     this.#messagePins.messagesDeleted(agentId);
     yield* this.#threads.endThreadContext(target.threadId);
+    yield* this.#deleteHistorySessionFiles(target.sessions);
     yield* this.#memoryReview.chatCleared(agentId);
   }, Effect.uninterruptible).bind(this);
+
+  readonly #deleteHistorySessionFiles = Effect.fn("AgentService.deleteHistorySessionFiles")(function* (
+    this: AgentService,
+    sessions: readonly ProviderSession[],
+  ) {
+    for (const session of sessions)
+      yield* this.#threads.deleteProviderSessionFiles(session.externalSessionId, session.id).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Could not delete the provider files of a deleted chat history.", {
+              provider: session.provider,
+              error: failure.cause,
+            }),
+          ),
+        ),
+      );
+  });
 
   readonly compactAgentContext = Effect.fn("AgentService.compactAgentContext")(function* (
     this: AgentService,
@@ -5993,9 +6015,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           contexts,
           ({ agentId, threadId }) =>
             Effect.gen({ self: this }, function* () {
+              const sessions = yield* channelSync(() => this.#store.database.listProviderSessions(threadId));
               yield* channelSync(() => this.#deleteChannelThreadHistory(agentId, threadId));
               this.#turn.fileHistory.forgetThread(threadId);
               yield* this.#threads.endThreadContext(threadId);
+              yield* this.#deleteHistorySessionFiles(sessions);
             }),
           { discard: true },
         ),
