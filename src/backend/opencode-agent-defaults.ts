@@ -193,11 +193,8 @@ const decodeUserMediaSetup = Schema.decodeUnknownOption(Schema.fromJsonString(Us
 function configHasMediaSetup(text: string, paysForMedia: (provider: string) => boolean): boolean {
   const config = decodeUserMediaSetup(stripJsonc(text));
   if (Option.isNone(config)) return true;
-  const { provider, experimental } = config.value;
-  return (
-    experimental?.image_generate !== undefined ||
-    experimental?.video_generate !== undefined ||
-    Object.entries(provider ?? {}).some(([id, entry]) => paysForMedia(id) && Boolean(entry.options?.apiKey?.trim()))
+  return Object.entries(config.value.provider ?? {}).some(
+    ([id, entry]) => paysForMedia(id) && Boolean(entry.options?.apiKey?.trim()),
   );
 }
 
