@@ -20,10 +20,12 @@ export interface DecisionCredential {
   readonly workspace?: string;
 }
 
+export type DecisionFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
 export interface DecisionServiceOptions {
   credentials: () => Effect.Effect<readonly DecisionCredential[], unknown>;
   baseUrl?: string;
-  fetch?: typeof fetch;
+  fetch?: DecisionFetch;
 }
 
 class DecisionAuthError extends Error {
@@ -38,7 +40,7 @@ class DecisionAuthError extends Error {
 export class DecisionService {
   readonly #credentials: () => Effect.Effect<readonly DecisionCredential[], unknown>;
   readonly #baseUrl: string;
-  readonly #fetch: typeof fetch;
+  readonly #fetch: DecisionFetch;
 
   constructor(options: DecisionServiceOptions) {
     this.#credentials = options.credentials;

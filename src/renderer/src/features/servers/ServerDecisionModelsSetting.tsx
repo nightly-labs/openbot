@@ -1,4 +1,10 @@
-import { type DecisionModelOption, type HostDecisionSettings, isDecisionProviderId } from "@openbot/contracts/ipc";
+import {
+  type DecisionModelOption,
+  type DecisionQuestion,
+  type DecisionQuestionType,
+  type HostDecisionSettings,
+  isDecisionProviderId,
+} from "@openbot/contracts/ipc";
 import {
   Button,
   Input,
@@ -35,6 +41,24 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
+const QUESTION_TYPES = ["noul", "choice", "score"] as const satisfies readonly DecisionQuestionType[];
+const QUESTION_TYPE_OPTIONS: DecisionQuestionType[] = [...QUESTION_TYPES];
+
+const QUESTION_DEFAULTS = {
+  noul: {
+    instructions: "Does this request require urgent attention?",
+    options: "",
+  },
+  choice: {
+    instructions: "Pick the intent of the message.",
+    options: "billing\nshipping\ntechnical",
+  },
+  score: {
+    instructions: "Rate the severity.",
+    options: "low\nmedium\nhigh\ncritical",
+  },
+} as const satisfies Record<DecisionQuestionType, { instructions: string; options: string }>;
+
 export function ServerDecisionModelsSetting(props: {
   serverId: string;
   disabled?: boolean;
@@ -46,6 +70,9 @@ export function ServerDecisionModelsSetting(props: {
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [state, setState] = createSignal("My payments have failed for three days and I am losing sales.");
+  const [questionType, setQuestionType] = createSignal<DecisionQuestionType>("noul");
+  const [instructions, setInstructions] = createSignal<string>(QUESTION_DEFAULTS.noul.instructions);
+  const [options, setOptions] = createSignal<string>(QUESTION_DEFAULTS.noul.options);
   const [testing, setTesting] = createSignal(false);
   const [result, setResult] = createSignal<string | null>(null);
   let generation = 0;
@@ -91,37 +118,82 @@ export function ServerDecisionModelsSetting(props: {
     }
   }
 
+  function chooseQuestionType(type: DecisionQuestionType): void {
+    setQuestionType(type);
+    setInstructions(QUESTION_DEFAULTS[type].instructions);
+    setOptions(QUESTION_DEFAULTS[type].options);
+    setResult(null);
+    setError(null);
+  }
+
   async function test(): Promise<void> {
     const current = settings();
     if (!current) return;
+    const type = questionType();
+    const question = instructions().trim();
+    if (!question) return;
+    const criteria = options()
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (type !== "noul" && criteria.length < 2) {
+      setError(t("server.settings.decisionModels.testCriteria"));
+      return;
+    }
     setTesting(true);
     setResult(null);
     setError(null);
     try {
+      const request: DecisionQuestion = {
+        type,
+        instructions: question,
+        ...(type === "noul" ? {} : { criteria }),
+      };
       const response = await window.openbot.hostAdmin.testDecision(
         {
           provider: current.provider,
           model: current.model,
           state: state(),
-          questions: {
-            condition: {
-              type: "noul",
-              instructions: "Does this request require urgent attention?",
-            },
-          },
+          questions: { condition: request },
         },
         props.serverId,
       );
       const answer = response.answers.condition;
-      setResult(
-        answer?.noul === undefined
-          ? t("server.settings.decisionModels.testInvalid")
-          : t("server.settings.decisionModels.testResult", {
-              model: response.model,
-              probability: answer.noul.toFixed(3),
-              confidence: (answer.confidence ?? answer.noul).toFixed(3),
-            }),
-      );
+      const invalid = t("server.settings.decisionModels.testInvalid");
+      if (!answer) {
+        setResult(invalid);
+      } else if (type === "noul") {
+        setResult(
+          answer.noul === undefined
+            ? invalid
+            : t("server.settings.decisionModels.testResult", {
+                model: response.model,
+                probability: answer.noul.toFixed(3),
+                confidence: (answer.confidence ?? answer.noul).toFixed(3),
+              }),
+        );
+      } else if (type === "choice") {
+        setResult(
+          answer.choice === undefined
+            ? invalid
+            : t("server.settings.decisionModels.testChoiceResult", {
+                model: response.model,
+                choice: answer.choice,
+                confidence: (answer.confidence ?? 0).toFixed(3),
+              }),
+        );
+      } else {
+        setResult(
+          answer.score === undefined
+            ? invalid
+            : t("server.settings.decisionModels.testScoreResult", {
+                model: response.model,
+                label: answer.legend?.[String(answer.score)] ?? String(answer.score),
+                score: String(answer.score),
+                confidence: (answer.confidence ?? 0).toFixed(3),
+              }),
+        );
+      }
     } catch (cause) {
       setError(errorMessage(cause, t("server.settings.decisionModels.testFailed")));
     } finally {
@@ -274,11 +346,86 @@ export function ServerDecisionModelsSetting(props: {
                 <ItemContent>
                   <ItemTitle>{t("server.settings.decisionModels.test")}</ItemTitle>
                   <ItemDescription>{t("server.settings.decisionModels.testDescription")}</ItemDescription>
+                </ItemContent>
+              </Item>
+              <Item class="settings-modal-row">
+                <ItemContent>
+                  <ItemTitle>{t("server.settings.decisionModels.questionType")}</ItemTitle>
+                </ItemContent>
+                <Select<DecisionQuestionType>
+                  class="settings-modal-select"
+                  options={QUESTION_TYPE_OPTIONS}
+                  value={questionType()}
+                  disabled={props.disabled || testing()}
+                  onChange={(type) => {
+                    if (type) chooseQuestionType(type);
+                  }}
+                  itemComponent={(item) => (
+                    <SelectItem item={item.item}>
+                      {t(
+                        item.item.rawValue === "noul"
+                          ? "server.settings.decisionModels.typeNoul"
+                          : item.item.rawValue === "choice"
+                            ? "server.settings.decisionModels.typeChoice"
+                            : "server.settings.decisionModels.typeScore",
+                      )}
+                    </SelectItem>
+                  )}
+                >
+                  <SelectTrigger size="sm" aria-label={t("server.settings.decisionModels.questionType")}>
+                    <SelectValue<DecisionQuestionType>>
+                      {(state) =>
+                        t(
+                          state.selectedOption() === "noul"
+                            ? "server.settings.decisionModels.typeNoul"
+                            : state.selectedOption() === "choice"
+                              ? "server.settings.decisionModels.typeChoice"
+                              : "server.settings.decisionModels.typeScore",
+                        )
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent mount={props.selectMount} />
+                </Select>
+              </Item>
+              <Item class="settings-modal-row">
+                <ItemContent>
+                  <ItemTitle>{t("server.settings.decisionModels.question")}</ItemTitle>
+                  <ResizableTextarea
+                    class="settings-instructions-input"
+                    rows="2"
+                    aria-label={t("server.settings.decisionModels.question")}
+                    resizeLabel={t("server.settings.decisionModels.question")}
+                    value={instructions()}
+                    disabled={props.disabled || testing()}
+                    onValueChange={setInstructions}
+                  />
+                </ItemContent>
+              </Item>
+              <Show when={questionType() !== "noul"}>
+                <Item class="settings-modal-row">
+                  <ItemContent>
+                    <ItemTitle>{t("server.settings.decisionModels.options")}</ItemTitle>
+                    <ResizableTextarea
+                      class="settings-instructions-input"
+                      rows="3"
+                      aria-label={t("server.settings.decisionModels.options")}
+                      resizeLabel={t("server.settings.decisionModels.options")}
+                      value={options()}
+                      disabled={props.disabled || testing()}
+                      onValueChange={setOptions}
+                    />
+                  </ItemContent>
+                </Item>
+              </Show>
+              <Item class="settings-modal-row">
+                <ItemContent>
+                  <ItemTitle>{t("server.settings.decisionModels.state")}</ItemTitle>
                   <ResizableTextarea
                     class="settings-instructions-input"
                     rows="3"
-                    aria-label={t("server.settings.decisionModels.test")}
-                    resizeLabel={t("server.settings.decisionModels.test")}
+                    aria-label={t("server.settings.decisionModels.state")}
+                    resizeLabel={t("server.settings.decisionModels.state")}
                     value={state()}
                     disabled={props.disabled || testing()}
                     onValueChange={setState}

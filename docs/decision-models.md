@@ -51,7 +51,7 @@ A condition can use a decision model:
 - choose the provider and model;
 - set the default threshold (0.5);
 - choose whether a failure stops the step or falls back to the text model;
-- test a sample state and one yes/no question.
+- test a sample state with a yes/no, choice or score question, and a question and options you edit.
 
 The setting is per host, owner or admin only, and hidden when the host does not advertise
 `host-decision-models-v1`.
