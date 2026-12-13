@@ -8,7 +8,7 @@ import type { AgentSummary, ConversationMessage, ConversationSnapshot } from "@o
 import { Effect } from "effect";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
-import type { ChannelAssignment } from "../src/backend/channel-store";
+import { type ChannelAssignment, OLDER_EXTENT_SQL } from "../src/backend/channel-store";
 import { withTransaction } from "../src/backend/database/sqlite-transaction";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
@@ -21,6 +21,7 @@ const SETTLED_TASKS = 3_000;
 const SNAPSHOT_HISTORY = 2_000;
 const RUNS = 5;
 const ANSWER_BODY = " Details of the earlier work.".repeat(50);
+const EXTENT_CURSOR = HISTORY_MESSAGES - 50;
 
 const agent = (id: string, name: string): AgentSummary => ({
   id,
@@ -127,6 +128,7 @@ const report: {
   counts?: Record<string, number>;
   waitingWork?: Record<string, boolean>;
   capture?: { written: boolean; taskId: string | null; repeatChangedRevision: boolean };
+  olderExtent?: { olderCount: number; plan: string[] };
   medianMs?: Record<string, number>;
   passed: boolean;
   failure?: string;
@@ -261,6 +263,22 @@ try {
   assert.equal(report.capture.repeatChangedRevision, false, "The same snapshot wrote the channel again.");
   assert.equal(service.store.message(channelId, "history-1")?.message.text, `Earlier answer 1.${ANSWER_BODY}`);
 
+  const extent = service.store.olderExtent(channelId, EXTENT_CURSOR);
+  report.olderExtent = {
+    olderCount: extent.olderCount,
+    plan: connection
+      .prepare(`EXPLAIN QUERY PLAN ${OLDER_EXTENT_SQL}`)
+      .all(channelId, channelId, EXTENT_CURSOR)
+      .map((row) => String(row.detail)),
+  };
+  assert.equal(extent.olderCount, EXTENT_CURSOR - 1, "The channel did not count every older message.");
+  assert.equal(
+    report.olderExtent.plan.filter((detail) => /USING (COVERING )?INDEX channel_messages_shown_sequence\b/.test(detail))
+      .length,
+    2,
+    "The older message count does not read through the index of shown messages.",
+  );
+
   report.medianMs = {
     waitingWork: median(
       Array.from({ length: RUNS }, () => timed(() => agents.map((item) => service.ownsWaitingWork(item.id)))),
@@ -273,6 +291,9 @@ try {
           service.store.messages(channelId);
         }),
       ),
+    ),
+    olderExtent: median(
+      Array.from({ length: RUNS }, () => timed(() => service.store.olderExtent(channelId, EXTENT_CURSOR))),
     ),
     firstCapture: firstCaptureMs,
     repeatCapture: median(repeatMs),
