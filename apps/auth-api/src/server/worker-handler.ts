@@ -85,6 +85,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITES"
       | "SITE_LOCAL_ORIGIN"
       | "DB"
+      | "HOST_DB"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
       | "SITE_REPORT_HASH_SECRET"
@@ -206,7 +207,12 @@ export function createWorkerHandler(
       return withStrictTransportSecurity(
         await withRequestContinent(request, () =>
           withRequestAuthEventLeases(() =>
-            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+            withD1RequestSession(
+              request,
+              workerBindings.DB,
+              () => handleFetch(request, workerBindings, context),
+              workerBindings.HOST_DB,
+            ),
           ),
         ),
       );
