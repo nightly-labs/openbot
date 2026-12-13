@@ -73,6 +73,8 @@ export const messages = {
     "Выбранная модель агента «{model}» недоступна: {provider} её не перечисляет. Используйте одно из значений, которые {provider} перечисляет для этой модели: {models}.",
   "error.agent.modelProviderMismatch": "Выбранная модель принадлежит другому провайдеру.",
   "error.agent.modelNotListed": "Модели «{model}» нет. Доступны модели: {models}.",
+  "error.agent.backupIsAgentModel":
+    "Модель «{model}» уже используется как модель этого агента. Выберите другую резервную модель.",
   "error.agent.providerNotListed":
     "Сейчас у {provider} нет доступных моделей. Чтобы посмотреть, какие модели доступны, вызовите list_models.",
   "error.agent.providerNotReady":

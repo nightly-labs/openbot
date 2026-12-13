@@ -68,6 +68,7 @@ export const messages = {
     'מודל הסוכן שנבחר "{model}" אינו זמין: {provider} אינו מפרסם אותו. יש להשתמש באחד מהערכים ש-{provider} מפרסם עבור המודל הזה: {models}.',
   "error.agent.modelProviderMismatch": "המודל שנבחר אינו שייך לספק הזה.",
   "error.agent.modelNotListed": 'המודל "{model}" אינו זמין. המודלים הזמינים: {models}.',
+  "error.agent.backupIsAgentModel": 'המודל "{model}" כבר משמש כמודל של הסוכן הזה. יש לבחור מודל גיבוי אחר.',
   "error.agent.providerNotListed":
     "אין עכשיו מודל זמין של {provider}. אפשר לקרוא ל-list_models כדי לראות את המודלים הזמינים.",
   "error.agent.providerNotReady": "{provider} לא יכול לפעול עכשיו: {reason} המשתמש מתקן זאת ב-{settings}.",

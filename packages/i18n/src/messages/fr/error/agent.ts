@@ -81,6 +81,8 @@ export const messages = {
     "Le modèle d’agent sélectionné « {model} » est indisponible : {provider} ne le liste pas. Utilisez une de ces valeurs que {provider} liste pour ce modèle : {models}.",
   "error.agent.modelProviderMismatch": "Le modèle sélectionné n’appartient pas à ce fournisseur.",
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
+  "error.agent.backupIsAgentModel":
+    "Le modèle « {model} » est déjà le modèle de cet agent. Choisissez un autre modèle de secours.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
   "error.agent.providerNotReady":

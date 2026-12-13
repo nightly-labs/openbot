@@ -244,9 +244,13 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
         ? { automatic: next.automatic, order: next.order.map((choice) => ({ ...choice })) }
         : null,
     );
+  const taken = (index: number, choice: AgentModelChoice) =>
+    sameAgentModelChoice(choice, props.own) ||
+    order().some((other, position) => position !== index && sameAgentModelChoice(other, choice));
   const replace = (index: number, next: AgentBackupModelChoice) => {
-    if (sameAgentModelChoice(next, props.own)) return;
     const order = props.value?.order ?? [];
+    const current = order[index];
+    if (sameAgentModelChoice(next, props.own) && !(current && sameAgentModelChoice(current, props.own))) return;
     save({
       automatic: automatic(),
       order: order.flatMap((choice, position) =>
@@ -311,6 +315,9 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                           customProviders={picker().customProviders}
                           customAgents={picker().customAgents}
                           workspaceOnly={picker().workspaceOnly}
+                          excludes={(model, provider, accountId) =>
+                            taken(index, pickedChoice(entry().choice, model, provider, accountId))
+                          }
                           accountChoice
                           providerAccountId={entry().choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}
                           reasoningEffort={entry().choice.reasoningEffort ?? followedEffort(entry().choice, picker())}

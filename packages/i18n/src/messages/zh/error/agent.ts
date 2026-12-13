@@ -66,6 +66,7 @@ export const messages = {
     "所选的助手模型“{model}”不可用：{provider} 未列出该模型。请使用 {provider} 为该模型列出的以下值之一：{models}。",
   "error.agent.modelProviderMismatch": "所选模型不属于该提供商。",
   "error.agent.modelNotListed": "模型“{model}”不可用。可用的模型：{models}。",
+  "error.agent.backupIsAgentModel": "模型“{model}”已是该智能体的模型。请选择其他备用模型。",
   "error.agent.providerNotListed": "目前没有可用的 {provider} 模型。调用 list_models 查看可用的模型。",
   "error.agent.providerNotReady": "{provider} 现在无法运行：{reason} 用户可在 {settings} 中解决。",
   "error.agent.providerOff": "{provider} 已关闭。用户可在 {settings} 中开启。",

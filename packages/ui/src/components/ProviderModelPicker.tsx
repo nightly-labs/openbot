@@ -104,6 +104,9 @@ interface ProviderModelPickerProps {
   accountUsage?: AccountUsage | null | undefined;
   workspaceOnly?: boolean | undefined;
   foreignProvider?: ForeignProviderId | undefined;
+  excludes?:
+    | ((model: AgentModelId, provider: AgentProviderId, accountId: string | null | undefined) => boolean)
+    | undefined;
   onChange: (
     model: AgentModelId,
     provider: AgentProviderId,
@@ -857,21 +860,27 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   return id && id !== DEFAULT_PROVIDER_ACCOUNT_ID ? id : null;
                 };
                 const status = () => entryStatus(key);
-                const models = createMemo(() => pickerModels(entryModelOptions(key), props.customProviders));
+                const holdsValue = (model: PickerModel) =>
+                  accountId() === currentAccount() &&
+                  model.provider === props.provider &&
+                  (model.id === props.value || model.variants.some((variant) => variant.id === props.value));
+                const excluded = (model: PickerModel) => {
+                  const excludes = props.excludes;
+                  if (!excludes || holdsValue(model)) return false;
+                  const account = chosenAccount(model.provider, accountId());
+                  return [model.id, ...model.variants.map((variant) => variant.id)].every((id) =>
+                    excludes(id, model.provider, account),
+                  );
+                };
+                const models = createMemo(() =>
+                  pickerModels(entryModelOptions(key), props.customProviders).filter((model) => !excluded(model)),
+                );
                 const endpointModelsElsewhere = () =>
                   provider !== CUSTOM_RAIL &&
                   railModelOptions(CUSTOM_RAIL).some((option) => option.provider === provider);
                 const [showOlder, setShowOlder] = createSignal(false);
                 const olderExpanded = () => (showOlder() ? "true" : "false");
-                const selected = createMemo(() =>
-                  accountId() !== currentAccount()
-                    ? undefined
-                    : models().find(
-                        (model) =>
-                          model.provider === props.provider &&
-                          (model.id === props.value || model.variants.some((variant) => variant.id === props.value)),
-                      ),
-                );
+                const selected = createMemo(() => models().find(holdsValue));
                 const selectedKey = () => {
                   const model = selected();
                   return model ? pickerModelKey(model) : props.value;
