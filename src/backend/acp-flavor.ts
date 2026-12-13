@@ -10,6 +10,7 @@ import { agentProviderName } from "@openbot/contracts/agent-providers";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
+import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
@@ -136,6 +137,7 @@ export interface AcpFlavor {
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
+  computerUseSessionProcesses?: true;
   sdkHarness?: {
     failedSession(stderrLine: string): string | undefined;
     answerIsFailure: RegExp;
@@ -159,6 +161,7 @@ export interface AcpFlavor {
   interruptToolsOnStop?: true;
   streamAnswerBeforePromptReturns?: true;
   thoughtsInsideAnswer?: true;
+  thoughtPartIds?: RegExp;
   leadingTaggedThoughts?: true;
   resumesAnswerAfterThought?: { report: RegExp };
   promptOpenForBackgroundTasks?: true;
@@ -208,6 +211,7 @@ export interface AcpFlavor {
   noiseChunk?: RegExp;
   signInLostChunk?: RegExp;
   signInUnusable?(error: RequestError): string | null;
+  startUnreachable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
@@ -260,7 +264,12 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
   signInUnusable: (error) =>
     COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
+  startUnreachable: (error) =>
+    (isRecord(error.data) && error.data.category === "connection") || NETWORK_FAILURE_TEXT.test(error.message)
+      ? sourceText("error.provider.serviceUnreachableTryAgain", { provider: agentProviderName("copilot") })
+      : null,
   compactsItself: true,
+  openToolStallMs: 30 * 60_000,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
 };
@@ -434,6 +443,8 @@ function hermesTurnFailure(error: unknown, detail: string, redact: (text: string
       : sourceText("error.provider.hermesTurnFailed");
   }
   if (hermesGatewayLost(error)) return sourceText("error.provider.hermesConnectionLost");
+  if (error instanceof RequestError && hermesModelUnresolved(error))
+    return sourceText("error.provider.hermesModelSwitchFailed");
   return hermesRefusal(error) ? sourceText("error.provider.hermesRefused") : detail;
 }
 
@@ -537,6 +548,7 @@ function hermesProviderReason(error: { data: DynamicRecord }, answer: string): s
 }
 
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
+  if (error instanceof RequestError && hermesModelUnresolved(error)) return "not_found";
   if (!hermesAdmittedTurnFailed(error)) return null;
   const reason = error.data.failure_reason;
   const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
@@ -833,6 +845,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
+  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },

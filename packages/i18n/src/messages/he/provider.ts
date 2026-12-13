@@ -46,6 +46,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "העתקת אבחון",
   "provider.action.cancelRestart": "ביטול ההפעלה מחדש",
   "provider.restartPending": "יופעל מחדש אחרי שהמשימות הנוכחיות ייעצרו",
+  "provider.endpointWait.title": "שינויי נקודות קצה ממתינים",
+  "provider.endpointWait.agents":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של {agents} תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.background":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של הסוכנים שלו תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.restart": "הפעלה מחדש קוראת אותם עכשיו ועוצרת את העבודה הזו.",
+  "provider.picker.customPendingBackground":
+    "המודלים של נקודות הקצה שלך עדיין לא נטענו. הספק יקרא אותם כשעבודת הרקע של הסוכנים שלו תיעצר. הגדרות שרת > ספקים מציג אילו סוכנים.",
   "provider.action.install": "התקנה",
   "provider.action.signIn": "התחברות",
   "provider.action.apiKey": "מפתח API",
@@ -173,6 +181,7 @@ export const messages = {
   "provider.effort.xhigh": "גבוה מאוד",
   "provider.effort.max": "מרבי",
   "provider.effort.ultra": "אולטרה",
+  "provider.effort.persistent": "מתמשך",
   "provider.museKey.title": "מפתח Meta API עבור Muse",
   "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse.",
   "provider.museKey.label": "מפתח Meta API",
@@ -369,6 +378,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "provider.settings.suggestions": "הצעות",
+  "provider.settings.promptSuggestions": "הצעה להודעה הבאה",
+  "provider.settings.promptSuggestionsDescription":
+    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. לחצו על Tab כדי להשתמש בה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+  "provider.settings.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
   "provider.settings.claudeUserSetupDescription":

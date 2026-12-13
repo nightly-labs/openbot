@@ -357,6 +357,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
             isDynamicRecord(value) && isDynamicRecord(value.error) && isString(value.error.message)
               ? value.error.message
               : text.t("webClient.login.failed"),
+          ...(isDynamicRecord(value) && isDynamicRecord(value.error) && isString(value.error.suggestion)
+            ? { suggestion: value.error.suggestion }
+            : {}),
           ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
         };
         setState((draft) => {

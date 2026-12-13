@@ -425,6 +425,12 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   }
 
   postsStatus(connectionId: string, platformChannelId: string): boolean {
+    const record = this.#store.connection(connectionId);
+    if (record?.platform !== "whatsapp") return true;
+    return this.workingMessage(connectionId) && platformChannelId.split("@")[0] === record.workspaceId;
+  }
+
+  postsNotices(connectionId: string, platformChannelId: string): boolean {
     if (this.#store.connection(connectionId)?.platform !== "whatsapp") return true;
     return this.workingMessage(connectionId) && !isJidGroup(platformChannelId);
   }

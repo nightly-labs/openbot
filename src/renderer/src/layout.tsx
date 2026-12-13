@@ -2,6 +2,7 @@ import type { AppInfo } from "@openbot/contracts/ipc";
 import type { ServerView } from "@openbot/ui/features/servers/ServerMenu";
 import { SIDEBAR_CHAT_ORDERS, type SidebarChatOrder } from "@openbot/ui/features/sidebar/sidebar-types";
 import {
+  PAGE_RAIL_HIDDEN_BY_DEFAULT,
   PAGE_RAIL_HIDEABLE_ITEMS,
   PAGE_RAIL_PINNABLE_PAGES,
   type PageRailHideableItem,
@@ -47,6 +48,7 @@ function shouldAutoCompactSidebar(
 }
 
 const RAIL_PINNED_BY_DEFAULT: ReadonlySet<PageRailPinnablePage> = new Set([
+  "dashboard",
   "tasks",
   "workflows",
   "usage",
@@ -111,7 +113,7 @@ const Layout = createSimpleContext({
     const [railHiddenChoices, setRailHiddenChoices] = createSignal<RailPinChoices>(readRailHiddenChoices());
     const railHidden = createMemo(() => {
       const choices = railHiddenChoices();
-      return PAGE_RAIL_HIDEABLE_ITEMS.filter((item) => choices[item] === true);
+      return PAGE_RAIL_HIDEABLE_ITEMS.filter((item) => choices[item] ?? PAGE_RAIL_HIDDEN_BY_DEFAULT.has(item));
     });
     const [usagePaceChoices, setUsagePaceChoices] = createSignal<RailPinChoices>(readUsagePaceChoices());
     const usagePaceShown = createMemo(() =>

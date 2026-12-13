@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "Die Datei enthält keine Agenten und keine Einstellungen.",
   "error.import.transferTooLarge":
     "Eine Übertragungsdatei muss kleiner als 2 GB sein und weniger als 50.000 Dateien enthalten. Deaktiviere die Dateien der Arbeitsbereiche oder exportiere weniger Agenten.",
+  "error.import.transferOverLimit":
+    "Eine Übertragungsdatei muss kleiner als 64 GB sein und weniger als 500.000 Dateien enthalten. Deaktiviere die Dateien der Arbeitsbereiche oder exportiere weniger Agenten.",
+  "error.import.transferHostUpdate":
+    "Dieser Server nimmt Übertragungsdateien unter 2 GB und mit weniger als 50.000 Dateien an. Aktualisiere den Server, um eine größere Datei zu senden.",
   "error.import.transferAgentInvalid": "Agent {number} in der Datei ist ungültig und wird übersprungen.",
   "error.import.transferSettingsInvalid":
     "Die App-Einstellungen in der Datei sind ungültig und werden nicht importiert.",

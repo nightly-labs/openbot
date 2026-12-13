@@ -58,6 +58,8 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "กำลังรอการลงชื่อเข้าใช้ของบริษัท…",
   "mobile.auth.email.developmentCode": "รหัสสำหรับการพัฒนา: {code}",
   "mobile.auth.email.error.invalidEmail": "ป้อนที่อยู่อีเมลที่ถูกต้อง",
+  "mobile.auth.email.suggestion": "คุณหมายถึง {email} ใช่ไหม",
+  "mobile.auth.email.error.undeliverable": "อีเมลที่ส่งไปยังที่อยู่นี้ถูกตีกลับ ตรวจสอบที่อยู่หรือใช้อีเมลอื่น",
   "mobile.auth.email.error.inviteCode": "ป้อนลิงก์คำเชิญหรือรหัสคำเชิญ 8 อักขระ",
   "mobile.auth.email.error.wait": "รอสักครู่ก่อนขอรหัสอีกครั้ง",
   "mobile.auth.email.error.deliveryUnconfirmed": "OpenBot ไม่สามารถยืนยันว่าส่งรหัสแล้ว ตรวจสอบการส่งก่อนส่งรหัสอีกครั้ง",

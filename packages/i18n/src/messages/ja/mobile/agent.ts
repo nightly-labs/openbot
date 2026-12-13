@@ -332,6 +332,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "最高",
   "mobile.agent.runtime.effort.max": "最大",
   "mobile.agent.runtime.effort.ultra": "ウルトラ",
+  "mobile.agent.runtime.effort.persistent": "持続",
   "mobile.agent.runtime.loadingModels": "モデルを読み込んでいます…",
   "mobile.agent.runtime.noModels": "このプロバイダーで利用できるモデルはありません。",
   "mobile.agent.runtime.searchModels": "モデルを検索",
@@ -445,7 +446,7 @@ export const messages = {
   "mobile.agent.voice.title": "音声会話",
   "mobile.agent.voice.default": "デフォルト",
   "mobile.agent.voice.footer":
-    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。",
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。変更は次の音声会話から適用されます。",
   "mobile.agent.voice.footerReadOnly":
     "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。{name} を管理できる人だけが変更できます。",
   "mobile.agent.voice.loadFailed": "声を読み込めませんでした。",

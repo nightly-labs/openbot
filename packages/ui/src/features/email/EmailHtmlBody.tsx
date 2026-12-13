@@ -5,6 +5,7 @@ import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-j
 import {
   cleanEmailHtml,
   EMAIL_CID_ATTRIBUTE,
+  EMAIL_READER_INPUTS,
   type EmailMailtoLink,
   emailContentIdKey,
   emailHtmlDocument,
@@ -19,7 +20,12 @@ export interface EmailHtmlHost {
 
 const WEB_LINK = /^https?:/iu;
 
-export function EmailHtmlBody(props: { message: EmailMessage; html: string; host: EmailHtmlHost }) {
+export function EmailHtmlBody(props: {
+  message: EmailMessage;
+  html: string;
+  host: EmailHtmlHost;
+  onReaderInput: () => void;
+}) {
   const { t } = useText();
   const [showRemote, setShowRemote] = createSignal(false);
   const [frameDocument, setFrameDocument] = createSignal<Document | null>(null);
@@ -71,6 +77,7 @@ export function EmailHtmlBody(props: { message: EmailMessage; html: string; host
     const open = follow(view);
     page.addEventListener("click", open);
     page.addEventListener("auxclick", open);
+    for (const type of EMAIL_READER_INPUTS) page.addEventListener(type, () => props.onReaderInput(), { passive: true });
     page.addEventListener("load", measure, true);
     page.addEventListener("error", measure, true);
     setFrameDocument(page);

@@ -22,6 +22,7 @@ export interface RemoteTicketClaims {
   sessionExpiresAt: number;
   clientPublicKey?: string;
   signal?: string;
+  googleMcpDailyUnits?: number;
   iat: number;
   exp: number;
 }

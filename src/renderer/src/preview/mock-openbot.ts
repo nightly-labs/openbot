@@ -1,6 +1,15 @@
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@openbot/contracts/agent-memory-context";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { feedbackSentIssue, feedbackWithdrawnItemType } from "@openbot/contracts/feedback";
+import {
+  GOOGLE_APPS_CALLS_PER_CREDIT,
+  GOOGLE_APPS_DEFAULT_LIMIT,
+  GOOGLE_APPS_FREE_CALLS,
+  type GoogleAppsUsage,
+  googleAppsMonth,
+  googleAppsMonthEnd,
+  parseGoogleAppsLimitUpdate,
+} from "@openbot/contracts/google-apps-usage";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AcpRegistryEntry,
@@ -12,6 +21,8 @@ import type {
   McpSignInApp,
   McpSignInAppState,
   ServerNotificationLevel,
+  WorkflowBuilderRuntime,
+  WorkflowBuilderSession,
 } from "@openbot/contracts/ipc";
 import {
   type AccountUsage,
@@ -93,6 +104,7 @@ import {
   type CustomProviderSummary,
   channelFolderCoverage,
   createMcpServerId,
+  type DashboardPageView,
   type DashboardSnapshot,
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
@@ -114,6 +126,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
   DEFAULT_PROMPT_CACHE_TTL,
+  DEFAULT_PROMPT_SUGGESTIONS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
   DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE,
@@ -169,6 +182,7 @@ import {
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
   type PromptCacheTtlSetting,
+  type PromptSuggestionsSetting,
   type ProviderAccountStatus,
   type ProviderDetectionSettings,
   type ProviderEnvironment,
@@ -213,6 +227,7 @@ import {
   type UpdatePreference,
   type UpdateQueuedMessageInput,
   type UpdateStatus,
+  WORKFLOW_BUILDER_AGENT_ID,
   type WorkspaceDirectory,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
@@ -264,6 +279,7 @@ import { createMockChannels, type MockChannelSeed } from "./mock-channels";
 import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockDashboard, MOCK_DASHBOARD } from "./mock-dashboard";
+import { createMockDashboardPages, mockDashboardPages } from "./mock-dashboard-pages";
 import { type MockEmailSeed, mockEmail, mockEmailDemo } from "./mock-email";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
@@ -331,12 +347,34 @@ export interface MockOpenBotOptions
   crm?: MockCrmSeed;
   email?: MockEmailSeed;
   dashboard?: DashboardSnapshot;
+  dashboardPages?: DashboardPageView[];
   customProviders?: CustomProviderSummary[];
   conversationReads?: Record<string, ConversationReadState>;
   runtimeSnapshot?: AgentRuntimeSnapshot;
   storyForeignAgent?: boolean;
   channels?: MockChannelSeed[];
   sidebarLayout?: SidebarLayoutSnapshot;
+  googleAppsUsage?: GoogleAppsUsage;
+}
+
+export function previewGoogleAppsUsage(changes: Partial<GoogleAppsUsage> = {}): GoogleAppsUsage {
+  const month = googleAppsMonth(new Date());
+  return {
+    month,
+    resetsAt: googleAppsMonthEnd(month),
+    freeCalls: GOOGLE_APPS_FREE_CALLS,
+    callsPerCredit: GOOGLE_APPS_CALLS_PER_CREDIT,
+    calls: { gmail: 900, calendar: 240, drive: 100 },
+    paidCredits: 15,
+    limitCredits: GOOGLE_APPS_DEFAULT_LIMIT,
+    stopped: null,
+    ...changes,
+  };
+}
+
+function googleAppsStopAfterLimit(usage: GoogleAppsUsage, limitCredits: number | null): GoogleAppsUsage["stopped"] {
+  if (usage.stopped !== "limit") return usage.stopped;
+  return limitCredits === null || limitCredits > usage.paidCredits ? null : "limit";
 }
 
 export interface MockSentMessage {
@@ -546,7 +584,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
+  let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
   let contextCompactionSizes: ContextCompactionSizes = {
     sizes: CONTEXT_COMPACTION_SIZE_PROVIDERS.map((provider) => ({
       provider,
@@ -1166,6 +1206,35 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     return task;
   }
 
+  const builderTasks = new Map<string, AgentTask>();
+  let builderRuntime: WorkflowBuilderRuntime = { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" };
+  const builderSession = (workflowId: string): WorkflowBuilderSession => {
+    const task = builderTasks.get(workflowId);
+    return { agentId: WORKFLOW_BUILDER_AGENT_ID, ...builderRuntime, task: task ? clone(task) : null };
+  };
+  const workflowBuilder = (
+    workflows: OpenBotDesktopApi["workflows"],
+  ): Pick<OpenBotDesktopApi["workflows"], "builderOpen" | "builderSend" | "builderRuntime"> => ({
+    builderOpen: async (input) => {
+      await workflows.get(input.workflowId);
+      return builderSession(input.workflowId);
+    },
+    builderSend: async (input) => {
+      const detail = await workflows.get(input.workflowId);
+      const existing = builderTasks.get(input.workflowId);
+      const task = existing ?? createTask(WORKFLOW_BUILDER_AGENT_ID, detail.summary.title);
+      builderTasks.set(input.workflowId, task);
+      if (task.closedAt) Object.assign(task, { closedAt: null, state: "idle" });
+      runTaskTurn(task, input.text);
+      return clone(task);
+    },
+    builderRuntime: async ({ workflowId, ...runtime }) => {
+      await workflows.get(workflowId);
+      builderRuntime = runtime;
+      return builderSession(workflowId);
+    },
+  });
+
   function runTaskTurn(task: AgentTask, text: string, replyToMessageId: string | null = null): QueuedMessageReceipt {
     if (task.closedAt) throw new Error(sourceText("error.backend.threadArchived"));
     const deliveryId = `mock-delivery-${messageCounter++}`;
@@ -1391,6 +1460,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       throw error;
     }
   }
+
+  const { answer: answerDashboardPage, ...dashboardPagesStorage } = createMockDashboardPages(
+    options.dashboardPages ?? mockDashboardPages(),
+    () => emitAgentEvent({ type: "dashboard-pages-changed" }),
+  );
 
   const api: OpenBotDesktopApi = {
     getAppInfo: async () => clone(appInfo),
@@ -1791,11 +1865,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
     voice: mockVoice.voice,
-    workflows: mockWorkflows(
-      options.workflows ?? [],
-      (workflowId) => emitAgentEvent({ type: "workflows-changed", workflowId }),
-      () => emitAgentEvent({ type: "workflow-folders-changed" }),
-    ),
+    workflows: (() => {
+      const workflows = mockWorkflows(
+        options.workflows ?? [],
+        (workflowId) => emitAgentEvent({ type: "workflows-changed", workflowId }),
+        () => emitAgentEvent({ type: "workflow-folders-changed" }),
+      );
+      return { ...workflows, ...workflowBuilder(workflows) };
+    })(),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
     email: mockEmail(options.email ?? mockEmailDemo(), (type) => emitAgentEvent({ type })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
@@ -3286,6 +3363,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           return runTaskTurn(findTask(input.agentId, input.taskId), input.text, input.replyToMessageId ?? null);
         const repeated = input.clientMessageId ? sentReceipts.get(input.clientMessageId) : undefined;
         if (repeated) return repeated;
+        answerDashboardPage(input.text);
         const messageId = `mock-message-${messageCounter++}`;
         const deliveryId = `mock-delivery-${messageCounter++}`;
         const turnId = `mock-turn-${messageCounter++}`;
@@ -3922,12 +4000,29 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
       },
+      getPromptSuggestions: async () => clone(promptSuggestions),
+      setPromptSuggestions: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid prompt suggestions setting.");
+        promptSuggestions = { enabled };
+        return clone(promptSuggestions);
+      },
       getMediaApprovalCredits: async () => clone(mediaApprovalCredits),
       setMediaApprovalCredits: async (update) => {
         const parsed = parseMediaApprovalCreditsUpdate(update);
         if (!parsed) throw new Error("Invalid media approval credits.");
         mediaApprovalCredits = { ...mediaApprovalCredits, ...parsed };
         return clone(mediaApprovalCredits);
+      },
+      getGoogleAppsUsage: async () => clone(googleAppsUsage),
+      setGoogleAppsLimit: async (update) => {
+        const parsed = parseGoogleAppsLimitUpdate(update);
+        if (!parsed) throw new Error("Invalid Google apps limit.");
+        googleAppsUsage = {
+          ...googleAppsUsage,
+          limitCredits: parsed.limitCredits,
+          stopped: googleAppsStopAfterLimit(googleAppsUsage, parsed.limitCredits),
+        };
+        return clone(googleAppsUsage);
       },
       getClaudeUserSetup: async () => clone(claudeUserSetup),
       setClaudeUserSetup: async (enabled) => {
@@ -4018,6 +4113,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockDashboard(options.dashboard ?? MOCK_DASHBOARD, (cards) =>
         emitAgentEvent({ type: "dashboard-changed", cards }),
       ),
+      ...dashboardPagesStorage,
     },
     agentImport: {
       choose: async () => clone(AGENT_IMPORT_PREVIEW),

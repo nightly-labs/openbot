@@ -44,6 +44,14 @@ export const messages = defineMessages("provider", {
   "provider.action.copyDiagnostics": "Copy diagnostics",
   "provider.action.cancelRestart": "Cancel restart",
   "provider.restartPending": "Restarts after the current tasks stop",
+  "provider.endpointWait.title": "Endpoint changes wait",
+  "provider.endpointWait.agents":
+    "{name} reads your endpoint changes when the background work of {agents} stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.background":
+    "{name} reads your endpoint changes when the background work of its agents stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.restart": "Restart reads them now and stops that work.",
+  "provider.picker.customPendingBackground":
+    "The models of your endpoints are not loaded yet. The provider reads them when the background work of its agents stops. Server settings > Providers shows which agents.",
   "provider.action.install": "Install",
   "provider.action.signIn": "Sign in",
   "provider.action.apiKey": "API key",
@@ -174,6 +182,7 @@ export const messages = defineMessages("provider", {
   "provider.effort.xhigh": "Extra high",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistent",
 
   "provider.museKey.title": "Meta API key for Muse",
   "provider.museKey.description": "Save a Meta API key on the host, or use the Muse CLI to sign in.",
@@ -368,6 +377,11 @@ export const messages = defineMessages("provider", {
   "provider.settings.cacheExpiryCompactionDescription":
     "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "provider.settings.suggestions": "Suggestions",
+  "provider.settings.promptSuggestions": "Suggest the next message",
+  "provider.settings.promptSuggestionsDescription":
+    "After a Claude or Codex reply, the composer shows a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
+  "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
   "provider.settings.claudeUserSetupDescription":

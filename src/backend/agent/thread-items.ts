@@ -219,6 +219,13 @@ function isMissingClaudeSession(provider: AgentProvider, message: string): boole
   return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
+function isRefusedClaudeMcpHistory(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "claude" &&
+    /\bmessages\.\d+\.content\.\d+:\s*unsupported content type '?mcp_tool_(?:use|result)\b/u.test(message)
+  );
+}
+
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
   return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
 }
@@ -314,6 +321,7 @@ export function refusedSessionFailure(
   if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
+  if (isRefusedClaudeMcpHistory(provider, message)) return sourceText("error.provider.claudeMcpHistoryRefused");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
@@ -458,6 +466,7 @@ export function toolUsage(item: ThreadItem): ToolUsage | null {
   if (item.type === "dynamicToolCall") {
     const namespace = getString(item, "namespace");
     const tool = getString(item, "tool");
+    if (!namespace && (tool === "bash" || tool === "powershell")) return { kind: "command", failed };
     return namespace
       ? { kind: "mcp", server: namespace, ...(tool ? { tool } : {}), failed }
       : { kind: "other", failed };
@@ -611,8 +620,7 @@ function reportedError(part: string): string {
 const FAILURE_WINDOW = CONVERSATION_TRACE_TEXT_LIMIT * 16;
 
 function isShellCommand(item: ThreadItem): boolean {
-  const tool = item.type === "dynamicToolCall" && !getString(item, "namespace") ? getString(item, "tool") : undefined;
-  return toolUsage(item)?.kind === "command" || tool === "bash" || tool === "powershell";
+  return toolUsage(item)?.kind === "command";
 }
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {
@@ -641,8 +649,15 @@ export function toolEvidence(item: ThreadItem): string | null {
     .digest("base64url");
 }
 
-export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
+export function toolResultText(
+  item: ThreadItem,
+  redact: (text: string) => string,
+  summary: (text: string) => string | null = () => null,
+): string | null {
+  if (toolFailed(item)) return null;
+  const parts = resultParts(item);
+  const summarized = summary(parts.join("\n"));
+  return boundedResultText(item, summarized === null ? parts : [summarized], redact);
 }
 
 export function toolCallName(item: ThreadItem): string | null {
@@ -703,10 +718,12 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "remember" || openBot === "forget_memory" || openBot === "set_memory_inclusion") {
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.memoriesUpdating");
   }
-  if (openBot === "dashboard") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
+  if (openBot === "dashboard" || openBot === "dashboard_page")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
-  if (openBot === "send_feedback") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackSending");
+  if (openBot === "send_feedback")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackPreparing");
   if (openBot === "withdraw_feedback")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackWithdrawing");
   const skill = getString(item, "name") === "Skill" ? getString(item, "skill") : null;

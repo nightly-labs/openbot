@@ -20,12 +20,16 @@ export async function readFileBase64(file: File): Promise<string> {
   }
 }
 
-export async function readFileBase64Part(file: File, offset: number, length: number): Promise<string> {
+export async function readFileBytes(file: File, offset: number, length: number): Promise<Uint8Array> {
   const handle = file.open(FileMode.ReadOnly);
   try {
     handle.offset = offset;
-    return bytesToBase64(await handle.readBytes(length));
+    return await handle.readBytes(length);
   } finally {
     handle.close();
   }
+}
+
+export async function readFileBase64Part(file: File, offset: number, length: number): Promise<string> {
+  return bytesToBase64(await readFileBytes(file, offset, length));
 }

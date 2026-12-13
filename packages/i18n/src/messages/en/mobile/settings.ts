@@ -175,6 +175,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.sessions.disconnectFailed": "Could not disconnect the device.",
   "mobile.settings.dictation.footer":
     "The language you speak to the phone recognizer, in a voice conversation and when you dictate. Automatic uses the language of the keyboard you type with, then the first language in your phone settings that it supports.",
+  "mobile.settings.dictation.serviceFooter":
+    "The language you speak, in a voice conversation and when you dictate. Automatic lets the speech service find the language.",
   "mobile.settings.dictation.automatic": "Automatic",
   "mobile.settings.appearance.title": "Appearance",
   "mobile.settings.appearance.footer": "System follows your device’s appearance.",
@@ -601,6 +603,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.languages.title": "Preferred languages",
   "mobile.settings.voice.languages.rowFooter":
     "Models that know these languages well show first on the model pages, as suggested.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Models that know these languages well show first on the model pages, as suggested. To set the language that you speak, use Dictation language.",
   "mobile.settings.voice.languages.search": "Search languages",
   "mobile.settings.voice.languages.chosen": "Your languages",
   "mobile.settings.voice.languages.all": "All languages",

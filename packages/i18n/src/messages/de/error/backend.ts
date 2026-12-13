@@ -261,7 +261,7 @@ export const messages = {
   "error.backend.routineIntervalTooShort":
     "Routinenintervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder einen täglichen, wöchentlichen oder cron-Zeitplan.",
   "error.backend.routineIntervalTooShortFixed":
-    "Routinenintervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder eine feste Uhrzeit.",
+    "Routine-Intervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder eine feste Uhrzeit.",
   "error.backend.routineCronTooOften":
     "Benutzerdefinierte Zeitpläne dürfen höchstens alle {minutes} Minuten ausgeführt werden.",
   "error.backend.routineAnchorInvalid": "Der Startpunkt des Routinenintervalls ist ungültig.",
@@ -340,6 +340,18 @@ export const messages = {
     "Melde dich zuerst bei deinem OpenBot-Konto an. OpenBot braucht es, um eine Google-Anmeldung abzuschließen.",
   "error.backend.googleSignInUnavailable":
     "OpenBot konnte die Google-Anmeldung nicht abschließen. Versuche es später erneut.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} hat das heutige OpenBot-Limit für dieses Google-Konto erreicht. Ab morgen funktioniert es wieder.",
+  "error.backend.googleMcpLimited":
+    "Google hat die Nutzung von {service} vorübergehend begrenzt. Versuche es später erneut.",
+  "error.backend.googleAppsLimitReached":
+    "{service} wurde gestoppt: Dieser Server hat sein monatliches Credit-Limit für Google-Apps erreicht. Ein Owner oder Admin kann das Limit unter Servereinstellungen > Google-Apps ändern.",
+  "error.backend.googleAppsNoCredits":
+    "{service} wurde gestoppt: Dieser Server hat nicht genug Credits für weitere Aufrufe von Google-Apps. Ein Owner oder Admin kann unter Servereinstellungen > Google-Apps Credits kaufen.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot kann gerade keine Credits für Aufrufe von {service} bekommen. Versuche es später erneut.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Dieser Server hat in diesem Monat keine bezahlten Aufrufe von Google-Apps mehr. Füge Credits hinzu und versuche es dann erneut.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -371,7 +383,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "Die Anmeldeseite hat den Zugriff abgelehnt. Melde dich erneut an.",
   "error.backend.mcpSignInResponseTimedOut": "Die Antwort auf die Anmeldung kam nicht rechtzeitig an.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot konnte die Anmeldeinformationen dieses Servers nicht lesen. Prüfe die Serveradresse und versuche es erneut.",
+    "OpenBot konnte die Anmeldeinformationen dieses Servers nicht lesen. Prüfe die Serveradresse und versuche es noch einmal.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Der Anmeldeserver hat eine Antwort gesendet, die OpenBot nicht lesen kann. Wenn der Dienst dir einen API-Schlüssel oder ein Token gibt, füge ihn in den Einstellungen dieses Servers hinzu und teste die Verbindung erneut.",
   "error.backend.mcpServerExited":
@@ -384,6 +396,8 @@ export const messages = {
     "OpenBot konnte den MCP-Server {name} nicht starten, weil sein Programm nicht auf dem Computer installiert ist, auf dem OpenBot läuft. Installiere die App, die {name} bereitstellt, auf diesem Computer, oder schalte {name} unter Marketplace, Apps aus.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} kann den MCP-Server {name} nicht verwenden, weil sein Tool {tool} ein Eingabeformat hat, das {provider} nicht unterstützt. {provider}-Agenten arbeiten ohne {name}. Agenten mit anderen Anbietern können ihn weiter verwenden.",
+  "error.backend.mcpServerToolCheckPending":
+    "{provider}-Agenten verwenden den MCP-Server {name} in diesem Chat nicht, weil {name} seine Toolliste nicht rechtzeitig gesendet hat. Ein späterer Chat kann {name} verwenden, sobald OpenBot seine Tools geprüft hat.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} hat nicht mehr gewartet, bevor der Server gestartet ist. Seine Agenten erhalten die Tools dieses Servers daher nicht.",
   "error.backend.mcpServerStoppedDuringCall":
@@ -454,6 +468,11 @@ export const messages = {
   "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
   "error.backend.dashboardRefresh":
     "Die automatische Aktualisierung braucht einen Befehl und ein Intervall von 10 Sekunden bis 1 Tag.",
+  "error.backend.dashboardPageLimit": "Das Dashboard kann nur {limit} Seiten enthalten.",
+  "error.backend.dashboardPageGone": "Die Seite existiert nicht oder wurde bereits entfernt.",
+  "error.backend.dashboardPagePublishUnavailable": "Melde dich bei OpenBot an, um eine Seite zu veröffentlichen.",
+  "error.backend.dashboardPageContent":
+    "Titel oder Text der Seite ist leer oder zu lang, oder ihre Quellen oder Routine sind ungültig.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",
@@ -569,6 +588,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "Der Server hat mit {status} geantwortet. Prüfe die URL. Der Link ist möglicherweise falsch, abgelaufen oder gelöscht.",
   "error.backend.mcpServerTemporaryFailure": "{host} hat gerade ein Problem. Versuche es in ein paar Minuten erneut.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blockiert Verbindungen aus dem Netzwerk des Computers, auf dem OpenBot läuft. Erneutes Anmelden hilft nicht. Versuche es später erneut oder nutze ein anderes Netzwerk.",
   "error.backend.mcpServerBearerKey":
     "Dieser Server nutzt einen API-Schlüssel, keine Anmeldung. Setze unter Header den Schlüssel auf Authorization und den Wert auf Bearer, ein Leerzeichen und deinen API-Schlüssel.",
   "error.backend.mcpSignInAppUrl": "Die Anmelde-App braucht eine gültige Server-URL.",
@@ -623,4 +644,5 @@ export const messages = {
     "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} sendet Webhook-Anfragen nicht unverändert an hooks.openbot.run. Prüfe den Proxy und versuche es erneut.",
+  "error.backend.dashboardPageChanged": "Die Dashboard-Seite hat sich geändert. Prüfe sie und versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

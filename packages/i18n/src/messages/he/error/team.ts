@@ -94,6 +94,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
   "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
+  "error.team.dashboardPagesUnsupported": "דפי לוח המחוונים אינם נתמכים בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
@@ -112,6 +113,8 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "חיפוש בשרשורים צדדיים אינו נתמך בחיבור הזה.",
   "error.team.sideQuestionUnsupported": "שאלות צד אינן נתמכות בחיבור הזה.",
   "error.team.liveVoiceUnsupported": "השרת הזה אינו תומך בקול החי של Codex. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "השרת הזה אינו תומך בקול החי של Gemini. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.routineFlowsUnsupported": "השרת הזה אינו תומך בתהליכי שגרה. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.routineCanvasTooLarge":
     "קנבס השגרה הזה גדול מדי לשליחה למכשיר הזה. יש לקצר את הוראות השגרה במחשב שמריץ את השרת.",
@@ -146,8 +149,11 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של Claude.",
   "error.team.contextCompactionSizesUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של הספק הזה.",
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
+  "error.team.promptSuggestionsUnsupported": "החיבור הזה לא תומך בהצעות להודעה הבאה.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",
+  "error.team.googleAppsUsageUnsupported": "החיבור הזה לא תומך בשימוש באפליקציות של Google.",
+  "error.team.googleAppsLimitInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000, או לכבות את המגבלה.",
   "error.team.providerEnvironmentUnsupported": "החיבור הזה לא תומך במשתני ספק.",
   "error.team.modelVisibilityUnsupported": "רשימת המודלים אינה נתמכת בחיבור הזה.",
   "error.team.providerDefaultUnsupported": "ספק ברירת המחדל אינו נתמך בחיבור הזה.",

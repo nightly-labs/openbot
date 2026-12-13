@@ -77,22 +77,24 @@ if (teamWebrtc.worlds.size > 0) {
   failures.push(`teamWebrtc.cjs must expose no world; it exposes: ${[...teamWebrtc.worlds.keys()].join(", ")}.`);
 }
 
-const browserPage = runPreload("browserPage.cjs");
-if (browserPage.worlds.size > 0) {
-  failures.push(`browserPage.cjs must expose no world; it exposes: ${[...browserPage.worlds.keys()].join(", ")}.`);
-}
-if (browserPage.calls.length > 0) {
-  const used = browserPage.calls.map((c) => `${c.method} ${c.channel}`).join(", ");
-  failures.push(`browserPage.cjs must use no IPC; it used: ${used}.`);
-}
-const [pageScript, ...otherPageScripts] = browserPage.mainWorldScripts;
-if (
-  otherPageScripts.length > 0 ||
-  !isPlainObject(pageScript) ||
-  !("func" in pageScript) ||
-  typeof pageScript.func !== "function"
-) {
-  failures.push("browserPage.cjs must run exactly one function in the page world.");
+for (const fileName of ["browserPage.cjs", "browserServiceWorker.cjs"]) {
+  const pagePreload = runPreload(fileName);
+  if (pagePreload.worlds.size > 0) {
+    failures.push(`${fileName} must expose no world; it exposes: ${[...pagePreload.worlds.keys()].join(", ")}.`);
+  }
+  if (pagePreload.calls.length > 0) {
+    const used = pagePreload.calls.map((c) => `${c.method} ${c.channel}`).join(", ");
+    failures.push(`${fileName} must use no IPC; it used: ${used}.`);
+  }
+  const [pageScript, ...otherPageScripts] = pagePreload.mainWorldScripts;
+  if (
+    otherPageScripts.length > 0 ||
+    !isPlainObject(pageScript) ||
+    !("func" in pageScript) ||
+    typeof pageScript.func !== "function"
+  ) {
+    failures.push(`${fileName} must run exactly one function in the page world.`);
+  }
 }
 
 if (failures.length > 0) {

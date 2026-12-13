@@ -47,6 +47,7 @@ const EFFORT_LABELS = {
   xhigh: "mobile.agent.runtime.effort.xhigh",
   max: "mobile.agent.runtime.effort.max",
   ultra: "mobile.agent.runtime.effort.ultra",
+  persistent: "mobile.agent.runtime.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
 const MAX_PICKER_LABEL = 28;

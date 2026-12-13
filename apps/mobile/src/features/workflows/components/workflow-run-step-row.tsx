@@ -69,7 +69,9 @@ export function WorkflowRunStepRow({
             {step ? t(stepStatusLabel(step)) : t("mobile.workflow.status.notRun")}
           </Typography.Paragraph>
         </View>
-        <Typography.Paragraph style={typeScale.preview}>{stepText(node, t)}</Typography.Paragraph>
+        {step && status === "approval" ? null : (
+          <Typography.Paragraph style={typeScale.preview}>{stepText(node, t)}</Typography.Paragraph>
+        )}
         {step?.branch ? (
           <Typography.Paragraph className="text-warning-text" style={typeScale.caption}>
             {t(step.branch === "yes" ? "mobile.workflow.run.answerYes" : "mobile.workflow.run.answerNo")}

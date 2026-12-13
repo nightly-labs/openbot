@@ -251,7 +251,7 @@ export const messages = {
   "error.backend.routineIntervalTooShort":
     "Los intervalos de las rutinas deben ser de al menos {minutes} minutos. Usa {minutes} minutos o más, o una programación diaria, semanal o cron.",
   "error.backend.routineIntervalTooShortFixed":
-    "Los intervalos de las rutinas deben ser de al menos {minutes} minutos. Usa {minutes} minutos o más, o una hora fija.",
+    "El intervalo de una rutina debe ser de {minutes} minutos como mínimo. Elige {minutes} minutos o más, o una hora fija.",
   "error.backend.routineCronTooOften":
     "Las programaciones personalizadas no deben ejecutarse con más frecuencia que cada {minutes} minutos.",
   "error.backend.routineAnchorInvalid": "El punto de inicio del intervalo de la rutina no es válido.",
@@ -325,6 +325,17 @@ export const messages = {
     "Primero inicia sesión en tu cuenta de OpenBot. OpenBot la necesita para completar un inicio de sesión con Google.",
   "error.backend.googleSignInUnavailable":
     "OpenBot no pudo completar el inicio de sesión con Google. Inténtalo de nuevo más tarde.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
+  "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",
+  "error.backend.googleAppsLimitReached":
+    "{service} se detuvo: este servidor usó su límite mensual de créditos para las apps de Google. Un propietario o administrador puede cambiar el límite en Ajustes del servidor > Apps de Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} se detuvo: este servidor no tiene créditos suficientes para más llamadas a las apps de Google. Un propietario o administrador puede comprar créditos en Ajustes del servidor > Apps de Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot no puede obtener créditos para las llamadas a {service} ahora. Inténtalo de nuevo más tarde.",
+  "error.backend.googleAppsMonthlyLimit":
+    "A este servidor no le quedan llamadas pagadas a las apps de Google este mes. Añade créditos e inténtalo de nuevo.",
   "error.backend.mcpSignInAppRefused":
     "El servidor de inicio de sesión no aceptó la app de inicio de sesión de este servidor. Revisa el ID de cliente y el secreto de cliente de la app de inicio de sesión y vuelve a iniciar sesión.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -356,7 +367,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "La página de inicio de sesión rechazó el acceso. Inicia sesión de nuevo.",
   "error.backend.mcpSignInResponseTimedOut": "La respuesta del inicio de sesión no llegó a tiempo.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot no pudo leer la información de inicio de sesión de este servidor. Revisa la dirección del servidor y vuelve a intentarlo.",
+    "OpenBot no pudo leer la información de inicio de sesión de este servidor. Comprueba la dirección del servidor e inténtalo de nuevo.",
   "error.backend.mcpSignInAnswerUnreadable":
     "El servidor de inicio de sesión envió una respuesta que OpenBot no puede leer. Si el servicio te da una clave de API o un token, añádelo en la configuración de este servidor y vuelve a probar la conexión.",
   "error.backend.mcpServerExited":
@@ -369,6 +380,8 @@ export const messages = {
     "OpenBot no pudo iniciar el servidor MCP {name}, porque su programa no está instalado en el equipo que ejecuta OpenBot. Instala la aplicación que ofrece {name} en ese equipo, o desactiva {name} en Marketplace, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} no puede usar el servidor MCP {name}, porque su herramienta {tool} tiene un formato de entrada que {provider} no admite. Los agentes de {provider} funcionan sin {name}. Los agentes con otros proveedores aún pueden usarlo.",
+  "error.backend.mcpServerToolCheckPending":
+    "Los agentes de {provider} no usan el servidor MCP {name} en este chat, porque {name} no envió su lista de herramientas a tiempo. Un chat posterior puede usar {name} cuando OpenBot haya revisado sus herramientas.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} dejó de esperar antes de que el servidor se iniciara, así que sus agentes no reciben las herramientas de este servidor.",
   "error.backend.mcpServerStoppedDuringCall": "El servidor MCP se detuvo antes de responder a esta llamada.",
@@ -437,6 +450,11 @@ export const messages = {
   "error.backend.dashboardContent": "El título o el contenido de la tarjeta está vacío o es demasiado largo.",
   "error.backend.dashboardRefresh":
     "La actualización automática necesita un comando y un intervalo de 10 segundos a 1 día.",
+  "error.backend.dashboardPageLimit": "El Panel solo puede tener {limit} páginas.",
+  "error.backend.dashboardPageGone": "La página no existe o ya se quitó.",
+  "error.backend.dashboardPagePublishUnavailable": "Inicia sesión en OpenBot para publicar una página.",
+  "error.backend.dashboardPageContent":
+    "El título o el texto de la página está vacío o es demasiado largo, o sus fuentes o su rutina no son válidas.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",
@@ -549,6 +567,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "El servidor respondió {status}. Comprueba la URL. El enlace puede ser incorrecto, haber caducado o haberse eliminado.",
   "error.backend.mcpServerTemporaryFailure": "{host} tiene un problema ahora. Vuelve a intentarlo en unos minutos.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloquea las conexiones desde la red del equipo que ejecuta OpenBot. Iniciar sesión de nuevo no sirve. Vuelve a intentarlo más tarde o usa otra red.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa una clave de API, no un inicio de sesión. En los encabezados, pon Authorization como clave y, como valor, Bearer, un espacio y tu clave de API.",
   "error.backend.mcpSignInAppUrl": "La app de inicio de sesión necesita una URL de servidor válida.",
@@ -599,4 +619,5 @@ export const messages = {
     "OpenBot no pudo conectar con https://{domain}. Comprueba el registro DNS y el certificado TLS, y vuelve a intentarlo.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} no envía las solicitudes de webhook sin cambios a hooks.openbot.run. Comprueba el proxy y vuelve a intentarlo.",
+  "error.backend.dashboardPageChanged": "La página del panel ha cambiado. Revísala e inténtalo de nuevo.",
 } as const satisfies PartialTranslation<typeof source>;

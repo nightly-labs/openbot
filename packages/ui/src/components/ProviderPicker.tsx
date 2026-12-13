@@ -72,6 +72,7 @@ export interface ProviderPickerOption {
   signInPending?: boolean | undefined;
   checkError?: string | null | undefined;
   restartPending?: boolean | undefined;
+  endpointsWaitFor?: readonly string[] | undefined;
   runtimeStatus?: ProviderRuntimeStatus | undefined;
   cliSource?: AgentProviderStatus["cliSource"];
   otherCliVersion?: string | undefined;

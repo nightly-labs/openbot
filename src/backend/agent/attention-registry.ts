@@ -251,6 +251,7 @@ export interface CreditsHoldWallet {
   agentsAllowed: () => boolean;
   enableAgents: () => Effect.Effect<void, unknown>;
   balance: () => Effect.Effect<number | null>;
+  own: () => Effect.Effect<number | null>;
 }
 
 export type CreditAnswerVia = "local" | "remote" | "automatic";
@@ -293,12 +294,14 @@ export interface CreditsHoldAnswer {
   responder?: ApprovalResponder;
   via?: CreditAnswerVia;
   enabled?: boolean;
+  own?: boolean;
   stopped?: boolean;
 }
 
 interface PendingCreditsHold {
   call: CreditsHoldCall;
   balance: number | null;
+  own: number | null;
   wallet: CreditsHoldWallet;
   answer: (answer: CreditsHoldAnswer) => void;
 }
@@ -306,6 +309,10 @@ interface PendingCreditsHold {
 function respondsAsAdmin(responder: ApprovalResponder | undefined): boolean {
   if (!responder) return true;
   return responder.person?.canAdminister ?? responder.owner;
+}
+
+function respondsAsOwner(responder: ApprovalResponder | undefined): boolean {
+  return responder?.owner ?? true;
 }
 
 function creditsSum(values: readonly number[]): number {
@@ -413,6 +420,7 @@ const MCP_TOOL_CONSENT_UNANSWERABLE = {
 const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or list_tabs.";
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
+const TAKEOVER_LOGIN_CHECK_LIMIT_MS = 15_000;
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const CLOSED_QUESTION_CHAT_LIMIT = 200;
@@ -760,6 +768,7 @@ export class AttentionRegistry {
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
   readonly #handedOverCalls = new Set<RequestId>();
+  readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
   readonly #scriptSkippedLogins = new Map<string, string>();
 
   constructor(options: AttentionRegistryOptions) {
@@ -813,10 +822,15 @@ export class AttentionRegistry {
     return structuredClone(pending.media);
   }
 
-  pendingCreditsHold(agentId: string, requestId: RequestId, canEnable: boolean): CreditsHold | undefined {
+  pendingCreditsHold(
+    agentId: string,
+    requestId: RequestId,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold | undefined {
     const pending = this.#approvals.get(requestId);
     if (!pending?.creditsHold || pending.approval.agentId !== agentId) return undefined;
-    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable);
+    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable, owner);
   }
 
   #creditsHoldGroup(pending: PendingApproval): PendingApproval[] {
@@ -830,17 +844,26 @@ export class AttentionRegistry {
     );
   }
 
-  #creditsHoldSummary(pending: PendingApproval, hold: PendingCreditsHold, canEnable: boolean): CreditsHold {
+  #creditsHoldSummary(
+    pending: PendingApproval,
+    hold: PendingCreditsHold,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold {
     const calls = this.#creditsHoldGroup(pending).flatMap((other) =>
       other.creditsHold ? [other.creditsHold.call] : [],
     );
+    const reason = hold.wallet.agentsAllowed() ? "balance" : "agentsOff";
+    const cost = creditsSum(calls.map((call) => call.cost));
+    const own = owner && reason === "balance" && hold.own !== null && hold.own >= cost ? hold.own : null;
     return {
-      reason: hold.wallet.agentsAllowed() ? "balance" : "agentsOff",
+      reason,
       images: calls.filter((call) => call.kind === "image").length,
       videos: calls.filter((call) => call.kind === "video").length,
-      cost: creditsSum(calls.map((call) => call.cost)),
+      cost,
       balance: hold.balance,
       canEnable,
+      ...(own === null ? {} : { own }),
     };
   }
 
@@ -867,9 +890,12 @@ export class AttentionRegistry {
         throw new InactiveAttentionRequest(sourceText("error.backend.approvalInactive"));
       if (input.action === "enable" && !respondsAsAdmin(responder))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldAdminOnly"));
+      if (input.action === "own" && !respondsAsOwner(responder))
+        throw new ForbiddenAttentionAnswer(sourceText("error.backend.approvalOwnerOnly"));
       return { pending: value, hold: value.creditsHold };
     });
     const canEnable = respondsAsAdmin(responder);
+    const owner = respondsAsOwner(responder);
     const via = automatic ? "automatic" : answerVia(responder);
     if (input.action === "skip" || input.action === "mute") {
       this.#resolveCreditsHolds(this.#creditsHoldGroup(pending), {
@@ -881,18 +907,20 @@ export class AttentionRegistry {
     }
     if (input.action === "enable" && !hold.wallet.agentsAllowed())
       yield* hold.wallet.enableAgents().pipe(Effect.mapError((cause) => new AttentionOperationFailed({ cause })));
-    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable);
-    const balance = yield* hold.wallet.balance();
+    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     const group = this.#creditsHoldGroup(pending);
     const cost = creditsSum(group.flatMap((other) => (other.creditsHold ? [other.creditsHold.call.cost] : [])));
-    if (balance !== null && balance < cost) {
-      for (const other of group) if (other.creditsHold) other.creditsHold.balance = balance;
-      return this.#creditsHoldSummary(pending, hold, canEnable);
+    const paying = input.action === "own" ? "own" : "balance";
+    const balance = yield* hold.wallet[paying]();
+    if ((paying === "own" && balance === null) || (balance !== null && balance < cost)) {
+      for (const other of group) if (other.creditsHold) other.creditsHold[paying] = balance;
+      return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     }
     this.#resolveCreditsHolds(group, {
       action: "continue",
       via,
       ...(input.action === "enable" ? { enabled: true } : {}),
+      ...(paying === "own" ? { own: true } : {}),
       ...(responder ? { responder } : {}),
     });
     return null;
@@ -1644,7 +1672,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
+    hold: { call: CreditsHoldCall; balance: number | null; own: number | null; wallet: CreditsHoldWallet },
   ) {
     if (request.signal?.aborted) return { action: "skip" } satisfies CreditsHoldAnswer;
     const answer = Deferred.makeUnsafe<CreditsHoldAnswer>();
@@ -1830,6 +1858,51 @@ export class AttentionRegistry {
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
+  readonly #checkLoginBeforeTakeover = Effect.fn("AttentionRegistry.checkLoginBeforeTakeover")(function* (
+    this: AttentionRegistry,
+    tab: BrowserTab,
+    params: DynamicToolCallParams,
+    answerBeforeMs: number | undefined,
+  ) {
+    const vault = this.#passwordVault;
+    const url = websiteUrl(tab.url);
+    if (!vault?.connected() || !url || !isWebProtocol(url) || tab.httpSignIn || !tab.ownerAgentId) return null;
+    const { turnId, threadId } = params;
+    const previous = this.#loginChecks.get(tab.id);
+    if (previous?.threadId === threadId && previous.turnId === turnId && previous.origin === url.origin)
+      return previous.pending ? browserTakeoverError("A saved login check is in progress. Wait for its result.") : null;
+    const check = { threadId, turnId, origin: url.origin, pending: true };
+    this.#loginChecks.set(tab.id, check);
+    const listed = yield* Effect.result(vault.loginsFor(url.origin, tab.ownerAgentId)).pipe(
+      Effect.timeoutOrElse({
+        duration: Math.min(answerBeforeMs ?? Infinity, TAKEOVER_LOGIN_CHECK_LIMIT_MS),
+        orElse: () => Effect.succeed(null),
+      }),
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
+    );
+    const current = this.#browser.listTabs().find((candidate) => candidate.id === tab.id);
+    if (
+      this.#loginChecks.get(tab.id) !== check ||
+      !current ||
+      current.ownerAgentId !== tab.ownerAgentId ||
+      websiteUrl(current.url)?.origin !== url.origin ||
+      !this.#browser.toolCanUseTab(params, tab.id)
+    )
+      return browserTakeoverError("The tab or turn changed. Check the current tab before you continue.");
+    if ([...this.#takeovers.values()].some((pending) => pending.request.tabId === tab.id))
+      return browserTakeoverError(TAKEOVER_ALREADY_WAITING);
+    if (!listed || current.httpSignIn) return null;
+    const logins = Result.isFailure(listed) ? listed.failure.logins : listed.success;
+    if (!logins?.length) return null;
+    return browserTakeoverError(
+      "No takeover started. This site has saved logins. For a sign-in, call openbot_browser.list_logins on this tab now. Use only the account for the task. Type its username and call submit_secret with its exact id as loginId for a password or authenticator code. Check the result and continue. If the step needs a person, such as a passkey, call request_takeover again.",
+    );
+  }).bind(this);
+
   readonly surfaceBrowserTakeover = Effect.fn("AttentionRegistry.surfaceBrowserTakeover")(function* (
     this: AttentionRegistry,
     client: AgentClient,
@@ -1855,6 +1928,7 @@ export class AttentionRegistry {
       this.#heldTakeoverResults.delete(heldKey);
       if (held.turnId === turnId) return held.result;
     }
+    let answerBeforeMs = request.answerBeforeMs;
     const waiting = [...this.#takeovers].find(([, pending]) => pending.request.tabId === tabId);
     if (waiting) {
       const [waitingId, pending] = waiting;
@@ -1872,7 +1946,7 @@ export class AttentionRegistry {
         else delete pending.subagent;
         this.#routines.markNeedsAttention(turnId);
         this.#emitRuntimeSnapshot();
-        return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+        return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
       }
       if (
         !pending.detached ||
@@ -1886,13 +1960,31 @@ export class AttentionRegistry {
       pending.providerRequestId = request.id;
       pending.resolve = call.resolve;
       delete pending.detached;
-      return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+      return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
     }
     if (params.tool === "request_takeover" && this.#messagingRequestTurn(agentId, turnId))
       return browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED);
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
     const reason = getString(args, "reason");
+    if (params.tool === "submit_secret") {
+      const url = websiteUrl(tab.url);
+      if (url) this.#loginChecks.set(tabId, { threadId: publicThreadId, turnId, origin: url.origin });
+    } else if (tab.ownerAgentId === agentId && !isOneOf(BROWSER_TAKEOVER_REASONS, reason)) {
+      const started = Date.now();
+      const next = yield* this.#checkLoginBeforeTakeover(
+        tab,
+        {
+          ...params,
+          threadId: publicThreadId,
+          ownerAgentId: agentId,
+        },
+        answerBeforeMs,
+      );
+      if (answerBeforeMs !== undefined) answerBeforeMs = Math.max(0, answerBeforeMs - (Date.now() - started));
+      if (next) return next;
+      if (request.signal?.aborted || !client.running) return browserTakeoverExpiredResult();
+    }
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,
@@ -1992,20 +2084,20 @@ export class AttentionRegistry {
         }
       }
     });
-    return yield* this.#awaitBrowserTakeover(requestId, pending, request, call.completion, show);
+    return yield* this.#awaitBrowserTakeover(requestId, pending, answerBeforeMs, call.completion, show);
   }).bind(this);
 
   #awaitBrowserTakeover<E, R>(
     requestId: RequestId,
     pending: PendingBrowserTakeover,
-    request: AppServerRequest,
+    answerBeforeMs: number | undefined,
     completion: Deferred.Deferred<DynamicToolResult>,
     show: Effect.Effect<void, E, R>,
   ): Effect.Effect<DynamicToolResult, E, R> {
     const detach =
-      request.answerBeforeMs === undefined
+      answerBeforeMs === undefined
         ? undefined
-        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), request.answerBeforeMs);
+        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), answerBeforeMs);
     const release = setTimeout(
       () => this.#releaseBrowserTakeover(requestId, pending),
       Math.max(0, pending.releaseAt - Date.now()),
@@ -2454,10 +2546,19 @@ export class AttentionRegistry {
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
     if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
+    const url = websiteUrl(tab.url);
+    const check = { threadId: params.threadId, turnId: params.turnId, origin: url?.origin ?? "", pending: true };
+    if (url) this.#loginChecks.set(tabId, check);
     const listed = yield* Effect.result(
       this.#passwordVault
         ? this.#passwordVault.loginsFor(tab.url, tab.ownerAgentId ?? undefined)
         : Effect.succeed(null),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
     );
     const unreadable = Result.isFailure(listed) ? listed.failure.sources : undefined;
     if (Result.isFailure(listed) && !unreadable) {
@@ -2764,6 +2865,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const [tabId, check] of this.#loginChecks) {
+      if (check.turnId === turnId) this.#loginChecks.delete(tabId);
+    }
     for (const [requestId, pending] of this.#prompts) {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
@@ -2967,8 +3071,8 @@ export class AttentionRegistry {
   }
 
   #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
-    if (pending.saving || (!pending.uiBlock?.apiKey && pending.questions.some((question) => question.isSecret)))
-      return false;
+    const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
+    if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
     return target !== null && this.#detachPrompt(requestId, pending, target);
   }
@@ -3091,6 +3195,9 @@ export class AttentionRegistry {
     }
     for (const [key, held] of this.#heldTakeoverResults) {
       if (!tabs.some((tab) => tab.id === held.tabId)) this.#heldTakeoverResults.delete(key);
+    }
+    for (const tabId of this.#loginChecks.keys()) {
+      if (!tabs.some((tab) => tab.id === tabId)) this.#loginChecks.delete(tabId);
     }
     for (const tabId of this.#scriptSkippedLogins.keys()) {
       if (!tabs.some((tab) => tab.id === tabId)) this.#scriptSkippedLogins.delete(tabId);

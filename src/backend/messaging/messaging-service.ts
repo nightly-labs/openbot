@@ -503,6 +503,9 @@ export class MessagingService {
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
     );
     this.#whatsapp?.forget(workspaceId);
+    for (const [key, connectionId] of this.#status.receivedReactions)
+      if (connectionId === record.connectionId) this.#status.receivedReactions.delete(key);
+    yield* this.#status.save();
     if (orphan) yield* this.#deleteOrchestrator(orphan);
   }, Effect.uninterruptible).bind(this);
 
@@ -538,6 +541,11 @@ export class MessagingService {
   #withoutStatusPost(connectionId: string, target: MessageTarget): boolean {
     if (this.#threads.store.connection(connectionId)?.platform === "whatsapp-agent") return true;
     return this.#whatsapp?.postsStatus(connectionId, target.platformChannelId) === false;
+  }
+
+  #withoutNotice(connectionId: string, target: MessageTarget): boolean {
+    if (this.#threads.store.connection(connectionId)?.platform === "whatsapp-agent") return true;
+    return this.#whatsapp?.postsNotices(connectionId, target.platformChannelId) === false;
   }
 
   whatsappAgentOverview(): WhatsAppAgentOverview {
@@ -654,11 +662,13 @@ export class MessagingService {
     target: MessageTarget,
     messageId: string,
     reaction: StatusReaction,
-    on: boolean,
-  ): Effect.Effect<void> {
-    if (on && this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
-    if (on && this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
-    return live.adapter.react(target, messageId, reaction, on).pipe(Effect.catch(() => Effect.void));
+  ): Effect.Effect<boolean> {
+    const { connectionId, platform } = live.record;
+    if (platform === "whatsapp") {
+      if (this.#whatsapp?.statusReactions(connectionId) === false) return Effect.succeed(false);
+      if (this.#whatsapp?.everyMessageGroup(connectionId, target.platformChannelId)) return Effect.succeed(false);
+    }
+    return Effect.isSuccess(live.adapter.react(target, messageId, reaction, true));
   }
 
   #quietEnd(connectionId: string, target: MessageTarget): boolean {
@@ -1491,7 +1501,7 @@ export class MessagingService {
       this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
     if (existing && !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
       if (yield* this.#threads.stop(existing.linkId, message.authorId).pipe(toMessagingOperationFailed)) {
-        yield* this.#react(live, message.target, message.platformMessageId, "stopped", true);
+        yield* this.#react(live, message.target, message.platformMessageId, "stopped");
         return;
       }
     }
@@ -1679,16 +1689,26 @@ export class MessagingService {
             if (
               !this.#quietEnd(live.record.connectionId, message.target) &&
               (live.record.platform === "whatsapp-agent" ||
-                !this.#withoutStatusPost(live.record.connectionId, message.target))
+                !this.#withoutNotice(live.record.connectionId, message.target))
             )
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })
                 .pipe(toMessagingOperationFailed);
-            yield* this.#react(live, message.target, message.platformMessageId, "failed", true);
+            yield* this.#react(live, message.target, message.platformMessageId, "failed");
             return;
           }
-          this.#targets.set(key, message.target);
-          yield* this.#react(live, message.target, message.platformMessageId, "received", true);
+          if (!result.merged) this.#targets.set(key, message.target);
+          const receipt = this.#react(live, message.target, message.platformMessageId, "received");
+          if (live.record.platform === "whatsapp")
+            yield* this.#serial(
+              result.link.linkId,
+              Effect.gen({ self: this }, function* () {
+                if (!(yield* receipt)) return;
+                this.#status.receivedReactions.set(key, live.record.connectionId);
+                yield* this.#status.save();
+              }),
+            );
+          else yield* receipt;
           if (result.waiting)
             yield* this.#serial(
               result.link.linkId,
@@ -2112,6 +2132,7 @@ export class MessagingService {
     const key = `${activity.link.linkId}:${origin.platformMessageId}`;
     const target = this.#targets.get(key) ?? linkTarget(activity.link);
     const post = this.#posts.get(key);
+    const merged = origin.mergedMessageIds?.length ? { mergedMessageIds: origin.mergedMessageIds } : {};
     if (activity.type === "progress") {
       if (!live || !post?.messageId || !post.stopToken || post.final) return;
       const messageId = post.messageId;
@@ -2141,7 +2162,13 @@ export class MessagingService {
           this.#withoutStatusPost(live.record.connectionId, target) ||
           this.#quietEnd(live.record.connectionId, target))
       ) {
-        this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: null, stopToken: null });
+        this.#posts.set(key, {
+          connectionId: live.record.connectionId,
+          target,
+          messageId: null,
+          stopToken: null,
+          ...merged,
+        });
         this.#status.restored.delete(key);
         yield* this.#status.save();
         return;
@@ -2158,12 +2185,18 @@ export class MessagingService {
         buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: stopToken }],
       };
       const existingMessageId = post?.messageId ?? null;
-      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: existingMessageId, stopToken });
+      this.#posts.set(key, {
+        connectionId: live.record.connectionId,
+        target,
+        messageId: existingMessageId,
+        stopToken,
+        ...merged,
+      });
       this.#status.restored.delete(key);
       const messageId = existingMessageId
         ? yield* this.#replaceStatus(live.adapter, target, existingMessageId, body).pipe(toMessagingOperationFailed)
         : yield* live.adapter.post(target, body).pipe(toMessagingOperationFailed);
-      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId, stopToken });
+      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId, stopToken, ...merged });
       yield* this.#status.save();
       return;
     }
@@ -2172,8 +2205,9 @@ export class MessagingService {
       activity,
       () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
-      this.#withoutStatusPost(activity.link.connectionId, target),
+      this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
+      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp",
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
@@ -2194,6 +2228,7 @@ export class MessagingService {
       messageId: post?.messageId ?? null,
       stopToken: post?.stopToken ?? null,
       final,
+      ...merged,
     };
     this.#posts.set(key, ended);
     this.#status.restored.delete(key);
@@ -2225,10 +2260,19 @@ export class MessagingService {
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
-      if (final.reaction) {
-        const platformMessageId = key.slice(key.indexOf(":") + 1);
-        yield* this.#react(live, post.target, platformMessageId, "received", false);
-        yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
+      const reaction = final.reaction;
+      if (reaction || final.clearsReceived) {
+        const linkId = key.slice(0, key.indexOf(":"));
+        for (const platformMessageId of [key.slice(linkId.length + 1), ...(post.mergedMessageIds ?? [])]) {
+          if (
+            live.record.platform !== "whatsapp" ||
+            this.#status.receivedReactions.delete(`${linkId}:${platformMessageId}`)
+          )
+            yield* adapter
+              .react(post.target, platformMessageId, "received", false)
+              .pipe(Effect.catch(() => Effect.void));
+          if (reaction) yield* this.#react(live, post.target, platformMessageId, reaction);
+        }
       }
       if (final.answer) {
         const messageId = yield* adapter
@@ -2310,7 +2354,7 @@ export class MessagingService {
         if (!this.#status.restored.has(key)) continue;
         if (this.#threads.isPending(linkId, key.slice(linkId.length + 1))) continue;
         this.#status.restored.delete(key);
-        const quiet = this.#withoutStatusPost(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
+        const quiet = this.#withoutNotice(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
         const text = quiet ? "" : sourceText("status.messaging.stopped");
         post = { ...post, final: { answer: false, text, reaction: "stopped" } };
         this.#posts.set(key, post);
@@ -2786,6 +2830,7 @@ function finalPost(
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
+  quietClearsReaction: boolean,
 ): PendingFinal {
   const reacts = activity.type === "cancelled" || !activity.followUp;
   if (activity.type === "cancelled" || activity.status === "interrupted")
@@ -2801,6 +2846,8 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
+  if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
+    return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
     activity.answer &&
     (isQuietAnswer(activity.answer) || (activity.teammateRequest && RESULT_REPORT.test(activity.answer)))

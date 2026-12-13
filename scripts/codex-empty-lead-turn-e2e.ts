@@ -118,6 +118,11 @@ const finish = (turn) => {
     const item = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 };
     write({ method: "item/completed", params: { threadId, turnId, item } });
   }
+  if (turn.fail) {
+    const error = { message: "The upstream service refused the call." };
+    write({ method: "error", params: { threadId, turnId, willRetry: false, error } });
+    return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+  }
   if (turn.empty) {
     const item = { type: "reasoning", id: "reasoning-" + turnId, summary: ["Reading the results."], content: [] };
     write({ method: "item/completed", params: { threadId, turnId, item } });
@@ -173,6 +178,7 @@ const decide = (text, model) => {
   if (startTasks) return { kind: "start", mode: startTasks[1], calls: ["first", "second"].map((name) => ({ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTasks[1] + " " + name, brief: "REPORT-SILENT mode:" + startTasks[1] } })), empty: false, hold: RELEASE + "-" + startTasks[1], reply: "Started." };
   const startTask = /ASK-LEAD-TASK mode:([a-z-]+)/.exec(text);
   if (startTask) return { kind: "start", mode: startTask[1], calls: [{ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTask[1], brief: "REPORT-SILENT mode:" + startTask[1] } }], empty: false, reply: "Started." };
+  if (text.includes("STEP-THEN-FAIL")) return { kind: "step-fail", calls: [], empty: false, step: true, fail: true, reply: "" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
   if (text.includes("EMPTY-TURN")) return { kind: "empty", calls: [], empty: true, reply: "" };
   return { kind: "chat", calls: [], empty: false, reply: "All good." };
@@ -244,6 +250,7 @@ interface FakeTurn {
     | "question"
     | "empty"
     | "step-empty"
+    | "step-fail"
     | "chat"
     | "narration"
     | "self-started"
@@ -1056,6 +1063,7 @@ try {
     assert.equal(request.status, "failed", "Only the first new message after a request ends quietly.");
     assert.deepEqual(errorsFor(lead.id, since), [NO_ANSWER]);
     assert.match(note?.text ?? "", /^Status: blocked/u);
+    assert.match(note?.text ?? "", /Evidence: none/u, "A failed turn with no step keeps the note without evidence.");
     return { request: request.status, note: note?.text };
   });
 
@@ -1290,6 +1298,36 @@ try {
     assert.match(result.text, /Status: blocked/u, `The lead gets the note: ${result.text}`);
     assert.match(result.text, /Tool steps in the turn: 1/u);
     return { status: result.status, text: result.text };
+  });
+
+  await check("a teammate turn that fails after a step sends the steps it did with the failure", async () => {
+    const before = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+    const alphaBefore = new Set(agents.listQueue(alpha.id).deliveries.map((delivery) => delivery.id));
+    await runCauseEffect(
+      agents.sendMessage({
+        agentId: lead.id,
+        text: `Ask the team. ${calls({
+          tool: "send_message",
+          arguments: { recipientAgentIds: [alpha.id], text: "STEP-THEN-FAIL", expectsReply: true },
+        })}`,
+      }),
+    );
+    const result = await waitFor("the failure note to end", () => {
+      const found = newResults(lead.id, before)[0];
+      return found && ended(found.status) ? found : null;
+    });
+    await waitFor("the lead to be idle", () => agents.listQueue(lead.id).deliveries.every((d) => ended(d.status)));
+    const request = agents
+      .listQueue(alpha.id)
+      .deliveries.find((delivery) => !alphaBefore.has(delivery.id) && delivery.sender.kind === "agent");
+    assert.equal(request?.status, "failed", "The request stays failed.");
+    assert.match(result.text, /^Status: blocked/u, `The lead gets the note: ${result.text}`);
+    assert.match(result.text, /failed after it did work/u);
+    assert.match(result.text, /The upstream service refused the call\./u);
+    assert.match(result.text, /Tool steps in the turn: 1/u);
+    assert.match(result.text, /Check the steps and files above first/u);
+    assert.doesNotMatch(result.text, /The user must fix the cause/u);
+    return { request: request?.status, text: result.text };
   });
 
   await check("in a channel, an empty lead turn runs once more and its answer completes the task", async () => {

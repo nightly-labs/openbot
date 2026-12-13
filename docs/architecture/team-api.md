@@ -2,10 +2,11 @@
 
 ## Team API compatibility boundary
 
-Current remote connections use Team API protocol v9 over three ordered WebRTC DataChannels: `rpc`,
-`events`, and `files`. A sandboxed hidden Chromium page owns each `RTCPeerConnection`. Electron main
-uses a `MessagePort` and transfers binary data as `ArrayBuffer`. Signal carries SDP and ICE only,
-except the Slack requests of an agent's Slack app (see [Messaging connections](channels-and-messaging.md#messaging-connections)).
+The Team API uses four ordered channels for RPC, events, files and desktop data.
+A sandboxed hidden Chromium page owns the WebRTC and WebSocket connections on desktop.
+Electron main uses a `MessagePort` and transfers binary data as `ArrayBuffer`.
+Signal carries the WebRTC setup messages. It can also pass encrypted data on separate sockets
+when both peers support the [Team relay](../../remote/README.md#team-relay).
 OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC codec, and event stream.
 On a phone build with the `react-native-webrtc` module, each server connection runs in the React
 Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
@@ -34,6 +35,38 @@ conversation does not move: the host closes the local session of the old connect
 takes it over, and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
+
+### Encrypted WebSocket fallback
+
+The client starts WebRTC first. If Signal advertises `team-relay-v1` and the four data channels
+have not opened in two seconds, the client asks for relay grants. The shared client can ask
+immediately if WebRTC is unavailable. WebRTC continues while the relay connects. The client
+selects one path before it starts Team authentication. The host selects the path of the first
+client data. Neither peer moves an authenticated session to a different transport. A lost
+connection starts normal recovery. An older Signal or host, or a host in private network mode,
+keeps the original WebRTC behavior. Remote Desktop media still needs WebRTC.
+
+Each peer sends a fresh X25519 public key as its first binary message after the relay is ready.
+The binding for each key is `team-relay-v1:` followed by its unpadded base64url value. HKDF-SHA256
+expands the shared secret to 64 bytes with no salt and the UTF-8 bytes of the JSON array
+`["openbot-team-relay-v1", connectionId, clientBinding, hostBinding]` as context. The first
+32 bytes encrypt records from client to host. The last 32 encrypt records from host to client.
+The existing Team authentication signs both bindings in the fingerprint fields. The host checks
+the ticket and the client signature. The client checks the signature with the known host key.
+A relay that substitutes a key cannot complete those checks. The relay can delay or drop traffic.
+
+Each record uses ChaCha20-Poly1305. Its 12-byte nonce starts with eight zero bytes and ends with
+the big-endian record number, starting at zero in each direction. The peer closes before reuse.
+An invalid tag, replay or missing record breaks the connection. The encrypted first byte selects
+RPC, events, files, desktop or browser egress (0 to 4). Bit 7 marks text. Binary messages use
+the same chunk framing and size limits as WebRTC. Control bytes 253, 254 and 255 mean pong, ping
+and byte acknowledgement. After a frame brings the unacknowledged total to 16 KiB or more,
+the receiver sends that total as a four-byte big-endian count. The sender waits at 512 KiB
+and closes after 60 seconds without progress. An idle peer checks the path every 20 seconds
+and closes after 40 seconds without a record.
+
+### Network route and recovery
+
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
 remote connection to the computer. With `private`, the host gives WebRTC no ICE servers, and the
 hidden page removes each local, remote, and SDP candidate that is not a `host` candidate on a private
@@ -58,7 +91,8 @@ reconnect. When the connection from before the background stays (`kept` on the `
 no read stopped at background entry, the first attempt only checks the path with the compatibility
 read and reads the open chats again; the event stream delivered every event, or an `event-reset`
 asks for a full load. A new connection, a stopped read, a refresh and a failed check load the
-workspace again. The time away decides what happens to the connection:
+workspace again. A returning client checks an open WebSocket relay with the compatibility request.
+For WebRTC, the time away decides what happens to the connection:
 after less than 30 s the path is kept. After 30 s the host stopped using the path (ICE consent), so the
 peer renews its Signal socket and restarts ICE; a host that dropped the connection answers with a new
 fingerprint, and the peer fails at once instead of after a read timeout. A connection that is lost
@@ -404,6 +438,11 @@ Tunnel transport is retired. The old public endpoints return `host_update_requir
 
 The desktop client starts each remote connection with `GET /v1/compatibility`. The response contains the host application version, the minimum and maximum Team API protocol versions, and host capabilities. The client selects the highest protocol in the shared range. Application SemVer does not select or reject a protocol.
 
+On a WebRTC connection, the client can put this read into the `auth-complete` sign-in frame
+(`compatibilityRequest`). The host answers it in `auth-confirmed` (`compatibility`) only after the
+client proof and the nonces are correct. A host that does not know the field drops it, and the client
+then makes the read as before. See [Sync in the sign-in step](sync.md#sync-in-the-sign-in-step).
+
 The first released Team API protocol is `1`. All later HTTP requests include `OpenBot-Protocol-Version` and `OpenBot-App-Version`. The event socket uses the `openbot-team-v1` WebSocket subprotocol. A host without the compatibility endpoint is treated as an old host and is blocked. A request without the required protocol headers is treated as an old client and is blocked.
 
 Each protocol has a frozen codec and adapter in `packages/contracts/src/team-protocol`. The v1 HTTP codec owns the fixed route registry and validates JSON requests and responses before the adapter converts current values. Uploads, downloads, and other binary routes use the same negotiated headers and error envelope. The host does not write current service or IPC values directly to the network. Breaking or semantic changes add a new protocol directory and registry entry. A released adapter keeps its original meaning.
@@ -444,6 +483,29 @@ GET, a DELETE, the routine test POST and the remote viewer routes) is in
 WebRTC, the host reads the protocol of an `http.request` from the capability markers. A request
 with no marker comes from a release before v0.7.0, and the host refuses it with status 426 and
 `client_update_required`, as the HTTP gate refuses a request with no protocol header.
+
+Two optional capabilities make the WebRTC traffic smaller. The client sends each of them only when
+the host declares it, and mobile sends neither.
+
+- `capability-session-v1` (`capability-session-v1.ts`): the client sends its full `capabilities`
+  and `absent` lists in one request, then omits them on the next requests of the same connection.
+  The host keeps the last full list of the peer and applies it to a request with no list. A list in
+  a request always wins. A request with `absent` and no `capabilities` gets `protocol_error`. When
+  the host has no list for a peer that declared `capability-session-v1`, it answers 428 with
+  `capabilities_required`. When it has no list at all, it keeps the released 426
+  `client_update_required` answer. The client sends the request again with the full list after
+  either answer. A request that has a body transfer, and a compatibility read, always carry the
+  list. The client forgets that the host has its list when it connects and when it disconnects.
+- `frame-deflate-v1` (`frame-deflate-v1.ts`): frame type 3 is raw deflate of the JSON text, with
+  the same 17-byte header. A peer compresses a frame on the `rpc` and `events` channels only when
+  the other peer declared the capability, the JSON is 1024 bytes or more, and the result is smaller.
+  The receiver inflates it with a bound of 2 MiB. A malformed or larger frame is a protocol error.
+
+The host sends no file bytes inline in binary frames (`inline-file-binary-v1` is not used): deflate
+removes most of the base64 overhead of an inline file. The direct WebSocket of `/v1/events`
+negotiates permessage-deflate (`src/main/team-api/websocket-compression.ts`: messages of 1024 bytes
+or more, level 3, 10 parallel jobs). `scripts/wire-bwr-bench.ts` measures the saved bytes and writes
+`.openbot-build/wire-bwr-bench/report.json`.
 
 ### Server safe mode
 
@@ -757,6 +819,15 @@ same mute (the client's Undo and the switch in the Credits rail hover card).
 `openbot-credit-asks-muted-v1.json`. An older client shows the hold as a plain approval card: Allow
 continues and Decline skips.
 
+The optional `credits-hold-own-v1` capability (protocol 10 only) lets the server owner pay a held call
+with the owner's own credits. Only a desktop host can do this: it is signed in with the owner's account,
+and a dedicated server is not. For an owner whose client has the capability, the read and the hold
+answer give `own`: the owner's own credits that the held models can use, only when they cover `cost`.
+`POST /v1/agent-approvals/media/hold/own` (`agentId`, `requestId`) checks the own credits again and
+gives `{ hold }`: `null` when the calls continue and the account service charges the owner's personal
+wallet, else the hold. A member gets 403. The `own` action is not accepted on
+`POST /v1/agent-approvals/media/hold`.
+
 The optional `provider-environment-v1` capability (protocol 9 only) adds
 `POST /v1/admin/host/provider-environment` (`provider`: `claude`, `codex` or `antigravity`) and
 `POST /v1/admin/host/provider-environment/update` (`provider`, `variables`: at most 32 of `name`,
@@ -787,10 +858,20 @@ back yet: the message id, the agent it went to, and its state (`queued`, `starti
 thread shows them as "Waiting for replies", as the agent's own chat does. A member who can send the
 agent a message can use it: a visible agent (else 404) and `chat` on it (else 403). The released
 `agent-tasks-changed` event has no requests, so a client reads the list again when a thread becomes
-idle (a turn can have sent a request), when a thread with requests changes its state (an answer or a
-note for a failed request starts the thread), and on each event while a request is `queued` (it can
-start or be cancelled with no change of the thread's state). `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
+idle (a turn can have sent a request), and on each event while a thread has requests (an answer can
+come while the thread runs, with no change of its state). The client keeps at most one read of the
+list in flight for each agent and one read after it. When an event comes during a read, the client
+still keeps the requests from the newest read. `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
 capability a thread shows no requests.
+
+The optional `agent-thread-requests-events-v1` capability (protocol 10 only) adds the
+`agent-thread-requests-changed` event (`requests`: the same `agentId` and `threads` as the list above). The
+host sends it each time the open requests of an agent change, also when a request starts in a running turn
+and when the last one is answered (then `threads` is empty). A client that gets it shows the requests at
+once and stops the reads of the list on each event. When a read of the list started before the newest
+event, the client keeps the requests of the event. The event goes only to a socket that declares the
+capability, and only for an agent on which the member has `chat` (as the list route). `AgentTasks.requestsChanged` sends it. A host
+without the capability does not send it, and the client uses the reads above.
 
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,

@@ -51,6 +51,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnosedaten kopieren",
   "provider.action.cancelRestart": "Neustart abbrechen",
   "provider.restartPending": "Startet neu, sobald die aktuellen Aufgaben beendet sind",
+  "provider.endpointWait.title": "Endpunkt-Änderungen warten",
+  "provider.endpointWait.agents":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit von {agents} endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.background":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit seiner Agenten endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.restart": "Ein Neustart liest sie sofort und beendet diese Arbeit.",
+  "provider.picker.customPendingBackground":
+    "Die Modelle deiner Endpunkte sind noch nicht geladen. Der Anbieter liest sie, wenn die Hintergrundarbeit seiner Agenten endet. Servereinstellungen > Anbieter zeigt, welche Agenten.",
   "provider.action.install": "Installieren",
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",
@@ -181,6 +189,7 @@ export const messages = {
   "provider.effort.xhigh": "Sehr hoch",
   "provider.effort.max": "Maximal",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Dauerhaft",
   "provider.museKey.title": "Meta-API-Schlüssel für Muse",
   "provider.museKey.description":
     "Speichere einen Meta-API-Schlüssel auf dem Host oder melde dich mit der Muse CLI an.",
@@ -324,6 +333,12 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.suggestions": "Vorschläge",
+  "provider.settings.promptSuggestions": "Nächste Nachricht vorschlagen",
+  "provider.settings.promptSuggestionsDescription":
+    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":

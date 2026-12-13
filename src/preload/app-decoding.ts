@@ -72,6 +72,9 @@ import {
   type ExternalLinkBrowsers,
   type ExternalLinkFallback,
   type ExternalLinkPreference,
+  type GeminiLiveEvent,
+  type GeminiLiveSession,
+  type GeminiLiveStatus,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
   type HostedSiteList,
@@ -413,12 +416,14 @@ function optionalAnalyticsEnabled(user: DynamicRecord): Pick<CentralAuthUser, "a
 
 function decodeCentralAuthIssue(value: unknown): CentralAuthIssue {
   const issue = decodeRecord(value, "account issue");
-  const { retryAfterSeconds, reference } = issue;
+  const { suggestion, retryAfterSeconds, reference } = issue;
+  if (suggestion !== undefined && !isString(suggestion)) throw new Error("Invalid suggestion.");
   if (retryAfterSeconds !== undefined && !isNumber(retryAfterSeconds)) throw new Error("Invalid retryAfterSeconds.");
   if (reference !== undefined && !isString(reference)) throw new Error("Invalid reference.");
   return {
     code: requiredString(issue, "code"),
     message: requiredString(issue, "message"),
+    ...(suggestion === undefined ? {} : { suggestion }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(reference === undefined ? {} : { reference }),
   };
@@ -454,6 +459,9 @@ export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDev
       connectedAt: requiredNumber(device, "connectedAt"),
       lastActiveAt: requiredNumber(device, "lastActiveAt"),
       via: device.via === "link" ? "link" : "code",
+      ...(device.connectLinkHostId === undefined
+        ? {}
+        : { connectLinkHostId: requiredString(device, "connectLinkHostId") }),
     };
   });
 }
@@ -674,6 +682,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     speed,
     codexLive: requiredBoolean(settings, "codexLive"),
     codexLiveVoice,
+    geminiLive: requiredBoolean(settings, "geminiLive"),
     turnPauseMs,
   };
 }
@@ -681,6 +690,34 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
 export function decodeVoiceLiveSession(value: unknown): VoiceLiveSession {
   const session = decodeRecord(value, "live voice session");
   return { sessionId: requiredString(session, "sessionId"), sdp: requiredString(session, "sdp") };
+}
+
+export function decodeGeminiLiveStatus(value: unknown): GeminiLiveStatus {
+  const status = decodeRecord(value, "Gemini live voice status");
+  return { available: requiredBoolean(status, "available") };
+}
+
+export function decodeGeminiLiveSession(value: unknown): GeminiLiveSession {
+  const session = decodeRecord(value, "Gemini live voice session");
+  return {
+    sessionId: requiredString(session, "sessionId"),
+    token: requiredString(session, "token"),
+    setup: requiredString(session, "setup"),
+  };
+}
+
+export function decodeGeminiLiveEvent(value: unknown): GeminiLiveEvent {
+  const event = decodeRecord(value, "Gemini live voice event");
+  const sessionId = requiredString(event, "sessionId");
+  if (event.type === "ended") return { type: "ended", sessionId, error: nullableString(event, "error") };
+  if (event.type !== "answer") throw new Error("Invalid Gemini live voice event.");
+  return {
+    type: "answer",
+    sessionId,
+    callId: requiredString(event, "callId"),
+    success: requiredBoolean(event, "success"),
+    text: requiredString(event, "text"),
+  };
 }
 
 export function decodeVoiceLiveEvent(value: unknown): VoiceLiveEvent {

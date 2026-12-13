@@ -69,7 +69,15 @@ export type PushProbeRequest =
   | { op: "end"; object: PushObject; userId: string; sessionId: string; authSessionHash: string }
   | { op: "object"; object: PushObject; hostId: string }
   | { op: "d1-events" }
-  | { op: "deliver"; at: number };
+  | { op: "deliver"; at: number }
+  | { op: "register"; cuts: string; userId: string; hostId: string };
+
+export interface RegisterQueries {
+  readonly claims: number;
+  readonly leasedReads: number;
+  readonly marks: number;
+  readonly eventWrites: number;
+}
 
 export interface PushedEventRow {
   readonly payload: string;
@@ -118,11 +126,35 @@ function planeBindings(env: ProbeEnv, object: PushObject) {
   };
 }
 
-async function run(request: PushProbeRequest, env: ProbeEnv, pushes: string[]) {
-  const object: PushObject = "object" in request ? request.object : "object";
-  const bindings = planeBindings(env, object);
-  const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
-  const plane = new RemoteControlPlane(bindings, {
+function countedDatabase(database: D1Database, queries: string[]): D1Database {
+  return {
+    prepare: (query) => {
+      queries.push(query.trim());
+      return database.prepare(query);
+    },
+    batch: <T = unknown>(statements: D1PreparedStatement[]) => database.batch<T>(statements),
+    exec: (query) => database.exec(query),
+    withSession: (constraintOrBookmark) => database.withSession(constraintOrBookmark),
+    dump: () => database.dump(),
+  };
+}
+
+function registerQueries(queries: readonly string[]): RegisterQueries {
+  const count = (prefix: string) => queries.filter((query) => query.startsWith(prefix)).length;
+  return {
+    claims: count("UPDATE remote_auth_events SET next_attempt_at = ?, attempted_at = ?"),
+    leasedReads: count("SELECT event_id, payload, attempts, pending_targets, created_at FROM remote_auth_events"),
+    marks: count("UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL"),
+    eventWrites: queries.filter((query) => /^(INSERT INTO|UPDATE) remote_auth_events/.test(query)).length,
+  };
+}
+
+function newPlane(
+  bindings: ReturnType<typeof planeBindings>,
+  pushes: string[],
+  scheduled: Effect.Effect<void, RemoteFailure>[],
+) {
+  return new RemoteControlPlane(bindings, {
     now: Date.now,
     schedule: (effect) => {
       scheduled.push(effect);
@@ -134,6 +166,13 @@ async function run(request: PushProbeRequest, env: ProbeEnv, pushes: string[]) {
     hostState: null,
     hostCredentials: new HostCredentialCache(),
   });
+}
+
+async function run(request: PushProbeRequest, env: ProbeEnv, pushes: string[]) {
+  const object: PushObject = "object" in request ? request.object : "object";
+  const bindings = planeBindings(env, object);
+  const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
+  const plane = newPlane(bindings, pushes, scheduled);
   const settle = async () => {
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
       await Effect.runPromise(Effect.exit(effect));
@@ -163,6 +202,33 @@ async function run(request: PushProbeRequest, env: ProbeEnv, pushes: string[]) {
     case "deliver":
       await Effect.runPromise(deliverPendingRemoteAuthEvents(bindings, request.at));
       return { ok: true };
+    case "register": {
+      const queries: string[] = [];
+      const registerBindings = {
+        ...bindings,
+        DB: countedDatabase(env.DB, queries),
+        HOST_LIST_COPY_MODE: "on",
+        TRUTH_ADD_BACK_CUTS: request.cuts,
+      };
+      const user = {
+        id: request.userId,
+        email: `${request.userId}@example.test`,
+        name: null,
+        avatarUrl: null,
+        analyticsEnabled: null,
+        chatColor: null,
+      };
+      const result = await outcome(
+        newPlane(registerBindings, pushes, scheduled).registerHost(user, {
+          hostId: request.hostId,
+          name: request.hostId,
+          ownerMembershipId: `${request.hostId}:${request.userId}`,
+          devicePublicKey: `key-${request.hostId}`,
+        }),
+      );
+      await settle();
+      return result.ok ? { ok: true, authEpoch: result.value.authEpoch, queries: registerQueries(queries) } : result;
+    }
   }
 }
 

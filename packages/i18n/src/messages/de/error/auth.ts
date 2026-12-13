@@ -25,6 +25,8 @@ export const messages = {
   "error.auth.invalidServerClaim": "Der Kontodienst hat einen ungültigen Server-Code zurückgegeben.",
   "error.auth.invalidAccountDeletion": "Der Kontodienst hat einen ungültigen Status der Kontolöschung zurückgegeben.",
   "error.auth.codeNotSent": "OpenBot konnte den Anmeldecode nicht senden.",
+  "error.auth.emailUndeliverable":
+    "E-Mails an diese Adresse kommen nicht an. Prüfe die Adresse oder verwende eine andere E-Mail-Adresse.",
   "error.auth.deliveryTimeout":
     "OpenBot konnte die Zustellung nicht rechtzeitig bestätigen. Der Code kann noch eintreffen. Prüfe die Zustellung, bevor du ihn erneut sendest.",
   "error.auth.deliveryInterrupted":

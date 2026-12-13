@@ -18,8 +18,12 @@ export const MuseItem = Schema.Struct({
   exitCode: Schema.optional(Schema.Int),
   failureReason: Schema.optional(text),
   outcome: Schema.optional(text),
+  background: Schema.optional(Schema.Boolean),
 });
 export type MuseItem = typeof MuseItem.Type;
+export const MuseTaskList = Schema.Struct({
+  tasks: Schema.Array(Schema.Struct({ kind: text, executionMode: Schema.optional(text) })),
+});
 export const MuseSession = Schema.Struct({
   session: Schema.Struct({ sessionId: Schema.NonEmptyString }),
   history: Schema.optional(

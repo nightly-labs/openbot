@@ -286,6 +286,17 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
   "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
+  "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleAppsLimitReached":
+    "{service} נעצר: השרת הזה השתמש במגבלת הקרדיטים החודשית שלו לאפליקציות של Google. בעלים או מנהל יכולים לשנות את המגבלה בהגדרות השרת > אפליקציות Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} נעצר: אין לשרת הזה מספיק קרדיטים לקריאות נוספות לאפליקציות של Google. בעלים או מנהל יכולים לקנות קרדיטים בהגדרות השרת > אפליקציות Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "‏OpenBot לא יכול לקבל עכשיו קרדיטים לקריאות ל־{service}. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleAppsMonthlyLimit":
+    "‏לשרת הזה לא נשארו החודש קריאות בתשלום לאפליקציות של Google. יש להוסיף קרדיטים ולנסות שוב.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -325,6 +336,8 @@ export const messages = {
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
+  "error.backend.mcpServerToolCheckPending":
+    "הסוכנים של {provider} לא משתמשים בשרת ה-MCP {name} בצ׳אט הזה, כי {name} לא שלח את רשימת הכלים שלו בזמן. צ׳אט מאוחר יותר יוכל להשתמש ב-{name} אחרי ש-OpenBot יבדוק את הכלים שלו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",
@@ -389,6 +402,11 @@ export const messages = {
   "error.backend.dashboardChart": "התרשים בכרטיס אינו תקין.",
   "error.backend.dashboardContent": "הכותרת או התוכן של הכרטיס ריקים או ארוכים מדי.",
   "error.backend.dashboardRefresh": "עדכון אוטומטי צריך פקודה ומרווח זמן בין 10 שניות ליום אחד.",
+  "error.backend.dashboardPageLimit": "לוח המחוונים יכול להכיל רק {limit} דפים.",
+  "error.backend.dashboardPageGone": "הדף לא קיים או שכבר הוסר.",
+  "error.backend.dashboardPagePublishUnavailable": "יש להתחבר ל-OpenBot כדי לפרסם דף.",
+  "error.backend.dashboardPageContent":
+    "הכותרת או הטקסט של הדף ריקים או ארוכים מדי, או שהמקורות או השגרה שלו אינם תקינים.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",
@@ -496,6 +514,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
   "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} חוסם חיבורים מהרשת של המחשב שמריץ את OpenBot. התחברות מחדש לא תעזור. יש לנסות שוב מאוחר יותר או להשתמש ברשת אחרת.",
   "error.backend.mcpServerBearerKey":
     "השרת הזה משתמש במפתח API, לא בהתחברות. בכותרות, הגדר את המפתח ל-Authorization ואת הערך ל-Bearer, רווח, ומפתח ה-API שלך.",
   "error.backend.mcpSignInAppUrl": "אפליקציית ההתחברות דורשת כתובת שרת תקינה.",
@@ -541,4 +561,5 @@ export const messages = {
     "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} לא שולח בקשות Webhook ללא שינוי אל hooks.openbot.run. בדוק את הפרוקסי, ונסה שוב.",
+  "error.backend.dashboardPageChanged": "דף לוח הבקרה השתנה. יש לבדוק אותו ולנסות שוב.",
 } as const satisfies PartialTranslation<typeof source>;

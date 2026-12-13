@@ -4,10 +4,11 @@ import type {
   ClientAgentSummary,
   ServerNotificationLevel,
 } from "@openbot/contracts/ipc";
-import type { AppTranslate } from "@openbot/i18n";
+import type { AppFormat, AppTranslate } from "@openbot/i18n";
 import {
   type AgentNotificationChannel,
   notificationForAgentEvent,
+  notificationForUsageLimit,
   notificationRequestKey,
   settledRequestKeys,
 } from "@openbot/team-client/agent-notifications";
@@ -135,18 +136,22 @@ export function showWebAgentNotification(options: {
   agents: ClientAgentSummary[];
   level: ServerNotificationLevel;
   translate: AppTranslate;
+  format: AppFormat;
   channel: AgentNotificationChannel | null;
   onOpen(agentId: string, channelId: string | undefined): void;
 }): void {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" || browserFocused()) return;
-  const content = notificationForAgentEvent(
-    options.event,
-    options.agents,
-    options.translate,
-    options.level,
-    null,
-    options.channel,
-  );
+  const content =
+    options.event.type === "usage-limit-reached"
+      ? notificationForUsageLimit(options.event, options.agents, options.translate, options.format, options.level)
+      : notificationForAgentEvent(
+          options.event,
+          options.agents,
+          options.translate,
+          options.level,
+          null,
+          options.channel,
+        );
   if (!content) return;
   const key = notificationRequestKey(options.hostId, options.event);
   try {

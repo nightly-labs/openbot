@@ -1789,7 +1789,8 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    (`/srv/vaults`) or two in `/var` (`/var/lib/syncthing`), that has a file of `user` outside the paths
    above, `/usr`, `/tmp`, `/var/log`, `/var/cache`, `/var/crash`, `/var/lib/docker` and
    `/var/lib/containerd`, also on another mount. The two Docker folders hold images and containers,
-   which the move does not copy (see below).
+   which the move does not copy (see below). `/etc/ascii` is of the boat desktop, not of the
+   customer: boat writes its identity keys there as `user` (seen on 2026-12-10). The move does not copy it.
    `leaseweb-pool.ts move` then stops before the downtime, and the server stays on boat. It also stops
    when the search fails. With `--folders=<folder>,...`, the move copies these folders too: `export`
    archives them, and `import` makes each one as a new folder of `user` and restores it as `user`, as it
@@ -1818,7 +1819,13 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    has an AppArmor profile for `/usr/bin/rootlesskit`, and `user` has a `/etc/subuid` range. Pull each
    image by the digest of the sandbox and tag it again. Make each volume and extract its archive with
    `tar --numeric-owner -xpf` in a container. Then start the projects of the customer, for example
-   with `docker compose up -d`. The containers connect through a process of `user`, so the egress rules
+   with `docker compose up -d`. Rootless Docker maps container UID 0 to `user` and container UID `n` to
+   the start of the `/etc/subuid` range of `user` plus `n - 1`: 100999 for UID 1000 with the range
+   100000. A container that runs as another user, for example `www-data` (UID 1000), then cannot read a
+   bind mount of files of `user` with mode 700 or 600, and it stops with "Permission denied". Give that
+   UID access with ACLs, for example `setfacl -R -m u:100999:rwX,d:u:100999:rwX,d:u:1000:rwX <project>`
+   (done on 2026-12-10). This does not change the files or the compose files of the customer.
+   The containers connect through a process of `user`, so the egress rules
    also apply to them: they cannot connect to the router or to the metadata address.
    It refuses, before it changes anything, a sandbox whose stop at boat is failing
    (`stop.status: "failing"`): each new try of boat stops OpenBot, and a try during the downtime looks
@@ -2400,8 +2407,16 @@ restored or due archive is deleted.
 2. `sync` makes a new `age` X25519 key, starts a multipart upload in `openbot-pool-archive-eu` with the
    operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
    part. The machine runs `move-from-boat.sh export - | age -r <recipient>`, cuts the result into parts,
-   and uploads each part with `curl`. The data does not go through the operator's computer, and the
-   machine gets no B2 key.
+   and uploads each part with `curl`, 4 parts at a time (`PARALLEL_PARTS`). The machine keeps at most 5
+   parts (500 MiB) on its disk. From a US machine to B2 EU Central, about half of the connections go at
+   5–20 MB/s and the other half stay at about 100 KB/s, over IPv4 and IPv6 (measured 2026-12-12). So
+   `curl` stops a part that sends less than 500 KB/s for 30 s (`SLOW_PART_BYTES_PER_SECOND`,
+   `SLOW_PART_SECONDS`) and sends it again on a new connection, up to 12 times (`PART_RETRIES`). Before
+   this, one 3 GB archive needed more than 6 hours. The data does not go through the operator's
+   computer, and the machine gets no B2 key.
+   Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
+   6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
+   leaves such an upload.
 3. `sync` checks that the ETag of each part is its MD5, completes the upload, and checks the size of
    the object. Then it writes the row in `hosted_server_archives` with the `age` identity encrypted with
    `HOSTED_ARCHIVE_KEY_SECRET` (AES-256-GCM, `v1.<IV>.<sealed>`, the server ID and object key as

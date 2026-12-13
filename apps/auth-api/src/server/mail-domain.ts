@@ -21,54 +21,6 @@ const DNS_TYPE_A = 1;
 const DNS_TYPE_MX = 15;
 const DNS_TYPE_AAAA = 28;
 
-const MISTYPED_DOMAINS: ReadonlySet<string> = new Set([
-  "gmial.com",
-  "gamil.com",
-  "gmai.com",
-  "gmal.com",
-  "gmil.com",
-  "gmaill.com",
-  "gmali.com",
-  "gmeil.com",
-  "gmsil.com",
-  "gnail.com",
-  "gmail.co",
-  "gmail.con",
-  "gmail.cm",
-  "gmail.om",
-  "gmail.comm",
-  "gmail.cpm",
-  "gmail.vom",
-  "gmail.xom",
-  "gmail.ocm",
-  "googlemail.co",
-  "hotmial.com",
-  "hotmal.com",
-  "hotmai.com",
-  "hotmil.com",
-  "hotmaill.com",
-  "homail.com",
-  "hotmail.co",
-  "hotmail.con",
-  "outlok.com",
-  "outllok.com",
-  "outloo.com",
-  "outlook.co",
-  "outlook.con",
-  "yaho.com",
-  "yahooo.com",
-  "yhaoo.com",
-  "yahoo.co",
-  "yahoo.con",
-  "iclod.com",
-  "icoud.com",
-  "iclould.com",
-  "icloud.co",
-  "icloud.con",
-  "protonmail.co",
-  "proton.co",
-]);
-
 const KNOWN_MAIL_DOMAINS: ReadonlySet<string> = new Set([
   "gmail.com",
   "googlemail.com",
@@ -129,7 +81,6 @@ export function createMailDomainCheck(
 ): MailDomainCheck {
   return Effect.fn("MailDomain.check")(function* (email: string) {
     const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
-    if (MISTYPED_DOMAINS.has(domain)) return false;
     if (KNOWN_MAIL_DOMAINS.has(domain)) return true;
     const cached = yield* cache.get(domain);
     if (Option.isSome(cached)) return cached.value;

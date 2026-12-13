@@ -55,6 +55,7 @@ export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attach
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
+import { withTransaction } from "./database/sqlite-transaction";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -76,8 +77,19 @@ export interface MessagingOrigin {
   authorId: string;
   authorName: string;
   platformMessageId: string;
+  mergedMessageIds?: string[];
   mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
+}
+
+export interface MessagingMergeInput {
+  agentId: string;
+  deliveryId: string;
+  joinText: (current: string) => string;
+  sourcePaths: readonly string[];
+  idempotencyKey: string;
+  platformMessageId: string;
+  mentioned: boolean;
 }
 
 export interface TeammateRequestSender {
@@ -146,6 +158,11 @@ interface StoredDelivery {
   steerFallback?: QueueSteerFallback;
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
+}
+
+export interface FailedTurnEvidence {
+  readonly lines: readonly string[];
+  readonly unblock: string;
 }
 
 export interface MessagingReturnRequest {
@@ -1648,8 +1665,17 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  deleteShownMessage(agentId: string, shownMessageId: string): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
-    return this.deleteShownMessages(agentId, [shownMessageId], `mailbox:message-deleted:${agentId}:${shownMessageId}`);
+  deleteShownMessage(
+    agentId: string,
+    shownMessageId: string,
+    writeDeletion?: () => () => void,
+  ): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
+    return this.deleteShownMessages(
+      agentId,
+      [shownMessageId],
+      `mailbox:message-deleted:${agentId}:${shownMessageId}`,
+      writeDeletion,
+    );
   }
 
   deleteShownMessages = Effect.fn("MailboxStore.deleteShownMessages")(function* (
@@ -1657,6 +1683,7 @@ export class MailboxStore {
     agentId: string,
     shownMessageIds: readonly string[],
     commandPrefix = `mailbox:history-deleted:${agentId}`,
+    writeDeletion?: () => () => void,
   ): Effect.fn.Return<"busy" | "deleted", StoredStateFailure> {
     try {
       const shown = new Set(shownMessageIds);
@@ -1694,7 +1721,13 @@ export class MailboxStore {
         (reaction) =>
           (reaction.agentId === agentId && shown.has(reaction.messageId)) || removedMessageIds.has(reaction.messageId),
       );
-      if (personal.length === 0 && reactions.length === 0) return "deleted";
+      if (personal.length === 0 && reactions.length === 0) {
+        if (writeDeletion) {
+          const publish = withTransaction(this.#database.connection, writeDeletion);
+          publish();
+        }
+        return "deleted";
+      }
       const previous = structuredClone(this.#state);
       const previousChanges = this.#snapshotChanges();
       const deletions: string[] = [];
@@ -1721,13 +1754,22 @@ export class MailboxStore {
       this.#state.reactions = this.#state.reactions.filter((reaction) => !removedReactions.has(reaction));
       for (const reaction of reactions)
         this.#changes.reactionKeys.add(mailboxReactionRowKey(reaction.agentId, reaction.messageId, reaction.actor));
+      let publish: (() => void) | undefined;
       try {
-        this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        const persist = () => this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        if (writeDeletion) {
+          publish = withTransaction(this.#database.connection, () => {
+            persist();
+            return writeDeletion();
+          });
+          this.#clearChanges();
+        } else persist();
       } catch (error) {
         this.#state = previous;
         this.#restoreChanges(previousChanges);
         throw error;
       }
+      publish?.();
       yield* this.#drainFileDeletionOutboxEffect();
       return "deleted";
     } catch (cause) {
@@ -2010,6 +2052,7 @@ export class MailboxStore {
           turnId:
             storedDelivery.planContinuation?.turnIds[0] ??
             storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
+            (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
             storedDelivery.turnId ??
             undefined,
           author: message.sender.kind === "agent" ? "agent" : "user",
@@ -2973,6 +3016,7 @@ export class MailboxStore {
     agentExists: (agentId: string) => boolean,
     recovered = false,
     temporary = false,
+    evidence: FailedTurnEvidence | null = null,
   ): Effect.fn.Return<string | null, StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
     const request = delivery && this.#messageById(delivery.messageId);
@@ -2996,25 +3040,31 @@ export class MailboxStore {
       return null;
     const answerTaskId = this.answerTaskId(teammateId, request.id, [requesterId]);
     const taskId = answerTaskId && taskOpen(answerTaskId) ? answerTaskId : undefined;
+    const reason = (delivery.error ?? "The provider gave no reason.").slice(0, FAILED_REQUEST_REASON_LIMIT);
+    const workEvidence = outcome === "failed" && evidence && evidence.lines.length > 0 ? evidence : null;
     yield* this.enqueue({
       sender: { kind: "agent", agentId: teammateId },
       ...(request.requesterIds ? { requesterIds: request.requesterIds } : {}),
       recipientAgentIds: [requesterId],
       text: [
         "Status: blocked",
-        outcome === "failed"
-          ? `Result: OpenBot note, not written by this teammate: the request failed before the teammate answered. ${(delivery.error ?? "The provider gave no reason.").slice(0, FAILED_REQUEST_REASON_LIMIT)}`
-          : steered
-            ? "Result: OpenBot note, not written by this teammate: the request went into a running turn of the teammate, and that turn ended before the teammate answered."
-            : "Result: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered. Part of the work can be done.",
-        "Evidence: none",
-        outcome === "failed" && temporary
-          ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
+        workEvidence
+          ? `Result: OpenBot note, not written by this teammate: the teammate's turn failed after it did work, before the teammate sent a result. Part of the work can be done. ${reason}`
           : outcome === "failed"
-            ? "Unblock: The user must fix the cause, then ask for the request again."
+            ? `Result: OpenBot note, not written by this teammate: the request failed before the teammate answered. ${reason}`
             : steered
-              ? "Unblock: Send the request again if you still need the result."
-              : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
+              ? "Result: OpenBot note, not written by this teammate: the request went into a running turn of the teammate, and that turn ended before the teammate answered."
+              : "Result: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered. Part of the work can be done.",
+        `Evidence: ${workEvidence ? workEvidence.lines.join(" ") : "none"}`,
+        workEvidence
+          ? `Unblock: ${workEvidence.unblock}`
+          : outcome === "failed" && temporary
+            ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
+            : outcome === "failed"
+              ? "Unblock: The user must fix the cause, then ask for the request again."
+              : steered
+                ? "Unblock: Send the request again if you still need the result."
+                : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
       ].join("\n"),
       replyToMessageId: request.id,
       ...(taskId ? { taskId } : {}),
@@ -3581,6 +3631,70 @@ export class MailboxStore {
     }
   }, this.#holdQueueEditDrafts);
 
+  mergeIntoQueuedMessaging(input: MessagingMergeInput): Effect.Effect<boolean, StoredStateFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const delivery = this.#agentDelivery(input.agentId, input.deliveryId);
+      if (delivery?.status !== "queued" || delivery.editId || this.#queueUpdates.has(delivery.id)) return false;
+      const message = this.#messageById(delivery.messageId);
+      const origin = message?.messaging;
+      const text = message ? input.joinText(message.text) : "";
+      if (
+        !message ||
+        !origin ||
+        message.attachments.length + input.sourcePaths.length > MAX_ATTACHMENTS ||
+        text.length > INPUT_LIMITS.messageText ||
+        input.idempotencyKey.length > INPUT_LIMITS.identifier
+      )
+        return false;
+      this.#queueUpdates.add(delivery.id);
+      return yield* this.#mergeIntoQueuedMessaging(input, text, delivery, message, origin).pipe(
+        Effect.ensuring(Effect.sync(() => this.#queueUpdates.delete(delivery.id))),
+      );
+    }).pipe(Effect.uninterruptible);
+  }
+
+  #mergeIntoQueuedMessaging = Effect.fn("MailboxStore.mergeIntoQueuedMessaging")(function* (
+    this: MailboxStore,
+    input: MessagingMergeInput,
+    text: string,
+    delivery: StoredDelivery,
+    message: StoredMessage,
+    origin: MessagingOrigin,
+  ): Effect.fn.Return<boolean, StoredStateFailure> {
+    const added = yield* this.#files
+      .commitMessageTransfer(
+        `${message.id}-merge-${randomUUID()}`,
+        message.sender,
+        this.#deliveriesOfMessage(message.id).map((candidate) => candidate.recipientAgentId),
+        message.id,
+        new Date().toISOString(),
+        [...input.sourcePaths],
+      )
+      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
+    message.text = text;
+    message.attachments = [...message.attachments, ...added];
+    message.messaging = {
+      ...origin,
+      mergedMessageIds: [...(origin.mergedMessageIds ?? []), input.platformMessageId],
+      ...(input.mentioned || origin.mentioned ? { mentioned: true } : {}),
+    };
+    this.#rememberIdempotencyKey(input.idempotencyKey, message.id);
+    this.#changes.messageIds.add(message.id);
+    this.#changes.deliveryIds.add(delivery.id);
+    try {
+      this.#persist("message.updated", `mailbox:message-merged:${delivery.id}:${randomUUID()}`);
+    } catch (cause) {
+      message.text = previous.text;
+      message.attachments = previous.attachments;
+      if (previous.messaging) message.messaging = previous.messaging;
+      this.forgetIdempotencyKey(input.idempotencyKey);
+      yield* this.#files.removeAttachmentDirectories(added.map((attachment) => attachment.path)).pipe(Effect.ignore);
+      return yield* new StoredStateFailure({ cause });
+    }
+    return true;
+  });
+
   reorderQueue = Effect.fn("MailboxStore.reorderQueue")(function* (
     this: MailboxStore,
     agentId: string,
@@ -3790,6 +3904,7 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     routineRetry: boolean,
+    personRetry = false,
   ): Effect.fn.Return<boolean, StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
     const message = delivery && this.#messageById(delivery.messageId);
@@ -3803,7 +3918,11 @@ export class MailboxStore {
       !delivery ||
       !message ||
       (delivery.status !== "starting" && delivery.status !== "running") ||
-      !(routineRetry ? message.sender.kind === "routine" : teammateResult) ||
+      !(routineRetry
+        ? message.sender.kind === "routine"
+        : personRetry
+          ? message.sender.kind === "user" && !message.channelId
+          : teammateResult) ||
       this.#state.idempotency[key] !== undefined
     )
       return false;
@@ -4315,22 +4434,30 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
+  #restarted(delivery: StoredDelivery): boolean {
+    return (
+      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] !== undefined &&
+      !delivery.resumeAfterUsageLimit &&
+      !delivery.planContinuation
+    );
+  }
+
+  #restartedTurnId(delivery: StoredDelivery): string | undefined {
+    if (!this.#restarted(delivery)) return undefined;
+    const turnKeyPrefix = `${RESTARTED_TURN_KEY_PREFIX}${delivery.id}:`;
+    return Object.keys(this.#state.idempotency)
+      .find((key) => key.startsWith(turnKeyPrefix))
+      ?.slice(turnKeyPrefix.length);
+  }
+
   #context(
     delivery: StoredDelivery,
     positions?: ReadonlyMap<string, number>,
     messages?: ReadonlyMap<string, StoredMessage>,
   ): DeliveryContext {
     const message = this.#requireMessage(delivery.messageId, messages);
-    const restarted =
-      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] !== undefined &&
-      !delivery.resumeAfterUsageLimit &&
-      !delivery.planContinuation;
-    const turnKeyPrefix = `${RESTARTED_TURN_KEY_PREFIX}${delivery.id}:`;
-    const restartedTurnId = restarted
-      ? Object.keys(this.#state.idempotency)
-          .find((key) => key.startsWith(turnKeyPrefix))
-          ?.slice(turnKeyPrefix.length)
-      : undefined;
+    const restarted = this.#restarted(delivery);
+    const restartedTurnId = this.#restartedTurnId(delivery);
     return {
       delivery: this.#publicDelivery(delivery, positions, message),
       ...(delivery.resumeAfterUsageLimit ? { resumeAfterUsageLimit: delivery.resumeAfterUsageLimit } : {}),
@@ -4937,6 +5064,8 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
     isString(value.authorId) &&
     isString(value.authorName) &&
     isString(value.platformMessageId) &&
+    (value.mergedMessageIds === undefined ||
+      (Array.isArray(value.mergedMessageIds) && value.mergedMessageIds.every(isString))) &&
     (value.mentioned === undefined || typeof value.mentioned === "boolean") &&
     (value.replyTo === undefined ||
       (isRecord(value.replyTo) &&

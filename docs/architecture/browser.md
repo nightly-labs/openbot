@@ -39,6 +39,13 @@ routes. The avatar upload is the one write that is not JSON; the origin and `X-O
 checks still apply. `web-account.ts` makes these calls, and the Profile tab of the web Settings dialog
 (`WebAccountSettings.tsx`) shows them.
 
+For the live browser view, the host acknowledges each Chrome frame immediately. It decodes the
+base64 data only for frames that the frame pacer selects. The gateway keeps the last frame sent
+on each connection. If the viewer has acknowledged that frame, the gateway skips a new frame
+with the same JPEG bytes and the same viewport size. A change in size must reach the viewer
+because the host uses the frame size to calculate click coordinates. A new connection always
+gets its first frame.
+
 An owner or admin gets the host controls of a desktop remote admin. Shared components keep their
 desktop port as the default and take injected calls: `web-server-settings.ts` gives
 `ServerSettingsModal` the host identity and storage routes through
@@ -144,8 +151,10 @@ When the system list has such a value, the main process sets `LANGUAGE` at `read
 first window, to the valid languages of the list, or to the app locale (`en_US`) when none is valid.
 A `C.UTF-8` server then gives pages `["en-US","en"]`. A list with only valid languages stays as it
 is. Child processes inherit the new `LANGUAGE`. Requests to `accounts.google.com`
-keep the `Electron/` token because Google rejects the account identifier step without it. This
-exception does not change the page identity or the identity sent to other sites.
+add an `OpenBot/<app version>` token: Google rejects the account identifier step with no added
+token, and it treats an `Electron/` token as an old browser and refuses the Gemini sign-in (#12477).
+`bun run test:browser --scenario=identity --google-live` checks both. This exception does not change
+the page identity or the identity sent to other sites.
 Electron provides native `navigator.userAgentData` but no client-hint request headers. On HTTPS and
 loopback HTTP, the host supplies the brand list, desktop flag, and platform hints. The brand list must
 be the same as `navigator.userAgentData.brands`, with the GREASE brand and its order (Chromium
@@ -162,7 +171,11 @@ The tab preload (`src/preload/browser-page.ts`) makes page values agree with Chr
 the screen position, `window.chrome` and the passkey dialog. It also makes `window.print()` do
 nothing in each window that it installs in: the page, a frame that loads, and a blank frame that the
 page reaches through `contentWindow` or `contentDocument`. Thus a page in an agent tab cannot open the
-system Print dialog over the app, also not for a person in takeover. A blank frame that the page
+system Print dialog over the app, also not for a person in takeover. In the same windows,
+`navigator.setAppBadge()` and `navigator.clearAppBadge()` do nothing. Each tab session also registers
+a service worker preload (`src/preload/browser-service-worker.ts`) that does the same in the service
+workers of a site. Electron sends these calls to the badge of the OpenBot app icon (the Dock on
+macOS), and no web page must change it. A blank frame that the page
 reaches only by index or name (`frames[0]`) is not covered. Each replaced function is a Proxy that
 reads as native code. Its `setPrototypeOf` trap throws `Cyclic __proto__ value` as a native function
 does, because V8 stops that check at a Proxy and bot checks find a Proxy that way. CDP calls do not
@@ -367,7 +380,7 @@ submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 
 
 Four changes remove agent turns at the start of a browser task:
 
-- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+- `open`, `list_tabs`, `list_logins`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
   (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
   direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
   in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
@@ -376,9 +389,10 @@ Four changes remove agent turns at the start of a browser task:
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
 - The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
-  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
-  describe result already gave them. The direct tools are already in the tool list, so the primer
-  does not repeat their schemas. The developer
+  and of each direct browser tool except `list_logins` (`browserToolsPrimer` in `tool-catalog.ts`),
+  unless a search or describe result already gave them. The primer does not repeat the schemas
+  of direct tools. Claude can call `list_logins` directly on a sign-in page.
+  A description of `submit_secret` gives the detailed sign-in guidance. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -580,10 +594,10 @@ agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
 
-Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
-not from the size of one result. A smaller action result does not pay off unless it removes turns. The
-guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
-known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+One model response can request several tools. Each new model request can include earlier results.
+The guidance in `agent/tool-guidance.ts` asks the agent to put known steps in one `run_script`.
+Use `finalSnapshot: false` when the returned value contains all the data the agent needs.
+Keep sign-in and approval steps separate. OpenBot keeps
 `openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
 OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
 
@@ -838,6 +852,17 @@ removes secrets from the text with the tab's `scrubText`, and the limits are in
 input action on the tab (`act`, an input tool or step, `fill_card`) stops the picker first, so the
 picker does not catch the agent's clicks and keys. The notes stay.
 
+When the picker stops and the page has unsent notes, the numbered pins stay on the page as a passive
+layer, so the user can still see which elements the notes refer to. The passive layer is `inert` and
+its pins have `pointer-events: none`, so page clicks, agent clicks and the accessibility snapshot
+pass through it. A click on a chip in the dock or on "Comment on elements" starts the picker again.
+After a page load or an in-page navigation, the host draws the pins of the current URL again. Send,
+the removal of the last note of the page, a secret entry and a secret document remove the layer.
+When a secret entry ends without a secret document (cancel, failure or a new page), the host draws
+the pins again. A page load during a secret entry draws no pins. The agent screenshot (`screenshot`
+and the snapshot image) hides the layer while it captures the page. A count of open captures per tab
+keeps the layer hidden until the last parallel capture ends, also when a page load comes between.
+
 The host keeps the notes of each tab in memory only, in `tab.elementNotes`. `BrowserTab` carries
 them as `elementNotes` (`{ picking, notes }`), and `browser-element-notes-changed` sends them to the
 clients. The message box of the browser (the dock) shows each note as a numbered chip. A chip opens
@@ -954,6 +979,16 @@ routes. The account server's `browser` mobile feature flag turns the phone's bro
 version (`apps/auth-api/src/server/mobile-features-config.ts`).
 
 ## Secure browser authentication
+
+Before the first ordinary `request_takeover` on a tab, the host checks for saved logins that
+the agent can use on the current origin. It skips this check if the agent already called
+`list_logins` or `submit_secret` there in this turn. If a login matches, the host tells the
+agent to use `list_logins` and `submit_secret`. The check itself returns no account details
+and fills no fields. The host waits up to 15 seconds or the remaining provider time, whichever
+is shorter. If the check times out, the user can take over. During a login lookup the host
+asks the agent to wait for the result. The agent can request takeover again for a step that
+needs a person.
+A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
 
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
 secret-request metadata. The attention registry creates a fresh request ID and owns the pending

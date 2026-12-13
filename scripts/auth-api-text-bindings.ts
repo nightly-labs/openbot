@@ -6,7 +6,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 const logger = createOpenBotLogger("auth-api-text-bindings");
 
 const TEXT_BINDINGS_LIMIT = 128;
-const LIVE_SECRET_BINDINGS = 50;
+const LIVE_SECRET_BINDINGS = 51;
 
 const wranglerConfigPath = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "auth-api", "wrangler.jsonc");
 

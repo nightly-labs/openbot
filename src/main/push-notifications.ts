@@ -21,7 +21,7 @@ import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
-import { resolveLocale, translateFor } from "@openbot/i18n";
+import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
   type AgentNotificationChannel,
@@ -30,6 +30,7 @@ import {
   agentNotificationLevel,
   notificationForAgentEvent,
   notificationForSignInWait,
+  notificationForUsageLimit,
   plainPreview,
   type SignInWaitNotice,
   teammateTurnCompleted,
@@ -39,7 +40,11 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
-import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
+import {
+  notificationKindForAgentEvent,
+  notificationRulesAllow,
+  notificationRulesAllowMutableKind,
+} from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -80,6 +85,9 @@ interface WorkflowPushNotice {
 }
 
 type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice;
+type UsageLimitReachedEvent = Extract<AgentEvent, { type: "usage-limit-reached" }>;
+
+const USAGE_LIMIT_PUSH_KIND: PushNotificationKind = "failed";
 
 export type WorkflowPushNeed = "view" | "chat";
 
@@ -327,6 +335,7 @@ export class PushNotificationService {
     if (received.type === "provider-sign-in-wait" || received.type === "mcp-sign-in-wait")
       return yield* this.#deliverSignInWait(received, only);
     if (received.type === "workflow-notice") return yield* this.#deliverWorkflowNotice(received, only);
+    if (received.type === "usage-limit-reached") return yield* this.#deliverUsageLimit(received, only);
     if (teammateTurnCompleted(received)) return;
     const thread = received.type === "thread-turn-completed" ? received : null;
     const event = thread ? thread.turn : received;
@@ -458,6 +467,48 @@ export class PushNotificationService {
         body: content.body,
       };
       yield* this.#send(registration, sealedContent, content.body).pipe(
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      );
+    }
+  });
+
+  #deliverUsageLimit = Effect.fn("PushNotifications.deliverUsageLimit")(function* (
+    this: PushNotificationService,
+    event: UsageLimitReachedEvent,
+    only?: Registration,
+  ) {
+    const now = this.#now();
+    const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) =>
+      this.#reaches(registration, event, event.agentId, { desktopNotifies: true, hostEvent: event, now, only }),
+    );
+    if (!targets.length) return;
+    const agents = this.#options.agents.listAgents();
+    const withoutHostTimeZone = { ...event, resetsAt: null };
+    for (const registration of targets) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      if (rules && !notificationRulesAllowMutableKind(rules, null, "phone", now)) continue;
+      const level = rules ? "all" : (this.#options.memberLevels?.(memberId).server ?? value.level);
+      const locale = resolveLocale("system", value.locale);
+      const notice = notificationForUsageLimit(
+        withoutHostTimeZone,
+        agents,
+        translateFor(locale),
+        createFormat(locale),
+        level,
+      );
+      if (!notice) continue;
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: notice.agentId,
+        threadId: notice.threadId,
+        kind: USAGE_LIMIT_PUSH_KIND,
+        title: notice.title,
+        body: notice.body,
+      };
+      yield* this.#send(registration, content, notice.body).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
       );
     }

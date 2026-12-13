@@ -3,9 +3,15 @@ import { dirname, join } from "node:path";
 import type { VoiceSpeechFailure, VoiceSpeechRequest, VoiceSpeechResponse } from "./voice-speech-protocol";
 
 const DENOISING_STEPS = 8;
+const VOICE_REPLY_STEPS = 5;
+const VOICE_LEAD_SECONDS = 0.04;
+const VOICE_ONSET_PEAK = 0.005;
 const VIETNAMESE_MODEL_SPEED = 1.4;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
+const REPLY_GAIN_LIMIT = 10 ** (7 / 20);
+const REPLY_PEAK_LIMIT = 10 ** (-1 / 20);
+const NEAR_SILENT_PEAK = 0.01;
 
 interface TtsConfig {
   model: {
@@ -132,10 +138,27 @@ function ttsFor(request: VoiceSpeechRequest): Promise<LoadedTts> {
   return promise;
 }
 
-function toPcm(samples: Float32Array): Uint8Array {
-  const pcm = new Int16Array(samples.length);
-  for (let index = 0; index < samples.length; index += 1) {
-    const sample = Math.max(-1, Math.min(1, samples[index] ?? 0));
+function replyGain(samples: Float32Array): number {
+  let peak = 0;
+  for (const sample of samples) {
+    if (!Number.isFinite(sample)) return 1;
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  if (peak < NEAR_SILENT_PEAK) return 1;
+  return Math.max(1, Math.min(REPLY_GAIN_LIMIT, REPLY_PEAK_LIMIT / peak));
+}
+
+function voiceStart(samples: Float32Array, sampleRate: number, gain: number): number {
+  const onset = samples.subarray(0, sampleRate / 2).findIndex((sample) => Math.abs(sample * gain) >= VOICE_ONSET_PEAK);
+  return Math.max(0, onset - Math.round(sampleRate * VOICE_LEAD_SECONDS));
+}
+
+function toPcm(samples: Float32Array, sampleRate: number, startOfVoiceReply: boolean): Uint8Array {
+  const gain = replyGain(samples);
+  const start = startOfVoiceReply ? voiceStart(samples, sampleRate, gain) : 0;
+  const pcm = new Int16Array(samples.length - start);
+  for (let index = 0; index < pcm.length; index += 1) {
+    const sample = Math.max(-1, Math.min(1, (samples[index + start] ?? 0) * gain));
     pcm[index] = Math.round(sample < 0 ? sample * 32_768 : sample * 32_767);
   }
   return new Uint8Array(pcm.buffer);
@@ -154,12 +177,15 @@ async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sa
       generationConfig: {
         sid: request.speakerId,
         speed: modelSpeed(request.language),
-        numSteps: DENOISING_STEPS,
+        numSteps: request.startOfVoiceReply ? VOICE_REPLY_STEPS : DENOISING_STEPS,
         extra: { lang: request.language },
       },
       enableExternalBuffer: false,
     });
-    return { pcm: toPcm(audio.samples), sampleRate: audio.sampleRate };
+    return {
+      pcm: toPcm(audio.samples, audio.sampleRate, request.startOfVoiceReply === true),
+      sampleRate: audio.sampleRate,
+    };
   } catch {
     throw new HostFailure("inference-failed");
   }
@@ -183,6 +209,7 @@ function isRequest(value: unknown): value is VoiceSpeechRequest {
     typeof value.speakerId === "number" &&
     "loadOnly" in value &&
     typeof value.loadOnly === "boolean" &&
+    (!("startOfVoiceReply" in value) || typeof value.startOfVoiceReply === "boolean") &&
     "numThreads" in value &&
     typeof value.numThreads === "number" &&
     Number.isInteger(value.numThreads) &&

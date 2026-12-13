@@ -15,7 +15,9 @@
     "./account-live-presence": "./src/account-live-presence.ts",
     "./account-access-token": "./src/account-access-token.ts",
     "./ice-diagnostics": "./src/ice-diagnostics.ts",
+    "./team-relay": "./src/team-relay.ts",
     "./remote-peer": "./src/remote-peer.ts",
+    "./conditional-read": "./src/conditional-read.ts",
     "./remote-path-watch": "./src/remote-path-watch.ts",
     "./remote-recovery": "./src/remote-recovery.ts",
     "./request-id": "./src/request-id.ts",
@@ -23,6 +25,7 @@
     "./sync-profile": "./src/sync-profile.ts",
     "./sync-client": "./src/sync-client.ts",
     "./sync-pages": "./src/sync-pages.ts",
+    "./sync-write-scope": "./src/sync-write-scope.ts",
     "./client-sync": "./src/client-sync.ts",
     "./routine-calendar": "./src/routine-calendar.ts",
     "./routine-calendar-dates": "./src/routine-calendar-dates.ts",
@@ -63,6 +66,8 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "catalog:",
     "@noble/ed25519": "3.2.0",
     "@noble/hashes": "catalog:",
     "@openbot/contracts": "workspace:*",

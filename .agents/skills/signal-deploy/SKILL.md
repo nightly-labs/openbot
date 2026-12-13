@@ -100,24 +100,30 @@ changes that are live now.
 - **Checks.** In the tag worktree: `bun install --frozen-lockfile`, then
   `bun run --cwd remote/api check`. It runs the typecheck. `remote/api` has no tests.
 
-## 3. Check the secrets
+## 3. Stage, then check each home
 
-1. Compare key names. Required keys are those that `remote/compose.yaml` marks with `:?`; optional
-   keys turn a feature off when they are empty (Slack, Discord, Telegram).
+Stage the tag on each home with `git archive <tag>` in the release directory
+`/opt/openbot/releases/$(git rev-parse <tag>^{commit})`, with the staging commands of the deployment
+document. If the directory exists, do not write into it again. Staging writes a new directory only
+and changes no running process. Then run the read-only
+check on each home:
 
-   ```sh
-   git show <tag>:remote/.env.production | grep -vE '^#|^$' | cut -d= -f1 | sort
-   ssh sui-alexandria "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"
-   ```
+```sh
+git show <tag>:remote/.env.production | ssh <home> /opt/openbot/releases/<commit>/remote/scripts/signal-preflight.sh
+```
 
-2. Make sure that `DOTENV_PUBLIC_KEY_PRODUCTION` is the same in both files. Then the host
-   `.env.keys` decrypts the encrypted values of the tag file.
-3. For keys in both files, compare values by hash on the host: copy the encrypted tag file to a
-   `umask 077` temporary file, run `bin/dotenvx get -f <file> -fk .env.keys` for each file, and print
-   only `<key> same|DIFFERENT|only-in-tag|only-on-host`. Delete the temporary files.
-4. Report each key that is only in the tag or that is different. The developer decides which value
-   goes live. To add a key, copy its encrypted line from the tag file into the host file after
-   `cp .env.production .env.production.bak-<date>-<reason>`. Do not replace the whole host file.
+It prints the Signal processes and their image commits, the metrics of each process
+(`openbot_remote_peer_connections`, `openbot_remote_auth_unavailable_total` and its reasons,
+`openbot_remote_signal_entry`, and if `REMOTE_ADMIN_TOKEN` is set), each secret key as
+`same|DIFFERENT|only-in-tag|only-on-host` (compared by hash on the host), the memory, and the old
+Nginx workers. It prints no value and no token. It ends with `stop:` lines and exit 1 when both main
+slots run, `DOTENV_PUBLIC_KEY_PRODUCTION` is not the same, or a key that `remote/compose.yaml` marks
+with `:?` is missing or empty on the host. Optional keys turn a feature off when they are empty
+(Slack, Discord, Telegram).
+
+Report each key that is only in the tag or that is different. The developer decides which value
+goes live. To add a key, copy its encrypted line from the tag file into the host file after
+`cp .env.production .env.production.bak-<date>-<reason>`. Do not replace the whole host file.
 
 ## 4. Deploy
 
@@ -131,28 +137,30 @@ Signal closed hosts with 1013 for about 5 minutes.
 - Restart the entry home last: the home whose `/metrics` shows `openbot_remote_signal_entry` with
   the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`, `signal-sfo`, `signal-jp`, `signal-br`,
   `signal-us`, `signal2`, `signal1`.
-- Before each restart, check the memory of the home: `MemAvailable` in `/proc/meminfo`, and the old
-  Nginx workers (`ps -eo pid,lstart,rss,args | grep 'shutting down$'`). On the 6 GB homes, old
-  workers filled the memory and the kernel stopped Signal (2026-12-04). Stop an old worker with
-  `kill -TERM <pid>`, one worker at a time, and only a process that shows
-  `nginx: worker process is shutting down`. See "Production requirements" in `remote/README.md`.
-- Before each restart, read `openbot_remote_peer_connections` and
-  `openbot_remote_auth_unavailable_total` from the local `/metrics` route of that home (health port
-  9642, or 9643 when `remote-api-green` runs, `Authorization: Bearer $REMOTE_METRICS_TOKEN` read on
-  the host). Print only the metric lines, never the token.
-- After each restart, go to the next home only when `/health/ready` succeeds, the gauge is again at
-  90% or more of the value before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total`
-  stays 0. That counter grows when Signal closes a host with 1013 because the account service did
-  not answer, or because the other slot did not answer a ticket claim. A new process starts the
+- Just before each restart, run `signal-preflight.sh` on that home again (step 3). Do not continue
+  when it prints a `stop:` line. Read its memory lines: on the 6 GB homes, old Nginx workers filled
+  the memory and the kernel stopped Signal (2026-12-04). Stop an old worker with `kill -TERM <pid>`,
+  one worker at a time, and only a process that shows `nginx: worker process is shutting down`. See
+  "Production requirements" in `remote/README.md`.
+- After a handoff (slots home), go to the next home when all of these are true: the script printed
+  `Handoff complete.`, the `host` plus `client` sockets of `After` are at 90% or more of `Before`,
+  `/health/ready` succeeds, and for 60 s `openbot_remote_auth_unavailable_total` on the new slot stays
+  0 and the account Worker log shows no D1 `7429` error. Do not wait for
+  `openbot_remote_peer_connections`: after a handoff it can take hours to grow back.
+- After a cold restart (single home, or a slot that did not join), go to the next home only when
+  `/health/ready` succeeds, `openbot_remote_peer_connections` is again at 90% or more of the value
+  before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total` stays 0.
+- In both cases: that counter grows when Signal closes a host with 1013 because the account service
+  did not answer, or because the other slot did not answer a ticket claim. A new process starts the
   counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
   with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
   or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
 - A cold restart gives a burst of D1 `overloaded` errors in the Worker for 1–4 minutes (longest on
   the entry home) that stops by itself. Wait until the count per minute goes to 0, then report it.
   Do not roll back for this burst. Errors that continue after 5 minutes are a stop.
-- Before each handoff, read the CPU steal of the home (`mpstat 1 5`, or `st` in `top`). With high
-  steal the join can use most of its 60 s and the link can drop. Report a steal of more than 10%
-  before you continue.
+- The handoff script reads the CPU steal of the home before it starts the new slot, and refuses a
+  steal of more than 10%. Report its `Host load:` line. With high steal the join can use most of its
+  60 s and the link can drop.
 - The drain, ping and link logic of the old slot decides the handoff. A fix to that logic acts only
   from the deploy after the one that ships it. Check `git merge-base --is-ancestor <fix> <running>`
   for the old slot, and say before the deploy when the old slot does not have the fix.
@@ -231,15 +239,27 @@ the other home sees the address of this machine, not the address of the sender.
 Report the results of steps 1 to 3 and get approval. Then follow "Deployment procedure" in
 [docs/remote-session-deployment.md](../../../docs/remote-session-deployment.md) with these changes:
 
-- Use `git archive <tag>` and the release directory `/opt/openbot/releases/$(git rev-parse <tag>^{commit})`.
-  If the directory exists, do not write into it again.
-- Tag the running image as `openbot-remote-api:before-<tag>` before the build.
-- Build from the release directory. The document's build command passes its name, the tag commit,
-  as `--build-arg OPENBOT_SOURCE_COMMIT`, and stops when the name is not a full commit SHA.
-- Run the Compose commands with `-p openbot-remote`, and build `remote-api` and `capacity-report`.
-  The slots use the same image name (`openbot-remote-remote-api`), so this build also serves them.
-  `capacity-report` has its own image: when it stays old, it can fail to read the metrics of the
-  slots, and the TURN and Signal reports in OpenPanel go to 0 (2026-11-29 to 2026-11-30 on 4 homes).
+- Skip the staging commands: step 3 staged each home.
+- Do not build on each home. Build one time, on the first home, and load the same image on the
+  other homes. From the tag worktree, with the ssh names of all homes, the build home first:
+
+  ```sh
+  remote/scripts/signal-image.sh <tag> sui-alexandria root@65.109.88.58 root@23.106.44.143 ...
+  ```
+
+  The script refuses a home with another CPU architecture. It tags the image of the running Signal
+  of each home as `openbot-remote-api:before-<tag>` (it keeps a tag that exists), builds
+  `remote-api` with `--build-arg OPENBOT_SOURCE_COMMIT=<tag commit>`, and sends the image through
+  this computer to the other homes (`docker save | docker load`). It then compares a hash of the
+  image layers and configuration on each home with the build home, and the commit in the image. It
+  stops at the first home that is different: do not deploy that home. It also tags the image as
+  `openbot-remote-capacity-report`. It changes no running container. Get the deploy approval before
+  you run it.
+- The slots, the workers and `remote-api` use the image name `openbot-remote-remote-api`, so one
+  image serves them all. `capacity-report` must get the new image too: when it stays old, it can fail
+  to read the metrics of the slots, and the TURN and Signal reports in OpenPanel go to 0 (2026-11-29
+  to 2026-11-30 on 4 homes).
+- Run the Compose commands with `-p openbot-remote` and `--no-build`.
 - After the start or the handoff below, recreate the reporter. It has no sockets, so this needs no
   handoff:
 
@@ -293,8 +313,9 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   For example, `POST /v1/webhooks/x` with `content-type: application/json` gives 401.
 
 Then, one home at a time as step 4 says, deploy the same tag to the second machine `signal2.openbot.run` (see "Second Signal machine" in the
-deployment document) with the same steps, `before-<tag>` image and rollback. Do the step 3 key
-comparison against `signal2` too, and copy each added encrypted line into its host file. Make the
+deployment document) with the same steps, `before-<tag>` image and rollback. Do not build there:
+`signal-image.sh` already loaded the image. Run `signal-preflight.sh` on `signal2` too, and copy
+each added encrypted line into its host file. Make the
 same Nginx change there. `https://signal2.openbot.run/health/ready` must succeed, and `/health/live` must show
 the tag commit.
 
@@ -310,7 +331,8 @@ If a check fails, use the rollback commands of the deployment document with the 
 Keep that image until the developer confirms the device checks of the deployment document.
 
 On a slots home, roll back with a handoff: tag `openbot-remote-api:before-<tag>` as
-`openbot-remote-remote-api`, then run the handoff script again. This works only when the
+`openbot-remote-remote-api` and as `openbot-remote-capacity-report`, then run the handoff script
+again, and recreate the reporter. This works only when the
 `before-<tag>` image has the handoff (this change or later). For an older image, a rollback is a cold
 restart: stop the running slot, then start `remote-api` with the old image.
 

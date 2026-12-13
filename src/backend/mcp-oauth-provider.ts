@@ -39,6 +39,7 @@ import { getDomain } from "tldts";
 import { z } from "zod";
 import { runCauseEffect } from "./effect-boundary";
 import { GOOGLE_MCP_SCOPES, type GoogleSignIn, isGoogleSignInApp, withGoogleTokenBroker } from "./google-mcp-sign-in";
+import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";
 import {
@@ -208,6 +209,7 @@ export interface McpOAuthAuthority {
   signInApp: (url: string) => McpOAuthAppSummary | null;
   saveSignInApp: (url: string, app: McpOAuthAppInput) => Effect.Effect<boolean, McpOperationError>;
   removeSignInApp: (url: string) => Effect.Effect<boolean, McpOperationError>;
+  readonly googleMcpUsage?: GoogleMcpUsage | undefined;
 }
 
 export class McpOAuth implements McpOAuthAuthority {
@@ -223,10 +225,12 @@ export class McpOAuth implements McpOAuthAuthority {
     { exchange: Fiber.Fiber<McpRefreshOutcome>; refreshToken: string | undefined }
   >();
   readonly #generations = new Map<string, number>();
+  readonly googleMcpUsage: GoogleMcpUsage | undefined;
 
   constructor(options: McpOAuthOptions) {
     const refusal = describeUnusableRedirectUrl(options.redirectUrl);
     if (refusal) throw new Error(refusal);
+    this.googleMcpUsage = options.googleSignIn?.usage;
     this.#options = options.googleSignIn
       ? { ...options, storage: withGoogleSignInApp(options.storage, options.googleSignIn) }
       : options;
@@ -333,8 +337,9 @@ export class McpOAuth implements McpOAuthAuthority {
 
   #fetch(key: string, signal: AbortSignal): FetchLike {
     const { lookup, googleSignIn } = this.#options;
-    const fetch = secureOAuthFetch({ signal, resource: mcpOAuthServerUrl(key), ...(lookup ? { lookup } : {}) });
-    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal) : fetch;
+    const resource = mcpOAuthServerUrl(key);
+    const fetch = secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) });
+    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal, { account: key, resource }) : fetch;
   }
 
   readonly #awaitRefresh = Effect.fn("McpOAuth.awaitRefresh")((exchange: Fiber.Fiber<McpRefreshOutcome>) =>
@@ -784,6 +789,7 @@ export class McpOAuth implements McpOAuthAuthority {
       legacyIssuer: legacyIssuer(stored),
       hasUnboundCredentials: hasUnboundCredentials(stored),
       unansweredRedirectUrl,
+      googleSignIn: this.#options.googleSignIn,
     });
   }
 }
@@ -811,6 +817,7 @@ interface ClientProviderOptions {
   legacyIssuer: string | undefined;
   hasUnboundCredentials: boolean;
   unansweredRedirectUrl?: string | undefined;
+  googleSignIn?: GoogleSignIn | undefined;
 }
 
 class McpOAuthClientProvider implements OAuthClientProvider {
@@ -1298,6 +1305,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           ),
         );
         const clientId = url.searchParams.get("client_id");
+        const google = this.#options.googleSignIn;
+        if (google && clientId === google.clientId) {
+          yield* google.prepare().pipe(Effect.mapError(mcpFailure));
+          if (this.#options.isAbandoned() || this.#options.isSettled()) return;
+        }
         this.#authorizedClient = app
           ? undefined
           : [this.#registeredClient, this.#record().client].find((client) => client?.client_id === clientId);
@@ -1608,7 +1620,7 @@ function withGoogleSignInApp(storage: McpOAuthStorage, google: GoogleSignIn): Mc
       const record = storage.read(key);
       const server = mcpOAuthServerUrl(key);
       const scope = Object.hasOwn(GOOGLE_MCP_SCOPES, server) ? GOOGLE_MCP_SCOPES[server] : undefined;
-      if (!scope || !google.available()) return record;
+      if (!scope) return record;
       const app = record?.app;
       if (app && !isGoogleSignInApp(server, app)) return record;
       return { ...record, app: { ...app, clientId: google.clientId, scope } };

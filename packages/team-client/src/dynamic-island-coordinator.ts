@@ -29,6 +29,7 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   dismissedFailures: Map<string, string>;
   rawMessageBodies: Map<string, string>;
   receivedRuntimeSnapshot: boolean;
+  attentionComplete: boolean;
   planSteps: AgentRuntimePlanStep[];
 };
 
@@ -78,6 +79,7 @@ export class DynamicIslandCoordinator {
       else resolvedPrompts.delete(agentId);
     }
     const dismissedFailures = previous?.dismissedFailures ?? new Map();
+    const hiddenAgentIds = input.hiddenAgentIds ?? previous?.hiddenAgentIds;
     for (const [agentId, turnId] of dismissedFailures) {
       if (input.failedTurns[agentId] !== turnId) dismissedFailures.delete(agentId);
     }
@@ -110,6 +112,7 @@ export class DynamicIslandCoordinator {
     }
     this.#servers.set(input.serverId, {
       ...input,
+      ...(hiddenAgentIds ? { hiddenAgentIds } : {}),
       activeTurns: { ...input.activeTurns },
       queues: { ...input.queues },
       unreadReplies: { ...input.unreadReplies },
@@ -128,6 +131,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures,
       rawMessageBodies,
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
+      attentionComplete: previous?.attentionComplete ?? false,
       planSteps: previous?.planSteps ?? [],
     });
   }
@@ -292,6 +296,16 @@ export class DynamicIslandCoordinator {
     }
   }
 
+  requestClosed(action: Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" }>): boolean {
+    const runtime = this.#servers.get(action.serverId);
+    if (!runtime?.attentionComplete) return false;
+    const pending =
+      action.type === "answer-prompt"
+        ? runtime.pendingPrompts[action.agentId]
+        : runtime.pendingApprovals[action.agentId];
+    return pending === undefined;
+  }
+
   resolveAction(action: DynamicIslandAction): void {
     if (action.type === "open-app") return;
     const runtime = this.#servers.get(action.serverId);
@@ -396,6 +410,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures: new Map(),
       rawMessageBodies: new Map(),
       receivedRuntimeSnapshot: false,
+      attentionComplete: false,
       planSteps: [],
     };
     this.#servers.set(serverId, runtime);
@@ -517,6 +532,7 @@ export class DynamicIslandCoordinator {
     const nextRuntime = this.#runtime(serverId);
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
     nextRuntime.receivedRuntimeSnapshot = true;
+    nextRuntime.attentionComplete = snapshot.attentionComplete;
   }
 }
 

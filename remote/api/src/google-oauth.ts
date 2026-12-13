@@ -1,4 +1,16 @@
 import {
+  GOOGLE_APPS_CALLS_PER_CREDIT,
+  GOOGLE_APPS_FREE_CALLS,
+  GOOGLE_APPS_MONTH_PATTERN,
+  GOOGLE_APPS_RECEIPT_MAX_LENGTH,
+  googleAppsMonth,
+  googleAppsTierChanged,
+} from "@openbot/contracts/google-apps-usage";
+import {
+  GOOGLE_APPS_MAXIMUM_MONTHLY_CALLS,
+  GOOGLE_MCP_ACCOUNT_PATTERN,
+  GOOGLE_MCP_DAY_PATTERN,
+  GOOGLE_MCP_MAXIMUM_DAILY_UNITS,
   GOOGLE_OAUTH_REDIRECT_PATTERN,
   type GoogleOAuthBrokerErrorBody,
   type GoogleOAuthBrokerErrorCode,
@@ -16,6 +28,20 @@ const resourceSchema = z
   .url({ protocol: /^https$/u })
   .max(2_048)
   .optional();
+const usageSchema = z
+  .strictObject({
+    account: z.string().regex(GOOGLE_MCP_ACCOUNT_PATTERN),
+    day: z.string().regex(GOOGLE_MCP_DAY_PATTERN),
+    units: z.number().int().nonnegative().max(GOOGLE_MCP_MAXIMUM_DAILY_UNITS),
+  })
+  .optional();
+const appsSchema = z
+  .strictObject({
+    month: z.string().regex(GOOGLE_APPS_MONTH_PATTERN),
+    calls: z.number().int().nonnegative().max(GOOGLE_APPS_MAXIMUM_MONTHLY_CALLS),
+    receipt: z.string().min(1).max(GOOGLE_APPS_RECEIPT_MAX_LENGTH).optional(),
+  })
+  .optional();
 const requestSchema = z.discriminatedUnion("grant", [
   z.strictObject({
     grant: z.literal("authorization_code"),
@@ -24,12 +50,16 @@ const requestSchema = z.discriminatedUnion("grant", [
     codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/u),
     redirectUri: z.string().regex(GOOGLE_OAUTH_REDIRECT_PATTERN),
     resource: resourceSchema,
+    usage: usageSchema,
+    apps: appsSchema,
   }),
   z.strictObject({
     grant: z.literal("refresh_token"),
     clientId: valueSchema,
     refreshToken: valueSchema,
     resource: resourceSchema,
+    usage: usageSchema,
+    apps: appsSchema,
   }),
 ]) satisfies z.ZodType<GoogleOAuthTokenRequest>;
 
@@ -40,6 +70,13 @@ export function decodeGoogleOAuthTokenRequest(body: Uint8Array): GoogleOAuthToke
   } catch {
     return null;
   }
+}
+
+export function googleAppsOverLimit(calls: number, paidCredits: number, now = new Date()): boolean {
+  return (
+    googleAppsTierChanged(googleAppsMonth(now)) &&
+    calls > GOOGLE_APPS_FREE_CALLS + paidCredits * GOOGLE_APPS_CALLS_PER_CREDIT
+  );
 }
 
 export function googleOAuthError(status: number, code: GoogleOAuthBrokerErrorCode): Response {

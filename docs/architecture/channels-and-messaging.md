@@ -398,6 +398,24 @@ message. Inside a channel task, `send_to_channel` is refused; use `channel_assig
 teammate request from one (`answersMessagingRequest`): the channel result comes back to the agent,
 not to the external chat, so the person would get no answer (#6160).
 
+`send_to_channel` takes an optional `historyScope` (#26050): `after` and `before` (UTC times, `after`
+included, `before` not), `taskIds` and `excludeTaskIds` (task ids or request message ids, at most
+`CHANNEL_HISTORY_SCOPE_RUN_LIMIT`). A run is a root request with its subtasks, results and replies.
+`#handoffHistoryScope` resolves each id to the root task ids of its run (the root tasks of one request
+are one run), refuses an unknown id and an empty window, and stores the scope as `historyScope` on each
+root task of the request. A root task id stays the same when a person continues the run, but its
+`requestMessageId` changes. Routed sibling tasks copy the scope. The lead routing call of a scoped
+request gets only the messages in the scope, and no summary or other open tasks. A routing answer
+that names an open task is ignored for a scoped request, so the lead takes it and the scope stays. The field is host data: the Team API task decoder does not send it.
+In each task of that request, `ChannelHistory.prepare` keeps only the messages of the request's own
+run and the messages in the scope (`runHistoryFilter`), leaves out the summary and the saved channel
+memories (they have no run), and says the scope in the packet. `channel_history` in that task gives only the same messages, also for `messageId` and
+`attachmentId`. A scoped packet does not move the delivered context cursor, so the next unscoped
+packet still gives the messages that the scope left out. Each later turn of the same scoped task gets
+the scoped messages again for the same reason. Limit: a continued provider session still
+holds the text of earlier requests that it got. For an audit that must not see a thread at all, use a
+member that has not worked in the channel, or start a new channel conversation first.
+
 The result of each root task comes back to the sending agent as a teammate reply
 (`ChannelRequestReturns`). When a root task of an `agent:<agentId>` request becomes completed,
 failed, cancelled or paused, the channel `changed` hook queues one mailbox message from the task owner (or
@@ -639,6 +657,10 @@ the person asks for another member or for help, or when a part clearly needs ano
 - `channel_history` gives a page of about 24,000 characters at most. A message over 16,000 characters
   is cut in the page and named in `cutMessages`; a read with its `messageId` and `offset` gives the
   next part.
+- `channel_history` also takes `after`, `before`, `taskIds` and `excludeTaskIds`, with the same
+  meaning as `historyScope`. The host filters before any text goes to the model
+  (`historyVisibility`, `channel-history-scope.ts`). A filtered read checks at most 2,000 messages
+  (`CHANNEL_HISTORY_SCAN_LIMIT`); `olderCursor` continues from the last checked message.
 - Before a turn, the drain gives `ContextCompaction.expectInput` the size of the message text (4
   characters a token). Attachments and images are not in this estimate. When the last usage and that
   text are over 80% of the window, the session compacts first.
@@ -1087,7 +1109,13 @@ its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMI
 - **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
   The API has no edit, no delete and no history: OpenBot posts no "queued" or "working" status
   message. It posts only the busy text when it refuses a message because too many messages wait, so
-  a refused message is never lost without a sign. It marks a message read with a typing indicator in
+  a refused message is never lost without a sign. On every chat app, a message that the queue
+  limits refuse (2 open requests of the person, or 20 of the agent) joins the newest request of that
+  person that still waits in the same chat, with its quote and mention: its
+  text and files are added, and its id goes to `mergedMessageIds`, which gets the same end reaction
+  (#26353). OpenBot refuses the message only when no request waits or the join breaks a limit, and
+  then also adds a note (`status.messaging.requestRefused`) to the chat's execution thread, where the
+  "not delivered" note goes. It marks a message read with a typing indicator in
   place of 👀, and keeps the last 200 messages in memory for
   `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
 - **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned

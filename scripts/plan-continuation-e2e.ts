@@ -13,6 +13,7 @@ import {
 import { sourceText } from "@openbot/i18n";
 import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
@@ -153,6 +154,9 @@ const answer = (message) => {
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      if (text.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) {
+        return finish({ threadId: params.threadId, turnId, script: { steps: [], answer: '{"title":"Work"}' } });
+      }
       if (text.includes(CHECK)) {
         const named = /<<VERDICT([\\s\\S]*?)VERDICT>>/.exec(text);
         const key = named ? named[1] : "";
@@ -2352,6 +2356,46 @@ try {
     return { results };
   });
 
+  await check("a reported block without tool use gets checked before the agent stops", async () => {
+    const agent = await createAgent("Blocked");
+    const cases = [
+      {
+        answer: "I'm blocked. The export failed.",
+        verdict: { verdict: "continue", missing: "Check the export options." },
+      },
+      {
+        answer: "Can you take over and sign in?",
+        verdict: { verdict: "continue", missing: "Check saved logins on the sign-in tab." },
+      },
+      {
+        answer: "I cannot sign in. Please approve the passkey.",
+        verdict: { verdict: "user", missing: "Passkey required." },
+      },
+      {
+        answer: "Status: blocked. The service is offline.",
+        verdict: { verdict: "blocked", missing: "Service unavailable." },
+      },
+    ] satisfies { answer: string; verdict: Verdict }[];
+    for (const { answer, verdict } of cases) {
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const id = await send(
+        agent.id,
+        `Export the report. ${verdicts(verdict)} ${plan(
+          { steps: [], answer },
+          { steps: [], commands: ["export report"], answer: "I exported the report." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      const turns = turnsSince(mark);
+      const resume = verdict.verdict === "continue";
+      assert.equal(loggedChecks().length - checks, resume ? 2 : 1, answer);
+      assert.equal(turns.length, resume ? 2 : 1, answer);
+      if (resume) assert.ok(turns[1]?.text.includes(verdict.missing));
+    }
+    return { cases };
+  });
+
   await check("an offer question continues only on a continue verdict", async () => {
     const agent = await createAgent("Offering");
     const offer = "I fixed a.ts. Do you want me to fix b.ts too?";
@@ -2423,6 +2467,45 @@ try {
     }
     return { checks: ran.length, form };
   });
+
+  await check(
+    "a file that the agent attached in an earlier turn of the request shows to each later check",
+    async () => {
+      const agent = await createAgent("Picture");
+      const picture = join(agent.workspacePath, "fox.png");
+      await writeFile(picture, "picture");
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const id = await send(
+        agent.id,
+        `Make me a picture of a fox. ${verdicts({ verdict: "continue", missing: "Check the picture size." })} ${plan(
+          {
+            steps: [],
+            calls: [{ tool: "attach_files_to_response", arguments: { paths: [picture] } }],
+            commands: ["make picture"],
+            answer: "Here is your fox.",
+          },
+          { steps: [], commands: ["picture size"], answer: "The picture is 512 by 512." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false, true],
+        "One continuation turn runs.",
+      );
+      const ran = loggedChecks().slice(checks);
+      assert.equal(ran.length, 2, "Each turn gets one check.");
+      for (const [index, entry] of ran.entries()) {
+        assert.ok(entry.text.includes("<shown-files>\n- fox.png\n</shown-files>"), `Check ${index + 1} sees the file.`);
+        assert.ok(
+          entry.text.includes("The user already has each file in <shown-files>"),
+          `Check ${index + 1} has the rule.`,
+        );
+      }
+      return { checks: ran.length };
+    },
+  );
 
   await check("an answer that the provider cuts off continues once with no error", async () => {
     const agent = await createAgent("Cutoff");

@@ -61,11 +61,12 @@ export interface XStatus {
   ready: boolean;
   labels: XLabels | null;
   reason: string;
+  hint: string;
 }
 
 type XNotReadyReason = "signed-out" | "no-x-agent" | "panel-connecting" | "server-failed" | `server-failed (${string})`;
 
-export type XStatusAnswer = { ready: true; labels: XLabels } | { ready: false; reason: XNotReadyReason };
+export type XStatusAnswer = { ready: true; labels: XLabels } | { ready: false; reason: XNotReadyReason; hint?: string };
 
 export type XSendResult = { ok: true } | { ok: false; error: string; reached: boolean };
 
@@ -102,11 +103,18 @@ export function decodeXLabels(value: unknown): XLabels | null {
 }
 
 export function decodeXStatus(value: unknown): XStatus {
-  if (!isDynamicRecord(value)) return { ready: false, labels: null, reason: "no-answer" };
+  if (!isDynamicRecord(value)) return { ready: false, labels: null, reason: "no-answer", hint: "" };
   if (value.ready !== true)
-    return { ready: false, labels: null, reason: isString(value.reason) ? value.reason.slice(0, 200) : "not-ready" };
+    return {
+      ready: false,
+      labels: null,
+      reason: isString(value.reason) ? value.reason.slice(0, 200) : "not-ready",
+      hint: isString(value.hint) ? value.hint.slice(0, 500) : "",
+    };
   const labels = decodeXLabels(value.labels);
-  return labels ? { ready: true, reason: "", labels } : { ready: false, labels: null, reason: "bad-answer" };
+  return labels
+    ? { ready: true, reason: "", labels, hint: "" }
+    : { ready: false, labels: null, reason: "bad-answer", hint: "" };
 }
 
 export function decodeXSendResult(value: unknown): XSendResult | null {

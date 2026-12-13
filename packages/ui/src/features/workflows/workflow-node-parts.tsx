@@ -198,7 +198,7 @@ export function Toolbar(props: { id: string; children: JSX.Element }) {
       class="wfn-toolbar"
       data-wfn-portal=""
       data-side={below() ? "below" : undefined}
-      data-strip={below() && board.results(props.id).length > 1 ? "" : undefined}
+      data-strip={below() && board.listsResults(props.id) && board.results(props.id).length > 1 ? "" : undefined}
     >
       {props.children}
     </div>

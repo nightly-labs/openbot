@@ -1,10 +1,10 @@
-import type { AgentTasksSnapshot } from "@openbot/contracts/ipc";
+import type { AgentTaskReadState, AgentTasksSnapshot } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { agentChatHref } from "@/features/agents/components/agent-context-menu";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { threadReadsQuery } from "@/features/chat/components/use-agent-thread-reads";
+import { useAgentThreadReadsSelect } from "@/features/chat/components/use-agent-thread-reads";
 import {
   type MobileAgent,
   useMobileWorkspaceReader,
@@ -12,6 +12,13 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+
+function unreadTaskIdList(reads: readonly AgentTaskReadState[]): string {
+  return reads
+    .filter((read) => read.unreadCount > 0)
+    .map((read) => read.taskId)
+    .join("\n");
+}
 
 export function useAgentOpenThread(
   agent: MobileAgent,
@@ -27,14 +34,7 @@ export function useAgentOpenThread(
     agentActivityMood(activity) !== "working" &&
     unreadCount === 0 &&
     unreadThreads > 0;
-  const unreadReads = useQuery({
-    ...threadReadsQuery(queryScope, workspace, agent.serverId, agent.id, false),
-    select: (reads) =>
-      reads
-        .filter((read) => read.unreadCount > 0)
-        .map((read) => read.taskId)
-        .join("\n"),
-  }).data;
+  const unreadReads = useAgentThreadReadsSelect(agent.serverId, agent.id, unreadTaskIdList);
   const unreadTaskIds = useMemo(
     () => (unreadInThreads && unreadReads ? unreadReads.split("\n") : []),
     [unreadInThreads, unreadReads],

@@ -29,7 +29,6 @@ import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { DRAFT_THREAD_ID, useChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
-import { useRowsAfterOpenTransition } from "@/features/chat/components/chat-view";
 import { useMarkThreadRead, useThreadOpeningUnread } from "@/features/chat/components/use-agent-thread-reads";
 import { useBranchThread } from "@/features/chat/components/use-branch-thread";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
@@ -69,6 +68,7 @@ import { voiceAccent, voicePalette } from "@/features/chat/model/voice-palette";
 import { agentTaskHoldText } from "@/features/servers/model/agent-task-text";
 import { taskStartId } from "@/features/servers/model/task-start-id";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
+import { useThreadOlderMessages } from "@/features/servers/model/use-thread-older-messages";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import { ConnectionStatus } from "@/features/workspace/components/connection-status";
@@ -102,7 +102,6 @@ const NO_MESSAGES: never[] = [];
 const PINS_ACTION = "pinned-messages";
 const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
-const NO_OLDER = () => {};
 const AWAIT_TURN_MS = 10_000;
 const taskMessageId = retryOperationIds(() => Crypto.randomUUID());
 
@@ -237,6 +236,8 @@ function AgentTaskChat({
     retry: false,
     queryFn: () => loadAgentTasks(agentId, serverId),
   });
+  const isFocused = useIsFocused();
+  const foregroundVisit = useAppForeground();
   const conversationKey = queryKeys.agentTaskConversation(queryScope, serverId, taskId);
   const conversation = useQuery({
     queryKey: conversationKey,
@@ -244,35 +245,43 @@ function AgentTaskChat({
     retry: false,
     queryFn: () =>
       loadNewestTaskConversation(queryClient, conversationKey, () =>
-        loadAgentTaskConversation({ agentId, taskId }, serverId),
+        loadAgentTaskConversation({ agentId, taskId }, serverId, isFocused && foregroundVisit),
       ),
   });
   const task = list.data?.tasks.find((item) => item.id === taskId);
+  const older = useThreadOlderMessages({
+    serverId,
+    agentId,
+    taskId,
+    snapshot: conversation.data,
+    enabled: enabled && !isDraft,
+  });
+  const threadMessages = older.messages;
   const memberId = server?.membershipId ?? null;
   const accountUserId = useMobileSession().session?.user.id ?? null;
   const progressUpdates = useProgressUpdates(serverId, serverAgents, agentId);
   const activeTurnId = task?.activeTurnId ?? null;
   const messages = useMemo(
     () =>
-      conversation.data
+      threadMessages
         ? withQuestionContext(
-            projectChatMessages(conversation.data.messages, memberId, accountUserId, progressUpdates),
+            projectChatMessages(threadMessages, memberId, accountUserId, progressUpdates),
             activeTurnId,
           )
         : NO_MESSAGES,
-    [conversation.data, memberId, accountUserId, progressUpdates, activeTurnId],
+    [threadMessages, memberId, accountUserId, progressUpdates, activeTurnId],
   );
   const branching = useBranchThread({
     serverId,
     agentId,
     sourceTaskId: taskId,
-    messages: task ? conversation.data?.messages : undefined,
+    messages: task ? threadMessages : undefined,
     activeTurnId,
   });
   const branch = branching.branch;
   const link = task?.branch ?? null;
   const dividerAfterId =
-    link && conversation.data ? branchDividerRowId(conversation.data.messages, messages, link.throughMessageId) : null;
+    link && threadMessages ? branchDividerRowId(threadMessages, messages, link.throughMessageId) : null;
   const sourceTitle =
     link === null
       ? null
@@ -306,7 +315,7 @@ function AgentTaskChat({
   const unreadLineMessageId = unreadLine?.messageId ?? null;
   const lastUnreadLineIds = useRef<ReadonlySet<string> | null>(null);
   const unreadLineMessageIds = useMemo(() => {
-    const entries = conversation.data?.messages ?? [];
+    const entries = threadMessages ?? [];
     const start = unreadLineMessageId ? entries.findIndex((message) => message.id === unreadLineMessageId) : -1;
     lastUnreadLineIds.current =
       start < 0
@@ -316,7 +325,7 @@ function AgentTaskChat({
             entries.slice(start).map((message) => message.id),
           );
     return lastUnreadLineIds.current;
-  }, [unreadLineMessageId, conversation.data?.messages]);
+  }, [unreadLineMessageId, threadMessages]);
   const [unreadOpening, setUnreadOpening] = useState<"pending" | "done">("pending");
   const opensAtUnread =
     focus === null &&
@@ -331,11 +340,11 @@ function AgentTaskChat({
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const allTurnSummaries = useMemo(() => {
-    lastTurnSummaries.current = conversation.data
-      ? finishedTurnSummaries(conversation.data.messages, activeTurnId, turnLines, lastTurnSummaries.current)
+    lastTurnSummaries.current = threadMessages
+      ? finishedTurnSummaries(threadMessages, activeTurnId, turnLines, lastTurnSummaries.current)
       : undefined;
     return lastTurnSummaries.current;
-  }, [conversation.data, activeTurnId, turnLines]);
+  }, [threadMessages, activeTurnId, turnLines]);
   const answerlessSummaries = useMemo(() => answerlessTurnSummaries(allTurnSummaries), [allTurnSummaries]);
   const turnSummaries = showThinking ? allTurnSummaries : answerlessSummaries;
   const rowShown = useChatRowShown(turnSummaries);
@@ -396,8 +405,6 @@ function AgentTaskChat({
     [serverApprovals, agentId, threadId],
   );
 
-  const isFocused = useIsFocused();
-  const foregroundVisit = useAppForeground();
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
   const keyboardOffset = Math.max(insets.bottom, 10) - 10;
@@ -429,13 +436,12 @@ function AgentTaskChat({
   const menuProgress = useSharedValue(0);
   const [awaitingTurn, setAwaitingTurn] = useState(false);
   const ready = isDraft || Boolean(conversation.data);
-  const rowsShown = useRowsAfterOpenTransition();
   const lastUserId = messages.findLast((row) => row.kind === "message" && row.author === "user")?.id ?? null;
   const motion = useChatMotion(
     insets.top + 84,
     keyboardOffset,
-    ready && rowsShown,
-    rowsShown && messages.some(rowShown),
+    ready,
+    messages.some(rowShown),
     lastUserId,
     questionForm.question ? (questionForm.messageId ?? null) : null,
     focus !== null || opensAtUnread,
@@ -454,12 +460,14 @@ function AgentTaskChat({
   const canSend = online && !closed && (!isDraft || enabled);
   const messageDelete = useMessageDelete(serverId, { kind: "agent", agentId, taskId });
   const removeMessage = messageDelete.deleteMessage;
+  const forgetOlderMessage = older.forget;
   const deleteTaskMessage = useCallback(
     async (message: ChatBubbleMessage) => {
       await removeMessage?.(message.id);
+      forgetOlderMessage(message.id);
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId) });
     },
-    [removeMessage, queryClient, queryScope, serverId, taskId],
+    [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );
   const deleteMessage = removeMessage && !isDraft && !closed ? deleteTaskMessage : undefined;
   const dictation = useComposerDictation({
@@ -507,22 +515,22 @@ function AgentTaskChat({
     return () => clearTimeout(timer);
   }, [awaitingTurn]);
 
-  async function send(value: string) {
+  async function send(value: string): Promise<boolean> {
     const text = value.trim();
     const files = filesAllowed ? attachments.items : [];
-    if ((!text && files.length === 0) || !canSend || (sending && (isDraft || files.length > 0))) return;
+    if ((!text && files.length === 0) || !canSend || (sending && (isDraft || files.length > 0))) return false;
+    if (answersQuestion && files.length === 0 && questionForm.disabled) return false;
     if (files.length > INPUT_LIMITS.attachments) {
       void haptics.notification("error");
       setSendError(t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments }));
-      return;
+      return false;
     }
     setDraft("");
     setSendError(null);
     Keyboard.dismiss();
     void haptics.impact();
     if (answersQuestion && files.length === 0) {
-      if (!questionForm.disabled) questionForm.answerText(mentionDraft(text).text);
-      return;
+      return questionForm.answerText(mentionDraft(text).text);
     }
     const withFiles = <R,>(deliver: (attachmentDraftIds: string[]) => Promise<R>) =>
       uploadChatAttachments(files, {
@@ -551,8 +559,9 @@ function AgentTaskChat({
         setDraft((current) => (current.trim() ? current : value));
         setSendError(errorMessage(error, t("mobile.server.threads.error.start")));
         setSending(false);
+        return false;
       }
-      return;
+      return true;
     }
     const startsTurn = activeTurnId === null;
     if (startsTurn && ready) motion.beginSend();
@@ -565,12 +574,14 @@ function AgentTaskChat({
       );
       attachments.clear();
       if (startsTurn) setAwaitingTurn(true);
+      return true;
     } catch (error) {
       message.failed();
       motion.cancelSend();
       void haptics.notification("error");
       setDraft((current) => (current.trim() ? current : value));
       setSendError(errorMessage(error, t("mobile.server.threads.error.send")));
+      return false;
     } finally {
       setSending(false);
     }
@@ -708,7 +719,6 @@ function AgentTaskChat({
           pullGesture={endPull.gesture}
           pullShift={endPull.shift}
           agents={serverAgents}
-          rowsShown={rowsShown}
           target={target}
           motion={motion}
           sending={sending}
@@ -744,11 +754,11 @@ function AgentTaskChat({
           onOpenTurn={isDraft ? undefined : openTurn}
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
-          hasOlder={false}
-          olderCursor={null}
-          olderLoading={false}
-          olderError={false}
-          onLoadOlder={NO_OLDER}
+          hasOlder={older.hasOlder}
+          olderCursor={older.olderCursor}
+          olderLoading={older.olderLoading}
+          olderError={older.olderError}
+          onLoadOlder={older.loadOlder}
           onBranch={branchMessage}
           onDeleteMessage={deleteMessage}
           deletesAnyMessage={messageDelete.deletesAny}
@@ -880,7 +890,7 @@ function AgentTaskChat({
               muted={muted}
               raised={raised}
               onChangeDraft={setDraft}
-              onSend={(text) => void send(text)}
+              onSend={send}
               onStop={task?.state === "running" && !answersQuestion ? () => threadActions.run(task, "stop") : undefined}
               stopping={task ? threadActions.acting(task) : false}
               keyboardProgress={motion.keyboardProgress}

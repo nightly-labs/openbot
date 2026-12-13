@@ -92,6 +92,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "تعذّر فصل الجهاز.",
   "mobile.settings.dictation.footer":
     "اللغة التي تتحدث بها إلى أداة التعرّف في الهاتف، في المحادثة الصوتية وعند الإملاء. يستخدم الخيار التلقائي لغة لوحة المفاتيح التي تكتب بها، ثم أول لغة مدعومة في إعدادات هاتفك.",
+  "mobile.settings.dictation.serviceFooter":
+    "اللغة التي تتحدث بها، في المحادثة الصوتية وعند الإملاء. مع الخيار التلقائي تكتشف خدمة الكلام اللغة بنفسها.",
   "mobile.settings.dictation.automatic": "تلقائي",
   "mobile.settings.appearance.title": "المظهر",
   "mobile.settings.appearance.footer": "يتبع خيار النظام مظهر جهازك.",
@@ -522,6 +524,8 @@ export const messages = {
     "في المحادثة الصوتية، تكلّم أثناء رد الوكيل لإيقاف الرد، فيستمع إليك الوكيل. إذا أصدرت صوتًا قصيرًا فقط، يستمر الرد. يعمل ذلك مع سماعات الرأس، أو مع مكبر الصوت عندما يستطيع الهاتف إلغاء الصدى.",
   "mobile.settings.voice.languages.title": "اللغات المفضلة",
   "mobile.settings.voice.languages.rowFooter": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. لتحديد اللغة التي تتحدث بها، استخدم «لغة الإملاء».",
   "mobile.settings.voice.languages.search": "ابحث عن لغات",
   "mobile.settings.voice.languages.chosen": "لغاتك",
   "mobile.settings.voice.languages.all": "كل اللغات",

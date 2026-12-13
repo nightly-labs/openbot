@@ -313,7 +313,28 @@ async function aHostThatLeavesDropsItsSteps() {
   });
 }
 
+async function aUsedOwnerMembershipIdConflicts() {
+  const { plane } = await setup();
+  const register = (user: AuthUser, hostId: string, ownerMembershipId: string) =>
+    result(plane.registerHost(user, { hostId, name: "Copy", ownerMembershipId }));
+  const sameUser = await register(OWNER, "host-2", "membership-owner");
+  check(
+    "a second host of the same account with a used owner membership ID gets 409",
+    sameUser.status === 409 && sameUser.code === "owner_membership_conflict",
+    sameUser,
+  );
+  const otherUser = await register(OTHER, "host-3", "membership-owner");
+  check(
+    "a host of another account with a used owner membership ID gets 409",
+    otherUser.status === 409 && otherUser.code === "owner_membership_conflict",
+    otherUser,
+  );
+  const fresh = await register(OWNER, "host-2", "membership-host-2");
+  check("the same host registers with a new owner membership ID", fresh.status === 200, fresh);
+}
+
 const scenarios = [
+  aUsedOwnerMembershipIdConflicts,
   theHostMovesToTheNewKey,
   refusedHandoversChangeNothing,
   aStaleHandoverConflicts,

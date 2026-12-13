@@ -78,6 +78,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Impossible de déconnecter l’appareil.",
   "mobile.settings.dictation.footer":
     "La langue que vous parlez à la reconnaissance du téléphone, dans une conversation vocale et en dictée. « Automatique » utilise la langue du clavier avec lequel vous écrivez, sinon la première langue des réglages de votre téléphone qu’elle prend en charge.",
+  "mobile.settings.dictation.serviceFooter":
+    "La langue que vous parlez, dans une conversation vocale et en dictée. Avec « Automatique », le service vocal détecte la langue.",
   "mobile.settings.dictation.automatic": "Automatique",
   "mobile.settings.appearance.title": "Apparence",
   "mobile.settings.appearance.footer": "« Système » suit l’apparence de votre appareil.",
@@ -518,6 +520,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Langues préférées",
   "mobile.settings.voice.languages.rowFooter":
     "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions. Pour choisir la langue que vous parlez, utilisez « Langue de dictée ».",
   "mobile.settings.voice.languages.search": "Rechercher des langues",
   "mobile.settings.voice.languages.chosen": "Vos langues",
   "mobile.settings.voice.languages.all": "Toutes les langues",

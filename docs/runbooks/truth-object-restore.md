@@ -1,27 +1,32 @@
 # Truth object restore
 
-This runbook restores one AccountLive object, one HostState object, or the billing D1 to an earlier
-point in time. Item F4 of the 100x plan needs it before the session truth and host truth switches
+This runbook restores one AccountLive object, one HostState object, the billing D1, the apps D1 or
+the sign-in D1 to an earlier point in time. Item F4 of the 100x plan needs it before the session truth and host truth switches
 (B1, B2).
 
 - AccountLive: [account-live.md](../architecture/account-live.md), one object for each user ID.
 - HostState: [host-state-durable-object.md](../architecture/host-state-durable-object.md), one object
   for each host ID.
 - Billing D1: [billing-d1.md](../architecture/billing-d1.md), database `openbot-billing`.
+- Apps D1: [apps-d1.md](../architecture/apps-d1.md), database `openbot-apps`.
+- Sign-in D1: [signin-d1.md](../architecture/signin-d1.md), database `openbot-signin`.
 
 ## When to restore
 
-Restore only when the data in one object or in the billing D1 is wrong and a normal repair cannot
+Restore only when the data in one object or in one of these D1 databases is wrong and a normal repair cannot
 fix it. Examples:
 
 - A bad deploy or a bad migration wrote wrong rows into one object.
 - A script deleted or changed billing rows by mistake.
+- A script or a cutover wrote wrong apps rows (sites, marketplace, agent templates) while the apps D1
+  is the truth.
 
 Do not restore to fix a client display problem, a stale cache or one wrong field that a normal write
 can fix. While D1 is the write truth for sessions and hosts, a sync from D1 is safer than a restore.
 Use the [repair steps](#repair-after-an-object-restore) first.
 
-A restore is per object. It does not restore other objects, the main D1, or the billing D1.
+A restore is per object or per database. It does not restore other objects or the other D1
+databases.
 
 ## Limits
 
@@ -209,6 +214,38 @@ Test is `openbot-billing-test`, which the preview environment also uses.
    counts from before and after the restore instead.
 6. If the result is wrong, restore with `--bookmark=<previous_bookmark>`.
 
+## Restore the apps D1
+
+Use the steps of [Restore the billing D1](#restore-the-billing-d1) with these changes. Production
+is `openbot-apps`. Test is `openbot-apps-test`, which the preview environment also uses.
+
+1. Read `APPS_D1_MODE` and the truth in [apps-d1.md](../architecture/apps-d1.md). In `shadow`,
+   `compare` or `read` mode, the main D1 is the truth. Do not restore: the apps D1 is a copy. In
+   `write` mode after the cutover, the apps D1 is the truth, and a restore loses all apps writes
+   after the target: new sites, deployments, uploads, skill and agent publishes, installs and
+   templates. The site files in the `SITES` bucket and the bundles in the `SKILLS` bucket are not
+   restored. Rows that point to files written after the target are lost, but the files stay.
+2. Record the bookmark with `wrangler d1 time-travel info openbot-apps --json`.
+3. Restore with `wrangler d1 time-travel restore openbot-apps --bookmark=<target> --json`. Keep
+   `previous_bookmark`. The restore also restores `apps_d1_state` and the reverse outbox, so the
+   truth and the outbox stay consistent with the rows.
+4. Check with `bun run api:apps-d1:check` from the repository root, through the Dotenvx command. In
+   `write` mode the main D1 does not get apps writes after the cutover, so `same: false` is expected;
+   compare the row counts that you expect instead. The check scans each apps table on both
+   databases, so run it only once for the restore.
+5. If the result is wrong, restore with `--bookmark=<previous_bookmark>`.
+
+## Restore the sign-in D1
+
+Production is `openbot-signin`. Test is `openbot-signin-test`.
+
+The sign-in D1 holds short-lived rows: email sign-in codes and rate-limit windows. Do not restore it
+to fix a sign-in problem. A user who cannot use a code asks for a new one, and a rate-limit window
+ends by itself. A restore deletes the codes that were sent after the target, so those users must ask
+for a new code. If a restore is still necessary, use the steps of
+[Restore the billing D1](#restore-the-billing-d1) with `openbot-signin`. There is no check
+script for the sign-in D1; count the rows that you expect.
+
 ## Repeat the drill
 
 `bun run api:truth-restore-drill` (`apps/auth-api/scripts/truth-restore-drill.ts`) runs the full
@@ -231,7 +268,10 @@ drill on the test stack. Run it from the repository root through the Dotenvx com
    (`movesAfterFirstChange`) and the tables that changed.
 4. For `openbot-billing-test`: it records B0, makes a drill table with step 1 (B1), writes step 2,
    restores by time to B1, restores the `previous_bookmark`, and restores B0. It restores B0 only
-   when no other write came after the drill; else it drops the drill table.
+   when no other write came after the drill; else it drops the drill table. D1 can move the frame
+   of the bookmark with no data change. Thus for a time after B1, the time index can give a bookmark
+   of the B1 lineage with a later frame. The drill accepts that bookmark, and makes sure that the
+   restore by time gives only step 1.
 5. It removes the drill user, the drill table and the token, and sets `HOST_STATE_MODE` back.
 
 It writes each step, its result and its time to `.openbot-build/truth-restore-drill/report.json`. The
@@ -381,3 +421,37 @@ S2 for that time in 4 minutes. The step now also tries the end of the S2 time an
 In each AccountLive write step, the object moved again after the first change: `live_state`, then
 `truth_profile` (see [Background writes](#background-writes)). In each run, the first undo gave the
 state before the restore by time, and that state was S3.
+
+### Fourth drill, 2026-12-10 09:11 to 09:28
+
+`bun run api:truth-restore-drill` once on the test stack, before the B1 and B2 truth switches. The
+test Worker already had `TRUTH_OBJECT_RESTORE=on`, so no test deploy was necessary.
+
+| Part | Result | Restore time |
+| --- | --- | --- |
+| AccountLive | Pass | 0.6 to 1.3 s |
+| HostState | Pass | 0.8 to 1.3 s |
+| Billing D1 | Fail: time index step, then the restore by time | 2.7 to 16.7 s |
+
+- B1 had the bookmark `0000056c-00000004-…`. For 4 minutes, the time 1 s ago gave
+  `0000056c-00000006-…`, never B1. The drill made no write between B1 and step 2. Thus the restore by
+  time used the current time and failed. The restore of the `previous_bookmark` and the restore to
+  B0 passed, and the cleanup passed.
+- After the drill, a restore of `openbot-billing-test` to `0000056c-00000006-…` gave the drill table
+  with only step 1, and the counts 3749, 3749 and 4. Thus that bookmark had the B1 data: D1 moved the
+  frame with no data change. The drill table was then dropped. The counts stayed 3749, 3749 and 4.
+- After the restores, the time index gave the earlier lineage `000003dc-…` for 09:24:09 to 09:25:00,
+  and `0000056c-00000008-…` (the data before the restore to B0) for 09:28:45 to 09:29:20.
+- The drill now accepts, for the billing D1, a bookmark of the B1 lineage with a frame that is the
+  same as or after the B1 frame. The restore by time must still give only step 1.
+
+Result: the object restore passed for the B1 and B2 truth switches. D1 Time Travel by time gave the
+B1 data, but not the B1 bookmark.
+
+A second run with the fix (09:33 to 09:46) passed all object and billing D1 steps. For the time 1 s
+ago, the time index again gave the frame after B1 (`00000573-00000006-…`), and the restore by time to
+it gave only step 1. The cleanup step failed with "The HOST_STATE_MODE change did not apply
+cleanly", but the test Worker had no `SITE_OPERATIONS_ADMIN_TOKEN` and `HOST_STATE_MODE` was `off`
+again, and the test databases had no drill user, host or table. The secret delete came just before
+the settings change, so the two settings reads had a different binding count. The check now ignores
+`SITE_OPERATIONS_ADMIN_TOKEN` when it compares the counts.

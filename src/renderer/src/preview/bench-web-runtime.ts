@@ -106,9 +106,9 @@ export const createBenchWebRuntime: WebRuntimeFactory = (_accountId, events) => 
     }),
     listHosts: counted("listHosts", base.listHosts),
     listAgents: counted("listAgents", base.listAgents),
-    conversation: counted("conversation", (id, before) => {
+    conversation: counted("conversation", (id, before, fromHost) => {
       if (before !== undefined) calls.conversationOlder = (calls.conversationOlder ?? 0) + 1;
-      return base.conversation(id, before);
+      return base.conversation(id, before, fromHost);
     }),
     conversationReads: counted("conversationReads", base.conversationReads),
     markRead: counted("markRead", base.markRead),

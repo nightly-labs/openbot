@@ -30,6 +30,8 @@ const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
 const SQLITE_READONLY_ROLLBACK = 776;
 const SQLITE_READONLY = 8;
+const SQLITE_IOERR = 10;
+const SQLITE_CORRUPT = 11;
 
 const DENIED_FUNCTIONS = new Set(["load_extension", "readfile", "writefile", "edit", "fts3_tokenizer"]);
 
@@ -212,19 +214,42 @@ function readRows(
   const columns = statement.columns().map((column, index) => column.name ?? column.column ?? `column${index + 1}`);
   statement.setReturnArrays(true);
   const rows: AgentDatabaseValue[][] = [];
-  let bytes = 0;
-  let truncated = false;
+  const result = { columns, rows, truncated: false, changes: 0, lastInsertRowid: null };
+  let bytes = Buffer.byteLength(JSON.stringify(result));
+  if (bytes > limits.maxResultBytes) {
+    throw new HostFailure(
+      "size-limit",
+      "The column names exceed the page size. Select fewer columns or use shorter aliases.",
+    );
+  }
   for (const raw of statement.iterate(...parameters)) {
-    if (rows.length >= limits.maxRows || bytes >= limits.maxResultBytes) {
-      truncated = true;
+    if (rows.length >= limits.maxRows) {
+      result.truncated = true;
       break;
     }
     const cells: unknown[] = Array.isArray(raw) ? raw : Object.values(raw);
-    const row = cells.map((value) => cellValue(value, limits.maxCellChars));
-    bytes += JSON.stringify(row).length;
+    const row: AgentDatabaseValue[] = [];
+    let added = 2 + (rows.length === 0 ? 0 : 1);
+    for (const cell of cells) {
+      const value = cellValue(cell, limits.maxCellChars);
+      added += Buffer.byteLength(JSON.stringify(value)) + (row.length === 0 ? 0 : 1);
+      if (bytes + added > limits.maxResultBytes) break;
+      row.push(value);
+    }
+    if (bytes + added > limits.maxResultBytes) {
+      if (rows.length === 0) {
+        throw new HostFailure(
+          "size-limit",
+          "The first row exceeds the page size. Select fewer columns or read long text in parts with substr().",
+        );
+      }
+      result.truncated = true;
+      break;
+    }
+    bytes += added;
     rows.push(row);
   }
-  return { columns, rows, truncated, changes: 0, lastInsertRowid: null };
+  return result;
 }
 
 function runStatement(statement: StatementSync, parameters: readonly AgentDatabaseParameter[]): AgentDatabaseRows {
@@ -348,6 +373,29 @@ function reopenWritable(request: AgentDatabaseStatement): Effect.Effect<void> {
   });
 }
 
+function primaryCode(failure: HostFailure): number | undefined {
+  return failure.sqliteCode === undefined ? undefined : failure.sqliteCode & 0xff;
+}
+
+function lostFileAccess(failure: HostFailure): boolean {
+  const code = primaryCode(failure);
+  return code === SQLITE_CORRUPT || code === SQLITE_IOERR;
+}
+
+function safeToRunAgain(request: AgentDatabaseStatement, failure: HostFailure): boolean {
+  return primaryCode(failure) === SQLITE_CORRUPT || request.mode === "read";
+}
+
+function reopenAfterLostFileAccess<A>(
+  request: AgentDatabaseStatement,
+  failure: HostFailure,
+  run: Effect.Effect<A, HostFailure>,
+): Effect.Effect<A, HostFailure> {
+  return Effect.sync(() => closePath(request.databasePath)).pipe(
+    Effect.andThen(safeToRunAgain(request, failure) ? run : Effect.fail(failure)),
+  );
+}
+
 class AgentDatabaseHost extends Context.Service<
   AgentDatabaseHost,
   { execute(request: AgentDatabaseRequest): Effect.Effect<AgentDatabaseRows, HostFailure> }
@@ -378,6 +426,7 @@ class AgentDatabaseHost extends Context.Service<
               );
             });
             return run.pipe(
+              Effect.catchIf(lostFileAccess, (failure) => reopenAfterLostFileAccess(request, failure, run)),
               Effect.catchIf(
                 (failure) => request.mode === "read" && failure.sqliteCode === SQLITE_READONLY_ROLLBACK,
                 () => rollBackHotJournal(request).pipe(Effect.andThen(run)),

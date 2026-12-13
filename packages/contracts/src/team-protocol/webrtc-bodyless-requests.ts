@@ -1,6 +1,7 @@
 import { isDynamicRecord } from "../runtime-values";
 import { isAgentAnalyticsRoute, isHostAnalyticsRoute } from "./current";
 import { decodeScopedUsageRequest, scopedUsageRoute } from "./current-adapter-routes";
+import { teamRoutePathname } from "./route-pathname";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "./webrtc-framing";
 
 export function teamWebRtcBodylessRequest(method: string, path: string, value: unknown): TeamProtocolV2Json {
@@ -24,12 +25,12 @@ export function isTeamWebRtcBodylessRoute(method: string, path: string): boolean
 
 export function isTeamWebRtcRemoteViewerRoute(path: string): boolean {
   return /^\/v1\/remote-screen\/sessions\/[A-Za-z0-9-]+\/(?:viewer|authorize|viewer-state|moonlight(?:\/.*)?)$/u.test(
-    new URL(path, "http://openbot.invalid").pathname,
+    teamRoutePathname(path),
   );
 }
 
 export function isTeamWebRtcNoBodyRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   if (method === "GET") {
     if (
       new Set([
@@ -81,10 +82,7 @@ export function isTeamWebRtcNoBodyRoute(method: string, path: string): boolean {
 }
 
 function isRoutineTestRequest(method: string, path: string): boolean {
-  return (
-    method === "POST" &&
-    /^\/v1\/agents\/[^/]+\/routines\/[^/]+\/test$/u.test(new URL(path, "http://openbot.invalid").pathname)
-  );
+  return method === "POST" && /^\/v1\/agents\/[^/]+\/routines\/[^/]+\/test$/u.test(teamRoutePathname(path));
 }
 
 function isEmptyRequest(value: unknown): boolean {

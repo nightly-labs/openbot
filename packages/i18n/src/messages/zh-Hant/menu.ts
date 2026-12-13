@@ -3,10 +3,10 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "停止所有助手",
-  "menu.checkForUpdates": "檢查更新…",
+  "menu.stopAllAgents": "停止所有智慧體",
+  "menu.checkForUpdates": "檢查是否有更新…",
   "menu.preferences": "設定…",
-  "menu.actualSize": "實際大小",
+  "menu.actualSize": "原始大小",
   "menu.zoomIn": "放大",
   "menu.zoomOut": "縮小",
   "menu.closeDeveloperTools": "關閉開發者工具",

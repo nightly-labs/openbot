@@ -6,10 +6,11 @@ import {
 } from "../ipc-agent-profile";
 import { isDynamicRecord } from "../runtime-values";
 import { toCurrentAgentKeys, toWireAgentKeys } from "./current-agent-keys";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV1JsonObject, TeamProtocolV1JsonValue } from "./v1";
 
 export function isQueueSnapshotRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/queue$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/queue$/u.test(teamRoutePathname(path));
 }
 
 export function decodeUnreadRequest(value: unknown): TeamProtocolV1JsonObject {
@@ -20,11 +21,11 @@ export function decodeUnreadRequest(value: unknown): TeamProtocolV1JsonObject {
 }
 
 export function readPath(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname.replace(/\/unread$/u, "/read");
+  return teamRoutePathname(path).replace(/\/unread$/u, "/read");
 }
 
 export function scopedUsageRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return method === "GET" && /^\/v1\/agents\/[^/]+\/usage$/u.test(pathname);
 }
 
@@ -36,7 +37,7 @@ export function decodeScopedUsageRequest(value: unknown): TeamProtocolV1JsonObje
 }
 
 export function duplicateRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return method === "POST" && /^\/v1\/agents\/[^/]+\/duplicate$/u.test(pathname);
 }
 
@@ -96,5 +97,5 @@ function profileAgent(parsed: TeamProtocolV1JsonObject): TeamProtocolV1JsonValue
 }
 
 function profileGeneration(path: string): boolean {
-  return new URL(path, "http://openbot.invalid").pathname.endsWith("/generate");
+  return teamRoutePathname(path).endsWith("/generate");
 }

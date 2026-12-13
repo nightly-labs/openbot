@@ -23,8 +23,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
-import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
-import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
+import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   AGENTS_SYNC_COLLECTION,
@@ -43,6 +42,7 @@ import {
   type SyncLogSpec,
   WORKFLOWS_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -56,38 +56,20 @@ import {
   type SyncClientMessage,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
-import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
+import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import type { RemoteTeamEvent } from "./remote-peer";
 import { createSyncClient, type SyncClient, type SyncCollection, type SyncLog, type SyncLogEntry } from "./sync-client";
 import { channelPageFromSync, conversationPageFromSync } from "./sync-pages";
 import { markRemoteSync } from "./sync-profile";
+import { type SyncWriteScope, WriteBarrierTracker } from "./sync-write-scope";
 
 const PAIR_WINDOW_MS = 2_000;
 const CONVERSATION_PAGINATION_CAPABILITY = "conversation-pagination";
 const CONVERSATION_LOG_LIMIT = 50;
 const CHANNEL_LOG_LIMIT = 100;
-const AGENT_PATH = `${TEAM_API_ROUTES.agents.all}/`;
-const READ_POSTS: ReadonlySet<string> = new Set([
-  WORKFLOWS_ROUTES.list,
-  WORKFLOWS_ROUTES.get,
-  WORKFLOWS_ROUTES.versions,
-  WORKFLOWS_ROUTES.versionGraph,
-  WORKFLOWS_ROUTES.runs,
-  WORKFLOWS_ROUTES.run,
-  CRM_ROUTES.overview,
-  CRM_ROUTES.customers,
-  CRM_ROUTES.payments,
-  CRM_ROUTES.activity,
-  CRM_ROUTES.settings,
-]);
-const WORKFLOW_PATHS: ReadonlySet<string> = new Set(Object.values(WORKFLOWS_ROUTES));
-const CRM_PATHS: ReadonlySet<string> = new Set(Object.values(CRM_ROUTES));
-const MESSAGE_WRITES: ReadonlySet<string> = new Set([
-  CHANNEL_ROUTES.command,
-  CHANNEL_ROUTES.delete,
-  ...Object.values(TEAM_API_ROUTES.respond),
-]);
-
+const CONVERSATION_LOG_ROWS = 100;
+const CHANNEL_LOG_ROWS = 200;
+const MAX_AGENT_SCOPES = 8;
 type PayloadEventType =
   | "agents-changed"
   | "hidden-agents-changed"
@@ -95,9 +77,19 @@ type PayloadEventType =
   | "sidebar-layout-changed"
   | "agent-notification-levels-changed";
 
-type WriteScope = "workflows" | "crm" | "messages";
-
 export type ClientSyncOrder = "agents" | "channels";
+
+export interface AgentsSync {
+  client: SyncClient;
+  agents: SyncCollection<ClientAgentSummary>;
+}
+
+export function createAgentsSync(send: (message: SyncClientMessage) => Promise<void>): AgentsSync {
+  const client = createSyncClient({ send });
+  const agents = client.collection(AGENTS_SYNC_COLLECTION, null);
+  client.resubscribe();
+  return { client, agents };
+}
 
 export interface ClientSyncOptions {
   capabilities: readonly string[];
@@ -108,6 +100,7 @@ export interface ClientSyncOptions {
   emit(event: AgentEvent): void;
   channelsChanged(): void;
   readsChanged(): void;
+  inherited?: { agents: AgentsSync; live: boolean };
 }
 
 export interface ClientSync {
@@ -132,6 +125,8 @@ export interface ClientSync {
   channelPage(channelId: string): Promise<ChannelPage | null>;
   workflows(): Promise<WorkflowSummary[] | null>;
   crmCustomers(): Promise<CrmCustomer[] | null>;
+  ready(timeoutMs: number): Promise<void>;
+  keepAgents(): AgentsSync | null;
   dispose(): void;
 }
 
@@ -165,8 +160,6 @@ function signalKey(event: RemoteTeamEvent): string | null {
   switch (event.type) {
     case "routines-changed":
       return `${event.type}:${event.agentId}`;
-    case "workflows-changed":
-      return `${event.type}:${event.workflowId}`;
     case "crm-changed":
       return event.type;
     case "queue-invalidated":
@@ -178,13 +171,6 @@ function signalKey(event: RemoteTeamEvent): string | null {
     default:
       return null;
   }
-}
-
-function writeScope(method: string, path: string): WriteScope | null {
-  if (method === "GET" || READ_POSTS.has(path)) return null;
-  if (WORKFLOW_PATHS.has(path)) return "workflows";
-  if (CRM_PATHS.has(path)) return "crm";
-  return MESSAGE_WRITES.has(path) || path.startsWith(AGENT_PATH) ? "messages" : null;
 }
 
 function inOrder<Entity extends { id: string }>(
@@ -221,24 +207,29 @@ interface Watched<Entity> {
   stop(): void;
 }
 
-interface WatchedLog<Entity> {
-  handle: SyncLog<Entity>;
+interface WatchedLog<Entity, Meta = unknown> {
+  handle: SyncLog<Entity, Meta>;
   stop(): void;
+}
+
+interface PageScope<Row, Meta> {
+  messages: WatchedLog<Row, Meta> | null;
+  meta: Watched<Meta> | null;
 }
 
 interface AgentScope {
   agentId: string;
   queue: Watched<QueueSnapshot>;
   routines: Watched<Routine>;
-  messages: WatchedLog<ConversationMessage> | null;
+  messages: WatchedLog<ConversationMessage, ConversationPageMeta> | null;
   meta: Watched<ConversationPageMeta> | null;
   lastPage: ConversationPage | null;
 }
 
 interface ChannelScope {
   channelId: string;
-  messages: WatchedLog<ChannelMessage>;
-  meta: Watched<ChannelPageMeta>;
+  messages: WatchedLog<ChannelMessage, ChannelPageMeta>;
+  meta: Watched<ChannelPageMeta> | null;
   lastPage: ChannelPage | null;
 }
 
@@ -262,11 +253,11 @@ function sameRows<Entity>(before: readonly SyncLogEntry<Entity>[], after: readon
 export function createClientSync(options: ClientSyncOptions): ClientSync | null {
   const has = (capability: string) => options.capabilities.includes(capability);
   if (!has(SYNC_CAPABILITY)) return null;
-  const client: SyncClient = createSyncClient({ send: options.send });
+  const inherited = options.inherited;
+  const client: SyncClient = inherited?.agents.client ?? createSyncClient({ send: options.send });
   const delivered = new Map<PayloadEventType, { key: string; from: "host" | "sync" }>();
   const syncSignals = new RecentSyncSignals();
-  const writes: Record<WriteScope, number> = { workflows: 0, crm: 0, messages: 0 };
-  const readsAfter = new Map<string, number>();
+  const writes = new WriteBarrierTracker();
   const order: Record<ClientSyncOrder, ReadonlyMap<string, number>> = { agents: new Map(), channels: new Map() };
   let disposed = false;
 
@@ -289,24 +280,23 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     order[kind] = new Map(ids.map((id, index) => [id, index] as const));
   }
 
-  async function settled(scope: WriteScope, reader: string): Promise<void> {
-    const count = writes[scope];
-    if ((readsAfter.get(reader) ?? 0) >= count) return;
-    await client.barrier();
-    readsAfter.set(reader, Math.max(readsAfter.get(reader) ?? 0, count));
+  function settled(scope: SyncWriteScope | readonly SyncWriteScope[], reader: string): Promise<boolean> {
+    return writes.settle(scope, reader, () => client.barrier());
   }
 
   function watch<Entity>(
     spec: SyncCollectionSpec<Entity>,
     param: string | null,
     changed: (keys: string[], values: readonly Entity[]) => void,
+    existing?: SyncCollection<Entity>,
   ): Watched<Entity> {
-    const handle = client.collection(spec, param);
-    let baseline: Map<string, Entity> | null = null;
+    const handle = existing ?? client.collection(spec, param);
+    const keyed = (values: readonly Entity[]) => new Map(values.map((entity) => [spec.key(entity), entity] as const));
+    let baseline: Map<string, Entity> | null = handle.status() === "synced" ? keyed(handle.values()) : null;
     const stop = handle.subscribe(() => {
       if (handle.status() !== "synced") return;
       const values = handle.values();
-      const next = new Map(values.map((entity) => [spec.key(entity), entity] as const));
+      const next = keyed(values);
       const before = baseline;
       baseline = next;
       if (!before) {
@@ -319,24 +309,34 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     return { handle, stop };
   }
 
-  function watchLog<Entity>(
+  function watchLog<Entity, Meta>(
     spec: SyncLogSpec<Entity>,
     param: string,
-    limit: number,
+    window: { limit: number; maxRows: number },
+    decodeMeta: ((value: unknown) => Meta) | undefined,
     changed: () => void,
-  ): WatchedLog<Entity> {
-    const handle = client.log(spec, param, { limit });
-    let baseline: { rows: readonly SyncLogEntry<Entity>[]; references: ReadonlyMap<string, Entity> } | null = null;
+  ): WatchedLog<Entity, Meta> {
+    const handle = client.log(spec, param, { ...window, ...(decodeMeta ? { decodeMeta } : {}) });
+    let baseline: {
+      rows: readonly SyncLogEntry<Entity>[];
+      references: ReadonlyMap<string, Entity>;
+      meta: Meta | undefined;
+    } | null = null;
     const stop = handle.subscribe(() => {
       if (handle.status() !== "synced") return;
-      const next = { rows: handle.rows(), references: handle.references() };
+      const next = { rows: handle.rows(), references: handle.references(), meta: handle.meta() };
       const before = baseline;
       baseline = next;
       if (!before) {
         markRemoteSync(`sync:${spec.name}`);
         return;
       }
-      if (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0) changed();
+      if (
+        !sameRows(before.rows, next.rows) ||
+        changedKeys(before.references, next.references).length > 0 ||
+        before.meta !== next.meta
+      )
+        changed();
     });
     return { handle, stop };
   }
@@ -362,8 +362,14 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   const channels = has(CHANNEL_CHATS_CAPABILITY)
     ? watch(CHANNELS_SYNC_COLLECTION, null, () => options.channelsChanged())
     : null;
-  const agents = watch(AGENTS_SYNC_COLLECTION, null, (_keys, values) =>
-    emit({ type: "agents-changed", agents: inOrder(values, order.agents) }),
+  const agents = watch(
+    AGENTS_SYNC_COLLECTION,
+    null,
+    (_keys, values) => {
+      retainAgentScopes(new Set(values.map((agent) => agent.id)));
+      emit({ type: "agents-changed", agents: inOrder(values, order.agents) });
+    },
+    inherited?.agents.agents,
   );
   const hiddenAgents = has(AGENT_HIDDEN_CAPABILITY)
     ? snapshotWatch(HIDDEN_AGENTS_SYNC_COLLECTION, (value) => ({ type: "hidden-agents-changed", agents: value.agents }))
@@ -392,7 +398,8 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   );
   let workflows: Watched<WorkflowSummary> | null = null;
   let crmCustomers: Watched<CrmCustomer> | null = null;
-  let scoped: AgentScope | null = null;
+  const agentScopes = new Map<string, AgentScope>();
+  let focusedAgentId: string | null = null;
   let channelScope: ChannelScope | null = null;
 
   function release(watched: { handle: { name: string }; stop(): void } | null): void {
@@ -401,38 +408,76 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     client.release(watched.handle.name);
   }
 
+  function releaseAgentScope(scope: AgentScope): void {
+    release(scope.queue);
+    release(scope.routines);
+    release(scope.messages);
+    release(scope.meta);
+  }
+
+  function retainAgentScopes(known: ReadonlySet<string>): void {
+    for (const [id, scope] of [...agentScopes]) {
+      if (known.has(id)) continue;
+      agentScopes.delete(id);
+      if (focusedAgentId === id) focusedAgentId = null;
+      releaseAgentScope(scope);
+    }
+  }
+
   function conversationChanged(agentId: string): void {
-    const meta = scoped?.agentId === agentId ? snapshot(scoped.meta) : null;
+    const scope = agentScopes.get(agentId) ?? null;
+    const meta = scope ? pageMeta(scope) : null;
     emit({ type: "conversation-invalidated", agentId, revision: meta?.revision ?? 0 });
   }
 
   function channelChanged(channelId: string): void {
-    const meta = channelScope?.channelId === channelId ? snapshot(channelScope.meta) : null;
+    const meta = channelScope?.channelId === channelId ? pageMeta(channelScope) : null;
     emit({ type: "channels-changed", channelId, revision: meta?.channel.revision ?? 0 });
   }
 
-  function focus(agentId: string | null): void {
-    if (disposed || scoped?.agentId === agentId) return;
-    if (scoped) {
-      release(scoped.queue);
-      release(scoped.routines);
-      release(scoped.messages);
-      release(scoped.meta);
-      scoped = null;
+  function touchAgentScope(agentId: string): AgentScope {
+    const existing = agentScopes.get(agentId);
+    if (existing) {
+      agentScopes.delete(agentId);
+      agentScopes.set(agentId, existing);
+      return existing;
     }
-    if (agentId === null) return;
     const queue = watch(QUEUE_SYNC_COLLECTION, agentId, () => emit({ type: "queue-invalidated", agentId }));
     const routines = watch(ROUTINES_SYNC_COLLECTION, agentId, () => emit({ type: "routines-changed", agentId }));
     const paged = has(CONVERSATION_PAGINATION_CAPABILITY);
+    const inline = has(SYNC_LOG_META_CAPABILITY);
     const changed = () => conversationChanged(agentId);
-    scoped = {
+    const decodeMeta = inline ? CONVERSATION_PAGE_META_SYNC_COLLECTION.decode : undefined;
+    const created: AgentScope = {
       agentId,
       queue,
       routines,
-      messages: paged ? watchLog(AGENT_MESSAGES_SYNC_LOG, agentId, CONVERSATION_LOG_LIMIT, changed) : null,
-      meta: paged ? watch(CONVERSATION_PAGE_META_SYNC_COLLECTION, agentId, changed) : null,
+      messages: paged
+        ? watchLog(
+            AGENT_MESSAGES_SYNC_LOG,
+            agentId,
+            { limit: CONVERSATION_LOG_LIMIT, maxRows: CONVERSATION_LOG_ROWS },
+            decodeMeta,
+            changed,
+          )
+        : null,
+      meta: paged && !inline ? watch(CONVERSATION_PAGE_META_SYNC_COLLECTION, agentId, changed) : null,
       lastPage: null,
     };
+    agentScopes.set(agentId, created);
+    for (const [oldestId, oldest] of agentScopes) {
+      if (agentScopes.size <= MAX_AGENT_SCOPES) break;
+      if (oldestId === agentId) continue;
+      agentScopes.delete(oldestId);
+      releaseAgentScope(oldest);
+    }
+    return created;
+  }
+
+  function focus(agentId: string | null): void {
+    if (disposed || focusedAgentId === agentId) return;
+    focusedAgentId = agentId;
+    if (agentId !== null) touchAgentScope(agentId);
   }
 
   function focusChannel(channelId: string | null): void {
@@ -443,26 +488,41 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       channelScope = null;
     }
     if (channelId === null) return;
+    const inline = has(SYNC_LOG_META_CAPABILITY);
     const changed = () => channelChanged(channelId);
+    const decodeMeta = inline ? CHANNEL_PAGE_META_SYNC_COLLECTION.decode : undefined;
     channelScope = {
       channelId,
-      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, changed),
-      meta: watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
+      messages: watchLog(
+        CHANNEL_MESSAGES_SYNC_LOG,
+        channelId,
+        { limit: CHANNEL_LOG_LIMIT, maxRows: CHANNEL_LOG_ROWS },
+        decodeMeta,
+        changed,
+      ),
+      meta: inline ? null : watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
       lastPage: null,
     };
   }
 
-  function ready<Row, Meta>(scope: { messages: WatchedLog<Row> | null; meta: Watched<Meta> | null }): boolean {
-    return scope.messages?.handle.status() === "synced" && scope.meta?.handle.status() === "synced";
+  function pageMeta<Row, Meta>(scope: PageScope<Row, Meta>): Meta | null {
+    if (scope.meta) return snapshot(scope.meta);
+    const log = scope.messages?.handle;
+    return log?.status() === "synced" ? (log.meta() ?? null) : null;
+  }
+
+  function ready<Row, Meta>(scope: PageScope<Row, Meta>): boolean {
+    if (scope.messages?.handle.status() !== "synced") return false;
+    return scope.meta ? scope.meta.handle.status() === "synced" : scope.messages.handle.meta() !== undefined;
   }
 
   async function conversationPage(agentId: string): Promise<ConversationPage | null> {
-    const scope = scoped;
-    if (disposed || scope?.agentId !== agentId || !ready(scope)) return null;
-    await settled("messages", "conversation");
+    const scope = agentScopes.get(agentId);
+    if (disposed || !scope || !ready(scope)) return null;
+    if (!(await settled("messages", "conversation"))) return null;
     const log = scope.messages?.handle;
-    const meta = snapshot(scope.meta);
-    if (scoped !== scope || !log || !meta || !ready(scope)) return null;
+    const meta = pageMeta(scope);
+    if (agentScopes.get(agentId) !== scope || !log || !meta || !ready(scope)) return null;
     const page = conversationPageFromSync(
       log.rows().map((row) => row.entity),
       meta,
@@ -476,8 +536,8 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   async function channelPage(channelId: string): Promise<ChannelPage | null> {
     const scope = channelScope;
     if (disposed || scope?.channelId !== channelId || !ready(scope)) return null;
-    await settled("messages", "channel");
-    const meta = snapshot(scope.meta);
+    if (!(await settled(["channels", "messages"], "channel"))) return null;
+    const meta = pageMeta(scope);
     if (channelScope !== scope || !meta || !ready(scope)) return null;
     const log = scope.messages.handle;
     const page = channelPageFromSync(
@@ -491,7 +551,8 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
 
   focus(options.focusedAgentId);
   focusChannel(options.focusedChannelId);
-  client.resubscribe();
+  const inheritedStatus = agents.handle.status();
+  if (!inherited?.live || (inheritedStatus !== "synced" && inheritedStatus !== "syncing")) client.resubscribe();
 
   return {
     receive: (message) => client.receive(message),
@@ -500,8 +561,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     focus,
     focusChannel,
     wrote(method, path) {
-      const scope = writeScope(method, path);
-      if (scope) writes[scope] += 1;
+      writes.noteWrite(method, path);
     },
     noteOrder,
     hostEvent(event) {
@@ -539,11 +599,14 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       for (const { agentId, ...state } of values) result[agentId] = state;
       return result;
     },
-    queue: (agentId) => (scoped?.agentId === agentId ? snapshot(scoped.queue) : null),
+    queue: (agentId) => snapshot(agentScopes.get(agentId)?.queue ?? null),
     routinesFor(path) {
-      if (!scoped || path !== TEAM_API_ROUTES.agent.routines(scoped.agentId)) return null;
-      const values = synced(scoped.routines);
-      return values ? [...values] : null;
+      for (const [agentId, scope] of agentScopes) {
+        if (path !== TEAM_API_ROUTES.agent.routines(agentId)) continue;
+        const values = synced(scope.routines);
+        return values ? [...values] : null;
+      }
+      return null;
     },
     conversationPage,
     channelPage,
@@ -551,12 +614,12 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       if (disposed || !has(WORKFLOWS_CAPABILITY)) return null;
       if (!workflows) {
         workflows = watch(WORKFLOWS_SYNC_COLLECTION, null, (keys) => {
-          for (const workflowId of keys) emit({ type: "workflows-changed", workflowId });
+          for (const workflowId of keys) emit({ type: "workflows-changed", workflowId, fromSync: true });
         });
         return null;
       }
       if (workflows.handle.status() !== "synced") return null;
-      await settled("workflows", "workflows");
+      if (!(await settled("workflows", "workflows"))) return null;
       const values = synced(workflows);
       return values ? [...values] : null;
     },
@@ -567,9 +630,55 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
         return null;
       }
       if (crmCustomers.handle.status() !== "synced") return null;
-      await settled("crm", "crm");
+      if (!(await settled("crm", "crm"))) return null;
       const values = synced(crmCustomers);
       return values ? [...values] : null;
+    },
+    ready(timeoutMs) {
+      const handles = [channels, agents, hiddenAgents, sidebarPins, sidebarLayout, notificationLevels, reads].flatMap(
+        (watched) => (watched ? [watched.handle] : []),
+      );
+      const settled = () =>
+        disposed ||
+        handles.every((handle) => {
+          const status = handle.status();
+          return status === "synced" || status === "unavailable";
+        });
+      if (settled()) return Promise.resolve();
+      return new Promise((resolve) => {
+        const stops: (() => void)[] = [];
+        const finish = () => {
+          clearTimeout(timer);
+          for (const stop of stops) stop();
+          resolve();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        for (const handle of handles)
+          stops.push(
+            handle.subscribe(() => {
+              if (settled()) finish();
+            }),
+          );
+      });
+    },
+    keepAgents() {
+      if (disposed) return null;
+      disposed = true;
+      for (const watched of [channels, hiddenAgents, sidebarPins, sidebarLayout, notificationLevels, reads])
+        release(watched);
+      release(workflows);
+      release(crmCustomers);
+      for (const scope of agentScopes.values()) releaseAgentScope(scope);
+      agentScopes.clear();
+      focusedAgentId = null;
+      if (channelScope) for (const watched of [channelScope.messages, channelScope.meta]) release(watched);
+      channelScope = null;
+      agents.stop();
+      if (agents.handle.status() === "unavailable") {
+        client.dispose();
+        return null;
+      }
+      return { client, agents: agents.handle };
     },
     dispose() {
       if (disposed) return;

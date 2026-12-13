@@ -529,6 +529,31 @@ try {
     assert.deepEqual(expired, [`reply ${AGENT_A}`]);
     return { during, after, expired };
   });
+
+  await step("with Needs me, a usage limit sends its notice to each phone without the host's reset time", async () => {
+    registerAndroid(true, [], "needs-me");
+    const from = sent.length;
+    events.emit("event", {
+      type: "usage-limit-reached",
+      agentId: AGENT_B,
+      provider: "codex",
+      resetsAt: Math.floor(Date.now() / 1000) + 3600,
+      agentCount: 2,
+    });
+    events.emit("event", prompt(41));
+    const said = await sendsUntil(ANDROID, from, `input ${AGENT_A}`);
+    assert.deepEqual(said, [`failed ${AGENT_B}`, `input ${AGENT_A}`]);
+    const iphone = await sendsUntil(IPHONE, from, `failed ${AGENT_B}`);
+    const content = sent
+      .slice(from)
+      .filter((request) => request.push.sessionId === ANDROID)
+      .map(openedContent)
+      .find((item) => item.kind === "failed");
+    assert.equal(content?.title, "ChatGPT account reached its limit");
+    assert.equal(content?.body, "2 agents wait. OpenBot will try again later.");
+    assert.equal(content?.threadId, AGENT_B);
+    return { said, iphone, content };
+  });
   passed = true;
 } catch {
   passed = false;

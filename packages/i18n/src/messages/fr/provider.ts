@@ -48,6 +48,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copier les diagnostics",
   "provider.action.cancelRestart": "Annuler le redémarrage",
   "provider.restartPending": "Redémarre après l’arrêt des tâches en cours",
+  "provider.endpointWait.title": "Modifications d’endpoint en attente",
+  "provider.endpointWait.agents":
+    "{name} lit les modifications de vos endpoints quand le travail en arrière-plan de {agents} s’arrête, jusqu’à 30 minutes après que ce travail devient calme.",
+  "provider.endpointWait.background":
+    "{name} lit les modifications de vos endpoints quand le travail en arrière-plan de ses agents s’arrête, jusqu’à 30 minutes après que ce travail devient calme.",
+  "provider.endpointWait.restart": "Redémarrer les lit maintenant et arrête ce travail.",
+  "provider.picker.customPendingBackground":
+    "Les modèles de vos endpoints ne sont pas encore chargés. Le fournisseur les lit quand le travail en arrière-plan de ses agents s’arrête. Paramètres du serveur > Fournisseurs indique quels agents.",
   "provider.action.install": "Installer",
   "provider.action.signIn": "Se connecter",
   "provider.action.apiKey": "Clé d’API",
@@ -178,6 +186,7 @@ export const messages = {
   "provider.effort.xhigh": "Très élevé",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistant",
 
   "provider.museKey.title": "Clé d’API Meta pour Muse",
   "provider.museKey.description":
@@ -319,6 +328,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Impossible de charger le réglage de compactage de ce serveur.",
+  "provider.settings.suggestions": "Suggestions",
+  "provider.settings.promptSuggestions": "Suggérer le message suivant",
+  "provider.settings.promptSuggestionsDescription":
+    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Appuyez sur Tab pour l’utiliser. Chaque suggestion utilise une courte requête de modèle en plus.",
+  "provider.settings.promptSuggestionsLoadFailed": "Impossible de charger le réglage des suggestions de ce serveur.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Utiliser ma configuration Claude Code",
   "provider.settings.claudeUserSetupDescription":

@@ -7,7 +7,7 @@ import {
   type ClientBrowserTarget,
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
-import type { AskKind } from "./client-browser-messages";
+import type { AskKind, OverlayLabels } from "./client-browser-messages";
 
 const ATTACH_IDLE_MS = 30_000;
 const LOAD_WAIT_MS = 15_000;
@@ -36,6 +36,12 @@ const FRAME_BUDGET_MS = 30_000;
 const FRAME_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "iframe" }] };
 const DIALOG_TEXT = 500;
 const DIALOG_TITLE = 200;
+const CONTROL_RETRY_MS = 500;
+const USER_CONTROL_IDLE_MS = 120_000;
+const USER_CONTROL_ENDED =
+  "The person took control of this tab and then gave it back. They may have changed the page. This action did not run. Take a new snapshot before you act on this tab again.";
+const USER_CONTROL_HELD =
+  "The person still controls this tab, so this action did not run. Do not act on this tab now. To wait more, call a browser tool on this tab again: it waits until the person gives control back.";
 
 interface Frame {
   id: string;
@@ -63,7 +69,7 @@ export interface CommandContext {
     allowed: boolean,
     action: () => Promise<T>,
   ) => Promise<{ value: T; downloads: string[] }>;
-  workingLabel: string;
+  labels: OverlayLabels;
 }
 
 interface Attached {
@@ -82,7 +88,12 @@ const dialogs = new Map<number, OpenDialog>();
 const dialogWatchers = new Map<number, Set<(dialog: OpenDialog) => void>>();
 const running = new Map<number, number>();
 const pageWatchers = new Map<number, number>();
-let workingLabel = "";
+let overlayLabels: OverlayLabels = { working: "", takeOver: "", userControl: "", done: "" };
+const userControl = new Map<number, Set<() => void>>();
+const tabLabels = new Map<number, OverlayLabels>();
+const mustLookAgain = new Set<number>();
+const LOOKS = new Set<ClientBrowserCommand["kind"]>(["snapshot", "screenshot", "wait_for"]);
+const controlWatchers = new Set<number>();
 let groupTab: (tabId: number) => Promise<void> = async () => undefined;
 const revisions = new Map<number, number>();
 const frameSessions = new Map<number, Set<string>>();
@@ -113,6 +124,8 @@ export function installExecutor(): void {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forget(tabId);
     revisions.delete(tabId);
+    mustLookAgain.delete(tabId);
+    tabLabels.delete(tabId);
   });
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
@@ -200,6 +213,112 @@ function forget(tabId: number): void {
   frameRefs.delete(tabId);
   pageWatchers.delete(tabId);
   forgetWorlds(tabId);
+  endUserControl(tabId);
+}
+
+function endUserControl(tabId: number): boolean {
+  const waiters = userControl.get(tabId);
+  if (!waiters) return false;
+  userControl.delete(tabId);
+  mustLookAgain.add(tabId);
+  for (const wake of waiters) wake();
+  return true;
+}
+
+function takeControl(tabId: number): void {
+  if (userControl.has(tabId)) return;
+  userControl.set(tabId, new Set());
+  if (!running.has(tabId)) release(tabId);
+  void overlay(tabId, "show").catch(() => undefined);
+}
+
+function giveControlBack(tabId: number): void {
+  if (!endUserControl(tabId)) return;
+  void overlay(tabId, "show").catch(() => undefined);
+  if (!running.has(tabId)) release(tabId);
+}
+
+function agentControls(tabId: number): void {
+  if (userControl.has(tabId)) throw new TabHeld("failed", USER_CONTROL_HELD);
+}
+
+async function waitWhileHeld(command: ClientBrowserCommand, deadline: number): Promise<string | null> {
+  if (command.kind === "open") return null;
+  const id = Number(command.tabId);
+  if (!userControl.has(id)) return null;
+  const entry = attached.get(id);
+  if (entry) {
+    clearTimeout(entry.idle);
+    entry.idle = undefined;
+  }
+  void overlay(id, "show").catch(() => undefined);
+  const text = await waitForUser(id, deadline);
+  if (!running.has(id)) release(id);
+  return text ?? USER_CONTROL_ENDED;
+}
+
+export async function runOutsideHolds<T>(
+  command: ClientBrowserCommand,
+  deadline: number,
+  run: () => Promise<T>,
+): Promise<T> {
+  for (;;) {
+    const waited = await waitWhileHeld(command, deadline);
+    if (waited) throw new BrowserCommandError("failed", waited);
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof TabHeld)) throw error;
+    }
+  }
+}
+
+async function waitForUser(tabId: number, deadline: number): Promise<string | null> {
+  const waiters = userControl.get(tabId);
+  if (!waiters) return null;
+  let wake: () => void = () => undefined;
+  const ended = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), Math.max(0, deadline - Date.now()));
+    wake = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    waiters.add(wake);
+  });
+  waiters.delete(wake);
+  return ended ? USER_CONTROL_ENDED : USER_CONTROL_HELD;
+}
+
+function watchControl(tabId: number): void {
+  if (controlWatchers.has(tabId)) return;
+  controlWatchers.add(tabId);
+  void (async () => {
+    while (attached.has(tabId)) {
+      const action = await nextControlAction(tabId);
+      if (!attached.has(tabId)) return;
+      if (action === "take") takeControl(tabId);
+      else if (action === "release") giveControlBack(tabId);
+      else {
+        await sleep(CONTROL_RETRY_MS);
+        if (userControl.has(tabId) && attached.has(tabId)) await overlay(tabId, "show").catch(() => undefined);
+      }
+    }
+  })().finally(() => controlWatchers.delete(tabId));
+}
+
+async function nextControlAction(tabId: number): Promise<string> {
+  const contextId = await world(tabId, false).catch(() => null);
+  if (contextId === null) return "";
+  const answer = await chrome.debugger
+    .sendCommand({ tabId }, "Runtime.evaluate", {
+      expression: `(${pageControlNext.toString()})(null)`,
+      contextId,
+      returnByValue: true,
+      awaitPromise: true,
+    })
+    .catch(() => null);
+  const value = isDynamicRecord(answer) && isDynamicRecord(answer.result) ? answer.result.value : null;
+  return isDynamicRecord(value) && isString(value.action) ? value.action : "";
 }
 
 function errorText(error: unknown): string {
@@ -213,6 +332,8 @@ class TabNotAnswering extends BrowserCommandError {}
 class FrameNotAnswering extends BrowserCommandError {}
 
 class OtherExtensionBlocks extends BrowserCommandError {}
+
+export class TabHeld extends BrowserCommandError {}
 
 class DialogBlocks extends BrowserCommandError {
   constructor(readonly dialog: OpenDialog) {
@@ -295,7 +416,8 @@ async function attach(tabId: number): Promise<Attached> {
   }
   clearTimeout(entry.idle);
   entry.idle = undefined;
-  await overlay(tabId, { step: "show", label: workingLabel, x: 0, y: 0 });
+  await overlay(tabId, "show");
+  watchControl(tabId);
   return entry;
 }
 
@@ -309,10 +431,12 @@ async function attachForInput(tabId: number): Promise<void> {
   for (const sessionId of frameSessions.get(tabId) ?? []) emulateFocus(tabId, sessionId);
 }
 
-type OverlayInput = Parameters<typeof pageOverlay>[0];
+type OverlayStep = Parameters<typeof pageOverlay>[0]["step"];
 
-async function overlay(tabId: number, input: OverlayInput): Promise<void> {
-  await inPage(tabId, pageOverlay, input).catch((error: unknown) => {
+async function overlay(tabId: number, step: OverlayStep, x = 0, y = 0): Promise<void> {
+  const control = userControl.has(tabId) ? "user" : "agent";
+  const labels = tabLabels.get(tabId) ?? overlayLabels;
+  await inPage(tabId, pageOverlay, { step, x, y, control, ...labels }).catch((error: unknown) => {
     if (endsCommand(error)) throw error;
   });
 }
@@ -321,11 +445,12 @@ function release(tabId: number): void {
   const entry = attached.get(tabId);
   if (!entry) return;
   clearTimeout(entry.idle);
-  entry.idle = dialogs.has(tabId) ? undefined : setTimeout(() => void detach(tabId), ATTACH_IDLE_MS);
+  const wait = dialogs.has(tabId) ? undefined : userControl.has(tabId) ? USER_CONTROL_IDLE_MS : ATTACH_IDLE_MS;
+  entry.idle = wait === undefined ? undefined : setTimeout(() => void detach(tabId), wait);
 }
 
 async function detach(tabId: number): Promise<void> {
-  if (attached.has(tabId)) await overlay(tabId, { step: "remove", label: "", x: 0, y: 0 }).catch(() => undefined);
+  if (attached.has(tabId)) await overlay(tabId, "remove").catch(() => undefined);
   await letGo(tabId);
 }
 
@@ -601,25 +726,34 @@ function targetWords(target: ClientBrowserTarget): string {
 }
 
 export async function runCommand(command: ClientBrowserCommand, context: CommandContext): Promise<ClientBrowserResult> {
-  workingLabel = context.workingLabel;
+  overlayLabels = context.labels;
   if (command.kind === "open") return openTab(command.url, context);
   groupTab = context.addToGroup;
   const { id, tab } = await sharedTab(command.tabId);
+  tabLabels.set(id, context.labels);
   const url = tab.url ?? "";
   const started = Date.now();
   running.set(id, (running.get(id) ?? 0) + 1);
   try {
+    agentControls(id);
+    if (mustLookAgain.has(id) && !LOOKS.has(command.kind)) throw new BrowserCommandError("failed", USER_CONTROL_ENDED);
     const open = command.kind === "close_tab" ? undefined : dialogs.get(id);
     if (open) throw new DialogBlocks(open);
     switch (command.kind) {
       case "navigate":
         return await navigate(id, url, command, context);
-      case "snapshot":
+      case "snapshot": {
         await context.allow("site", url, "");
-        return await snapshot(id);
-      case "screenshot":
+        const read = await snapshot(id);
+        mustLookAgain.delete(id);
+        return read;
+      }
+      case "screenshot": {
         await context.allow("site", url, "");
-        return await screenshot(id, tab);
+        const seen = await screenshot(id, tab);
+        mustLookAgain.delete(id);
+        return seen;
+      }
       case "click":
         return await click(id, url, command.target, context);
       case "type":
@@ -636,6 +770,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
           else if (field.payment === true || (await focusInClosedShadow(id, frame)))
             await context.allow("payment", site, command.key);
         }
+        agentControls(id);
         return result(`Pressed ${command.key}.`, (await afterAction(id, () => pressKey(id, command.key))).tab);
       case "scroll":
         await context.allow("site", url, "");
@@ -649,6 +784,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         return await waitForText(id, command.text);
       case "close_tab":
         await context.allow("site", url, "");
+        agentControls(id);
         await chrome.tabs.remove(id);
         return result("Closed the tab.", null);
     }
@@ -672,6 +808,7 @@ async function openTab(url: string, context: CommandContext): Promise<ClientBrow
     group ? { url, windowId: group.windowId, active: true } : { url, active: true },
   );
   if (created.id === undefined) throw new BrowserCommandError("failed", "Chrome did not open the tab.");
+  tabLabels.set(created.id, context.labels);
   await context.addToGroup(created.id);
   const tab = await newTabLoaded(created.id);
   return result(`Opened ${tab.url ?? url} in a new tab of the OpenBot group.`, tab);
@@ -690,6 +827,7 @@ async function navigate(
     if (looksLikeGrant(command.url)) await context.allow("sign-in", command.url, command.url);
   } else await context.allow("site", url, command.direction);
   const tab = await navigated(id, async () => {
+    agentControls(id);
     if ("url" in command) await chrome.tabs.update(id, { url: command.url });
     else if (command.direction === "back") await chrome.tabs.goBack(id);
     else if (command.direction === "forward") await chrome.tabs.goForward(id);
@@ -882,11 +1020,11 @@ async function screenshot(id: number, tab: chrome.tabs.Tab): Promise<ClientBrows
   if (!tab.active) await chrome.tabs.update(id, { active: true });
   await attach(id);
   const size = await viewport(id);
-  await overlay(id, { step: "hide", label: "", x: 0, y: 0 });
+  await overlay(id, "hide");
   try {
     return await capture(id, size);
   } finally {
-    await overlay(id, { step: "show", label: workingLabel, x: 0, y: 0 }).catch(() => undefined);
+    await overlay(id, "show").catch(() => undefined);
   }
 }
 
@@ -986,7 +1124,8 @@ async function click(
   const found = await locate(id, target, false);
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
-  await overlay(id, { step: "click", label: workingLabel, x: found.x, y: found.y });
+  await overlay(id, "click", found.x, found.y);
+  agentControls(id);
   const {
     value: { tab },
     downloads,
@@ -1011,7 +1150,8 @@ async function typeText(
   if (found.password) await context.allow("password", site, found.label);
   else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
-  await overlay(id, { step: "point", label: workingLabel, x: found.x, y: found.y });
+  await overlay(id, "point", found.x, found.y);
+  agentControls(id);
   await locate(id, command.target, true);
   if (command.text) await send(id, "Input.insertText", { text: command.text });
   else await pressKey(id, "Backspace");
@@ -1024,6 +1164,7 @@ async function typeText(
 
 async function scroll(id: number, deltaX: number, deltaY: number): Promise<ClientBrowserResult> {
   await attachForInput(id);
+  agentControls(id);
   const before = await viewport(id);
   await send(id, "Input.dispatchMouseEvent", {
     type: "mouseWheel",
@@ -1218,26 +1359,72 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
 
 function pageOverlay(input: {
   step: "show" | "hide" | "remove" | "point" | "click";
-  label: string;
   x: number;
   y: number;
+  control: "agent" | "user";
+  working: string;
+  takeOver: string;
+  userControl: string;
+  done: string;
 }) {
   const TAG = "openbot-agent-overlay";
   const ACCENT = "214 173 242";
   const EDGE = "217 138 201";
   const INK = "#040007";
   const LIFE_MS = 36_000;
+  const USER_LIFE_MS = 120_000;
+  const ISLAND_SLOP_PX = 8;
+  const PRESS_MS = 5_000;
+  const PRESS_SLOP_PX = 2;
+  const SPINNER = "M21 12a9 9 0 1 1-6.219-8.56";
+  const POINTER =
+    "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z";
+  const FONT = '-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif';
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let host = document.querySelector<HTMLElement>(TAG);
   if (input.step === "remove") {
     host?.remove();
     return { done: true };
   }
+  if (host && globalThis.openbotOverlayHost !== host) {
+    host.remove();
+    host = null;
+  }
+  const queue = globalThis.openbotControlQueue ?? [];
+  globalThis.openbotControlQueue = queue;
+  const ask = (action: "take" | "release") => {
+    queue.push(action);
+    globalThis.openbotControlWake?.();
+  };
+  if (!globalThis.openbotControlListening) {
+    globalThis.openbotControlListening = true;
+    window.addEventListener(
+      "pointerdown",
+      (event) => {
+        const current = globalThis.openbotOverlayHost;
+        if (!event.isTrusted || !current?.isConnected || current.dataset.control !== "agent") return;
+        if (current.style.display === "none" || event.composedPath().includes(current)) return;
+        if (current.getAnimations().some((animation) => animation.id === "life" && animation.playState === "finished"))
+          return;
+        const press = globalThis.openbotAgentPress;
+        const near = (a: number, b: number) => Math.abs(a - b) <= PRESS_SLOP_PX;
+        if (press && Date.now() < press.until && near(event.clientX, press.x) && near(event.clientY, press.y)) {
+          globalThis.openbotAgentPress = undefined;
+          return;
+        }
+        ask("take");
+      },
+      true,
+    );
+  }
   if (!host) {
-    host = document.createElement(TAG);
-    Object.assign(host.style, { position: "fixed", inset: "0", zIndex: "2147483647", pointerEvents: "none" });
-    const root = host.attachShadow({ mode: "open" });
+    const created = document.createElement(TAG);
+    host = created;
+    globalThis.openbotOverlayHost = created;
+    Object.assign(created.style, { position: "fixed", inset: "0", zIndex: "2147483647", pointerEvents: "none" });
+    const root = created.attachShadow({ mode: "open" });
     const glow = document.createElement("div");
+    glow.id = "glow";
     Object.assign(glow.style, {
       position: "fixed",
       inset: "0",
@@ -1251,39 +1438,84 @@ function pageOverlay(input: {
         easing: "ease-in-out",
         iterations: Infinity,
       });
-    const pill = document.createElement("div");
-    Object.assign(pill.style, {
+    const island = document.createElement("div");
+    island.id = "island";
+    Object.assign(island.style, {
       position: "fixed",
-      top: "10px",
+      bottom: "16px",
       left: "50%",
       transform: "translateX(-50%)",
+      boxSizing: "border-box",
       display: "flex",
       alignItems: "center",
-      gap: "8px",
+      gap: "6px",
       maxWidth: "calc(100vw - 32px)",
-      padding: "6px 12px 6px 10px",
+      padding: "4px 4px 4px 8px",
+      border: "1px solid rgb(255 255 255 / 0.18)",
       borderRadius: "999px",
-      background: "rgb(24 24 27 / 0.92)",
-      color: "#ffffff",
-      font: "500 13px/1.2 system-ui, -apple-system, sans-serif",
+      background: "rgb(33 33 33 / 0.92)",
+      backdropFilter: "blur(16px)",
+      boxShadow: "0 12px 32px rgb(0 0 0 / 0.2)",
+      color: "#dcdcdc",
+      font: `400 13px/1.2 ${FONT}`,
       whiteSpace: "nowrap",
-      boxShadow: "0 4px 16px rgb(0 0 0 / 0.25)",
+      pointerEvents: "auto",
     });
-    const dot = document.createElement("span");
-    Object.assign(dot.style, {
-      width: "8px",
-      height: "8px",
-      flex: "none",
-      borderRadius: "50%",
-      background: `rgb(${ACCENT})`,
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    Object.assign(status.style, {
+      display: "inline-flex",
+      minWidth: "0",
+      overflow: "hidden",
+      alignItems: "center",
+      gap: "6px",
     });
-    if (!reduced)
-      dot.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 1400, iterations: Infinity });
+    const svg = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(svg, "svg");
+    icon.id = "icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    const iconAttributes = {
+      width: "14",
+      height: "14",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    };
+    for (const [name, value] of Object.entries(iconAttributes)) icon.setAttribute(name, value);
+    Object.assign(icon.style, { flex: "none", color: "#979797" });
+    const iconPath = document.createElementNS(svg, "path");
+    iconPath.id = "icon-path";
+    icon.append(iconPath);
     const label = document.createElement("span");
     label.id = "label";
     Object.assign(label.style, { overflow: "hidden", textOverflow: "ellipsis" });
-    pill.append(dot, label);
-    const svg = "http://www.w3.org/2000/svg";
+    status.append(icon, label);
+    const handoff = document.createElement("button");
+    handoff.id = "handoff";
+    handoff.type = "button";
+    const rest = { background: "transparent", color: "#dcdcdc" };
+    Object.assign(handoff.style, {
+      flex: "none",
+      marginInlineStart: "auto",
+      height: "24px",
+      padding: "0 8px",
+      border: "1px solid transparent",
+      borderRadius: "999px",
+      font: `500 13px/1 ${FONT}`,
+      cursor: "pointer",
+      ...rest,
+    });
+    handoff.addEventListener("pointerenter", () =>
+      Object.assign(handoff.style, { background: "rgb(255 255 255 / 0.12)", color: "#ffffff" }),
+    );
+    handoff.addEventListener("pointerleave", () => Object.assign(handoff.style, rest));
+    handoff.addEventListener("click", (event) => {
+      if (event.isTrusted) ask(created.dataset.control === "user" ? "release" : "take");
+    });
+    island.append(status, handoff);
     const cursor = document.createElementNS(svg, "svg");
     cursor.id = "cursor";
     cursor.setAttribute("width", "24");
@@ -1303,25 +1535,67 @@ function pageOverlay(input: {
     arrow.setAttribute("stroke-width", "1.6");
     arrow.setAttribute("stroke-linejoin", "round");
     cursor.append(arrow);
-    root.append(glow, pill, cursor);
-    document.documentElement.append(host);
-    if (!reduced) host.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+    root.append(glow, island, cursor);
+    document.documentElement.append(created);
+    if (!reduced) created.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
   }
   const root = host.shadowRoot;
   if (!root) return { done: false };
   host.style.display = input.step === "hide" ? "none" : "block";
   if (input.step === "hide") return { done: true };
+  const user = input.control === "user";
+  host.dataset.control = input.control;
+  const glow = root.getElementById("glow");
+  const island = root.getElementById("island");
+  const icon = root.getElementById("icon");
+  const iconPath = root.getElementById("icon-path");
   const label = root.getElementById("label");
-  if (label && input.label) label.textContent = input.label;
+  const handoff = root.getElementById("handoff");
+  const cursor = root.getElementById("cursor");
+  if (
+    !glow ||
+    !island ||
+    !(icon instanceof SVGElement) ||
+    !iconPath ||
+    !label ||
+    !handoff ||
+    !(cursor instanceof SVGElement)
+  )
+    return { done: false };
+  glow.style.display = user ? "none" : "block";
+  iconPath.setAttribute("d", user ? POINTER : SPINNER);
+  label.textContent = user ? input.userControl : input.working;
+  handoff.textContent = user ? input.done : input.takeOver;
+  const spinning = icon.getAnimations().length > 0;
+  if (user) for (const animation of icon.getAnimations()) animation.cancel();
+  else if (!reduced && !spinning)
+    icon.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
+      duration: 1000,
+      iterations: Infinity,
+    });
   for (const animation of host.getAnimations()) if (animation.id === "life") animation.cancel();
   const life = host.animate([{ opacity: 1 }, { opacity: 1, offset: 0.98 }, { opacity: 0 }], {
-    duration: LIFE_MS,
+    duration: user ? USER_LIFE_MS : LIFE_MS,
     fill: "forwards",
   });
   life.id = "life";
+  island.style.pointerEvents = "auto";
+  life.onfinish = () => {
+    island.style.pointerEvents = "none";
+  };
+  const bar = island.getBoundingClientRect();
+  const underBar =
+    input.x >= bar.left - ISLAND_SLOP_PX &&
+    input.x <= bar.right + ISLAND_SLOP_PX &&
+    input.y >= bar.top - ISLAND_SLOP_PX &&
+    input.y <= bar.bottom + ISLAND_SLOP_PX;
+  island.style.visibility = !user && input.step !== "show" && underBar ? "hidden" : "visible";
+  if (user) {
+    cursor.style.display = "none";
+    return { done: true };
+  }
   if (input.step === "show") return { done: true };
-  const cursor = root.getElementById("cursor");
-  if (!(cursor instanceof SVGElement)) return { done: false };
+  if (input.step === "click") globalThis.openbotAgentPress = { x: input.x, y: input.y, until: Date.now() + PRESS_MS };
   const to = `translate(${input.x - 3}px, ${input.y - 2}px)`;
   const from =
     cursor.style.display === "none"
@@ -1365,6 +1639,19 @@ function pageOverlay(input: {
       press.onfinish = () => ripple.remove();
     });
   return { done: true };
+}
+
+function pageControlNext(_input: null) {
+  const queue = globalThis.openbotControlQueue ?? [];
+  globalThis.openbotControlQueue = queue;
+  const next = () => ({ action: queue.shift() ?? "" });
+  if (queue.length) return Promise.resolve(next());
+  return new Promise<{ action: string }>((resolve) => {
+    globalThis.openbotControlWake = () => {
+      globalThis.openbotControlWake = undefined;
+      resolve(next());
+    };
+  });
 }
 
 function pageReady(_input: null) {
@@ -1436,7 +1723,9 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
       }
     }
   } else {
-    element = document.elementFromPoint(target.x, target.y);
+    element =
+      document.elementsFromPoint(target.x, target.y).find((found) => found.localName !== "openbot-agent-overlay") ??
+      null;
     while (element?.shadowRoot) {
       const inner = element.shadowRoot.elementFromPoint(target.x, target.y);
       if (!inner || inner === element) break;

@@ -76,11 +76,19 @@ how the CLI runs.
 - **Limits of a clean probe.** A probe on a clean CI runner with the fake gateway does not show
   faults that come from a signed-in account, the user's `~/.gemini` settings or other software on
   the computer. For such a fault, get the bridge request log or the CLI log from the user's computer.
-- **"User location is not supported".** First get the Google country of the host for IPv4 and IPv6
-  (the `"GL"` value on `https://www.youtube.com/` with `curl -4` and `curl -6`). When both are in a
-  supported country, the refusal comes from Google. Do not block a CLI version in
-  `provider-runtime-blocklist.json` without an A/B test of two versions with the same token and
-  address. A block sends all clients back to the pinned version.
+- **"User location is not supported".** First search the CLI log for the country that Google
+  detected: `Detected location: <country>` in `~/.gemini/antigravity-acp/log/acp-server-*.log`.
+  The `"GL"` value on `https://www.youtube.com/` is not sufficient: on a Leaseweb server in the US,
+  it was `US` for IPv4 and IPv6, but Gemini detected `IR` for the IPv6 address and refused each
+  turn. To find the address family that causes the refusal, run the CLI in print mode once over
+  IPv4 only and once over IPv6 only, with the same token. For IPv6 only, permit DNS on port 53: the
+  resolvers of a server can have IPv4 addresses. On Linux, a copy of `antigravity-oauth-token` and
+  `installation_id` in `$HOME/.gemini/antigravity-cli/` of a temporary home is signed in. When a
+  hosted server is refused only over IPv6, make sure that its egress rules give the service user
+  IPv4 only (see `docs/hosted-servers.md`). When they do not, run `leaseweb-bootstrap.sh` again.
+  When both address families are refused, the refusal comes from Google or from the account. Do not
+  block a CLI version in `provider-runtime-blocklist.json` without an A/B test of two versions with
+  the same token and address. A block sends all clients back to the pinned version.
 
 ## Pi and Inception
 

@@ -58,6 +58,8 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.email.companyWaiting": "Waiting for your company sign-in…",
   "mobile.auth.email.developmentCode": "Development code: {code}",
   "mobile.auth.email.error.invalidEmail": "Enter a valid email address.",
+  "mobile.auth.email.suggestion": "Did you mean {email}?",
+  "mobile.auth.email.error.undeliverable": "Email to this address bounced. Check the address or use another email.",
   "mobile.auth.email.error.inviteCode": "Enter an invite link or an 8-character invite code.",
   "mobile.auth.email.error.wait": "Wait before you request another code.",
   "mobile.auth.email.error.deliveryUnconfirmed":

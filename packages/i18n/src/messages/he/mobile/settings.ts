@@ -77,6 +77,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "לא ניתן לנתק את המכשיר.",
   "mobile.settings.dictation.footer":
     "השפה שבה מדברים אל מזהה הדיבור של הטלפון, בשיחה קולית ובהכתבה. אוטומטי משתמש בשפת המקלדת שבה מקלידים, ואחריה בשפה הראשונה בהגדרות הטלפון שנתמכת.",
+  "mobile.settings.dictation.serviceFooter":
+    "השפה שבה מדברים, בשיחה קולית ובהכתבה. באוטומטי, שירות הדיבור מזהה את השפה בעצמו.",
   "mobile.settings.dictation.automatic": "אוטומטי",
   "mobile.settings.appearance.title": "מראה",
   "mobile.settings.appearance.footer": "מערכת עוקבת אחרי מראה המכשיר שלך.",
@@ -491,6 +493,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "שפות מועדפות",
   "mobile.settings.voice.languages.rowFooter":
     "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים. כדי לקבוע את השפה שבה מדברים, יש להשתמש ב„שפת הכתבה”.",
   "mobile.settings.voice.languages.search": "חיפוש שפות",
   "mobile.settings.voice.languages.chosen": "השפות שלך",
   "mobile.settings.voice.languages.all": "כל השפות",

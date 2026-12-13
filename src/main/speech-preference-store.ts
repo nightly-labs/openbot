@@ -42,6 +42,7 @@ export class SpeechPreferenceStore {
                 speed: isSpeechSpeed(parsed.speed) ? parsed.speed : DEFAULT_SPEECH_SETTINGS.speed,
                 codexLive: parsed.codexLive === true,
                 codexLiveVoice: isCodexLiveVoice(parsed.codexLiveVoice) ? parsed.codexLiveVoice : null,
+                geminiLive: parsed.geminiLive === true,
                 turnPauseMs: isVoiceTurnPause(parsed.turnPauseMs)
                   ? parsed.turnPauseMs
                   : DEFAULT_SPEECH_SETTINGS.turnPauseMs,
@@ -70,6 +71,7 @@ export class SpeechPreferenceStore {
       speed: input.speed,
       codexLive: input.codexLive,
       codexLiveVoice: input.codexLiveVoice,
+      geminiLive: input.geminiLive,
       turnPauseMs: input.turnPauseMs,
     };
     yield* this.#writes.withPermit(

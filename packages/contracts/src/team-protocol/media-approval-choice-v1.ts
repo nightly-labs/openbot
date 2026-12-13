@@ -42,7 +42,7 @@ export const MEDIA_APPROVAL_CHOICE_ROUTES = {
   mutedRead: "/v1/agent-approvals/media/muted/read",
 } as const;
 
-const requestId: AdminDecoder = (value) => {
+export const requestId: AdminDecoder = (value) => {
   if (!isRequestId(value)) throw new Error("Invalid approval request ID.");
   return value;
 };
@@ -83,14 +83,17 @@ const welcomeModel: AdminDecoder = (value) => {
   return value;
 };
 
-const hold = fields({
-  reason: oneOf(...CREDITS_HOLD_REASONS),
-  images: calls,
-  videos: calls,
-  cost: amount,
-  balance: nullable(amount),
-  canEnable: boolean,
-});
+export const hold = fields(
+  {
+    reason: oneOf(...CREDITS_HOLD_REASONS),
+    images: calls,
+    videos: calls,
+    cost: amount,
+    balance: nullable(amount),
+    canEnable: boolean,
+  },
+  { own: amount },
+);
 
 const price = fields({
   resolution: nullable(spec),

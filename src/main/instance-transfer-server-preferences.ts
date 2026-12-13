@@ -24,6 +24,7 @@ import {
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
+import { type GoogleAppsState, parseGoogleAppsState } from "./google-apps-allowance";
 import {
   parseAgentDefaults,
   parseAgentMemoryLimitPreference,
@@ -53,12 +54,14 @@ export interface TransferServerPreferencePort {
   browsingMemory: Preference<{ enabled: boolean }>;
   claudeUserSetup: Preference<boolean>;
   cacheExpiryCompaction: Preference<boolean>;
+  promptSuggestions: Preference<boolean>;
   mediaApprovalCredits: Preference<MediaApprovalCreditsSetting>;
   claudeCompactWindow: Preference<number | null>;
   contextCompactionSizes: Preference<ContextCompactionSize[]>;
   machineAlerts: Preference<MachineAlertSettings>;
   modelVisibility: Preference<HiddenModels>;
   turnLimits: Preference<HostTurnLimitsInput>;
+  googleAppsUsage: Preference<GoogleAppsState>;
 }
 
 type HiddenModels = { provider: string; hidden: string[] }[];
@@ -113,6 +116,12 @@ function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsSetting 
   return setting;
 }
 
+function parseGoogleAppsUsage(value: unknown): GoogleAppsState {
+  const state = parseGoogleAppsState(value);
+  if (!state) throw new Error("Google app usage is required.");
+  return state;
+}
+
 function parseMachineAlerts(value: unknown): MachineAlertSettings {
   return { ...decodeMachineAlertSettings(value), responsibleMemberId: null };
 }
@@ -154,6 +163,7 @@ function savers(
     browsingMemory: (value) => save(port.browsingMemory, parseBrowsingMemory, value),
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
+    promptSuggestions: (value) => save(port.promptSuggestions, parseBoolean, value),
     mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
     claudeCompactWindow: (value) =>
       value === null ? Effect.void : save(port.claudeCompactWindow, parseCompactWindow, value),
@@ -161,6 +171,7 @@ function savers(
     machineAlerts: (value) => save(port.machineAlerts, parseMachineAlerts, value),
     modelVisibility: (value) => save(port.modelVisibility, parseHiddenModels, value),
     turnLimits: (value) => save(port.turnLimits, parseHostTurnLimitsInput, value),
+    googleAppsUsage: (value) => save(port.googleAppsUsage, parseGoogleAppsUsage, value),
   };
 }
 
@@ -178,12 +189,14 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "browsingMemory",
   "claudeUserSetup",
   "cacheExpiryCompaction",
+  "promptSuggestions",
   "mediaApprovalCredits",
   "claudeCompactWindow",
   "contextCompactionSizes",
   "machineAlerts",
   "modelVisibility",
   "turnLimits",
+  "googleAppsUsage",
 ];
 
 export function readServerPreferences(port: TransferServerPreferencePort, owner: boolean): TransferServerPreferences {
@@ -200,12 +213,14 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     browsingMemory: port.browsingMemory.get(),
     claudeUserSetup: port.claudeUserSetup.get(),
     cacheExpiryCompaction: port.cacheExpiryCompaction.get(),
+    promptSuggestions: port.promptSuggestions.get(),
     mediaApprovalCredits: port.mediaApprovalCredits.get(),
     claudeCompactWindow: port.claudeCompactWindow.get(),
     contextCompactionSizes: port.contextCompactionSizes.get(),
     machineAlerts: { ...port.machineAlerts.get(), responsibleMemberId: null },
     modelVisibility: port.modelVisibility.get(),
     turnLimits: port.turnLimits.get(),
+    googleAppsUsage: port.googleAppsUsage.get(),
     ...(owner ? { ownerNotificationLevel: port.ownerNotificationLevel.get() } : {}),
   };
 }

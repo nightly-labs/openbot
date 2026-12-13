@@ -24,8 +24,10 @@ interface CaseResult {
 interface Report {
   sequential?: CaseResult;
   deliberateGap?: CaseResult;
+  exitEmptyItem?: CaseResult;
   desktopReferences?: CaseResult;
   mobileMention?: CaseResult;
+  mobileExitMention?: CaseResult;
   passed: boolean;
 }
 
@@ -68,10 +70,14 @@ async function visibleEditorText(editor: Locator): Promise<string> {
 }
 
 async function insertAfterSecondItem(editor: Locator, value: string): Promise<CaseResult> {
-  await editor.fill(value);
   const firstBreak = value.indexOf("\n");
   const secondBreak = value.indexOf("\n", firstBreak + 1);
-  await placeCaret(editor, secondBreak < 0 ? value.length : secondBreak);
+  return pressShiftEnterAt(editor, value, secondBreak < 0 ? value.length : secondBreak);
+}
+
+async function pressShiftEnterAt(editor: Locator, value: string, offset: number): Promise<CaseResult> {
+  await editor.fill(value);
+  await placeCaret(editor, offset);
   await editor.press("Shift+Enter");
   const caret = await editor.evaluate((element) => {
     const selection = element.ownerDocument.getSelection();
@@ -106,6 +112,13 @@ try {
 
   report.deliberateGap = await insertAfterSecondItem(editor, "1. one\n2. two\n7. seven");
   assert.equal(report.deliberateGap.after, "1. one\n2. two\n3. \n7. seven");
+
+  report.exitEmptyItem = await pressShiftEnterAt(editor, "1. one\n2. \n3. two\n4. three", "1. one\n2. ".length);
+  assert.equal(report.exitEmptyItem.after, "1. one\n\n2. two\n3. three");
+  assert.equal(report.exitEmptyItem.caret, "1. one\n".length);
+  await editor.press("ControlOrMeta+z");
+  report.exitEmptyItem.undo = await editor.innerText();
+  assert.equal(report.exitEmptyItem.undo, report.exitEmptyItem.before, "One Undo must revert the complete list exit.");
 
   await page.goto(`${storybook}/iframe.html?id=conversation-composereditor--with-file-references&viewMode=story`);
   const referenceEditor = page.getByRole("textbox", { name: "Message Chief" });
@@ -146,6 +159,19 @@ try {
   const mobileAfter = applyMarkdownListEdit(mobileSource, mobileVisible, mobileCaret, mobileEdit);
   report.mobileMention = { before: mobileSource, after: mobileAfter };
   assert.equal(mobileAfter, `1. one\n2. two\n3. \n4. ${mention}\n5. four`);
+
+  const mobileExitSource = `1. one\n2. \n3. ${mention}\n4. four`;
+  const mobileExitVisible = mentionDraft(mobileExitSource).text;
+  const mobileExitCaret = mobileExitVisible.indexOf("\n3.");
+  const mobileExitEdit = markdownListReturn(
+    mobileExitVisible,
+    `${mobileExitVisible.slice(0, mobileExitCaret)}\n${mobileExitVisible.slice(mobileExitCaret)}`,
+    mobileExitCaret,
+  );
+  assert.ok(mobileExitEdit);
+  const mobileExitAfter = applyMarkdownListEdit(mobileExitSource, mobileExitVisible, mobileExitCaret, mobileExitEdit);
+  report.mobileExitMention = { before: mobileExitSource, after: mobileExitAfter };
+  assert.equal(mobileExitAfter, `1. one\n\n2. ${mention}\n3. four`);
 
   report.passed = true;
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

@@ -145,6 +145,7 @@ export const messages = {
   "agentSettings.voice.other": "أخرى",
   "agentSettings.voice.liveFor": "المحادثة الصوتية لـ {name}",
   "agentSettings.voice.spokenFor": "الردود المنطوقة لـ {name}",
+  "agentSettings.voice.liveNote": "تُطبَّق تغييرات «المحادثة الصوتية» في المحادثة التالية.",
   "agentSettings.voice.list.title": "أصوات الوكلاء",
   "agentSettings.voice.list.search": "ابحث عن الوكلاء",
   "agentSettings.voice.list.distinct": "امنح كل وكيل صوتًا خاصًا",
