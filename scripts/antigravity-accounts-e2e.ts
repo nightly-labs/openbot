@@ -214,7 +214,13 @@ interface Report {
     keyChecks: string[];
     removed: { key: string | null; rows: number };
   };
-  ineligible?: { error: string; stored: number; state: string | null; message: string | null };
+  ineligible?: {
+    error: string;
+    stored: number;
+    replacedFirst: boolean;
+    state: string | null;
+    message: string | null;
+  };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-accounts-e2e-"));
@@ -725,6 +731,8 @@ try {
 
   const googleRefusal = "Account ineligible: This account is not eligible for Antigravity.";
   process.env.FAKE_AGY_INELIGIBLE = googleRefusal;
+  await Effect.runPromiseExit(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
+  const [firstRefused] = sameStore.list("antigravity");
   const ineligibleExit = await Effect.runPromiseExit(
     runtime.signInProviderAccountOnHost("antigravity", null, openPage),
   );
@@ -739,11 +747,13 @@ try {
     error:
       ineligibleError instanceof Error && ineligibleError.cause instanceof Error ? ineligibleError.cause.message : "",
     stored: sameStore.list("antigravity").length,
+    replacedFirst: firstRefused !== undefined && firstRefused.id !== ineligibleAccount?.id,
     state: ineligibleRow?.state ?? null,
     message: ineligibleRow?.message ?? null,
   };
   assert.equal(report.ineligible.error, ineligibleText, "the host sign-in reports the plain Google refusal");
-  assert.equal(report.ineligible.stored, 1, "an account that Google refuses stays in the list");
+  assert.equal(report.ineligible.stored, 1, "only the newest account that Google refuses stays in the list");
+  assert.ok(report.ineligible.replacedFirst, "the second refusal replaces the first refused row");
   assert.equal(report.ineligible.state, "error");
   assert.equal(report.ineligible.message, ineligibleText, "the account row keeps the reason");
   if (ineligibleAccount) await runCauseEffect(runtime.removeProviderAccount("antigravity", ineligibleAccount.id));

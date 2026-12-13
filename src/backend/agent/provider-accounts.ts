@@ -425,6 +425,7 @@ export class ProviderAccounts {
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
                 if (googleAccountRefused(provider, message)) {
+                  yield* this.#removeRefusedAccounts(provider, account.id);
                   this.#setState(account.id, { state: "error", message });
                   return;
                 }
@@ -1349,6 +1350,24 @@ export class ProviderAccounts {
     return shortenDiagnostic(this.#host.redact(text)) || providerLabel(provider);
   }
 
+  #removeRefusedAccounts(provider: AgentProviderId, kept: string): Effect.Effect<void> {
+    const refused = this.#store.list(provider).filter((other) => {
+      const state = this.#states.get(other.id);
+      return (
+        other.id !== kept &&
+        state?.state === "error" &&
+        !state.email &&
+        googleAccountRefused(provider, state.message ?? "")
+      );
+    });
+    return Effect.forEach(
+      refused,
+      (other) =>
+        this.#store.remove(other).pipe(Effect.ignore, Effect.andThen(Effect.sync(() => this.#forget(other.id)))),
+      { discard: true },
+    );
+  }
+
   #signInFailure(provider: AgentProviderId, error: unknown): string {
     const reason = this.#message(provider, error);
     return googleAccountRefused(provider, reason)
@@ -1357,7 +1376,8 @@ export class ProviderAccounts {
   }
 }
 
-const GOOGLE_ACCOUNT_REFUSED = /\b(?:ineligible|not eligible)\b/iu;
+const GOOGLE_ACCOUNT_REFUSED =
+  /\bAccount ineligible\b|\bnot eligible for (?:Antigravity|Gemini Code Assist|this service)\b/iu;
 
 function googleAccountRefused(provider: AgentProviderId, text: string): boolean {
   return provider === "antigravity" && GOOGLE_ACCOUNT_REFUSED.test(text);
