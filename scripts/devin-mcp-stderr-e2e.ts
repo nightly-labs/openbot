@@ -31,7 +31,7 @@ const FAILED_SERVERS = ["drive", "files"];
 
 interface Report {
   passed: boolean;
-  stderrWritten?: number;
+  stderrWritten?: number | undefined;
   errors: { code: string; text: string }[];
   failure?: string;
 }
