@@ -297,7 +297,7 @@ interface AcpAuthenticateSignIn {
   readonly argv: AcpArgv;
   readonly env?: Readonly<Record<string, string>>;
   readonly timeoutMs: number;
-  readonly refusal?: (argv: readonly string[]) => () => string | null;
+  readonly refusal?: (argv: readonly string[]) => () => Promise<string | null>;
 }
 
 type ProviderCodeSignIn =

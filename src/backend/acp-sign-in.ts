@@ -67,7 +67,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   privateTemp?: ProviderTempOptions | undefined;
   launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
-  refusal?: ((argv: readonly string[]) => () => string | null) | undefined;
+  refusal?: ((argv: readonly string[]) => () => Promise<string | null>) | undefined;
 }) {
   if (options.openSignInPage?.site === "google" && process.platform === "win32")
     return yield* providerFailure(
@@ -176,11 +176,16 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
       };
       const poll = opener ? setInterval(readSignInPage, OPENER_POLL_MS) : undefined;
       poll?.unref?.();
+      let readingRefusal = false;
       const refusalPoll = refusal
         ? setInterval(() => {
             if (settled) return clearInterval(refusalPoll);
-            const message = refusal();
-            if (message) signInFailed(message);
+            if (readingRefusal) return;
+            readingRefusal = true;
+            void refusal().then((message) => {
+              readingRefusal = false;
+              if (message) signInFailed(message);
+            });
           }, REFUSAL_POLL_MS)
         : undefined;
       refusalPoll?.unref?.();
