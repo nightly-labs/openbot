@@ -6,6 +6,7 @@ import {
   type AgentModelOption,
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
@@ -59,6 +60,8 @@ import { RoutineStartRetry } from "./routine-start-retry";
 import { sessionSettingsOverrides } from "./session-settings";
 import {
   isCodexCompactionRefusal,
+  isCodexManagedPolicyRefusal,
+  isCodexPolicyNetworkRefusal,
   isCodexThreadInUse,
   isMissingProviderSessionError,
   isRequestTimeout,
@@ -1183,7 +1186,7 @@ export class DrainScheduler {
         !messagingDelivery &&
         batch.every((item) => item.delivery.sender.kind === "user") &&
         this.#conversation.publicThreadId(agent.id, providerThreadId) === this.#store.get(agent.id)?.threadId;
-      const startTurn = (providerThreadId: string) =>
+      const startTurn = (providerThreadId: string, networkAccess: boolean) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
           const writeAreas = this.#threads.writeAreas();
@@ -1199,6 +1202,7 @@ export class DrainScheduler {
             this.#store.sharedRoot,
             writeAreas,
             runtimeWorkspaceRoots,
+            networkAccess,
           ).pipe(toDeliveryStartFailed);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
@@ -1237,7 +1241,27 @@ export class DrainScheduler {
             .pipe(toDeliveryStartFailed);
         });
       this.#hooks.turnRestarting(delivery.id);
-      const firstStart = yield* Effect.result(startTurn(threadId));
+      const startTurnWithinPolicy = (providerThreadId: string) =>
+        Effect.gen({ self: this }, function* () {
+          const networkAccess = this.#threads.codexNetworkAccess(client);
+          const start = yield* Effect.result(startTurn(providerThreadId, networkAccess));
+          if (Result.isSuccess(start)) return start.success;
+          if (
+            client.provider !== "codex" ||
+            !workspaceAccessEnforced(agent) ||
+            !networkAccess ||
+            !isCodexPolicyNetworkRefusal(start.failure.cause)
+          )
+            return yield* start.failure;
+          const response = yield* startTurn(providerThreadId, false);
+          this.#threads.turnOffCodexNetwork(client);
+          logger.warn(
+            "Codex refused network access in the workspace sandbox; turns of this Codex process run without it.",
+            { agentId: agent.id },
+          );
+          return response;
+        });
+      const firstStart = yield* Effect.result(startTurnWithinPolicy(threadId));
       let response: Effect.Success<ReturnType<typeof startTurn>>;
       if (Result.isSuccess(firstStart)) response = firstStart.success;
       else {
@@ -1256,7 +1280,7 @@ export class DrainScheduler {
         threadId = yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed);
         if (threadId !== unavailableThreadId)
           this.#hooks.clearStopNote(unavailableThreadId, sentStopNotes.get(unavailableThreadId));
-        response = yield* startTurn(threadId);
+        response = yield* startTurnWithinPolicy(threadId);
         if (threadId === unavailableThreadId) {
           this.#threads.logRecovery(agent.id, client.provider, "resumed");
         }
@@ -1463,6 +1487,7 @@ export class DrainScheduler {
           }
           const detail = this.#hooks.redactMcp(error instanceof Error ? error.message : String(error));
           const threadInUse = isCodexThreadInUse(error);
+          const managedPolicyRefused = isCodexManagedPolicyRefusal(error);
           const stoppedKey = providerStopped
             ? "error.provider.stoppedBeforeStart"
             : sessionStartTimedOut
@@ -1474,7 +1499,11 @@ export class DrainScheduler {
             stoppedKey && recipient
               ? sourceText(stoppedKey, { provider: providerLabel(providerForAgent(recipient)) })
               : null;
-          const reason = threadInUse ? sourceText("error.provider.codexThreadInUse") : (stoppedReason ?? detail);
+          const reason = threadInUse
+            ? sourceText("error.provider.codexThreadInUse")
+            : managedPolicyRefused
+              ? sourceText("error.provider.codexManagedPolicyRefused")
+              : (stoppedReason ?? detail);
           if (!messagingDelivery && isPlanLimitDiagnostic(reason)) {
             if (!channelDelivery) {
               for (const item of batch)
@@ -1517,7 +1546,7 @@ export class DrainScheduler {
           });
           this.#hooks.emitError(
             "delivery_start_failed",
-            threadInUse || stoppedReason ? reason : error,
+            threadInUse || managedPolicyRefused || stoppedReason ? reason : error,
             delivery.recipientAgentId,
           );
           this.scheduleDrain(delivery.recipientAgentId);
@@ -1812,6 +1841,7 @@ export class DrainScheduler {
 
   #startReason(recipient: AgentSummary | undefined, error: unknown): string | null {
     if (isCodexThreadInUse(error)) return sourceText("error.provider.codexThreadInUse");
+    if (isCodexManagedPolicyRefusal(error)) return sourceText("error.provider.codexManagedPolicyRefused");
     if (!recipient || !(error instanceof Error)) return null;
     const provider = providerForAgent(recipient);
     const statusText =
