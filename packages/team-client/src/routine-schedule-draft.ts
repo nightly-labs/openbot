@@ -18,7 +18,10 @@ export type RoutineScheduleDraft =
   | { kind: "weekly"; weekday: number; time: RoutineClock }
   | { kind: "monthly"; day: number; time: RoutineClock }
   | { kind: "yearly"; month: number; day: number; time: RoutineClock }
-  | { kind: "custom"; expression: string };
+  | { kind: "custom"; expression: string }
+  | RoutineIntervalDraft;
+
+export type RoutineIntervalDraft = Extract<RoutineSchedule, { kind: "interval" }>;
 
 export type RoutineDraftKind = RoutineScheduleDraft["kind"];
 
@@ -92,6 +95,8 @@ export function switchDraftKind(
     }
     case "custom":
       return { kind, expression: routineDraftCron(draft) };
+    case "interval":
+      return draft;
   }
 }
 
@@ -113,6 +118,8 @@ function routineDraftCron(draft: RoutineScheduleDraft): string {
       return `${clockCron(draft.time)} ${draft.day} ${draft.month} *`;
     case "custom":
       return draft.expression;
+    case "interval":
+      return "";
   }
 }
 
@@ -169,6 +176,29 @@ export function routineRunsPerDay(window: RoutineHoursWindow, everyHours: number
   const start = window ? routineTimeMinutes(window.start) : 0;
   const end = window ? windowEndMinutes(window) : 24 * 60 - 1;
   return Math.floor((end - start) / step) + 1;
+}
+
+export function routineIntervalStarted(draft: RoutineIntervalDraft, now: Date): boolean {
+  return Date.parse(draft.anchorAt) <= now.getTime();
+}
+
+export function routineIntervalStartFormat(timeZone: string | null | undefined): Intl.DateTimeFormatOptions {
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  };
+  if (!timeZone) return options;
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone });
+    return { ...options, timeZone };
+  } catch {
+    return options;
+  }
 }
 
 export function routineDateKey(date: Date): string {
@@ -234,6 +264,8 @@ export function routineScheduleFromDraft(draft: RoutineScheduleDraft): RoutineSc
       };
     case "custom":
       return { kind: "custom", expression: draft.expression.trim() };
+    case "interval":
+      return { kind: "interval", amount: draft.amount, unit: draft.unit, anchorAt: draft.anchorAt };
   }
 }
 
@@ -272,7 +304,7 @@ export function routineScheduleToDraft(schedule: RoutineSchedule): RoutineSchedu
     case "advanced":
       return advancedDraft(schedule);
     case "interval":
-      return { kind: "custom", expression: intervalCron(schedule) };
+      return { kind: "interval", amount: schedule.amount, unit: schedule.unit, anchorAt: schedule.anchorAt };
     case "custom":
       return hourlyCronDraft(schedule.expression) ?? { kind: "custom", expression: schedule.expression };
   }
@@ -314,14 +346,6 @@ function advancedCron(schedule: Extract<RoutineSchedule, { kind: "advanced" }>):
   const months = sameDays(sortedDays(schedule.months), ALL_MONTHS) ? "*" : cronList(schedule.months);
   const weekDays = schedule.days.kind === "days-of-week" ? cronList(schedule.days.days) : "*";
   return `${clock} ${monthDays} ${months} ${weekDays}`;
-}
-
-function intervalCron(schedule: Extract<RoutineSchedule, { kind: "interval" }>): string {
-  if (schedule.unit === "minutes" && schedule.amount < 60) return `*/${schedule.amount} * * * *`;
-  const hoursPerUnit = { minutes: 1 / 60, hours: 1, days: 24 }[schedule.unit];
-  const hours = Math.max(1, Math.round(schedule.amount * hoursPerUnit));
-  if (hours < 24) return `0 */${hours} * * *`;
-  return `0 0 */${Math.min(31, Math.round(hours / 24))} * *`;
 }
 
 function hourlyCronDraft(expression: string): RoutineScheduleDraft | null {

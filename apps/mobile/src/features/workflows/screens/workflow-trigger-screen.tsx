@@ -237,6 +237,7 @@ export function WorkflowTriggerScreen() {
           <RoutineScheduleFields
             draft={schedule}
             disabled={!editable}
+            timeZone={timezone}
             header={
               <RoutineTriggerPicker
                 value={schedule.kind}

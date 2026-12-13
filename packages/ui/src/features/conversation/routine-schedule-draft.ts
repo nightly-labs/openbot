@@ -8,9 +8,12 @@ import {
   type RoutineClock,
   type RoutineDraftKind,
   type RoutineHoursWindow,
+  type RoutineIntervalDraft,
   type RoutineScheduleDraft,
   routineDateKey,
   routineHourlyMinute,
+  routineIntervalStarted,
+  routineIntervalStartFormat,
   routineRunsPerDay,
   sameRoutineDays,
 } from "@openbot/team-client/routine-schedule-draft";
@@ -20,6 +23,7 @@ import {
   type RoutineSelectOption,
   type RoutineText,
   routineClockText,
+  routineScheduleSummary,
   routineTimeMinutes,
   routineWeekdayText,
 } from "./routine-schedule-ui";
@@ -57,6 +61,27 @@ export const ROUTINE_DRAFT_KINDS: RoutineDraftKindOption[] = [
   { value: "yearly", label: "routine.kind.yearly" },
   { value: "custom", label: "routine.kind.custom" },
 ];
+
+const ROUTINE_INTERVAL_KIND: RoutineDraftKindOption = { value: "interval", label: "routine.kind.interval" };
+
+export function routineDraftKindOptions(
+  draft: RoutineScheduleDraft,
+  kinds: RoutineDraftKindOption[],
+): RoutineDraftKindOption[] {
+  return draft.kind === "interval" ? [...kinds, ROUTINE_INTERVAL_KIND] : kinds;
+}
+
+export function routineIntervalStartText(
+  draft: RoutineIntervalDraft,
+  now: Date,
+  timeZone: string | undefined,
+  text: RoutineText = currentText(),
+): string {
+  const start = text.format.date(new Date(draft.anchorAt), routineIntervalStartFormat(timeZone));
+  return routineIntervalStarted(draft, now)
+    ? text.t("routine.picker.intervalStarted", { start })
+    : text.t("routine.picker.intervalFirstRun", { start });
+}
 
 export function routineMonthDayOptions(text: RoutineText = currentText()): RoutineSelectOption[] {
   return Array.from({ length: 31 }, (_, index) => ({
@@ -281,6 +306,8 @@ export function routineDraftSummary(draft: RoutineScheduleDraft, text: RoutineTe
       });
     case "custom":
       return t("routine.draftSummary.custom", { expression: draft.expression });
+    case "interval":
+      return routineScheduleSummary(draft, false, text);
   }
 }
 

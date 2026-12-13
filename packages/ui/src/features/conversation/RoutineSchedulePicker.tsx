@@ -15,11 +15,14 @@ import {
   type RoutineDraftKind,
   type RoutineDraftKindOption,
   type RoutineScheduleDraft,
+  routineDraftKindOptions,
   routineHourlyLabel,
+  routineIntervalStartText,
   routineMonthDayOptions,
   routineYearlyDateKey,
   switchDraftKind,
 } from "./routine-schedule-draft";
+import { routineScheduleSummary } from "./routine-schedule-ui";
 
 export interface RoutineSchedulePickerProps {
   schedule: RoutineScheduleDraft;
@@ -29,6 +32,7 @@ export interface RoutineSchedulePickerProps {
   density?: "panel" | "card";
   today?: Date | undefined;
   kinds?: RoutineDraftKindOption[] | undefined;
+  timeZone?: string | undefined;
   action?: JSX.Element;
 }
 
@@ -106,14 +110,19 @@ export function RoutineSchedulePicker(props: RoutineSchedulePickerProps) {
   const { t } = text;
   const today = () => props.today ?? new Date();
   const kindOptions = () =>
-    (props.kinds ?? ROUTINE_DRAFT_KINDS).map((option) => ({ value: option.value, label: t(option.label) }));
+    routineDraftKindOptions(props.schedule, props.kinds ?? ROUTINE_DRAFT_KINDS).map((option) => ({
+      value: option.value,
+      label: t(option.label),
+    }));
   const editEnd = () => props.onEditEnd?.();
   const lateMonthDay = () => {
     const draft = draftOf(props.schedule, "monthly");
     return draft && draft.day > 28 ? draft.day : null;
   };
 
-  const hourlyLabel = () => {
+  const kindLabel = () => {
+    const interval = draftOf(props.schedule, "interval");
+    if (interval) return routineScheduleSummary(interval, false, text);
     const draft = draftOf(props.schedule, "hourly");
     return draft && draft.everyHours > 1 ? routineHourlyLabel(draft.everyHours, text) : undefined;
   };
@@ -148,7 +157,7 @@ export function RoutineSchedulePicker(props: RoutineSchedulePickerProps) {
             ariaLabel={t("routine.picker.frequency")}
             options={kindOptions()}
             value={props.schedule.kind}
-            valueLabel={hourlyLabel()}
+            valueLabel={kindLabel()}
             disabled={props.disabled}
             onClose={editEnd}
             onChange={(kind) => {
@@ -333,6 +342,11 @@ export function RoutineSchedulePicker(props: RoutineSchedulePickerProps) {
       </Show>
       <Show when={props.schedule.kind === "custom"}>
         <p class="routine-schedule-hint">{t("routine.picker.cronHint")}</p>
+      </Show>
+      <Show when={draftOf(props.schedule, "interval")}>
+        {(draft) => (
+          <p class="routine-schedule-hint">{routineIntervalStartText(draft(), today(), props.timeZone, text)}</p>
+        )}
       </Show>
     </div>
   );

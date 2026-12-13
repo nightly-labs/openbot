@@ -12,6 +12,7 @@ const KIND_DESCRIPTIONS = {
   monthly: "routine.trigger.monthlyDescription",
   yearly: "routine.trigger.yearlyDescription",
   custom: "routine.trigger.customDescription",
+  interval: "routine.trigger.intervalDescription",
 } as const satisfies Record<RoutineDraftKind, AppTextKey>;
 
 interface RoutineTriggerMenuProps {

@@ -87,6 +87,7 @@ export function RoutineChatCard(props: RoutineChatCardProps) {
       routineName={routine().name}
       schedule={draft()}
       kinds={routine().trigger.schedule.kind === "once" ? ROUTINE_LOCAL_DRAFT_KINDS : ROUTINE_SAVED_DRAFT_KINDS}
+      timeZone={routine().timezone}
       state={save().status}
       errorText={errorText()}
       nextRunLabel={nextRunLabel(routine(), text)}
