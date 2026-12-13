@@ -80,7 +80,7 @@
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
     "HOST_TRUTH_MODE": "read",
-    "HOST_TRUTH_SOURCE": "d1",
+    "HOST_TRUTH_SOURCE": "object",
     "HOST_TRUTH_SAMPLE": "100",
     "HOST_TRUTH_SWEEP": "200",
     "HOST_TRUTH_READ_WAIT_MS": "50",

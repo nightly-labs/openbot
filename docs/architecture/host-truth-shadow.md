@@ -388,7 +388,8 @@ replica statement in `off`. A start of a known session makes 0 D1 statements in 
 ## Object source
 
 Plan item B1. `HOST_TRUTH_SOURCE` (`d1`, `drain`, `object`) makes HostState the source of truth for
-the open remote sessions of its host. It is `d1` in production, `env.preview` and `env.test`. The
+the open remote sessions of its host. It is `object` in production (from 2026-12-13, `d1` before)
+and `d1` in `env.preview` and `env.test`. The
 object source is on only when the value is `object` or `drain`, `HOST_TRUTH_MODE` and
 `TICKET_TRUTH_MODE` are both `read`, and `HOST_STATE` is bound. Code:
 `apps/auth-api/src/server/host-truth-source.ts` (Worker side), `host-truth-outbox.ts` (D1 copy),
