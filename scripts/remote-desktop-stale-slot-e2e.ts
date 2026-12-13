@@ -34,6 +34,7 @@ interface RunResult {
   started: boolean;
   endpoint: string | null;
   hosts: Record<string, string>;
+  hostIds: Record<string, string>;
 }
 
 function makeCertificate(directory: string): { cert: Buffer; key: Buffer } {
@@ -175,6 +176,10 @@ class FakeRemoteDesktopHost {
         response.writeHead(404);
         return void response.end();
       }
+      if (!(await portAccepts(host.http_port))) {
+        response.writeHead(500);
+        return void response.end();
+      }
       return json({ host: { ...summary(host), http_port: host.http_port } });
     }
     if (url.pathname === "/api/host" && request.method === "DELETE") {
@@ -248,6 +253,9 @@ async function startOnce(
         hosts.map((saved) => `${saved.http_port}/${saved.paired}`).join(","),
       ]),
     ),
+    hostIds: Object.fromEntries(
+      Object.entries(host.load().users).map(([user, hosts]) => [user, hosts.map((saved) => saved.host_id).join(",")]),
+    ),
   };
   logger.info(`${label}: ${JSON.stringify(result)}`);
   return result;
@@ -267,6 +275,9 @@ async function scenario(name: string, failedSlot: string): Promise<RunResult[]> 
     const first = await startOnce(host, stateDirectory, `${name}: first start`, CURRENT_PORT);
     assert.equal(first.started, true);
     assert.deepEqual(first.hosts, allSlotsOnCurrentPort);
+    const restarted = await startOnce(host, stateDirectory, `${name}: restart keeps paired hosts`, CURRENT_PORT);
+    assert.equal(restarted.started, true);
+    assert.deepEqual(restarted.hostIds, first.hostIds);
     host.failSlotPairing = failedSlot;
     const interrupted = await startOnce(host, stateDirectory, `${name}: fallback port, pairing fails`, FALLBACK_PORT);
     assert.equal(interrupted.started, false);
@@ -275,7 +286,7 @@ async function scenario(name: string, failedSlot: string): Promise<RunResult[]> 
     const recovered = await startOnce(host, stateDirectory, `${name}: current port again`, CURRENT_PORT);
     assert.equal(recovered.started, true);
     assert.deepEqual(recovered.hosts, allSlotsOnCurrentPort);
-    return [first, interrupted, recovered];
+    return [first, restarted, interrupted, recovered];
   } finally {
     await rm(stateDirectory, { recursive: true, force: true });
   }

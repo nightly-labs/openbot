@@ -866,11 +866,11 @@ export class SunshineMoonlightRuntime {
         `OpenBot: found ${hosts.length} local Moonlight hosts for streamer slot ${slot}.\n`,
       );
       const [savedHost] = hosts;
-      const savedHostOnOtherPort =
+      const savedHostStale =
         !endpointChanged &&
         savedHost !== undefined &&
-        (yield* this.#moonlightHostOnOtherPortEffect(baseUrl, savedHost.host_id, user));
-      const rebuildHosts = endpointChanged || savedHostOnOtherPort;
+        (yield* this.#moonlightHostStaleEffect(baseUrl, savedHost.host_id, user));
+      const rebuildHosts = endpointChanged || savedHostStale;
       for (const previous of rebuildHosts ? hosts : []) {
         const deleted = yield* moonlightHttpResponseEffect(
           baseUrl,
@@ -927,7 +927,7 @@ export class SunshineMoonlightRuntime {
     return { hostId, hostIds, desktopAppId: desktop.app_id };
   });
 
-  readonly #moonlightHostOnOtherPortEffect = Effect.fn("SunshineMoonlightRuntime.moonlightHostOnOtherPort")(function* (
+  readonly #moonlightHostStaleEffect = Effect.fn("SunshineMoonlightRuntime.moonlightHostStale")(function* (
     this: SunshineMoonlightRuntime,
     baseUrl: string,
     hostId: number,
@@ -943,12 +943,14 @@ export class SunshineMoonlightRuntime {
       user,
     ).pipe(
       Effect.map(({ host }) => host.http_port),
-      Effect.catch(() => Effect.succeed(sunshineHttpPort)),
+      Effect.catch(() => Effect.succeed(null)),
     );
     if (savedPort === sunshineHttpPort) return false;
     this.#options.onDiagnostic?.(
       "moonlight",
-      `OpenBot: local host ${hostId} uses Sunshine port ${savedPort}, not ${sunshineHttpPort}; replacing it.\n`,
+      savedPort === null
+        ? `OpenBot: could not read local host ${hostId}; replacing it.\n`
+        : `OpenBot: local host ${hostId} uses Sunshine port ${savedPort}, not ${sunshineHttpPort}; replacing it.\n`,
     );
     return true;
   });
