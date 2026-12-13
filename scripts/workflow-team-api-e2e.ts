@@ -13,6 +13,7 @@ import {
   WORKFLOW_GROUP_FIELDS,
   WORKFLOW_STEP_NAME_FIELD,
   type WorkflowDetail,
+  type WorkflowGitHubCatalog,
   type WorkflowGraph,
   type WorkflowMediaAccountCredits,
   type WorkflowMediaCatalogModel,
@@ -66,6 +67,7 @@ import {
   WORKFLOWS_CREDIT_MEDIA_CODECS,
   WORKFLOWS_CREDIT_MEDIA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-v1";
+import { WORKFLOWS_GITHUB_CODECS, WORKFLOWS_GITHUB_ROUTES } from "@openbot/contracts/team-protocol/workflows-github-v1";
 import {
   WORKFLOWS_HIGGSFIELD_CAPABILITY,
   WORKFLOWS_HIGGSFIELD_CODECS,
@@ -125,6 +127,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import {
   decodeRemoteWorkflowDetail,
+  decodeRemoteWorkflowGitHubCatalog,
   decodeRemoteWorkflowMediaUnavailable,
   decodeRemoteWorkflowRunDetail,
   decodeRemoteWorkflowVersions,
@@ -147,11 +150,47 @@ import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
 import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/workflows";
+import { GitHubRelay } from "../src/main/github-relay";
 import { LibraryFoldersService } from "../src/main/library-folders-service";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 import { createWorkflowFileExporter } from "../src/main/workflow-file-export";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-team-api-e2e");
+const GITHUB_WATCHED = "e2e-owner/watched";
+const GITHUB_OTHER = "e2e-owner/other";
+let githubNow = 0;
+let githubReady = false;
+const githubRelay = new GitHubRelay({
+  account: {
+    issueGitHubRoute: (_hostId, _token, repositories) =>
+      Effect.succeed({
+        ticket: "e2e-github-route",
+        repositories: repositories.map((fullName, index) => ({
+          id: index + 1,
+          installationId: 1,
+          fullName,
+          events: true,
+        })),
+      }),
+  },
+  githubToken: () => Effect.succeed("e2e-github-token"),
+  ingress: () => ({
+    acquireGitHub: () => () => undefined,
+    reconnect: () => undefined,
+    githubReady: () => githubReady,
+    handleGitHub: () => undefined,
+  }),
+  now: () => githubNow,
+});
+const githubCatalog: WorkflowGitHubCatalog = {
+  connected: true,
+  repositories: [GITHUB_WATCHED, GITHUB_OTHER].map((fullName) => ({
+    fullName,
+    private: false,
+    canWrite: true,
+    events: true,
+  })),
+};
 let sunraSignedIn = false;
 let mediaFileId = "e2e-media-file";
 const sharedFileAgents = new Map<string, string>();
@@ -627,6 +666,10 @@ async function startHost(): Promise<Host> {
           ),
         ),
       rotateWorkflowSecret: () => Effect.succeed({ secret: SECRET }),
+      github: {
+        catalog: () => Effect.sync(() => githubRelay.withReceiving(githubCatalog)),
+        options: () => Effect.succeed({ labels: [], people: [] }),
+      },
       files: createWorkflowFileExporter({
         agents: () => agents.listAgents(),
         channelName: () => null,
@@ -985,6 +1028,37 @@ try {
     const capabilities = list(record(response.body, "compatibility").capabilities, "capabilities");
     assert.ok(capabilities.includes(WORKFLOWS_CAPABILITY), JSON.stringify(capabilities));
     return { capability: WORKFLOWS_CAPABILITY };
+  });
+
+  await step("github: the catalog says which watched repository gets events, after a start grace", async () => {
+    const codec = WORKFLOWS_GITHUB_CODECS.get(WORKFLOWS_GITHUB_ROUTES.catalog);
+    assert.ok(codec, "No codec for the GitHub catalog.");
+    const read = async () => {
+      const response = await call("POST", WORKFLOWS_GITHUB_ROUTES.catalog, {
+        token: ownerToken,
+        body: {},
+        protocol: TEAM_PROTOCOL_V9,
+      });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      const catalog = decodeRemoteWorkflowGitHubCatalog(codec.response(response.status, response.body));
+      return Object.fromEntries(catalog.repositories.map((entry) => [entry.fullName, entry.receiving ?? "unknown"]));
+    };
+    githubRelay.setRepositories([GITHUB_WATCHED]);
+    const starting = await read();
+    assert.deepEqual(starting, { [GITHUB_WATCHED]: "unknown", [GITHUB_OTHER]: "unknown" });
+    githubNow += 61_000;
+    const offline = await read();
+    assert.deepEqual(offline, { [GITHUB_WATCHED]: false, [GITHUB_OTHER]: "unknown" });
+    githubReady = true;
+    const unrouted = await read();
+    assert.deepEqual(unrouted, { [GITHUB_WATCHED]: false, [GITHUB_OTHER]: "unknown" });
+    await Effect.runPromise(githubRelay.issueRoute("e2e-host"));
+    const receiving = await read();
+    assert.deepEqual(receiving, { [GITHUB_WATCHED]: true, [GITHUB_OTHER]: "unknown" });
+    githubReady = false;
+    const lost = await read();
+    assert.deepEqual(lost, { [GITHUB_WATCHED]: false, [GITHUB_OTHER]: "unknown" });
+    return { starting, offline, unrouted, receiving, lost };
   });
 
   await step("old client: a client without workflows-v1 is told the server is too old", async () => {

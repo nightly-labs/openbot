@@ -402,6 +402,8 @@ export const messages = {
   "workflow.github.alert.missing": "OpenBot לא רואה את {repository} ב-GitHub.",
   "workflow.github.alert.readOnly": "OpenBot לא יכול לשנות Issues ו-Pull requests ב-{repository}.",
   "workflow.github.alert.eventsOff": "GitHub עדיין לא שולח אירועים מ-{repository}.",
+  "workflow.github.alert.notReceiving":
+    "OpenBot לא מקבל עכשיו אירועים מ-{repository}. אירועים חדשים לא יפעילו הרצות עד שהחיבור יחזור.",
   "workflow.github.alert.noEvent": "הטריגר אינו אירוע של GitHub. יש לבחור מאגר ולקחת את המספר מהקלט.",
   "workflow.github.alert.pullRequestOnly": "{action} עובד רק על Pull requests. הטריגר מופעל גם על Issues.",
   "workflow.github.history.name": "אירועים",

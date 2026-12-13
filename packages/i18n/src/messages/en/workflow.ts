@@ -403,6 +403,8 @@ export const messages = defineMessages("workflow", {
   "workflow.github.alert.missing": "OpenBot cannot see {repository} on GitHub.",
   "workflow.github.alert.readOnly": "OpenBot cannot change issues and pull requests in {repository}.",
   "workflow.github.alert.eventsOff": "GitHub does not send events from {repository} yet.",
+  "workflow.github.alert.notReceiving":
+    "OpenBot does not get events from {repository} now. New events do not start runs until it connects again.",
   "workflow.github.alert.noEvent":
     "The trigger is not a GitHub event. Choose a repository, and take the number from the input.",
   "workflow.github.alert.pullRequestOnly": "{action} works only on pull requests. The trigger starts on issues.",

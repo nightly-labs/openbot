@@ -56,7 +56,7 @@ const history = fields({
 const catalog = fields({
   connected: boolean,
   repositories: list(
-    fields({ fullName: repository, private: boolean, canWrite: boolean, events: boolean }),
+    fields({ fullName: repository, private: boolean, canWrite: boolean, events: boolean }, { receiving: boolean }),
     REPOSITORIES,
   ),
 });

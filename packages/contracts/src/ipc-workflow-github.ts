@@ -126,6 +126,7 @@ export interface WorkflowGitHubRepository {
   private: boolean;
   canWrite: boolean;
   events: boolean;
+  receiving?: boolean;
 }
 
 export interface WorkflowGitHubCatalog {
@@ -209,7 +210,8 @@ export function isWorkflowGitHubCatalog(value: unknown): value is WorkflowGitHub
         isGitHubRepositoryName(repository.fullName) &&
         isBoolean(repository.private) &&
         isBoolean(repository.canWrite) &&
-        isBoolean(repository.events),
+        isBoolean(repository.events) &&
+        (repository.receiving === undefined || isBoolean(repository.receiving)),
     )
   );
 }

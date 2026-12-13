@@ -401,6 +401,8 @@ export const messages = {
   "workflow.github.alert.missing": "OpenBot 在 GitHub 上看不到 {repository}。",
   "workflow.github.alert.readOnly": "OpenBot 無法更改 {repository} 中的議題和拉取請求。",
   "workflow.github.alert.eventsOff": "GitHub 尚未傳送來自 {repository} 的事件。",
+  "workflow.github.alert.notReceiving":
+    "OpenBot 目前收不到來自 {repository} 的事件。重新連線之前，新事件不會啟動執行。",
   "workflow.github.alert.noEvent": "該觸發器不是 GitHub 事件。選擇一個儲存庫，並從輸入中取得編號。",
   "workflow.github.alert.pullRequestOnly": "{action} 僅適用於拉取請求。該觸發器在議題上啟動。",
   "workflow.github.history.name": "事件",

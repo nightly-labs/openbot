@@ -1,3 +1,4 @@
+import type { WorkflowGitHubCatalog } from "@openbot/contracts/ipc";
 import type { GitHubDeliveryStatus } from "@openbot/contracts/signal-protocol/github-route";
 import { Effect, Result } from "effect";
 import type { WorkflowsHandle } from "../backend/workflows/workflows";
@@ -17,23 +18,31 @@ interface GitHubRelayAccount {
 export interface GitHubRelayOptions {
   account: GitHubRelayAccount;
   githubToken(): Effect.Effect<string | null, unknown>;
-  ingress(): SignalIngress;
+  ingress(): Pick<SignalIngress, "acquireGitHub" | "reconnect" | "githubReady" | "handleGitHub">;
+  now?: () => number;
 }
+
+const RECEIVING_GRACE_MS = 60_000;
 
 export class GitHubRelay {
   readonly #options: GitHubRelayOptions;
+  readonly #now: () => number;
   #repositories: readonly string[] = [];
   #release: (() => void) | null = null;
   #routed = new Map<string, GitHubRouteTicketRepository>();
+  #watchedSince: number;
 
   constructor(options: GitHubRelayOptions) {
     this.#options = options;
+    this.#now = options.now ?? Date.now;
+    this.#watchedSince = this.#now();
   }
 
   setRepositories(names: readonly string[]): void {
     const next = [...new Set(names.map((name) => name.toLowerCase()))].sort();
     const changed = next.join("\n") !== this.#repositories.join("\n");
     this.#repositories = next;
+    if (changed) this.#watchedSince = this.#now();
     const ingress = this.#options.ingress();
     if (next.length === 0) {
       this.#release?.();
@@ -51,6 +60,20 @@ export class GitHubRelay {
 
   routed(fullName: string): GitHubRouteTicketRepository | null {
     return this.#routed.get(fullName.toLowerCase()) ?? null;
+  }
+
+  withReceiving(catalog: WorkflowGitHubCatalog): WorkflowGitHubCatalog {
+    if (this.#now() - this.#watchedSince < RECEIVING_GRACE_MS) return catalog;
+    const watched = new Set(this.#repositories);
+    const connected = this.connected();
+    return {
+      ...catalog,
+      repositories: catalog.repositories.map((repository) =>
+        watched.has(repository.fullName.toLowerCase())
+          ? { ...repository, receiving: connected && this.routed(repository.fullName) !== null }
+          : repository,
+      ),
+    };
   }
 
   handle(handler: GitHubIngressHandler | null): void {

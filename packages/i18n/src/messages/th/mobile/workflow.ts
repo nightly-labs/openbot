@@ -309,6 +309,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot มองไม่เห็น {repository} บน GitHub",
   "mobile.workflow.github.alert.readOnly": "OpenBot ไม่สามารถเปลี่ยน issue และ pull request ใน {repository} ได้",
   "mobile.workflow.github.alert.eventsOff": "GitHub ยังไม่ส่งเหตุการณ์จาก {repository}",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot ไม่ได้รับเหตุการณ์จาก {repository} ในขณะนี้ เหตุการณ์ใหม่จะไม่เริ่มการรันจนกว่าจะเชื่อมต่อได้อีกครั้ง",
   "mobile.workflow.github.alert.noEvent": "ทริกเกอร์ไม่ใช่เหตุการณ์ GitHub เลือกรีโพสิทอรี และใช้หมายเลขจากอินพุต",
   "mobile.workflow.github.alert.pullRequestOnly": "{action} ใช้ได้กับ pull request เท่านั้น ทริกเกอร์เริ่มจาก issue",
   "mobile.workflow.github.runLastEvent": "รันด้วยเหตุการณ์ล่าสุด",

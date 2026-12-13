@@ -191,7 +191,7 @@ export function githubOutput(node: WorkflowNode, graph: WorkflowGraph): GitHubOu
   };
 }
 
-export type GitHubAccessProblem = "missing" | "readOnly" | "eventsOff";
+export type GitHubAccessProblem = "missing" | "readOnly" | "eventsOff" | "notReceiving";
 
 export function githubAccessProblem(
   catalog: WorkflowGitHubCatalog | undefined,
@@ -204,6 +204,7 @@ export function githubAccessProblem(
   if (!entry) return "missing";
   if (need.write && !entry.canWrite) return "readOnly";
   if (need.events && !entry.events) return "eventsOff";
+  if (need.events && entry.receiving === false) return "notReceiving";
   return null;
 }
 
@@ -211,6 +212,7 @@ export const GITHUB_ACCESS_LABEL = {
   missing: "mobile.workflow.github.alert.missing",
   readOnly: "mobile.workflow.github.alert.readOnly",
   eventsOff: "mobile.workflow.github.alert.eventsOff",
+  notReceiving: "mobile.workflow.github.alert.notReceiving",
 } as const satisfies Record<GitHubAccessProblem, string>;
 
 export function githubItemUrl(item: WorkflowGitHubItem): string {
