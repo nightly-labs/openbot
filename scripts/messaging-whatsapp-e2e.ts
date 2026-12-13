@@ -1666,6 +1666,100 @@ async function run() {
       },
     );
 
+    await step(
+      "posts: a mono Ogg Opus file goes as a voice note with no caption, and other Ogg files stay documents (#11608)",
+      async () => {
+        const folder = await mkdtemp(join(tmpdir(), "openbot-wa-voice-"));
+        const oggPage = (packet: Buffer) =>
+          Buffer.concat([Buffer.from("OggS"), Buffer.alloc(22), Buffer.from([1, packet.length]), packet]);
+        const opusHead = (channels: number) =>
+          Buffer.concat([Buffer.from("OpusHead"), Buffer.from([1, channels]), Buffer.alloc(9)]);
+        const vorbisHead = Buffer.concat([Buffer.from([1]), Buffer.from("vorbis"), Buffer.alloc(23)]);
+        const oggFiles: Record<string, Buffer> = {
+          "reply.ogg": oggPage(opusHead(1)),
+          "reply.opus": oggPage(opusHead(1)),
+          "stereo.ogg": oggPage(opusHead(2)),
+          "song.ogg": oggPage(vorbisHead),
+        };
+        for (const [name, bytes] of Object.entries(oggFiles)) writeFileSync(join(folder, name), bytes);
+        const attached = (name: string) => ({ name, path: join(folder, name), mimeType: "audio/ogg" });
+        const post = (args: { text?: string; files: string[] }) =>
+          runCauseEffect(
+            agents.messaging.outboundTool(
+              "agent-whatsapp-e2e",
+              { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
+              "messaging_post",
+              { connection: connectionId(agents), place: GROUP, ...args },
+              (names) => Effect.succeed(names.map(attached)),
+            ),
+          );
+        const kindOf = (content: AnyMessageContent) => {
+          if ("audio" in content) return content.ptt ? "voice note" : "audio";
+          if ("document" in content) return "document";
+          return "text" in content ? "text" : "other";
+        };
+        const toGroup = (from: number) => phone.sent.slice(from).filter((sent) => sent.jid === GROUP);
+        try {
+          let from = phone.sent.length;
+          const alone = await post({ files: ["reply.ogg"] });
+          assert.ok(alone.success, alone.contentItems[0]?.text);
+          const voiceNotes = toGroup(from);
+          assert.deepEqual(
+            voiceNotes.map((sent) => kindOf(sent.content)),
+            ["voice note"],
+            "An Ogg Opus file did not go as one voice note.",
+          );
+          const voiceNote = voiceNotes[0]?.content;
+          assert.ok(
+            voiceNote && "mimetype" in voiceNote && voiceNote.mimetype === "audio/ogg; codecs=opus",
+            "The voice note does not have the Opus type.",
+          );
+
+          from = phone.sent.length;
+          const withText = await post({ text: "Here is the summary.", files: ["reply.opus"] });
+          assert.ok(withText.success, withText.contentItems[0]?.text);
+          const apart = toGroup(from);
+          assert.deepEqual(
+            apart.map((sent) => kindOf(sent.content)),
+            ["text", "voice note"],
+            "The text and the voice note did not go as two messages, text first.",
+          );
+          assert.ok(!apart.some((sent) => "caption" in sent.content), "A voice note got a caption.");
+
+          from = phone.sent.length;
+          const others = await post({ files: ["stereo.ogg", "song.ogg"] });
+          assert.ok(others.success, others.contentItems[0]?.text);
+          assert.deepEqual(
+            toGroup(from).map((sent) => kindOf(sent.content)),
+            ["document", "document"],
+            "A stereo Opus file or a Vorbis file did not stay a document.",
+          );
+
+          const values = credentials.get(connectionId(agents));
+          assert.ok(values);
+          const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
+            connectionId: "whatsapp-e2e",
+            rateLimited: () => {},
+          });
+          await runCauseEffect(adapter.identify());
+          from = phone.sent.length;
+          const reply = await runCauseEffect(
+            adapter.upload({ platformChannelId: GROUP, replyThreadId: "IN-VOICE-ASK" }, [attached("reply.ogg")]),
+          );
+          assert.deepEqual(reply.skipped, [], "The voice note of a reply was skipped.");
+          const quoting = toGroup(from);
+          assert.deepEqual(
+            quoting.map((sent) => [kindOf(sent.content), sent.quotedId]),
+            [["voice note", "IN-VOICE-ASK"]],
+            "The voice note of a reply does not quote the message.",
+          );
+          return { voiceNoteId: voiceNotes[0]?.id, replyId: reply.firstId };
+        } finally {
+          await rm(folder, { recursive: true, force: true });
+        }
+      },
+    );
+
     await step("HD photo: the normal copy gets an answer, and its HD copy gets none (#11764)", async () => {
       const author = `${FRIEND}@s.whatsapp.net`;
       const image: proto.IMessage = {
