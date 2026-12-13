@@ -394,6 +394,7 @@ interface AcpTurn {
   textMessageStart: number;
   leadingThought: LeadingThoughtSplitter;
   steeredReplyId: string | null;
+  unansweredSteer: { readonly openItemId: string | null } | null;
   readonly heldReplies: ThreadItem[];
   messageChunks: number;
   lastChunkAt: number | null;
@@ -2980,6 +2981,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       textMessageStart: 0,
       leadingThought: new LeadingThoughtSplitter(),
       steeredReplyId: null,
+      unansweredSteer: null,
       heldReplies: [],
       messageChunks: 0,
       lastChunkAt: null,
@@ -3409,6 +3411,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     if (openReplyId !== null && openReplyId === openReplyMessageId(turn)) turn.steeredReplyId = openReplyId;
+    turn.unansweredSteer = { openItemId: openReplyMessageId(turn) !== null || turn.text !== "" ? turn.itemId : null };
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -4174,7 +4177,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.receivedOutput = true;
       if (update.sessionUpdate === "tool_call") {
         this.#completeThought(thread, turn);
-        this.#completeMessage(thread, turn, "commentary");
+        this.#completeStepText(thread, turn);
       }
       const name = update.name ?? update.title ?? turn.toolNames.get(update.toolCallId) ?? "tool";
       turn.toolNames.set(update.toolCallId, name);
@@ -4378,11 +4381,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.emit("notification", { method: "item/completed", params: { threadId: thread.id, turnId: turn.id, item } });
   }
 
+  #completeStepText(thread: AcpThread, turn: AcpTurn): void {
+    this.#completeMessage(thread, turn, "commentary", false, true);
+  }
+
   #completeMessage(
     thread: AcpThread,
     turn: AcpTurn,
     phase: "commentary" | "final_answer",
     failureReport = false,
+    mayAnswerSteer = false,
   ): void {
     if (this.#flavor.leadingTaggedThoughts) this.#releaseLeadingThought(thread, turn);
     this.#settleHeldReplies(thread, turn, phase);
@@ -4418,16 +4426,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
     }
     if (!turn.text) return;
+    const shownPhase = mayAnswerSteer && answersUnansweredSteer(turn) ? "final_answer" : phase;
+    if (shownPhase !== phase) turn.unansweredSteer = null;
     const item = {
       id: turn.itemId,
       type: "agentMessage",
-      phase,
+      phase: shownPhase,
       text: turn.text,
       ...(failureReport ? { failureReport: true } : {}),
     } satisfies ThreadItem;
     turn.messages.push(item);
     this.emit("notification", { method: "item/completed", params: { threadId: thread.id, turnId: turn.id, item } });
-    if (phase === "commentary") this.#countRepeatedText(thread, turn, "commentary", turn.text);
+    if (shownPhase === "commentary") this.#countRepeatedText(thread, turn, "commentary", turn.text);
     this.#endMessage(turn);
   }
 
@@ -4485,7 +4495,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.sdkFailureAt === null &&
       turn.textToolCallAt === null;
     if (resumes) turn.answerPaused = true;
-    else if (!this.#flavor.thoughtsInsideAnswer) this.#completeMessage(thread, turn, "commentary");
+    else if (!this.#flavor.thoughtsInsideAnswer) this.#completeStepText(thread, turn);
     if (!turn.thoughtStarted) {
       turn.thoughtStarted = true;
       this.emit("notification", {
@@ -6081,6 +6091,17 @@ function withLeadingThought(item: ThreadItem): ThreadItem[] {
 function openReplyMessageId(turn: AcpTurn): string | null {
   if (turn.leadingThought.hidden) return turn.leadingThought.messageId;
   return turn.text ? turn.textMessageId : null;
+}
+
+function answersUnansweredSteer(turn: AcpTurn): boolean {
+  const steer = turn.unansweredSteer;
+  return (
+    steer !== null &&
+    steer.openItemId !== turn.itemId &&
+    turn.text.trim() !== "" &&
+    turn.sdkFailureAt === null &&
+    turn.textToolCallAt === null
+  );
 }
 
 function answersSteer(turn: AcpTurn): boolean {

@@ -42,6 +42,7 @@ interface Report {
   passed: boolean;
   answerAfterSteer?: { status: string | null; replies: ShownReply[] };
   workAfterSteer?: { status: string | null; replies: ShownReply[] };
+  steerDuringToolStep?: { status: string | null; replies: ShownReply[] };
   twoSteers?: { status: string | null; replies: ShownReply[] };
   heldReplyAtSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
@@ -168,8 +169,9 @@ async function steerDuringReply(
   thread: string,
   log: string,
   messages: readonly string[],
-  steerAfterMethod?: string,
+  options: { steerAfterMethod?: string; prompt?: "ask" | "work" } = {},
 ) {
+  const { steerAfterMethod, prompt = "ask" } = options;
   const started = new Map<string, number>();
   const completed: { id: string; text: string; phase: string | null }[] = [];
   const methods = new Set<string>();
@@ -212,13 +214,13 @@ async function steerDuringReply(
   const response = await runCauseEffect(
     client.request(
       "turn/start",
-      { threadId: thread, input: [{ type: "text", text: "ask", text_elements: [] }] },
+      { threadId: thread, input: [{ type: "text", text: prompt, text_elements: [] }] },
       (value) => value,
     ),
   );
   const turnId = getString(getRecord(response, "turn"), "id");
   if (!turnId) throw new Error("turn/start answers no turn id.");
-  await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
+  await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === prompt);
   if (steerAfterMethod)
     await Promise.race([
       methodSeen(steerAfterMethod),
@@ -228,7 +230,7 @@ async function steerDuringReply(
     ]);
   const steerTimes: number[] = [];
   for (const [index, message] of messages.entries()) {
-    await replyStarted(index + 1);
+    if (prompt === "ask") await replyStarted(index + 1);
     steerTimes.push(events);
     await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
   }
@@ -310,12 +312,33 @@ try {
     workAfterSteer.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
     [
       { text: "Ready.", phase: "commentary", steersBefore: 0 },
-      { text: "answer: switch the branch", phase: "commentary", steersBefore: 1 },
+      { text: "answer: switch the branch", phase: "final_answer", steersBefore: 1 },
       { text: "done", phase: "final_answer", steersBefore: 1 },
     ],
-    "When work follows the steer, the reply before it stays a step note and is not the answer of the turn.",
+    "When work follows the steer, the reply before it stays a step note, and the answer to the steer still shows as a reply.",
   );
   report.workAfterSteer = workAfterSteer;
+
+  const duringTool = await open("steer-during-tool-step", { FAKE_ANSWER_DURING_TOOL: "1" });
+  const duringToolThread = await startThread(duringTool.client, { cwd: root });
+  const steerDuringToolStep = await steerDuringReply(
+    duringTool.client,
+    duringToolThread,
+    duringTool.log,
+    ["which branch"],
+    { prompt: "work" },
+  );
+  assert.equal(steerDuringToolStep.status, "completed");
+  assert.deepEqual(
+    steerDuringToolStep.replies.map(({ text, phase, steersBefore }) => ({ text, phase, steersBefore })),
+    [
+      { text: "answer: which branch", phase: "final_answer", steersBefore: 1 },
+      { text: "Checking the build.", phase: "commentary", steersBefore: 1 },
+      { text: "done", phase: "final_answer", steersBefore: 1 },
+    ],
+    "A steer during a tool step gets its answer as a reply, and only the first text after the steer is that answer.",
+  );
+  report.steerDuringToolStep = steerDuringToolStep;
 
   const twice = await open("two-steers", { FAKE_REPLY_IDS: "1", FAKE_STEERS_PER_TURN: "2" });
   const twiceThread = await startThread(twice.client, { cwd: root });
@@ -334,13 +357,9 @@ try {
 
   const held = await open("held-reply-at-steer", { FAKE_REPLY_IDS: "1", FAKE_HELD_REPLY: "1" });
   const heldThread = await startThread(held.client, { cwd: root });
-  const heldReplyAtSteer = await steerDuringReply(
-    held.client,
-    heldThread,
-    held.log,
-    ["what is the answer"],
-    "thread/tokenUsage/updated",
-  );
+  const heldReplyAtSteer = await steerDuringReply(held.client, heldThread, held.log, ["what is the answer"], {
+    steerAfterMethod: "thread/tokenUsage/updated",
+  });
   assert.equal(heldReplyAtSteer.status, "completed");
   assert.deepEqual(
     heldReplyAtSteer.replies
