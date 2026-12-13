@@ -804,7 +804,10 @@ function AccountsSection(props: SectionProps) {
         ? API_KEY_ACCOUNT_TEXT[props.option.id]
         : undefined;
   const keyOffered = () => Boolean(hasKeyAccounts(props.option.id) && keyText() && props.accountActions?.connectKey);
-  const addMenuOffered = () => !keyOffered() && (props.row.accountCodeOffered() || apiKeyAccountOffered());
+  const addMenuOffered = () => !keyOffered() && props.row.accountCodeOffered();
+  const addKeyButtonOffered = () => !keyOffered() && apiKeyAccountOffered();
+  const addDisabled = () =>
+    props.disabled || !props.row.accountsOffered() || accounts().length >= maxAccounts() || adding();
   const [keyTarget, setKeyTarget] = createSignal<string | null | undefined>(undefined);
   const keyApi = (accountId: string | null): ProviderKeyApi => ({
     onHost: !props.accountActions?.local,
@@ -902,6 +905,7 @@ function AccountsSection(props: SectionProps) {
   };
   return (
     <SettingsSection
+      class="provider-settings-accounts"
       title={t("provider.settings.accounts")}
       description={t(pool() ? "provider.settings.accountsPooledDescription" : "provider.settings.accountsDescription", {
         count: accounts().length,
@@ -914,12 +918,24 @@ function AccountsSection(props: SectionProps) {
             variant="outline"
             size="sm"
             aria-label={t("provider.account.addLabel", { name: props.option.name })}
-            disabled={props.disabled || !props.row.accountsOffered() || accounts().length >= maxAccounts() || adding()}
+            disabled={addDisabled()}
             onClick={() => (keyOffered() ? setKeyTarget(null) : props.row.addAccount())}
           >
             <UserRoundPlus aria-hidden="true" />
             {t("provider.account.add")}
           </Button>
+          <Show when={addKeyButtonOffered()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={addDisabled()}
+              onClick={() => setKeyTarget(null)}
+            >
+              <KeyRound aria-hidden="true" />
+              {t("provider.account.addWithKey")}
+            </Button>
+          </Show>
           <Show when={addMenuOffered()}>
             <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
               <MenuTrigger
@@ -928,18 +944,10 @@ function AccountsSection(props: SectionProps) {
               />
               <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
                 <DropdownMenu.Content>
-                  <Show when={props.row.accountCodeOffered()}>
-                    <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
-                      <Smartphone aria-hidden="true" />
-                      {t("provider.account.addWithCode")}
-                    </DropdownMenu.Item>
-                  </Show>
-                  <Show when={apiKeyAccountOffered()}>
-                    <DropdownMenu.Item onSelect={() => setKeyTarget(null)}>
-                      <KeyRound aria-hidden="true" />
-                      {t("provider.account.addWithKey")}
-                    </DropdownMenu.Item>
-                  </Show>
+                  <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
+                    <Smartphone aria-hidden="true" />
+                    {t("provider.account.addWithCode")}
+                  </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>

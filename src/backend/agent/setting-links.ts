@@ -544,9 +544,9 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Provider accounts",
-    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account. On the phone app: Server settings > Providers > the provider > Add account; for some providers, the phone says to add the account on a computer.`,
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account, or Add account with API key. On the phone app: Server settings > Providers > the provider > Add account or Add account with API key; for some providers, the phone says to add the account on a computer.`,
     about:
-      "Only the owner or an admin of the server. Signs in one more account of a provider, for example a second Claude or ChatGPT subscription, or adds an API key. Each agent uses one account: choose it in the agent's settings. Pool accounts lets the agents of a provider share its accounts.",
+      "Only the owner or an admin of the server. Add account signs in one more account of a provider, for example a second Claude or ChatGPT subscription. Add account with API key adds an account that uses an API key (Claude, Codex, Gemini). Each agent uses one account: choose it in the agent's settings. Pool accounts lets the agents of a provider share its accounts.",
     words: ["account accounts subscription pool", ...PROVIDER_WORDS].join(" "),
     answersProviderAccountQuestion: true,
   },
