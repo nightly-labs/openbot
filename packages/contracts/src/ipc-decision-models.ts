@@ -68,11 +68,25 @@ export const DECISION_MODELS: readonly DecisionModelOption[] = [
   },
 ];
 
-export interface DecisionQuestion {
-  type: DecisionQuestionType;
+export interface DecisionNoulQuestion {
+  type: "noul";
   instructions: string;
-  criteria?: Record<string, string> | readonly string[];
+  criteria?: Record<string, string>;
 }
+
+export interface DecisionChoiceQuestion {
+  type: "choice";
+  instructions: string;
+  criteria: Record<string, string>;
+}
+
+export interface DecisionScoreQuestion {
+  type: "score";
+  instructions: string;
+  criteria: readonly string[];
+}
+
+export type DecisionQuestion = DecisionNoulQuestion | DecisionChoiceQuestion | DecisionScoreQuestion;
 
 export interface DecisionRequest {
   provider?: DecisionProviderId | undefined;
@@ -199,20 +213,31 @@ export function isDecisionRequest(value: unknown): value is DecisionRequest {
   );
 }
 
-function isDecisionQuestion(value: unknown): value is DecisionQuestion {
+function isStringRecord(value: unknown, max: number): boolean {
   return (
     isDynamicRecord(value) &&
-    isDecisionQuestionType(value.type) &&
-    isString(value.instructions) &&
-    value.instructions.length > 0 &&
-    value.instructions.length <= DECISION_MODEL_LIMITS.instructions &&
-    (value.criteria === undefined ||
-      (Array.isArray(value.criteria)
-        ? value.criteria.length >= 2 &&
-          value.criteria.length <= DECISION_MODEL_LIMITS.scoreLevels &&
-          value.criteria.every(isString)
-        : isDynamicRecord(value.criteria) &&
-          Object.keys(value.criteria).length <= DECISION_MODEL_LIMITS.criteria &&
-          Object.values(value.criteria).every(isString)))
+    Object.keys(value).length >= 2 &&
+    Object.keys(value).length <= max &&
+    Object.values(value).every(isString)
+  );
+}
+
+function isDecisionQuestion(value: unknown): value is DecisionQuestion {
+  if (
+    !isDynamicRecord(value) ||
+    !isDecisionQuestionType(value.type) ||
+    !isString(value.instructions) ||
+    value.instructions.length === 0 ||
+    value.instructions.length > DECISION_MODEL_LIMITS.instructions
+  )
+    return false;
+  if (value.type === "noul")
+    return value.criteria === undefined || isStringRecord(value.criteria, DECISION_MODEL_LIMITS.criteria);
+  if (value.type === "choice") return isStringRecord(value.criteria, DECISION_MODEL_LIMITS.criteria);
+  return (
+    Array.isArray(value.criteria) &&
+    value.criteria.length >= 2 &&
+    value.criteria.length <= DECISION_MODEL_LIMITS.scoreLevels &&
+    value.criteria.every(isString)
   );
 }

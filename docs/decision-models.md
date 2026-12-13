@@ -28,8 +28,13 @@ reaches the renderer.
 A request carries a `state` and one to ten questions:
 
 - `noul`: the probability that a yes/no statement is true, 0 to 1.
-- `choice`: one option from a set, with probabilities and confidence.
-- `score`: a position on an ordered rubric, with probabilities and confidence.
+- `choice`: one option from a set, with probabilities and confidence. `criteria` is an object of
+  option to description.
+- `score`: a position on an ordered rubric, with probabilities and confidence. `criteria` is an
+  ordered array of level names.
+
+The answer carries a `type`, a `confidence`, and the probabilities. A `score` is fractional, and its
+`legend` maps each level index to its name.
 
 ## Workflow conditions
 

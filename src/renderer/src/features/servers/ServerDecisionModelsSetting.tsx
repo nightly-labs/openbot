@@ -144,11 +144,12 @@ export function ServerDecisionModelsSetting(props: {
     setResult(null);
     setError(null);
     try {
-      const request: DecisionQuestion = {
-        type,
-        instructions: question,
-        ...(type === "noul" ? {} : { criteria }),
-      };
+      const request: DecisionQuestion =
+        type === "noul"
+          ? { type, instructions: question }
+          : type === "choice"
+            ? { type, instructions: question, criteria: Object.fromEntries(criteria.map((label) => [label, label])) }
+            : { type, instructions: question, criteria };
       const response = await window.openbot.hostAdmin.testDecision(
         {
           provider: current.provider,
@@ -188,7 +189,7 @@ export function ServerDecisionModelsSetting(props: {
             ? invalid
             : t("server.settings.decisionModels.testScoreResult", {
                 model: response.model,
-                label: answer.legend?.[String(answer.score)] ?? String(answer.score),
+                label: answer.legend?.[String(Math.round(answer.score))] ?? String(Math.round(answer.score)),
                 score: String(answer.score),
                 confidence: (answer.confidence ?? 0).toFixed(3),
               }),

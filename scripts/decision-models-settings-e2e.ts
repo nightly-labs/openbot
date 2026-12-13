@@ -105,7 +105,11 @@ const choice = await runCauseEffect(
       model: "jev-1.14",
       state: "I was charged twice for the same order.",
       questions: {
-        condition: { type: "choice", instructions: "Pick the intent.", criteria: ["billing", "shipping", "technical"] },
+        condition: {
+          type: "choice",
+          instructions: "Pick the intent.",
+          criteria: { billing: "A charge", shipping: "Delivery", technical: "A bug" },
+        },
       },
     },
     5_000,
@@ -116,8 +120,8 @@ const sentChoice = sent[1]?.body?.questions.condition;
 report.choiceAnswer =
   choice.answers.condition?.choice === "billing" &&
   sentChoice?.type === "choice" &&
-  Array.isArray(sentChoice.criteria) &&
-  sentChoice.criteria.length === 3;
+  sentChoice.criteria?.billing === "A charge" &&
+  Object.keys(sentChoice.criteria).length === 3;
 
 const scoreService = new DecisionService({
   credentials: () => Effect.succeed([{ token: "cli-key" }]),
