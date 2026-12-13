@@ -357,7 +357,7 @@ function savedComputerName(name: string): string | undefined {
   }
 }
 
-export function defaultComputerName(host: string, platform: NodeJS.Platform): string {
+function defaultComputerName(host: string, platform: NodeJS.Platform): string {
   const label = host.split(".")[0]?.trim() ?? "";
   const name = platform === "darwin" ? label.replaceAll("-", " ") : label;
   return savedComputerName(name.slice(0, CLIENT_COMPUTER_LIMITS.name)) ?? platform;

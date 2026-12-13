@@ -270,7 +270,7 @@ function runText(outcome: RunOutcome, timeoutMs: number): string {
   return capText(`${status}\n${outcome.output.trim() ? outcome.output : "(no output)"}`);
 }
 
-export function resolveComputerPath(input: string, home: string, platform: NodeJS.Platform): string {
+function resolveComputerPath(input: string, home: string, platform: NodeJS.Platform): string {
   const paths = platform === "win32" ? path.win32 : path.posix;
   if (input === "~") return home;
   if (input.startsWith("~/") || (platform === "win32" && input.startsWith("~\\"))) {
@@ -345,13 +345,13 @@ function imageResult(image: ClientComputerImage, text: string): ClientComputerRe
   return { text: `${text} (${image.width}x${image.height})`, image: image.base64 };
 }
 
-export type ClientComputerDeviceCommand = Exclude<ClientComputerCommand, { kind: "rename" }>;
+type ClientComputerDeviceCommand = Exclude<ClientComputerCommand, { kind: "rename" }>;
 
 function runKey(serverId: string, id: string): string {
   return `${serverId}\n${id}`;
 }
 
-export const runClientComputerCommand = Effect.fn("ClientComputer.run")(function* (
+const runClientComputerCommand = Effect.fn("ClientComputer.run")(function* (
   machine: ClientComputerMachine,
   device: ClientComputerDevice,
   command: ClientComputerDeviceCommand,

@@ -23,7 +23,7 @@ const IMAGE_STEPS = [
 const DETAIL_LIMIT = 1_500;
 const APPROVAL_ANSWERS: readonly ClientComputerApproval[] = ["deny", "allow", "always"];
 
-export function encodeComputerImage(image: NativeImage): ClientComputerImage | null {
+function encodeComputerImage(image: NativeImage): ClientComputerImage | null {
   if (image.isEmpty()) return null;
   const size = image.getSize();
   for (const step of IMAGE_STEPS) {

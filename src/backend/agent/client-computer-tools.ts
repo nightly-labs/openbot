@@ -62,7 +62,7 @@ function failure(text: string): DynamicToolResult {
   return { success: false, contentItems: [{ type: "inputText", text }] };
 }
 
-export function computerRequester(requesters: readonly string[]): string | null {
+function computerRequester(requesters: readonly string[]): string | null {
   return requesters.length === 1 ? (requesters[0] ?? null) : null;
 }
 
@@ -129,10 +129,7 @@ function computerNames(computers: readonly ClientComputerInfo[]): string {
   return computers.map((computer) => `"${computer.name}"`).join(", ");
 }
 
-export function chosenComputer(
-  computers: readonly ClientComputerInfo[],
-  machine: unknown,
-): ClientComputerInfo | string {
+function chosenComputer(computers: readonly ClientComputerInfo[], machine: unknown): ClientComputerInfo | string {
   const wanted = optionalText(machine)?.trim();
   if (!wanted) {
     const [only] = computers;
@@ -152,7 +149,7 @@ function machinesText(computers: readonly ClientComputerInfo[]): string {
   return computers.map((computer) => `${describedComputer(computer)}, id ${computer.id}`).join("\n");
 }
 
-export function userComputerCommand(args: unknown): ClientComputerCommand | string {
+function userComputerCommand(args: unknown): ClientComputerCommand | string {
   const actions = USER_COMPUTER_ACTIONS.join(", ");
   if (!isRecord(args)) return `Give action: one of ${actions}.`;
   const action = USER_COMPUTER_ACTIONS.find((name) => name === args.action);
