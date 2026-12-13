@@ -4344,8 +4344,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const itemId = turn.itemId;
     const counted = turn.repeatedTexts.get("commentary");
     turn.repeatedTexts.delete("commentary");
-    if (answersUnansweredSteer(turn)) takeSteerAnswer(turn);
-    this.#completeMessage(thread, turn, "commentary");
+    this.#completeMessage(thread, turn, "commentary", false, true);
     if (counted) turn.repeatedTexts.set("commentary", counted);
     else turn.repeatedTexts.delete("commentary");
     if (turn.messages.some((item) => item.id === itemId)) turn.waitTextItemId = itemId;
