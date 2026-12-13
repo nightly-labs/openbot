@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect, Exit } from "effect";
-import { app, protocol, session } from "electron";
+import { app, protocol, type Session, session } from "electron";
 import { GITHUB_TOOL_SERVER_NETWORK_FAILURE } from "../src/backend/mcp-probe";
 import { GitHubDeviceFlowError, requestGitHubDeviceCode } from "../src/main/github-device-flow";
 import { GitHubMcpProxy } from "../src/main/github-mcp-proxy";
@@ -51,6 +51,9 @@ async function main(): Promise<void> {
   fixtureSession.setSpellCheckerEnabled(false);
   fixtureSession.setSpellCheckerLanguages([]);
   await fixtureSession.setProxy({ proxyRules: `127.0.0.1:${address.port}` });
+  await fixtureSession.forceReloadProxyConfig();
+  await waitForProxyRoute(fixtureSession, "https://github.com/", `PROXY 127.0.0.1:${address.port}`);
+  await waitForProxyRoute(fixtureSession, "https://api.githubcopilot.com/", `PROXY 127.0.0.1:${address.port}`);
 
   const refused = await requestDeviceCode();
   assert.ok(Exit.isFailure(refused), "The device code request did not fail behind the refusing proxy.");
@@ -103,6 +106,16 @@ async function main(): Promise<void> {
   await report("passed");
   proxy.close();
   app.exit(0);
+}
+
+async function waitForProxyRoute(fixtureSession: Session, url: string, expected: string): Promise<void> {
+  const routes: string[] = [];
+  while (routes.length < 200) {
+    const route = await fixtureSession.resolveProxy(url);
+    if (route === expected) return;
+    routes.push(route);
+  }
+  assert.fail(`The session did not send ${url} through ${expected}. Routes: ${[...new Set(routes)].join(", ")}`);
 }
 
 function requestDeviceCode() {
