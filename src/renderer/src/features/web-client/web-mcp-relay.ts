@@ -38,7 +38,7 @@ export interface WebMcpRelay {
   open: (url: string) => void;
   paste: (url: string, address: string) => Promise<void>;
   cancel: (url: string) => void;
-  toServer: (url: string) => void;
+  toServer: (url: string) => Promise<void>;
 }
 
 export function webMcpRelay(
@@ -141,7 +141,12 @@ export function webMcpRelay(
       return Promise.resolve();
     },
     cancel: (url) => waits.get(url)?.cancel(),
-    toServer: (url) => waits.get(url)?.toServer(),
+    toServer: (url) => {
+      const wait = waits.get(url);
+      if (!wait) return Promise.reject(new Error(sourceText("error.mcp.relayEnded")));
+      wait.toServer();
+      return Promise.resolve();
+    },
   };
 }
 
