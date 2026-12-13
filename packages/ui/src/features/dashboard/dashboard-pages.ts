@@ -15,10 +15,3 @@ export function activeDashboardPageId(
   if (hasCards || pages.length === 0) return null;
   return pages[0]?.id ?? null;
 }
-
-export function dashboardPageLinkOpener(open: ((pageId: string) => void) | undefined) {
-  if (!open) return undefined;
-  return (kind: "tab" | "thread" | "dashboard", id: string) => {
-    if (kind === "dashboard") open(id);
-  };
-}

@@ -66,7 +66,6 @@ import {
   untrack,
 } from "solid-js";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
-import { dashboardPageLinkOpener } from "./dashboard-pages";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
 export type DashboardModelPicker = ComponentProps<typeof ProviderModelPicker>;
@@ -1410,7 +1409,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
         agents={[]}
         onSelectAgent={() => undefined}
         onOpenLink={props.onOpenLink}
-        onOpenTag={dashboardPageLinkOpener(props.onOpenPage)}
+        onOpenDashboardPage={props.onOpenPage}
         onAction={props.readOnly ? undefined : (action, label) => choose(part, raw, action, label)}
         actionState={actionState(part, raw)}
       />

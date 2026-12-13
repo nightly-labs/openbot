@@ -63,7 +63,7 @@ import {
   type DashboardPagePublishing,
 } from "./DashboardPageDocument";
 import { type DashboardPageTabs, DashboardTabs } from "./DashboardTabs";
-import { activeDashboardPageId, DASHBOARD_CARDS_VIEW, dashboardPageLinkOpener } from "./dashboard-pages";
+import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "./dashboard-pages";
 import { createClock, relativeTime } from "./dashboard-time";
 
 export type { DashboardModelPicker, DashboardPageTabs };
@@ -726,7 +726,7 @@ function CardBody(props: {
               agents={[]}
               onSelectAgent={() => undefined}
               onOpenLink={props.onOpenLink}
-              onOpenTag={dashboardPageLinkOpener(props.onOpenPage)}
+              onOpenDashboardPage={props.onOpenPage}
             />
           </div>
         )}
