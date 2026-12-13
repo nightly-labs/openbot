@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Solicitud caducada",
   "extension.signIn.expiredBody": "Nadie respondió en 5 minutos. Nadie inició sesión.",
   "extension.signIn.rateLimited": "Demasiadas solicitudes de inicio de sesión. Vuelve a intentarlo en {minutes} min.",
+  "extension.signIn.appHint":
+    "Solo las apps de OpenBot con el correo que escribiste reciben la solicitud. En OpenBot, comprueba el correo en Ajustes → Perfil. Si las solicitudes de inicio de sesión están pospuestas ahí, haz clic en Volver a activar.",
 } as const satisfies PartialTranslation<typeof source>;

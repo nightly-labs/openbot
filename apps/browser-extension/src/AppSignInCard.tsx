@@ -1,10 +1,15 @@
 import { Button, CircleX } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
 export type AppSignInResult = "denied" | "blocked" | "expired";
 
 export const APP_SIGN_IN_NUMBER = ".ext-app-signin-digits";
+
+export interface OtherSignInWays {
+  onWeb: () => void;
+  onEmailCode: () => void;
+}
 
 const RESULT_KEYS = {
   denied: { title: "extension.signIn.deniedTitle", body: "extension.signIn.deniedBody" },
@@ -24,7 +29,27 @@ function EmailChip(props: { email: string }) {
   );
 }
 
-export function AppSignInWaiting(props: { email: string; number: number; onCancel: () => void }) {
+function OtherWays(props: { ways: OtherSignInWays }) {
+  const { t } = useText();
+  return (
+    <>
+      <p class="ext-app-signin-text ext-app-signin-hint">{t("extension.signIn.appHint")}</p>
+      <Button variant="outline" type="button" onClick={() => props.ways.onWeb()}>
+        {t("extension.signIn.withWeb")}
+      </Button>
+      <Button variant="ghost" type="button" onClick={() => props.ways.onEmailCode()}>
+        {t("extension.signIn.withCode")}
+      </Button>
+    </>
+  );
+}
+
+export function AppSignInWaiting(props: {
+  email: string;
+  number: number;
+  ways: OtherSignInWays;
+  onCancel: () => void;
+}) {
   const { t } = useText();
   return (
     <div class="ext-app-signin-card">
@@ -34,6 +59,7 @@ export function AppSignInWaiting(props: { email: string; number: number; onCance
       <output class="ext-app-signin-digits" aria-label={t("extension.signIn.number", { value: props.number })}>
         <For each={[...String(props.number)]}>{(digit) => <span aria-hidden="true">{digit}</span>}</For>
       </output>
+      <OtherWays ways={props.ways} />
       <Button variant="ghost" type="button" onClick={() => props.onCancel()}>
         {t("common.cancel")}
       </Button>
@@ -41,7 +67,7 @@ export function AppSignInWaiting(props: { email: string; number: number; onCance
   );
 }
 
-export function AppSignInFailed(props: { result: AppSignInResult; onRetry: () => void }) {
+export function AppSignInFailed(props: { result: AppSignInResult; ways: OtherSignInWays; onRetry: () => void }) {
   const { t } = useText();
   const keys = () => RESULT_KEYS[props.result];
   return (
@@ -54,6 +80,9 @@ export function AppSignInFailed(props: { result: AppSignInResult; onRetry: () =>
       <Button variant="outline" type="button" onClick={() => props.onRetry()}>
         {t("common.tryAgain")}
       </Button>
+      <Show when={props.result === "expired"}>
+        <OtherWays ways={props.ways} />
+      </Show>
     </div>
   );
 }

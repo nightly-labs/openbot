@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "انتهت صلاحية الطلب",
   "extension.signIn.expiredBody": "لم يرد أحد خلال 5 دقائق. لم يسجّل أحد الدخول.",
   "extension.signIn.rateLimited": "طلبات تسجيل دخول كثيرة جدًا. حاول مرة أخرى بعد {minutes} دقيقة.",
+  "extension.signIn.appHint":
+    "يصل الطلب فقط إلى تطبيقات OpenBot التي تستخدم البريد الإلكتروني الذي كتبته. في OpenBot، تحقق من البريد في الإعدادات ← الملف الشخصي. إذا كانت طلبات تسجيل الدخول مؤجلة هناك، فانقر على تفعيل مجددًا.",
 } as const satisfies PartialTranslation<typeof source>;

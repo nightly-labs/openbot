@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "リクエストの期限が切れました",
   "extension.signIn.expiredBody": "5 分以内に応答がありませんでした。サインインは行われませんでした。",
   "extension.signIn.rateLimited": "サインインリクエストが多すぎます。{minutes} 分後にもう一度お試しください。",
+  "extension.signIn.appHint":
+    "入力したメールアドレスを使う OpenBot アプリだけがリクエストを受け取ります。OpenBot の「設定 → プロフィール」でメールアドレスを確認してください。そこでサインインリクエストがスヌーズされている場合は、「再びオンにする」をクリックしてください。",
 } as const satisfies PartialTranslation<typeof source>;

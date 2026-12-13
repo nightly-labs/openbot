@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Prośba wygasła",
   "extension.signIn.expiredBody": "Nikt nie odpowiedział w ciągu 5 minut. Nikt się nie zalogował.",
   "extension.signIn.rateLimited": "Za dużo próśb o logowanie. Spróbuj ponownie za {minutes} min.",
+  "extension.signIn.appHint":
+    "Prośbę dostają tylko aplikacje OpenBot z wpisanym adresem e-mail. W OpenBot sprawdź adres w Ustawienia → Profil. Jeśli prośby o logowanie są tam wstrzymane, kliknij Włącz ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

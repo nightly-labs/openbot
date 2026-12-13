@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "请求已过期",
   "extension.signIn.expiredBody": "5 分钟内无人回应。没有人登录。",
   "extension.signIn.rateLimited": "登录请求过多。请在 {minutes} 分钟后重试。",
+  "extension.signIn.appHint":
+    "只有使用你输入的邮箱的 OpenBot 应用会收到请求。请在 OpenBot 的“设置 → 个人资料”中检查邮箱。如果那里的登录请求已暂停，请点击“重新开启”。",
 } as const satisfies PartialTranslation<typeof source>;

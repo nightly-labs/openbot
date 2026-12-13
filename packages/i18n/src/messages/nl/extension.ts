@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Verzoek verlopen",
   "extension.signIn.expiredBody": "Niemand antwoordde binnen 5 minuten. Niemand is ingelogd.",
   "extension.signIn.rateLimited": "Te veel inlogverzoeken. Probeer het over {minutes} min. opnieuw.",
+  "extension.signIn.appHint":
+    "Alleen OpenBot-apps met het e-mailadres dat je hebt ingevoerd krijgen het verzoek. Controleer in OpenBot het e-mailadres bij Instellingen → Profiel. Zijn inlogverzoeken daar gepauzeerd, klik dan op Weer aanzetten.",
 } as const satisfies PartialTranslation<typeof source>;

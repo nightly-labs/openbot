@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "תוקף הבקשה פג",
   "extension.signIn.expiredBody": "אף אחד לא השיב תוך 5 דקות. אף אחד לא התחבר.",
   "extension.signIn.rateLimited": "יותר מדי בקשות התחברות. יש לנסות שוב בעוד {minutes} דק׳.",
+  "extension.signIn.appHint":
+    "רק אפליקציות OpenBot שמשתמשות באימייל שהקלדת מקבלות את הבקשה. ב-OpenBot יש לבדוק את האימייל בהגדרות ← פרופיל. אם בקשות ההתחברות מושהות שם, יש ללחוץ על הפעלה מחדש.",
 } as const satisfies PartialTranslation<typeof source>;

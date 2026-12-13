@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "요청 만료됨",
   "extension.signIn.expiredBody": "5분 동안 아무도 응답하지 않았어요. 아무도 로그인하지 않았어요.",
   "extension.signIn.rateLimited": "로그인 요청이 너무 많아요. {minutes}분 후에 다시 시도하세요.",
+  "extension.signIn.appHint":
+    "입력한 이메일을 쓰는 OpenBot 앱만 요청을 받아요. OpenBot의 설정 → 프로필에서 이메일을 확인하세요. 거기서 로그인 요청이 일시 중지되어 있으면 다시 켜기를 클릭하세요.",
 } as const satisfies PartialTranslation<typeof source>;

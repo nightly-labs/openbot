@@ -158,4 +158,6 @@ export const messages = defineMessages("extension", {
   "extension.signIn.expiredTitle": "Request expired",
   "extension.signIn.expiredBody": "Nobody answered in 5 minutes. Nobody signed in.",
   "extension.signIn.rateLimited": "Too many sign-in requests. Try again in {minutes} min.",
+  "extension.signIn.appHint":
+    "Only the OpenBot apps that use the email that you typed get the request. In OpenBot, check the email in Settings → Profile. If sign-in requests are snoozed there, click Turn back on.",
 });

@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Pedido expirado",
   "extension.signIn.expiredBody": "Ninguém respondeu em 5 minutos. Ninguém entrou.",
   "extension.signIn.rateLimited": "Pedidos de entrada demais. Tente novamente em {minutes} min.",
+  "extension.signIn.appHint":
+    "Só os apps do OpenBot com o e-mail que você digitou recebem o pedido. No OpenBot, confira o e-mail em Configurações → Perfil. Se os pedidos de entrada estiverem pausados lá, clique em Reativar.",
 } as const satisfies PartialTranslation<typeof source>;

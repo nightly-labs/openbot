@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Richiesta scaduta",
   "extension.signIn.expiredBody": "Nessuno ha risposto entro 5 minuti. Nessuno ha eseguito l’accesso.",
   "extension.signIn.rateLimited": "Troppe richieste di accesso. Riprova tra {minutes} min.",
+  "extension.signIn.appHint":
+    "Solo le app OpenBot con l’email che hai inserito ricevono la richiesta. In OpenBot, controlla l’email in Impostazioni → Profilo. Se lì le richieste di accesso sono sospese, fai clic su Riattiva.",
 } as const satisfies PartialTranslation<typeof source>;
