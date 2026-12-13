@@ -571,6 +571,8 @@ export class ProviderRuntime implements ProviderPort {
       bundledExecutable: () => this.#bundledExecutables.codex,
       installedChosen: () => this.#installedChosen.has("codex") || this.#installedFallback.has("codex"),
       createClient: (cli) => {
+        const stoppedRead = this.#stoppedModelReads.get("codex");
+        if (stoppedRead) Effect.runFork(Fiber.interrupt(stoppedRead));
         const client = this.#clientFactory
           ? this.#clientFactory("codex", cli)
           : new CodexAppServerClient(
@@ -3527,13 +3529,16 @@ export class ProviderRuntime implements ProviderPort {
         startTimeoutMs,
         accountEnvironment,
         interruptibleStart,
+        stoppedModelRead,
       }: {
         confinement?: ProcessConfinement;
         startTimeoutMs?: number;
         accountEnvironment?: Readonly<Record<string, string>>;
         interruptibleStart?: boolean;
+        stoppedModelRead?: boolean;
       } = {},
     ) {
+      if (!stoppedModelRead) yield* this.#stopStoppedModelRead(provider);
       const driver = requireProviderDriver(provider);
       let transferred = false;
       return yield* Effect.acquireUseRelease(
@@ -4005,10 +4010,7 @@ export class ProviderRuntime implements ProviderPort {
     for (const provider of stopped) this.#showStartStopped(provider);
     requestedProviders = requestedProviders.filter((provider) => !stopped.includes(provider));
     if (requestedProviders.length === 0) return;
-    for (const provider of requestedProviders) {
-      const stoppedRead = this.#stoppedModelReads.get(provider);
-      if (stoppedRead) yield* Fiber.interrupt(stoppedRead);
-    }
+    for (const provider of requestedProviders) yield* this.#stopStoppedModelRead(provider);
     const disposals = this.#disposals;
     const disposed = () => this.#hooks.isStopping() || disposals !== this.#disposals;
     const hadClients = this.#clients.size > 0 || this.#released.size > 0;
@@ -4912,6 +4914,14 @@ export class ProviderRuntime implements ProviderPort {
     }
   });
 
+  readonly #stopStoppedModelRead = Effect.fn("ProviderRuntime.stopStoppedModelRead")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+  ) {
+    const read = this.#stoppedModelReads.get(provider);
+    if (read) yield* Fiber.interrupt(read);
+  });
+
   readonly #readStoppedModels = Effect.fn("ProviderRuntime.readStoppedModels")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
@@ -4925,7 +4935,7 @@ export class ProviderRuntime implements ProviderPort {
       ]);
     const before = listOf();
     const listed = yield* Effect.acquireUseRelease(
-      this.#authenticateClient(provider, cli, { interruptibleStart: true }),
+      this.#authenticateClient(provider, cli, { interruptibleStart: true, stoppedModelRead: true }),
       ({ client }) => this.#modelCatalog.relist(provider, { quiet: true, client }),
       ({ client }) =>
         client.stop().pipe(Effect.ignore, Effect.andThen(this.#hooks.onClientStopped(client)), Effect.ignore),
