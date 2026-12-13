@@ -378,6 +378,7 @@ export class MailboxStore {
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
   readonly #reportedMissingMessages = new Set<string>();
+  readonly #finishCheckMainLanes = new Set<string>();
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
@@ -1365,7 +1366,16 @@ export class MailboxStore {
     return works;
   }
 
+  holdMainLaneForFinishCheck(agentId: string): void {
+    this.#finishCheckMainLanes.add(agentId);
+  }
+
+  releaseMainLaneAfterFinishCheck(agentId: string): boolean {
+    return this.#finishCheckMainLanes.delete(agentId);
+  }
+
   laneActive(agentId: string, taskId: string | null): boolean {
+    if (taskId === null && this.#finishCheckMainLanes.has(agentId)) return true;
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
@@ -3945,10 +3955,11 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     turnId: string,
+    from: QueueDeliveryStatus[] = ["starting", "running"],
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const turnIds = this.#deliveryById(deliveryId)?.planContinuation?.turnIds;
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
+      yield* this.#updateDeliveryEffect(deliveryId, from, {
         status: "queued",
         turnId: null,
         error: null,
