@@ -66,6 +66,7 @@ import {
   WORKFLOWS_CREDIT_MEDIA_CODECS,
   WORKFLOWS_CREDIT_MEDIA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-v1";
+import { WORKFLOWS_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-email-v1";
 import {
   WORKFLOWS_HIGGSFIELD_CAPABILITY,
   WORKFLOWS_HIGGSFIELD_CODECS,
@@ -147,6 +148,7 @@ import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
 import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/workflows";
+import { createEmailService } from "../src/main/email/email-service";
 import { LibraryFoldersService } from "../src/main/library-folders-service";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 import { createWorkflowFileExporter } from "../src/main/workflow-file-export";
@@ -397,6 +399,7 @@ const teamBrowser: TeamApiBrowser = {
 
 const root = await mkdtemp(join(tmpdir(), "openbot-workflow-team-api-"));
 const userData = join(root, "user-data");
+const emailDirectory = join(root, "email-user-data");
 const home = join(root, "home");
 const FAKE_CODEX = `#!/usr/bin/env node
 if (process.argv.includes("--version")) {
@@ -588,6 +591,7 @@ async function startHost(): Promise<Host> {
       timezone: () => "UTC",
     }),
   );
+  mkdirSync(emailDirectory, { recursive: true });
   const server = new TeamApiServer({
     store: team,
     agents,
@@ -609,6 +613,19 @@ async function startHost(): Promise<Host> {
       diskUse: unused,
     },
     libraryFolders,
+    email: createEmailService({
+      directory: emailDirectory,
+      cipher: {
+        canPersist: () => true,
+        encrypt: (value: string) => Buffer.from(value, "utf8"),
+        decrypt: (value: Buffer) => value.toString("utf8"),
+      },
+      onChanged: () => {},
+      onTemplatesChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
+    }),
     workflowSpotStaleMs: SPOT_STALE_MS,
     onWorkflowSpot: (event) => {
       for (const listener of [...localSpotListeners]) listener(event);
@@ -1355,6 +1372,62 @@ try {
     const nodes = JSON.stringify(record(saved.graph, "graph").nodes);
     assert.ok(nodes.includes("telegram-chat") && nodes.includes("C-slack"), nodes);
     return { denied, owner: 200, capability: WORKFLOWS_CHATS_CAPABILITY };
+  });
+
+  await step("email: workflows-email-v1 goes to protocol 10; only an owner adds email nodes", async () => {
+    const capabilities = async (protocol: number) =>
+      list(
+        record((await call("GET", TEAM_API_ROUTES.compatibility, { protocol })).body, "compatibility").capabilities,
+        "capabilities",
+      );
+    assert.ok((await capabilities(TEAM_PROTOCOL_V10)).includes(WORKFLOWS_EMAIL_CAPABILITY));
+    assert.ok(!(await capabilities(TEAM_PROTOCOL_V9)).includes(WORKFLOWS_EMAIL_CAPABILITY));
+    const before = Number((await ok(WORKFLOWS_ROUTES.get, member, { workflowId: ids.open })).revision);
+    const base = agentGraph(open);
+    const mail: WorkflowGraph = withOutput(
+      {
+        ...base,
+        nodes: [
+          ...base.nodes,
+          {
+            id: "email-trigger",
+            kind: "trigger",
+            at: at(-300),
+            fields: {
+              trigger: "email",
+              connectionId: "mailbox-e2e",
+              folder: "INBOX",
+              from: "",
+              text: "order",
+              files: "any",
+            },
+          },
+        ],
+      },
+      {
+        id: "email-output",
+        kind: "output",
+        at: at(600),
+        fields: { target: "email", connectionId: "trigger", action: "reply", mode: "draft", to: "" },
+      },
+    );
+    const denied = await refused(
+      WORKFLOWS_ROUTES.saveGraph,
+      member,
+      { workflowId: ids.open, baseRevision: before, graph: mail },
+      403,
+      "error.team.adminRequired",
+    );
+    const owner = await ok(WORKFLOWS_ROUTES.saveGraph, ownerToken, {
+      workflowId: ids.open,
+      baseRevision: before,
+      graph: mail,
+    });
+    assert.equal(owner.ok, true);
+    const saved = await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: ids.open });
+    const nodes = JSON.stringify(record(saved.graph, "graph").nodes);
+    assert.ok(nodes.includes("mailbox-e2e") && nodes.includes("email-output"), nodes);
+    return { denied, owner: 200, capability: WORKFLOWS_EMAIL_CAPABILITY };
   });
 
   await step("channels: workflows-channels-v1 goes to protocol 9; only an owner adds a channel output", async () => {

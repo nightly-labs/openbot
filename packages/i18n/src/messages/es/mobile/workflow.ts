@@ -84,6 +84,8 @@ export const messages = {
   "mobile.workflow.trigger.discordHint": "Se ejecuta cuando alguien menciona a OpenBot en un servidor de Discord.",
   "mobile.workflow.trigger.slack": "Slack",
   "mobile.workflow.trigger.slackHint": "Se ejecuta cuando alguien menciona a OpenBot en un canal de Slack.",
+  "mobile.workflow.trigger.email": "Correo nuevo",
+  "mobile.workflow.trigger.emailHint": "Se ejecuta cuando llega un correo nuevo a un buzón del servidor.",
   "mobile.workflow.trigger.telegram": "Telegram",
   "mobile.workflow.trigger.telegramHint":
     "Se ejecuta cuando alguien menciona a OpenBot en un grupo de Telegram vinculado.",
@@ -264,6 +266,7 @@ export const messages = {
   "mobile.workflow.output.githubHint": "Hace un cambio en GitHub, como un comentario o una etiqueta.",
   "mobile.workflow.output.discord": "Discord",
   "mobile.workflow.output.slack": "Slack",
+  "mobile.workflow.output.email": "Correo",
   "mobile.workflow.output.telegram": "Telegram",
   "mobile.workflow.output.telegramHint": "Responde, publica o añade una reacción en un chat de Telegram vinculado.",
   "mobile.workflow.output.slackHint": "Responde, publica o añade una reacción en un canal de Slack.",

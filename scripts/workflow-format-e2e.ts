@@ -429,7 +429,39 @@ const FIXTURES: Fixture[] = [
     ),
     steps: { writer: "done" },
   },
+  {
+    title: "Email",
+    pr: "email workflow blocks",
+    format: 5,
+    graph: graphOf(
+      [
+        node("start", "trigger", 0, {
+          trigger: "email",
+          connectionId: "mailbox-support",
+          folder: "INBOX",
+          from: "@example.com",
+          text: "order",
+          files: "only",
+        }),
+        node("answer", "llm", 300, { prompt: "Write the daily answer." }),
+        node("mail", "output", 600, {
+          target: "email",
+          connectionId: "mailbox-support",
+          action: "send",
+          to: "team@example.com",
+          title: "Daily answer",
+          mode: "draft",
+        }),
+      ],
+      [edge("start", "answer"), edge("answer", "mail")],
+    ),
+    replies: ["Hello."],
+    steps: { answer: "done", mail: "done" },
+    posts: ["email"],
+  },
 ];
+
+const LINKED_TITLES = ["Discord, Telegram and Slack", "Email"];
 
 let modelReplies: string[] = [];
 const modelPrompts: string[] = [];
@@ -487,6 +519,7 @@ async function openHost(name: string): Promise<Host> {
       discordSend: posted("discord"),
       telegramSend: posted("telegram"),
       slackSend: posted("slack"),
+      emailSend: posted("email"),
       changed: () => {},
       rearm: () => {},
       timezone: () => "UTC",
@@ -675,7 +708,7 @@ try {
     afterMove.graph.nodes.find((candidate) => candidate.id === "ok"),
   );
 
-  const portable = FIXTURES.filter((fixture) => fixture.title !== "Discord, Telegram and Slack");
+  const portable = FIXTURES.filter((fixture) => !LINKED_TITLES.includes(fixture.title));
   const filesA: string[] = [];
   const filesB: string[] = [];
   const logo = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -806,11 +839,10 @@ try {
   );
   const relinked = transferred.filter((entry: { relink?: boolean }) => entry.relink === true);
   check(
-    "a transfer marks only the workflow with chat app links and warns to link it again",
-    relinked.length === 1 &&
-      relinked[0].title === "Discord, Telegram and Slack" &&
-      warnings.includes(
-        sourceText("error.import.transferWorkflowConnection", { name: "Discord, Telegram and Slack" }),
+    "a transfer marks only the workflows with chat app or mailbox links and warns to link them again",
+    same(relinked.map((entry: { title: string }) => entry.title).sort(), LINKED_TITLES) &&
+      LINKED_TITLES.every((name) =>
+        warnings.includes(sourceText("error.import.transferWorkflowConnection", { name })),
       ) &&
       warnings.includes(sourceText("error.import.transferWorkflowPaused")),
     warnings,

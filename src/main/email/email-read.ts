@@ -271,6 +271,27 @@ const readUnknown = Effect.fn("EmailRead.unknown")(function* (
   return read;
 });
 
+export const readOneMessage = Effect.fn("EmailRead.one")(function* (
+  session: ImapSession,
+  ref: EmailMessageRef,
+  owner: EmailOwner,
+) {
+  const own: ReadOwner = { address: owner.address, aliases: owner.aliases, catchAll: owner.catchAll, sentFolder: null };
+  const read = yield* session.withMailbox(ref.folderPath, () => readUnknown(session, ref.folderPath, [ref.uid], own));
+  return read[0]?.message ?? null;
+});
+
+export const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
+  session: ImapSession,
+  folderPath: string,
+  messageId: string,
+) {
+  const found = yield* session.withMailbox(folderPath, () =>
+    session.call((client) => client.search({ header: { "message-id": messageId } }, { uid: true })),
+  );
+  return [...(found || [])].sort((left, right) => right - left)[0] ?? null;
+});
+
 const readFolder = Effect.fn("EmailRead.folder")(function* (
   session: ImapSession,
   scope: MessageCacheScope,
