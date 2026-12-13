@@ -18,7 +18,7 @@ const WARNING_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.providerModelReroutedCyber",
 ]);
 
-export function isRetryNotice(message: string): boolean {
+function isRetryNotice(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
 }
 
