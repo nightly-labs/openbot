@@ -18,7 +18,22 @@ import {
 } from "@openbot/ui";
 import { ResizableTextarea } from "@openbot/ui/components/ResizableTextarea";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
+
+function sameSettings(a: HostDecisionSettings, b: HostDecisionSettings): boolean {
+  return (
+    a.enabled === b.enabled &&
+    a.provider === b.provider &&
+    a.model === b.model &&
+    a.threshold === b.threshold &&
+    a.timeoutMs === b.timeoutMs &&
+    a.fallback === b.fallback
+  );
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
 
 export function ServerDecisionModelsSetting(props: {
   serverId: string;
@@ -63,6 +78,7 @@ export function ServerDecisionModelsSetting(props: {
     const current = settings();
     if (!current) return;
     const next = { ...current, ...patch };
+    if (sameSettings(current, next)) return;
     setSettings(next);
     setSaving(true);
     try {
@@ -113,9 +129,14 @@ export function ServerDecisionModelsSetting(props: {
     }
   }
 
-  const providers = () => [...new Set(models().map((model) => model.provider))];
-  const providerModels = () => models().filter((model) => model.provider === settings()?.provider);
-  const selected = () => providerModels().find((model) => model.id === settings()?.model);
+  const providers = createMemo(() => [...new Set(models().map((model) => model.provider))], {
+    equals: sameIds,
+  });
+  const providerModels = createMemo(() => models().filter((model) => model.provider === settings()?.provider), {
+    equals: (a, b) => a.length === b.length && a.every((model, index) => model.id === b[index]?.id),
+  });
+  const modelIds = createMemo(() => providerModels().map((model) => model.id), { equals: sameIds });
+  const selected = createMemo(() => providerModels().find((model) => model.id === settings()?.model));
 
   return (
     <SettingsSection title={t("server.settings.decisionModels.title")}>
@@ -174,7 +195,7 @@ export function ServerDecisionModelsSetting(props: {
                 </ItemContent>
                 <Select<string>
                   class="settings-modal-select"
-                  options={providerModels().map((model) => model.id)}
+                  options={modelIds()}
                   value={current().model}
                   disabled={props.disabled || saving()}
                   onChange={(model) => {
@@ -205,7 +226,11 @@ export function ServerDecisionModelsSetting(props: {
                   step="0.05"
                   value={String(current().threshold)}
                   disabled={props.disabled || saving()}
-                  onValueChange={(value) => void change({ threshold: Number(value) })}
+                  onChange={(event) => {
+                    const threshold = Number(event.currentTarget.value);
+                    if (!Number.isFinite(threshold)) return;
+                    void change({ threshold: Math.min(1, Math.max(0, threshold)) });
+                  }}
                 />
               </Item>
               <Item class="settings-modal-row">

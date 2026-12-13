@@ -42,25 +42,33 @@ export class ServerDecisionPreferenceStore {
   }
 
   readonly set = Effect.fn("ServerDecisionPreference.set")((settings: HostDecisionSettings) =>
-    this.#writes.withPermit(
-      Effect.uninterruptible(
-        writePreferenceFile(this.#path, { ...settings, version: 1 }).pipe(
-          Effect.map(() => {
-            const changed =
-              this.#settings.enabled !== settings.enabled ||
-              this.#settings.provider !== settings.provider ||
-              this.#settings.model !== settings.model ||
-              this.#settings.threshold !== settings.threshold ||
-              this.#settings.timeoutMs !== settings.timeoutMs ||
-              this.#settings.fallback !== settings.fallback;
-            this.#settings = { ...settings, version: 1 };
-            const current = this.get();
-            if (changed) for (const listener of this.#listeners) listener(current);
-            return current;
-          }),
+    Effect.gen({ self: this }, function* () {
+      const next: HostDecisionSettings = { ...settings, version: 1 };
+      if (sameDecisionSettings(this.#settings, next)) return this.get();
+      return yield* this.#writes.withPermit(
+        Effect.uninterruptible(
+          writePreferenceFile(this.#path, next).pipe(
+            Effect.map(() => {
+              this.#settings = next;
+              const current = this.get();
+              for (const listener of this.#listeners) listener(current);
+              return current;
+            }),
+          ),
         ),
-      ),
-    ),
+      );
+    }),
+  );
+}
+
+function sameDecisionSettings(a: HostDecisionSettings, b: HostDecisionSettings): boolean {
+  return (
+    a.enabled === b.enabled &&
+    a.provider === b.provider &&
+    a.model === b.model &&
+    a.threshold === b.threshold &&
+    a.timeoutMs === b.timeoutMs &&
+    a.fallback === b.fallback
   );
 }
 
