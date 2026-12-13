@@ -103,15 +103,12 @@ export function ConversationThread() {
   const takeoverShown = () => props.browserTakeover !== undefined || browserTakeoverResolution() !== null;
   const locationAsked = () => browserTabs().some((tab) => tab.permissionRequest !== undefined);
   const hasAttention = createMemo(() => takeoverShown() || locationAsked() || props.prompt !== undefined);
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const conversation = props.threads?.conversation;
-      const messages = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
-      return messages ? toAgentMessages(messages, props.agent?.id) : [];
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const conversation = props.threads?.conversation;
+    const messages = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
+    return messages ? toAgentMessages(messages, props.agent?.id) : [];
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const streamHeld = createTurnStreamHold(() => props.threads?.open?.activeTurnId);
   const shownMessages = createMemo(() =>
     withQuestionContext(
