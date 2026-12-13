@@ -806,8 +806,7 @@ function AccountsSection(props: SectionProps) {
   const keyOffered = () => Boolean(hasKeyAccounts(props.option.id) && keyText() && props.accountActions?.connectKey);
   const addMenuOffered = () => !keyOffered() && props.row.accountCodeOffered();
   const addKeyButtonOffered = () => !keyOffered() && apiKeyAccountOffered();
-  const addDisabled = () =>
-    props.disabled || !props.row.accountsOffered() || accounts().length >= maxAccounts() || adding();
+  const addOtherWayDisabled = () => props.disabled || accounts().length >= maxAccounts() || adding();
   const [keyTarget, setKeyTarget] = createSignal<string | null | undefined>(undefined);
   const keyApi = (accountId: string | null): ProviderKeyApi => ({
     onHost: !props.accountActions?.local,
@@ -918,7 +917,7 @@ function AccountsSection(props: SectionProps) {
             variant="outline"
             size="sm"
             aria-label={t("provider.account.addLabel", { name: props.option.name })}
-            disabled={addDisabled()}
+            disabled={props.disabled || !props.row.accountsOffered() || accounts().length >= maxAccounts() || adding()}
             onClick={() => (keyOffered() ? setKeyTarget(null) : props.row.addAccount())}
           >
             <UserRoundPlus aria-hidden="true" />
@@ -929,7 +928,7 @@ function AccountsSection(props: SectionProps) {
               type="button"
               variant="outline"
               size="sm"
-              disabled={addDisabled()}
+              disabled={addOtherWayDisabled()}
               onClick={() => setKeyTarget(null)}
             >
               <KeyRound aria-hidden="true" />
@@ -940,7 +939,7 @@ function AccountsSection(props: SectionProps) {
             <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
               <MenuTrigger
                 label={t("provider.account.moreActions", { name: t("provider.account.add") })}
-                disabled={props.disabled || accounts().length >= maxAccounts() || adding()}
+                disabled={addOtherWayDisabled()}
               />
               <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
                 <DropdownMenu.Content>
