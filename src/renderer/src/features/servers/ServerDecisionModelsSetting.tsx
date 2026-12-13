@@ -184,12 +184,19 @@ export function ServerDecisionModelsSetting(props: {
               }),
         );
       } else {
+        const best = answer.probabilities
+          ? Object.entries(answer.probabilities).sort((left, right) => right[1] - left[1])[0]?.[0]
+          : undefined;
+        const rounded = Math.round(answer.score ?? 0);
         setResult(
           answer.score === undefined
             ? invalid
             : t("server.settings.decisionModels.testScoreResult", {
                 model: response.model,
-                label: answer.legend?.[String(Math.round(answer.score))] ?? String(Math.round(answer.score)),
+                label:
+                  (best === undefined ? undefined : answer.legend?.[best]) ??
+                  answer.legend?.[String(rounded)] ??
+                  String(rounded),
                 score: String(answer.score),
                 confidence: (answer.confidence ?? 0).toFixed(3),
               }),
