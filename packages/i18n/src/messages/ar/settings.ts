@@ -94,7 +94,7 @@ export const messages = {
   "settings.keepRunning.title": "إبقاء OpenBot يعمل في الخلفية",
   "settings.keepRunning.description": "إبقاء المهام النشطة قيد التشغيل بعد إغلاق النافذة.",
   "settings.menuBar.title": "عرض OpenBot في شريط القوائم",
-  "settings.menuBar.description": "فتح OpenBot أو إنهاؤه من أيقونة في شريط القوائم.",
+  "settings.menuBar.description": "اطرح سؤالًا عن الشاشة أو افتح OpenBot من شريط القوائم.",
   "settings.keepAwake.title": "إبقاء هذا الحاسوب في وضع التشغيل",
   "settings.keepAwake.description":
     "تعمل المهام الدورية في موعدها ما دام الحاسوب متصلًا بالكهرباء. يمكن أن تنطفئ الشاشة مع ذلك.",

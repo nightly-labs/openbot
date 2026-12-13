@@ -30,6 +30,7 @@ import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
+import { ScreenAskHost } from "./features/screen-ask/ScreenAskHost";
 import { DefaultServerRecovery } from "./features/servers/DefaultServerRecovery";
 import { EmptyWorkspace } from "./features/servers/EmptyWorkspace";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
@@ -499,6 +500,7 @@ export function WorkspaceShell(props: {
               <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />
+                <ScreenAskHost />
               </Show>
             </>
           }

@@ -7,6 +7,7 @@ import type {
   AgentDockExtent,
   AgentDockInputRect,
   AgentDockPresentation,
+  ScreenAskTarget,
   SetAgentDockInteractiveInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -98,6 +99,25 @@ export class AgentDockWindowController {
 
   get dockRendererIds(): ReadonlySet<number> {
     return new Set(this.#liveWindows().map(({ rendererId }) => rendererId));
+  }
+
+  showScreenChat(target: ScreenAskTarget, displayId: number): boolean {
+    const dock = this.#presentation;
+    if (!dock?.canAskScreen || dock.serverId !== target.serverId) return false;
+    const entry = this.#liveWindows().find((item) => item.displayId === displayId);
+    if (!entry?.window.isVisible()) return false;
+    if (this.#chatOwner !== null || entry.keyboard) {
+      if (entry.rendererId !== this.#chatOwner) return false;
+      const chat = dock.chats.find(({ seat }) => seat.kind === "agent" && seat.id === target.agentId);
+      if (!chat || chat.thread) return false;
+    }
+    const seated = dock.seats.some((seat) => seat.kind === "agent" && seat.agent.id === target.agentId);
+    if (
+      !seated &&
+      (dock.seats.length >= AGENT_DOCK_LIMITS.seats || !dock.available.some((agent) => agent.id === target.agentId))
+    )
+      return false;
+    return sendToRenderer(entry.window, IPC_ENDPOINTS.agentDock.screenChat, target);
   }
 
   #liveWindows(): DockWindow[] {
