@@ -217,6 +217,10 @@ export function openCodeUserConfigHasMediaSetup(
   });
 }
 
+export function openCodeUserConfigSetsMediaTools(env: NodeJS.ProcessEnv, home = homedir()): boolean {
+  return openCodeUserConfigHasMediaSetup(env, () => false, home);
+}
+
 const OPENCODE_SECOND_MAJOR_CONFIG_FILES = ["opencode.json", "opencode.jsonc"] as const;
 
 const UserExperimental = Schema.Struct({ experimental: Schema.optional(Schema.JsonObject) });

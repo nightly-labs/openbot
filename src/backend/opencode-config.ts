@@ -247,6 +247,21 @@ export function hasCustomProviderMediaKey(
   );
 }
 
+export function hasCompatibleProviderOverCatalogMedia(
+  providers: readonly CustomProviderConfig[],
+  media: { readonly fromCatalog: boolean; readonly paysForMedia: (provider: string) => boolean },
+): boolean {
+  return (
+    media.fromCatalog &&
+    providers.some(
+      (provider) =>
+        provider.models.length > 0 &&
+        providerEntry(provider).npm === OPENCODE_COMPATIBLE_NPM &&
+        media.paysForMedia(provider.id),
+    )
+  );
+}
+
 function customProviderEntries(
   providers: readonly CustomProviderConfig[],
 ): Readonly<Record<string, OpenCodeProviderEntry>> | null {
