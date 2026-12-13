@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
+import { basename } from "node:path";
 import { promisify } from "node:util";
 import { Duration, Effect } from "effect";
 
@@ -90,6 +91,11 @@ function processArgs(entry: ProcessEntry): Effect.Effect<readonly string[]> {
   );
 }
 
+function processExecutable(entry: ProcessEntry): Effect.Effect<string | null> {
+  if (entry.args) return Effect.succeed(entry.args[0] ? basename(entry.args[0]) : null);
+  return Effect.tryPromise(() => readlink(`/proc/${entry.pid}/exe`)).pipe(Effect.orElseSucceed(() => null));
+}
+
 export const findDetachedHelpers = Effect.fn("DetachedHelpers.find")(function* (
   rootPid: number,
   matches: DetachedHelperMatch,
@@ -109,13 +115,13 @@ export const findDetachedHelpers = Effect.fn("DetachedHelpers.find")(function* (
   const leaders = descendants.filter(
     (entry) => !entry.zombie && entry.group === entry.pid && entry.group !== root.group,
   );
-  if (leaders.length === 0) return [];
-  const executable = (yield* processArgs(root))[0];
-  if (executable === undefined) return [];
   const helpers: DetachedHelperProcess[] = [];
   for (const entry of leaders) {
-    const args = yield* processArgs(entry);
-    if (args[0] === executable && matches(args)) helpers.push({ pid: entry.pid, startedAt: entry.startedAt });
+    const parent = table.find((candidate) => candidate.pid === entry.ppid);
+    if (!parent || !matches(yield* processArgs(entry))) continue;
+    const executable = yield* processExecutable(entry);
+    if (executable !== null && executable === (yield* processExecutable(parent)))
+      helpers.push({ pid: entry.pid, startedAt: entry.startedAt });
   }
   return helpers;
 });
