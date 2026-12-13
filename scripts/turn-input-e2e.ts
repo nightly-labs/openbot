@@ -9,6 +9,8 @@ import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
 
+const LOCAL_TIME_BLOCK = "<openbot_local_time>\n";
+
 const OUT = resolve(import.meta.dirname, "../.openbot-build/turn-input-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-turn-input-"));
 const userData = join(root, "user-data");
@@ -103,6 +105,7 @@ process.stdin.on("data", (chunk) => {
 interface TurnStart {
   threadId: string;
   text: string;
+  localTime: boolean;
 }
 
 interface TurnReport {
@@ -153,8 +156,10 @@ function turnStarts(): TurnStart[] {
     if (!isRecord(entry) || getString(entry, "method") !== "turn/start" || !isRecord(entry.params)) return [];
     const threadId = getString(entry.params, "threadId");
     const input = Array.isArray(entry.params.input) ? entry.params.input : [];
-    const text = input.flatMap((item) => (isRecord(item) && getString(item, "text")) || []).join("\n");
-    return threadId ? [{ threadId, text }] : [];
+    const texts = input.flatMap((item) => (isRecord(item) && getString(item, "text")) || []);
+    const localTime = texts.some((text) => text.startsWith(LOCAL_TIME_BLOCK));
+    const text = texts.filter((text) => !text.startsWith(LOCAL_TIME_BLOCK)).join("\n");
+    return threadId ? [{ threadId, text, localTime }] : [];
   });
 }
 
@@ -224,6 +229,10 @@ try {
     passed: false,
   };
   assert.equal(chatStarts.length, 2, "the queued messages did not start one turn");
+  assert.ok(
+    chatStarts.every((start) => start.localTime),
+    "a chat turn has no local time block",
+  );
   assert.ok(merged.startsWith("This turn starts with 3 messages."), merged);
   const order = ["Second message.", "Third message.", "Fourth message."].map((text) => merged.indexOf(text));
   assert.ok(order.every((index, position) => index >= 0 && (position === 0 || index > (order[position - 1] ?? -1))));
