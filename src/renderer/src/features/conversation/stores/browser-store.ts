@@ -639,6 +639,12 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     deps.props.onActivateBrowserTab(tabId);
   }
 
+  function browserTabWithAddress(address: string): BrowserTab | undefined {
+    if (!browserInteractionAvailable()) return;
+    const url = canonicalBrowserUrl(browserAddressUrl(address.trim()));
+    return browserTabs().find((tab) => !closingBrowserTabIds.has(tab.id) && canonicalBrowserUrl(tab.url) === url);
+  }
+
   function showBrowserTabOf(agent: Pick<AgentProfile, "id" | "threadId">, tabId: string) {
     if (!browserInteractionAvailable() || closingBrowserTabIds.has(tabId)) return false;
     const index = tabsOwnedBy(agent).findIndex((tab) => tab.id === tabId);
@@ -971,6 +977,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     openBrowserAddress,
     closeBrowserTab,
     activateBrowserTab,
+    browserTabWithAddress,
     showBrowserTabOf,
     browserTabOwner,
     reloadBrowserTab,

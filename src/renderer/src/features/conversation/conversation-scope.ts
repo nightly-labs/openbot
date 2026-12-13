@@ -75,6 +75,7 @@ import {
   workspaceAgentOfPath,
 } from "./quoted-text";
 import type { SkillSuggestionSaveResult } from "./SkillSuggestionChatCard";
+import { pageTabsShown } from "./side-panel-page-tabs";
 import { createActivityStore } from "./stores/activity-store";
 import { createBrowserStore } from "./stores/browser-store";
 import { createComposerActions } from "./stores/composer-actions";
@@ -675,6 +676,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openBrowserAddress,
     closeBrowserTab,
     activateBrowserTab,
+    browserTabWithAddress,
     showBrowserTabOf,
     browserTabOwner,
     reloadBrowserTab,
@@ -2779,6 +2781,11 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   });
 
+  function showLinkTab(tabId: string) {
+    if (props.activeBrowserTabId !== tabId) activateBrowserTab(tabId);
+    setActiveRightPanel(pageTabsShown() && !browserWindowShown() ? "browser" : "browser-expanded");
+  }
+
   async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
     const target = currentTarget();
     const runtime = conversationRuntime(props);
@@ -2788,11 +2795,13 @@ export function createConversationViewScope(props: ConversationProps) {
         props.openLinksInBrowser &&
         props.server?.kind !== "remote" &&
         props.browserEnabled !== false &&
-        builtInBrowserPage(url) &&
-        (await openBrowserAddress(url, true))
+        builtInBrowserPage(url)
       ) {
-        setActiveRightPanel("browser");
-        return;
+        const tab = browserTabWithAddress(url) ?? (await openBrowserAddress(url, true));
+        if (tab) {
+          showLinkTab(tab.id);
+          return;
+        }
       }
       if (target && runtime.agent.openMessageLink) {
         const page = await runtime.agent.openMessageLink({ agentId: target.agentId, url }, target.serverId);
