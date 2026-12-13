@@ -63,11 +63,11 @@ async function seedWorkflow(page: Page, title: string): Promise<string> {
   return created.summary.id;
 }
 
-function breakNextRunDate(record: DevInstanceRecord, workflowId: string): number {
+function setNextRunDate(record: DevInstanceRecord, workflowId: string, value: string | null): number {
   const database = new Database(join(appDataDirectory(), record.profile, "openbot.db"));
   try {
     database.run("PRAGMA busy_timeout = 5000");
-    return database.run("UPDATE workflow_triggers SET next_due_at = ? WHERE workflow_id = ?", [BAD_DATE, workflowId])
+    return database.run("UPDATE workflow_triggers SET next_due_at = ? WHERE workflow_id = ?", [value, workflowId])
       .changes;
   } finally {
     database.close();
@@ -125,7 +125,7 @@ try {
   created.push(goodId);
   const brokenId = await seedWorkflow(page, brokenTitle);
   created.push(brokenId);
-  const changed = breakNextRunDate(record, brokenId);
+  const changed = setNextRunDate(record, brokenId, BAD_DATE);
   assert.equal(changed, 1, "The trigger row of the broken workflow was not found.");
 
   await showWorkflowsPage(page);
@@ -161,6 +161,17 @@ try {
     .getByRole("button", { name: `Open ${goodTitle}`, exact: true })
     .click();
   await page.getByRole("main", { name: `Workflow canvas: ${goodTitle}`, exact: true }).waitFor({ timeout: WAIT_MS });
+  const rememberedAfterTab = await rememberedLastWorkflows(page);
+
+  await page
+    .getByRole("tablist", { name: "Open workflows" })
+    .getByRole("tab", { name: new RegExp(`^${brokenTitle}`) })
+    .click();
+  await failedNotice(page).waitFor({ timeout: WAIT_MS });
+  const repaired = setNextRunDate(record, brokenId, null);
+  await failedNotice(page).getByRole("button", { name: "Try again", exact: true }).click();
+  await page.getByRole("main", { name: `Workflow canvas: ${brokenTitle}`, exact: true }).waitFor({ timeout: WAIT_MS });
+  const openedAfterRepair = (await failedNotice(page).count()) === 0;
 
   await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Agents", exact: true }).click();
   await page.getByRole("main", { name: /^Workflow canvas: / }).waitFor({ state: "detached", timeout: WAIT_MS });
@@ -173,6 +184,9 @@ try {
     menusAfterFailure,
     shownAfterRetry,
     shownFromTab,
+    rememberedAfterTab,
+    repaired,
+    openedAfterRepair,
     noticeAfterOpen,
     leftWorkflows,
     halted,
@@ -186,6 +200,9 @@ try {
   assert.equal(menusAfterFailure, 0, "A menu of the failed canvas stayed open.");
   assert.equal(noticeAfterOpen, 0, "The notice stayed after another workflow opened.");
   assert.ok(shownFromTab, "The tab of the broken workflow did not show the notice.");
+  assert.ok(!rememberedAfterTab.includes(brokenId), "The failed workflow became the last opened workflow again.");
+  assert.equal(repaired, 1, "The trigger row of the broken workflow was not repaired.");
+  assert.ok(openedAfterRepair, "Try again did not open the repaired workflow.");
   assert.ok(leftWorkflows, "The window did not leave the Workflows page.");
   assert.deepEqual(halted, [], "The renderer stopped its updates.");
 } finally {

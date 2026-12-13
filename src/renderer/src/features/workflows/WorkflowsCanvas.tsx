@@ -335,8 +335,13 @@ export function WorkflowsCanvas(props: {
       presentation: "alert",
       cause_code: classifyFailure(untrack(error)),
     });
-    workflows.forgetLast(workflowId);
+    workflows.markOpenFailed(workflowId);
     setFailedId(workflowId);
+  };
+  const retryCanvas = (workflowId: string) => {
+    void workflows.retryOpen(workflowId).then((opened) => {
+      if (opened && failedId() === workflowId) setFailedId(undefined);
+    });
   };
   const createWorkflow = () => void workflows.props.onCreate({ title: t("workflow.canvas.untitled") });
   return (
@@ -358,7 +363,7 @@ export function WorkflowsCanvas(props: {
               <WorkflowOpenFailed
                 workflows={workflows.props.library}
                 failedId={workflow().summary.id}
-                onRetry={() => setFailedId(undefined)}
+                onRetry={() => retryCanvas(workflow().summary.id)}
                 onOpen={workflows.props.onSelect}
                 onCreate={createWorkflow}
               />

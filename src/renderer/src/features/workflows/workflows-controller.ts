@@ -164,11 +164,11 @@ function rememberLastWorkflow(hostKey: string, workflowId: string): void {
     }
   } catch {}
 }
-function forgetLastWorkflow(hostKey: string, workflowId: string): void {
+function forgetLastWorkflow(hostKey: string, workflowId: string, fallback: string | undefined): void {
   try {
-    if (window.localStorage.getItem(lastWorkflowKey(hostKey)) === workflowId) {
-      window.localStorage.removeItem(lastWorkflowKey(hostKey));
-    }
+    if (window.localStorage.getItem(lastWorkflowKey(hostKey)) !== workflowId) return;
+    if (fallback === undefined) window.localStorage.removeItem(lastWorkflowKey(hostKey));
+    else window.localStorage.setItem(lastWorkflowKey(hostKey), fallback);
   } catch {}
 }
 
@@ -411,6 +411,9 @@ export function createWorkflowsController(
   };
 
   let library: readonly WorkflowSummary[] | undefined;
+  const failedOpens = new Set<string>();
+  let lastSaved = hostKey === undefined ? undefined : readLastWorkflow(hostKey);
+  let earlierLast: string | undefined;
   const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
     const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
@@ -435,7 +438,9 @@ export function createWorkflowsController(
     const detail = shown && known && next.revision < known.revision ? shown : next;
     const newer = known !== undefined && next.revision > known.revision;
     const idle = seen === edits && writing === 0 && pending === undefined;
-    if (hostKey !== undefined) {
+    if (hostKey !== undefined && !failedOpens.has(workflowId)) {
+      if (lastSaved !== workflowId) earlierLast = lastSaved;
+      lastSaved = workflowId;
       rememberLastWorkflow(hostKey, workflowId);
       const entry = cache.get(hostKey);
       if (entry) entry.last = workflowId;
@@ -1206,12 +1211,29 @@ export function createWorkflowsController(
   const hostDownload = host.downloadMedia;
   const downloadMedia = hostDownload ? (attachmentId: string) => reported(hostDownload(attachmentId)) : undefined;
 
-  const forgetLast = (workflowId: string) => {
+  const markOpenFailed = (workflowId: string) => {
+    failedOpens.add(workflowId);
     if (hostKey === undefined) return;
-    forgetLastWorkflow(hostKey, workflowId);
+    const fallback = earlierLast !== undefined && !failedOpens.has(earlierLast) ? earlierLast : undefined;
+    forgetLastWorkflow(hostKey, workflowId, fallback);
+    if (lastSaved === workflowId) lastSaved = fallback;
     const entry = cache.get(hostKey);
-    if (entry?.last === workflowId) delete entry.last;
+    if (entry?.last !== workflowId) return;
+    if (fallback === undefined) delete entry.last;
+    else entry.last = fallback;
   };
+  const retryOpen = (workflowId: string): Promise<boolean> =>
+    read(workflowId).then(
+      (next) => {
+        if (next === undefined || disposed) return false;
+        failedOpens.delete(workflowId);
+        return true;
+      },
+      (error: unknown) => {
+        report(error);
+        return false;
+      },
+    );
 
   return {
     detail: () => stored()?.detail,
@@ -1229,6 +1251,7 @@ export function createWorkflowsController(
     spots,
     github,
     props,
-    forgetLast,
+    markOpenFailed,
+    retryOpen,
   };
 }
