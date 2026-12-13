@@ -5,6 +5,7 @@ import type {
   QueueSnapshot,
   ReorderQueueInput,
   SteerQueuedMessageInput,
+  TeamRole,
   UpdateQueuedMessageInput,
 } from "@openbot/contracts/ipc";
 import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
@@ -37,6 +38,7 @@ export interface QueueControlsHooks {
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
+  senderRole(memberId: string | undefined): TeamRole | null;
   closedQuestions(deliveryId: string): readonly string[];
   turnSession(turnId: string): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
@@ -354,6 +356,7 @@ export class QueueControls {
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(context.delivery.messageId),
+              senderRole: this.#hooks.senderRole(this.#mailbox.senderMember(context.delivery.messageId)?.id),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),
               steerFramedAsUser: providerForAgent(agent) === "claude",
               steersQuietTurn,

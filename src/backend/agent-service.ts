@@ -190,6 +190,7 @@ import {
   type SkillLearningMode,
   sameAgentBrowserProfile,
   sameAgentModelChoice,
+  type TeamRole,
   TURN_RETRY_MODEL_LIMIT,
   type TurnRetryOffer,
   WORKFLOW_BUILDER_AGENT_ID,
@@ -590,6 +591,7 @@ export interface AgentServiceOptions {
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
+  personRole?: ((personId: string) => TeamRole | null) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   sidebarLayout?: AgentSidebar | null;
   libraryFolders?: AgentLibraryFolders | null;
@@ -775,6 +777,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #liveVoiceRelayed = new Map<string, LiveVoiceRelayed>();
   readonly #fromChrome = new Set<string>();
   readonly #clientComputer: ClientComputer | null;
+  readonly #personRole: ((personId: string) => TeamRole | null) | undefined;
   readonly #closedQuestionNotes = new Map<string, { threadId: string; titles: readonly string[] }>();
   readonly #queue: QueueControls;
   readonly #attachments: AttachmentGateway;
@@ -817,6 +820,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   constructor(options: AgentServiceOptions) {
     super();
     this.#clientComputer = options.clientComputer ?? null;
+    this.#personRole = options.personRole;
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#sharedInstructions = options.sharedInstructions;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
@@ -2178,6 +2182,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
         sharedComputers: (memberId) => this.#sharedComputers(memberId),
+        senderRole: (memberId) => (memberId === undefined ? null : (this.#personRole?.(memberId) ?? null)),
         closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
         isStopping: () => this.#stopping,
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
@@ -2313,6 +2318,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
         sharedComputers: (memberId) => this.#sharedComputers(memberId),
+        senderRole: (memberId) => (memberId === undefined ? null : (this.#personRole?.(memberId) ?? null)),
         closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
         turnSession: (turnId) => this.#turn.turnSession(turnId),
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
