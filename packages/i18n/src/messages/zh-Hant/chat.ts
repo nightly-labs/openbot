@@ -190,6 +190,7 @@ export const messages = {
   "chat.marker.openRoutine": "開啟例行任務 {name}",
   "chat.marker.openRoutineThread": "開啟討論串",
   "chat.marker.openRoutineThreadOf": "開啟 {name} 的討論串",
+  "chat.marker.openThread": "開啟討論串 {name}",
   "chat.marker.unavailable": "無法使用",
   "chat.marker.contextReset": "已開始新聊天",
   "chat.marker.instructionsView": "檢視",

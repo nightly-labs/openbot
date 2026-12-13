@@ -233,6 +233,7 @@ export const messages = {
   "chat.marker.openRoutine": "Otwórz rutynę {name}",
   "chat.marker.openRoutineThread": "Otwórz wątek",
   "chat.marker.openRoutineThreadOf": "Otwórz wątek {name}",
+  "chat.marker.openThread": "Otwórz wątek {name}",
   "chat.marker.unavailable": "Niedostępne",
   "chat.marker.contextReset": "Rozpoczęto nowy czat",
   "chat.marker.instructionsView": "Pokaż",

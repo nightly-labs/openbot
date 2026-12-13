@@ -39,6 +39,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "Sağlayıcı seçin",
   "onboarding.setup.providerList": "{providers} ya da {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus veya Pro planı",
+  "onboarding.provider.claudePlan": "Claude Pro veya Max planı",
+  "onboarding.provider.installing": "Yükleniyor…",
+  "onboarding.provider.waiting": "Oturum açılması bekleniyor",
+  "onboarding.provider.useCode": "Kod kullan",
+  "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "Ücretsiz modeller, hesap açmanıza gerek yok",
   "onboarding.provider.googlePlan": "Google AI Pro ya da Ultra aboneliği",
   "onboarding.provider.cursorPlan": "Cursor planı veya API anahtarı",
@@ -115,6 +122,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot bir yapay zekâ aboneliği içermez. Ajan oluşturmadan önce kendi sağlayıcınızı bu sunucuya bağlayın.",
   "onboarding.server.label": "Bu sunucunun yapay zekâ sağlayıcısını seçin",
-  "onboarding.server.hint": "Oturum bilgileri sunucuda kalır. Her ajanın sağlayıcısını daha sonra değiştirebilirsiniz.",
+  "onboarding.server.hint": "Oturum bu sunucuda açık kalır.",
   "onboarding.server.continue": "Devam",
 } as const satisfies PartialTranslation<typeof source>;

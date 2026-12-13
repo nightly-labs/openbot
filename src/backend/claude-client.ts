@@ -871,6 +871,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #cliApiKey = false;
   #accountRead = false;
   readonly readHistory: ReadProviderHistory;
+  readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
     scope: () => this.#scope,
     releaseAfterMs: CLAUDE_THREAD_IDLE_RELEASE_MS,
@@ -4157,6 +4158,12 @@ const writeClaudeFlagSettings = Effect.fn("ClaudeAgentClient.writeFlagSettings")
   return file;
 });
 
+const CLAUDE_ALWAYS_LOADED_OPENBOT_TOOLS: ReadonlySet<string> = new Set([
+  ROUTINE_NO_UPDATE_TOOL,
+  "start_task",
+  "message_task",
+]);
+
 export function claudeOpenBotTools(
   call: (name: string, args: unknown) => Promise<CallToolResult>,
   channelTools = false,
@@ -4181,7 +4188,10 @@ export function claudeOpenBotTools(
     ...visibleToolDefinitions("claude")
       .filter((definition) => definition.name !== "ask_user")
       .map((definition) =>
-        claudeTool(definition, definition.name === ROUTINE_NO_UPDATE_TOOL ? { alwaysLoad: true } : undefined),
+        claudeTool(
+          definition,
+          CLAUDE_ALWAYS_LOADED_OPENBOT_TOOLS.has(definition.name) ? { alwaysLoad: true } : undefined,
+        ),
       ),
     ...channel.map((definition) => claudeTool(definition, { alwaysLoad: true })),
   ];

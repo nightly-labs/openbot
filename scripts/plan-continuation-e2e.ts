@@ -347,12 +347,18 @@ async function send(agentId: string, text: string, taskId?: string): Promise<str
   return deliveryId;
 }
 
+const turnEvent = (type: "turn-started" | "turn-completed", turnId: string) =>
+  current.events.some((event) => event.type === type && event.turnId === turnId);
+
 function settled(deliveryId: string, timeoutMs?: number) {
   return waitFor(
     `delivery ${deliveryId} to end`,
     () => {
-      const value = current.mailbox.getDelivery(deliveryId)?.delivery.status;
-      return ended(value) ? value : null;
+      const delivery = current.mailbox.getDelivery(deliveryId)?.delivery;
+      if (!ended(delivery?.status)) return null;
+      const turnId = delivery?.turnId;
+      const turnOpen = turnId && turnEvent("turn-started", turnId) && !turnEvent("turn-completed", turnId);
+      return turnOpen ? null : delivery?.status;
     },
     timeoutMs,
   );
@@ -1564,6 +1570,136 @@ try {
     return { taskId: task.id };
   });
 
+  await check("a side thread that the agent briefs gets one finish check continuation", async () => {
+    const agent = await createAgent("Background");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const brief = `Check the prices. ${verdicts(
+      { verdict: "continue", missing: "Open the price page of the second plan." },
+      { verdict: "continue", missing: "Write the answer in two lines." },
+    )} ${plan(
+      { steps: [], commands: ["fetch plan-one"], answer: "Plan one costs 10." },
+      { steps: [], commands: ["fetch plan-two"], answer: "Plan one costs 10. Plan two costs 12." },
+      { steps: [], commands: ["fetch plan-two"], answer: "Two lines." },
+    )}`;
+    const id = await send(
+      agent.id,
+      `Check the prices in the background. ${plan({
+        steps: [],
+        answer: "A thread checks the prices.",
+        calls: [{ tool: "start_task", arguments: { title: "Prices", brief } }],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const report = await waitFor("the thread's answer in the main chat", () =>
+      chatMessages(agent.id).find((message) => message.id.startsWith("task-report:")),
+    );
+    assert.equal(report.text, "Plan one costs 10. Plan two costs 12.", "The main chat shows the full last answer.");
+    await waitFor("the side thread to end", () =>
+      current.service.listQueue(agent.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    const notes = turnsSince(mark).filter((turn) => turn.note);
+    assert.equal(notes.length, 1, "Only one finish check continuation runs.");
+    const ran = loggedChecks()
+      .slice(checks)
+      .filter((entry) => entry.text.includes("Check the prices."));
+    assert.equal(ran.length, 1, "The continuation turn gets no second check.");
+    assert.ok(ran[0]?.text.includes("one of its own background threads"), "The check knows the brief.");
+    assert.ok(ran[0]?.text.includes('In a background thread, choose "continue" only when'));
+    const note = notes[0]?.text ?? "";
+    assert.ok(note.includes("Open the price page of the second plan."), "The note names the gap.");
+    assert.ok(note.includes("End with your complete final answer"), "The note asks for the full answer.");
+    assert.ok(!note.includes("The user already sees your last answer."));
+    return { continuations: notes.length, checks: ran.length };
+  });
+
+  await check("threads that the agent starts in one turn report to the agent", async () => {
+    const agent = await createAgent("Parallel");
+    const mark = loggedTurns().length;
+    const first = `Check plan one. ${plan(
+      {
+        steps: [
+          ["Fetch", "completed"],
+          ["Compare", "pending"],
+        ],
+        answer: "Fetched.",
+      },
+      {
+        steps: [
+          ["Fetch", "completed"],
+          ["Compare", "completed"],
+        ],
+        answer: "Plan one costs 10.",
+      },
+    )}`;
+    const second = `Check plan two. ${plan({ steps: [], answer: "Plan two costs 12." })}`;
+    const id = await send(
+      agent.id,
+      `Compare the plans in the background. ${plan({
+        steps: [],
+        answer: "Two threads check the plans.",
+        calls: [
+          { tool: "start_task", arguments: { title: "Plan one", brief: first } },
+          { tool: "start_task", arguments: { title: "Plan two", brief: second } },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    await waitFor("both answers to reach the agent", () =>
+      ["Plan one costs 10.", "Plan two costs 12."].every((answer) =>
+        turnsSince(mark).some((turn) => !turn.note && turn.text.includes(answer)),
+      ),
+    );
+    await waitFor("the queue to end", () =>
+      current.service.listQueue(agent.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    const shown = chatMessages(agent.id).filter((message) => message.id.startsWith("task-report:"));
+    assert.equal(shown.length, 0, "No answer shows in the main chat before the agent combines them.");
+    const note = await waitFor(
+      "the plan continuation note in the thread",
+      () => turnsSince(mark).find((turn) => turn.note && turn.text.includes("open steps"))?.text,
+    );
+    assert.ok(note.includes("End with your complete final answer"), "The plan note asks for the full answer.");
+    return { shown: shown.length };
+  });
+
+  await check("a user's message in a side thread keeps each finish check continuation", async () => {
+    const agent = await createAgent("ThreadUser");
+    const task = await runCauseEffect(
+      current.service.startTask({ agentId: agent.id, text: `Start. ${plan({ steps: [], answer: "Started." })}` }),
+    );
+    await waitFor("the side thread to start", () =>
+      current.service.readTask(agent.id, task.id).messages.some((message) => message.text === "Started."),
+    );
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const id = await send(
+      agent.id,
+      `Check the prices. ${verdicts(
+        { verdict: "continue", missing: "Open the price page of the second plan." },
+        { verdict: "continue", missing: "Open the price page of the third plan." },
+        { verdict: "done" },
+      )} ${plan(
+        { steps: [], commands: ["fetch plan-one"], answer: "Plan one costs 10." },
+        { steps: [], commands: ["fetch plan-two"], answer: "Plan two costs 12." },
+        { steps: [], commands: ["fetch plan-three"], answer: "Plan three costs 15." },
+      )}`,
+      task.id,
+    );
+    assert.equal(await settled(id), "completed");
+    const turns = turnsSince(mark);
+    assert.deepEqual(
+      turns.map((turn) => turn.note),
+      [false, true, true],
+      "Each continue verdict continues the request.",
+    );
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 3, "Each turn gets a check.");
+    assert.ok(!ran[0]?.text.includes("one of its own background threads"), "The check does not see a brief.");
+    assert.ok(turns[1]?.text.includes("The user already sees your last answer."));
+    return { turns: turns.length, checks: ran.length };
+  });
+
   await check("a routine run does not continue", async () => {
     const agent = await createAgent("Routine");
     const routine = current.service.createRoutine(
@@ -1755,6 +1891,91 @@ try {
     );
     return { turns: turns.length, checks: ran.length };
   });
+
+  await check(
+    "a slow finish check shows the request as done while it runs, and a gap starts the work again",
+    async () => {
+      const agent = await createAgent("Prompt");
+      const slowMs = 3_000;
+      const shownDone = (deliveryId: string) =>
+        current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === deliveryId)?.status ===
+          "completed" &&
+        !current.service.getRuntimeSnapshot().activeTurns.some((turn) => turn.agentId === agent.id) &&
+        current.events.some(
+          (event) =>
+            event.type === "runtime-snapshot" && !event.snapshot.activeTurns.some((turn) => turn.agentId === agent.id),
+        );
+
+      let mark = loggedTurns().length;
+      let checks = loggedChecks().length;
+      const gap = await send(
+        agent.id,
+        `Fix a.ts and b.ts. ${verdicts(
+          { verdict: "continue", missing: "Fix b.ts.", delayMs: slowMs },
+          { verdict: "done" },
+        )} ${plan(
+          { steps: [], commands: ["fix a.ts"], answer: "I fixed a.ts." },
+          { steps: [], commands: ["fix b.ts"], answer: "I fixed b.ts.", delayMs: 1_500 },
+        )}`,
+      );
+      await waitFor("the first slow check", () => loggedChecks().length > checks);
+      const checkStarted = Date.now();
+      assert.equal(turnsSince(mark).length, 1, "Only the first turn ran.");
+      assert.ok(shownDone(gap), "The request shows as done while the check runs.");
+      assert.ok(
+        current.service.workingAgents().some((working) => working.id === agent.id),
+        "The agent stays busy for restarts and settings while the check runs.",
+      );
+      const refusedDelete = await Effect.runPromise(
+        Effect.flip(
+          current.service.deleteConversationMessage(
+            { agentId: agent.id, messageId: gap },
+            { memberId: null, deleteAny: true },
+          ),
+        ),
+      );
+      assert.equal(
+        refusedDelete._tag === "MessageDeleteRefused" ? refusedDelete.reason : refusedDelete._tag,
+        "busy",
+        "The request cannot be deleted while the check runs.",
+      );
+      await waitFor("the continuation turn", () => turnsSince(mark).length === 2);
+      assert.ok(Date.now() - checkStarted >= slowMs - 500, "The continuation waits for the check.");
+      await waitFor(
+        "the request shows as working again during the continuation",
+        () =>
+          current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === gap)?.status === "running",
+      );
+      assert.equal(await settled(gap), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false, true],
+        "One continuation turn runs.",
+      );
+      assert.ok(turnsSince(mark)[1]?.text.includes("Fix b.ts."), "The note names the gap.");
+
+      mark = loggedTurns().length;
+      checks = loggedChecks().length;
+      const done = await send(
+        agent.id,
+        `Fix c.ts. ${verdicts({ verdict: "done", delayMs: slowMs })} ${plan({
+          steps: [],
+          commands: ["fix c.ts"],
+          answer: "I fixed c.ts.",
+        })}`,
+      );
+      await waitFor("the second slow check", () => loggedChecks().length > checks);
+      assert.ok(shownDone(done), "The request shows as done while the check runs.");
+      assert.equal(await settled(done), "completed");
+      assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after a done verdict.");
+      assert.equal(
+        current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === done)?.status,
+        "completed",
+      );
+      assert.equal(continuationLines(agent.id).length, 0, "No finish check line shows.");
+      return { slowMs };
+    },
+  );
 
   await check("the finish check keeps a long list request going while each turn makes progress", async () => {
     const agent = await createAgent("Persistent");

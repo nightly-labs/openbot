@@ -36,6 +36,13 @@ export const messages = defineMessages("onboarding", {
   "onboarding.setup.chooseProvider": "Choose a provider",
   "onboarding.setup.providerList": "{providers}, or {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus or Pro plan",
+  "onboarding.provider.claudePlan": "Claude Pro or Max plan",
+  "onboarding.provider.installing": "Installing…",
+  "onboarding.provider.waiting": "Waiting for sign-in",
+  "onboarding.provider.useCode": "Use code",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Free models, no account needed",
   "onboarding.provider.googlePlan": "Google AI Pro or Ultra plan",
   "onboarding.provider.cursorPlan": "Cursor plan or API key",
@@ -111,6 +118,6 @@ export const messages = defineMessages("onboarding", {
   "onboarding.server.description":
     "OpenBot does not include an AI subscription. Connect your own provider to this server before you make an agent.",
   "onboarding.server.label": "Choose the AI provider of this server",
-  "onboarding.server.hint": "The sign-in stays on the server. You can change the provider of each agent later.",
+  "onboarding.server.hint": "The sign-in stays on this server.",
   "onboarding.server.continue": "Continue",
 });

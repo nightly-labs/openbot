@@ -169,6 +169,7 @@ export const messages = {
   "chat.marker.openRoutine": "Rutini aç: {name}",
   "chat.marker.openRoutineThread": "Diziyi aç",
   "chat.marker.openRoutineThreadOf": "{name} mesaj dizisini aç",
+  "chat.marker.openThread": "{name} dizisini aç",
   "chat.marker.unavailable": "Mevcut değil",
   "chat.marker.contextReset": "Yeni sohbet başladı",
   "chat.marker.instructionsView": "Görüntüle",

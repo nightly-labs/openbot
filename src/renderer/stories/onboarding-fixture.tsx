@@ -126,6 +126,7 @@ type FakeProviderArgs = Pick<
   | "onUpdateProvider"
   | "onDownloadProvider"
   | "onCancelProviderDownload"
+  | "onCancelProviderSignIn"
   | "onInstallProvider"
   | "onRefreshProviders"
   | "providerKeys"
@@ -183,13 +184,13 @@ export function FakeProviderDownloads(props: {
   }
 
   function finishDownload(provider: AgentProviderId): void {
-    updateRuntime(provider, { phase: "finishing", progress: 100 });
+    updateRuntime(provider, { phase: "finishing", progress: null });
     rememberTimer(
       provider,
       window.setTimeout(() => {
         providerTimers.delete(provider);
         updateRuntime(provider, { phase: "ready", progress: 100 });
-        updateProvider(provider, { state: "sign-in-required", message: `Connect ${provider} to continue.` });
+        updateProvider(provider, { state: "sign-in-required", message: null });
       }, 700),
     );
   }
@@ -252,7 +253,7 @@ export function FakeProviderDownloads(props: {
       provider,
       window.setTimeout(() => {
         providerTimers.delete(provider);
-        updateProvider(provider, { state: "available", message: null });
+        updateProvider(provider, { state: "available", email: "person@example.com", message: null });
       }, 1_200),
     );
   }
@@ -274,9 +275,13 @@ export function FakeProviderDownloads(props: {
     onUpdateProvider: installUpdate,
     onDownloadProvider: downloadProvider,
     onCancelProviderDownload: cancelProviderDownload,
+    onCancelProviderSignIn: (provider) => {
+      clearProviderTimers(provider);
+      updateProvider(provider, { message: null });
+    },
     onInstallProvider: fn(),
     onRefreshProviders: undefined,
     providerKeys: providerKeyApi,
-    connection: createFakeConnection({ browser: connectProvider, finishAfterMs: 0 }),
+    connection: createFakeConnection({ browser: connectProvider, alternative: ["codex", "claude"], finishAfterMs: 0 }),
   });
 }

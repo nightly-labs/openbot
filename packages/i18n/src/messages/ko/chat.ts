@@ -163,6 +163,7 @@ export const messages = {
   "chat.marker.openRoutine": "루틴 {name} 열기",
   "chat.marker.openRoutineThread": "스레드 열기",
   "chat.marker.openRoutineThreadOf": "{name} 스레드 열기",
+  "chat.marker.openThread": "{name} 스레드 열기",
   "chat.marker.unavailable": "사용할 수 없음",
   "chat.marker.contextReset": "새 채팅이 시작됨",
   "chat.marker.instructionsView": "보기",
