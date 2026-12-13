@@ -561,7 +561,6 @@ export class TurnLifecycle {
   readonly #endedTurns = new Set<string>();
   readonly #channelResultNotes = new Map<string, Set<string>>();
   readonly #completingTurns = new Set<string>();
-  readonly #finishCheckHolds = new Set<string>();
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
@@ -3797,8 +3796,11 @@ export class TurnLifecycle {
         deliveries.every(({ delivery, channelId }) => delivery.sender.kind === "user" && channelId === undefined);
       if (doneBeforeCheck) {
         if (trace) this.#attachTrace(snapshot.messages, turnId, trace);
-        this.#finishCheckHolds.add(turnId);
-        this.#mailbox.holdMainLaneForFinishCheck(agentId);
+        this.#mailbox.holdMainLaneForFinishCheck(
+          turnId,
+          agentId,
+          deliveries.map(({ delivery }) => delivery.id),
+        );
         yield* this.#showDoneBeforeFinishCheck(agentId, snapshot, deliveries);
       }
       const gap =
@@ -3869,7 +3871,7 @@ export class TurnLifecycle {
           yield* this.#mailbox.markTerminal(delivery.delivery.id, terminal, reason).pipe(toTurnOperationFailed);
           this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.delivery.id);
         }
-        if (this.#finishCheckHolds.delete(turnId)) this.#mailbox.releaseMainLaneAfterFinishCheck(agentId);
+        this.#mailbox.releaseMainLaneAfterFinishCheck(turnId);
         if (!continuation && !this.#conversation.isExecutionThread(snapshot.threadId) && terminal === "completed") {
           const resultText = quiet ? answerText : latestAssistant?.text;
           const noResultFor = (withoutEvidence: string | null) =>
@@ -4138,8 +4140,7 @@ export class TurnLifecycle {
               Effect.sync(() => {
                 this.#completingTurns.delete(turnId);
                 this.#quietChannelTurns.delete(turnId);
-                if (this.#finishCheckHolds.delete(turnId) && this.#mailbox.releaseMainLaneAfterFinishCheck(agentId))
-                  this.#hooks.scheduleDrain(agentId);
+                if (this.#mailbox.releaseMainLaneAfterFinishCheck(turnId)) this.#hooks.scheduleDrain(agentId);
               }),
               () => this.#closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
             ),

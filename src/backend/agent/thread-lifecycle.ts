@@ -498,6 +498,7 @@ export class ThreadLifecycle {
     this.#mcpRuntimeRefreshes.clear();
     this.#pendingStarts.clear();
     this.#pendingMainStarts.clear();
+    this.#turnSessionStarts.clear();
   }
 
   readonly ensureThread = Effect.fn("ThreadLifecycle.ensureThread")(function* (

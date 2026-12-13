@@ -1792,12 +1792,29 @@ try {
       const checkStarted = Date.now();
       assert.equal(turnsSince(mark).length, 1, "Only the first turn ran.");
       assert.ok(shownDone(gap), "The request shows as done while the check runs.");
+      assert.ok(
+        current.service.workingAgents().some((working) => working.id === agent.id),
+        "The agent stays busy for restarts and settings while the check runs.",
+      );
+      const refusedDelete = await Effect.runPromise(
+        Effect.flip(
+          current.service.deleteConversationMessage(
+            { agentId: agent.id, messageId: gap },
+            { memberId: null, deleteAny: true },
+          ),
+        ),
+      );
+      assert.equal(
+        refusedDelete._tag === "MessageDeleteRefused" ? refusedDelete.reason : refusedDelete._tag,
+        "busy",
+        "The request cannot be deleted while the check runs.",
+      );
       await waitFor("the continuation turn", () => turnsSince(mark).length === 2);
       assert.ok(Date.now() - checkStarted >= slowMs - 500, "The continuation waits for the check.");
-      assert.equal(
-        current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === gap)?.status,
-        "running",
-        "The request shows as working again during the continuation.",
+      await waitFor(
+        "the request shows as working again during the continuation",
+        () =>
+          current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === gap)?.status === "running",
       );
       assert.equal(await settled(gap), "completed");
       assert.deepEqual(
