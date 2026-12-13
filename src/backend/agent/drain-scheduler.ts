@@ -32,7 +32,6 @@ import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, ME
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
-import { USER_APPROVALS_REVIEWER } from "./codex-approvals-reviewer";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import {
@@ -247,7 +246,6 @@ export class DrainScheduler {
   readonly #scheduledDrains = new Set<string>();
   readonly #settlingTurns = new Set<string>();
   readonly #recoveringAgents = new Set<string>();
-  readonly #toldAutoReviewRequired = new Set<string>();
   readonly #drainTasks = new Map<string, Deferred.Deferred<void, DeliveryStartFailed>>();
   readonly #unconfirmedStarts = new Map<string, Deferred.Deferred<void>>();
   readonly #startAttempts = new Map<string, StartAttempt>();
@@ -600,12 +598,6 @@ export class DrainScheduler {
       this.scheduleDrain(agentId);
     });
     return Effect.asVoid(Effect.forkDetach(retry.pipe(Effect.delay(delay))));
-  }
-
-  #tellAutoReviewRequired(agentId: string): void {
-    if (this.#toldAutoReviewRequired.has(agentId)) return;
-    this.#toldAutoReviewRequired.add(agentId);
-    this.#hooks.emitError("codex_auto_review_required", sourceText("error.backend.codexAutoReviewRequired"), agentId);
   }
 
   #recheckStoppedTurn(agentId: string): void {
@@ -1230,8 +1222,6 @@ export class DrainScheduler {
             writeAreas,
             runtimeWorkspaceRoots,
           ).pipe(toDeliveryStartFailed);
-          const approvalsReviewer = this.#threads.approvalsReviewer(client);
-          if (approvalsReviewer !== USER_APPROVALS_REVIEWER) this.#tellAutoReviewRequired(agent.id);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1258,7 +1248,7 @@ export class DrainScheduler {
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
-                approvalsReviewer,
+                approvalsReviewer: this.#threads.approvalsReviewer(client),
                 sandboxPolicy,
                 ...(client.provider === "codex" || client.provider === "claude"
                   ? this.#serviceTier(agent, client.provider)
