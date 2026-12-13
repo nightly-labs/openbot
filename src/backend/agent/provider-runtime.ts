@@ -571,8 +571,6 @@ export class ProviderRuntime implements ProviderPort {
       bundledExecutable: () => this.#bundledExecutables.codex,
       installedChosen: () => this.#installedChosen.has("codex") || this.#installedFallback.has("codex"),
       createClient: (cli) => {
-        const stoppedRead = this.#stoppedModelReads.get("codex");
-        if (stoppedRead) Effect.runFork(Fiber.interrupt(stoppedRead));
         const client = this.#clientFactory
           ? this.#clientFactory("codex", cli)
           : new CodexAppServerClient(
@@ -1911,6 +1909,7 @@ export class ProviderRuntime implements ProviderPort {
     switch (signIn.kind) {
       case "browser":
         yield* this.#codexLogin.cancel(null);
+        yield* this.#stopStoppedModelRead("codex");
         yield* this.#codexLogin.startBrowser(openExternal).pipe(toProviderOperationFailed);
         return this.status();
       case "cli-command":
@@ -2354,6 +2353,7 @@ export class ProviderRuntime implements ProviderPort {
     apiKey: string,
   ) {
     yield* this.#codexLogin.cancel(null);
+    yield* this.#stopStoppedModelRead("codex");
     yield* this.#codexLogin.saveApiKey(apiKey).pipe(toProviderOperationFailed);
   }).bind(this);
 
@@ -2365,6 +2365,7 @@ export class ProviderRuntime implements ProviderPort {
   ): Effect.fn.Return<ProviderCodeLoginStart, ProviderOperationFailed> {
     if (codeSignIn.kind === "codex-device") {
       yield* this.#codexLogin.cancel(null);
+      yield* this.#stopStoppedModelRead("codex");
       return yield* this.#codexLogin.startDevice().pipe(toProviderOperationFailed);
     }
     yield* this.#cancelCliLogin(provider);
