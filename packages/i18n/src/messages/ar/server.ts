@@ -405,13 +405,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "اعرض صفحة CRM للمالكين والمسؤولين، واسمح للوكلاء بقراءة CRM، وزامن Stripe. عند إيقافه تبقى البيانات.",
-  "server.settings.experimentalEmail": "البريد",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "البريد",
+  "server.settings.emailDescription":
     "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
-  "server.settings.experimentalEmailDefault": "صندوق البريد الافتراضي",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "صندوق البريد الافتراضي",
+  "server.settings.emailDefaultDescription":
     "تفتح صفحة البريد على صندوق البريد هذا. تعرض التطبيقات من إصدار سابق صندوق البريد هذا فقط.",
-  "server.settings.experimentalMailboxEmpty": "اربط صندوق بريد أولاً.",
+  "server.settings.emailMailboxEmpty": "اربط صندوق بريد أولاً.",
   "server.settings.agentDefaultsTitle": "الإعدادات الافتراضية للوكلاء",
   "server.settings.threadsCard": "السلاسل والمنطقة الزمنية",
   "server.settings.creditsCard": "الأرصدة",
@@ -993,4 +993,32 @@ export const messages = {
   "server.settings.remoteChatContent": "تحميل المحتوى البعيد في الدردشات",
   "server.settings.remoteChatContentDescription":
     "اعرض في الدردشات الصور وأيقونات المواقع والمخططات والصفحات التي تحمّل محتوى من مواقع أخرى. عند إيقاف هذا الخيار، لا يُحمَّل هذا المحتوى إلا بعد نقرة، فلا تعرف المواقع الأخرى متى تُفتح دردشة. ينطبق هذا على كل من في هذا الخادم.",
+  "server.settings.computerAccessTitle": "حاسوبك",
+  "server.settings.computerAccess": "مشاركة هذا الحاسوب مع الوكلاء",
+  "server.settings.computerAccessDescription":
+    "عندها يمكن للوكلاء في هذا الخادم تشغيل الأوامر وقراءة الملفات وكتابتها وفتح الصفحات والتقاط لقطات الشاشة على هذا الحاسوب عندما تطلب منهم ذلك. لا تستخدم هذه الميزة إلا رسائلك أنت، وفقط ما دام OpenBot مفتوحًا هنا.",
+  "server.settings.computerAccessMode": "الموافقة",
+  "server.settings.computerAccessAsk": "السؤال في كل مرة",
+  "server.settings.computerAccessFull": "وصول كامل",
+  "server.settings.computerAccessAskDescription":
+    "يسألك OpenBot قبل كل إجراء. يمكنك السماح دائمًا لوكيل حتى توقف المشاركة أو تُغلق OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "ينفّذ الوكلاء الإجراءات دون سؤال. لا تستخدم هذا الخيار إلا على خادم تثق به: فمن يتحكم فيه يمكنه عندها التحكم في هذا الحاسوب.",
+  "server.settings.computerAccessLoadFailed": "تعذّر تحميل إعداد مشاركة الحاسوب.",
+  "server.computer.approve.title": "وكيل يريد استخدام هذا الحاسوب",
+  "server.computer.approve.message": "يريد {agent} على {server} تنفيذ ما يلي على حاسوبك:",
+  "server.computer.approve.run": "تشغيل أمر في {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "قراءة الملف {path}",
+  "server.computer.approve.writeFile": "كتابة الملف {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "إضافة نص إلى الملف {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "عرض محتويات المجلد {path}",
+  "server.computer.approve.open": "فتح {target}",
+  "server.computer.approve.screenshot": "التقاط لقطة شاشة للشاشة الرئيسية",
+  "server.computer.approve.rename": "إعادة تسمية هذا الكمبيوتر إلى {name}",
+  "server.computer.approve.deny": "رفض",
+  "server.computer.approve.allow": "سماح",
+  "server.computer.approve.always": "السماح دائمًا لهذا الوكيل",
+  "server.settings.computerName": "اسم الكمبيوتر",
+  "server.settings.computerNameDescription":
+    "يستخدم الوكلاء هذا الاسم لهذا الكمبيوتر. ترى كل الخوادم التي تشاركه معها الاسم نفسه. اتركه فارغًا لاستخدام اسم النظام.",
 } as const satisfies PartialTranslation<typeof source>;

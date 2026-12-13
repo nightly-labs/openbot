@@ -1629,6 +1629,21 @@ password or payment fields), screenshots of the visible page, and addresses. Tex
 goes from your server to the page. Nothing goes to OpenBot. Your server forgets the shared tabs at the
 latest 75 seconds after the extension stops.
 
+## Sharing your computer with a joined server
+
+The desktop app can let the agents of a joined server use this computer: run commands in your shell,
+read, write and list files, open links and files in your apps, and take a screenshot of the main
+display. It is off by default, and you turn it on for each server in Server Settings > General. While
+it is on, the app tells the server a random computer id, the computer's name, its system, your home folder, your shell and
+the approval mode, through the same encrypted connection, when they change and every 30 seconds. Only
+a message that you send yourself can make an agent use your computer. In "Ask each time" mode, the app
+asks you before each action (Deny, Allow, Always allow this agent); "Always allow this agent" lasts until the app quits.
+In "Full access" mode, the app does not ask, so the people who control the server can control this
+computer. What an action returns goes to your server and to the model provider of the agent: command
+output, file contents, folder lists and screenshots. Text that an agent writes goes from your server
+to your files. Nothing goes to OpenBot. Your server forgets the computer at the latest 75 seconds after
+the app stops sharing.
+
 ## Other network connections
 
 Network traffic can also occur when:
@@ -2379,8 +2394,14 @@ as a shared team inbox.
   pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
   message does the device that shows it load that message's pictures from the sender's servers, over
   HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
-- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
-  service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
+- **Workflows.** An owner or admin can add a workflow that starts on new mail in a mailbox. OpenBot
+  then reads the sender, the subject, the text and whether it has files, of each new email that
+  matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
+  a next step is an agent or a model, they go to that step's provider. An email output of a workflow
+  sends mail, or saves a draft, through the mail server of the mailbox that it names.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
+  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
+  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 
 ## Agent access

@@ -1,4 +1,4 @@
-import { type D1Split, type D1SplitTable, d1SplitTable } from "./d1-split-tables";
+import { type D1Split, type D1SplitTable, d1SplitQueryTables, d1SplitTable } from "./d1-split-tables";
 
 export const HOST_D1_TABLES: readonly D1SplitTable[] = [
   d1SplitTable(
@@ -255,3 +255,9 @@ const HOST_D1_SUM_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const HOST_D1: D1Split = { prefix: "host", tables: HOST_D1_TABLES, sumColumns: HOST_D1_SUM_COLUMNS };
+
+const HOST_D1_TABLE_NAMES: ReadonlySet<string> = new Set(HOST_D1_TABLES.map((entry) => entry.name));
+
+export function hostD1QueryTables(sql: string): readonly string[] | null {
+  return d1SplitQueryTables(sql, HOST_D1_TABLE_NAMES);
+}

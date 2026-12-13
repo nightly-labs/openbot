@@ -379,13 +379,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Die CRM-Seite für Eigentümer und Admins zeigen, Agenten das CRM lesen lassen und Stripe synchronisieren. Beim Ausschalten bleiben die Daten erhalten.",
-  "server.settings.experimentalEmail": "E-Mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-Mail",
+  "server.settings.emailDescription":
     "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",
-  "server.settings.experimentalEmailDefault": "Standardpostfach",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Standardpostfach",
+  "server.settings.emailDefaultDescription":
     "Die E-Mail-Seite öffnet sich mit diesem Postfach. Apps einer früheren Version zeigen nur dieses Postfach.",
-  "server.settings.experimentalMailboxEmpty": "Verbinde zuerst ein Postfach.",
+  "server.settings.emailMailboxEmpty": "Verbinde zuerst ein Postfach.",
   "server.settings.agentDefaultsTitle": "Standardwerte für Agenten",
   "server.settings.threadsCard": "Threads und Zeitzone",
   "server.settings.creditsCard": "Credits",
@@ -876,4 +876,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Externe Inhalte in Chats laden",
   "server.settings.remoteChatContentDescription":
     "Bilder, Website-Symbole, Diagramme und Seiten in Chats zeigen, die Inhalte von anderen Websites laden. Wenn das aus ist, werden diese Inhalte erst nach einem Klick geladen, sodass andere Websites nicht erfahren, wann ein Chat geöffnet wird. Das gilt für alle auf diesem Server.",
+  "server.settings.computerAccessTitle": "Dein Computer",
+  "server.settings.computerAccess": "Diesen Computer mit Agenten teilen",
+  "server.settings.computerAccessDescription":
+    "Agenten auf diesem Server können dann auf diesem Computer Befehle ausführen, Dateien lesen und schreiben, Seiten öffnen und Screenshots erstellen, wenn du sie darum bittest. Nur deine eigenen Nachrichten können das nutzen, und nur solange OpenBot hier geöffnet ist.",
+  "server.settings.computerAccessMode": "Bestätigung",
+  "server.settings.computerAccessAsk": "Jedes Mal fragen",
+  "server.settings.computerAccessFull": "Voller Zugriff",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot fragt dich vor jeder Aktion. Du kannst einem Agenten alles erlauben, bis du das Teilen ausschaltest oder OpenBot beendest.",
+  "server.settings.computerAccessFullDescription":
+    "Agenten führen Aktionen ohne Rückfrage aus. Nutze das nur auf einem Server, dem du vertraust: Wer ihn steuert, kann dann auch diesen Computer steuern.",
+  "server.settings.computerAccessLoadFailed": "Die Einstellung zum Teilen des Computers konnte nicht geladen werden.",
+  "server.computer.approve.title": "Agent möchte diesen Computer verwenden",
+  "server.computer.approve.message": "{agent} auf {server} möchte auf deinem Computer Folgendes tun:",
+  "server.computer.approve.run": "Befehl in {folder} ausführen:\n\n{command}",
+  "server.computer.approve.readFile": "Datei {path} lesen",
+  "server.computer.approve.writeFile": "Datei {path} schreiben:\n\n{text}",
+  "server.computer.approve.appendFile": "Text an die Datei {path} anhängen:\n\n{text}",
+  "server.computer.approve.listDirectory": "Inhalt des Ordners {path} anzeigen",
+  "server.computer.approve.open": "{target} öffnen",
+  "server.computer.approve.screenshot": "Screenshot des Hauptbildschirms erstellen",
+  "server.computer.approve.rename": "Diesen Computer in {name} umbenennen",
+  "server.computer.approve.deny": "Ablehnen",
+  "server.computer.approve.allow": "Erlauben",
+  "server.computer.approve.always": "Diesem Agenten immer erlauben",
+  "server.settings.computerName": "Computername",
+  "server.settings.computerNameDescription":
+    "Agenten verwenden diesen Namen für diesen Computer. Alle Server, mit denen du ihn teilst, sehen denselben Namen. Lass das Feld leer, um den Systemnamen zu verwenden.",
 } as const satisfies PartialTranslation<typeof source>;

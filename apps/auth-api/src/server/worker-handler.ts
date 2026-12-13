@@ -31,7 +31,7 @@ import { CreditMediaService } from "./credit-media-service";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
-import { tickHostD1 } from "./host-d1";
+import { hostD1Main, tickHostD1 } from "./host-d1";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
@@ -85,6 +85,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITES"
       | "SITE_LOCAL_ORIGIN"
       | "DB"
+      | "HOST_DB"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
       | "SITE_REPORT_HASH_SECRET"
@@ -92,6 +93,10 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "ACCOUNT_LIVE"
       | "HOST_STATE"
       | "HOST_LIVE_PUSH"
+      | "HOST_DB"
+      | "HOST_D1_MODE"
+      | "HOST_D1_COMPARE_SAMPLE"
+      | "TRUTH_ADD_BACK_CUTS"
     >
   >;
 
@@ -142,7 +147,9 @@ export function createWorkerHandler(
     workerBindings: WorkerFetchBindings,
     context: WorkerExecutionContext | undefined,
   ): Promise<Response> {
-    const bindings = workerBindings.DB ? { ...workerBindings, DB: observedD1(workerBindings.DB) } : workerBindings;
+    const bindings = workerBindings.DB
+      ? { ...workerBindings, DB: hostD1Main({ ...workerBindings, DB: observedD1(workerBindings.DB) }) }
+      : workerBindings;
     const hostRedirect = canonicalHostRedirect(request) ?? passkeyWalletHostResponse(request, OPENBOT_SITE_URL);
     if (hostRedirect) return hostRedirect;
     if (isAccountLiveRequest(request)) {
@@ -206,7 +213,12 @@ export function createWorkerHandler(
       return withStrictTransportSecurity(
         await withRequestContinent(request, () =>
           withRequestAuthEventLeases(() =>
-            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+            withD1RequestSession(
+              request,
+              workerBindings.DB,
+              () => handleFetch(request, workerBindings, context),
+              workerBindings.HOST_DB,
+            ),
           ),
         ),
       );
@@ -229,6 +241,7 @@ export function createWorkerHandler(
             | "HOST_DB"
             | "HOST_D1_MODE"
             | "HOST_D1_BACKFILL_ROWS"
+            | "TRUTH_ADD_BACK_CUTS"
             | "AVATARS"
           > &
             SignalEntryBindings

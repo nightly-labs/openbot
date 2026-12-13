@@ -19,7 +19,6 @@ import {
   Copy,
   DropdownMenu,
   Ellipsis,
-  Globe2,
   IconButton,
   Input,
   KeyRound,
@@ -48,6 +47,7 @@ import {
   type ProviderAction,
   type ProviderRow,
   providerAction,
+  providerCodeSignInText,
   providerStatusLabel,
   providerStatusVariant,
   runtimeStoreAction,
@@ -65,8 +65,6 @@ export interface ProviderConnection {
   alternativeKind: (provider: AgentProviderId) => ProviderAlternativeSignIn | null;
   connect: (provider: AgentProviderId) => void | Promise<void>;
   alternative: (provider: AgentProviderId) => void;
-  mainlandChinaSite?: (provider: AgentProviderId) => string | null;
-  connectInMainlandChina?: (provider: AgentProviderId) => Promise<void>;
 }
 
 export interface ProviderPickerOption {
@@ -369,8 +367,6 @@ export function ProviderPicker(props: ProviderPickerProps) {
                 version,
                 visualState,
                 alternative,
-                mainlandChinaSite,
-                connectInMainlandChina,
                 connectOptional,
                 runtimeAction,
                 browserConnect,
@@ -425,7 +421,9 @@ export function ProviderPicker(props: ProviderPickerProps) {
                 codeFallbackOffered() || (props.onboarding && signingIn() && alternative() !== null);
               const fallbackText = () => {
                 if (alternative() === "address") return t("provider.action.pasteAddress");
-                return props.onboarding ? t("onboarding.provider.useCode") : t("provider.action.signInWithCode");
+                if (props.onboarding && !agentProviderDescriptor(option().id).globalSignInSite)
+                  return t("onboarding.provider.useCode");
+                return providerCodeSignInText(t, option().id);
               };
               const fallbackLabel = () => {
                 const name = option().name;
@@ -439,7 +437,6 @@ export function ProviderPicker(props: ProviderPickerProps) {
                 menuAction() !== undefined ||
                 (props.onboarding && (apiKeyOffered() || signInOffered())) ||
                 menuAlternative() !== null ||
-                mainlandChinaSite() !== null ||
                 (accountCodeOffered() && !hasKeyAccounts(option().id)) ||
                 updateOffered() ||
                 restartOffered() ||
@@ -742,11 +739,9 @@ export function ProviderPicker(props: ProviderPickerProps) {
                                     <Show when={kind() === "address"} fallback={<Smartphone aria-hidden="true" />}>
                                       <Link aria-hidden="true" />
                                     </Show>
-                                    {t(
-                                      kind() === "address"
-                                        ? "provider.action.pasteAddress"
-                                        : "provider.action.signInWithCode",
-                                    )}
+                                    {kind() === "address"
+                                      ? t("provider.action.pasteAddress")
+                                      : providerCodeSignInText(t, option().id)}
                                   </DropdownMenu.Item>
                                 )}
                               </Show>
@@ -784,14 +779,6 @@ export function ProviderPicker(props: ProviderPickerProps) {
                                     {t("provider.action.cancelRestart")}
                                   </DropdownMenu.Item>
                                 </Show>
-                              </Show>
-                              <Show when={mainlandChinaSite()}>
-                                {(site) => (
-                                  <DropdownMenu.Item onSelect={connectInMainlandChina}>
-                                    <Globe2 aria-hidden="true" />
-                                    {t("provider.action.signInMainlandChina", { site: site() })}
-                                  </DropdownMenu.Item>
-                                )}
                               </Show>
                               <Show when={accountCodeOffered() && !hasKeyAccounts(option().id)}>
                                 <DropdownMenu.Item onSelect={addAccountWithCode}>

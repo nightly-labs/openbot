@@ -908,7 +908,8 @@ the desktop cards); a member reads them, the event history and the item of a run
 Slack triggers and outputs (`apps/mobile/src/features/workflows/components/workflow-chat-fields.tsx`).
 The chats, workspaces and channels come from the routine-results options, so the fields are the same
 as on the desktop cards. Discord triggers and outputs show read-only on the phone, because no route
-sends the Discord roles.
+sends the Discord roles. Email triggers and outputs also show read-only on the phone, because the
+phone has no Email page.
 
 ### Workflow folders
 
