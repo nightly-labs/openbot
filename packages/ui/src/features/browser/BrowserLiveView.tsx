@@ -4,10 +4,11 @@ import {
   type BrowserLiveViewDialog,
   type BrowserLiveViewInput,
 } from "@openbot/contracts/ipc";
-import { AlertDialog, Button, ErrorReference, Globe2, toast } from "@openbot/ui";
+import { ErrorReference, toast } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
 import { createEffect, createSignal, createStore, onCleanup, Show } from "solid-js";
+import { BrowserPageDialog } from "./BrowserPageDialog";
 
 const ALT = 1;
 const CONTROL = 2;
@@ -336,61 +337,13 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
           <ErrorReference reference={state.reference} />
         </div>
       </Show>
-      <AlertDialog.Root
-        open={dialog() !== null}
-        modal={false}
-        onOpenChange={(open) => {
-          if (!open) answerDialog(false);
-        }}
-      >
-        <Show when={dialog()}>
-          {(open) => (
-            <div class="browser-live-view-dialog-scrim">
-              <AlertDialog.Content
-                class="browser-live-view-dialog"
-                onOpenAutoFocus={(event) => event.preventDefault()}
-                onCloseAutoFocus={(event) => {
-                  event.preventDefault();
-                  canvas()?.focus({ preventScroll: true });
-                }}
-                onInteractOutside={(event) => event.preventDefault()}
-                onEscapeKeyDown={(event) => {
-                  const view = canvas()?.parentElement;
-                  if (!(event.target instanceof Node && view?.contains(event.target))) event.preventDefault();
-                }}
-              >
-                <AlertDialog.Title class="browser-live-view-dialog-site">
-                  <Globe2 aria-hidden="true" />
-                  {props.site
-                    ? t("browser.liveView.dialog.site", { site: props.site })
-                    : t("browser.liveView.dialog.page")}
-                </AlertDialog.Title>
-                <AlertDialog.Description class="browser-live-view-dialog-message">
-                  {open().message}
-                </AlertDialog.Description>
-                <div class="browser-live-view-dialog-actions">
-                  <Show when={open().type === "confirm"}>
-                    <Button variant="ghost" size="sm" onClick={() => answerDialog(false)}>
-                      {t("common.cancel")}
-                    </Button>
-                  </Show>
-                  <Button
-                    size="sm"
-                    ref={(element: HTMLButtonElement) => {
-                      requestAnimationFrame(() => {
-                        if (element.isConnected) element.focus({ preventScroll: true });
-                      });
-                    }}
-                    onClick={() => answerDialog(true)}
-                  >
-                    {t("browser.liveView.dialog.ok")}
-                  </Button>
-                </div>
-              </AlertDialog.Content>
-            </div>
-          )}
-        </Show>
-      </AlertDialog.Root>
+      <BrowserPageDialog
+        dialog={dialog()}
+        site={props.site}
+        page={() => canvas()?.parentElement ?? undefined}
+        onAnswer={answerDialog}
+        onClosed={() => canvas()?.focus({ preventScroll: true })}
+      />
     </div>
   );
 }

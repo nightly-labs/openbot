@@ -167,6 +167,15 @@ export function createMockBrowser(
       emit(browserDisplayListeners, { tabs: browserTabs, activeTabId: activeBrowserTabId });
       emitAgentEvent({ type: "browser-changed", tabs: browserTabs, activeTabId: activeBrowserTabId });
     },
+    answerDialog: async ({ tabId, dialogId }) => {
+      browserTabs = browserTabs.map((tab) => {
+        if (tab.id !== tabId || tab.dialog?.id !== dialogId) return tab;
+        const { dialog: _dialog, ...rest } = tab;
+        return rest;
+      });
+      emit(browserDisplayListeners, { tabs: browserTabs, activeTabId: activeBrowserTabId });
+      emitAgentEvent({ type: "browser-changed", tabs: browserTabs, activeTabId: activeBrowserTabId });
+    },
     changeElementNotes: async (change) => {
       browserTabs = browserTabs.map((tab) => {
         if (tab.id !== change.tabId) return tab;

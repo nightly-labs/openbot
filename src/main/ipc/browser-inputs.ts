@@ -6,6 +6,7 @@ import {
   BROWSER_CONTROL_DETAIL_ACTIONS,
   type BrowserBounds,
   type BrowserControlSession,
+  type BrowserDialogAnswer,
   type BrowserHttpSignInInput,
   type BrowserLocalSignInFinish,
   type BrowserLocalSignInInput,
@@ -117,6 +118,15 @@ export function parseLocalSignIn(value: unknown): BrowserLocalSignInInput {
 export function parseLocalSignInFinish(value: unknown): BrowserLocalSignInFinish {
   if (!isObject(value) || !isBoolean(value.send)) throw new Error("Invalid browser sign-in request.");
   return { send: value.send };
+}
+
+export function parseDialogAnswer(value: unknown): BrowserDialogAnswer {
+  if (!isObject(value) || !isBoolean(value.accept)) throw new Error("Invalid browser dialog answer.");
+  return {
+    tabId: requireString(value.tabId, "tabId"),
+    dialogId: requireString(value.dialogId, "dialogId"),
+    accept: value.accept,
+  };
 }
 
 export function parseHttpSignInAnswer(value: unknown): BrowserHttpSignInInput {

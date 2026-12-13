@@ -80,6 +80,7 @@ import {
   parseBrowserTeachStop,
   parseBrowserWindowAction,
   parseBrowserWindowModel,
+  parseDialogAnswer,
   parseHttpSignInAnswer,
   parseLocalSignIn,
   parseLocalSignInFinish,
@@ -132,6 +133,7 @@ export interface BrowserIpcDependencies {
     | "capturePreview"
     | "setVisible"
     | "answerHttpSignIn"
+    | "answerViewDialog"
     | "changeElementNotes"
     | "takeElementNotes"
   >;
@@ -541,6 +543,10 @@ export function browserIpcHandlers({
             ),
         }),
       ),
+      answerDialog: payloadHandler(parseDialogAnswer, async ({ tabId, dialogId, accept }) => {
+        if (remoteServers.activeServerId === LOCAL_SERVER_ID)
+          await runCauseEffect(browser.answerViewDialog(tabId, dialogId, accept));
+      }),
       setVisible: payloadHandler(parseVisibility, async (parsed) => {
         if (remoteServers.activeServerId === LOCAL_SERVER_ID) await runCauseEffect(browser.setVisible(parsed));
       }),

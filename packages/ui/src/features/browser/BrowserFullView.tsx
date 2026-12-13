@@ -7,6 +7,7 @@ import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Sh
 import { BrowserAddressRow } from "./BrowserAddressRow";
 import { BrowserHttpSignInPopover } from "./BrowserHttpSignInPopover";
 import BrowserLiveView, { browserPageSite } from "./BrowserLiveView";
+import { BrowserPageDialog } from "./BrowserPageDialog";
 import { BrowserTabStrip } from "./BrowserTabStrip";
 import { BrowserTabSwitcher } from "./BrowserTabSwitcher";
 import { BrowserTeachBar } from "./BrowserTeachBar";
@@ -49,6 +50,18 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
     equals: (previous, next) => previous?.width === next?.width && previous?.height === next?.height,
   });
   const live = () => props.liveViewTabId !== null;
+  const [answeredDialogId, setAnsweredDialogId] = createSignal<string | undefined>(undefined);
+  const pageDialog = () => {
+    const tab = props.activeTab;
+    if (live() || !props.onAnswerDialog || !tab?.dialog || tab.dialog.id === answeredDialogId()) return undefined;
+    return { tabId: tab.id, dialog: tab.dialog };
+  };
+  const answerPageDialog = (tabId: string, dialogId: string, accept: boolean) => {
+    setAnsweredDialogId(dialogId);
+    props.onAnswerDialog?.(tabId, dialogId, accept).catch(() => {
+      setAnsweredDialogId((current) => (current === dialogId ? undefined : current));
+    });
+  };
   const canClose = () => props.canCloseTabs !== false;
   const recording = () => typeof props.teach?.startedAt === "number";
   let hideButton: HTMLButtonElement | undefined;
@@ -70,6 +83,10 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
   };
 
   const viewOpen = createMemo(() => props.open);
+  createEffect(
+    () => pageDialog() !== undefined,
+    (open) => (open ? cover() : undefined),
+  );
   createEffect(viewOpen, (open) => {
     setSettled(false);
     if (!open) return;
@@ -345,6 +362,21 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
                   site={browserPageSite(props.tabs.find((entry) => entry.id === tabId())?.url)}
                   onFrameSize={setFrameSize}
                 />
+              )}
+            </Show>
+            <Show when={pageDialog()}>
+              {(open) => (
+                <>
+                  <div class="browser-empty-state">
+                    <span>{t("browser.liveView.dialog.waiting")}</span>
+                  </div>
+                  <BrowserPageDialog
+                    dialog={open().dialog}
+                    site={browserPageSite(props.activeTab?.url)}
+                    page={() => surfaceElement}
+                    onAnswer={(accept) => answerPageDialog(open().tabId, open().dialog.id, accept)}
+                  />
+                </>
               )}
             </Show>
             <Show when={props.pageShownElsewhere && props.activeTab}>

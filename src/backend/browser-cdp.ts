@@ -416,8 +416,11 @@ interface DialogWatch {
   opened: Deferred.Deferred<BrowserDialog>;
 }
 
+type DialogReply = (accept: boolean) => boolean;
+
 const DIALOG_MESSAGE_LIMIT = 2_000;
 const PERSON_ACTIVATION_MS = 5_000;
+const DIALOG_REPLY_WAIT_MS = 2_000;
 const CANCEL_DIALOGS_EVENT = "-cancel-dialogs";
 const RUN_DIALOG_EVENT = "-run-dialog";
 const DIALOG_CLOSED_ERROR = "This dialog is closed. A person answered it, or the page closed it. Read the tab again.";
@@ -1012,6 +1015,7 @@ export class BrowserCdpEngine {
   #activeLeases = 0;
   readonly #dialogWatches = new Set<DialogWatch>();
   #dialog: (BrowserDialog & { owner: BrowserDialogOwner | undefined }) | undefined;
+  #dialogReply: DialogReply | undefined;
   #dialogChanged = Deferred.makeUnsafe<void>();
   readonly #dialogListeners = new Set<() => void>();
   #viewDialogWatches = 0;
@@ -1041,15 +1045,16 @@ export class BrowserCdpEngine {
       this.#closing = true;
     });
     const internalEvents: NodeJS.EventEmitter = contents;
+    internalEvents.removeAllListeners(RUN_DIALOG_EVENT);
     internalEvents.on(RUN_DIALOG_EVENT, (info: unknown, reply: unknown) => {
       this.#dialogBoxPending = false;
       if (this.#cancelDialogBox) {
         this.#cancelDialogBox = false;
-        contents.emit(CANCEL_DIALOGS_EVENT);
         return;
       }
-      if (this.#acceptedPageAlert(info, reply)) contents.emit(CANCEL_DIALOGS_EVENT);
+      if (!this.#acceptedPageAlert(info, reply)) this.#holdDialog(info, reply);
     });
+    internalEvents.on(CANCEL_DIALOGS_EVENT, () => this.#dropHeldDialog());
     contents.on("before-mouse-event", (_event, input) => {
       if (input.type === "mouseDown") this.#notePersonInput();
     });
@@ -1058,7 +1063,10 @@ export class BrowserCdpEngine {
     });
     contents.on("did-start-navigation", (details) => {
       if (details.isMainFrame) this.#navigationGeneration += 1;
-      if (details.isMainFrame && !details.isSameDocument) this.#documentGeneration += 1;
+      if (details.isMainFrame && !details.isSameDocument) {
+        this.#documentGeneration += 1;
+        this.#answerHeldDialog(false);
+      }
       if (details.isMainFrame) {
         this.#targets.clear();
         this.#lastSnapshot = null;
@@ -2340,19 +2348,29 @@ export class BrowserCdpEngine {
     id: string,
     accept: boolean,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    const answered = yield* browserCall(() =>
-      this.#contents.debugger.sendCommand("Page.handleJavaScriptDialog", { accept }).then(() => {
-        this.#contents.emit(CANCEL_DIALOGS_EVENT);
-      }),
-    ).pipe(
-      Effect.as(true),
-      Effect.catch(() => Effect.succeed(false)),
-    );
+    yield* this.#awaitDialogReply(id);
+    const answered = this.#dialogReply
+      ? this.#answerHeldDialog(accept)
+      : yield* browserCall(() =>
+          this.#contents.debugger.sendCommand("Page.handleJavaScriptDialog", { accept }).then(() => {
+            this.#contents.emit(CANCEL_DIALOGS_EVENT);
+          }),
+        ).pipe(
+          Effect.as(true),
+          Effect.catch(() => Effect.succeed(false)),
+        );
     if (this.#dialog?.id === id) {
       this.#dialog = undefined;
       this.#signalDialogChange();
     }
     if (!answered) return yield* browserFailure(new Error(DIALOG_CLOSED_ERROR));
+  });
+
+  readonly #awaitDialogReply = Effect.fn("BrowserCdp.awaitDialogReply")(function* (this: BrowserCdpEngine, id: string) {
+    const replied = Effect.gen({ self: this }, function* () {
+      while (!this.#dialogReply && this.#dialog?.id === id) yield* Deferred.await(this.#dialogChanged);
+    });
+    yield* replied.pipe(Effect.timeoutOption(DIALOG_REPLY_WAIT_MS));
   });
 
   handOffDialogs(threadId?: string, turnId?: string): void {
@@ -2409,20 +2427,55 @@ export class BrowserCdpEngine {
       return;
     }
     const watch = [...this.#dialogWatches].at(-1);
-    const agent = watch !== undefined && this.#ownsDebugger && this.#contents.listenerCount(CANCEL_DIALOGS_EVENT) > 0;
+    this.#openDialog(type, stringValue(params.message), this.#ownsDebugger ? watch?.owner : undefined);
+    this.#dialogBoxPending = true;
+  }
+
+  #holdDialog(info: unknown, reply: unknown): void {
+    if (typeof reply !== "function") return;
+    const answer: DialogReply = (accept) => {
+      try {
+        reply(accept, "");
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const type = isRecord(info) ? info.dialogType : undefined;
+    if (!isRecord(info) || (type !== "alert" && type !== "confirm") || this.#dialogReply) {
+      answer(false);
+      return;
+    }
+    this.#dialogReply = answer;
+    if (this.#dialog) this.#signalDialogChange();
+    else this.#openDialog(type, stringValue(info.messageText), undefined);
+  }
+
+  #openDialog(type: BrowserDialogType, message: string, owner: BrowserDialogOwner | undefined): void {
     const dialog: BrowserDialog = {
       id: randomUUID(),
       type,
-      message: redactText(this.#cardScrub.text(stringValue(params.message))).slice(0, DIALOG_MESSAGE_LIMIT),
-      agent,
+      message: redactText(this.#cardScrub.text(message)).slice(0, DIALOG_MESSAGE_LIMIT),
+      agent: owner !== undefined,
     };
-    this.#dialog = { ...dialog, owner: agent ? watch.owner : undefined };
-    this.#dialogBoxPending = true;
+    this.#dialog = { ...dialog, owner };
     for (const current of this.#dialogWatches) Deferred.doneUnsafe(current.opened, Effect.succeed(dialog));
     this.#signalDialogChange();
   }
 
+  #answerHeldDialog(accept: boolean): boolean {
+    const reply = this.#dialogReply;
+    if (!reply) return false;
+    this.#dialogClosed();
+    return reply(accept);
+  }
+
+  #dropHeldDialog(): void {
+    if (this.#dialogReply) this.#dialogClosed();
+  }
+
   #dialogClosed(): void {
+    this.#dialogReply = undefined;
     if (!this.#dialog) return;
     this.#dialog = undefined;
     this.#signalDialogChange();
@@ -4142,7 +4195,7 @@ export class BrowserCdpEngine {
     this.#targetSessions.clear();
     this.#highlightSessionId = undefined;
     this.#pageEnabled = false;
-    if (this.#dialog) {
+    if (this.#dialog && !this.#dialogReply) {
       this.#dialog = undefined;
       this.#signalDialogChange();
     }
