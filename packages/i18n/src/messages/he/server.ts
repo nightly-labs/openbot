@@ -925,4 +925,32 @@ export const messages = {
   "server.settings.remoteChatContent": "טעינת תוכן מרוחק בצ'אטים",
   "server.settings.remoteChatContentDescription":
     "הצגת תמונות, סמלי אתרים, תרשימים ודפים שטוענים תוכן מאתרים אחרים בצ'אטים. כשהאפשרות כבויה, התוכן נטען רק אחרי לחיצה, כך שאתרים אחרים לא יודעים מתי צ'אט נפתח. ההגדרה חלה על כל מי שבשרת הזה.",
+  "server.settings.computerAccessTitle": "המחשב שלך",
+  "server.settings.computerAccess": "שיתוף המחשב הזה עם סוכנים",
+  "server.settings.computerAccessDescription":
+    "כך סוכנים בשרת הזה יוכלו להריץ פקודות, לקרוא ולכתוב קבצים, לפתוח דפים ולצלם את המסך במחשב הזה כשמבקשים מהם. רק ההודעות שלך יכולות להשתמש בזה, ורק כל עוד OpenBot פתוח כאן.",
+  "server.settings.computerAccessMode": "אישור פעולות",
+  "server.settings.computerAccessAsk": "לשאול בכל פעם",
+  "server.settings.computerAccessFull": "גישה מלאה",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot שואל לפני כל פעולה. אפשר לאשר סוכן תמיד עד לכיבוי השיתוף או ליציאה מ-OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "סוכנים מבצעים פעולות בלי לשאול. יש להשתמש בזה רק בשרת מהימן: מי ששולט בו יוכל לשלוט גם במחשב הזה.",
+  "server.settings.computerAccessLoadFailed": "לא ניתן לטעון את הגדרת שיתוף המחשב.",
+  "server.computer.approve.title": "סוכן רוצה להשתמש במחשב הזה",
+  "server.computer.approve.message": "{agent} בשרת {server} רוצה לבצע את הפעולה הזו במחשב שלך:",
+  "server.computer.approve.run": "הרצת פקודה בתיקייה {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "קריאת הקובץ {path}",
+  "server.computer.approve.writeFile": "כתיבת הקובץ {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "הוספת טקסט לקובץ {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "הצגת התוכן של התיקייה {path}",
+  "server.computer.approve.open": "פתיחת {target}",
+  "server.computer.approve.screenshot": "צילום מסך של התצוגה הראשית",
+  "server.computer.approve.rename": "שינוי שם המחשב הזה ל-{name}",
+  "server.computer.approve.deny": "דחייה",
+  "server.computer.approve.allow": "אישור",
+  "server.computer.approve.always": "אישור תמיד לסוכן הזה",
+  "server.settings.computerName": "שם המחשב",
+  "server.settings.computerNameDescription":
+    "הסוכנים משתמשים בשם הזה עבור המחשב הזה. כל השרתים שמשתפים איתם את המחשב רואים את אותו השם. אפשר להשאיר ריק כדי להשתמש בשם המערכת.",
 } as const satisfies PartialTranslation<typeof source>;

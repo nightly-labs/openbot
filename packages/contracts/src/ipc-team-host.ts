@@ -4,6 +4,7 @@ import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import type { AvatarImageInput } from "./ipc-agents";
 import type { IceServer } from "./signal-protocol/messages";
 import type { ClientBrowserCommandEvent } from "./team-protocol/client-browser-v1";
+import type { ClientComputerEvent } from "./team-protocol/client-computer-v1";
 import type { GeminiLiveVoiceEvent } from "./team-protocol/gemini-live-voice-v1";
 import type { HostAppearanceEvent, ServerAppearance } from "./team-protocol/host-appearance-v1";
 import type { HostRestartEvent, HostRestartState } from "./team-protocol/host-update-v1";
@@ -320,7 +321,8 @@ export type TeamRealtimeEvent =
   | LiveVoiceEvent
   | GeminiLiveVoiceEvent
   | MachineAlertEvent
-  | ClientBrowserCommandEvent;
+  | ClientBrowserCommandEvent
+  | ClientComputerEvent;
 
 export type DirectMessageRealtimeEvent = Extract<TeamRealtimeEvent, { type: "team-direct-message" }>;
 

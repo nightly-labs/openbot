@@ -6,6 +6,7 @@ import { Effect, Schema } from "effect";
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken, sha256 } from "./crypto";
 import { mobileSessionStatements } from "./d1-auth-repository";
+import { d1Wrote } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
 import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -363,7 +364,7 @@ export class CompanySignInService {
         .bind(enabled ? 1 : 0, user.id, this.#now(), hostId)
         .run(),
     );
-    if (result.meta.changes !== 1) {
+    if (!d1Wrote(result)) {
       return yield* new CompanySignInError(409, "company_sign_in_not_tested", "Test the sign-in first.");
     }
   });
@@ -397,7 +398,7 @@ export class CompanySignInService {
         .bind(tokenHash, createdAt, createdAt, hostId)
         .run(),
     );
-    if (result.meta.changes !== 1) {
+    if (!d1Wrote(result)) {
       return yield* new CompanySignInError(409, "company_sign_in_not_tested", "Test the sign-in first.");
     }
     return { token, createdAt };

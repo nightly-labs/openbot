@@ -117,6 +117,9 @@ export const messages = {
     "Ten serwer nie obsługuje głosu na żywo Codex. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.geminiLiveVoiceUnsupported":
     "Ten serwer nie obsługuje głosu na żywo Gemini. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerUnsupported":
+    "Ten serwer nie obsługuje udostępnionych komputerów. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerCommandUnknown": "Agent nie czeka już na tę akcję na twoim komputerze.",
   "error.team.routineFlowsUnsupported":
     "Ten serwer nie obsługuje przepływów rutyn. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.routineCanvasTooLarge":

@@ -854,4 +854,32 @@ export const messages = {
   "server.settings.remoteChatContent": "在聊天中加载远程内容",
   "server.settings.remoteChatContentDescription":
     "在聊天中显示会从其他网站加载内容的图片、网站图标、图表和页面。关闭时，这些内容只有在点击后才会加载，因此其他网站不会知道聊天何时被打开。此设置适用于此服务器上的所有人。",
+  "server.settings.computerAccessTitle": "你的电脑",
+  "server.settings.computerAccess": "与助手共享这台电脑",
+  "server.settings.computerAccessDescription":
+    "这样，该服务器上的助手就能在你要求时，在这台电脑上运行命令、读写文件、打开页面和截图。只有你自己的消息可以使用它，并且仅在 OpenBot 在这里打开时可用。",
+  "server.settings.computerAccessMode": "审批",
+  "server.settings.computerAccessAsk": "每次询问",
+  "server.settings.computerAccessFull": "完全访问",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot 会在每次操作前询问你。你可以始终允许某个助手，直到你关闭共享或退出 OpenBot。",
+  "server.settings.computerAccessFullDescription":
+    "助手无需询问即可执行操作。仅在你信任的服务器上使用：控制该服务器的人随后也能控制这台电脑。",
+  "server.settings.computerAccessLoadFailed": "无法加载电脑共享设置。",
+  "server.computer.approve.title": "助手想要使用这台电脑",
+  "server.computer.approve.message": "{server} 上的 {agent} 想在你的电脑上执行以下操作：",
+  "server.computer.approve.run": "在 {folder} 中运行命令：\n\n{command}",
+  "server.computer.approve.readFile": "读取文件 {path}",
+  "server.computer.approve.writeFile": "写入文件 {path}：\n\n{text}",
+  "server.computer.approve.appendFile": "向文件 {path} 添加文本：\n\n{text}",
+  "server.computer.approve.listDirectory": "显示文件夹 {path} 的内容",
+  "server.computer.approve.open": "打开 {target}",
+  "server.computer.approve.screenshot": "截取主显示器的截图",
+  "server.computer.approve.rename": "将这台电脑重命名为 {name}",
+  "server.computer.approve.deny": "不允许",
+  "server.computer.approve.allow": "允许",
+  "server.computer.approve.always": "始终允许该助手",
+  "server.settings.computerName": "电脑名称",
+  "server.settings.computerNameDescription":
+    "助手用这个名称称呼这台电脑。你与之共享的所有服务器都看到同一个名称。留空则使用系统名称。",
 } as const satisfies PartialTranslation<typeof source>;

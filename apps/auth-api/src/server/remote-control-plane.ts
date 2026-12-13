@@ -174,7 +174,14 @@ import {
   rememberReservationFree,
 } from "./hosted-absence-cache";
 import { type MembershipTruth, membershipTruth } from "./membership-truth";
-import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
+import {
+  clientReplicaD1,
+  d1Wrote,
+  observedD1Session,
+  primaryD1,
+  replicaD1,
+  replicaShowsClientWrites,
+} from "./observed-d1";
 import { purgeServerWallets, type ServerWalletCache, serverWalletCache } from "./server-wallet-cache";
 import { sessionDirectoryEntry } from "./session-directory";
 import { laterUtcDay, PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -1984,7 +1991,7 @@ export class RemoteControlPlane {
           Effect.tapError((error) => this.#countOwnerMembershipConflict(error, ownerMembershipId, user.id, now)),
         );
         yield* this.#hostChanged(hostId);
-        if (metadata.some((result) => (result.meta.changes ?? 0) !== 1)) {
+        if (metadata.some((result) => !d1Wrote(result))) {
           return yield* new RemoteControlPlaneError(
             403,
             "host_owner_mismatch",
@@ -2068,9 +2075,9 @@ export class RemoteControlPlane {
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
       yield* this.#closeHostSockets(hostId, machineTokenHash);
-      const written = [hostWrite, ...events].map((result) => result?.meta.changes ?? 0);
-      if (returnsEvent) written[1] = returned.length;
-      if (written.some((changes) => changes !== 1)) {
+      const eventWrites = events.map((result) => result?.meta.changes ?? 0);
+      if (returnsEvent) eventWrites[0] = returned.length;
+      if (!d1Wrote(hostWrite) || eventWrites.some((changes) => changes !== 1)) {
         return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
       }
       yield* this.#flushAuthEvents();
@@ -2209,7 +2216,7 @@ export class RemoteControlPlane {
         ]),
       );
       yield* this.#hostChanged(hostId);
-      if (inserted?.meta.changes !== 1 || updated?.meta.changes !== 1) {
+      if (!d1Wrote(inserted) || !d1Wrote(updated)) {
         const current = yield* this.#host(hostId);
         if (current?.device_public_key === handover.publicKey && (yield* this.#handoverStored(handover))) {
           return { keyHandovers: yield* this.#keyHandovers(hostId) };
@@ -2411,7 +2418,7 @@ export class RemoteControlPlane {
             )
             .run(),
         );
-        if ((created.meta.changes ?? 0) !== 1) {
+        if (!d1Wrote(created)) {
           return yield* new RemoteControlPlaneError(
             429,
             "invite_limit_reached",
@@ -2449,7 +2456,7 @@ export class RemoteControlPlane {
           )
           .run(),
       );
-      if ((created.meta.changes ?? 0) !== 1) {
+      if (!d1Wrote(created)) {
         return yield* new RemoteControlPlaneError(
           429,
           "invite_limit_reached",
@@ -2823,7 +2830,7 @@ export class RemoteControlPlane {
       );
       if ((accepted[0]?.meta.changes ?? 0) > 0)
         yield* this.#hostChanged(invite.host_id, true, "all", "notified-by-caller");
-      if ((accepted[0]?.meta.changes ?? 0) !== 1 || (accepted[1]?.meta.changes ?? 0) !== 1) {
+      if (!d1Wrote(accepted[0]) || !d1Wrote(accepted[1])) {
         const concurrent = yield* remoteCall(() =>
           dependencies.database
             .prepare(
@@ -2904,7 +2911,7 @@ export class RemoteControlPlane {
           }),
         ]),
       );
-      if ((joined[0]?.meta.changes ?? 0) === 1) {
+      if (d1Wrote(joined[0])) {
         yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
         yield* this.#flushAuthEvents();
         return "joined";
@@ -3071,7 +3078,7 @@ export class RemoteControlPlane {
       );
       yield* this.#hostChanged(input.hostId, true, "all", "notified-by-caller");
       yield* this.#flushAuthEvents([input.hostId]);
-      if ((changed[0]?.meta.changes ?? 0) === 1) return;
+      if (d1Wrote(changed[0])) return;
       const current = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT role, status FROM remote_memberships WHERE membership_id = ?")
@@ -3149,7 +3156,7 @@ export class RemoteControlPlane {
         ]),
       );
       yield* this.#flushAuthEvents();
-      if ((created?.meta.changes ?? 0) !== 1) {
+      if (!d1Wrote(created)) {
         return yield* new RemoteControlPlaneError(
           403,
           "remote_permission_denied",
@@ -3236,7 +3243,7 @@ export class RemoteControlPlane {
             .bind(now, transferId, email),
         ]),
       );
-      if ((declined?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      if (!d1Wrote(declined)) return yield* ownerTransferInvalid();
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3377,7 +3384,7 @@ export class RemoteControlPlane {
       );
       yield* this.#purgeRouteCache(hostCacheKeys(hostId));
       yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
-      if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
+      if (!d1Wrote(accepted)) return yield* ownerTransferInvalid();
       yield* this.#flushAuthEvents([hostId]);
       return { hostId, hostName: transfer.host_name };
     },
@@ -3461,7 +3468,7 @@ export class RemoteControlPlane {
           sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
         ]),
       );
-      if ((claimed?.meta.changes ?? 0) !== 1) {
+      if (!d1Wrote(claimed)) {
         return yield* new RemoteControlPlaneError(
           409,
           "owner_session_superseded",
@@ -3626,7 +3633,7 @@ export class RemoteControlPlane {
             ),
         ]),
       );
-      if (insert?.meta.changes === 1) {
+      if (d1Wrote(insert)) {
         yield* this.#hostTruthChanged([hostId]);
         return started(sessionId, expiresAt);
       }
@@ -4918,7 +4925,7 @@ export class RemoteControlPlane {
             ),
         ]),
       );
-      if ((created?.meta.changes ?? 0) !== 1) {
+      if (!d1Wrote(created)) {
         return yield* new RemoteControlPlaneError(
           429,
           "telegram_link_limit",
@@ -5001,7 +5008,7 @@ export class RemoteControlPlane {
           ),
         ]),
       );
-      if ((used?.meta.changes ?? 0) === 1) {
+      if (d1Wrote(used)) {
         yield* this.#purgeRouteCache([
           routeCacheKey({ platform: "telegram", botId: input.botId, chatId: input.chatId }),
         ]);
@@ -6547,7 +6554,7 @@ export class RemoteControlPlane {
             .bind(chosen.id, host.host_id, host.signal_home)
       ).run(),
     );
-    if ((stored.meta.changes ?? 0) === 1) {
+    if (d1Wrote(stored)) {
       yield* this.#replaceSignalHome(signalHomeKey(host.host_id), chosen.id);
       yield* this.#hostChanged(host.host_id, true, "access");
       return chosen;
