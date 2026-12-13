@@ -50,6 +50,7 @@ import { feedbackOwner } from "./feedback-owner";
 import { GitHubInstallationTokens, GitHubInstallationTokensError } from "./github-installation-tokens";
 import { edgeGitHubResponseCache } from "./github-response-cache";
 import { type GoogleAppsCreditsRoute, GoogleAppsCreditsService } from "./google-apps-credits";
+import { hostD1 } from "./host-d1";
 import { createHostedBilling } from "./hosted-billing";
 import { type HostedServerService, HostedServerServiceError } from "./hosted-server-service";
 import { HostedSiteInputError } from "./hosted-site-contract";
@@ -142,6 +143,7 @@ function authRepository(bindings: WorkerBindings): D1AuthRepository {
     sessionTruth: sessionTruth(bindings, schedule),
     remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
     ownerSharing: truthAddBackCuts(bindings).has("owner") ? "colo" : "isolate",
+    hosts: hostD1(bindings),
   });
 }
 

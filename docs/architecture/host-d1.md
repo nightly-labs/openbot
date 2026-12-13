@@ -433,6 +433,108 @@ that lags. The two databases give bookmarks in different ranges. It writes
 - The desktop transport keeps one bookmark for each database and sends each in its own header. An
   AccountLive bookmark changes only the main bookmark, and a 5xx deletes both.
 
+## Statement moves
+
+A statement that joins a host table with a table that stays on the main D1 cannot run when the host
+tables are on `openbot-hosts`. This step changes these statements so that each one reads one
+database, and joins the rows in code. Truth stays on the main D1: `hostD1(bindings)`
+(`apps/auth-api/src/server/host-d1.ts`) gives `DB` today, so production sends every statement to the
+main D1 as before. Step 6 makes `hostD1` give `HOST_DB` in `read` mode. Each moved host read goes
+through this handle and its request session, so the `HOST_DB` bookmark rules apply to it.
+
+### Scan
+
+`bun run test:host-d1-statements` (`apps/auth-api/scripts/host-d1-statements-e2e.ts`) reads each
+TypeScript file in `apps/auth-api/src` and finds each SQL string and each `db.batch([...])`. It finds
+the tables of each statement and of each batch, and gives each a key from its file and its SQL. A
+statement or batch that names a host table (`host-d1-tables.ts`) and a table of another database
+(main D1, Apps D1 or Billing D1) is a crossing. Each crossing must be in
+`apps/auth-api/scripts/host-d1-statements.ts`:
+
+- `HOST_D1_KEPT_STATEMENTS`: a write that must stay atomic while truth is on the main D1, with the
+  plan for it.
+- `HOST_D1_PENDING_STATEMENTS`: a read that a later PR of this step moves.
+
+The scan fails when a crossing is not listed, when an entry does not match a statement, when a read
+is kept, or when `HostD1Mode` has a `write` mode while a listed entry remains. This last check is the
+guard for the host writes, as the mixed-batch check (`routedBatch`) is for Apps D1. It writes
+`.openbot-build/host-d1-statements/report.json` with each crossing, its tables, its lines and its
+state.
+
+### Moved reads
+
+These statements read one database now. The host part reads `dependencies.hosts` (or `#hosts` in
+`D1AuthRepository`), and the main part reads `DB`.
+
+| File | Function | Host tables | Main tables | Split |
+| --- | --- | --- | --- | --- |
+| `remote-control-plane.ts` | `startSession` | `remote_memberships`, `remote_hosts`, `remote_sessions` | `auth_sessions` | The membership read has no `auth_sessions` `EXISTS`. When the row has an active session, an `auth_sessions` read on the main D1, with the read target of the membership read, checks that the caller's account session is live. Else the row has no active session. |
+| `remote-control-plane.ts` | `validateResumeClaims`, `validateResumeClaimsBatch` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read gives `auth_session_hash`. One `sessionsSignedIn` read checks all claimed sessions. |
+| `remote-control-plane.ts` | `findSignedInSession` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions`, `users` | The account read and the session read run in parallel, each on its own database, and join on the user and the account session hash. |
+| `remote-control-plane.ts` | `issueSessionTicket`, `sessionOpen` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read, then `sessionsSignedIn`. `sessionOpen` checks the replica pair first, then the primary pair. |
+| `remote-control-plane.ts` | `hostCopyRows`, `#hostCopies` | `remote_host_credentials`, `remote_sessions` | `auth_sessions` | `auth_live` is not a column. `hostCopyRows` reads the account session owners on the main D1 with the bookmark or `first-primary` of the session read, and sets `auth_live`. |
+| `d1-auth-repository.ts` | `redeemMobileAuthTicket` | `remote_hosts` | `team_auth_tickets` | The ticket read on the main D1, then `#bindingHost` when the ticket has a host. |
+| `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
+| `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
+| `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
+
+`hostCopyRows` keeps one bookmark for its reads. This is correct while `hostD1` gives `DB`. Step 6
+must keep one bookmark for each database there, because a main D1 bookmark means nothing to
+`HOST_DB`.
+
+`sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
+is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
+handle. It makes no read when no row has a hash. Each caller gives the handle with the read target of
+its session read: the request target, the replica, the primary or the copy bookmark. Thus each check
+reads the same data as the old `EXISTS` in the same statement, also on a POST request, where the
+request target is the primary.
+
+### Main D1 queries on hot paths
+
+The counts are for a request with no replica lag. "Now" is production after this PR, with `hostD1`
+on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
+
+| Path | Before | Now (main D1) | Read mode (main D1 + `HOST_DB`) |
+| --- | --- | --- | --- |
+| Session ticket POST, signed-in session (`findSignedInSession`) | 1 replica | 2 replica, in parallel | 1 + 1 |
+| Session ticket POST, replica lag | 1 replica + 1 primary | 2 replica + 2 primary | 1 + 1 replica, 1 + 1 primary |
+| Session start, new session (`startSession`) | 1 read + 1 write batch | 1 read + 1 write batch | 0 + 1 read, 1 write batch |
+| Session start, active session | 1 read + 1 write batch | 2 reads + 1 write batch | 1 + 1 read, 1 write batch |
+| Resume claims batch | 2 | 2, + 1 when a session has a hash | 0-1 + 2 |
+| `issueSessionTicket`, `sessionOpen`, `validateResumeClaims` | 1 | 1, + 1 when the session has a hash | 0-1 + 1 |
+| Host list copy (`#hostCopies`) | reads as before | + 1 owners read for each copy read (bookmark or primary) when a session has a hash | the copy reads move to `HOST_DB` |
+| Membership read (`listMobileAuthDevices` with a host) | 1 | 2 | 1 + 1 |
+| Account sessions list | 1 | 2, in parallel | 1 + 1 |
+| Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
+
+The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
+is the same as before or lower. The owners read runs on the main D1 also when the token owner reads
+or the session truth object are on, as the old `EXISTS` did.
+
+### Kept writes
+
+These writes stay atomic on the main D1 while truth is there. Each one has a plan before `write`
+mode. The scan blocks a `write` mode while one remains.
+
+| Plan | Statements |
+| --- | --- |
+| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
+| Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
+| Ordered writes: write the account session first, then the mobile link rows; undo the first write when the second fails. | `d1-auth-repository.ts` (`redeemMobileConnectLink`, `replaceMobileConnectLink`, `revokeMobileConnectLink`, `redeemMobileAuthTicket`, `closeAccount`) |
+| Ordered writes: write the user, then the company user; a retry completes it. | `company-sign-in.ts` (`scimCreate`) |
+| Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
+| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change), `hosted-site-server.ts` (`limitReason`) |
+
+### Pending reads
+
+Two later PRs of this step move these reads. Each PR removes its entries from
+`HOST_D1_PENDING_STATEMENTS`.
+
+| Area | Files |
+| --- | --- |
+| Host list, membership, owner transfers and entitlement | `remote-control-plane.ts` (`registerRead`, `listMembers`, owner transfer reads, the host list listings), `billing-entitlement.ts`, `credit-codes.ts`, `credit-service.ts`, `credit-spending.ts`, `license-service.ts`, `server-usage.ts` |
+| Hosted servers, billing and company sign-in | `hosted-server-service.ts` (`create`, `tick`, `reportActivity`), `billing-service.ts` (`getState`, `buyStorage`, `#planChangeTarget`, `#firstPlanStarted`), `company-sign-in.ts` (`scimUser`), `account-deletion.ts`, `hosted-site-server.ts`, `hosted-pool-snapshot.ts` |
+
 ## Later steps
 
 Each step is a separate PR. Each production switch needs the developer's approval.
@@ -446,8 +548,9 @@ Each step is a separate PR. Each production switch needs the developer's approva
 4. Bookmarks for each database: done, see
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
-5. Statement moves: change the statements that join host tables with tables that stay on the main
-   D1 (sessions, users, billing), so each statement reads one database.
+5. Statement moves: in progress, see [Statement moves](#statement-moves). The session and ticket
+   reads are moved. The host list, membership and entitlement reads, and the hosted server, billing
+   and company sign-in reads, are pending.
 6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
    day with 0 compare differences (developer decision, 2026-12-12).
 
@@ -458,6 +561,10 @@ Each step is a separate PR. Each production switch needs the developer's approva
 - The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
   not from a production measurement.
 - The Durable Object reads of host tables are not compared (see [Compare](#compare)).
+- The scan finds SQL in string literals and in `db.batch([...])` calls. It does not see SQL that
+  code puts together from many variables, or a batch of statements that code collects in an array
+  before `.batch(`. The query counts come from the E2E scripts and the code, not
+  from production. This step did not query a production D1.
 - The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
   D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
 

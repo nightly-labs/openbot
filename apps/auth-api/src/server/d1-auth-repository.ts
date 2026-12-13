@@ -110,6 +110,7 @@ export interface D1AuthRepositoryOptions {
   remoteSessionEnds?: RemoteSessionEndPush | null;
   signin?: SigninStore;
   ownerSharing?: SessionOwnerSharing;
+  hosts?: D1Database;
 }
 
 interface HostBindingRow {
@@ -118,6 +119,18 @@ interface HostBindingRow {
   device_public_key: string | null;
   owner_user_id: string | null;
   user_id: string;
+}
+
+type HostBindingLink = Omit<HostBindingRow, "device_public_key" | "owner_user_id">;
+
+interface HostBindingHost {
+  device_public_key: string | null;
+  owner_user_id: string | null;
+}
+
+interface HostedSessionServer {
+  auth_session_id: string;
+  name: string | null;
 }
 
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
@@ -264,8 +277,10 @@ export class D1AuthRepository implements AuthRepository {
   readonly #remoteSessionEnds: RemoteSessionEndPush | null;
   readonly #signin: SigninStore;
   readonly #ownerSharing: SessionOwnerSharing;
+  readonly #hosts: D1Database;
   constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
+    this.#hosts = options.hosts ?? database;
     this.#sessionCache = options.sessionCache ?? null;
     this.#sessionTruth = options.sessionTruth ?? null;
     this.#activity = options.activity ?? options.sessionTruth?.activity ?? null;
@@ -273,6 +288,18 @@ export class D1AuthRepository implements AuthRepository {
     this.#signin = options.signin ?? new SigninStore(database);
     this.#ownerSharing = options.ownerSharing ?? "isolate";
   }
+
+  readonly #bindingHost = Effect.fn("D1AuthRepository.bindingHost")(function* (
+    this: D1AuthRepository,
+    hostId: string,
+  ): Effect.fn.Return<HostBindingHost | null, AuthStoreError> {
+    return yield* storeCall(() =>
+      this.#hosts
+        .prepare("SELECT device_public_key, owner_user_id FROM remote_hosts WHERE host_id = ?")
+        .bind(hostId)
+        .first<HostBindingHost>(),
+    );
+  });
 
   readonly #revokeEndingRemoteSessions = Effect.fn("D1AuthRepository.revokeEndingRemoteSessions")(function* (
     this: D1AuthRepository,
@@ -993,17 +1020,24 @@ export class D1AuthRepository implements AuthRepository {
       },
     ): Effect.fn.Return<MobileAuthSessionResult | null, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const binding = yield* storeCall(() =>
+      const ticket = yield* storeCall(() =>
         database
           .prepare(
-            `SELECT t.mobile_host_id AS host_id, t.mobile_host_fingerprint AS host_fingerprint,
-              h.device_public_key, h.owner_user_id, t.user_id
-       FROM team_auth_tickets t LEFT JOIN remote_hosts h ON h.host_id = t.mobile_host_id
+            `SELECT t.mobile_host_id AS host_id, t.mobile_host_fingerprint AS host_fingerprint, t.user_id
+       FROM team_auth_tickets t
        WHERE t.ticket_hash = ? AND t.server_id = ? AND t.consumed_at IS NULL AND t.expires_at > ?`,
           )
           .bind(input.ticketHash, input.serverId, input.now)
-          .first<HostBindingRow>(),
+          .first<HostBindingLink>(),
       );
+      const ticketHost = ticket?.host_id ? yield* this.#bindingHost(ticket.host_id) : null;
+      const binding: HostBindingRow | null = ticket
+        ? {
+            ...ticket,
+            device_public_key: ticketHost?.device_public_key ?? null,
+            owner_user_id: ticketHost?.owner_user_id ?? null,
+          }
+        : null;
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
       const tokenHash = yield* storeHash(input.session.token);
       const [created, registered, , , consumed] = yield* storeCall(() =>
@@ -1159,19 +1193,38 @@ export class D1AuthRepository implements AuthRepository {
       },
     ): Effect.fn.Return<MobileAuthSessionResult | null, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const binding = yield* storeCall(() =>
-        database
+      const link = yield* storeCall(() =>
+        this.#hosts
           .prepare(
-            `SELECT l.host_id, l.host_fingerprint, h.device_public_key, h.owner_user_id, l.user_id
+            `SELECT l.host_id, l.host_fingerprint, l.user_id, l.desktop_session_id, h.device_public_key, h.owner_user_id
        FROM mobile_connect_links l
-       JOIN auth_sessions d ON d.id = l.desktop_session_id
        JOIN remote_hosts h ON h.host_id = l.host_id
-       WHERE l.link_hash = ? AND l.revoked_at IS NULL
-         AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?`,
+       WHERE l.link_hash = ? AND l.revoked_at IS NULL`,
           )
-          .bind(input.linkHash, input.now, input.now - SESSION_IDLE_TIMEOUT_MS)
-          .first<HostBindingRow>(),
+          .bind(input.linkHash)
+          .first<HostBindingRow & { desktop_session_id: string }>(),
       );
+      const desktop = link
+        ? yield* storeCall(() =>
+            database
+              .prepare(
+                `SELECT 1 AS live FROM auth_sessions d
+         WHERE d.id = ? AND d.user_id = ? AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?`,
+              )
+              .bind(link.desktop_session_id, link.user_id, input.now, input.now - SESSION_IDLE_TIMEOUT_MS)
+              .first<{ live: number }>(),
+          )
+        : null;
+      const binding: HostBindingRow | null =
+        link && desktop
+          ? {
+              host_id: link.host_id,
+              host_fingerprint: link.host_fingerprint,
+              device_public_key: link.device_public_key,
+              owner_user_id: link.owner_user_id,
+              user_id: link.user_id,
+            }
+          : null;
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
       const tokenHash = yield* storeHash(input.session.token);
       const [created, registered, , , used] = yield* storeCall(() =>
@@ -1253,6 +1306,21 @@ export class D1AuthRepository implements AuthRepository {
       hostId: string | null,
     ): Effect.fn.Return<MobileAuthDevice[], AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
+      if (hostId !== null) {
+        const reachable = yield* storeCall(() =>
+          this.#hosts
+            .prepare(
+              `SELECT 1 AS reachable FROM remote_memberships m
+             JOIN remote_hosts h ON h.host_id = m.host_id
+             WHERE m.host_id = ? AND m.user_id = ? AND m.status = 'active'
+               AND COALESCE(h.device_public_key, '') <> ''
+             LIMIT 1`,
+            )
+            .bind(hostId, userId)
+            .first<{ reachable: number }>(),
+        );
+        if (!reachable) return [];
+      }
       const result = yield* storeCall(() =>
         database
           .prepare(
@@ -1265,15 +1333,9 @@ export class D1AuthRepository implements AuthRepository {
            AND auth_sessions.revoked_at IS NULL
            AND auth_sessions.expires_at > ?
            AND auth_sessions.last_used_at > ?
-           AND (? IS NULL OR EXISTS (
-             SELECT 1 FROM remote_memberships m
-             JOIN remote_hosts h ON h.host_id = m.host_id
-             WHERE m.host_id = ? AND m.user_id = mobile_auth_sessions.user_id AND m.status = 'active'
-               AND COALESCE(h.device_public_key, '') <> ''
-           ))
          ORDER BY auth_sessions.last_used_at DESC, auth_sessions.created_at DESC`,
           )
-          .bind(userId, now, now - SESSION_IDLE_TIMEOUT_MS, hostId, hostId)
+          .bind(userId, now, now - SESSION_IDLE_TIMEOUT_MS)
           .all<{
             session_id: string;
             device_name: string;
@@ -1315,22 +1377,49 @@ export class D1AuthRepository implements AuthRepository {
       const tokenHash = yield* sha256(currentToken).pipe(
         Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })),
       );
-      const result = yield* storeCall(() =>
-        database
-          .prepare(`
-      SELECT a.id AS sessionId, COALESCE(m.device_name, h.name, 'Desktop') AS name,
+      const [accountRows, serverRows] = yield* Effect.all(
+        [
+          storeCall(() =>
+            database
+              .prepare(`
+      SELECT a.id AS sessionId, m.device_name,
         CASE WHEN m.session_id IS NULL THEN 'desktop' ELSE 'mobile' END AS kind,
-        a.token_hash = ? AS is_current, a.created_at AS connectedAt, a.last_used_at AS lastActiveAt,
-        h.server_id IS NOT NULL AS is_hosted_server
+        a.token_hash = ? AS is_current, a.created_at AS connectedAt, a.last_used_at AS lastActiveAt
       FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
-      LEFT JOIN hosted_servers h
-        ON h.owner_user_id = a.user_id AND h.auth_session_id = a.id AND h.desired_state != 'deleted'
       WHERE a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ? AND a.last_used_at > ?
       ORDER BY a.last_used_at DESC, a.created_at DESC
     `)
-          .bind(tokenHash, userId, now, now - SESSION_IDLE_TIMEOUT_MS)
-          .all<Omit<AccountSession, "current" | "hostedServer"> & { is_current: number; is_hosted_server: number }>(),
+              .bind(tokenHash, userId, now, now - SESSION_IDLE_TIMEOUT_MS)
+              .all<
+                Omit<AccountSession, "current" | "hostedServer" | "name"> & {
+                  device_name: string | null;
+                  is_current: number;
+                }
+              >(),
+          ),
+          storeCall(() =>
+            this.#hosts
+              .prepare(
+                `SELECT auth_session_id, name FROM hosted_servers
+                  WHERE owner_user_id = ? AND auth_session_id IS NOT NULL AND desired_state != 'deleted'`,
+              )
+              .bind(userId)
+              .all<HostedSessionServer>(),
+          ),
+        ],
+        { concurrency: "unbounded" },
       );
+      const result = {
+        results: accountRows.results.flatMap(({ device_name, ...session }) => {
+          const servers = serverRows.results.filter((server) => server.auth_session_id === session.sessionId);
+          if (servers.length === 0) return [{ ...session, name: device_name ?? "Desktop", is_hosted_server: 0 }];
+          return servers.map((server) => ({
+            ...session,
+            name: device_name ?? server.name ?? "Desktop",
+            is_hosted_server: 1,
+          }));
+        }),
+      };
       this.#sessionTruth?.compareList({
         userId,
         scope: "all",

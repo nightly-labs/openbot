@@ -17,6 +17,10 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
 
 const DEFAULT_BACKFILL_ROWS = 400;
 
+export function hostD1(bindings: Pick<WorkerBindings, "DB">): D1Database {
+  return bindings.DB;
+}
+
 function hostD1Setting(bindings: HostD1ModeBindings): string | undefined {
   const own = bindings.HOST_D1_MODE?.trim();
   if (own) return own;
