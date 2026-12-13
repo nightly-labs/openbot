@@ -1,6 +1,8 @@
 .message-attachments {
   display: grid;
-  width: min(100%, 256px);
+  width: fit-content;
+  min-width: min(100%, 256px);
+  max-width: 100%;
   gap: 7px;
   margin-top: 10px;
 }
@@ -40,7 +42,9 @@
 
 .message-attachments-group {
   display: grid;
-  width: min(100%, 256px);
+  width: fit-content;
+  min-width: min(100%, 256px);
+  max-width: 100%;
   margin-top: var(--openbot-space-2);
   gap: var(--openbot-space-1-5);
 }
