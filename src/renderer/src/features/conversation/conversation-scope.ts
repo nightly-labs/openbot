@@ -1105,6 +1105,10 @@ export function createConversationViewScope(props: ConversationProps) {
     identity: () => `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
     loaded: () => props.loaded,
     covered: sideThreadOpen,
+    messageFocusPending: () => {
+      const request = props.messageFocusRequest;
+      return request !== null && request.agentId === props.agent?.id && !handledMessageFocusRequests.has(request);
+    },
     unreadBoundaryMessageId,
     scrollElement: () => scrollElement,
     timelineMessages,

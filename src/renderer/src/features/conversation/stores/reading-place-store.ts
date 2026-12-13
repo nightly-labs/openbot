@@ -9,6 +9,7 @@ export interface ReadingPlaceStoreDeps {
   identity: () => string;
   loaded: () => boolean;
   covered: () => boolean;
+  messageFocusPending: () => boolean;
   unreadBoundaryMessageId: () => string | null;
   scrollElement: () => HTMLDivElement | undefined;
   timelineMessages: () => readonly AgentMessage[];
@@ -81,17 +82,23 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
     () => ({
       identity: deps.identity(),
       covered: deps.covered(),
+      focusing: deps.messageFocusPending(),
       ready: deps.loaded() && deps.timelineMessages().length > 0,
       unread: deps.unreadBoundaryMessageId() !== null,
       indexes: deps.timelineIndexById(),
     }),
-    ({ identity, covered, ready, unread, indexes }) => {
+    ({ identity, covered, focusing, ready, unread, indexes }) => {
       const uncovered = shownCovered && !covered;
       shownCovered = covered;
       if (identity !== shownIdentity || uncovered) {
         shownIdentity = identity;
         cancelRestore();
         placeToRestore = chatReadingPlaces.read(identity);
+      }
+      if (focusing) {
+        cancelRestore();
+        placeToRestore = undefined;
+        return;
       }
       const place = placeToRestore;
       if (!place || covered || !ready || restoreFrame !== undefined) return;
