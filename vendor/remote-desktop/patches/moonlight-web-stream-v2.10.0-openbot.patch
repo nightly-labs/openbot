@@ -3468,6 +3468,75 @@ index 7facc18..48a5ccd 100644
 -        AudioContextTrackPipe,
      ]
  }
+diff --git a/web/stream/pipeline/worker_pipe.ts b/web/stream/pipeline/worker_pipe.ts
+index d1e978f..f713d54 100644
+--- a/web/stream/pipeline/worker_pipe.ts
++++ b/web/stream/pipeline/worker_pipe.ts
+@@ -17,19 +17,24 @@ export interface WorkerReceiver extends Pipe {
+     onWorkerMessage(message: WorkerMessage, transferable?: Transferable[]): void
+ }
+ 
+-export class WorkerPipe implements WorkerReceiver {
+-    protected static async getInfoInternal(pipeline: Pipeline): Promise<PipeInfo> {
+-        const worker = createPipelineWorker()
+-        if (!worker) {
+-            return {
+-                environmentSupported: false
+-            }
++let supportWorker: Worker | null = null
++let supportChecks = 0
++let supportQueue: Promise<unknown> = Promise.resolve()
++
++async function checkSupportInWorker(pipeline: Pipeline): Promise<PipeInfo> {
++    supportWorker ??= createPipelineWorker()
++    const worker = supportWorker
++    if (!worker) {
++        return {
++            environmentSupported: false
+         }
++    }
+ 
+-        const sendMessage: ToWorkerMessage = { checkSupport: pipeline }
+-        worker.postMessage(sendMessage)
++    const sendMessage: ToWorkerMessage = { checkSupport: pipeline }
++    worker.postMessage(sendMessage)
+ 
+-        const info = await new Promise<PipeInfo>((resolve, reject) => {
++    try {
++        return await new Promise<PipeInfo>((resolve, reject) => {
+             worker.onmessage = (event) => {
+                 const message = event.data as ToMainMessage
+ 
+@@ -43,8 +48,28 @@ export class WorkerPipe implements WorkerReceiver {
+             }
+             worker.onerror = reject
+         })
++    } catch (error) {
++        worker.terminate()
++        supportWorker = null
++        throw error
++    }
++}
+ 
+-        return info
++export class WorkerPipe implements WorkerReceiver {
++    protected static async getInfoInternal(pipeline: Pipeline): Promise<PipeInfo> {
++        supportChecks += 1
++        const check = supportQueue.then(() => checkSupportInWorker(pipeline))
++        supportQueue = check.catch(() => undefined)
++
++        try {
++            return await check
++        } finally {
++            supportChecks -= 1
++            if (supportChecks == 0) {
++                supportWorker?.terminate()
++                supportWorker = null
++            }
++        }
+     }
+ 
+     readonly implementationName: string
 diff --git a/web/stream/transport/webrtc.ts b/web/stream/transport/webrtc.ts
 index 977a906..e51f447 100644
 --- a/web/stream/transport/webrtc.ts
