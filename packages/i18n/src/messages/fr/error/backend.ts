@@ -92,6 +92,8 @@ export const messages = {
     "Le compactage de cette discussion a pris trop de temps, donc OpenBot l’a arrêté. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent.",
   "error.backend.providerModelAtCapacity":
     "Le modèle est saturé. Le fournisseur réessaiera dans quelques minutes. Pour continuer maintenant, arrête le tour et choisis un autre modèle.",
+  "error.backend.providerRateLimited":
+    "Le fournisseur limite les requêtes pour le moment. Il attend et réessaie, ce qui peut prendre quelques minutes. Pour continuer maintenant, arrêtez le tour et choisissez un autre modèle.",
   "error.backend.providerRetrying":
     "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. Si l'agent ne continue pas, arrête le tour.",
   "error.backend.providerRetryingLargeContext":

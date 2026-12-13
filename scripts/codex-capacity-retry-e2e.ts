@@ -23,13 +23,17 @@ const DISCONNECTED = "stream disconnected before completion: Connection reset by
 const NOTICE = sourceText("error.backend.providerModelAtCapacity");
 const RETRYING = sourceText("error.backend.providerRetrying", { attempts: "3" });
 const RETRYING_AGAIN = sourceText("error.backend.providerRetrying", { attempts: "4" });
+const RATE_LIMITED = sourceText("error.backend.providerRateLimited");
+const TOO_MANY_REQUESTS = "unexpected status 429 Too Many Requests: Rate limit reached for requests";
 
 interface Retry {
   info: "disconnected" | "overloaded";
   details: string | null;
+  status: number | null;
 }
-const capacity: Retry = { info: "disconnected", details: AT_CAPACITY };
-const reset: Retry = { info: "disconnected", details: DISCONNECTED };
+const capacity: Retry = { info: "disconnected", details: AT_CAPACITY, status: null };
+const reset: Retry = { info: "disconnected", details: DISCONNECTED, status: null };
+const limited: Retry = { info: "disconnected", details: TOO_MANY_REQUESTS, status: 429 };
 type Step = Retry | "output";
 const isRetry = (step: Step): step is Retry => step !== "output";
 
@@ -96,7 +100,7 @@ const answer = (message) => {
         const error = {
           message: "Reconnecting... " + (index + 2) + "/5",
           codexErrorInfo:
-            retry.info === "overloaded" ? "serverOverloaded" : { responseStreamDisconnected: { httpStatusCode: null } },
+            retry.info === "overloaded" ? "serverOverloaded" : { responseStreamDisconnected: { httpStatusCode: retry.status } },
           additionalDetails: retry.details,
         };
         write({ method: "error", params: { error, willRetry: true, threadId, turnId } });
@@ -226,7 +230,11 @@ try {
 
   const cases: { name: string; retries: Step[]; notices: string[]; order?: string[] }[] = [
     { name: "model at capacity", retries: [capacity, capacity, capacity], notices: [NOTICE] },
-    { name: "server overloaded info", retries: [{ info: "overloaded", details: null }], notices: [NOTICE] },
+    {
+      name: "server overloaded info",
+      retries: [{ info: "overloaded", details: null, status: null }],
+      notices: [NOTICE],
+    },
     { name: "connection reset", retries: [reset, reset], notices: [] },
     { name: "capacity, then connection resets", retries: [capacity, reset, reset], notices: [NOTICE, RETRYING] },
     {
@@ -245,6 +253,19 @@ try {
       notices: [NOTICE],
       order: ["output", NOTICE],
     },
+    { name: "rate limit", retries: [limited, limited], notices: [RATE_LIMITED] },
+    {
+      name: "rate limit, output, rate limit",
+      retries: [limited, "output", limited],
+      notices: [RATE_LIMITED, RATE_LIMITED],
+      order: [RATE_LIMITED, "output", RATE_LIMITED],
+    },
+    {
+      name: "connection resets, then rate limit",
+      retries: [reset, reset, reset, limited],
+      notices: [RETRYING, RATE_LIMITED],
+    },
+    { name: "capacity, then rate limit", retries: [capacity, limited], notices: [NOTICE] },
   ];
 
   for (const [index, entry] of cases.entries()) {
@@ -288,8 +309,13 @@ try {
     assert.equal(result.turnStarts, 1, `${entry.name}: OpenBot started the turn again`);
     assert.deepEqual(
       result.retryLogLines.map((line) => line.includes('"atCapacity":true')),
-      entry.retries.filter(isRetry).map((retry) => retry !== reset),
+      entry.retries.filter(isRetry).map((retry) => retry.info === "overloaded" || retry.details === AT_CAPACITY),
       `${entry.name}: the log has the wrong cause`,
+    );
+    assert.deepEqual(
+      result.retryLogLines.map((line) => line.includes('"rateLimited":true')),
+      entry.retries.filter(isRetry).map((retry) => retry.status === 429),
+      `${entry.name}: the log has the wrong rate limit`,
     );
     assert.deepEqual(
       result.errorEvents,
@@ -297,7 +323,11 @@ try {
       `${entry.name}: the wrong notices showed`,
     );
     if (entry.order)
-      assert.deepEqual(result.outputAndNotices, entry.order, `${entry.name}: the output came after the notice`);
+      assert.deepEqual(
+        result.outputAndNotices,
+        entry.order,
+        `${entry.name}: the output and the notices came in the wrong order`,
+      );
     result.passed = true;
   }
   report.passed = true;
