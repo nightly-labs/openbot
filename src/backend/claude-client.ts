@@ -540,7 +540,7 @@ const CLAUDE_TURN_STALL_MS = 15 * 60_000;
 
 const CLAUDE_TOOL_STALL_MS = 60 * 60_000;
 const UNANSWERABLE_APPROVAL_NOTE =
-  "Nobody declined this: the app asked for an approval, and nobody can approve it in this chat. Do not try again. Tell the user which action needs approval, and that they can approve it when they ask you again in the OpenBot app.";
+  "Nobody declined this: the app asked for an answer, such as an approval, and nobody can answer it in this chat. Do not try again. Tell the user what the app asked for, and that they can answer it when they ask you again in the OpenBot app.";
 
 const CLAUDE_STALL_CHECK_MS = 60_000;
 

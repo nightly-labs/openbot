@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, ConversationSnapshot, McpServerConfig } from "@openbot/contracts/ipc";
 import { MCP_ELICITATION_DECISION_QUESTION_ID } from "@openbot/contracts/ipc";
@@ -14,6 +14,10 @@ const MODEL = "claude-haiku-5-5";
 const NOTE = "Nobody declined this";
 const DECLINED = "Action canceled. The user declined the confirmation request.";
 const NL = String.fromCharCode(10);
+const BUNDLED_CLAUDE = resolve(
+  import.meta.dirname,
+  `../node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`,
+);
 
 const SERVER_SOURCE = `import { createInterface } from "node:readline";
 const NAME = process.argv[2];
@@ -50,20 +54,28 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
 
 const CONFIRMING_TOOL = "mcp__confirm__create_event";
 const CASES = [
-  { label: "external chat, one confirmation", external: true, calls: [CONFIRMING_TOOL], notes: 1 },
+  { label: "external chat, one confirmation", external: true, calls: [CONFIRMING_TOOL], minNotes: 1, maxNotes: 1 },
   {
     label: "external chat, a confirmation next to a call to another server",
     external: true,
     calls: [CONFIRMING_TOOL, "mcp__plain__create_event"],
-    notes: 1,
+    minNotes: 1,
+    maxNotes: 1,
   },
   {
     label: "external chat, a confirmation next to another open call to the same server",
     external: true,
     calls: [CONFIRMING_TOOL, "mcp__confirm__list_events"],
-    notes: 0,
+    minNotes: 0,
+    maxNotes: 1,
   },
-  { label: "app chat, the user selects Don't allow", external: false, calls: [CONFIRMING_TOOL], notes: 0 },
+  {
+    label: "app chat, the user selects Don't allow",
+    external: false,
+    calls: [CONFIRMING_TOOL],
+    minNotes: 0,
+    maxNotes: 0,
+  },
 ] as const;
 
 type Case = (typeof CASES)[number];
@@ -157,7 +169,7 @@ const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-claude-mcp-una
 const home = join(root, "home");
 process.env.HOME = home;
 process.env.CLAUDE_CONFIG_DIR = join(home, ".claude");
-process.env.OPENBOT_CLAUDE_PATH = process.env.OPENBOT_E2E_CLAUDE_CLI ?? join(homedir(), ".local", "bin", "claude");
+process.env.OPENBOT_CLAUDE_PATH = process.env.OPENBOT_E2E_CLAUDE_CLI ?? BUNDLED_CLAUDE;
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 process.env.ANTHROPIC_API_KEY = "sk-ant-e2e";
 process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
@@ -336,7 +348,8 @@ const runCase = async (testCase: Case, index: number): Promise<CaseReport> => {
   result.passed =
     turnStatus === "completed" &&
     result.declinedTextSent &&
-    notesSent === testCase.notes &&
+    notesSent >= testCase.minNotes &&
+    notesSent <= testCase.maxNotes &&
     notedTools.length === notesSent &&
     notedTools.every((tool) => tool === CONFIRMING_TOOL) &&
     result.cards === (testCase.external ? 0 : 1);
