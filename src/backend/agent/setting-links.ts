@@ -600,7 +600,7 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
     words: "talk talking speak spoken live realtime continuous handsfree hands call microphone listen",
   },
   {
-    title: "Skills in a message",
+    title: "Skill picker",
     place:
       "On a computer: type $ in the message box to choose a skill, or use Add to prompt (+) > Use a skill. On the phone app: type $ in the message box, or use Use skill or app.",
     about:
