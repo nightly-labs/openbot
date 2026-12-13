@@ -4888,6 +4888,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   });
 
   readonly #stopOwnRun = Effect.fn("AcpAgentClient.stopOwnRun")(function* (this: AcpAgentClient, thread: AcpThread) {
+    yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
     yield* providerCall(() => this.#sessionConnection(thread).closeSession({ sessionId: thread.id })).pipe(
       this.#backgroundTimeout("session/close"),
       Effect.ignore,

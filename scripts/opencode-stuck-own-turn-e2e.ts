@@ -24,7 +24,7 @@ interface CaseReport {
   ownTurnStatus: string | null;
   ownTurnError: string | null;
   ownTurnMs: number;
-  refusedWhileOwnTurn: number;
+  refusedWhileOwnTurn: boolean;
   next: TurnResult | null;
   nextMs: number;
   fakeEvents: string[];
@@ -116,17 +116,23 @@ async function startOwnTurn(client: AgentClient, thread: string, seen: ReturnTyp
   return { turnId, toolOpenedAt: Date.now() };
 }
 
-async function sendWhenFree(client: AgentClient, thread: string): Promise<{ result: TurnResult; refused: number }> {
-  let refused = 0;
-  for (;;) {
-    const result = await runTurn(client, thread, { text: "ping", timeoutMs: WAIT_MS }).catch((error: unknown) => {
+async function refusedAsBusy(client: AgentClient, thread: string): Promise<boolean> {
+  return runTurn(client, thread, { text: "ping", timeoutMs: WAIT_MS }).then(
+    () => false,
+    (error: unknown) => {
       if (!isTurnActive(error)) throw error;
-      return null;
-    });
-    if (result) return { result, refused };
-    refused += 1;
-    await new Promise((next) => setTimeout(next, 250));
-  }
+      return true;
+    },
+  );
+}
+
+async function ownTurnEnded(seen: ReturnType<typeof watch>, turnId: string): Promise<number> {
+  await seen.until(
+    "the own turn's end",
+    (notification) =>
+      notification.method === "turn/completed" && getString(getRecord(notification.params, "turn"), "id") === turnId,
+  );
+  return Date.now();
 }
 
 async function fakeEvents(log: string, thread: string): Promise<string[]> {
@@ -156,31 +162,32 @@ try {
   const limitThread = await startThread(limited.client, { cwd: limited.workspace });
   const limitSeen = watch(limited.client, limitThread);
   const limitTurn = await startOwnTurn(limited.client, limitThread, limitSeen);
-  const limitNext = await sendWhenFree(limited.client, limitThread);
-  const limitNextAt = Date.now();
+  const limitRefused = await refusedAsBusy(limited.client, limitThread);
+  const limitEndedAt = await ownTurnEnded(limitSeen, limitTurn.turnId);
+  const limitNext = await runTurn(limited.client, limitThread, { text: "ping", timeoutMs: WAIT_MS });
   const limitEnd = ownTurnEnd(limitSeen, limitTurn.turnId);
   report.limit = {
     ownTurnStatus: limitEnd.status,
     ownTurnError: limitEnd.error,
-    ownTurnMs: limitNextAt - limitTurn.toolOpenedAt,
-    refusedWhileOwnTurn: limitNext.refused,
-    next: limitNext.result,
-    nextMs: 0,
+    ownTurnMs: limitEndedAt - limitTurn.toolOpenedAt,
+    refusedWhileOwnTurn: limitRefused,
+    next: limitNext,
+    nextMs: Date.now() - limitEndedAt,
     fakeEvents: await fakeEvents(limited.log, limitThread),
   };
   assert.ok(
     report.limit.ownTurnMs >= OPEN_TOOL_MS - 1_000,
     `An own turn with an open step keeps the open step limit, not the ${STALL_MS} ms turn limit: ${report.limit.ownTurnMs} ms.`,
   );
-  assert.ok(report.limit.refusedWhileOwnTurn > 0, "The next message waits while the agent's own turn runs.");
+  assert.ok(report.limit.refusedWhileOwnTurn, "The next message waits while the agent's own turn runs.");
   assert.equal(limitEnd.status, "failed", "The stuck own turn ends as failed.");
   assert.ok(
     limitEnd.error !== null && sourceTextValues(limitEnd.error, "error.agent.stepStalled") !== null,
     `The stuck own turn names its step: ${limitEnd.error}`,
   );
-  assert.equal(limitNext.result.status, "completed", "The next message runs after the own turn stops.");
-  assert.equal(limitNext.result.reply, "pong", "The next message gets its answer.");
-  assert.equal(limitNext.result.error, null, "The next message shows no error.");
+  assert.equal(limitNext.status, "completed", "The next message runs after the own turn stops.");
+  assert.equal(limitNext.reply, "pong", "The next message gets its answer.");
+  assert.equal(limitNext.error, null, "The next message shows no error.");
   const limitEvents = report.limit.fakeEvents;
   assert.ok(limitEvents.includes("own-run-stopped"), "OpenBot stops the agent's own run.");
   assert.ok(!limitEvents.includes("prompt-held"), "The next message does not wait behind the stuck run.");
@@ -197,22 +204,22 @@ try {
   await runCauseEffect(
     stopped.client.request("turn/interrupt", { threadId: stopThread, turnId: stopTurn.turnId }, (value) => value),
   );
-  const stopEndAt = Date.now();
-  const stopNext = await sendWhenFree(stopped.client, stopThread);
+  const stopEndAt = await ownTurnEnded(stopSeen, stopTurn.turnId);
+  const stopNext = await runTurn(stopped.client, stopThread, { text: "ping", timeoutMs: WAIT_MS });
   const stopEnd = ownTurnEnd(stopSeen, stopTurn.turnId);
   report.stop = {
     ownTurnStatus: stopEnd.status,
     ownTurnError: stopEnd.error,
     ownTurnMs: stopEndAt - stopTurn.toolOpenedAt,
-    refusedWhileOwnTurn: stopNext.refused,
-    next: stopNext.result,
+    refusedWhileOwnTurn: false,
+    next: stopNext,
     nextMs: Date.now() - stopEndAt,
     fakeEvents: await fakeEvents(stopped.log, stopThread),
   };
   assert.equal(stopEnd.status, "interrupted", "Stop ends the agent's own turn.");
   assert.ok(report.stop.fakeEvents.includes("own-run-stopped"), "Stop also stops the agent's own run.");
   assert.ok(!report.stop.fakeEvents.includes("prompt-held"), "After Stop, the next message does not wait.");
-  assert.equal(stopNext.result.reply, "pong", "After Stop, the next message gets its answer.");
+  assert.equal(stopNext.reply, "pong", "After Stop, the next message gets its answer.");
   assert.ok(
     report.stop.nextMs < STALL_MS * 4,
     `After Stop, the next message answers at once: ${report.stop.nextMs} ms.`,
