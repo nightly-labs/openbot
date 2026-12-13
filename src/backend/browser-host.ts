@@ -4456,6 +4456,10 @@ export class BrowserHost {
       if (details.level === "error") this.#emitPageChange();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame && code !== -3 && tab.pageStopped && !contents.isCrashed()) {
+        delete tab.pageStopped;
+        this.#emitChanged();
+      }
       if (!isMainFrame || code === -3 || tab.secret || tab.keptSecrets) return;
       tab.diagnostics.add({
         kind: "load",
