@@ -137,8 +137,10 @@ function LandingPageContent() {
                   </>
                 )}
               </Show>
-              <AppLogo variant="production" animation="blink" interactive class="landing-hero-logo" />{" "}
-              <span>OpenBot</span>
+              <span class="landing-title-brand" dir="ltr">
+                <AppLogo variant="production" animation="blink" interactive class="landing-hero-logo" />
+                OpenBot
+              </span>
               <Show when={hero().title.after}>
                 {(after) => (
                   <>

@@ -451,6 +451,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Tüm planlar ve özellikler",
   "sitePage.site.download": "İndir",
   "sitePage.site.app": "Uygulama",
+  "sitePage.site.github": "GitHub’da OpenBot",
   "sitePage.site.primaryNavigation": "Ana gezinme",
   "sitePage.site.siteMenu": "Site menüsü",
   "sitePage.site.openMenu": "Menüyü aç",
