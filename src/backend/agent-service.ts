@@ -207,6 +207,7 @@ import {
   type WorkflowMediaProvider,
   type WorkflowMediaProviders,
   type WorkflowMediaSpecs,
+  withDashboardPageLinkTitles,
   withoutWorkflowBuilder,
   workflowBuilderText,
   workflowCatalogSource,
@@ -937,6 +938,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#mailboxSync.emitQueue(agentId);
           this.#drain.scheduleDrain(agentId);
         },
+        reportShown: (agentId, reportId, text) => this.#reportShown(agentId, reportId, text),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         archived: Effect.fn("AgentService.archivedTasks")(function* (
           this: AgentService,
@@ -9152,6 +9154,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "respondToBrowserTakeover", cause: failure.cause }),
         ),
       );
+  }
+
+  #reportShown(agentId: string, reportId: string, text: string): Effect.Effect<void> {
+    this.#liveVoice.sayReport(agentId, reportId, text);
+    return this.#store.updatePreview(agentId, withDashboardPageLinkTitles(text)).pipe(
+      Effect.tap(() => Effect.sync(() => this.#emit({ type: "agents-changed", agents: this.listAgents() }))),
+      Effect.catch((failure) => Effect.sync(() => this.#emitError("message_preview_failed", failure.cause, agentId))),
+    );
   }
 
   #sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[] {

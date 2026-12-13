@@ -145,6 +145,13 @@ export interface DeliveryPromptSources {
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
   openThreads?: readonly OpenThreadNote[];
+  shownReports?: readonly ShownReport[];
+}
+
+export interface ShownReport {
+  taskId: string;
+  title: string;
+  text: string;
 }
 
 export interface OpenThreadNote {
@@ -158,6 +165,21 @@ function openThreadsNote(threads: readonly OpenThreadNote[]): string {
     .map((thread) => `"${tagLine(thread.title, TAG_TITLE_LIMIT)}" (taskId ${thread.taskId}, ${thread.state})`)
     .join("; ");
   return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.`;
+}
+
+function shownReportsNote(reports: readonly ShownReport[]): string {
+  const list = reports
+    .map(
+      (report) =>
+        `Thread "${tagLine(report.title, TAG_TITLE_LIMIT)}" (taskId ${report.taskId}):\n${cutShownReport(report.text)}`,
+    )
+    .join("\n\n");
+  return `OpenBot note, not from the user: since your last turn, your threads reported these results. OpenBot showed each one to the user in your main chat, so do not repeat them. When a text ends with "${TASK_REPORT_CUT_MARK}", openbot.history_read with its taskId gives the rest.\n\n${list}`;
+}
+
+function cutShownReport(text: string): string {
+  if (text.length <= SHOWN_REPORT_NOTE_LIMIT) return text;
+  return `${text.slice(0, SHOWN_REPORT_NOTE_LIMIT)}\n${TASK_REPORT_CUT_MARK}`;
 }
 
 export interface SkippedRoutineRuns {
@@ -201,6 +223,7 @@ export interface TagReferenceSource {
 const TAG_TITLE_LIMIT = 80;
 const TAG_URL_LIMIT = 60;
 const TAG_DETAIL_LIMIT = 300;
+const SHOWN_REPORT_NOTE_LIMIT = 2000;
 
 function tagLine(text: string, limit: number): string {
   const line = redactText(text).replace(/\s+/gu, " ").replaceAll('"', "'").trim();
@@ -734,6 +757,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)
     text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
+  if (sources.shownReports?.length) text = `${shownReportsNote(sources.shownReports)}\n\n${text}`;
   return [
     { type: "text", text },
     ...managedAttachments.map(

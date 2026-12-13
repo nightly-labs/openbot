@@ -5,5 +5,8 @@
   in the Threads list. When you add to the same topic later, the agent sends it to the same thread
   and does not start a new one. Before, Claude agents often used a short helper that you could not
   open again.
-- The update that a thread sends to the main chat now shows the name of the thread. Click the name to
-  open the thread.
+- When a thread that the agent started finishes, its answer now shows in the main chat at once, as a
+  reply from the agent. Before, the agent first read the answer and then wrote a summary, which took
+  more time and used one more model turn.
+- When a thread fails or stops, the update that it sends to the main chat now shows the name of the
+  thread. Click the name to open the thread.

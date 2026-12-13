@@ -736,13 +736,13 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: START_TASK_TOOL,
     description:
-      "Start a task: a thread of yours that runs beside this chat, at the same time, with its own context. The user sees it in their Threads list and can open it later. Use it for background work and for topics that the user will come back to, not a subagent or background tool of your own. The brief is its first message: write everything it needs, because it does not see this chat. Its final answer comes back to this chat as a task report. Only your own chat can start a task.",
+      "Start a task: a thread of yours that runs beside this chat, at the same time, with its own context. The user sees it in their Threads list and can open it later. Use it for background work and for topics that the user will come back to, not a subagent or background tool of your own. The brief is its first message: write everything it needs, because it does not see this chat. When it finishes, OpenBot shows its final answer to the user in this chat. Only your own chat can start a task.",
     shape: startTaskToolSchema.shape,
   },
   {
     name: MESSAGE_TASK_TOOL,
     description:
-      "Send a follow-up to a task that you started, such as more work on the same topic. It runs after the task's current turn with the context of the thread, and its answer comes back as a task report. An archived task opens again.",
+      "Send a follow-up to a task that you started, such as more work on the same topic. It runs after the task's current turn with the context of the thread, and OpenBot shows its answer to the user in this chat. An archived task opens again.",
     shape: messageTaskToolSchema.shape,
   },
   {
