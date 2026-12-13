@@ -462,8 +462,19 @@ export function openBotStopNote(stop: OpenBotStop): string {
   ].join("\n");
 }
 
+const LOCAL_TIME_START = "<openbot_local_time>";
+
+export function localTimeBlock(clock: string): string {
+  return [
+    LOCAL_TIME_START,
+    `Local time now: ${clock}. Read dates such as today, tomorrow and this morning on this clock. It replaces any other current date in your context, also an earlier one.`,
+    "</openbot_local_time>",
+  ].join("\n");
+}
+
 export function isTurnContextBlock(text: string): boolean {
   return [
+    LOCAL_TIME_START,
     MEMORY_BLOCK_START,
     MEMORY_UPDATE_START,
     TEAMMATES_BLOCK_START,
@@ -481,7 +492,7 @@ export function isTurnContextBlock(text: string): boolean {
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop|openbot_local_time)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }

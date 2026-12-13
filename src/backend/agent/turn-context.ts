@@ -4,6 +4,7 @@ import {
   agentContextUpdate,
   type InstructionsFileText,
   instructionsFileUpdate,
+  localTimeBlock,
   MEMORY_OFF_UPDATE,
   type MemoryContext,
   memoryContextUpdate,
@@ -11,6 +12,7 @@ import {
   savedLoginsUpdate,
   sectionTeammatesUpdate,
 } from "./developer-instructions";
+import { localClockNow } from "./local-clock";
 import { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER } from "./openbot-personality";
 
 export class TurnContext {
@@ -83,6 +85,7 @@ export class TurnContext {
     const file = this.#instructionsFiles.get(threadId);
     const logins = this.#savedLogins.get(threadId);
     const context = this.#agentContexts.get(threadId);
+    const clock = command ? null : localClockNow();
     const blocks = command
       ? []
       : [
@@ -95,6 +98,7 @@ export class TurnContext {
           logins ? savedLoginsUpdate(logins.delivered, logins.current) : null,
           this.#styleReminders.has(threadId) ? NATURAL_TURN_REMINDER : null,
           this.#compacted.has(threadId) ? COMPACTION_LANGUAGE_REMINDER : null,
+          clock === null ? null : localTimeBlock(clock),
         ].filter((block): block is string => block !== null);
     if (memory) memory.delivered = command ? null : memory.current;
     if (!command) {
