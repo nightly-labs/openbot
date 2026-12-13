@@ -30,6 +30,9 @@ import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
+import { ScreenAskHost } from "./features/screen-ask/ScreenAskHost";
+import { DefaultServerRecovery } from "./features/servers/DefaultServerRecovery";
+import { EmptyWorkspace } from "./features/servers/EmptyWorkspace";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
 import { useRemoteChatContent } from "./features/servers/remote-chat-content";
 import { createRemoteSyncMarks } from "./features/servers/remote-sync-marks";
@@ -309,7 +312,14 @@ export function WorkspaceShell(props: {
     });
   const savedWorkspaceShown = () =>
     remote() && !scope.connection.synced && scope.connection.hasContent && connectionPhase() === "loading";
+  const noServers = () => serversLoaded() && !serversLoadFailed() && servers().length === 0;
+  const emptyWorkspace = () =>
+    noServers() &&
+    windowPage.page() !== "pricing" &&
+    windowPage.page() !== "settings" &&
+    windowPage.page() !== "credits";
   const connectionShown = () =>
+    !noServers() &&
     (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) &&
     !blockedRemoteServer() &&
     !savedWorkspaceShown();
@@ -439,9 +449,10 @@ export function WorkspaceShell(props: {
     <ConnectorsProvider>
       <WindowBackdrop remoteContent={servers().every((server) => remoteChatContent.enabled(server.id))} />
       <div class="app-window">
-        <WorkspacePageRail hidden={secondaryWindow || remoteDesktopWorkspaceVisible()} />
+        <WorkspacePageRail hidden={secondaryWindow || remoteDesktopWorkspaceVisible() || noServers()} />
         <WorkspaceFrame
           class={frameClass()}
+          empty={emptyWorkspace() ? <WorkspaceServerChoices /> : undefined}
           compact={layout.leftPanelCompact()}
           initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
@@ -477,7 +488,7 @@ export function WorkspaceShell(props: {
           left={
             <Show when={!secondaryWindow}>
               <WorkspaceServerRail />
-              <Show when={!fullScreenServer()}>
+              <Show when={!fullScreenServer() && !noServers()}>
                 <WorkspaceSidebar peopleEnabled={activePeopleEnabled()} />
               </Show>
             </Show>
@@ -489,6 +500,7 @@ export function WorkspaceShell(props: {
               <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />
+                <ScreenAskHost />
               </Show>
             </>
           }
@@ -524,5 +536,20 @@ export function WorkspaceShell(props: {
         </Show>
       </div>
     </ConnectorsProvider>
+  );
+}
+
+function WorkspaceServerChoices() {
+  const { setCreateLocalServerOpen, setJoinServerOpen, hostedServersAvailable, setAddServerOpen } = useServers();
+  const { openAppSettings } = useSettings();
+  return (
+    <EmptyWorkspace
+      onCreate={() => setCreateLocalServerOpen(true)}
+      onJoin={() => setJoinServerOpen(true)}
+      hostedAvailable={hostedServersAvailable()}
+      onHosted={() => setAddServerOpen(true, "server_rail")}
+      onSettings={() => openAppSettings(null)}
+      recovery={<DefaultServerRecovery compact />}
+    />
   );
 }

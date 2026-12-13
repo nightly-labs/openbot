@@ -3045,9 +3045,14 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
   );
   const frames: Array<{ sequence: number; at: number }> = [];
   let frameWaiter: { count: number; resolve: () => void } | null = null;
+  let captured = 0;
+  const countFrame = (_event: unknown, method: string) => {
+    if (method === "Page.screencastFrame") captured += 1;
+  };
+  contents.debugger.on("message", countFrame);
   const stopView = await runCauseEffect(
     browser.startView(tabId, (frame) => {
-      if (frame.image.byteLength === 0) throw new Error("A live view frame carried no image.");
+      if (frame.image[0] !== 0xff || frame.image[1] !== 0xd8) throw new Error("A live view frame has no JPEG header.");
       frames.push({ sequence: frame.sequence, at: Date.now() });
       if (frameWaiter && frames.length >= frameWaiter.count) frameWaiter.resolve();
     }),
@@ -3147,6 +3152,7 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
       frameWaiter = null;
     }
   } finally {
+    contents.debugger.off("message", countFrame);
     await Effect.runPromise(stopView());
   }
   const afterStop = frames.length;
@@ -3161,6 +3167,11 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
     document.getElementById('live-view-button')?.remove();
   })()`,
     true,
+  );
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(
+    ".openbot-build/browser-live-view-frames.json",
+    `${JSON.stringify({ captured, delivered: afterStop }, null, 2)}\n`,
   );
   await runLiveViewPageCopy(browser, tabId, contents);
 }

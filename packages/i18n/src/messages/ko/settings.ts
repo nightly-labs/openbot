@@ -96,7 +96,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot을 백그라운드에서 계속 실행",
   "settings.keepRunning.description": "창을 닫은 뒤에도 진행 중인 작업을 계속 실행해요.",
   "settings.menuBar.title": "메뉴 막대에 OpenBot 표시",
-  "settings.menuBar.description": "메뉴 막대 아이콘에서 OpenBot을 열거나 종료해요.",
+  "settings.menuBar.description": "메뉴 막대에서 화면에 대해 질문하거나 OpenBot을 여세요.",
   "settings.keepAwake.title": "이 컴퓨터를 절전 모드로 전환하지 않기",
   "settings.keepAwake.description": "컴퓨터가 전원에 연결되어 있으면 루틴이 제시간에 실행돼요. 화면은 꺼질 수 있어요.",
   "settings.keepAwakeOnBattery.title": "배터리 사용 중에도 적용",
@@ -815,6 +815,8 @@ export const messages = {
   "settings.voice.pause.description":
     "음성 대화에서 이 시간 동안 말하지 않으면 OpenBot이 말을 보냅니다. 천천히 말하거나 생각하려고 멈춘다면 더 긴 멈춤을 선택하세요. Codex 라이브 음성은 끝을 스스로 찾습니다.",
   "settings.voice.pause.seconds": "{seconds}초",
+  "settings.voice.pause.custom": "직접 설정",
+  "settings.voice.pause.range": "{min}초에서 {max}초 사이의 값을 입력하세요.",
   "settings.voice.loadFailed": "음성 모델을 읽을 수 없어요.",
   "settings.voice.saveFailed": "음성 설정을 저장할 수 없어요. 다시 시도해 주세요.",
   "settings.voice.downloadFailed": "다운로드를 시작할 수 없어요. 다시 시도해 주세요.",

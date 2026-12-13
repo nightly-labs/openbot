@@ -30,6 +30,10 @@ export function isObjectValue(value: unknown): value is object | null {
   return value === null || (Object(value) === value && !isFunction(value));
 }
 
+export function isValueArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 export function isDynamicRecord(value: unknown): value is DynamicRecord {
   return value !== null && isObjectValue(value) && !Array.isArray(value);
 }

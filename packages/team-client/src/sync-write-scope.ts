@@ -54,6 +54,7 @@ import { CHANNEL_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/channel
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import { CLAUDE_COMPACT_WINDOW_ROUTES } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
+import { CLIENT_BROWSER_ROUTES } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { COMPUTER_ACTIVITY_ROUTES } from "@openbot/contracts/team-protocol/computer-activity-v1";
 import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
@@ -103,6 +104,7 @@ import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/passw
 import { PENDING_APPROVAL_ROUTES } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import { PENDING_PROMPTS_ROUTES } from "@openbot/contracts/team-protocol/pending-prompts-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
+import { PROMPT_SUGGESTION_ROUTES } from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
@@ -202,6 +204,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CONTEXT_COMPACTION_SIZES_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
+  PROMPT_SUGGESTION_ROUTES.settings,
   MEDIA_APPROVAL_CREDITS_ROUTES.settings,
   GOOGLE_APPS_USAGE_ROUTES.usage,
   MEDIA_APPROVAL_CHOICE_ROUTES.read,
@@ -359,6 +362,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
 
 export const READ_POSTS: ReadonlySet<string> = new Set([
   ...PASSIVE_READ_POSTS,
+  AGENT_THREAD_UNREAD_ROUTE,
   CHANNEL_ROUTES.list,
   AGENT_ARCHIVED_THREADS_ROUTES.list,
   AGENT_THREAD_PAGES_ROUTES.readOlder,
@@ -377,6 +381,8 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
 const UNSYNCED_POSTS: ReadonlySet<string> = new Set([
   FOCUS_USE_ROUTES.ping,
   COMPUTER_ACTIVITY_ROUTES.report,
+  CLIENT_BROWSER_ROUTES.presence,
+  CLIENT_BROWSER_ROUTES.result,
   LIVE_ACTIVITY_PUSH_ROUTES.register,
   LIVE_ACTIVITY_PUSH_ROUTES.remove,
   PUSH_NOTIFICATIONS_ROUTES.register,

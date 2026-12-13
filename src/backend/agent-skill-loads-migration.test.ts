@@ -16,6 +16,7 @@ const SKILL_TABLES = {
   projection_messaging_history: [],
   ...CRM_TABLES_AFTER_MIGRATION,
   ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+  thread_file_history: [],
   projection_pinned_thread_messages: [],
   sync_message_changes: [],
 

@@ -26,6 +26,7 @@ export const messages = {
     "יציאה מ-OpenBot עוצרת את הסוכנים. אפשר להשאיר אותו פועל כדי שיסיימו. כדי להציג שוב את החלון, יש לפתוח את OpenBot.",
   "menu.closeKeepRunning": "להמשיך לפעול",
   "menu.trayOpen": "פתיחת OpenBot",
+  "menu.trayToggle": "הצגה או הסתרה של OpenBot",
   "menu.trayQuit": "יציאה מ-OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "שליטה במחשב",

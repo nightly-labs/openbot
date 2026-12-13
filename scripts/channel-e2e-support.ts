@@ -41,11 +41,11 @@ export interface ChannelE2e {
   close: () => Promise<void>;
 }
 
-export async function connectChannelE2e(command: string): Promise<ChannelE2e> {
+export async function connectChannelE2e(command: string, service: "app" | "test-client" = "app"): Promise<ChannelE2e> {
   const instances = readDevInstanceRecords().filter(
-    (record) => record.service === "app" && resolve(record.projectRoot) === resolve(process.cwd()),
+    (record) => record.service === service && resolve(record.projectRoot) === resolve(process.cwd()),
   );
-  assert.equal(instances.length, 1, "Start one dev app for this worktree first.");
+  assert.equal(instances.length, 1, `Start one dev ${service} for this worktree first.`);
   const instance = instances[0];
   assert.ok(instance);
   assertMutationAllowed({

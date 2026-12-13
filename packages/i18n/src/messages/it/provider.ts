@@ -192,6 +192,7 @@ export const messages = {
   "provider.effort.xhigh": "Molto elevato",
   "provider.effort.max": "Massimo",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistente",
   "provider.museKey.title": "Chiave API di Meta per Muse",
   "provider.museKey.description": "Salva una chiave API Meta sull’host, oppure usa la CLI di Muse per accedere.",
   "provider.museKey.label": "Chiave API di Meta",
@@ -334,6 +335,12 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "provider.settings.suggestions": "Suggerimenti",
+  "provider.settings.promptSuggestions": "Suggerisci il messaggio successivo",
+  "provider.settings.promptSuggestionsDescription":
+    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Premi Tab per usarlo. Ogni suggerimento usa una breve richiesta al modello in più.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usa la mia configurazione di Claude Code",
   "provider.settings.claudeUserSetupDescription":

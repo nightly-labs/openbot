@@ -99,7 +99,7 @@ export const messages = {
   "settings.keepRunning.title": "Mantener OpenBot en segundo plano",
   "settings.keepRunning.description": "Mantener las tareas activas al cerrar la ventana.",
   "settings.menuBar.title": "Mostrar OpenBot en la barra de menús",
-  "settings.menuBar.description": "Abre o cierra OpenBot desde un icono en la barra de menús.",
+  "settings.menuBar.description": "Pregunta sobre la pantalla o abre OpenBot desde la barra de menús.",
   "settings.keepAwake.title": "Mantener el ordenador activo",
   "settings.keepAwake.description":
     "Las rutinas se ejecutan a tiempo mientras el ordenador está conectado a la corriente. La pantalla puede apagarse.",
@@ -851,6 +851,8 @@ export const messages = {
   "settings.voice.pause.description":
     "En una conversación de voz, OpenBot envía tus palabras cuando dejas de hablar durante este tiempo. Elige una pausa más larga si hablas despacio o te detienes a pensar. La voz en directo de Codex detecta el final por sí misma.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personalizada",
+  "settings.voice.pause.range": "Introduce un valor de {min} a {max} segundos.",
   "settings.voice.loadFailed": "No se pudieron leer los modelos de voz.",
   "settings.voice.saveFailed": "No se pudo guardar el ajuste de voz. Inténtalo de nuevo.",
   "settings.voice.downloadFailed": "No se pudo iniciar la descarga. Inténtalo de nuevo.",

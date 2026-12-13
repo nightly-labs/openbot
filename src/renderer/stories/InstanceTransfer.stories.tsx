@@ -103,7 +103,7 @@ export const ExportFailed: Story = {
       args={viewArgs({
         screen: "export",
         exportError:
-          "A transfer file must be under 2 GB and 50,000 files. Turn off workspace files, or export fewer agents.",
+          "A transfer file must be under 64 GB and 500,000 files. Turn off workspace files, or export fewer agents.",
       })}
     />
   ),

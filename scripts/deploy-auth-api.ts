@@ -1,10 +1,16 @@
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
-import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
+import {
+  bindBuiltMainToObjects,
+  builtConfigPath,
+  deployObjectsWorker,
+  objectSecrets,
+  objectsWrangler,
+} from "./auth-api-objects-worker";
 import { assertServerModuleSize } from "./auth-api-server-size";
 
 const logger = createOpenBotLogger("deploy-auth-api");
@@ -22,7 +28,6 @@ async function main(): Promise<void> {
   if (!cloudflareEnvironment) {
     requiredSecret("OPENPANEL_CLIENT_ID");
     requiredSecret("OPENPANEL_CLIENT_SECRET");
-    assertLandingBeam();
   }
   assertFcmServiceAccount();
   await putRequiredSecret("EMAIL_SMTP_PASSWORD");
@@ -70,28 +75,28 @@ async function main(): Promise<void> {
   await run(wranglerExecutable, ["d1", "migrations", "apply", "APPS_DB", "--remote", ...environmentArgs], {
     label: "Remote apps D1 migrations",
   });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "HOST_DB", "--remote", ...environmentArgs], {
+    label: "Remote host D1 migrations",
+  });
   await run(wranglerExecutable, ["d1", "migrations", "apply", "SIGNIN_DB", "--remote", ...environmentArgs], {
     label: "Remote sign-in D1 migrations",
   });
-  await run(bunExecutable, ["run", "build"], {
+  await run(bunExecutable, ["run", cloudflareEnvironment ? "build" : "build:account"], {
     label: "Auth API build",
     env: cloudflareEnvironment ? { CLOUDFLARE_ENV: cloudflareEnvironment } : undefined,
   });
   assertServerModuleSize();
   if (!cloudflareEnvironment) {
-    await run(bunExecutable, [join(apiRoot, "scripts", "keep-previous-assets.ts")], {
-      label: "Earlier code files",
-    });
-  }
-  if (!cloudflareEnvironment) {
     await run(wranglerExecutable, ["deploy", "--config", "wrangler.email-relay.jsonc"], {
       label: "Email relay deployment",
     });
   }
+  const environment = { ...process.env };
+  delete environment.CLOUDFLARE_API_TOKEN;
   await deployObjectsWorker(
     apiRoot,
     objectSecrets((name) => (process.env[name]?.trim() ? requiredSecret(name) : undefined)),
-    (args, label) => run(wranglerExecutable, args, { label }),
+    objectsWrangler(projectRoot, apiRoot, environment),
     [],
   );
   await deployMainWorker();
@@ -106,14 +111,6 @@ async function deployMainWorker(): Promise<void> {
   } finally {
     writeFileSync(builtConfigPath(apiRoot), original);
   }
-}
-
-function assertLandingBeam(): void {
-  const port = join(apiRoot, "src", "vendor", "laser-flow", "LandingLaserFlow.tsx");
-  if (existsSync(port)) return;
-  throw new Error(
-    "The home page beam is missing. Clone nightly-labs/openbot-laser-flow into apps/auth-api/src/vendor/laser-flow.",
-  );
 }
 
 function requiredSecret(name: string): string {

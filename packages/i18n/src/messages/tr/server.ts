@@ -130,6 +130,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "{name} silinsin mi?",
   "server.local.deleteConfirmDescription":
     "OpenBot sunucuyu durdurur ve ajanlarını, sohbetlerini ve dosyalarını çöp kutusuna taşır.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot yeniden başlar. Veritabanını, sohbetleri ve ajan klasörlerini 30 gün saklar, ardından sistemin çöp kutusuna taşır. Paylaşılan dosyalar, indirilenler ve diğer sunucular yerinde kalır.",
+  "server.local.pairingHost": "Mobile Connect, {name} sunucusunu kullanır.",
+  "server.local.pairingUnavailable":
+    "Telefon eşlemek için sahibi olduğunuz bir sunucuyu seçin veya telefonunuzdan oturum açın.",
+  "server.local.deletedDefault": "Silinen yerel sunucu",
+  "server.local.retention": "Bu sunucuyu silindikten sonra 30 gün içinde geri yükleyebilirsiniz.",
+  "server.local.restore": "Geri yükle",
+  "server.local.restoreDescription":
+    "OpenBot yerel dosyaları geri yükler ve yeniden başlar. Üyeleri tekrar davet etmeniz gerekebilir.",
+  "server.local.discard": "Çöpe taşı",
+  "server.local.discardDescription":
+    "OpenBot dosyaları şimdi sistemin çöp kutusuna taşıyacak. Bu sunucuyu artık OpenBot üzerinden geri yükleyemezsiniz.",
   "server.local.deleting": "Sunucu siliniyor…",
   "server.local.deletedTitle": "{name} silindi",
   "server.install.title": "Başka bir bilgisayarda yeni sunucu",

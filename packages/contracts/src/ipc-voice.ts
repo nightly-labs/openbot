@@ -544,8 +544,9 @@ export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
 export const SPEECH_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
 
-export const VOICE_TURN_PAUSES = [1_500, 2_000, 3_000, 5_000] as const;
-export type VoiceTurnPause = (typeof VOICE_TURN_PAUSES)[number];
+export const VOICE_TURN_PAUSES = [500, 1_000, 1_500, 2_000, 3_000, 5_000] as const;
+export const VOICE_TURN_PAUSE_LIMITS = { minimum: 100, maximum: 10_000 } as const;
+export type VoiceTurnPause = number;
 
 const SPEECH_SPEED_CYCLE: readonly SpeechSpeed[] = [
   ...SPEECH_SPEEDS.filter((speed) => speed >= 1),
@@ -580,7 +581,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   codexLive: false,
   codexLiveVoice: null,
   geminiLive: false,
-  turnPauseMs: VOICE_TURN_PAUSES[0],
+  turnPauseMs: 1_500,
 };
 
 export const CODEX_LIVE_VOICES = [
@@ -691,6 +692,8 @@ export interface SpeechInput {
   text: string;
   language: SpeechLanguage | null;
   voice?: SpeechVoice;
+  startOfVoiceReply?: boolean;
+  localOnly?: boolean;
 }
 
 export interface SpeechAudio {
@@ -727,7 +730,8 @@ export function isSpeechSpeed(value: unknown): value is SpeechSpeed {
 }
 
 export function isVoiceTurnPause(value: unknown): value is VoiceTurnPause {
-  return isOneOf(VOICE_TURN_PAUSES, value);
+  const { minimum, maximum } = VOICE_TURN_PAUSE_LIMITS;
+  return isNumber(value) && Number.isInteger(value) && value >= minimum && value <= maximum;
 }
 
 export function isSpeechLanguage(value: unknown): value is SpeechLanguage {

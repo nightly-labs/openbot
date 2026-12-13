@@ -7,6 +7,8 @@ import {
 } from "@openbot/contracts/chat-visual";
 import {
   BUG_REPORT_AREAS,
+  BUG_REPORT_FREQUENCIES,
+  BUG_REPORT_REGRESSIONS,
   BUG_REPORT_SEVERITIES,
   FEATURE_REQUEST_TYPES,
   FEEDBACK_FINDERS,
@@ -892,45 +894,37 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_feedback",
     description:
-      "Send a bug report or a feature idea for OpenBot itself as a public GitHub issue. OpenBot adds the version, system, model and errors. The user reads the text and approves it before it is sent.",
+      "Preview an OpenBot bug or idea in English for public GitHub submission. OpenBot adds diagnostics. The user approves. For bugs you find, set found_by=agent and verification. Omit unknowns.",
     shape: {
-      kind: z
-        .enum(["bug", "idea"])
-        .describe(
-          "bug: something in OpenBot does not work. idea: a feature request or another change that the user wants.",
-        ),
-      title: z.string().min(1).max(200).describe("A short summary in English, no prefix: the feature and the symptom."),
-      text: z
+      kind: z.enum(["bug", "idea"]),
+      title: z
         .string()
         .min(1)
-        .max(1000)
-        .describe(
-          "In one to three plain sentences, always in English. For a bug: what went wrong and what the user expected, with the exact error text. For an idea: what the user wants OpenBot to do.",
-        ),
+        .max(200)
+        .describe("Short summary. For bugs name the operation, symptom and error code. No prefix or private data."),
+      text: z.string().min(1).max(1000).describe("Expected and actual behavior with exact error, or desired feature."),
       details: z
         .string()
         .min(1)
         .max(1000)
+        .describe("Numbered steps taken and last working version if known, or problem the idea solves.")
+        .optional(),
+      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only.").optional(),
+      area: z.enum(BUG_REPORT_AREAS).optional(),
+      severity: z.enum(BUG_REPORT_SEVERITIES).optional(),
+      occurrences: z.number().int().positive().describe("Exact count. Twice means 2, omit frequency.").optional(),
+      frequency: z.enum(BUG_REPORT_FREQUENCIES).describe("Only if explicit. Never infer from count.").optional(),
+      regression: z.enum(BUG_REPORT_REGRESSIONS).describe("Did it work before?").optional(),
+      verification: z
+        .enum(["observed", "reproduced", "at_risk", "external", "uncertain"])
         .describe(
-          "In English. For a bug: what the user did before it, as short numbered steps. For an idea: the problem that it solves. Leave it out when you do not know.",
+          "observed for a direct mismatch, reproduced after a safe check, at_risk for a crash or possible lost work.",
         )
         .optional(),
-      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only. Your choice from the chat.").optional(),
-      area: z.enum(BUG_REPORT_AREAS).describe("Bugs only, when the chat makes it clear.").optional(),
-      severity: z.enum(BUG_REPORT_SEVERITIES).describe("Bugs only, when the chat makes it clear.").optional(),
-      found_by: z
-        .enum(FEEDBACK_FINDERS)
-        .describe(
-          "Default user. agent: you found it yourself; send that unasked only when OpenBot fails again after one retry, not for the user's code, network, accounts or provider limits.",
-        )
-        .optional(),
-      surface: z.enum(FEEDBACK_SURFACES).describe("Where the user saw it, when the chat makes it clear.").optional(),
-      same_as: z
-        .number()
-        .int()
-        .positive()
-        .describe("A similar issue that is the same problem. The report becomes a comment on it.")
-        .optional(),
+      operation: z.string().max(80).describe("Exact failed OpenBot tool name without arguments.").optional(),
+      found_by: z.enum(FEEDBACK_FINDERS).optional(),
+      surface: z.enum(FEEDBACK_SURFACES).optional(),
+      same_as: z.number().int().positive().describe("Comment on this matching open issue.").optional(),
     },
   },
   {

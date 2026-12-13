@@ -127,7 +127,8 @@ describe("agent thread workflow migration", () => {
     for (const [table, rows] of Object.entries(before)) {
       if (table !== "projection_agent_threads") expect(after[table], table).toEqual(rows);
     }
-    expect(Object.keys(after)).toEqual(Object.keys(before));
+    expect(Object.keys(after).filter((table) => table !== "thread_file_history")).toEqual(Object.keys(before));
+    expect(after.thread_file_history).toEqual([]);
     expectThreadsKept(before, after);
   });
 
@@ -173,7 +174,7 @@ describe("agent thread workflow migration", () => {
     const columnsBefore = threadColumns(db);
     db.exec("INSERT INTO schema_migrations VALUES(79,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version= 79; DELETE FROM schema_migrations WHERE version=54");
+    db.exec("DELETE FROM schema_migrations WHERE version=79; DELETE FROM schema_migrations WHERE version=54");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 54");
     expect(contents(db)).toEqual(before);
     expect(threadColumns(db)).toEqual(columnsBefore);

@@ -1,4 +1,5 @@
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 
 export const HOST_PRESENCE_ONLINE_SPREAD_MS = 1_000;
 export const HOST_PRESENCE_OFFLINE_RETRY_MS = 5 * 60_000;
@@ -20,14 +21,14 @@ export function createHostPresenceRouter(
   targets: HostPresenceTargets,
   random: () => number = Math.random,
 ): HostPresenceRouter {
-  const pendingOnline = new Map<string, ReturnType<typeof setTimeout>>();
+  const pendingOnline = new Map<string, ClientTimer>();
   const offlineHosts = new Set<string>();
   let stopped = false;
 
   const cancelOnline = (hostId: string) => {
     const timer = pendingOnline.get(hostId);
     if (timer === undefined) return;
-    clearTimeout(timer);
+    clientRuntime.clearTimeout(timer);
     pendingOnline.delete(hostId);
   };
 
@@ -44,7 +45,7 @@ export function createHostPresenceRouter(
       offlineHosts.delete(host);
       pendingOnline.set(
         host,
-        setTimeout(
+        clientRuntime.setTimeout(
           () => {
             pendingOnline.delete(host);
             if (!stopped && targets.known(host)) targets.online(host);
@@ -62,7 +63,7 @@ export function createHostPresenceRouter(
     stop() {
       stopped = true;
       offlineHosts.clear();
-      for (const timer of pendingOnline.values()) clearTimeout(timer);
+      for (const timer of pendingOnline.values()) clientRuntime.clearTimeout(timer);
       pendingOnline.clear();
     },
   };

@@ -822,6 +822,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
   setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
+  prepareVoiceAgent: (agentId: string, serverId: string) => Promise<void>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;
@@ -890,7 +891,11 @@ export interface MobileWorkspaceContextValue {
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
-  loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadAgentTaskConversation: (
+    input: AgentTaskInput,
+    serverId: string,
+    openingChat?: boolean,
+  ) => Promise<ConversationSnapshot>;
   loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
@@ -912,8 +917,13 @@ export interface MobileWorkspaceContextValue {
   setMessagePinned: (input: SetMessagePinnedInput, serverId: string) => Promise<PinnedMessagesSnapshot>;
   askSideQuestion: (input: AskSideQuestionInput, serverId: string) => Promise<string>;
   respondToTaskPrompt: (input: RespondToPromptInput, serverId: string) => Promise<void>;
-  loadConversation: (agentId: string, serverId?: string) => Promise<ConversationSnapshot>;
-  loadConversationAround: (agentId: string, messageId: string, serverId?: string) => Promise<boolean>;
+  loadConversation: (agentId: string, serverId?: string, openingChat?: boolean) => Promise<ConversationSnapshot>;
+  loadConversationAround: (
+    agentId: string,
+    messageId: string,
+    serverId: string,
+    stillFocused: () => boolean,
+  ) => Promise<boolean>;
   loadLatestMessages: (agentId: string, serverId?: string) => Promise<void>;
   loadOlderMessages: (agentId: string, serverId?: string) => Promise<void>;
   respondToPrompt: (agentId: string, input: RespondToPromptInput) => Promise<void>;

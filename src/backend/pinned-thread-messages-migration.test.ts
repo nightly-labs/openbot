@@ -83,6 +83,7 @@ const PIN_TABLES = {
 
   ...CRM_TABLES_AFTER_MIGRATION,
   ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+  thread_file_history: [],
 };
 
 function pinTables(db: DatabaseSync) {

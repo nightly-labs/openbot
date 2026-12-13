@@ -81,6 +81,10 @@ import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
+import type {
+  HostPromptSuggestionsOptions,
+  ProviderPromptSuggestionsSource,
+} from "../settings/provider-prompt-suggestions";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
 import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
@@ -174,6 +178,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  promptSuggestions?: HostPromptSuggestionsOptions | undefined;
   compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -360,6 +365,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     const options = props.claudeUserSetup;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
+  }
+  function promptSuggestionsSource(): ProviderPromptSuggestionsSource | undefined {
+    const options = props.promptSuggestions;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "prompt-suggestion-v1")) return undefined;
+    return { ...options, serverId: props.server.id };
   }
   function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
     const options = props.compactionSizes;
@@ -985,6 +995,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  promptSuggestions={promptSuggestionsSource()}
                   compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hill Climb"
+  short_description: "Improve OpenBot with repeatable benchmarks"
+  default_prompt: "Use $hill-climb to reduce Team API broadcast work for 10 chat clients and verify that each client still gets the same events."

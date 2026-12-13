@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import {
   AUTOMATIC_VOICE_LANGUAGE,
   type OpenBotDesktopApi,
+  VOICE_MODELS,
   type VoiceLanguage,
   type VoiceServerSettings,
 } from "@openbot/contracts/ipc";
@@ -29,13 +30,6 @@ const VOICES = ["af_heart", "am_adam"];
 const TRANSCRIPT = "Voice server smoke transcript";
 const SPEECH_RATE = 24_000;
 const SPEECH_SAMPLES = 6_000;
-const useLabel = new RegExp(
-  `^${t("settings.voice.model.useLabel", { name: "\u0000" })
-    .split("\u0000")
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
-    .join(".+")}$`,
-  "u",
-);
 
 interface Check {
   name: string;
@@ -250,6 +244,10 @@ try {
     saved,
   );
   check("the saved settings do not hold the key", !JSON.stringify(saved).includes(KEY));
+  await page
+    .getByRole("button", { name: t("settings.voice.recognition.changeLabel"), exact: true })
+    .and(page.locator(":enabled"))
+    .waitFor();
   const summary = (await serverSection(page).innerText()).replace(/\s+/gu, " ");
   check(
     "the Voice tab shows the server, its models and its voice",
@@ -329,6 +327,23 @@ try {
     echoPrompt = false;
     await page.evaluate((settings) => window.openbot.voice.setSettings(settings), savedVoice);
   }
+  const beforePreparation = requests.length;
+  const refused = await page.evaluate(async () => {
+    try {
+      await window.openbot.voice.speak({
+        text: "Prepare this locally.",
+        language: "en",
+        localOnly: true,
+        startOfVoiceReply: true,
+      });
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  check("speech preparation sends no text to the voice server", refused && requests.length === beforePreparation, {
+    refused,
+  });
   const speech = await page.evaluate(async () => {
     const audio = await window.openbot.voice.speak({ text: "Hello from the voice server.", language: "en" });
     return { sampleRate: audio.sampleRate, bytes: audio.pcm.byteLength };
@@ -354,44 +369,64 @@ try {
 
   await closeSettings(page);
   const before = requests.length;
-  await page.evaluate(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const context = new AudioContext();
+  const microphone = await page.evaluateHandle(() => {
+    const devices = navigator.mediaDevices;
+    const original = Object.getOwnPropertyDescriptor(devices, "getUserMedia");
+    const context = new AudioContext();
+    const oscillator = context.createOscillator();
+    const destination = context.createMediaStreamDestination();
+    oscillator.connect(destination);
+    let played = false;
+    oscillator.onended = () => {
+      played = true;
+    };
+    devices.getUserMedia = async () => {
       await context.resume();
-      const oscillator = context.createOscillator();
-      const destination = context.createMediaStreamDestination();
-      oscillator.connect(destination);
       oscillator.start();
+      oscillator.stop(context.currentTime + 1.5);
       return destination.stream;
     };
+    return {
+      played: () => played,
+      restore: async () => {
+        if (original) Object.defineProperty(devices, "getUserMedia", original);
+        else Reflect.deleteProperty(devices, "getUserMedia");
+        await context.close();
+      },
+    };
   });
-  const start = page.getByRole("button", { name: t("composer.voice.start"), exact: true }).first();
-  if (await start.isVisible()) {
-    await start.click();
-    const stop = page.getByRole("button", { name: t("composer.voice.stop"), exact: true }).first();
-    await stop.waitFor();
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
-    await stop.click();
-    const composer = page.getByRole("textbox").first();
-    const text = await waitFor(
-      async () => (await composer.innerText().catch(() => "")) || (await composer.inputValue().catch(() => "")),
-      (value) => value.includes(TRANSCRIPT),
-    );
-    const sent = requests.slice(before).filter((entry) => entry.path === "/v1/audio/transcriptions");
-    check("composer dictation puts the server's text in the message field", text.includes(TRANSCRIPT), {
-      text,
-      requests: sent,
-    });
-    check(
-      "composer dictation sends one recording and no live preview",
-      sent.length === 1,
-      sent.map((entry) => entry.body),
-    );
-    await page.screenshot({ path: resolve(OUT, "composer.png") });
-    await composer.focus();
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
-    await page.keyboard.press("Backspace");
-  } else check("composer dictation", false, "Open a chat in the dev app first: no voice button is visible.");
+  try {
+    const start = page.getByRole("button", { name: t("composer.voice.start"), exact: true }).first();
+    if (await start.isVisible()) {
+      await start.click();
+      const stop = page.getByRole("button", { name: t("composer.voice.stop"), exact: true }).first();
+      await stop.waitFor();
+      await page.waitForFunction((mic) => mic.played(), microphone);
+      await stop.click();
+      const composer = page.getByRole("textbox").first();
+      const text = await waitFor(
+        async () => (await composer.innerText().catch(() => "")) || (await composer.inputValue().catch(() => "")),
+        (value) => value.includes(TRANSCRIPT),
+      );
+      const sent = requests.slice(before).filter((entry) => entry.path === "/v1/audio/transcriptions");
+      check("composer dictation puts the server's text in the message field", text.includes(TRANSCRIPT), {
+        text,
+        requests: sent,
+      });
+      check(
+        "composer dictation sends one recording and no live preview",
+        sent.length === 1,
+        sent.map((entry) => entry.body),
+      );
+      await page.screenshot({ path: resolve(OUT, "composer.png") });
+      await composer.focus();
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+      await page.keyboard.press("Backspace");
+    } else check("composer dictation", false, "Open a chat in the dev app first: no voice button is visible.");
+  } finally {
+    await microphone.evaluate((mic) => mic.restore());
+    await microphone.dispose();
+  }
 
   await openVoiceTab(page);
   await serverSection(page)
@@ -425,15 +460,20 @@ try {
     summaryAfterEdit,
   );
 
-  const use = page
-    .locator('[data-settings-row="settings.voice.dictation.section"]')
-    .getByRole("button", { name: useLabel });
-  if (afterEdit && (await use.count()) > 0) {
+  const model = VOICE_MODELS.find((entry) => entry.id === savedVoice.modelId);
+  const statuses = await page.evaluate(() => window.openbot.voice.getModelStatuses());
+  if (
+    afterEdit &&
+    model?.kind === "local" &&
+    statuses.some((status) => status.modelId === model.id && status.phase === "ready")
+  ) {
     await page.evaluate((current) => window.openbot.voice.setServer({ server: { ...current, apiKey: null } }), {
       address: afterEdit.address,
       routes: { ...afterEdit.routes, dictation: true },
     });
-    await use.first().click();
+    await page
+      .getByRole("button", { name: t("settings.voice.model.useLabel", { name: model.name }), exact: true })
+      .click();
     const afterUse = await waitFor(
       () => server(page),
       (value) => value?.routes.dictation === false,
@@ -443,7 +483,7 @@ try {
       afterUse?.routes.dictation === false && afterUse.routes.speech && afterUse.hasApiKey,
       afterUse,
     );
-  } else skipped.push("Use on a local model: no local dictation model is ready in this dev profile.");
+  } else skipped.push("Use on a local model: the selected model is not a ready local model.");
   await serverSection(page)
     .getByRole("button", { name: t("common.remove"), exact: true })
     .click();

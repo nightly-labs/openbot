@@ -1,4 +1,9 @@
-import { type AgentReasoningEffort, canAdministerServer, type WorkflowNode } from "@openbot/contracts/ipc";
+import {
+  type AgentReasoningEffort,
+  canAdministerServer,
+  type WorkflowNode,
+  workflowReasoningEfforts,
+} from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -58,6 +63,7 @@ const EFFORT_LABEL = {
   xhigh: "mobile.agent.runtime.effort.xhigh",
   max: "mobile.agent.runtime.effort.max",
   ultra: "mobile.agent.runtime.effort.ultra",
+  persistent: "mobile.agent.runtime.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
 const FIELD_LIMIT = 20_000;
@@ -142,7 +148,10 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const value = provider && model ? `${provider}:${model}` : "";
   const options = models.data ?? [];
   const current = options.find((option) => option.provider === provider && option.id === model);
-  const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
+  const efforts =
+    current && current.reasoningEffortConfigurable !== false
+      ? workflowReasoningEfforts(current.supportedReasoningEfforts)
+      : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (
     <SettingsSection title={t("mobile.workflow.step.model")}>

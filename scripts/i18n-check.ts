@@ -17,12 +17,14 @@ const CODE_ROOTS = [
   "apps/mobile/src",
   "apps/auth-api/src",
   "apps/browser-extension/src",
+  "apps/obsidian-plugin/src",
   "remote/api/src",
   "scripts",
 ];
 const CODE_EXTENSIONS = /\.(?:ts|tsx)$/;
 const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist", "build", "out", ".expo"]);
 const RELEASED_SOURCE_KEYS = new Set([
+  "status.agent.feedbackSending",
   "error.update.downloadStalled",
   "error.agent.noStartingModel",
   "error.agent.queueEditRejected",

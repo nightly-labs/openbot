@@ -137,6 +137,14 @@ async function main(): Promise<void> {
     assert.equal(three.history.files["index-a.js"], retiredA, "A kept file keeps its time.");
     assert.ok((three.history.files["index-b.js"] ?? 0) >= (retiredA ?? 0));
     assert.equal(three.history.files["index-c.js"], null);
+    const previousWeb = await build(join(first, "app-assets"), { "web-a.js": "old web" });
+    await deploy(`${site.origin}/app-assets/`, previousWeb);
+    site.setRoot(first);
+    const web = await build(join(second, "app-assets"), { "web-b.js": "new web" });
+    const moved = await deploy(`${site.origin}/app-assets/`, web);
+    report.deploys.push({ name: "web", ...moved });
+    assert.deepEqual(Object.keys(moved.history.files).sort(), ["web-a.js", "web-b.js"]);
+    assert.equal(await readFile(join(web, "assets", "web-a.js"), "utf8"), "old web");
     report.passed = true;
   } catch (error) {
     report.failure = error instanceof Error ? error.message : String(error);

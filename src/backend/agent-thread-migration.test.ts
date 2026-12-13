@@ -168,6 +168,7 @@ describe("agent thread migration", () => {
         ...withoutTasks(before),
         ...EMPTY_GITHUB_TABLES,
         ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+        thread_file_history: [],
       });
       expect(threads(db)).toEqual(THREADS);
       expect(agentTables(db)).toEqual([
@@ -245,7 +246,7 @@ describe("agent thread migration", () => {
     const before = contents(db);
     db.exec("INSERT INTO schema_migrations VALUES(79,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version= 79; DELETE FROM schema_migrations WHERE version=20");
+    db.exec("DELETE FROM schema_migrations WHERE version=79; DELETE FROM schema_migrations WHERE version=20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
   });

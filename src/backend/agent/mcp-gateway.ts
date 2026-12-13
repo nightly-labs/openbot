@@ -206,6 +206,10 @@ export class McpGateway {
       .sort();
   }
 
+  awaitsSignIn(config: McpServerConfig): boolean {
+    return this.#awaitsSignIn(config);
+  }
+
   recordFailedStart(config: McpServerConfig): void {
     this.#providerFailedStarts.add(config.id);
   }

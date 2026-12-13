@@ -194,6 +194,135 @@ const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
   ["bad-changes", { type: "sync-changes", collection: "agents.v1", upserts: [{ key: "agent-1" }], deletes: [] }],
 ];
 
+const NONCES = { clientNonce: "c".repeat(22), hostNonce: "h".repeat(22) };
+const COMPATIBILITY_REQUEST = { capabilities: ["sync.v1", "large-agent-lists.v1"], client: "desktop" };
+const INLINE_SYNC = [
+  { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1", SYNC_VERSION]], more: false },
+];
+const INLINE_COMPATIBILITY = { status: 200, body: { appVersion: "1.0.0", protocol: { minimum: 1, maximum: 10 } } };
+const INLINE_AUTH_FRAMES: ReadonlyArray<readonly [string, unknown, "ok" | "error"]> = [
+  [
+    "complete-compatibility",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: COMPATIBILITY_REQUEST },
+    "ok",
+  ],
+  [
+    "complete-sync",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: {
+        capabilities: COMPATIBILITY_REQUEST.capabilities,
+        absent: ["file-request-id.v1"],
+        client: COMPATIBILITY_REQUEST.client,
+      },
+      sync: INLINE_SYNC,
+    },
+    "ok",
+  ],
+  [
+    "confirmed-compatibility",
+    { version: 2, type: "auth-confirmed", ...NONCES, compatibility: INLINE_COMPATIBILITY },
+    "ok",
+  ],
+  [
+    "confirmed-sync",
+    {
+      version: 2,
+      type: "auth-confirmed",
+      ...NONCES,
+      compatibility: INLINE_COMPATIBILITY,
+      initialSyncAccepted: true,
+    },
+    "ok",
+  ],
+  ["bad-sync-without-request", { version: 2, type: "auth-complete", ...NONCES, sync: INLINE_SYNC }, "error"],
+  [
+    "bad-sync-not-list",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: COMPATIBILITY_REQUEST, sync: {} },
+    "error",
+  ],
+  [
+    "bad-sync-message",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: [{ type: "sync-subscribe", collection: "Agents V1", have: [] }],
+    },
+    "error",
+  ],
+  [
+    "bad-sync-unknown-message",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: [{ type: "sync-replace", collection: "agents.v1" }],
+    },
+    "error",
+  ],
+  [
+    "bad-sync-too-long",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: Array.from({ length: 257 }, () => INLINE_SYNC[0]),
+    },
+    "error",
+  ],
+  ["bad-request-not-object", { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: [] }, "error"],
+  [
+    "bad-request-capability",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: { capabilities: [1] } },
+    "error",
+  ],
+  [
+    "bad-request-too-many",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: { capabilities: Array.from({ length: 257 }, (_, index) => `capability-${index}`) },
+    },
+    "error",
+  ],
+  [
+    "bad-request-client",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: { ...COMPATIBILITY_REQUEST, client: "a b" },
+    },
+    "error",
+  ],
+  ["bad-status", { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 99, body: {} } }, "error"],
+  [
+    "bad-status-fraction",
+    { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 200.5, body: {} } },
+    "error",
+  ],
+  ["bad-no-body", { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 200 } }, "error"],
+  [
+    "bad-accepted-false",
+    {
+      version: 2,
+      type: "auth-confirmed",
+      ...NONCES,
+      compatibility: INLINE_COMPATIBILITY,
+      initialSyncAccepted: false,
+    },
+    "error",
+  ],
+  ["bad-accepted-alone", { version: 2, type: "auth-confirmed", ...NONCES, initialSyncAccepted: true }, "error"],
+];
+
 const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
   ["request", { version: 2, type: "request", requestId: "r-1", operation: "http.request", payload: { method: "GET" } }],
   ["response", { version: 2, type: "response", requestId: "r-1", result: { status: 200, body: {} } }],
@@ -250,6 +379,9 @@ const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
   ...SYNC_SERVER_MESSAGES.map(
     ([label, payload]) => [`sync-event ${label}`, { version: 2, type: "event", sequence: 5, payload }] as const,
   ),
+  ...INLINE_AUTH_FRAMES.map(([label, frame]) => [`inline-auth ${label}`, frame] as const),
+  ["legacy auth-complete", { version: 2, type: "auth-complete", ...NONCES }],
+  ["legacy auth-confirmed", { version: 2, type: "auth-confirmed", ...NONCES }],
 ];
 
 function outcome(run: () => unknown): Outcome {
@@ -444,6 +576,49 @@ function syncExpectations(): ReadonlyArray<readonly [string, "ok" | "null" | "er
   ];
 }
 
+function inlineAuthMismatches(results: Record<string, Outcome>): string[] {
+  const mismatches: string[] = [];
+  for (const [label, frame, expected] of INLINE_AUTH_FRAMES) {
+    const key = `framing.decodeTeamProtocolV2AuthFrame inline-auth ${label}`;
+    const result = results[key];
+    if (!result) {
+      mismatches.push(key);
+      continue;
+    }
+    if (expected === "error") {
+      if (!("error" in result)) mismatches.push(key);
+      const encoded = results[`framing.encodeTeamProtocolV2Frame inline-auth ${label}`];
+      if (!encoded || !("error" in encoded)) mismatches.push(`framing.encodeTeamProtocolV2Frame inline-auth ${label}`);
+      continue;
+    }
+    if (!("ok" in result) || JSON.stringify(result.ok) !== JSON.stringify(frame)) mismatches.push(key);
+  }
+  for (const label of ["auth-complete", "auth-confirmed"]) {
+    const key = `framing.decodeTeamProtocolV2AuthFrame legacy ${label}`;
+    const result = results[key];
+    if (
+      !result ||
+      !("ok" in result) ||
+      JSON.stringify(result.ok) !== JSON.stringify({ version: 2, type: label, ...NONCES })
+    )
+      mismatches.push(key);
+  }
+  return mismatches;
+}
+
+function legacyInlineAuthMismatches(results: Record<string, Outcome>): string[] {
+  return INLINE_AUTH_FRAMES.filter(([, , expected]) => expected === "ok")
+    .map(([label, frame]) => {
+      const key = `framing.decodeTeamProtocolV2AuthFrame inline-auth ${label}`;
+      const type = frame !== null && typeof frame === "object" && "type" in frame ? frame.type : "";
+      const result = results[key];
+      return result && "ok" in result && JSON.stringify(result.ok) === JSON.stringify({ version: 2, type, ...NONCES })
+        ? null
+        : key;
+    })
+    .filter((key) => key !== null);
+}
+
 function syncMismatches(results: Record<string, Outcome>): string[] {
   const mismatches = syncExpectations()
     .filter(([key, expected]) => {
@@ -606,8 +781,15 @@ const after = await runCorpus(join(ROOT, "packages/contracts/src"));
 writeFileSync(join(OUT, "after.json"), `${JSON.stringify(after, null, 2)}\n`);
 const bodyless = bodylessMismatches(after);
 const sync = syncMismatches(after);
+const inlineAuth = inlineAuthMismatches(after);
 
-let before: { ref: string; commit: string; compared: number; mismatches: string[] } | null = null;
+let before: {
+  ref: string;
+  commit: string;
+  compared: number;
+  mismatches: string[];
+  legacyInlineAuthMismatches: string[];
+} | null = null;
 if (beforeRef) {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${beforeRef}^{commit}`], {
     cwd: ROOT,
@@ -629,7 +811,10 @@ if (beforeRef) {
     ref: beforeRef,
     commit,
     compared: keys.length,
-    mismatches: keys.filter((key) => JSON.stringify(results[key]) !== JSON.stringify(after[key])),
+    mismatches: keys.filter(
+      (key) => !key.includes(" inline-auth ") && JSON.stringify(results[key]) !== JSON.stringify(after[key]),
+    ),
+    legacyInlineAuthMismatches: legacyInlineAuthMismatches(results),
   };
   rmSync(tree, { recursive: true, force: true });
 }
@@ -639,6 +824,7 @@ const report = {
   errors: Object.values(after).filter((value) => "error" in value).length,
   bodylessMismatches: bodyless,
   syncMismatches: sync,
+  inlineAuthMismatches: inlineAuth,
   frameDeflateCases: Object.keys(frameDeflate).length,
   frameDeflateFailures,
   before,
@@ -649,7 +835,8 @@ process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 if (
   bodyless.length > 0 ||
   sync.length > 0 ||
+  inlineAuth.length > 0 ||
   frameDeflateFailures.length > 0 ||
-  (before && before.mismatches.length > 0)
+  (before && (before.mismatches.length > 0 || before.legacyInlineAuthMismatches.length > 0))
 )
   process.exit(1);

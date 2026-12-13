@@ -51,6 +51,18 @@ export const messages = {
   "status.agent.sendIdea": "To będzie publiczne zgłoszenie na GitHubie. Twoje imię nie będzie widoczne.",
   "status.agent.feedbackRecentErrors": "Ostatnie błędy w czacie:",
   "status.agent.feedbackSameAs": "Dodaje do zgłoszenia #{issue}",
+  "status.agent.feedbackError":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. Jaki błąd się pojawił? Odpowiedz tutaj, aby dodać szczegóły.",
+  "status.agent.feedbackFrequency":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. Jak często to się zdarza? Odpowiedz tutaj, aby dodać szczegóły.",
+  "status.agent.feedbackRecovery":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. Co się stało przy próbie kontynuacji? Odpowiedz tutaj, aby dodać szczegóły.",
+  "status.agent.feedbackRegression":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. W której wersji działało to ostatnio? Odpowiedz tutaj, aby dodać szczegóły.",
+  "status.agent.feedbackSteps":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. Co się stało tuż przed wystąpieniem problemu? Odpowiedz tutaj, aby dodać szczegóły.",
+  "status.agent.feedbackSurface":
+    "Zespół OpenBot pyta o zgłoszenie #{issue}. Czy problem wystąpił w aplikacji komputerowej, w przeglądarce czy na telefonie? Odpowiedz tutaj, aby dodać szczegóły.",
   "status.agent.feedbackSent": "Wysłano do zespołu OpenBot: {title}",
   "status.agent.feedbackWithdrawn": "Usunięto z GitHuba: {title}",
   "status.agent.feedbackWithdrawCommand": "Usuń zgłoszenie #{issue} z GitHuba",
@@ -72,6 +84,7 @@ export const messages = {
     "Daj każdemu z {agents} własny profil przeglądarki. Ich otwarte karty zostaną zamknięte.",
   "status.agent.addFolders": "Pozwól agentowi {agent} zmieniać pliki w {folders}.",
   "status.agent.newAgentFolders": "Utwórz agenta {agent} i pozwól mu zmieniać pliki w {folders}.",
+  "status.agent.feedbackPreparing": "Przygotowywanie zgłoszenia…",
   "status.agent.feedbackSending": "Wysyłanie opinii do zespołu OpenBot…",
   "status.agent.workflowDelete":
     "Usuń przepływ pracy {title} razem z jego uruchomieniami i wersjami. Jego otwarte kroki zostaną zatrzymane.",

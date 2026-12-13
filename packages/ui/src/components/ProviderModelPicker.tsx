@@ -152,6 +152,7 @@ export const REASONING_LABEL = {
   xhigh: "provider.effort.xhigh",
   max: "provider.effort.max",
   ultra: "provider.effort.ultra",
+  persistent: "provider.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, AppTextKey>;
 
 const TRIGGER_SWAP: SwapMotion = {

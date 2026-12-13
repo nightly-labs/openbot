@@ -1333,6 +1333,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
+  "mobile.server.providers.promptSuggestions": "다음 메시지 제안",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "mobile.server.providers.compactWindow": "채팅 압축 크기",
   "mobile.server.providers.compactWindowHint":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",

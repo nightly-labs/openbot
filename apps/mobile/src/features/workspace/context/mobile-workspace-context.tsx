@@ -1,3 +1,4 @@
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentPendingRuntime,
   type AvatarColor,
@@ -338,6 +339,7 @@ import {
   type PendingApproval,
   reducePendingApprovals,
 } from "@/features/workspace/model/pending-approvals";
+import { NO_PROMPT_SUGGESTIONS, reducePromptSuggestions } from "@/features/workspace/model/prompt-suggestions";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
 import {
@@ -865,6 +867,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       liveState.update("browserPermissions", (current) => withoutKeys(current, serverIds));
       liveState.update("browserHttpSignIns", (current) => withoutKeys(current, serverIds));
       liveState.update("agentErrors", (current) => withoutKeys(current, serverIds));
+      liveState.update("promptSuggestionsByServer", (current) => withoutKeys(current, serverIds));
       const kept = keptHosts.current;
       if (kept?.some((host) => serverIds.has(host.hostId)))
         keepHosts(kept.filter((host) => !serverIds.has(host.hostId)));
@@ -1344,6 +1347,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const capabilities = serverCapabilities.current.get(serverId) ?? keptCapabilities.current.get(serverId) ?? null;
       const warmedAgentIds = conversationStore.warmedAgentIds();
       const warmedConversations = new Set(agents.map((agent) => agent.id).filter((id) => warmedAgentIds.has(id)));
+      const channels = channelStore.peek(serverId);
       const warmedChannels = new Set(channelStore.warmedChannelIds(serverId));
       const syncState = {
         collections: serverSync.collectionVersions(serverId, WORKSPACE_CACHE_SYNC_COLLECTIONS),
@@ -1358,8 +1362,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         sidebarByServerRef.current[serverId]?.layout,
         capabilities,
         drawerSnapshot(serverId),
-        channelStore.peek(serverId),
-        ...agents.map((agent) => conversationStore.get(agent.id)),
+        channels?.channels,
+        channels?.pages,
+        ...agents.map((agent) => {
+          const current = conversationStore.get(agent.id);
+          return current?.detached ? conversationStore.cachedPage(agent.id) : current;
+        }),
       ];
       const previous = persistedInputs.current.get(serverId);
       if (previous?.length === inputs.length && previous.every((input, index) => input === inputs[index])) return;
@@ -1414,6 +1422,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   flushDelayedCacheWrites.current = () => {
     for (const serverId of [...delayedCacheWrites.current.keys()]) flushServerCache(serverId);
   };
+  useEffect(() => {
+    const releases = servers
+      .filter((server) => server.state === "online")
+      .map(({ id }) => channelStore.subscribeCachedChannels(id, persistServer));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [channelStore, persistServer, servers]);
   useEffect(() => {
     if (!foreground) flushDelayedCacheWrites.current();
   }, [foreground]);
@@ -1535,7 +1551,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [liveState],
   );
   const loadConversation = useCallback(
-    async (agentId: string, serverId = activeServerIdRef.current, refresh = false, attach = false) => {
+    async (
+      agentId: string,
+      serverId = activeServerIdRef.current,
+      refresh = false,
+      attach = false,
+      openingChat = false,
+    ) => {
       const generation = loadGeneration.current;
       const page = await conversationStore.loadLatest(
         agentId,
@@ -1543,7 +1565,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           (serverId ? await syncCollections.conversationLogs.read(serverId, agentId) : null) ??
           request(
             "GET",
-            `${TEAM_API_ROUTES.agent.conversationPage(agentId)}?limit=${latestPageSize(agentId)}`,
+            feedbackChatPath(
+              `${TEAM_API_ROUTES.agent.conversationPage(agentId)}?limit=${latestPageSize(agentId)}`,
+              openingChat &&
+                !!serverId &&
+                hasCapability(serverCapabilities.current, serverId, FEEDBACK_CHECK_CAPABILITY),
+            ),
             decodeConversationPage,
             undefined,
             serverId,
@@ -1553,9 +1580,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         attach,
       );
       refreshOpenExchanges(agentId, serverId);
+      if (serverId && generation === loadGeneration.current) persistServer(serverId);
       return page;
     },
-    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize],
+    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize, persistServer],
   );
   const loadLatestMessages = useCallback(
     async (agentId: string, serverId?: string) => {
@@ -1564,7 +1592,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [loadConversation],
   );
   const loadConversationAround = useCallback(
-    async (agentId: string, messageId: string, serverId = activeServerIdRef.current) => {
+    async (agentId: string, messageId: string, serverId: string, stillFocused: () => boolean) => {
       const generation = loadGeneration.current;
       const page = await request(
         "GET",
@@ -1574,9 +1602,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         serverId,
       );
       if (page.agentId !== agentId) throw new Error("The server returned a page for another conversation.");
-      const current =
-        generation === loadGeneration.current && Boolean(serverId) && !removedServers.current.has(serverId ?? "");
-      if (!current || !page.messages.some((message) => message.id === messageId)) return false;
+      if (generation !== loadGeneration.current || removedServers.current.has(serverId) || !stillFocused())
+        return false;
+      if (!page.messages.some((message) => message.id === messageId)) return false;
       conversationStore.applyAround(page);
       return true;
     },
@@ -2283,6 +2311,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           return next === previous ? current : { ...current, [serverId]: next };
         });
       }
+      liveState.update("promptSuggestionsByServer", (current) => {
+        const previous = current[serverId] ?? NO_PROMPT_SUGGESTIONS;
+        const next = reducePromptSuggestions(previous, event);
+        return next === previous ? current : { ...current, [serverId]: next };
+      });
       liveState.update("contextByServer", (current) => {
         const previous = current[serverId] ?? NO_CONTEXT_STATES;
         const next = reduceContextStates(previous, event);
@@ -2337,6 +2370,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (conversationStore.get(event.page.agentId)) {
           conversationStore.applyPage(event.page);
           refreshOpenExchanges(event.page.agentId, serverId);
+          persistServer(serverId);
         }
       } else if (event.type === "conversation-invalidated") {
         if (
@@ -2372,6 +2406,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       loadConversation,
       loadFinishedChat,
       refreshOpenExchanges,
+      persistServer,
       replaceServerAgents,
       conversationStore,
       refreshConversationReads,
@@ -3103,7 +3138,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       interruptTurn: (agentId, turnId, serverId) =>
         runTeamRequest(interruptAgentTurn(teamApi(serverId), agentId, turnId)),
       retryTurn: (serverId, input) => runTeamRequest(retryAgentTurn(teamApi(serverId), input)),
-      loadConversation,
+      loadConversation: (agentId, serverId, openingChat) =>
+        loadConversation(agentId, serverId, false, false, openingChat),
       loadConversationAround,
       loadLatestMessages,
       loadOlderMessages,

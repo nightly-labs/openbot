@@ -81,6 +81,7 @@ export interface WorkflowHost {
   slackWorkspaces(): Promise<WorkflowSlackWorkspace[]>;
   agentLevels(): Promise<AgentAccessLevels | null>;
   githubSupported(): boolean;
+  githubManageSupported(): boolean;
   mediaSupported(): boolean;
   clipsSupported(): boolean;
   mediaAccountSupported(): boolean;
@@ -389,6 +390,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
     downloadMedia: (attachmentId) =>
       window.openbot.agent.openAttachment({ attachmentId, action: "download" }, serverId),
     githubSupported,
+    githubManageSupported: () => githubSupported() && serverCanAdminister(server()),
     mediaSupported,
     clipsSupported,
     mediaAccountSupported,

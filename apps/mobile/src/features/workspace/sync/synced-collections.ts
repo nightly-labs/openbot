@@ -131,8 +131,11 @@ export class SharedSyncCollection<Entity> {
     fallback: () => Promise<Value>,
   ): Promise<Value> {
     const binding = this.#retained.get(retainedId(serverId, param))?.binding;
-    if (binding && syncedHandle(binding.current())) {
-      await this.#sync.settle(serverId, this.#options.scope ?? "workspace");
+    if (
+      binding &&
+      syncedHandle(binding.current()) &&
+      (await this.#sync.settle(serverId, this.#options.scope ?? "workspace"))
+    ) {
       const handle = syncedHandle(binding.current());
       const value = handle ? derive(handle) : undefined;
       if (value !== undefined) return value;

@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { onCleanup } from "solid-js";
+import { observeContentHeight } from "./createSmoothHeightResize";
 
 const ONE_ROW_MAX_PX = 40;
 
@@ -9,16 +10,21 @@ export function createComposerRowsResize(key?: () => string) {
   let paintedKey: string | undefined;
   let animation: Animation | undefined;
 
-  const rows = new ResizeObserver(([entry]) => {
+  let stopMeasuring: (() => void) | undefined;
+  let rowsHeight = 0;
+
+  function measure(height: number) {
     const element = form;
-    if (!entry || !element) return;
+    if (!element?.isConnected) return;
+    const nextKey = key?.();
+    if (height === rowsHeight && paintedKey === nextKey) return;
+    rowsHeight = height;
     const from = animation ? element.getBoundingClientRect().height : paintedHeight;
     animation?.cancel();
     animation = undefined;
     element.removeAttribute("data-rows-resizing");
-    element.toggleAttribute("data-multiline", entry.contentRect.height > ONE_ROW_MAX_PX);
+    element.toggleAttribute("data-multiline", height > ONE_ROW_MAX_PX);
     const to = element.getBoundingClientRect().height;
-    const nextKey = key?.();
     const sameKey = paintedKey === nextKey;
     paintedHeight = to;
     paintedKey = nextKey;
@@ -35,10 +41,10 @@ export function createComposerRowsResize(key?: () => string) {
       animation = undefined;
       element.removeAttribute("data-rows-resizing");
     });
-  });
+  }
 
   onCleanup(() => {
-    rows.disconnect();
+    stopMeasuring?.();
     animation?.cancel();
   });
 
@@ -47,8 +53,9 @@ export function createComposerRowsResize(key?: () => string) {
       form = element;
     },
     label(element: HTMLElement) {
-      rows.disconnect();
-      rows.observe(element);
+      stopMeasuring?.();
+      rowsHeight = 0;
+      stopMeasuring = observeContentHeight(element, measure);
     },
   };
 }

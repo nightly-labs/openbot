@@ -5,6 +5,7 @@ import {
   type AgentReasoningEffort,
   type ClientAgentModelOption,
   providerDisplayName,
+  workflowReasoningEfforts,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
@@ -43,6 +44,7 @@ export const EFFORT_LABEL = {
   xhigh: "provider.effort.xhigh",
   max: "provider.effort.max",
   ultra: "provider.effort.ultra",
+  persistent: "provider.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, AppTextKey>;
 
 export function modelOption(models: readonly ClientAgentModelOption[], id: AgentModelId) {
@@ -53,7 +55,7 @@ const providerName = (catalogs: WorkflowCatalogs, provider: AgentProviderRef) =>
   providerDisplayName(provider, catalogs.status.providers?.find((status) => status.id === provider)?.displayName);
 
 function modelChips(t: AppTranslate, option: ClientAgentModelOption): PickerChip[] {
-  const efforts = option.supportedReasoningEfforts;
+  const efforts = workflowReasoningEfforts(option.supportedReasoningEfforts);
   const first = efforts[0];
   const last = efforts.at(-1);
   const chips: PickerChip[] = [];
@@ -251,6 +253,7 @@ const EFFORT_LEVEL: Record<AgentReasoningEffort, number> = {
   xhigh: 4,
   max: 5,
   ultra: 5,
+  persistent: 5,
 };
 
 function EffortMeter(props: { effort: AgentReasoningEffort }) {
@@ -268,12 +271,13 @@ export function EffortPill(props: {
   onChange: (effort: AgentReasoningEffort) => void;
 }) {
   const { t } = useText();
+  const efforts = () => workflowReasoningEfforts(props.efforts);
   return (
     <DropdownMenu.Root placement="bottom-end" gutter={6}>
       <DropdownMenu.Trigger
         class={`${buttonVariants({ variant: "ghost", size: "xs" })} wfn-pill`}
         aria-label={t("workflow.model.effort", { name: t(EFFORT_LABEL[props.value]) })}
-        disabled={props.disabled || props.efforts.length < 2}
+        disabled={props.disabled || efforts().length < 2}
       >
         <ChartNoAxesColumnIncreasing aria-hidden="true" />
         <span>{t(EFFORT_LABEL[props.value])}</span>
@@ -283,7 +287,7 @@ export function EffortPill(props: {
           label={t("provider.picker.effort")}
           groups={[
             {
-              options: props.efforts.map((choice) => ({
+              options: efforts().map((choice) => ({
                 value: choice,
                 label: t(EFFORT_LABEL[choice]),
                 tile: () => <EffortMeter effort={choice} />,

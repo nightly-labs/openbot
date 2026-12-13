@@ -1,6 +1,7 @@
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { accountBookmarkHeaders, rememberAccountBookmark } from "./account-bookmark";
+import { clientRuntime } from "./client-runtime";
 
 export const ACCOUNT_ACCESS_TOKEN_PATH = "/v1/auth/access-token";
 export const ACCOUNT_ACCESS_TOKEN_EXPIRED = "access_token_expired";
@@ -77,6 +78,7 @@ export function requiresAccountSessionToken(path: string, method = "GET"): boole
   const upperMethod = method.toUpperCase();
   if (pathname === "/v1/me" && upperMethod === "DELETE") return true;
   if (pathname === "/v2/remote/sessions" && upperMethod === "POST") return true;
+  if (upperMethod === "POST" && /^\/v2\/hosting\/servers\/[^/]+\/activity$/u.test(pathname)) return true;
   return SESSION_TOKEN_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
@@ -199,7 +201,7 @@ export class AccountAccessTokens {
 
   async #issue(request: AccountAccessRequest): Promise<IssueResult> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ISSUE_TIMEOUT_MS);
+    const timer = clientRuntime.setTimeout(() => controller.abort(), ISSUE_TIMEOUT_MS);
     try {
       const url = new URL(ACCOUNT_ACCESS_TOKEN_PATH, request.apiUrl);
       const sentAt = this.#now();
@@ -216,7 +218,7 @@ export class AccountAccessTokens {
     } catch {
       return null;
     } finally {
-      clearTimeout(timer);
+      clientRuntime.clearTimeout(timer);
     }
   }
 }

@@ -91,7 +91,7 @@ const answer = (message) => {
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [
       { model: "gpt-6-luna", displayName: "GPT-6 Luna" },
-      { model: "gpt-6-astra", displayName: "GPT-6 Astra" },
+      { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
       { model: "gpt-6-unpriced", displayName: "GPT-6 Unpriced" },
     ] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
@@ -596,9 +596,9 @@ try {
     return { reviews: reviews().length };
   });
 
-  await check("a review runs on the provider's default model when that costs less", async () => {
+  await check("a review runs on the light model when that costs less", async () => {
     control({ operations: [] });
-    const large = await createAgent("Large", "gpt-6-astra");
+    const large = await createAgent("Large", "gpt-6.3-astra");
     await send(large.id, "I use a large model.");
     await runCauseEffect(service.clearAgentContext(large.id));
     await reviewed(10);
@@ -607,7 +607,7 @@ try {
     await runCauseEffect(service.clearAgentContext(unpriced.id));
     await reviewed(11);
     const models = logged("review").map((entry) => entry.model);
-    assert.equal(models[0], "gpt-6-luna", "An agent on the default model is reviewed on it.");
+    assert.equal(models[0], "gpt-6-luna", "An agent on the light model is reviewed on it.");
     assert.deepEqual(models.slice(9), ["gpt-6-luna", "gpt-6-unpriced"]);
     return { models: models.slice(9) };
   });

@@ -11,7 +11,7 @@ import {
 import { Effect } from "effect";
 import { routineLocalTime } from "../agent/delivery-content";
 import type { ReceivedWebhookEvent } from "../routine-store";
-import type { RoutineDueSource } from "../routine-timer";
+import type { ForkRoutineRun, RoutineDueSource } from "../routine-timer";
 import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../webhook-trigger";
 import { nodeTimezone } from "./workflow-graph";
 import type { DueWorkflowTrigger, WorkflowStore } from "./workflow-store";
@@ -21,7 +21,7 @@ const logger = createOpenBotLogger("workflow-triggers");
 export interface ScheduledWorkflowStart {
   workflowId: string;
   nodeId: string;
-  scheduledFor: string;
+  claim(): string | null;
 }
 
 export interface WorkflowTriggersOptions {
@@ -36,6 +36,7 @@ export class WorkflowTriggers implements RoutineDueSource {
   readonly #timezone: () => string;
   readonly #start: WorkflowTriggersOptions["start"];
   readonly #changed: (workflowId: string) => void;
+  readonly #starting = new Set<string>();
 
   constructor(options: WorkflowTriggersOptions) {
     this.#store = options.store;
@@ -52,33 +53,38 @@ export class WorkflowTriggers implements RoutineDueSource {
     this: WorkflowTriggers,
     now: Date,
     active: () => boolean,
+    forkRun?: ForkRoutineRun,
   ) {
     const due = yield* Effect.try({ try: () => this.#store.dueTriggers(now), catch: (cause) => ({ cause }) });
     for (const trigger of due) {
       if (!active()) break;
-      yield* this.#fire(trigger, now).pipe(
+      if (this.#starting.has(trigger.workflowId)) continue;
+      const { workflowId, nodeId } = trigger;
+      const fire = this.#start({
+        workflowId,
+        nodeId,
+        claim: () => {
+          if (!active()) return null;
+          const at = this.#advance(trigger, now);
+          if (at) this.#changed(workflowId);
+          return at;
+        },
+      }).pipe(
         Effect.catch((failure) =>
           Effect.sync(() =>
             logger.warn("A workflow schedule trigger did not start its run.", {
-              workflowId: trigger.workflowId,
-              nodeId: trigger.nodeId,
+              workflowId,
+              nodeId,
               cause: String(failure.cause),
             }),
           ),
         ),
       );
+      if (forkRun) {
+        this.#starting.add(workflowId);
+        forkRun(fire.pipe(Effect.ensuring(Effect.sync(() => this.#starting.delete(workflowId)))));
+      } else yield* fire;
     }
-  });
-
-  readonly #fire = Effect.fn("WorkflowTriggers.fire")(function* (
-    this: WorkflowTriggers,
-    trigger: DueWorkflowTrigger,
-    now: Date,
-  ) {
-    const scheduledFor = yield* Effect.try({ try: () => this.#advance(trigger, now), catch: (cause) => ({ cause }) });
-    this.#changed(trigger.workflowId);
-    if (scheduledFor === null) return;
-    yield* this.#start({ workflowId: trigger.workflowId, nodeId: trigger.nodeId, scheduledFor });
   });
 
   #advance(trigger: DueWorkflowTrigger, now: Date): string | null {

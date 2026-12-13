@@ -118,6 +118,8 @@ export interface SyncClient {
   release(name: string): void;
   receive(message: SyncServerMessage): void;
   resubscribe(): void;
+  prepareResubscribe(): SyncClientMessage[];
+  resumePrepared(accepted: boolean): boolean;
   pause(): void;
   barrier(): Promise<boolean>;
   dispose(): void;
@@ -160,6 +162,7 @@ interface PendingPage<Entity> {
 }
 
 const DEFAULT_BARRIER_TIMEOUT_MS = 10_000;
+const DEFERRED_SEND_LIMIT = 4_096;
 const DEFAULT_LOG_LIMIT = 50;
 
 function compareEntries(left: SyncLogEntry<unknown>, right: SyncLogEntry<unknown>): number {
@@ -272,6 +275,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
   let nextRequest = 0;
   let started = false;
   let disposed = false;
+  let deferred: { initial: SyncClientMessage[]; later: SyncClientMessage[]; overflow: boolean } | null = null;
 
   function report(error: unknown): void {
     options.onError?.(error);
@@ -284,6 +288,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
 
   function send(message: SyncClientMessage): Promise<void> {
     if (disposed) return Promise.resolve();
+    if (deferred) {
+      if (deferred.later.length < DEFERRED_SEND_LIMIT) deferred.later.push(message);
+      else deferred.overflow = true;
+      return Promise.resolve();
+    }
     return options.send(message).catch((error: unknown) => {
       report(error);
       throw error;
@@ -825,6 +834,13 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     return { runtime, handle };
   }
 
+  function subscribeAll(): void {
+    if (disposed) return;
+    started = true;
+    for (const runtime of runtimes.values()) runtime.subscribe();
+    for (const id of barriers.keys()) sendQuietly({ type: "sync-barrier", id });
+  }
+
   function register<Handle extends SyncHandle>(created: { runtime: Runtime; handle: Handle }): Handle {
     if (runtimes.has(created.handle.name)) throw new Error("A sync handle with this name already exists.");
     runtimes.set(created.handle.name, created.runtime);
@@ -884,17 +900,39 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       }
     },
     resubscribe(): void {
-      if (disposed) return;
-      started = true;
-      for (const runtime of runtimes.values()) runtime.subscribe();
-      for (const id of barriers.keys()) sendQuietly({ type: "sync-barrier", id });
+      deferred = null;
+      subscribeAll();
+    },
+    prepareResubscribe(): SyncClientMessage[] {
+      if (disposed) return [];
+      deferred = { initial: [], later: [], overflow: false };
+      subscribeAll();
+      if (deferred.overflow) {
+        deferred = null;
+        return [];
+      }
+      deferred = { initial: deferred.later, later: [], overflow: false };
+      return [...deferred.initial];
+    },
+    resumePrepared(accepted: boolean): boolean {
+      const prepared = deferred;
+      if (!prepared || disposed) return false;
+      deferred = null;
+      if (prepared.overflow) {
+        subscribeAll();
+        return true;
+      }
+      for (const message of accepted ? prepared.later : [...prepared.initial, ...prepared.later]) sendQuietly(message);
+      return true;
     },
     pause(): void {
+      deferred = null;
       for (const runtime of runtimes.values()) runtime.pause();
     },
     barrier,
     dispose(): void {
       if (disposed) return;
+      deferred = null;
       disposed = true;
       for (const id of [...barriers.keys()]) settleBarrier(id, false);
       for (const runtime of runtimes.values()) runtime.close();

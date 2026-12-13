@@ -1513,6 +1513,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "mobile.server.providers.promptSuggestions": "Suggest the next message",
+  "mobile.server.providers.promptSuggestionsHint":
+    "After a Claude or Codex reply, the composer shows a suggested next message. Each suggestion uses one more short model request.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",

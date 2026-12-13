@@ -28,6 +28,20 @@ export function missingReplyOriginals(page: Pick<ConversationPage, "messages" | 
   return missing;
 }
 
+export function mergeReplyOriginals<Message>(
+  page: ConversationPage,
+  incoming: Record<string, Message>,
+  previous?: { references?: Record<string, Message> | undefined; missingReferences?: Record<string, true> | undefined },
+) {
+  const absent = missingReplyOriginals(page);
+  const references = { ...previous?.references, ...incoming };
+  const missingReferences = { ...previous?.missingReferences, ...absent };
+  for (const id of Object.keys(absent)) delete references[id];
+  for (const id of Object.keys(incoming)) delete missingReferences[id];
+  for (const message of page.messages) delete missingReferences[message.id];
+  return { references, missingReferences };
+}
+
 export function windowedSnapshotMessages<Message extends { id: string }>(
   loaded: readonly Message[],
   snapshot: readonly Message[],

@@ -183,6 +183,7 @@ export const messages = {
   "provider.effort.xhigh": "超高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "持續",
   "provider.museKey.title": "用於 Muse 的 Meta API 金鑰",
   "provider.museKey.description": "可以在主機上儲存 Meta API 金鑰，也可以用 Muse CLI 登入。",
   "provider.museKey.label": "Meta API 金鑰",
@@ -361,6 +362,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "provider.settings.suggestions": "建議",
+  "provider.settings.promptSuggestions": "建議下一條訊息",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。按 Tab 鍵即可使用。每條建議會多使用一次簡短的模型請求。",
+  "provider.settings.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
   "provider.settings.claudeUserSetupDescription":

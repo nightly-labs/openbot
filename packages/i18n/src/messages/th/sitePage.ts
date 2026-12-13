@@ -450,6 +450,7 @@ export const messages = {
   "sitePage.referral.prices.all": "แพ็กเกจและฟีเจอร์ทั้งหมด",
   "sitePage.site.download": "ดาวน์โหลด",
   "sitePage.site.app": "แอป",
+  "sitePage.site.github": "OpenBot บน GitHub",
   "sitePage.site.primaryNavigation": "การนำทางหลัก",
   "sitePage.site.siteMenu": "เมนูเว็บไซต์",
   "sitePage.site.openMenu": "เปิดเมนู",

@@ -108,7 +108,7 @@ interface MobileSync {
   collectionVersions(serverId: string, names?: ReadonlySet<string> | null): ReadonlyMap<string, readonly SeedEntry[]>;
   logCheckpoints(serverId: string): ReadonlyMap<string, SeedLog>;
   noteWrite(serverId: string, method: string, path: string): void;
-  settle(serverId: string, scope: "workflows" | "messages" | "channels" | "workspace"): Promise<void>;
+  settle(serverId: string, scope: "workflows" | "messages" | "channels" | "workspace"): Promise<boolean>;
   configure(serverId: string, capabilities: readonly string[], send: (message: SyncClientMessage) => void): void;
   connection(serverId: string, update: { state: ConnectionState; resync?: boolean }): void;
   transportReset(serverId: string): void;
@@ -145,6 +145,8 @@ interface Step {
 interface Link {
   readonly sent: SyncClientMessage[];
   readonly received: SyncServerMessage[];
+  refusedBarriers: number;
+  refuseBarriers: boolean;
   send(message: SyncClientMessage): void;
   reconnect(before?: () => void): Promise<void>;
   close(): void;
@@ -332,9 +334,15 @@ async function openLink(token: string, target: MobileSync): Promise<Link> {
   const link: Link = {
     sent,
     received,
+    refusedBarriers: 0,
+    refuseBarriers: false,
     send(message) {
       const socket = active;
       if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("The event socket is not open.");
+      if (link.refuseBarriers && message.type === "sync-barrier") {
+        link.refusedBarriers += 1;
+        throw new Error("The barrier was not sent.");
+      }
       sent.push(message);
       socket.send(JSON.stringify(message));
       wake();
@@ -719,7 +727,31 @@ try {
   });
 
   await step(
-    `bounded log: more than ${LOG_ROWS} rows reopen the log fresh, and the last page shows until it syncs`,
+    "failed barrier: the read falls back to HTTP and the write stays pending until a later barrier answers",
+    async () => {
+      const before = mark(link);
+      writeAgentMessages([message("barrier-pending", 80, "Written before a failed barrier.")]);
+      mobile.noteWrite(SERVER, "POST", TEAM_API_ROUTES.agent.messages(agent.id));
+      link.refuseBarriers = true;
+      try {
+        assert.equal(await logs.read(SERVER, agent.id), null, "A read after a failed barrier did not use HTTP.");
+        assert.equal(await mobile.settle(SERVER, "messages"), false, "A failed barrier settled the write.");
+        assert.equal(link.refusedBarriers, 2, "The pending write did not try a new barrier for each read.");
+      } finally {
+        link.refuseBarriers = false;
+      }
+      assert.equal(barriersSince(link, before), 0, "A refused barrier reached the host.");
+      const page = await logs.read(SERVER, agent.id);
+      assert.equal(barriersSince(link, before), 1, "The read after the failure did not send one barrier.");
+      assert.ok(pageIds(page).includes("barrier-pending"), "The read after the barrier does not show the write.");
+      assert.equal(await mobile.settle(SERVER, "messages"), true, "The answered barrier did not settle the write.");
+      assert.equal(barriersSince(link, before), 1, "A settled write sent another barrier.");
+      return { refusedBarriers: link.refusedBarriers, barriers: barriersSince(link, before) };
+    },
+  );
+
+  await step(
+    `bounded log: more than ${LOG_ROWS} rows open a new window, and the page stays readable until it syncs`,
     async () => {
       let missing = 0;
       const watch = () => {

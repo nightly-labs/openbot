@@ -11,7 +11,7 @@ import {
   type RevokeBatchRow,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
   rememberSessionTokenOwner,
@@ -1109,7 +1109,7 @@ export class D1AuthRepository implements AuthRepository {
             .bind(input.createdAt, input.userId, input.host.hostId, input.linkHash, input.linkHash),
         ]),
       );
-      return inserted?.meta.changes === 1;
+      return d1Wrote(inserted);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1209,7 +1209,7 @@ export class D1AuthRepository implements AuthRepository {
         ]),
       );
       yield* this.#truthChanged([binding.user_id], input.now);
-      if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || used?.meta.changes !== 1) return null;
+      if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || !d1Wrote(used)) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1258,7 +1258,7 @@ export class D1AuthRepository implements AuthRepository {
           .prepare(
             `SELECT mobile_auth_sessions.session_id, mobile_auth_sessions.device_name,
                 mobile_auth_sessions.platform, auth_sessions.created_at, auth_sessions.last_used_at,
-                mobile_auth_sessions.connect_link_host_id IS NOT NULL AS via_link
+                mobile_auth_sessions.connect_link_host_id
          FROM mobile_auth_sessions
          JOIN auth_sessions ON auth_sessions.id = mobile_auth_sessions.session_id
          WHERE mobile_auth_sessions.user_id = ?
@@ -1280,7 +1280,7 @@ export class D1AuthRepository implements AuthRepository {
             platform: MobileAuthDevice["platform"];
             created_at: number;
             last_used_at: number;
-            via_link: number;
+            connect_link_host_id: string | null;
           }>(),
       );
       if (hostId === null) {
@@ -1297,7 +1297,8 @@ export class D1AuthRepository implements AuthRepository {
         platform: row.platform,
         connectedAt: row.created_at,
         lastActiveAt: row.last_used_at,
-        via: row.via_link === 1 ? "link" : "code",
+        via: row.connect_link_host_id ? "link" : "code",
+        ...(row.connect_link_host_id ? { connectLinkHostId: row.connect_link_host_id } : {}),
       }));
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

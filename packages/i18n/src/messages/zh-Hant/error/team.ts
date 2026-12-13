@@ -146,6 +146,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此連線不支援 Claude 壓縮大小。",
   "error.team.contextCompactionSizesUnsupported": "此連線不支援此供應商的壓縮大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此連線不支援在快取過期前壓縮。",
+  "error.team.promptSuggestionsUnsupported": "此連線不支援下一條訊息建議。",
   "error.team.mediaApprovalCreditsUnsupported": "此連線不支援點數審批額度。",
   "error.team.mediaApprovalCreditsInvalid": "請輸入 0 到 100,000 之間的整數點數。",
   "error.team.googleAppsUsageUnsupported": "此連線不支援 Google 應用用量。",

@@ -1,4 +1,4 @@
-import { isBoolean, isDynamicRecord, isString } from "../runtime-values";
+import { isBoolean, isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import type { TeamProtocolV7BaseJsonObject, TeamProtocolV7BaseJsonValue } from "./v7-base";
 
 export function withExchangeExpectsReply(
@@ -8,7 +8,7 @@ export function withExchangeExpectsReply(
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
   const marks = new Map<string, boolean>();
   for (const message of [
-    ...(Array.isArray(source.messages) ? source.messages : []),
+    ...(isValueArray(source.messages) ? source.messages : []),
     ...(isDynamicRecord(source.references) ? Object.values(source.references) : []),
   ]) {
     if (!isDynamicRecord(message) || !isDynamicRecord(message.exchange)) continue;

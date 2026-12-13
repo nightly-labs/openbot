@@ -4,13 +4,16 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import { ACCOUNT_ACCESS_TOKEN_PATH } from "@openbot/team-client/account-access-token";
 import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { RemoteTeamDirectoryClient } from "@openbot/team-client/remote-directory";
 import { Effect, Schema } from "effect";
 import { CentralAuthTransport } from "../../../src/main/central-auth-effects";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { withD1ReplicaReads } from "../src/server/d1-request-session";
 import { runApiEffect } from "../src/server/effect-runtime";
+import { HOSTED_SITE_PAGE_SQL, type HostedSitePageRow, hostedSitePage } from "../src/server/hosted-site-records";
 import { observedD1 } from "../src/server/observed-d1";
 import type { SessionReads } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
@@ -405,6 +408,48 @@ async function main() {
       clientRoutes.some((route) => route.instance === "primary") &&
       tokenIssues === 1,
     { sent, tokenIssues, clientRoutes },
+  );
+
+  const hostname = "report.openbot.site";
+  replicated.forRequest("publish-report");
+  await DB.prepare(
+    "INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, status, created_at, updated_at, expires_at) VALUES ('report', 'user', ?, 'Report', ?, 'vanilla', 'active', ?, ?, ?)",
+  )
+    .bind(hostname, DASHBOARD_ARTIFACT_DESCRIPTION, NOW, NOW, NOW + DAY_MS)
+    .run();
+  const readReport = () =>
+    withD1ReplicaReads(
+      DB,
+      null,
+      async () => {
+        const row = await observedD1(DB)
+          .prepare(HOSTED_SITE_PAGE_SQL)
+          .bind(hostname, DASHBOARD_ARTIFACT_DESCRIPTION)
+          .first<HostedSitePageRow>();
+        return hostedSitePage(hostname, row, NOW);
+      },
+      (page) => page.state === "missing",
+    );
+  replicated.forRequest("report-lag");
+  const published = await readReport();
+  check(
+    "a new public report missing on the replica is confirmed on the primary",
+    published.value.state === "active" &&
+      published.bookmark === replicated.primaryBookmark &&
+      routesOf("report-lag")
+        .map((route) => route.instance)
+        .join() === "replica,primary",
+    routesOf("report-lag"),
+  );
+  replicated.syncReplica();
+  replicated.forRequest("report-ready");
+  const available = await readReport();
+  check(
+    "a public report on the replica needs no primary read",
+    available.value.state === "active" &&
+      routesOf("report-ready").length === 1 &&
+      routesOf("report-ready")[0]?.instance === "replica",
+    routesOf("report-ready"),
   );
 
   const passed = checks.every((entry) => entry.passed);
