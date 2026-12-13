@@ -15,6 +15,7 @@ export interface McpOAuthRedirectServer {
 
 export interface McpOAuthRedirectServerOptions {
   deliver: (state: string, code: string, query: string) => boolean | "relayed" | Promise<boolean>;
+  refuse: (state: string) => boolean;
   relayRefusal: (state: string, query: string) => void;
   language: Pick<LanguageService, "locale" | "translate">;
   preferredPort?: number;
@@ -22,13 +23,14 @@ export interface McpOAuthRedirectServerOptions {
 
 export async function startMcpOAuthRedirectServer({
   deliver,
+  refuse,
   relayRefusal,
   language,
   preferredPort,
 }: McpOAuthRedirectServerOptions): Promise<McpOAuthRedirectServer> {
   const server = await startLoopbackCallbackServer({
     paths: MCP_OAUTH_REDIRECT_PATHS,
-    receive: (url) => receiveGrant(url, deliver, relayRefusal),
+    receive: (url) => receiveGrant(url, deliver, refuse, relayRefusal),
     language,
     port: { preferred: preferredPort },
     noPort: () => new Error("The MCP sign-in listener was given no port."),
@@ -42,12 +44,13 @@ export async function startMcpOAuthRedirectServer({
 function receiveGrant(
   url: URL,
   deliver: McpOAuthRedirectServerOptions["deliver"],
+  refuse: McpOAuthRedirectServerOptions["refuse"],
   relayRefusal: McpOAuthRedirectServerOptions["relayRefusal"],
 ): CallbackAnswer | Promise<CallbackAnswer> {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (url.searchParams.get("error")) {
-    if (state) relayRefusal(state, url.search.slice(1));
+    if (state && !refuse(state)) relayRefusal(state, url.search.slice(1));
     return { status: 400, message: "error.mcp.redirectRefused" };
   }
 

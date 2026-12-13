@@ -145,6 +145,7 @@ const listener = await startMcpOAuthRedirectServer({
     delivered.push({ state, code, result });
     return result;
   },
+  refuse: (state) => oauth.refuseAuthorization(state),
   relayRefusal: (state, query) => {
     refused.push({ state, query });
   },
