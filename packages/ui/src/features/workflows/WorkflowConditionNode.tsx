@@ -1,6 +1,23 @@
-import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import {
+  AGENT_REASONING_EFFORTS,
+  type AgentModelId,
+  type AgentReasoningEffort,
+  WORKFLOW_DECISION_FIELDS_FORMAT,
+} from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { Button, CircleCheck, Play, Split, Textarea } from "@openbot/ui";
+import {
+  Button,
+  CircleCheck,
+  Input,
+  Play,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Split,
+  Textarea,
+} from "@openbot/ui";
 import { createMemo, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { AnswerAction, AnswerProblems, useAnswerText } from "./workflow-answer-parts";
@@ -50,6 +67,21 @@ export function ConditionNode(props: { id: string; rule?: string }) {
   );
   const [check] = useAnswerText(() => props.id, "check");
   const checked = () => board.catalogs().answers === true && check().trim() !== "";
+  const decisionModels = () => board.catalogs().decisionModels ?? [];
+  const decisionSettings = () => board.catalogs().decisionSettings ?? null;
+  const decisionEnabled = () =>
+    (board.features()?.format ?? 1) >= WORKFLOW_DECISION_FIELDS_FORMAT &&
+    decisionSettings()?.enabled === true &&
+    decisionModels().length > 0;
+  const decisionOptions = createMemo(() => ["", ...decisionModels().map((option) => option.id)], {
+    equals: (a, b) => a.length === b.length && a.every((value, index) => value === b[index]),
+  });
+  const [decisionModel] = useTextField(() => props.id, "decisionModel", "");
+  const [decisionThreshold, setDecisionThreshold] = useTextField(() => props.id, "decisionThreshold", "");
+  const decisionName = (id: string) =>
+    id === ""
+      ? t("workflow.condition.decisionModelNone")
+      : (decisionModels().find((option) => option.id === id)?.name ?? id);
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
   const runReason = (): AppTextKey | undefined => {
@@ -125,6 +157,54 @@ export function ConditionNode(props: { id: string; rule?: string }) {
                 value={effort() || chosen()?.defaultReasoningEffort || "medium"}
                 disabled={locked()}
                 onChange={setEffort}
+              />
+            </Show>
+          </div>
+        </Field>
+      </Show>
+      <Show when={!checked() && decisionEnabled()}>
+        <Field class="wfn-block-field">
+          <div class="wfn-field-foot">
+            <Select<string>
+              class="wfn-decision-select"
+              options={decisionOptions()}
+              value={decisionModel()}
+              onChange={(model) => {
+                if (model === decisionModel()) return;
+                const chosen = decisionModels().find((option) => option.id === model);
+                if (!chosen) {
+                  board.setFields(props.id, { decisionModel: "", decisionProvider: "", decisionThreshold: "" });
+                  return;
+                }
+                const settings = decisionSettings();
+                board.setFields(props.id, {
+                  decisionModel: chosen.id,
+                  decisionProvider: chosen.provider,
+                  decisionThreshold: decisionThreshold() || String(settings?.threshold ?? 0.5),
+                });
+              }}
+              itemComponent={(item) => <SelectItem item={item.item}>{decisionName(item.item.rawValue)}</SelectItem>}
+            >
+              <SelectTrigger size="sm" aria-label={t("workflow.condition.decisionModel")}>
+                <SelectValue<string>>{(state) => decisionName(state.selectedOption())}</SelectValue>
+              </SelectTrigger>
+              <SelectContent />
+            </Select>
+            <Show when={decisionModel()}>
+              <Input
+                type="number"
+                size="sm"
+                class="wfn-decision-threshold"
+                min="0"
+                max="1"
+                step="0.05"
+                aria-label={t("workflow.condition.decisionThreshold")}
+                value={decisionThreshold() || String(decisionSettings()?.threshold ?? 0.5)}
+                onChange={(event) => {
+                  const value = Number(event.currentTarget.value);
+                  if (!Number.isFinite(value)) return;
+                  setDecisionThreshold(String(Math.min(1, Math.max(0, value))));
+                }}
               />
             </Show>
           </div>
