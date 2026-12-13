@@ -870,10 +870,11 @@ export function createRemoteTeamPeer(
   function candidateStats(stats: RTCStatsReport, id: unknown) {
     const report = readStats(stats, id);
     if (!report) return undefined;
+    const { candidateType, protocol, relayProtocol } = report;
     return {
-      candidateType: isString(report.candidateType) ? report.candidateType : undefined,
-      protocol: isString(report.protocol) ? report.protocol : undefined,
-      relayProtocol: isString(report.relayProtocol) ? report.relayProtocol : undefined,
+      ...(isString(candidateType) ? { candidateType } : {}),
+      ...(isString(protocol) ? { protocol } : {}),
+      ...(isString(relayProtocol) ? { relayProtocol } : {}),
     };
   }
 

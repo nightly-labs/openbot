@@ -54,7 +54,7 @@ function developmentAccount() {
         method: request.method,
         redirect: "error",
         headers,
-        body: request.body ? await request.arrayBuffer() : undefined,
+        body: request.body ? await request.arrayBuffer() : null,
       });
       if (pathname === "/v1/auth/email/start" && response.ok) {
         const value = await response.clone().json();
