@@ -50,7 +50,13 @@ import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file
 import { filePreviewPages } from "../file-preview-pages";
 import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
-import { isHtmlPageName, type PageFileDownload, remoteSiblingPath, writeRemotePage } from "../remote-page-files";
+import {
+  isHtmlPageName,
+  isRemotePageCurrent,
+  type PageFileDownload,
+  remoteSiblingPath,
+  writeRemotePage,
+} from "../remote-page-files";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { remoteCall, remoteDecode } from "../remote-service-effects";
 import {
@@ -480,8 +486,8 @@ async function remotePreviewFolder(
 ): Promise<string | undefined> {
   if (!isHtmlPageName(downloaded.name)) return undefined;
   const folder = remotePageFolder(directory, cacheKeyInput);
-  const cached = await realpath(folder).catch(() => undefined);
-  if (cached) return cached;
+  const pagePath = join(folder, safeFileName(downloaded.name) || "page.html");
+  if (await isRemotePageCurrent(pagePath, downloaded.bytes)) return realpath(folder).catch(() => undefined);
   return cacheRemotePage(directory, cacheKeyInput, downloaded, pageFiles)
     .then(() => realpath(folder))
     .catch(() => undefined);

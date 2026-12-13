@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
 const PAGE_FILE_EXTENSIONS = new Set([
@@ -33,6 +33,7 @@ const PAGE_FILE_EXTENSIONS = new Set([
 ]);
 const PAGE_FILE_LIMIT = 64;
 const PAGE_BYTES_LIMIT = 50 * 1024 * 1024;
+const PAGE_DOWNLOAD_SLOTS = 4;
 const HTML_REFERENCE = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/giu;
 const CSS_REFERENCE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]+))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')/giu;
 
@@ -71,6 +72,21 @@ function references(bytes: Uint8Array, pattern: RegExp, from: string): string[] 
   });
 }
 
+export async function isRemotePageCurrent(pagePath: string, bytes: Uint8Array): Promise<boolean> {
+  const cached = await readFile(pagePath).catch(() => null);
+  return cached !== null && Buffer.from(bytes).equals(cached);
+}
+
+async function writePageFile(target: string, bytes: Uint8Array): Promise<boolean> {
+  try {
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+    await writeFile(target, bytes, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function writeRemotePage(
   folder: string,
   page: { name: string; bytes: Uint8Array },
@@ -79,30 +95,28 @@ export async function writeRemotePage(
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const pagePath = join(folder, page.name);
   await writeFile(pagePath, page.bytes, { mode: 0o600 });
+  const queue = [...references(page.bytes, HTML_REFERENCE, "."), ...references(page.bytes, CSS_REFERENCE, ".")];
   const seen = new Set<string>();
   let total = 0;
-  let wave = references(page.bytes, HTML_REFERENCE, ".");
-  while (wave.length > 0) {
-    const batch = [...new Set(wave)].filter((path) => !seen.has(path)).slice(0, PAGE_FILE_LIMIT - seen.size);
-    for (const path of batch) seen.add(path);
-    const files = await Promise.all(
-      batch.map((path) =>
-        download(path, PAGE_BYTES_LIMIT).then(
-          (bytes) => ({ path, bytes }),
-          () => null,
-        ),
-      ),
-    );
-    wave = [];
-    for (const file of files) {
-      if (!file || total + file.bytes.byteLength > PAGE_BYTES_LIMIT) continue;
-      total += file.bytes.byteLength;
-      const target = join(folder, ...file.path.split("/"));
-      await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-      await writeFile(target, file.bytes, { mode: 0o600 });
-      if (file.path.toLowerCase().endsWith(".css"))
-        wave.push(...references(file.bytes, CSS_REFERENCE, posix.dirname(file.path)));
+  const next = (): string | undefined => {
+    while (queue.length > 0 && seen.size < PAGE_FILE_LIMIT) {
+      const path = queue.shift();
+      if (path && !seen.has(path)) {
+        seen.add(path);
+        return path;
+      }
     }
-  }
+    return undefined;
+  };
+  const worker = async (): Promise<void> => {
+    for (let path = next(); path !== undefined && total < PAGE_BYTES_LIMIT; path = next()) {
+      const bytes = await download(path, PAGE_BYTES_LIMIT - total).catch(() => null);
+      if (!bytes || total + bytes.byteLength > PAGE_BYTES_LIMIT) continue;
+      total += bytes.byteLength;
+      if (!(await writePageFile(join(folder, ...path.split("/")), bytes))) continue;
+      if (path.toLowerCase().endsWith(".css")) queue.push(...references(bytes, CSS_REFERENCE, posix.dirname(path)));
+    }
+  };
+  await Promise.all(Array.from({ length: PAGE_DOWNLOAD_SLOTS }, worker));
   return pagePath;
 }
