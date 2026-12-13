@@ -114,13 +114,14 @@ export class ChannelClient {
     return this.page.evaluate((input) => window.openbot.agent.channelCommand(input), command);
   }
 
-  async create(name: string, members: string[], leadAgentId: string | null): Promise<Channel> {
+  async create(name: string, members: string[], leadAgentId: string | null, parallelJobs?: number): Promise<Channel> {
     const draft: ChannelDraft = {
       name,
       title: "",
       instructions: "An end-to-end test channel. Keep each answer short.",
       members: members.map((agentId) => ({ agentId })),
       leadAgentId,
+      ...(parallelJobs === undefined ? {} : { parallelJobs }),
     };
     const channel = await this.command({
       type: "save",

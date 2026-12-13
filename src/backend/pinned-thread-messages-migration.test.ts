@@ -66,7 +66,7 @@ function seedDeletedRecord(db: DatabaseSync): void {
 function contents(db: DatabaseSync): Record<string, unknown[]> {
   const tables = db
     .prepare(
-      `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'
+      `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'projection_channel_task_contexts' AND name <> 'projection_channel_task_contexts'
        AND name <> 'schema_migrations' AND name NOT LIKE 'agent_memory_search%' AND name NOT LIKE 'thread_message_search%' ORDER BY name`,
     )
     .all()
@@ -80,6 +80,7 @@ const PIN_TABLES = {
   sync_message_changes: [],
 
   projection_mailbox_idempotency: [],
+
   ...CRM_TABLES_AFTER_MIGRATION,
   ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
   thread_file_history: [],

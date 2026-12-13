@@ -957,6 +957,9 @@ export class ChannelStore {
         db.prepare(
           "UPDATE projection_channel_contexts SET through_sequence = 0, summary_version = 0 WHERE channel_id = ? AND through_sequence >= ?",
         ).run(change.channel.id, assigned);
+        db.prepare(
+          "UPDATE projection_channel_task_contexts SET through_sequence = 0, summary_version = 0 WHERE channel_id = ? AND through_sequence >= ?",
+        ).run(change.channel.id, assigned);
       }
     }
     for (const task of change.tasks)
@@ -977,11 +980,17 @@ export class ChannelStore {
     return this.commit(operationId, { channel, messages: [], tasks: [], assignments: [], ...changes });
   }
 
-  context(channelId: string, agentId: string): ChannelContext {
+  context(channelId: string, agentId: string, taskId?: string): ChannelContext {
     const row = databaseRow(
-      this.database.connection
-        .prepare("SELECT * FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?")
-        .get(channelId, agentId),
+      taskId === undefined
+        ? this.database.connection
+            .prepare("SELECT * FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?")
+            .get(channelId, agentId)
+        : this.database.connection
+            .prepare(
+              "SELECT * FROM projection_channel_task_contexts WHERE channel_id = ? AND agent_id = ? AND task_id = ?",
+            )
+            .get(channelId, agentId, taskId),
     );
     if (row)
       return {
@@ -992,13 +1001,13 @@ export class ChannelStore {
       };
     const threadId = `openbot-thread-${randomUUID()}`;
     return this.database.dispatch(
-      `channel-context:${channelId}:${agentId}`,
+      `channel-context:${channelId}:${agentId}:${taskId ?? ""}`,
       [
         {
           aggregateType: "channel",
           aggregateId: channelId,
           eventType: "channel.context-created",
-          payload: { agentId, threadId },
+          payload: { agentId, threadId, ...(taskId === undefined ? {} : { taskId }) },
         },
       ],
       (db, sequences) => {
@@ -1011,11 +1020,17 @@ export class ChannelStore {
           now,
           sequences[0] ?? 0,
         );
-        db.prepare("INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)").run(
-          channelId,
-          agentId,
-          threadId,
-        );
+        if (taskId === undefined) {
+          db.prepare("INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)").run(
+            channelId,
+            agentId,
+            threadId,
+          );
+        } else {
+          db.prepare(
+            "INSERT INTO projection_channel_task_contexts(channel_id, agent_id, task_id, thread_id) VALUES (?, ?, ?, ?)",
+          ).run(channelId, agentId, taskId, threadId);
+        }
         return { threadId, sessionId: null, throughSequence: 0, summaryVersion: 0 };
       },
     );
@@ -1023,7 +1038,13 @@ export class ChannelStore {
 
   executionThreads(): Array<{ id: string; threadId: string; channelId: string }> {
     return databaseRows(
-      this.database.connection.prepare("SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts").all(),
+      this.database.connection
+        .prepare(
+          `SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts
+           UNION
+           SELECT channel_id, agent_id, thread_id FROM projection_channel_task_contexts`,
+        )
+        .all(),
     ).map((row) => ({
       id: requiredStringColumn(row, "agent_id"),
       threadId: requiredStringColumn(row, "thread_id"),
@@ -1034,16 +1055,26 @@ export class ChannelStore {
   contextThreads(channelId: string): string[] {
     return databaseRows(
       this.database.connection
-        .prepare("SELECT thread_id FROM projection_channel_contexts WHERE channel_id = ? ORDER BY agent_id")
-        .all(channelId),
+        .prepare(
+          `SELECT thread_id FROM projection_channel_contexts WHERE channel_id = ?
+           UNION
+           SELECT thread_id FROM projection_channel_task_contexts WHERE channel_id = ?
+           ORDER BY thread_id`,
+        )
+        .all(channelId, channelId),
     ).map((row) => requiredStringColumn(row, "thread_id"));
   }
 
   contexts(channelId: string): Array<{ agentId: string; threadId: string }> {
     return databaseRows(
       this.database.connection
-        .prepare("SELECT agent_id, thread_id FROM projection_channel_contexts WHERE channel_id = ? ORDER BY agent_id")
-        .all(channelId),
+        .prepare(
+          `SELECT agent_id, thread_id FROM projection_channel_contexts WHERE channel_id = ?
+           UNION
+           SELECT agent_id, thread_id FROM projection_channel_task_contexts WHERE channel_id = ?
+           ORDER BY agent_id`,
+        )
+        .all(channelId, channelId),
     ).map((row) => ({
       agentId: requiredStringColumn(row, "agent_id"),
       threadId: requiredStringColumn(row, "thread_id"),
@@ -1068,8 +1099,13 @@ export class ChannelStore {
   contextThreadsForAgent(agentId: string): string[] {
     return databaseRows(
       this.database.connection
-        .prepare("SELECT thread_id FROM projection_channel_contexts WHERE agent_id = ? ORDER BY channel_id")
-        .all(agentId),
+        .prepare(
+          `SELECT thread_id FROM projection_channel_contexts WHERE agent_id = ?
+           UNION
+           SELECT thread_id FROM projection_channel_task_contexts WHERE agent_id = ?
+           ORDER BY thread_id`,
+        )
+        .all(agentId, agentId),
     ).map((row) => requiredStringColumn(row, "thread_id"));
   }
 
@@ -1089,16 +1125,24 @@ export class ChannelStore {
       (db, sequences) => {
         const now = new Date().toISOString();
         for (const threadId of threadIds) {
-          const context = databaseRow(
-            db.prepare("SELECT channel_id FROM projection_channel_contexts WHERE thread_id = ?").get(threadId),
+          const task = databaseRow(
+            db
+              .prepare("SELECT channel_id, task_id FROM projection_channel_task_contexts WHERE thread_id = ?")
+              .get(threadId),
           );
+          const context = task
+            ? null
+            : databaseRow(
+                db.prepare("SELECT channel_id FROM projection_channel_contexts WHERE thread_id = ?").get(threadId),
+              );
           const thread = databaseRow(
             db.prepare("SELECT title, created_at FROM projection_threads WHERE thread_id = ?").get(threadId),
           );
-          if (!context || !thread) continue;
+          if ((!task && !context) || !thread) continue;
           deleteAggregateHistory(db, "thread", [threadId]);
           deleteThreadAttachments(db, threadId);
-          db.prepare("DELETE FROM projection_channel_contexts WHERE thread_id = ?").run(threadId);
+          if (task) db.prepare("DELETE FROM projection_channel_task_contexts WHERE thread_id = ?").run(threadId);
+          else db.prepare("DELETE FROM projection_channel_contexts WHERE thread_id = ?").run(threadId);
           db.prepare("DELETE FROM projection_threads WHERE thread_id = ?").run(threadId);
           db.prepare("INSERT INTO projection_threads VALUES (?, ?, ?, NULL, ?, ?, ?)").run(
             threadId,
@@ -1108,11 +1152,16 @@ export class ChannelStore {
             now,
             sequences[0] ?? 0,
           );
-          db.prepare("INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)").run(
-            requiredStringColumn(context, "channel_id"),
-            agentId,
-            threadId,
-          );
+          if (task)
+            db.prepare(
+              "INSERT INTO projection_channel_task_contexts(channel_id, agent_id, task_id, thread_id) VALUES (?, ?, ?, ?)",
+            ).run(requiredStringColumn(task, "channel_id"), agentId, requiredStringColumn(task, "task_id"), threadId);
+          else if (context)
+            db.prepare("INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)").run(
+              requiredStringColumn(context, "channel_id"),
+              agentId,
+              threadId,
+            );
         }
         return null;
       },
@@ -1121,7 +1170,13 @@ export class ChannelStore {
 
   allContextThreads(): string[] {
     return databaseRows(
-      this.database.connection.prepare("SELECT thread_id FROM projection_channel_contexts").all(),
+      this.database.connection
+        .prepare(
+          `SELECT thread_id FROM projection_channel_contexts
+           UNION
+           SELECT thread_id FROM projection_channel_task_contexts`,
+        )
+        .all(),
     ).map((row) => requiredStringColumn(row, "thread_id"));
   }
 
@@ -1159,6 +1214,7 @@ export class ChannelStore {
 
         for (const table of [
           "projection_channel_contexts",
+          "projection_channel_task_contexts",
           "projection_channel_summaries",
           "projection_channel_reads",
           "projection_channel_assignments",
@@ -1186,8 +1242,11 @@ export class ChannelStore {
     const row = databaseRow(
       cachedStatement(
         this.database.connection,
-        "SELECT channel_id FROM projection_channel_contexts WHERE thread_id = ?",
-      ).get(threadId),
+        `SELECT channel_id FROM projection_channel_contexts WHERE thread_id = ?
+         UNION ALL
+         SELECT channel_id FROM projection_channel_task_contexts WHERE thread_id = ?
+         LIMIT 1`,
+      ).get(threadId, threadId),
     );
     return row ? requiredStringColumn(row, "channel_id") : null;
   }
@@ -1198,13 +1257,20 @@ export class ChannelStore {
     sessionId: string,
     throughSequence: number,
     summaryVersion: number,
+    taskId?: string,
   ): void {
     const current = databaseRow(
-      this.database.connection
-        .prepare(
-          "SELECT session_id, through_sequence, summary_version FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?",
-        )
-        .get(channelId, agentId),
+      taskId === undefined
+        ? this.database.connection
+            .prepare(
+              "SELECT session_id, through_sequence, summary_version FROM projection_channel_contexts WHERE channel_id = ? AND agent_id = ?",
+            )
+            .get(channelId, agentId)
+        : this.database.connection
+            .prepare(
+              "SELECT session_id, through_sequence, summary_version FROM projection_channel_task_contexts WHERE channel_id = ? AND agent_id = ? AND task_id = ?",
+            )
+            .get(channelId, agentId, taskId),
     );
     if (
       current &&
@@ -1220,13 +1286,18 @@ export class ChannelStore {
           aggregateType: "channel",
           aggregateId: channelId,
           eventType: "channel.context-accepted",
-          payload: { agentId, sessionId, throughSequence, summaryVersion },
+          payload: { agentId, sessionId, throughSequence, summaryVersion, ...(taskId === undefined ? {} : { taskId }) },
         },
       ],
       (db) => {
-        db.prepare(
-          "UPDATE projection_channel_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ?",
-        ).run(sessionId, throughSequence, summaryVersion, channelId, agentId);
+        if (taskId === undefined)
+          db.prepare(
+            "UPDATE projection_channel_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ?",
+          ).run(sessionId, throughSequence, summaryVersion, channelId, agentId);
+        else
+          db.prepare(
+            "UPDATE projection_channel_task_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ? AND task_id = ?",
+          ).run(sessionId, throughSequence, summaryVersion, channelId, agentId, taskId);
       },
     );
   }
@@ -1235,9 +1306,11 @@ export class ChannelStore {
     const rows = databaseRows(
       this.database.connection
         .prepare(
-          "SELECT channel_id, agent_id FROM projection_channel_contexts WHERE session_id = ? AND through_sequence > 0",
+          `SELECT channel_id, agent_id, NULL AS task_id FROM projection_channel_contexts WHERE session_id = ? AND through_sequence > 0
+           UNION ALL
+           SELECT channel_id, agent_id, task_id FROM projection_channel_task_contexts WHERE session_id = ? AND through_sequence > 0`,
         )
-        .all(sessionId),
+        .all(sessionId, sessionId),
     );
     for (const row of rows)
       this.acceptContext(
@@ -1246,6 +1319,7 @@ export class ChannelStore {
         sessionId,
         0,
         0,
+        isString(row.task_id) ? row.task_id : undefined,
       );
   }
 
@@ -1332,7 +1406,16 @@ export class ChannelStore {
           )
           .all(channelId),
       );
-      for (const table of ["assignments", "tasks", "messages", "summaries", "reads", "contexts", "memories"])
+      for (const table of [
+        "assignments",
+        "tasks",
+        "messages",
+        "summaries",
+        "reads",
+        "contexts",
+        "task_contexts",
+        "memories",
+      ])
         db.prepare(`DELETE FROM projection_channel_${table} WHERE channel_id = ?`).run(channelId);
       db.prepare("DELETE FROM projection_channels WHERE channel_id = ?").run(channelId);
       for (const event of events) {
@@ -1368,11 +1451,14 @@ export class ChannelStore {
               now,
               requiredNumberColumn(event, "sequence"),
             );
-            db.prepare("INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)").run(
-              channelId,
-              value.agentId,
-              value.threadId,
-            );
+            if (isString(value.taskId))
+              db.prepare(
+                "INSERT INTO projection_channel_task_contexts(channel_id, agent_id, task_id, thread_id) VALUES (?, ?, ?, ?)",
+              ).run(channelId, value.agentId, value.taskId, value.threadId);
+            else
+              db.prepare(
+                "INSERT INTO projection_channel_contexts(channel_id, agent_id, thread_id) VALUES (?, ?, ?)",
+              ).run(channelId, value.agentId, value.threadId);
             break;
           }
           case "channel.context-accepted": {
@@ -1386,6 +1472,17 @@ export class ChannelStore {
             db.prepare(
               "UPDATE projection_channel_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ?",
             ).run(value.sessionId, value.throughSequence, value.summaryVersion, channelId, value.agentId);
+            if (isString(value.taskId))
+              db.prepare(
+                "UPDATE projection_channel_task_contexts SET session_id = ?, through_sequence = ?, summary_version = ? WHERE channel_id = ? AND agent_id = ? AND task_id = ?",
+              ).run(
+                value.sessionId,
+                value.throughSequence,
+                value.summaryVersion,
+                channelId,
+                value.agentId,
+                value.taskId,
+              );
             break;
           }
           case "channel.summarized": {

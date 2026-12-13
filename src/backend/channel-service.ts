@@ -13,7 +13,6 @@ import {
   CHANNEL_ASSIGNMENT_LIMIT,
   CHANNEL_ASSIGNMENT_LIMIT_ERROR,
   CHANNEL_CHANGE_ITEM_TYPE,
-  CHANNEL_PARALLEL_LIMIT,
   CHANNEL_WAIT_FOLDER_NAME_LIMIT,
   type Channel,
   type ChannelCommand,
@@ -28,10 +27,12 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   type CreateChannelMemoryInput,
+  channelParallelJobs,
   channelRoutingConversationEventItemType,
   type DeleteChannelMemoryInput,
   type DeleteChannelMessageInput,
   isContextResetMarker,
+  MAX_CHANNEL_AGENT_PARALLEL_JOBS,
   mcpSignInEvent,
   type QueueHold,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
@@ -958,11 +959,11 @@ export class ChannelService {
           const blocked = (yield* channelSync(() => this.store.assignments(current.id))).filter(
             (item) => item.state === "running" && queuedFor.has(item.agentId),
           );
-          for (const { agentId, turnId, requestMessageId } of blocked) {
+          for (const { agentId, turnId, requestMessageId, taskId } of blocked) {
             if (!turnId || !requestMessageId) continue;
             const request = yield* channelSync(() => this.store.message(current.id, requestMessageId));
             if (request?.author.kind !== "member" || request.author.id !== actor.id) continue;
-            const { threadId } = yield* channelSync(() => this.store.context(current.id, agentId));
+            const { threadId } = yield* channelSync(() => this.#contextFor(current.id, agentId, taskId));
             yield* channelSync(() => releaseQuestions(agentId, threadId, turnId));
           }
         }).pipe(Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))));
@@ -1195,14 +1196,18 @@ export class ChannelService {
   ): boolean {
     const root = tasks.get(task.rootTaskId);
     if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return true;
+    const sameAgent =
+      task.ownerAgentId === null
+        ? 0
+        : assignments.filter(
+            (assignment) => assignment.agentId === task.ownerAgentId && assignment.channelId === task.channelId,
+          ).length;
     return (
-      assignments.some(
-        (assignment) =>
-          assignment.taskId === task.id ||
-          (assignment.agentId === task.ownerAgentId && assignment.channelId === task.channelId),
-      ) ||
+      assignments.some((assignment) => assignment.taskId === task.id) ||
+      (task.ownerAgentId !== null && sameAgent >= this.#agentChannelParallelLimit(task.ownerAgentId)) ||
       (task.ownerAgentId !== null && this.#agentAtChannelLimit(task.ownerAgentId, assignments)) ||
-      assignments.filter((assignment) => assignment.channelId === task.channelId).length >= CHANNEL_PARALLEL_LIMIT ||
+      assignments.filter((assignment) => assignment.channelId === task.channelId).length >=
+        this.#channelParallelJobs(task.channelId) ||
       task.dependencies.some((id) => {
         const dependency = tasks.get(id);
         return !dependency || !settled(dependency);
@@ -1219,6 +1224,22 @@ export class ChannelService {
 
   #channelTurnLimit(agentId: string): number {
     return this.hooks.channelTurnLimit?.(agentId) ?? 1;
+  }
+
+  #channelParallelJobs(channelId: string): number {
+    return channelParallelJobs(this.store.get(channelId));
+  }
+
+  #agentChannelParallelLimit(agentId: string): number {
+    return Math.min(MAX_CHANNEL_AGENT_PARALLEL_JOBS, this.#channelTurnLimit(agentId));
+  }
+
+  #taskContextId(channelId: string, taskId: string): string | undefined {
+    return this.#channelParallelJobs(channelId) > 1 ? taskId : undefined;
+  }
+
+  #contextFor(channelId: string, agentId: string, taskId: string): ChannelContext {
+    return this.store.context(channelId, agentId, this.#taskContextId(channelId, taskId));
   }
 
   #holdPlace(taskId: string): void {
@@ -2099,7 +2120,10 @@ export class ChannelService {
       if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return [];
       if (assignments.some((assignment) => assignment.taskId === task.id)) return [];
       if (task.dependencies.some((id) => !dependencySettled(id))) return [];
-      if (assignments.some((assignment) => assignment.agentId === agentId)) {
+      if (
+        assignments.filter((assignment) => assignment.agentId === agentId && assignment.channelId === channelId)
+          .length >= this.#agentChannelParallelLimit(agentId)
+      ) {
         const here = this.store.get(channelId);
         return [{ taskId: task.id, agentId, reason: "agent-busy", channelId: here.id, channelName: here.name }];
       }
@@ -2117,12 +2141,14 @@ export class ChannelService {
             channelName: busyIn.channel.name,
           },
         ];
-      if (assignments.length >= CHANNEL_PARALLEL_LIMIT)
+      if (assignments.length >= this.#channelParallelJobs(channelId))
         return [
           {
             taskId: task.id,
             agentId,
             reason: "channel-full",
+            limit: this.#channelParallelJobs(channelId),
+            running: assignments.length,
             workingAgentIds: [...new Set(assignments.map((assignment) => assignment.agentId))],
           },
         ];
@@ -2477,9 +2503,9 @@ export class ChannelService {
     yield* channelSync(() => this.requireMember(channel, assignment.agentId));
     const agent = this.hooks.agents().find((item) => item.id === assignment.agentId);
     if (!agent) return yield* channelFailure(new Error(sourceText("error.backend.channelAssigneeUnavailable")));
-    const context = yield* channelSync(() => this.store.context(channel.id, agent.id));
+    const context = yield* channelSync(() => this.#contextFor(channel.id, agent.id, task.id));
     this.#preparedChanges.set(delivery.delivery.id, this.store.completedMessageChanges(channel.id));
-    const delivered = this.#deliveredContext(channel.id, context, agent);
+    const delivered = this.#deliveredContext(channel.id, context, agent, this.#taskContextId(channel.id, task.id));
     const budget = this.hooks.contextCharacters?.(agent.id, context.threadId);
     const resumed = this.#resumesAfterSubtasks(assignment);
     if (resumed) this.#resumedDeliveries.add(delivery.delivery.id);
@@ -2511,20 +2537,27 @@ export class ChannelService {
     return { threadId: context.threadId, text: history.text };
   }).bind(this);
 
+  #acceptedContextKey(channelId: string, agentId: string, taskId: string | undefined, sessionId: string): string {
+    return JSON.stringify([channelId, agentId, taskId ?? null, sessionId]);
+  }
+
   #deliveredContext(
     channelId: string,
     context: ChannelContext,
     agent: AgentSummary,
+    taskId?: string,
   ): (DeliveredChannelContext & { sessionId: string }) | null {
     if (
       !context.sessionId ||
       context.throughSequence <= 0 ||
-      !this.#acceptedContexts.has(JSON.stringify([channelId, agent.id, context.sessionId])) ||
+      !this.#acceptedContexts.has(this.#acceptedContextKey(channelId, agent.id, taskId, context.sessionId)) ||
       !this.hooks.reportsCompactions?.(agent.id)
     )
       return null;
     const session = this.store.database.activeProviderSession(context.threadId, agent.provider);
-    const delivered = this.#acceptedContexts.get(JSON.stringify([channelId, agent.id, context.sessionId]));
+    const delivered = this.#acceptedContexts.get(
+      this.#acceptedContextKey(channelId, agent.id, taskId, context.sessionId),
+    );
     return session?.externalSessionId === context.sessionId
       ? {
           sessionId: context.sessionId,
@@ -2542,9 +2575,10 @@ export class ChannelService {
     throughSequence: number,
     summaryVersion: number,
     delivered: DeliveredChannelText,
+    taskId?: string,
   ): void {
-    this.store.acceptContext(channelId, agentId, sessionId, throughSequence, summaryVersion);
-    this.#acceptedContexts.set(JSON.stringify([channelId, agentId, sessionId]), delivered);
+    this.store.acceptContext(channelId, agentId, sessionId, throughSequence, summaryVersion, taskId);
+    this.#acceptedContexts.set(this.#acceptedContextKey(channelId, agentId, taskId, sessionId), delivered);
   }
 
   delta(deliveryId: string): { sessionId: string; text: string } | undefined {
@@ -2594,6 +2628,7 @@ export class ChannelService {
             cursor.throughSequence,
             cursor.summaryVersion,
             facts ?? { channelFacts: null, channelMemories: null },
+            this.#taskContextId(assignment.channelId, assignment.taskId),
           ),
         );
       }
@@ -3797,7 +3832,7 @@ export class ChannelService {
     const turnId = assignment.turnId;
     const agent = this.hooks.agents().find((item) => item.id === assignment.agentId);
     if (!agent) return false;
-    const context = yield* channelSync(() => this.store.context(channelId, agent.id));
+    const context = yield* channelSync(() => this.#contextFor(channelId, agent.id, task.id));
     const threadId = context.threadId;
     const prepared = this.store.completedMessageChanges(channelId);
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
@@ -3809,7 +3844,7 @@ export class ChannelService {
           this.#history.prepare(
             task,
             agent,
-            this.#deliveredContext(channelId, context, agent),
+            this.#deliveredContext(channelId, context, agent, this.#taskContextId(channelId, task.id)),
             this.#peers(tasks, task),
             budget,
           ),
@@ -3902,6 +3937,7 @@ export class ChannelService {
             cursor.throughSequence,
             cursor.summaryVersion,
             { channelFacts: history.channelFacts, channelMemories: history.channelMemories },
+            this.#taskContextId(channelId, task.id),
           ),
         );
     }
@@ -3937,7 +3973,7 @@ export class ChannelService {
         const interruption = this.hooks.interrupt(
           assignment.agentId,
           assignment.turnId,
-          (yield* channelSync(() => this.store.context(channelId, assignment.agentId))).threadId,
+          (yield* channelSync(() => this.#contextFor(channelId, assignment.agentId, assignment.taskId))).threadId,
         );
         if (terminal) {
           yield* Effect.gen({ self: this }, function* () {
