@@ -238,7 +238,7 @@ write for each session each day.
 A revoke reaches the object before the response: the auth repository, sign-out, an owner transfer,
 a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
 the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
-takes effect in at most 60 s, and the existing auth-event path tells the clients.
+takes effect in at most 120 s (the change list bound of the session cache), and the existing auth-event path tells the clients.
 
 ### Backfill and check before the switch
 
