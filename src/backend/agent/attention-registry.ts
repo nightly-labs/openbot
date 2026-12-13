@@ -134,6 +134,7 @@ import {
   healthPromptResult,
   lateAnswerText,
   locationPromptResult,
+  MCP_ELICITATION_UNANSWERABLE,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
   mcpElicitationQuestions,
   mcpElicitationResult,
@@ -2835,7 +2836,7 @@ export class AttentionRegistry {
     if (this.#messagingThread(publicThreadId) || this.#messagingRequestTurn(agentId, turnId)) {
       client.respond(
         request.id,
-        mcpToolCallConsent(params) ? MCP_TOOL_CONSENT_UNANSWERABLE : { action: "cancel", content: null, _meta: null },
+        mcpToolCallConsent(params) ? MCP_TOOL_CONSENT_UNANSWERABLE : MCP_ELICITATION_UNANSWERABLE,
       );
       return;
     }

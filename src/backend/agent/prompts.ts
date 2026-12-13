@@ -353,6 +353,19 @@ export function codexAppNeedsAutoReview(item: unknown): boolean {
 
 const CODEX_MCP_TOOL_CALL_APPROVAL_KIND = "mcp_tool_call";
 
+const UNANSWERABLE_CANCEL_REASON_KEY = "openbot_cancel_reason";
+const UNANSWERABLE_CANCEL_REASON = "non_interactive";
+
+export const MCP_ELICITATION_UNANSWERABLE = {
+  action: "cancel",
+  content: null,
+  _meta: { [UNANSWERABLE_CANCEL_REASON_KEY]: UNANSWERABLE_CANCEL_REASON },
+} as const;
+
+export function unanswerableElicitationCancel(result: unknown): boolean {
+  return getString(getRecord(result, "_meta"), UNANSWERABLE_CANCEL_REASON_KEY) === UNANSWERABLE_CANCEL_REASON;
+}
+
 export const MCP_TOOL_CONSENT_ALLOW_ONCE: Record<string, string[]> = {
   [MCP_ELICITATION_DECISION_QUESTION_ID]: [MCP_ELICITATION_ALLOW_ONCE],
 };
