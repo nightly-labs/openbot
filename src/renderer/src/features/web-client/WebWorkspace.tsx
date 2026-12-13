@@ -4512,6 +4512,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Loading>
                     <TasksView
                       serverId={target().id}
+                      server={target()}
+                      runtime={runtime}
                       hostName={target().name}
                       onBack={closeHostPage}
                       source={tasksSource}
