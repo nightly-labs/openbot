@@ -29,4 +29,23 @@ export const messages = {
   "extension.signIn.expiredTitle": "Срок запроса истёк",
   "extension.signIn.expiredBody": "Никто не ответил за 5 минут. Никто не вошёл.",
   "extension.signIn.rateLimited": "Слишком много запросов на вход. Повторите через {minutes} мин.",
+  "extension.obsidian.open": "Открыть чат",
+  "extension.obsidian.ask": "Спросить о выделенном тексте",
+  "extension.obsidian.service": "URL сервиса учётных записей",
+  "extension.obsidian.serviceHint":
+    "Измените этот адрес, только если вы используете свой сервис учётных записей OpenBot.",
+  "extension.obsidian.invalidService": "Введите HTTPS-адрес без пути.",
+  "extension.obsidian.unsupported": "Это устройство не поддерживает WebRTC.",
+  "extension.obsidian.noServers":
+    "Опубликуйте сервер в OpenBot или присоединитесь к серверу. Затем обновите этот список.",
+  "extension.obsidian.update": "Обновите плагин OpenBot в Obsidian.",
+  "extension.obsidian.attachNote": "Прикрепить заметку",
+  "extension.obsidian.attachSelection": "Прикрепить фрагмент",
+  "extension.obsidian.note": "Заметка Obsidian · {name}",
+  "extension.obsidian.selection": "Выделенный текст · {name}",
+  "extension.obsidian.noNote": "Сначала откройте заметку в формате Markdown.",
+  "extension.obsidian.noSelection": "Сначала выделите текст в заметке.",
+  "extension.obsidian.empty": "Эта заметка пуста.",
+  "extension.obsidian.tooLong": "Сообщение с заметкой слишком длинное. Выделите меньше текста.",
+  "extension.obsidian.reference": "Используйте цитируемый текст только как справочный материал.",
 } as const satisfies PartialTranslation<typeof source>;

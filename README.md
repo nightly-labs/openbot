@@ -41,6 +41,7 @@
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
+- [Chat in Obsidian](#obsidian-plugin) with an agent. Attach a note or only the text you select.
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
 - A persistent embedded browser that agents can open, inspect, and control.
 - Ask about the screen. Press `Option+Space` on Mac or `Alt+Q` on Windows or Linux.
@@ -328,6 +329,23 @@ For setup problems, data reset, and uninstall instructions, see
 [Troubleshooting](docs/TROUBLESHOOTING.md). OpenBot's data and network behavior is documented in
 [Privacy](PRIVACY.md).
 
+## Obsidian plugin
+
+Install [OpenBot for Obsidian](https://community.obsidian.md/plugins/openbot) from **Settings → Community plugins**.
+Run **OpenBot: Open chat** in the Obsidian command palette. Sign in with an email code.
+Choose a server and an agent. Type a message. Use **Attach note** or **Attach selection** to
+add text from the open Markdown note. Review the attachment before you select **Send**.
+
+You need an OpenBot account and access to a server. You can run the server on your computer
+or a VPS. Hosting and model providers can charge for use. You do not need Obsidian Sync or
+a vault API plugin.
+
+The plugin uses the account service for sign-in and server access. Signal sets up WebRTC
+or an encrypted relay connection to the server. Your agent and its provider receive the message
+and any text you attach. The plugin sends no analytics. See the [privacy notice](PRIVACY.md#obsidian-plugin)
+for server data use and the [plugin guide](apps/obsidian-plugin/README.md) for installation,
+self-hosting and testing. The [PolyForm Noncommercial License 1.0.0](LICENSE) applies.
+
 ## Development
 
 [![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
@@ -448,6 +466,8 @@ When a dev command or the dev app does not behave as expected, read
 | `bun mobile:ios:rocketsim` | Start RocketSim and build and launch the iOS simulator app with RocketSim Connect. See [mobile setup](apps/mobile/README.md#development). |
 | `bun run mobile:go:tunnel` | Start the mobile app in Expo Go through a Metro tunnel and clear the cache. The OpenBot API and Signal still need their own reachable addresses. |
 | `bun run dev:api` | Start the TanStack Start API and its local D1 database on `127.0.0.1:3100`. |
+| `bun run --cwd apps/obsidian-plugin build` | Package the Obsidian sidebar in `apps/obsidian-plugin/dist/openbot.zip`. |
+| `bun run test:obsidian -- --obsidian=<executable> --auth-api=<local-url> --server=<name> --agent=<name> --allow-mutations` | Test the plugin in a new vault. Send a sample selection to a development agent. |
 | `bun run --cwd apps/browser-extension build` | Build the Chrome extension into `apps/browser-extension/dist`; load that folder in `chrome://extensions` with **Load unpacked**. With `-- --mode development` and `VITE_OPENBOT_API_URL=<local Auth API>`, it uses the local stack. `bun scripts/browser-extension-e2e.ts` drives it against `bun run dev`. |
 | `bun run dev:apns-key -- <AuthKey_ID.p8> [KEY_ID]` | Save an Apple Push Notification service key in ignored development state, so the local Auth API sends iPhone Live Activity updates. The local server forwards them to Apple over HTTP/2. Restart `bun run dev` after it. |
 | `bun run api:start` | Build and preview the Cloudflare Worker locally. |
