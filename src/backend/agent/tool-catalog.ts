@@ -310,7 +310,7 @@ const BROWSER_SEARCH_NOTE =
   "No browser tool is in these results. A website or web app with no dedicated tool, such as mail or a calendar, is reached through openbot_browser. Call openbot_browser.list_tabs first: your signed-in tabs stay open across sessions.";
 
 export const DEFERRED_MCP_NOTE =
-  "The tools of the MCP servers in <mcp_servers> are not in this catalog. Load them with the separate tool named exactly tool_search, then call them directly by their mcp__ names.";
+  "The tools of the MCP servers are declared in your tool list. Call them directly by their mcp__ names; they are not in the openbot catalog, so openbot.tool_search and openbot.tool_call do not reach them.";
 
 export const CODEX_DEFERRED_MCP_NOTE =
   "The tools of your MCP servers are not in this catalog. Find them with the separate tool named exactly tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.";
