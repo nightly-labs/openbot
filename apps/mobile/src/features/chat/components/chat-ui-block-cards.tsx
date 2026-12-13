@@ -186,7 +186,13 @@ function ConfirmPreview({
             size="sm"
             className="px-0"
             onPress={() => {
-              const previewId = storeCodePreview({ kind: "markdown", source: markdown, title });
+              const previewId = storeCodePreview({
+                kind: "markdown",
+                source: markdown,
+                title,
+                remoteContent,
+                looseTables,
+              });
               router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
             }}
           >
