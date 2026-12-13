@@ -356,6 +356,8 @@ class LoopbackLink {
   hostProbe: RpcRefusal | null = null;
   injectedCapabilitiesRequired = 0;
   #probe: { requestId: string; peerId: string; held: string | ArrayBuffer } | null = null;
+  readonly hostEvents: TeamProtocolV2EventFrame[] = [];
+  eventGate: Promise<void> | null = null;
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
   readonly host = new HostLoopbackBridge(this);
@@ -405,6 +407,7 @@ class LoopbackLink {
       return Effect.sync(() => queueMicrotask(() => this.host.emit("data", probe.peerId, "rpc", probe.held)));
     }
     const frame = channel === "events" ? eventFrame(data) : null;
+    if (frame) this.hostEvents.push(frame);
     const message = syncEvent(frame);
     if (message && this.dropSyncEvent?.(message)) {
       this.dropSyncEvent = null;
@@ -414,7 +417,9 @@ class LoopbackLink {
     if (message) this.counts.syncEvents[message.type] = (this.counts.syncEvents[message.type] ?? 0) + 1;
     if (frame?.type === "event-reset") this.counts.eventResets += 1;
     if (channel === "files") this.counts.filesFrames += 1;
-    return Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
+    const deliver = Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
+    const gate = channel === "events" ? this.eventGate : null;
+    return gate ? Effect.promise(() => gate).pipe(Effect.andThen(deliver)) : deliver;
   }
 
   fromClient(hostId: string, channel: Channel, sent: string | ArrayBuffer, deflate = false) {
@@ -1172,6 +1177,73 @@ try {
         inlineLimit: INLINE_FILE_BODY_MAX_BYTES,
         small: { bytes: small.byteLength, filesFrames: smallRead.filesFrames },
         large: { bytes: large.byteLength, filesFrames: largeRead.filesFrames },
+      };
+    },
+  );
+
+  await step(
+    "A slow events channel gets only the newest agent list and runtime snapshot, with no sequence gap",
+    async () => {
+      const start = loopback.hostEvents.length;
+      const resetsBefore = resets();
+      const sent = () => loopback.hostEvents.slice(start);
+      const payloadType = (frame: TeamProtocolV2EventFrame) =>
+        frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
+          ? frame.payload.type
+          : null;
+      const agentList = (name: string) => hostService.listAgents().map((agent) => ({ ...agent, name }));
+      const emitSnapshots = (count: number) => {
+        for (let index = 0; index < count; index += 1)
+          hostService.emit("event", { type: "runtime-snapshot", snapshot: hostService.getRuntimeSnapshot() });
+      };
+      let release = () => {};
+      loopback.eventGate = new Promise<void>((resolveGate) => {
+        release = resolveGate;
+      });
+      try {
+        hostService.emit("event", { type: "agents-changed", agents: agentList("In flight list") });
+        await until(client, () => (sent().length > 0 ? true : null));
+        hostService.emit("event", { type: "agents-changed", agents: agentList("Older list") });
+        emitSnapshots(20);
+        hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+        hostService.emit("event", { type: "agents-changed", agents: agentList("Newest list") });
+        emitSnapshots(5);
+        const answer = await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        assert.equal(answer.status, 200, "An rpc read did not answer while the events channel was held.");
+      } finally {
+        loopback.eventGate = null;
+        release();
+      }
+      const frames = await until(client, () => {
+        const types = sent().map(payloadType);
+        const marker = types.indexOf("browser-user-control-changed");
+        return marker !== -1 && types.lastIndexOf("runtime-snapshot") > marker ? sent() : null;
+      });
+      const types = frames.map(payloadType);
+      const sequences = frames.flatMap((frame) => (frame.type === "event" ? [frame.sequence] : []));
+      assert.equal(sequences.length, frames.length, "The host sent event-reset on a slow events channel.");
+      assert.ok(
+        sequences.slice(1).every((sequence, index) => sequence === (sequences[index] ?? 0) + 1),
+        `The event sequence has a gap: ${sequences.join(", ")}.`,
+      );
+      assert.equal(resets(), resetsBefore, "The client reported event-reset.");
+      const snapshots = types.filter((type) => type === "runtime-snapshot").length;
+      assert.ok(snapshots <= 2, `The host sent ${snapshots} of 25 runtime snapshots that newer ones replaced.`);
+      const lists = frames.map((frame, index) =>
+        types[index] === "agents-changed" || types[index] === "bots-changed" ? JSON.stringify(frame) : "",
+      );
+      assert.ok(!lists.some((list) => list.includes("Older list")), "The host sent an agent list that was replaced.");
+      const newest = lists.findIndex((list) => list.includes("Newest list"));
+      const marker = types.indexOf("browser-user-control-changed");
+      assert.ok(
+        newest !== -1 && newest < marker,
+        `The newest agent list did not keep the place of the older one: ${types.join(", ")}.`,
+      );
+      return {
+        emittedSnapshots: 25,
+        sentSnapshots: snapshots,
+        sentTypes: types,
+        sequences: { first: sequences[0], last: sequences.at(-1) },
       };
     },
   );
