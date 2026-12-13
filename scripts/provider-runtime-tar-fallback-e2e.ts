@@ -139,6 +139,19 @@ try {
   const hardlinkChecked = await outcome(assertSafeArchive(hardlink, ROOTS, ROOT_ERROR, { links: true }));
   record("a hard link is refused", hardlinkChecked === failure.special, hardlinkChecked);
 
+  const duplicate = await encodedArchive("duplicate.tar.gz", [
+    Tar.file("bin/codex.exe", "first"),
+    Tar.file("bin/codex.exe", "second"),
+  ]);
+  const duplicateTarget = join(root, "duplicate", "staging");
+  mkdirSync(duplicateTarget, { recursive: true });
+  const duplicateExtracted = await outcome(extractArchive(duplicate, duplicateTarget));
+  record(
+    "a repeated entry keeps the last copy, as tar does",
+    duplicateExtracted === "ok" && readFileSync(join(duplicateTarget, "bin", "codex.exe"), "utf8") === "second",
+    duplicateExtracted,
+  );
+
   const notGzip = join(root, "not-gzip.tar.gz");
   writeFileSync(notGzip, "this is not a gzip file");
   const notGzipChecked = await outcome(assertSafeArchive(notGzip, ROOTS, ROOT_ERROR));

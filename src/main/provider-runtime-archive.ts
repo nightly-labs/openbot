@@ -184,8 +184,8 @@ const extractArchiveInProcess = Effect.fn("ProviderArchive.extractArchiveInProce
       if (header.type === "Directory") return yield* runtimeIO(() => mkdir(path, { recursive: true }));
       yield* runtimeIO(() => mkdir(dirname(path), { recursive: true }));
       yield* Effect.acquireUseRelease(
-        runtimeIO(() => open(path, "wx")),
-        (handle) => Stream.runForEach(body, (chunk) => runtimeIO(() => handle.write(chunk))),
+        runtimeIO(() => open(path, "w")),
+        (handle) => Stream.runForEach(body, (chunk) => runtimeIO(() => handle.writeFile(chunk))),
         (handle) => runtimeIO(() => handle.close()).pipe(Effect.orDie),
       );
     }),
