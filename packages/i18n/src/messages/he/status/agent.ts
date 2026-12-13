@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpServerStoppedSendMessage":
+    "שרת MCP {name} הפסיק לעבוד. כדי להשתמש בו שוב, שלחו הודעה אחרי שהסוכן מסיים.",
   "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",

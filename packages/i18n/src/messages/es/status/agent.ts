@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpServerStoppedSendMessage":
+    "El servidor MCP {name} dejó de funcionar. Para usarlo de nuevo, envía un mensaje cuando el agente termine.",
   "status.agent.mcpToolApproval": "Usar la app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Escribir en {path}, fuera del espacio de trabajo del agente, la carpeta compartida y las carpetas temporales.",
