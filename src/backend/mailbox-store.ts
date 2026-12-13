@@ -1439,9 +1439,8 @@ export class MailboxStore {
     const failedNotes = this.#failedRequestNoteIds();
     const replies = new Map<string, StoredMessage>();
     for (const message of this.#state.messages)
-      if (message.sender.kind === "agent" && message.replyToMessageId)
-        replies.set(`${message.replyToMessageId}:${message.sender.agentId}`, message);
-    return this.#state.messages
+      if (isAnswer(message)) replies.set(`${message.replyToMessageId}:${message.sender.agentId}`, message);
+    const states = this.#state.messages
       .filter(
         (request) =>
           request.sender.kind === "agent" &&
@@ -1461,8 +1460,10 @@ export class MailboxStore {
           const answer = { text: reply.text, failed: failedNotes.has(reply.id) };
           return [{ teammateId: delivery.recipientAgentId, request: request.text, reply: answer }];
         }),
-      )
-      .slice(-TEAMMATE_REQUEST_STATE_LIMIT);
+      );
+    const open = states.filter((state) => state.reply === null).slice(-TEAMMATE_REQUEST_STATE_LIMIT);
+    const answered = states.filter((state) => state.reply !== null);
+    return [...open, ...answered.slice(Math.max(0, answered.length - TEAMMATE_REQUEST_STATE_LIMIT + open.length))];
   }
 
   #awaitsTeammateDelivery(

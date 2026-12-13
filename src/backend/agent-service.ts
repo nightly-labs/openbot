@@ -8741,7 +8741,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (taskId === null && threadId !== this.#store.get(agentId)?.threadId) return null;
     const snapshot =
       taskId === null ? this.#conversation.snapshotToUpdate(agentId) : this.#runningTask(agentId, taskId)?.snapshot;
-    const lastAnswer = snapshot?.messages.findLast(isAgentAnswer);
+    if (!snapshot) return null;
+    const lastAnswer = snapshot.messages.findLast(isAgentAnswer);
     const states = this.#mailbox.teammateRequestStates(
       agentId,
       taskId,

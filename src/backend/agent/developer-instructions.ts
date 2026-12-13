@@ -407,7 +407,7 @@ const TEAMMATE_REQUEST_TEXT_LIMIT = 300;
 const TEAMMATE_REPLY_TEXT_LIMIT = 1_200;
 
 function teammateText(text: string, limit: number): string {
-  const characters = Array.from(redactPostText(text).replace(/\s+/gu, " ").trim());
+  const characters = Array.from(redactText(text).replace(/\s+/gu, " ").trim());
   const line = characters.length <= limit ? characters.join("") : `${characters.slice(0, limit - 1).join("")}…`;
   return JSON.stringify(line).replaceAll("<", "\\u003c");
 }
