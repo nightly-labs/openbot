@@ -121,6 +121,9 @@ export const messages = defineMessages("error.team", {
   "error.team.clientBrowserUnsupported":
     "This server does not support shared Chrome tabs. Update OpenBot on the computer that runs it.",
   "error.team.clientBrowserCommandUnknown": "The agent no longer waits for this Chrome action.",
+  "error.team.clientComputerUnsupported":
+    "This server does not support shared computers. Update OpenBot on the computer that runs it.",
+  "error.team.clientComputerCommandUnknown": "The agent no longer waits for this action on your computer.",
   "error.team.routineFlowsUnsupported":
     "This server does not support routine flows. Update OpenBot on the computer that runs it.",
   "error.team.routineCanvasTooLarge":
