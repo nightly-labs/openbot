@@ -617,6 +617,12 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "このエージェントに何を手伝ってもらいますか？",
   "mobile.agent.add.descriptionPlaceholder": "旅行の計画、選択肢の比較、日々の作業の手伝いなど。",
   "mobile.agent.add.nameRequired": "このエージェントの名前を入力してください。",
+  "mobile.agent.add.providerSetupTitle": "先にプロバイダーを接続してください",
+  "mobile.agent.add.providerSetupManage":
+    "このサーバーには、エージェントを実行できる AI プロバイダーがありません。プロバイダーを開いて接続してから、もう一度エージェントを作成してください。",
+  "mobile.agent.add.providerSetupAsk":
+    "このサーバーには、エージェントを実行できる AI プロバイダーがありません。サーバーのオーナーに接続を依頼してから、もう一度お試しください。",
+  "mobile.agent.add.openProviders": "プロバイダーを開く",
   "mobile.agent.edit.loading": "エージェントを読み込んでいます…",
   "mobile.agent.edit.gone": "このエージェントは、このホストで利用できなくなりました。",
   "mobile.agent.edit.failed": "OpenBot はこのエージェントを更新できませんでした。",

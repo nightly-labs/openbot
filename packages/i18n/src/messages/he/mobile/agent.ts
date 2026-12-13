@@ -621,6 +621,12 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "במה הסוכן הזה צריך לעזור?",
   "mobile.agent.add.descriptionPlaceholder": "תכנון טיולים, השוואת אפשרויות או עזרה בעבודה היומיומית.",
   "mobile.agent.add.nameRequired": "יש להזין שם לסוכן הזה.",
+  "mobile.agent.add.providerSetupTitle": "יש לחבר ספק קודם",
+  "mobile.agent.add.providerSetupManage":
+    "בשרת הזה אין ספק AI שיכול להפעיל את הסוכן. יש לפתוח את ספקים, לחבר ספק ואז ליצור את הסוכן שוב.",
+  "mobile.agent.add.providerSetupAsk":
+    "בשרת הזה אין ספק AI שיכול להפעיל את הסוכן. יש לבקש מבעל השרת לחבר ספק ואז לנסות שוב.",
+  "mobile.agent.add.openProviders": "פתיחת ספקים",
   "mobile.agent.edit.loading": "טוען סוכן…",
   "mobile.agent.edit.gone": "הסוכן הזה כבר לא זמין במארח הזה.",
   "mobile.agent.edit.failed": "OpenBot לא הצליח לעדכן את הסוכן הזה.",

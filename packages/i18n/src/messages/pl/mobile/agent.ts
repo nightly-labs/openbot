@@ -675,6 +675,12 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "W czym ma pomagać ten agent?",
   "mobile.agent.add.descriptionPlaceholder": "Planowanie podróży, porównywanie opcji albo pomoc w codziennej pracy.",
   "mobile.agent.add.nameRequired": "Wpisz nazwę tego agenta.",
+  "mobile.agent.add.providerSetupTitle": "Najpierw połącz dostawcę",
+  "mobile.agent.add.providerSetupManage":
+    "Ten serwer nie ma dostawcy AI, który może uruchomić agenta. Otwórz Dostawców, połącz jednego, a potem utwórz agenta ponownie.",
+  "mobile.agent.add.providerSetupAsk":
+    "Ten serwer nie ma dostawcy AI, który może uruchomić agenta. Poproś właściciela serwera o połączenie dostawcy, a potem spróbuj ponownie.",
+  "mobile.agent.add.openProviders": "Otwórz Dostawców",
   "mobile.agent.edit.loading": "Wczytywanie agenta…",
   "mobile.agent.edit.gone": "Ten agent nie jest już dostępny na tym hoście.",
   "mobile.agent.edit.failed": "OpenBot nie mógł zaktualizować tego agenta.",

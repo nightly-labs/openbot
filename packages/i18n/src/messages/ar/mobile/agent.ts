@@ -688,6 +688,12 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "بماذا يجب أن يساعد هذا الوكيل؟",
   "mobile.agent.add.descriptionPlaceholder": "خطط للرحلات، أو قارن الخيارات، أو ساعد في العمل اليومي.",
   "mobile.agent.add.nameRequired": "أدخل اسمًا لهذا الوكيل.",
+  "mobile.agent.add.providerSetupTitle": "اربط مزوّدًا أولًا",
+  "mobile.agent.add.providerSetupManage":
+    "لا يوجد على هذا الخادم مزوّد ذكاء اصطناعي يمكنه تشغيل الوكيل. افتح المزوّدين واربط واحدًا، ثم أنشئ الوكيل مرة أخرى.",
+  "mobile.agent.add.providerSetupAsk":
+    "لا يوجد على هذا الخادم مزوّد ذكاء اصطناعي يمكنه تشغيل الوكيل. اطلب من مالك الخادم ربط واحد، ثم حاول مرة أخرى.",
+  "mobile.agent.add.openProviders": "افتح المزوّدين",
   "mobile.agent.edit.loading": "جارٍ تحميل الوكيل…",
   "mobile.agent.edit.gone": "لم يعد هذا الوكيل متاحًا على هذا المضيف.",
   "mobile.agent.edit.failed": "تعذّر على OpenBot تحديث هذا الوكيل.",

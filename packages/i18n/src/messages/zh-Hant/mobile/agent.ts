@@ -604,6 +604,11 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "這個智慧體應該幫你做什麼？",
   "mobile.agent.add.descriptionPlaceholder": "規劃行程、比較選項，或協助處理日常工作。",
   "mobile.agent.add.nameRequired": "請輸入此智慧體的名稱。",
+  "mobile.agent.add.providerSetupTitle": "請先連線供應商",
+  "mobile.agent.add.providerSetupManage":
+    "此伺服器沒有可以執行智慧體的 AI 供應商。請開啟供應商並連線一個，然後再次建立智慧體。",
+  "mobile.agent.add.providerSetupAsk": "此伺服器沒有可以執行智慧體的 AI 供應商。請讓伺服器所有者連線一個，然後重試。",
+  "mobile.agent.add.openProviders": "開啟供應商",
   "mobile.agent.edit.loading": "正在載入智慧體…",
   "mobile.agent.edit.gone": "此智慧體在此主機上已不可用。",
   "mobile.agent.edit.failed": "OpenBot 無法更新此智慧體。",
