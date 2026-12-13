@@ -262,6 +262,7 @@ interface Chain {
   earlierSteps: ReadonlySet<string>;
   evidence: ReadonlySet<string>;
   origin?: string | undefined;
+  briefedThread?: true;
 }
 
 function laneKey(agentId: string, taskId: string | null): string {
@@ -447,6 +448,7 @@ export class PlanContinuation {
     agentId: string,
     taskId: string | null,
     gap: string,
+    briefedThread: boolean,
   ): ({ kind: ContinuationKind } & ContinuationCount) | typeof LIMIT_REACHED | null {
     const key = laneKey(agentId, taskId);
     const chain = this.#chains.get(key);
@@ -461,6 +463,7 @@ export class PlanContinuation {
       gap,
       earlierGaps: [...chain.earlierGaps, gap],
       shown,
+      ...(briefedThread ? { briefedThread } : {}),
     });
     return { kind: "finishCheck", ...shown };
   }
@@ -542,7 +545,7 @@ export class PlanContinuation {
     if (chain.kind === "compaction") return compactionContinuationPrompt();
     if (chain.kind === "providerExit") return providerExitContinuationPrompt();
     if (chain.kind === "finishCheck" && chain.gap !== null)
-      return finishCheckContinuationPrompt(chain.gap, chain.shown);
+      return finishCheckContinuationPrompt(chain.gap, chain.shown, chain.briefedThread === true);
     return chain.kind === "plan" && chain.plan
       ? planContinuationPrompt(openSteps(chain.plan, chain.earlierSteps), chain.shown)
       : nextStepContinuationPrompt(chain.shown);

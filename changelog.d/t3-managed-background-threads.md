@@ -10,3 +10,6 @@
   more time and used one more model turn.
 - When a thread fails or stops, the update that it sends to the main chat now shows the name of the
   thread. Click the name to open the thread.
+- A thread that the agent started now goes back for more work at most once, and only for work that
+  is not done. It does not go back to change the form of its answer. This makes its answer come
+  sooner.

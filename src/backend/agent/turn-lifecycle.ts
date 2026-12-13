@@ -1222,6 +1222,7 @@ export class TurnLifecycle {
       ...(shownFiles.length > 0 ? { shownFiles } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
+      ...(briefedThread(agentId, taskId, deliveries) ? { briefedThread: true } : {}),
       ...(firstRequest && zone
         ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
@@ -3755,7 +3756,9 @@ export class TurnLifecycle {
               ),
             });
       const gap =
-        proposed?.kind === "check" && checkedAnswer !== undefined
+        proposed?.kind === "check" &&
+        checkedAnswer !== undefined &&
+        (proposed.earlierGaps.length === 0 || !briefedThread(agentId, laneTaskId, deliveries))
           ? yield* this.#checkFinish(
               agentId,
               laneTaskId,
@@ -3777,7 +3780,12 @@ export class TurnLifecycle {
           ? proposed
           : gap === null
             ? null
-            : this.#planContinuation.afterFinishCheck(agentId, laneTaskId, gap);
+            : this.#planContinuation.afterFinishCheck(
+                agentId,
+                laneTaskId,
+                gap,
+                briefedThread(agentId, laneTaskId, deliveries),
+              );
       const continuation =
         compactionContinuation ??
         (considered && considered.kind !== "stopped" && considered.kind !== "limitReached" ? considered : null);
@@ -5085,6 +5093,14 @@ function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string, 
     if (/[\p{L}\p{N}]/u.test(message.text) && !(dropsFillerWords && isFillerAnswer(message.text))) continue;
     snapshot.messages.splice(index, 1);
   }
+}
+
+function briefedThread(agentId: string, taskId: string | null, deliveries: readonly DeliveryContext[]): boolean {
+  return (
+    taskId !== null &&
+    deliveries.length > 0 &&
+    deliveries.every(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === agentId)
+  );
 }
 
 function teammateReply(delivery: QueueDelivery): boolean {

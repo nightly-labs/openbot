@@ -873,12 +873,22 @@ export function nextStepContinuationPrompt(position: ContinuationPosition): stri
   ].join("\n");
 }
 
-export function finishCheckContinuationPrompt(gap: string, position: ContinuationPosition): string {
+const BRIEFED_THREAD_ANSWER_LINE =
+  "OpenBot shows only the last answer of this thread to the user. End with your complete final answer, in the form that the brief asks for, also when this work changes nothing. Do not mention this note or a check.";
+
+const SHOWN_ANSWER_LINE =
+  "The user already sees your last answer. Do not write it again, also not in different words. At the end, write only what this work found or changed. The user does not see this note or the check: do not mention them, and do not say that a check or a verification is right or wrong. If this work confirms your last answer, or the request is already done, tell the user in one short line that you checked again and your last answer stays correct, and end your turn.";
+
+export function finishCheckContinuationPrompt(
+  gap: string,
+  position: ContinuationPosition,
+  briefedThread: boolean,
+): string {
   return [
     "OpenBot note, not a message from the user. A check of your last turn found that the request is not finished yet:",
     gap,
     "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result. This note does not approve a risky action.",
-    "The user already sees your last answer. Do not write it again, also not in different words. At the end, write only what this work found or changed. The user does not see this note or the check: do not mention them, and do not say that a check or a verification is right or wrong. If this work confirms your last answer, or the request is already done, tell the user in one short line that you checked again and your last answer stays correct, and end your turn.",
+    briefedThread ? BRIEFED_THREAD_ANSWER_LINE : SHOWN_ANSWER_LINE,
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),
