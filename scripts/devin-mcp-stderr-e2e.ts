@@ -20,9 +20,14 @@ const TOOL_CALL_LINES = [
   "WARN toolbox::tools::mcp: MCP operation failed on cached service for 'engram', retrying with fresh connection: Mcp error: -32602: invalid params",
   "ERROR toolbox::tools::mcp::call_tool: MCP tool 'read_note' on server 'engram' returned an error: missing required argument 'id'",
   "ERROR toolbox::tools::mcp::call_tool: MCP tool 'query' returned an error: query allowance exceeded server=notion",
+  "ERROR toolbox::tools::mcp::call_tool: MCP tool 'run_job' on server 'notion' returned an error: the job server was not started",
 ];
-const START_LINE =
-  "ERROR toolbox::tools::mcp: Failed to list MCP tools for 'files': connection closed: initialize response";
+const START_LINES = [
+  "ERROR toolbox::tools::mcp: Failed to list MCP tools for 'files': connection closed: initialize response",
+  "ERROR toolbox::tools::mcp: Error connecting to MCP server 'drive': Connection closed",
+];
+const STARTED_SERVERS = ["engram", "notion"];
+const FAILED_SERVERS = ["drive", "files"];
 
 interface Report {
   passed: boolean;
@@ -62,7 +67,7 @@ const log = join(root, "fake.jsonl");
 const executable = join(root, "devin", "bin", "devin");
 await installFakeAgent(executable, "devin-mcp-stderr", {
   FAKE_LOG: log,
-  FAKE_STDERR_LINES: JSON.stringify([...TOOL_CALL_LINES, START_LINE]),
+  FAKE_STDERR_LINES: JSON.stringify([...TOOL_CALL_LINES, ...START_LINES]),
 });
 const store = new AgentStore(join(root, "profile"), join(root, "home"), new OpenBotDatabase(join(root, "profile")));
 const providers = new ProviderRuntime({
@@ -98,7 +103,7 @@ const providers = new ProviderRuntime({
   credentials: {
     ...NO_PROVIDER_CREDENTIALS,
     providerTempDirectory: join(root, "temp"),
-    mcpServers: () => ["engram", "notion", "files"].map(stdioServer),
+    mcpServers: () => [...STARTED_SERVERS, ...FAILED_SERVERS].map(stdioServer),
   },
   redactMcp: (text) => text,
 });
@@ -107,18 +112,27 @@ const startErrors = () => report.errors.filter((error) => error.code === "mcp_se
 
 try {
   await runCauseEffect(providers.ensureProvider("devin").pipe(Effect.ignore));
-  await waitFor("the start failure of the files server", () => startErrors().length > 0);
+  await waitFor(
+    "the start failures of the drive and files servers",
+    () => startErrors().length >= FAILED_SERVERS.length,
+  );
   report.stderrWritten = (await readJsonl<{ event: string; count: number }>(log)).find(
     (entry) => entry.event === "stderr-written",
   )?.count;
-  assert.equal(report.stderrWritten, TOOL_CALL_LINES.length + 1, "The fake Devin wrote every stderr line.");
+  assert.equal(
+    report.stderrWritten,
+    TOOL_CALL_LINES.length + START_LINES.length,
+    "The fake Devin wrote every stderr line.",
+  );
   assert.deepEqual(
-    startErrors().map((error) => error.text),
-    [sourceText("error.backend.mcpServerFailedInProvider", { provider: "Devin", name: "files" })],
-    "Only the server that did not start gets the start failure message.",
+    startErrors()
+      .map((error) => error.text)
+      .sort(),
+    FAILED_SERVERS.map((name) => sourceText("error.backend.mcpServerFailedInProvider", { provider: "Devin", name })),
+    "Only the servers that did not start get the start failure message.",
   );
   assert.ok(
-    report.errors.every((error) => !/\bengram\b|\bnotion\b/u.test(error.text)),
+    report.errors.every((error) => STARTED_SERVERS.every((name) => !error.text.includes(` ${name}.`))),
     "A failed MCP tool call shows no error.",
   );
   report.passed = true;
