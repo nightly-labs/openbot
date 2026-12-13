@@ -474,9 +474,12 @@ and it does not start with less than 2 seconds left, as after three SMTP timeout
 Cloudflare also fails, the answer stays the SMTP failure, so a sender limit keeps its 429. Each
 fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refused`.
 
-A new sign-in code for an email that got a code less than 10 minutes before goes in the same order
-as the first code: SES, then the Private Email backup mailboxes, then Cloudflare. Until 2026-12-11,
-a new code went through Cloudflare first (`reason` `resend`). Before the first deploy with the binding,
+A sign-in code for an email that already got a code on the same UTC day (the mail guard count in
+`mail_recipient_days`) or in the last 10 minutes goes through Cloudflare first (`reason` `resend`),
+so a mail provider that silently drops the SES message gets the next code from another sender.
+Without the binding, the code goes in the normal order. After a Cloudflare refusal,
+SES and then the backup mailboxes send it in the time left of the 25-second budget. After a
+Cloudflare timeout, no other sender runs. Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.

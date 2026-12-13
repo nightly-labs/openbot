@@ -196,7 +196,8 @@ async function runCase(name: string, behaviors: Behavior[], route: Route = "dire
   }
 }
 
-type CloudflareOutcome = "accept" | "daily_limit" | "error_without_code" | "silent";
+type CloudflareOutcome = "accept" | "daily_limit" | "slow_daily_limit" | "error_without_code" | "silent";
+const SLOW_CLOUDFLARE_REFUSAL_MS = 5_000;
 
 function fakeCloudflare(outcome: CloudflareOutcome) {
   const sent: EmailMessageBuilder[] = [];
@@ -204,7 +205,8 @@ function fakeCloudflare(outcome: CloudflareOutcome) {
     assert("subject" in message, "the fallback must use the message builder");
     if (outcome === "silent") return new Promise<EmailSendResult>(() => undefined);
     if (outcome === "error_without_code") throw new Error("internal error");
-    if (outcome === "daily_limit") {
+    if (outcome === "slow_daily_limit") await new Promise((resolve) => setTimeout(resolve, SLOW_CLOUDFLARE_REFUSAL_MS));
+    if (outcome === "daily_limit" || outcome === "slow_daily_limit") {
       throw Object.assign(new Error("Daily sending quota reached for user@example.com"), {
         code: "E_DAILY_LIMIT_EXCEEDED",
       });
@@ -228,7 +230,7 @@ async function runFallbackCase(
   code = "ABCD-EFGH",
   replyTo?: string,
   overflowMailboxes: 0 | 1 | 2 | 3 = 0,
-  options: { withoutBinding?: boolean; backupHost?: string } = {},
+  options: { withoutBinding?: boolean; backupHost?: string; repeat?: boolean } = {},
 ): Promise<FallbackCaseReport & { sent: EmailMessageBuilder[] }> {
   const relay = await startRelay(behaviors);
   const handler = createEmailRelayHandler(relay.connector);
@@ -265,7 +267,12 @@ async function runFallbackCase(
   const startedAt = Date.now();
   try {
     const result = await Effect.runPromise(
-      Effect.result(delivery.send({ email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 })),
+      Effect.result(
+        delivery.send(
+          { email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 },
+          { repeat: options.repeat ?? false },
+        ),
+      ),
     );
     const report: FallbackCaseReport = {
       name,
@@ -651,6 +658,115 @@ try {
   assert.equal(withoutBinding.result, "sent");
   assert.equal(withoutBinding.messages, 1);
   assert.deepEqual(withoutBinding.events, ["email_sent:accepted:primary"]);
+
+  const repeatFirst = await runFallbackCase(
+    "repeat_code_through_cloudflare_first",
+    ["normal"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    { repeat: true, backupHost: BACKUP_HOST },
+  );
+  report.cases.push(repeatFirst);
+  assert.equal(repeatFirst.result, "sent");
+  assert.equal(repeatFirst.fallbackSends, 1);
+  assert.equal(repeatFirst.connections, 0, "a repeat code must not use SMTP when Cloudflare accepts it");
+  assert.deepEqual(repeatFirst.events, ["email_fallback_sent:accepted:resend"]);
+
+  const repeatRefused = await runFallbackCase(
+    "repeat_code_ses_after_cloudflare_refusal",
+    ["normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    { repeat: true, backupHost: BACKUP_HOST },
+  );
+  report.cases.push(repeatRefused);
+  assert.equal(repeatRefused.result, "sent");
+  assert.equal(repeatRefused.fallbackSends, 0);
+  assert.deepEqual(repeatRefused.hosts, [CONFIG.host]);
+  assert.deepEqual(repeatRefused.mailFrom, [`<${CONFIG.from}>`]);
+  assert.deepEqual(repeatRefused.events, ["email_fallback_sent:failed:resend", "email_sent:accepted:primary"]);
+
+  const repeatBackup = await runFallbackCase(
+    "repeat_code_backup_after_cloudflare_and_ses_refusal",
+    ["auth_refused", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    { repeat: true, backupHost: BACKUP_HOST },
+  );
+  report.cases.push(repeatBackup);
+  assert.equal(repeatBackup.result, "sent");
+  assert.deepEqual(repeatBackup.hosts, [CONFIG.host, BACKUP_HOST]);
+  assert.deepEqual(repeatBackup.events, [
+    "email_fallback_sent:failed:resend",
+    "email_sent:failed:primary",
+    "email_sent:accepted:overflow_2",
+  ]);
+
+  const repeatUncoded = await runFallbackCase(
+    "repeat_code_ses_after_uncoded_cloudflare_error",
+    ["normal"],
+    "error_without_code",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { repeat: true },
+  );
+  report.cases.push(repeatUncoded);
+  assert.equal(repeatUncoded.result, "sent");
+  assert.equal(repeatUncoded.messages, 1, "a Cloudflare error that is not a timeout must start SMTP");
+  assert.deepEqual(repeatUncoded.events, ["email_fallback_sent:failed:resend", "email_sent:accepted:primary"]);
+
+  const repeatSilent = await runFallbackCase(
+    "repeat_code_no_smtp_after_cloudflare_timeout",
+    ["normal"],
+    "silent",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { repeat: true },
+  );
+  report.cases.push(repeatSilent);
+  assert.equal(repeatSilent.result, "email_delivery_unknown");
+  assert.equal(repeatSilent.connections, 0, "an unknown Cloudflare result must not send a second copy");
+  assert.deepEqual(repeatSilent.events, ["email_fallback_sent:unknown:resend"]);
+  assert(repeatSilent.elapsedMs < EMAIL_CODE_DELIVERY_BUDGET_MS, "the repeat code must end inside the budget");
+
+  const repeatBudget = await runFallbackCase(
+    "repeat_code_smtp_inside_budget_after_slow_refusal",
+    ["silent"],
+    "slow_daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { repeat: true },
+  );
+  report.cases.push(repeatBudget);
+  assert.equal(repeatBudget.result, "email_delivery_unknown");
+  assert.deepEqual(repeatBudget.events, ["email_fallback_sent:failed:resend", "email_sent:unknown:primary"]);
+  assert(
+    repeatBudget.elapsedMs < EMAIL_CODE_DELIVERY_BUDGET_MS + 1_000,
+    "SMTP after a slow Cloudflare refusal must use only the time left in the budget",
+  );
+
+  const repeatWithoutBinding = await runFallbackCase(
+    "repeat_code_without_cloudflare_binding",
+    ["normal"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { repeat: true, withoutBinding: true },
+  );
+  report.cases.push(repeatWithoutBinding);
+  assert.equal(repeatWithoutBinding.result, "sent");
+  assert.equal(repeatWithoutBinding.messages, 1);
+  assert.deepEqual(repeatWithoutBinding.events, ["email_sent:accepted:primary"]);
 
   const firstSend = await runFallbackCase("first_send_keeps_smtp_first", ["normal"], "accept");
   report.cases.push(firstSend);
