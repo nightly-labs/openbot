@@ -1196,11 +1196,12 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   there. A turn of many people, a routine run or a message from another agent reaches no
   computer. A failure text that the computer sends is redacted before the model sees it.
 - **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
-  "Always allow this agent") with the agent, the server and the full command. The question never cuts the
-  text: a `run` command or an `open` target longer than 1,500 characters fails with no question, and the
-  agent is told to put it in a script file. Commands, paths and targets that hold NUL or a format
-  character (`\p{Cf}`, such as a bidirectional control) are refused on the host and on the desktop, so
-  hidden text cannot change what the person reads. "Always allow this agent" lasts for that agent
+  "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
+  the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
+  written text with a format character, fails with no question, and the agent is told to write in
+  parts with `append: true` and to put a long command in a script file. Commands, paths and targets
+  that hold NUL or a format character (`\p{Cf}`, such as a bidirectional control) are refused on the
+  host and on the desktop, so hidden text cannot change what the person reads. "Always allow this agent" lasts for that agent
   and server until the app quits, the mode changes or sharing stops. The approval deadline counts from
   the arrival of the command, so a question that waits behind another one cannot run a command that the
   host already stopped waiting for. Turning sharing off closes the open questions and stops the running

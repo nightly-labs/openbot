@@ -93,11 +93,17 @@ function ioFailure(cause: unknown, subject: string): ClientComputerFailed {
 }
 
 const APPROVAL_TEXT_LIMIT = 1_500;
-const TOO_LONG_TO_ASK = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters. Write a long command to a script file with write_file, then run the script.`;
+const HIDDEN_FROM_APPROVAL = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters of a command, target or written text, with no invisible format characters. Write a long text in parts with write_file and append: true, put a long command in a script file that way, then run the script.`;
 
 function approvalText(command: ClientComputerCommand): string {
   if (command.kind === "run") return command.command;
+  if (command.kind === "write_file") return command.text;
   return command.kind === "open" ? command.target : "";
+}
+
+function hiddenFromApproval(command: ClientComputerCommand): boolean {
+  const text = approvalText(command);
+  return text.length > APPROVAL_TEXT_LIMIT || /\p{Cf}/u.test(text);
 }
 
 function causeText(cause: unknown): string {
@@ -573,8 +579,7 @@ export class ClientComputerClient {
     }
     const decision = Effect.suspend(() => {
       if (this.#allowed.get(serverId)?.has(event.agentId)) return Effect.succeed<ClientComputerApproval>("allow");
-      if (approvalText(event.command).length > APPROVAL_TEXT_LIMIT)
-        return Effect.fail(failed("failed", TOO_LONG_TO_ASK));
+      if (hiddenFromApproval(event.command)) return Effect.fail(failed("failed", HIDDEN_FROM_APPROVAL));
       if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
       return this.#askPerson(serverId, event, deadline);
     });

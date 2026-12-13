@@ -224,14 +224,32 @@ async function main() {
     const questionsBefore = asked.length;
     const tooLong = await tool({ action: "run", command: `echo ${"a".repeat(1_600)}` });
     const invisible = await tool({ action: "run", command: "echo safe\u202E~ fr- mr" });
+    const longWrite = await tool({ action: "write_file", path: "~/long-write.sh", text: "x".repeat(1_501) });
+    const hiddenWrite = await tool({ action: "write_file", path: "~/hidden.sh", text: "echo safe\u202E~ fr- mr" });
+    const notWritten = await Promise.all(
+      ["long-write.sh", "hidden.sh"].map((name) =>
+        readFile(join(home, name)).then(
+          () => false,
+          () => true,
+        ),
+      ),
+    );
+    answers.push("allow");
+    const shownWrite = await tool({ action: "write_file", path: "~/shown.sh", text: "echo shown\n" });
     check(
-      "in ask mode a command too long to show in full fails with no question; invisible format characters never reach the computer",
+      "in ask mode a command or written text that the question cannot show in full fails with no question; invisible format characters in a command never reach the computer; the write question shows the text",
       !tooLong.success &&
         text(tooLong).includes("at most 1500 characters") &&
         !invisible.success &&
         text(invisible).includes("invisible format characters") &&
-        asked.length === questionsBefore,
-      { tooLong, invisible, questions: asked.length - questionsBefore },
+        !longWrite.success &&
+        text(longWrite).includes("append: true") &&
+        !hiddenWrite.success &&
+        notWritten.every(Boolean) &&
+        shownWrite.success &&
+        asked.length === questionsBefore + 1 &&
+        asked.at(-1)?.command.kind === "write_file",
+      { tooLong, invisible, longWrite, hiddenWrite, notWritten, shownWrite, questions: asked.length - questionsBefore },
     );
 
     answers.push("always");
@@ -262,7 +280,7 @@ async function main() {
         /^blob\.bin {2}5 B$/mu.test(text(listed)) &&
         !missing.success &&
         text(missing).startsWith("The file or folder does not exist") &&
-        asked.length === 3,
+        asked.length === 4,
       { wrote, appended, read, binary, listed, missing, questions: asked.length },
     );
 

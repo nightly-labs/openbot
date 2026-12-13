@@ -48,6 +48,7 @@ function approvalDetail(t: AppTranslate, command: ClientComputerCommand): string
     case "write_file":
       return t(command.append ? "server.computer.approve.appendFile" : "server.computer.approve.writeFile", {
         path: command.path,
+        text: command.text,
       });
     case "list_directory":
       return t("server.computer.approve.listDirectory", { path: command.path });
