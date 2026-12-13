@@ -14,6 +14,10 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
 
 const DEFAULT_BACKFILL_ROWS = 400;
 
+export function hostD1(bindings: Pick<WorkerBindings, "DB">): D1Database {
+  return bindings.DB;
+}
+
 function hostD1Mode(bindings: HostD1ModeBindings): HostD1Mode {
   return d1SplitMode(bindings.HOST_DB, bindings.HOST_D1_MODE) === "shadow" ? "shadow" : "off";
 }

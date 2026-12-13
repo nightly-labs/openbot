@@ -7,6 +7,7 @@ import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { plugin } from "bun";
 import { Effect, Schema } from "effect";
 import { issueAccessToken } from "../src/server/access-tokens";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -21,6 +22,7 @@ const OTHER_TOKEN = "browser-session-token-0002";
 let accountToken = TOKEN;
 let accountCount = 0;
 const SESSION = "remote-session-1";
+const HOST_TABLE = new RegExp(`\\b(?:${HOST_D1_TABLES.map((table) => table.name).join("|")})\\b`, "u");
 const CLIENT_KEY = "client-public-key-0001";
 const ACCESS_TOKEN_SECRET = "session-ticket-replica-e2e-access-secret";
 const WRITE_SQL = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/iu;
@@ -35,6 +37,7 @@ interface Query {
   instance: Instance;
   write: boolean;
   change: boolean;
+  host: boolean;
   sql: string;
 }
 
@@ -99,6 +102,7 @@ function statement(
       instance,
       write,
       change: sql.includes("auth_session_changes"),
+      host: HOST_TABLE.test(sql),
       sql: sql.trim().replace(/\s+/gu, " ").slice(0, 60),
     });
     const result = await call(
@@ -239,7 +243,15 @@ interface Outcome {
   user: string | null;
   name: string | null;
   bookmark: string | null;
-  queries: { primaryReads: number; replicaReads: number; primaryWrites: number; changeReads: number; tables: string[] };
+  queries: {
+    primaryReads: number;
+    replicaReads: number;
+    hostPrimaryReads: number;
+    hostReplicaReads: number;
+    primaryWrites: number;
+    changeReads: number;
+    tables: string[];
+  };
 }
 
 const Claims = Schema.Struct({
@@ -277,7 +289,9 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
   const response = await app.fetch(new Request(new URL(path, API), init), env);
   const body = Schema.decodeUnknownSync(Schema.fromJsonString(Body))(await response.text());
   const user = body.user ?? { id: body.id ?? null, name: body.name ?? null };
-  const accountQueries = world.queries.filter((query) => !query.change);
+  const readQueries = world.queries.filter((query) => !query.change);
+  const hostQueries = readQueries.filter((query) => query.host);
+  const accountQueries = readQueries.filter((query) => !query.host);
   return {
     status: response.status,
     code: body.error?.code ?? null,
@@ -288,8 +302,10 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
     queries: {
       primaryReads: accountQueries.filter((query) => query.instance === "primary" && !query.write).length,
       replicaReads: accountQueries.filter((query) => query.instance === "replica").length,
+      hostPrimaryReads: hostQueries.filter((query) => query.instance === "primary" && !query.write).length,
+      hostReplicaReads: hostQueries.filter((query) => query.instance === "replica").length,
       primaryWrites: world.queries.filter((query) => query.write).length,
-      changeReads: world.queries.length - accountQueries.length,
+      changeReads: world.queries.length - readQueries.length,
       tables: world.queries.map((query) => `${query.instance}${query.write ? ":write" : ""}: ${query.sql}`),
     },
   };
@@ -552,8 +568,12 @@ async function ticketCases() {
   for (const client of ["v2", "browser"] as const) {
     const valid = results[`${client} ticket: valid session`];
     check(
-      `${client} ticket: a valid session makes one replica query and no primary query`,
-      valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
+      `${client} ticket: a valid session makes one replica query on each database and no primary query`,
+      valid?.queries.replicaReads === 1 &&
+        valid.queries.primaryReads === 0 &&
+        valid.queries.hostReplicaReads === 1 &&
+        valid.queries.hostPrimaryReads === 0 &&
+        valid.queries.primaryWrites === 0,
       valid?.queries,
     );
     const activity = results[`${client} ticket: valid session with a 6 hour activity write`];
@@ -572,16 +592,22 @@ async function ticketCases() {
     ]) {
       const outcome = results[`${client} ticket: ${name}`];
       check(
-        `${client} ticket: ${name} reads the primary once after the replica`,
-        outcome?.queries.replicaReads === 1 && outcome.queries.primaryReads === 1,
+        `${client} ticket: ${name} reads the primary of each database once after the replica`,
+        outcome?.queries.replicaReads === 1 &&
+          outcome.queries.primaryReads === 1 &&
+          outcome.queries.hostReplicaReads === 1 &&
+          outcome.queries.hostPrimaryReads === 1,
         outcome?.queries,
       );
     }
     for (const name of ["ended remote session", "expired remote session", "client bookmark that the replica has"]) {
       const outcome = results[`${client} ticket: ${name}`];
       check(
-        `${client} ticket: ${name} makes one replica query and no primary read`,
-        outcome?.queries.replicaReads === 1 && outcome.queries.primaryReads === 0,
+        `${client} ticket: ${name} makes one replica query on each database and no primary read`,
+        outcome?.queries.replicaReads === 1 &&
+          outcome.queries.primaryReads === 0 &&
+          outcome.queries.hostReplicaReads === 1 &&
+          outcome.queries.hostPrimaryReads === 0,
         outcome?.queries,
       );
     }
@@ -591,8 +617,10 @@ async function ticketCases() {
     ]) {
       const outcome = results[`${client} ticket: ${name}`];
       check(
-        `${client} ticket: ${name} reads at the bookmark one time only`,
-        outcome !== undefined && outcome.queries.replicaReads + outcome.queries.primaryReads === 1,
+        `${client} ticket: ${name} reads each database at the bookmark one time only`,
+        outcome !== undefined &&
+          outcome.queries.replicaReads + outcome.queries.primaryReads === 1 &&
+          outcome.queries.hostReplicaReads + outcome.queries.hostPrimaryReads === 1,
         outcome?.queries,
       );
     }
