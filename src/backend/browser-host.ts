@@ -379,7 +379,7 @@ const PAGE_PART_COMPUTER_PROXY_NOTE = pagePartProxyNote(
 
 function pagePartProfileProxyNote(host: string): string {
   return pagePartProxyNote(
-    `the proxy ${host} of this browser profile does not answer or refused the connection`,
+    `the proxy ${host} of this browser profile does not answer, refused the connection or refused the sign-in`,
     "Tell the user to check this proxy, or to select a browser profile with no proxy in the agent settings.",
   );
 }
