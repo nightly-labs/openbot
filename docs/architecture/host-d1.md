@@ -154,6 +154,8 @@ migrations to a local main D1 and a local `openbot-hosts`, and writes
   `remote_memberships` (child) gives one change row. A key change on `telegram_chat_routes` (a
   two-column key) gives the new and the old key. A parent delete also records the child rows of the
   cascade.
+- With the capture on, `meta.changes` of a host row update is 2: D1 also counts the change row that
+  the trigger writes. With the capture off, it is 1.
 - With `bypass` 1, writes give 0 change rows.
 - A revoke of an `auth_sessions` row records the `remote_sessions` change.
 - The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
@@ -171,6 +173,17 @@ table. The change drain of the dual write step later deletes these rows in batch
 (`DRAIN_BATCH` in `d1-split-copy.ts`), which is one more row write for each captured row and a few
 queries in each cron run. See the pull request of this step for an estimate.
 
+### `meta.changes` with the capture on
+
+D1 `meta.changes` counts the rows that triggers change too. With the capture on, a statement that
+changes one host row reports 2, and a statement that changes no row still reports 0. The host code
+has many checks such as `meta.changes === 1` or `!== 1` on host tables (for example lifecycle leases
+and claims in `hosted-server-service.ts`, `company-sign-in.ts` and `custom-server-offers.ts`). These
+checks fail when the capture is on. Before the dual write step turns the capture on, it must change
+each of these checks to `RETURNING` or to `meta.changes > 0`, and a test must prove each changed
+path with the capture on. While the capture is off, the triggers do not fire and `meta.changes` does
+not change.
+
 ## Later steps
 
 Each step is a separate PR. Each production switch needs the developer's approval.
@@ -179,7 +192,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
    stays off.
 2. Dual write: the `HOST_D1_MODE` setting, and the cron copies the captured changes to `HOST_DB`
    with a backfill. This step also turns the capture on, through the engine, when the mode is not
-   `off`.
+   `off`. First, it changes the `meta.changes` checks on host tables (see
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on)).
 3. Bookmarks for each database: D1 session bookmarks kept per database, so a read after a write
    sees the write on the database that took it.
 4. Statement moves: change the statements that join host tables with tables that stay on the main

@@ -263,6 +263,21 @@ try {
     );
   }
 
+  await insertHost("host-meta-changes");
+  const captured = await exec(
+    "UPDATE remote_hosts SET name = 'Counted', updated_at = 3 WHERE host_id = 'host-meta-changes'",
+  );
+  await setCapture(0, 0);
+  const plain = await exec(
+    "UPDATE remote_hosts SET name = 'Plain', updated_at = 4 WHERE host_id = 'host-meta-changes'",
+  );
+  await setCapture(1, 0);
+  check(
+    "with capture on, a host row update reports meta.changes 2 (the row and its change row); with capture off it reports 1",
+    captured.meta.changes === 2 && plain.meta.changes === 1,
+    { captured: captured.meta.changes, plain: plain.meta.changes },
+  );
+
   await insertHost("host-cascade");
   await insertMembership("membership-cascade", "host-cascade");
   await clearChanges();
