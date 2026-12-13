@@ -45,6 +45,7 @@ assert.ok(
   [...phases].every((phase) => phase === "history" || phase === "wheel" || phase === "stream"),
   "--phases takes history, wheel and stream.",
 );
+assert.ok(!phases.has("wheel") || phases.has("history"), "--phases=wheel needs history: it scrolls down from the top.");
 const streamTokens = Number(option("tokens") ?? String(STREAM_TOKENS));
 assert.ok(Number.isInteger(streamTokens) && streamTokens >= 1, "--tokens takes a whole number, 1 or more.");
 
