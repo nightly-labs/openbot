@@ -41,7 +41,7 @@ function Machine(props: { text: MachineCopy }) {
   const [sound, setSound] = createSignal(true);
   const [unavailable, setUnavailable] = createSignal(false);
   const [ready, setReady] = createSignal(false);
-  const cables: Cable[] = providers.map((_, top) => ({ top, bottom: (top + 1) % 3, path: [] }));
+  const cables: Cable[] = providers.map((_, top) => ({ top, bottom: (top + 1) % 3, path: [], settling: null }));
   const connection = (provider: Provider) => {
     const cable = cables.find((item) => providers[item.top] === provider);
     if (!cable) throw new RangeError("Missing connection");
@@ -166,7 +166,7 @@ function Machine(props: { text: MachineCopy }) {
   const playback = (active: boolean) => {
     if (!active) {
       controls.cancel();
-      for (const cable of cables) cable.settling = undefined;
+      for (const cable of cables) cable.settling = null;
       state.keyAt = -1;
       state.feed = 0;
       state.flipAt = -1;

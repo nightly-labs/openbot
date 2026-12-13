@@ -151,7 +151,7 @@ export function machineControls({ state, draw, click, connect, playing, defer, s
   const settle = (cable: Cable) => {
     cable.settling = playing()
       ? { start: state.seconds, top: cableEnd(state, cable, "top"), bottom: cableEnd(state, cable, "bottom") }
-      : undefined;
+      : null;
   };
   const swap = (cable: Cable, row: Row, target: number) => {
     const other = state.cables.find((candidate) => candidate[row] === target);

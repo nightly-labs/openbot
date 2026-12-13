@@ -20,7 +20,7 @@ export interface Cable {
   top: number;
   bottom: number;
   path: Point[];
-  settling?: { start: number; top: Point; bottom: Point };
+  settling: { start: number; top: Point; bottom: Point } | null;
 }
 
 export function socket(row: Row, column: number): Point {
