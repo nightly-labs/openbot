@@ -156,7 +156,7 @@
   --provider-hand-size: clamp(172px, calc(10vw + 76px), 220px);
   --provider-hand-gap: clamp(12px, 1.4vw, 22px);
   --provider-hand-color: var(--openbot-onboarding-free);
-  --provider-hand-image: url("./robot-hand-free.webp");
+  --provider-hand-image: url("../../assets/onboarding/robot-hand-free.webp");
   --provider-hand-direction: 1;
   --provider-hand-label-edge: 34%;
   position: absolute;
@@ -176,7 +176,7 @@
 
 .provider-hand-more {
   --provider-hand-color: var(--openbot-onboarding-more);
-  --provider-hand-image: url("./robot-hand-more.webp");
+  --provider-hand-image: url("../../assets/onboarding/robot-hand-more.webp");
   --provider-hand-direction: -1;
   --provider-hand-label-edge: 29%;
   inset-inline-start: 100%;
