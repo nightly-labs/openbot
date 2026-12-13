@@ -135,6 +135,7 @@ export interface UsageLimitContinuation {
   turnId: string;
   workSteps: string;
   previousTurnIds: string[];
+  receivedMessages?: string[];
   recapSent?: true;
 }
 
@@ -5188,7 +5189,10 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
         isString(value.resumeAfterUsageLimit.turnId) &&
         isString(value.resumeAfterUsageLimit.workSteps) &&
         Array.isArray(value.resumeAfterUsageLimit.previousTurnIds) &&
-        value.resumeAfterUsageLimit.previousTurnIds.every(isString))) &&
+        value.resumeAfterUsageLimit.previousTurnIds.every(isString) &&
+        (value.resumeAfterUsageLimit.receivedMessages === undefined ||
+          (Array.isArray(value.resumeAfterUsageLimit.receivedMessages) &&
+            value.resumeAfterUsageLimit.receivedMessages.every(isString))))) &&
     (value.planContinuation === undefined ||
       (isRecord(value.planContinuation) &&
         Array.isArray(value.planContinuation.turnIds) &&

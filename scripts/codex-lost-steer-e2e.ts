@@ -87,7 +87,7 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start":
     case "thread/resume": {
-      const threadId = message.method === "thread/start" ? "thread-" + (++threads) : params.threadId;
+      const threadId = message.method === "thread/start" ? "thread-" + process.pid + "-" + (++threads) : params.threadId;
       write({ id: message.id, result: { thread: { id: threadId, turns: [] } } });
       return;
     }
@@ -97,7 +97,7 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const turnId = "turn-" + (++turns);
+      const turnId = "turn-" + process.pid + "-" + (++turns);
       const threadId = params.threadId;
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
@@ -107,7 +107,7 @@ const answer = (message) => {
       const first = !startedThreads.has(threadId);
       startedThreads.add(threadId);
       const mode = control().mode;
-      if (mode === "teammate" ? text.includes("TEAMMATE-REQUEST") : first) {
+      if (mode === "teammate" ? text.includes("TEAMMATE-REQUEST") : first && mode !== "released") {
         heldTurns.set(threadId + "/" + turnId, mode);
         if (mode === "teammate") finishOnRelease(threadId, turnId);
         return;
@@ -123,6 +123,18 @@ const answer = (message) => {
       if (mode === "late") {
         finishTurn(threadId, turnId, "First answer.");
         return write({ id: message.id, result: { turnId } });
+      }
+      if (mode === "limit") {
+        write({ id: message.id, result: { turnId } });
+        setTimeout(() => {
+          userItem(threadId, turnId, params.input);
+          const work = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 };
+          write({ method: "item/completed", params: { threadId, turnId, item: work } });
+          const error = { message: "You've hit your usage limit. Try again later.", codexErrorInfo: "usageLimitExceeded" };
+          write({ method: "error", params: { threadId, turnId, error, willRetry: false } });
+          write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+        }, 50);
+        return;
       }
       write({ id: message.id, result: { turnId } });
       setTimeout(() => {
@@ -166,6 +178,13 @@ process.stdin.on("data", (chunk) => {
 
 type Mode = "lost" | "late" | "taken" | "teammate";
 
+interface LimitReport {
+  turnStarts: number;
+  continuedInput: string;
+  heldStatuses: { steered: string | undefined; original: string | undefined };
+  passed: boolean;
+}
+
 interface CaseReport {
   mode: Mode;
   threadId: string;
@@ -178,7 +197,10 @@ interface CaseReport {
   passed: boolean;
 }
 
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+const report: { cases: CaseReport[]; limit?: LimitReport; passed: boolean; error?: string } = {
+  cases: [],
+  passed: false,
+};
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -213,6 +235,11 @@ function requests(method: string, threadId: string): unknown[] {
         getString(getRecord(entry, "params"), "threadId") === threadId,
     )
     .map((entry) => getRecord(entry, "params"));
+}
+
+function inputText(params: unknown): string {
+  const input = isRecord(params) && Array.isArray(params.input) ? params.input : [];
+  return input.flatMap((part) => (isRecord(part) && typeof part.text === "string" ? [part.text] : [])).join("\n");
 }
 
 function lastInputText(params: unknown): string {
@@ -313,6 +340,67 @@ try {
     }
     result.passed = true;
   }
+  await writeFile(controlPath, JSON.stringify({ mode: "limit" }));
+  const limited = await runCauseEffect(
+    agents.createAgent({
+      name: "Steer limit",
+      description: "Checks a read steer after a usage limit stops the turn.",
+      avatarSeed: "steer-limit",
+      avatarHue: null,
+      initialMessage: "Long task before the limit.",
+    }),
+  );
+  const limitThreadId = await waitFor("limit: the held turn", () => {
+    const session = store.activeProviderSession(limited.id)?.externalSessionId;
+    return session && requests("turn/start", session).length === 1 ? session : null;
+  });
+  await waitFor(
+    "limit: the running turn",
+    async () => (await runCauseEffect(agents.readConversation(limited.id))).activeTurnId,
+  );
+  const limitSteerText = "Steered message before the limit.";
+  const limitReceipt = await runCauseEffect(agents.sendMessage({ agentId: limited.id, text: limitSteerText }));
+  const limitSteerId = limitReceipt.deliveries[0]?.id;
+  assert(limitSteerId, "limit: the message has no delivery");
+  await waitFor("limit: the usage limit to hold the agent", () =>
+    agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === limited.id),
+  );
+  const held = agents.listQueue(limited.id).deliveries;
+  const heldStatuses = {
+    steered: held.find((delivery) => delivery.id === limitSteerId)?.status,
+    original: held.find((delivery) => delivery.id !== limitSteerId)?.status,
+  };
+  await writeFile(controlPath, JSON.stringify({ mode: "released" }));
+  await runCauseEffect(agents.changeProviderCredential("codex", () => Effect.void));
+  await waitFor("limit: all messages to end", () =>
+    agents.listQueue(limited.id).deliveries.every((delivery) => delivery.status === "completed"),
+  );
+  await waitFor(
+    "limit: the idle conversation",
+    async () => (await runCauseEffect(agents.readConversation(limited.id))).activeTurnId === null,
+  );
+  const limitThread = store.activeProviderSession(limited.id)?.externalSessionId ?? limitThreadId;
+  const limitStarts = [...new Set([limitThreadId, limitThread])].flatMap((thread) => requests("turn/start", thread));
+  const limitCase: LimitReport = {
+    turnStarts: limitStarts.length,
+    continuedInput: inputText(limitStarts[1]),
+    heldStatuses,
+    passed: false,
+  };
+  report.limit = limitCase;
+  assert.equal(heldStatuses.steered, "completed", "limit: the read message waits to be sent again");
+  assert.equal(heldStatuses.original, "queued", "limit: the original request does not wait to continue");
+  assert.equal(limitCase.turnStarts, 2, "limit: the read message started its own turn after the continued turn");
+  assert.ok(
+    limitCase.continuedInput.includes("--- messages that arrived during the interrupted task ---"),
+    "limit: the continued turn does not show the message that arrived during the task",
+  );
+  assert.equal(
+    limitCase.continuedInput.split(limitSteerText).length - 1,
+    1,
+    "limit: the continued turn does not hold the read message exactly one time",
+  );
+  limitCase.passed = true;
   await writeFile(controlPath, JSON.stringify({ mode: "teammate" }));
   const recipient = await runCauseEffect(
     agents.createAgent({

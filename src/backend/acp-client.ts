@@ -654,6 +654,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#flavor.contextCompaction ?? "unsupported";
   }
   readonly compactsItself = (): boolean => this.#flavor.compactsItself === true;
+  readonly reportsUnreadSteers = true;
   get provisionalAnswers(): boolean {
     return this.#flavor.streamAnswerBeforePromptReturns === true && !this.#flavor.promptOpenForBackgroundTasks;
   }

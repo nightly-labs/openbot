@@ -142,6 +142,7 @@ export class AppServerError extends Error {
 export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly contextCompaction = "events";
   readonly provider: AgentProvider = "codex";
+  readonly reportsUnreadSteers = true;
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly modelAddressVariable?: string;
