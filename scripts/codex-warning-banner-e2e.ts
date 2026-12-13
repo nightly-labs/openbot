@@ -130,7 +130,7 @@ interface CaseReport {
 
 interface RerouteReport {
   name: string;
-  reason: string;
+  reasons: (string | null)[];
   selectedModel: string;
   turnStarts: number;
   finalStatuses: string[];
@@ -272,21 +272,28 @@ try {
     result.passed = true;
   }
 
+  const cyber = {
+    reason: "highRiskCyberActivity",
+    key: "error.backend.providerModelReroutedCyber",
+    link: "https://chatgpt.com/cyber",
+  } as const;
+  const other = { reason: "otherReason", key: "error.backend.providerModelRerouted", link: null } as const;
   const reroutes = [
-    {
-      name: "Cyber reroute",
-      reason: "highRiskCyberActivity",
-      key: "error.backend.providerModelReroutedCyber",
-      link: "https://chatgpt.com/cyber",
-    },
-    { name: "Other reroute", reason: "otherReason", key: "error.backend.providerModelRerouted", link: null },
+    { name: "Cyber reroute", turns: [cyber, cyber], notices: [cyber] },
+    { name: "Other reroute", turns: [other, other], notices: [other] },
+    { name: "Reroute ends and comes back", turns: [cyber, null, cyber], notices: [cyber, cyber] },
   ] as const;
 
-  for (const [index, entry] of reroutes.entries()) {
-    await writeFile(
-      controlPath,
-      JSON.stringify({ warning: CYBER_WARNING, reroute: { toModel: REROUTED_MODEL, reason: entry.reason } }),
+  const controlFor = (turn: typeof cyber | typeof other | null) =>
+    JSON.stringify(
+      turn
+        ? { warning: CYBER_WARNING, reroute: { toModel: REROUTED_MODEL, reason: turn.reason } }
+        : { warning: TECHNICAL },
     );
+
+  for (const [index, entry] of reroutes.entries()) {
+    const [firstTurn, ...nextTurns] = entry.turns;
+    await writeFile(controlPath, controlFor(firstTurn));
     const firstErrorEvent = errorEvents.length;
     const agent = await runCauseEffect(
       agents.createAgent({
@@ -301,13 +308,16 @@ try {
       agents.listQueue(agent.id).deliveries.filter((item) => item.status === "completed" || item.status === "failed")
         .length >= count;
     await waitFor("the first message to end", () => ended(1));
-    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Second message." }));
-    await waitFor("the second message to end", () => ended(2));
+    for (const [turn, next] of nextTurns.entries()) {
+      await writeFile(controlPath, controlFor(next));
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: `Message ${turn + 2}.` }));
+      await waitFor(`message ${turn + 2} to end`, () => ended(turn + 2));
+    }
     const threadId = store.activeProviderSession(agent.id)?.externalSessionId ?? "missing";
     const selectedModel = store.get(agent.id)?.model ?? "missing";
     const result: RerouteReport = {
       name: entry.name,
-      reason: entry.reason,
+      reasons: entry.turns.map((turn) => turn?.reason ?? null),
       selectedModel,
       turnStarts: turnStarts(threadId),
       finalStatuses: agents.listQueue(agent.id).deliveries.map((item) => item.status),
@@ -318,18 +328,20 @@ try {
       passed: false,
     };
     report.reroutes.push(result);
-    assert.equal(result.turnStarts, 2, `${entry.name}: OpenBot did not start two turns`);
-    assert.deepEqual(result.finalStatuses, ["completed", "completed"], `${entry.name}: a message did not complete`);
+    assert.equal(result.turnStarts, entry.turns.length, `${entry.name}: OpenBot started a wrong number of turns`);
+    assert.deepEqual(
+      result.finalStatuses,
+      entry.turns.map(() => "completed"),
+      `${entry.name}: a message did not complete`,
+    );
     assert.deepEqual(
       result.errorEvents,
-      [
-        {
-          code: "agent_warning",
-          message: sourceText(entry.key, { fromModel: selectedModel, toModel: REROUTED_MODEL }),
-          link: entry.link,
-        },
-      ],
-      `${entry.name}: the reroute notice was not shown one time in place of the raw warning`,
+      entry.notices.map((notice) => ({
+        code: "agent_warning",
+        message: sourceText(notice.key, { fromModel: selectedModel, toModel: REROUTED_MODEL }),
+        link: notice.link,
+      })),
+      `${entry.name}: the reroute notices are not the expected notices in place of the raw warning`,
     );
     assert.equal(store.get(agent.id)?.model, selectedModel, `${entry.name}: the selected model changed`);
     result.passed = true;

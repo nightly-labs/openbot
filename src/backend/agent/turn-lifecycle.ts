@@ -517,7 +517,7 @@ export class TurnLifecycle {
   readonly #lastTurnItems = new Map<string, string>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
-  readonly #rerouteNotices = new Map<string, string>();
+  readonly #rerouteNotices = new Map<string, { route: string; turnId: string | null }>();
   readonly #gaveUpRetries = new Map<string, number>();
   readonly #runningTurns = new Map<string, RunningTurn>();
   readonly #unreadReports = new Map<string, Map<string, string>>();
@@ -2312,6 +2312,7 @@ export class TurnLifecycle {
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         this.#releaseQuietAnswers(turnId);
         const reported = getString(turn, "status") ?? "completed";
+        if (reported === "completed") this.#forgetEndedReroute(agentId, threadId, turnId);
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
@@ -2481,7 +2482,13 @@ export class TurnLifecycle {
         return;
       }
       case "model/rerouted": {
-        if (agentId && threadId && source.provider === "codex") this.#noteReroute(agentId, threadId, params);
+        if (
+          agentId &&
+          threadId &&
+          source.provider === "codex" &&
+          this.#conversation.loadedClientFor(threadId) === source
+        )
+          this.#noteReroute(agentId, threadId, params);
         return;
       }
       case "error":
@@ -2898,8 +2905,10 @@ export class TurnLifecycle {
     if (!fromModel || !toModel || fromModel === toModel) return;
     const chat = `${agentId}:${threadId}`;
     const route = `${fromModel}\n${toModel}`;
-    if (this.#rerouteNotices.get(chat) === route) return;
-    this.#rerouteNotices.set(chat, route);
+    const turnId = getString(params, "turnId");
+    const shown = this.#rerouteNotices.get(chat)?.route === route;
+    this.#rerouteNotices.set(chat, { route, turnId });
+    if (shown) return;
     const cyber = getString(params, "reason") === CODEX_CYBER_REROUTE;
     this.#hooks.emitError(
       "agent_warning",
@@ -2908,9 +2917,14 @@ export class TurnLifecycle {
         toModel,
       }),
       agentId,
-      { provider: "codex", model: toModel, turnId: getString(params, "turnId"), severity: "warning" },
+      { provider: "codex", model: toModel, turnId, severity: "warning" },
       cyber ? OPENAI_CYBER_ACCESS_URL : undefined,
     );
+  }
+
+  #forgetEndedReroute(agentId: string, threadId: string, turnId: string): void {
+    const chat = `${agentId}:${threadId}`;
+    if (this.#rerouteNotices.get(chat)?.turnId !== turnId) this.#rerouteNotices.delete(chat);
   }
 
   #movesToBackupAtCapacity(
