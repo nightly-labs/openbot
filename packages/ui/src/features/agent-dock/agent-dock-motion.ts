@@ -12,25 +12,20 @@ export const STAGE_WIDTH = PANEL_WIDTH + PANEL_GAP + DOCK_WIDTH;
 export const DOCK_LEFT = STAGE_WIDTH - DOCK_WIDTH;
 export const SEAT_CENTER_X = DOCK_LEFT + DOCK_WIDTH / 2;
 const FRAME_EDGE = 5;
+const FLANGE = 20;
 const PROFILE_WIDTH = 84.8;
 type ProfilePoint = readonly [width: number, distance: number];
 const PROFILE_START: ProfilePoint = [PROFILE_WIDTH, 0];
+const PROFILE_NARROW: ProfilePoint = [19, 38];
+const PROFILE_TIP: ProfilePoint = [0, 64];
 const PROFILE: readonly (readonly [ProfilePoint, ProfilePoint, ProfilePoint])[] = [
   [
     [84.8, 15],
     [70, 30],
     [54, 30],
   ],
-  [
-    [36, 30],
-    [24, 34.5],
-    [19, 38],
-  ],
-  [
-    [11, 43.5],
-    [2, 54],
-    [0, 64],
-  ],
+  [[36, 30], [24, 34.5], PROFILE_NARROW],
+  [[11, 43.5], [2, 54], PROFILE_TIP],
 ];
 const BEND = 30;
 const HANDLE_CENTER: ProfilePoint = [49.6, 80.5];
@@ -39,6 +34,7 @@ export const HANDLE_STROKE = 4;
 
 export const LIQUID_WIDTH = STAGE_WIDTH + LIQUID_PAD + 60;
 export const LIQUID_HEIGHT = PANEL_HEIGHT + LIQUID_PAD * 2;
+export const DOCK_FRAME_X = LIQUID_PAD + STAGE_WIDTH - FRAME_EDGE;
 
 export const SEAT_PITCH = SEAT + SEAT_GAP;
 const MAX_SEAT_VIEW = 8 * SEAT_PITCH + SEAT / 2;
@@ -76,7 +72,7 @@ export function dockBand(height: number, stretch = 0) {
 function profileFrame(height: number, stretch: number) {
   const { top, bottom } = dockBand(height, stretch);
   const side = LIQUID_PAD + DOCK_LEFT;
-  const frame = LIQUID_PAD + STAGE_WIDTH - FRAME_EDGE;
+  const frame = DOCK_FRAME_X;
   const scale = (frame - side) / PROFILE_WIDTH;
   const x = (width: number) => frame - width * scale;
   const up = (distance: number) => top + (BEND - distance) * scale;
@@ -100,16 +96,55 @@ export function dockPath(height: number, stretch = 0) {
   const tipTop = up(from[1]);
   const tipBottom = down(from[1]);
   return [
-    `M ${right} ${tipTop - 20}`,
-    `L ${frame} ${tipTop - 20}`,
+    `M ${right} ${tipTop - FLANGE}`,
+    `L ${frame} ${tipTop - FLANGE}`,
     `L ${frame} ${tipTop}`,
     ...topEnd,
     `L ${point(down, PROFILE_START)}`,
     ...bottomEnd,
-    `L ${frame} ${tipBottom + 20}`,
-    `L ${right} ${tipBottom + 20}`,
+    `L ${frame} ${tipBottom + FLANGE}`,
+    `L ${right} ${tipBottom + FLANGE}`,
     "Z",
   ].join(" ");
+}
+
+export interface DockShapeBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function dockShapeBoxes(height: number, stretch: number, withFlange: boolean): DockShapeBox[] {
+  const { x, up, down } = profileFrame(height, stretch);
+  const edge = LIQUID_PAD + STAGE_WIDTH;
+  const flange = withFlange ? FLANGE : 0;
+  const side = x(PROFILE_WIDTH);
+  const tip = x(PROFILE_NARROW[0]);
+  const coreTop = up(PROFILE_NARROW[1]);
+  const coreBottom = down(PROFILE_NARROW[1]);
+  const tipTop = up(PROFILE_TIP[1]) - flange;
+  const tipBottom = down(PROFILE_TIP[1]) + flange;
+  return [
+    { x: side, y: coreTop, width: edge - side, height: coreBottom - coreTop },
+    { x: tip, y: tipTop, width: edge - tip, height: coreTop - tipTop },
+    { x: tip, y: coreBottom, width: edge - tip, height: tipBottom - coreBottom },
+  ];
+}
+
+export function dockHandleBoxes(height: number, stretch: number, reach: number): DockShapeBox[] {
+  const { scale, x, down } = profileFrame(height, stretch);
+  const [width, distance] = HANDLE_CENTER;
+  const centerX = x(width);
+  const centerY = down(distance);
+  const radius = HANDLE_RADIUS * scale;
+  const inner = Math.max(0, radius - reach) * Math.SQRT1_2;
+  const outer = radius + reach;
+  const diagonal = outer * Math.SQRT1_2;
+  return [
+    { x: centerX - reach, y: centerY - outer, width: reach + diagonal, height: outer - inner },
+    { x: centerX + inner, y: centerY - diagonal, width: outer - inner, height: diagonal + reach },
+  ];
 }
 
 export function dockHandlePath(height: number, stretch = 0) {
