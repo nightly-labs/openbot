@@ -53,6 +53,7 @@ export const messages = {
     "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Die Felder können wieder leer sein. Gib alle Werte erneut ein und schließe jede Prüfung auf der Seite ab. Schließe die Anmeldung ab und lade die Browserseite neu, bevor du „Fertig“ wählst. Die Seitenprüfung bleibt gesperrt, bis die Seite neu geladen wurde.",
   "prompt.browser.continuing": "{name} fährt fort.",
   "prompt.browser.cancelledBody": "Der Browserschritt wurde abgebrochen.",
+  "prompt.browser.pageStopped": "Die Seite ist abgestürzt. Lade sie neu, um fortzufahren.",
   "prompt.browser.pendingBody":
     "Öffne die Seite, um die Anmeldung, Verifizierung oder Zustimmung abzuschließen. Lass {name} danach fortfahren.",
   "prompt.browser.openPage": "{title} öffnen",

@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Browser",
   "browser.empty.title": "Seite öffnen",
   "browser.empty.description": "Der Agent kann hier während seiner Arbeit im Internet surfen.",
+  "browser.pageStopped.title": "Die Seite ist abgestürzt",
+  "browser.pageStopped.description": "Lade die Seite neu, um fortzufahren.",
   "browser.address.label": "Browseradresse",
   "browser.address.placeholder": "Google durchsuchen oder URL eingeben",
   "browser.tabs.label": "Browser-Tabs",

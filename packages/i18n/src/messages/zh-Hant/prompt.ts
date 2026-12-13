@@ -53,6 +53,7 @@ export const messages = {
     "OpenBot 無法完成密碼或驗證碼的輸入。這些欄位可能已再次變空。請重新輸入所有值，並完成頁面上的所有驗證。完成登入後，請先重新載入瀏覽器頁面，再選擇「我已完成」。在頁面重新載入之前，頁面檢查會一直被阻止。",
   "prompt.browser.continuing": "{name} 繼續執行中。",
   "prompt.browser.cancelledBody": "這個瀏覽器步驟已被取消。",
+  "prompt.browser.pageStopped": "頁面已停止執行。請重新載入以繼續。",
   "prompt.browser.pendingBody": "開啟頁面，完成登入、驗證或授權，然後讓 {name} 繼續。",
   "prompt.browser.openPage": "開啟{title}",
   "prompt.browser.openFailed": "無法在主視窗中開啟頁面，請重試。",

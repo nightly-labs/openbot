@@ -53,6 +53,7 @@ export const messages = {
     "O OpenBot não conseguiu terminar de digitar a senha ou o código. Os campos podem estar vazios de novo. Digite todos os valores outra vez e conclua qualquer verificação na página. Termine o login e recarregue a página do navegador antes de escolher “Terminei”. A inspeção da página continua bloqueada até ela ser recarregada.",
   "prompt.browser.continuing": "{name} segue com a tarefa.",
   "prompt.browser.cancelledBody": "A etapa do navegador foi cancelada.",
+  "prompt.browser.pageStopped": "A página parou. Recarregue-a para continuar.",
   "prompt.browser.pendingBody":
     "Abra a página para concluir o login, a verificação ou o consentimento. Depois deixe {name} continuar.",
   "prompt.browser.openPage": "Ir para {title}",

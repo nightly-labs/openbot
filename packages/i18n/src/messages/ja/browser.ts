@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "ブラウザー",
   "browser.empty.title": "ページを開いてください",
   "browser.empty.description": "エージェントは作業中にここでブラウズできます。",
+  "browser.pageStopped.title": "ページが停止しました",
+  "browser.pageStopped.description": "続行するには、ページを再読み込みしてください。",
   "browser.address.label": "ブラウザーのアドレス",
   "browser.address.placeholder": "Google で検索するか URL を入力してください",
   "browser.tabs.label": "ブラウザーのタブ",

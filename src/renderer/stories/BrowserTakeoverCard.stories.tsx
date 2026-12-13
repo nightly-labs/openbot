@@ -54,6 +54,10 @@ export const PreviewUnavailable: Story = {
   args: { preview: null, previewStatus: "failed" },
 };
 
+export const PageStopped: Story = {
+  args: { tab: { ...tab, pageStopped: true }, preview: null, previewStatus: "failed", onReload: fn() },
+};
+
 export const Narrow: Story = {
   render: (args) => (
     <div style={{ width: "340px", "max-width": "100%" }}>

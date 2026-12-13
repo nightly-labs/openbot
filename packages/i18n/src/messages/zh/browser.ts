@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "浏览器",
   "browser.empty.title": "打开页面",
   "browser.empty.description": "助手工作时可以在这里浏览。",
+  "browser.pageStopped.title": "页面已停止运行",
+  "browser.pageStopped.description": "重新加载页面以继续。",
   "browser.address.label": "浏览器地址栏",
   "browser.address.placeholder": "在 Google 中搜索或输入网址",
   "browser.tabs.label": "浏览器的标签页",

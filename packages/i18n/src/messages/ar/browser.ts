@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "المتصفح",
   "browser.empty.title": "افتح صفحة",
   "browser.empty.description": "يمكن للوكيل التصفح هنا أثناء عمله.",
+  "browser.pageStopped.title": "توقفت الصفحة",
+  "browser.pageStopped.description": "أعد تحميل الصفحة للمتابعة.",
   "browser.address.label": "عنوان المتصفح",
   "browser.address.placeholder": "ابحث في Google أو أدخل عنوان URL",
   "browser.tabs.label": "علامات تبويب المتصفح",

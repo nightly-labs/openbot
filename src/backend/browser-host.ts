@@ -1814,9 +1814,18 @@ export class BrowserHost {
 
   #endUserControl(tabId: string): void {
     this.#userControlTabIds.delete(tabId);
+    this.#reloadStoppedPageForAgent(tabId);
     this.#teachRecordings.delete(tabId);
     this.#completeUserControlWaiters(tabId);
     this.#emitChanged();
+  }
+
+  #reloadStoppedPageForAgent(tabId: string): void {
+    const tab = this.#tabs.get(tabId);
+    if (!tab?.pageStopped || tab.secret || tab.filledCard || tab.pendingRestore || tab.contents.isDestroyed()) return;
+    if (this.#takeoverTabIds.has(tabId) || this.#userControlTabIds.has(tabId) || !tab.contents.isCrashed()) return;
+    tab.pendingRestore = () => reloadCrashedPage(tab);
+    tab.diagnostics.add({ kind: "load", level: "error", message: BROWSER_PAGE_CRASH_RELOADED });
   }
 
   #completeUserControlWaiters(tabId: string): void {
@@ -2300,6 +2309,7 @@ export class BrowserHost {
     }
     this.#takeoverTabIds.delete(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
+    this.#reloadStoppedPageForAgent(tabId);
     this.#syncAttachedView();
     this.#emitChanged();
     const protection = tab?.secret;
@@ -4461,12 +4471,13 @@ export class BrowserHost {
       if (tab.endingSilentPage) return;
       tab.crashes = (tab.crashes ?? 0) + 1;
       if (tab.secret) return;
+      const heldByPerson = this.#takeoverTabIds.has(tab.id) || this.#userControlTabIds.has(tab.id);
       const reload =
         (tab.ownerThreadId !== null || tab.ownerAgentId !== null) &&
         !tab.filledCard &&
         !tab.pendingRestore &&
-        !this.#takeoverTabIds.has(tab.id) &&
-        !this.#userControlTabIds.has(tab.id);
+        !heldByPerson;
+      if (heldByPerson && !tab.filledCard && !tab.pendingRestore) tab.pageStopped = true;
       tab.diagnostics.add({
         kind: "load",
         level: "error",
@@ -4508,6 +4519,7 @@ export class BrowserHost {
       if (this.#locations.navigated(tab.id, locationOrigin(url)) && this.#sharedLocations.delete(tab.id))
         void runCauseEffect(tab.engine.setLocation(null)).catch(() => {});
       tab.documents += 1;
+      delete tab.pageStopped;
       this.#releaseScriptedDocument(tab);
       if (tab.secretDocument) {
         tab.secretDocument = false;

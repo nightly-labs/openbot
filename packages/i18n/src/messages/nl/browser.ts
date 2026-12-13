@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Browser",
   "browser.empty.title": "Open een pagina",
   "browser.empty.description": "De agent kan hier browsen terwijl hij werkt.",
+  "browser.pageStopped.title": "De pagina is gestopt",
+  "browser.pageStopped.description": "Laad de pagina opnieuw om verder te gaan.",
   "browser.address.label": "Browseradres",
   "browser.address.placeholder": "Zoek met Google of voer een URL in",
   "browser.tabs.label": "Browsertabbladen",

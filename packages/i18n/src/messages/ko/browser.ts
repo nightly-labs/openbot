@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "브라우저",
   "browser.empty.title": "페이지 열기",
   "browser.empty.description": "에이전트가 작업하는 동안 여기서 탐색할 수 있어요.",
+  "browser.pageStopped.title": "페이지가 멈췄어요",
+  "browser.pageStopped.description": "계속하려면 페이지를 새로고침해 주세요.",
   "browser.address.label": "브라우저 주소",
   "browser.address.placeholder": "Google 검색 또는 URL 입력",
   "browser.tabs.label": "브라우저 탭",

@@ -52,6 +52,7 @@ export const messages = defineMessages("prompt", {
     "OpenBot could not finish entering the password or code. The fields can be empty again. Type all values again and complete any check on the page. Finish sign-in, then reload the browser page before choosing “I’m done”. Page inspection stays blocked until the page reloads.",
   "prompt.browser.continuing": "{name} is continuing.",
   "prompt.browser.cancelledBody": "The browser step was cancelled.",
+  "prompt.browser.pageStopped": "The page stopped. Reload it to continue.",
   "prompt.browser.pendingBody":
     "Open the page to finish the sign-in, verification, or consent. Then let {name} continue.",
   "prompt.browser.openPage": "Open {title}",

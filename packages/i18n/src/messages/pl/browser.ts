@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Przeglądarka",
   "browser.empty.title": "Otwórz stronę",
   "browser.empty.description": "Agent może tu przeglądać strony podczas pracy.",
+  "browser.pageStopped.title": "Strona przestała działać",
+  "browser.pageStopped.description": "Odśwież stronę, aby kontynuować.",
   "browser.address.label": "Adres w przeglądarce",
   "browser.address.placeholder": "Szukaj w Google lub wpisz URL",
   "browser.tabs.label": "Karty przeglądarki",

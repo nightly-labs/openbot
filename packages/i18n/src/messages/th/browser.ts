@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "เบราว์เซอร์",
   "browser.empty.title": "เปิดหน้าเว็บ",
   "browser.empty.description": "เอเจนต์ท่องเว็บที่นี่ได้ขณะทำงาน",
+  "browser.pageStopped.title": "หน้าเว็บหยุดทำงาน",
+  "browser.pageStopped.description": "โหลดหน้าเว็บซ้ำเพื่อดำเนินการต่อ",
   "browser.address.label": "ที่อยู่เบราว์เซอร์",
   "browser.address.placeholder": "ค้นหาด้วย Google หรือป้อน URL",
   "browser.tabs.label": "แท็บเบราว์เซอร์",

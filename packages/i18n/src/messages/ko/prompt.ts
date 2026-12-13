@@ -53,6 +53,7 @@ export const messages = {
     "OpenBot이 비밀번호 또는 코드를 끝까지 입력하지 못했어요. 입력란이 다시 비어 있을 수 있어요. 모든 값을 다시 입력하고 페이지의 확인 단계를 마쳐 주세요. 로그인을 마친 다음 “완료했어요”를 선택하기 전에 브라우저 페이지를 새로 고쳐 주세요. 페이지를 새로 고칠 때까지 페이지 검사가 차단돼요.",
   "prompt.browser.continuing": "{name}이(가) 이어서 진행하는 중이에요.",
   "prompt.browser.cancelledBody": "브라우저 단계가 취소되었어요.",
+  "prompt.browser.pageStopped": "페이지가 멈췄어요. 계속하려면 새로고침해 주세요.",
   "prompt.browser.pendingBody":
     "페이지를 열어 로그인, 인증 또는 동의를 완료해 주세요. 그런 다음 {name}이(가) 이어서 진행하게 해 주세요.",
   "prompt.browser.openPage": "{title} 열기",
