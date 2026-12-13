@@ -614,8 +614,9 @@ cut names separated by commas:
     home that is less than 1 s old is the same risk that the colo cache of the homes
     (`SIGNAL_ROUTE_CACHE_TTL_S`) and `ingressHome` accept now: one ticket can use the old home, and
     the Worker can write `ingress_signal_home` one more time.
-  - The route batch runs in the session at the client bookmark when the host sends
-    `X-OpenBot-D1-Bookmark`. That session shows all the writes that the host saw before. Thus, a route
+  - When the ticket asks only for webhook and Telegram routes, the route batch runs in the session at
+    the client bookmark when the host sends `X-OpenBot-D1-Bookmark`. That session shows all the writes
+    that the host saw before. Thus, a route
     that the host registered is in the ticket. The desktop host sends the bookmark that it got from
     its last account request. When the host sends no bookmark, the route batch stays on the primary.
     The reason is the webhook route: after a host registers a webhook route
@@ -624,7 +625,9 @@ cut names separated by commas:
     for a ticket on a timer, and Signal resumes the ingress socket with the routes of the old ticket.
     Thus, a replica that does not have the new route yet keeps the route out of the ticket until the
     next reconnect, and Signal sends 503 for that route. A replica read without a bookmark is not
-    safe for this case.
+    safe for this case. A ticket that also asks for Slack or Discord routes reads all routes on the
+    primary: the browser writes those routes in the OAuth callback, and the host bookmark does not
+    show that write.
   - The webhook query compares `account_id` with the `owner_user_id` of the authenticated host, not
     with a subquery on `remote_hosts`. The ticket signs the same value as `userId`. Thus, the owner
     guard uses no replica data. The host authentication (`authenticateHost`) does not change.

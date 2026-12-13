@@ -4966,9 +4966,11 @@ export class RemoteControlPlane {
       };
       const reads = INGRESS_TICKET_ROUTES.filter((route) => wanted.has(route) && configured[route]);
       const cut = dependencies.addBackCuts.has("ingress");
-      const routeReads: Pick<D1Database, "prepare" | "batch"> = cut
-        ? (clientReplicaD1(dependencies.database) ?? dependencies.database)
-        : dependencies.database;
+      const hostWrittenRoutes = reads.every((route) => route === "webhook" || route === "telegram");
+      const routeReads: Pick<D1Database, "prepare" | "batch"> =
+        cut && hostWrittenRoutes
+          ? (clientReplicaD1(dependencies.database) ?? dependencies.database)
+          : dependencies.database;
       const statements = reads.map((route) =>
         cut
           ? routeReads
