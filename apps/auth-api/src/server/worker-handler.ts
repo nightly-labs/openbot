@@ -31,7 +31,7 @@ import { CreditMediaService } from "./credit-media-service";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
-import { hostD1Main, tickHostD1 } from "./host-d1";
+import { hostD1, hostD1Main, tickHostD1 } from "./host-d1";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
@@ -320,6 +320,7 @@ export function createWorkerHandler(
                     undefined,
                     false,
                     appsD1Main(bindings),
+                    hostD1(bindings),
                   ).cleanup(now)
                 : Effect.succeed(null),
             ),
@@ -509,7 +510,7 @@ const tickAccountActivity = Effect.fn("AccountActivity.tick")(function* (binding
 
 const tickHostedPool = Effect.fn("HostedPool.tick")(function* (bindings: SalesBindings, now: number) {
   if (!bindings.OPENPANEL_CLIENT_ID?.trim() || !bindings.OPENPANEL_CLIENT_SECRET?.trim()) return;
-  const groups = yield* readHostedPool(bindings.DB, now);
+  const groups = yield* readHostedPool({ database: bindings.DB, hosts: hostD1(bindings) }, now);
   if (groups.length === 0) return;
   const { analytics, flush } = tickAnalytics(bindings);
   for (const group of groups) analytics.track(null, { name: "hosted_pool_snapshot", group });
@@ -665,6 +666,7 @@ function tickAccountDeletion(
   let remote: RemoteControlPlane | null = null;
   const deletion = createAccountDeletion({
     database: bindings.DB,
+    hosts: hostD1(bindings),
     repository: new D1AuthRepository(bindings.DB, {
       sessionTruth: sessionTruth(bindings, later),
       remoteSessionEnds: remoteSessionEndPush(bindings, later),

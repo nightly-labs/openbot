@@ -18,8 +18,10 @@ const CUSTOM_SERVER_PAID_SQL = CUSTOM_SERVER_PAID_STATUSES.map((status) => `'${s
 
 export const ACCOUNT_DELETION_PAID_PLANS_SQL = `SELECT
   (SELECT COUNT(*) FROM billing_subscriptions WHERE user_id = ?1 AND status IN ${OPEN_STATUSES_SQL})
-  + (SELECT COUNT(*) FROM licenses WHERE user_id = ?1 AND status IN ${OPEN_STATUSES_SQL})
-  + (SELECT COUNT(*) FROM hosted_servers WHERE owner_user_id = ?1 AND desired_state != 'deleted')
+  + (SELECT COUNT(*) FROM licenses WHERE user_id = ?1 AND status IN ${OPEN_STATUSES_SQL}) AS count`;
+
+export const ACCOUNT_DELETION_PAID_SERVERS_SQL = `SELECT
+  (SELECT COUNT(*) FROM hosted_servers WHERE owner_user_id = ?1 AND desired_state != 'deleted')
   + (SELECT COUNT(*) FROM remote_hosts h JOIN custom_server_offers o ON o.host_id = h.host_id
       WHERE h.owner_user_id = ?1 AND o.subscription_status IN (${CUSTOM_SERVER_PAID_SQL})) AS count`;
 
@@ -70,6 +72,7 @@ export interface AccountDeletionRemote {
 
 export interface AccountDeletionOptions {
   database: D1Database;
+  hosts?: D1Database;
   now?: () => number;
   remote: () => AccountDeletionRemote;
   closeAccount: (userId: string, now: number) => Effect.Effect<void, unknown>;
@@ -111,14 +114,21 @@ export class AccountDeletion {
 
   readonly blockers = Effect.fn("AccountDeletion.blockers")(function* (this: AccountDeletion, userId: string) {
     const database = this.#options.database;
-    const [paid, shared] = yield* deletionCall(() =>
-      database.batch<{ count: number }>([
-        database.prepare(ACCOUNT_DELETION_PAID_PLANS_SQL).bind(userId),
-        database.prepare(ACCOUNT_DELETION_SHARED_SERVERS_SQL).bind(userId),
-      ]),
+    const hosts = this.#options.hosts ?? database;
+    const [plans, [servers, shared]] = yield* Effect.all(
+      [
+        deletionCall(() => database.prepare(ACCOUNT_DELETION_PAID_PLANS_SQL).bind(userId).first<{ count: number }>()),
+        deletionCall(() =>
+          hosts.batch<{ count: number }>([
+            hosts.prepare(ACCOUNT_DELETION_PAID_SERVERS_SQL).bind(userId),
+            hosts.prepare(ACCOUNT_DELETION_SHARED_SERVERS_SQL).bind(userId),
+          ]),
+        ),
+      ],
+      { concurrency: "unbounded" },
     );
     return {
-      paidPlans: paid?.results[0]?.count ?? 0,
+      paidPlans: (plans?.count ?? 0) + (servers?.results[0]?.count ?? 0),
       sharedServers: shared?.results[0]?.count ?? 0,
     } satisfies AccountDeletionBlockers;
   });

@@ -151,6 +151,7 @@ export function requestAccountDeletion(): AccountDeletion {
   const bindings = requireWorkerBindings(env);
   return createAccountDeletion({
     database: bindings.DB,
+    hosts: hostD1(bindings),
     repository: authRepository(bindings),
     remote: lazyRemoteControlPlane(bindings),
     avatars: bindings.AVATARS,
@@ -252,7 +253,14 @@ export function requestHostedSiteScope(request: Request, userId: string) {
 
 export function requestAdoptUnlinkedHostedSites(userId: string, serverId: string) {
   const bindings = requireWorkerBindings(env);
-  return adoptUnlinkedHostedSites(appsD1(bindings), userId, serverId, Date.now(), appsD1Main(bindings));
+  return adoptUnlinkedHostedSites(
+    appsD1(bindings),
+    userId,
+    serverId,
+    Date.now(),
+    appsD1Main(bindings),
+    hostD1(bindings),
+  );
 }
 
 export function requestHostedSiteService(): HostedSiteService {
@@ -265,6 +273,7 @@ export function requestHostedSiteService(): HostedSiteService {
     bindings.SITE_LOCAL_ORIGIN,
     bindings.SITE_UPLOAD_BATCH_READS?.trim() === "on",
     appsD1Main(bindings),
+    hostD1(bindings),
   );
 }
 

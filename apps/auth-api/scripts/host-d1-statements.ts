@@ -20,7 +20,6 @@ const TRUTH_COPY =
   "Copies host truth with the auth state of each session. Before write mode, read the auth state first, then write the copy with the read values.";
 const APPS_ROWS =
   "Writes Apps D1 rows from host rows. Before write mode, read the host rows first, then write the ids to Apps D1.";
-const PR3_AREA = "hosted servers, billing and company sign-in";
 
 export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/auth-event-push.ts#statement:14c2da4a20d3", reason: AUTH_EVENTS },
@@ -53,7 +52,6 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/hosted-server-service.ts#statement:7ca0c5b45e6f", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#statement:b1353e72509a", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#statement:ebd5adf1b3b5", reason: MAIN_GUARD },
-  { key: "src/server/hosted-site-server.ts#statement:f57c2e318318", reason: APPS_ROWS },
   { key: "src/server/remote-control-plane.ts#batch:0ff19bcde675", reason: MAIN_GUARD },
   { key: "src/server/remote-control-plane.ts#batch:135d339e0068", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#batch:3396fc055d53", reason: AUTH_EVENTS },
@@ -86,21 +84,4 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/slack-app.ts#batch:df5d2e8f5187", reason: AUTH_EVENTS },
 ];
 
-export const HOST_D1_PENDING_STATEMENTS: readonly HostD1PendingStatement[] = [
-  { key: "src/server/account-deletion.ts#statement:329045c4beac", area: PR3_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:b19692c643f3", area: PR3_AREA },
-  { key: "src/server/billing-service.ts#statement:05098a8e9d51", area: PR3_AREA },
-  { key: "src/server/billing-service.ts#statement:2bfd79f495af", area: PR3_AREA },
-  { key: "src/server/billing-service.ts#statement:7f4a5d1bebc4", area: PR3_AREA },
-  { key: "src/server/billing-service.ts#statement:daba8efe20d0", area: PR3_AREA },
-  { key: "src/server/company-sign-in.ts#statement:4fa199af7f75", area: PR3_AREA },
-  { key: "src/server/hosted-pool-snapshot.ts#statement:0ac9ea0b23b3", area: PR3_AREA },
-  { key: "src/server/hosted-server-service.ts#statement:2c3975f2fed2", area: PR3_AREA },
-  { key: "src/server/hosted-server-service.ts#statement:6d5645c326c2", area: PR3_AREA },
-  { key: "src/server/hosted-server-service.ts#statement:88a327571e61", area: PR3_AREA },
-  { key: "src/server/hosted-server-service.ts#statement:923a28341c23", area: PR3_AREA },
-  { key: "src/server/hosted-server-service.ts#statement:eaf3a339ed2b", area: PR3_AREA },
-  { key: "src/server/hosted-site-server.ts#statement:2bc0a2c6e34a", area: PR3_AREA },
-  { key: "src/server/hosted-site-server.ts#statement:b1dbe11e0f52", area: PR3_AREA },
-  { key: "src/server/hosted-site-server.ts#statement:e34e0c3de1c7", area: PR3_AREA },
-];
+export const HOST_D1_PENDING_STATEMENTS: readonly HostD1PendingStatement[] = [];

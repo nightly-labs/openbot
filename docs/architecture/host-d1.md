@@ -453,7 +453,7 @@ statement or batch that names a host table (`host-d1-tables.ts`) and a table of 
 
 - `HOST_D1_KEPT_STATEMENTS`: a write that must stay atomic while truth is on the main D1, with the
   plan for it.
-- `HOST_D1_PENDING_STATEMENTS`: a read that a later PR of this step moves.
+- `HOST_D1_PENDING_STATEMENTS`: a read that must still move. It is empty after this step.
 
 The scan fails when a crossing is not listed, when an entry does not match a statement, when a read
 is kept, or when `HostD1Mode` has a `write` mode while a listed entry remains. This last check is the
@@ -486,14 +486,20 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `credit-codes.ts`, `credit-service.ts` | `redeemCreditCode`, `#fulfil` | `remote_memberships` | `users` | The account read and the membership read run in parallel. No membership read without a server. |
 | `license-service.ts` | `getState` (`licenseUserRows`, `licenseCoverageRows`) | `remote_memberships`, `remote_hosts` | `users`, `licenses` | The members (or the owners), then one `users` read with `json_each`. Users that are gone are dropped. No coverage read when the user is a member of no other owner's server. |
 | `server-usage.ts` | `recordServerUsage` | `remote_hosts` | `users` | The host read and the owner read run in parallel. No usage is recorded when one row is missing or analytics is off. |
+| `account-deletion.ts` | `blockers` | `hosted_servers`, `remote_hosts`, `custom_server_offers` | `billing_subscriptions`, `licenses` | The paid plans read (`ACCOUNT_DELETION_PAID_PLANS_SQL`) on the main D1 and the host batch (`ACCOUNT_DELETION_PAID_SERVERS_SQL` and the shared servers) run in parallel. The paid count is the sum of the two counts. |
+| `billing-service.ts` | `getState` (`serverPlanRows`) | `hosted_servers`, `remote_hosts`, `remote_owner_transfers`, plan moves | `billing_subscriptions` | The subscriptions of the account, then one host read of their servers with `json_each`. The code sorts the rows as the SQL did: names with no value last, then the ASCII name without case, then `updated_at` from new to old. No host read with no subscription. |
+| `billing-service.ts` | `buyStorage`, `#planChangeTarget` (`ownedHostedServer`) | `hosted_servers` | `billing_subscriptions` | The subscription read gives the server, then the host read checks the owner, the operator machine and the storage tier. |
+| `billing-service.ts` | `#firstPlanStarted` | `hosted_servers` | `users` | The email read and the server name read run in parallel. The email goes only when both rows exist. |
+| `company-sign-in.ts` | `scimUser` | `company_sign_in_domains`, `company_sign_in_users` | `users` | The user read (by id or by email), then one host read of the domain and the managed user. No user, or an email outside the domains, gives no user. |
+| `hosted-pool-snapshot.ts` | `readHostedPool` | `operator_hosts`, `hosted_servers` | `billing_subscriptions` | The machines and their servers, then one `billing_subscriptions` read grouped by server with `json_each`. No plan read when no machine has a server. |
+| `hosted-server-service.ts` | `create` (unpaid reuse), `tick` (plan changes, abandoned unpaid servers, ended plans) | `hosted_servers` | `billing_subscriptions` | `pickHostedRows`: the candidates on the host database, then the plan facts of their servers (open and entitled) on the main D1, then the full rows of the picked servers. The code keeps the order and the limit of the SQL. No main read with no candidate. |
+| `hosted-server-service.ts` | `reportActivity` (the read when the lifecycle write changes nothing) | `hosted_servers` | `auth_sessions` | The account session read by token hash, then the server read by `auth_session_id`. |
+| `hosted-site-server.ts`, `billing-entitlement.ts` | `resolveHostedSiteBucket`, `adoptUnlinkedHostedSites` (`entitledServerIds`, which replaces `serverPlanEntitledSql`) | `remote_hosts`, `hosted_servers`, `remote_owner_transfers` | `billing_subscriptions` (main), `server_site_limits`, `hosted_sites` (Apps D1) | Each environment now uses the path that production uses with Apps D1 on: the custom limit on Apps D1, then the server check on the host database. The entitled subscriptions of the user's servers on the main D1, then the accepted transfers on the host database only for a subscription that another user pays. The adopt reads the host first, then writes Apps D1. |
 
 `hostCopyRows` keeps one bookmark for its reads. Its listings (`hostListingRows`) read the hosts in
 one session and the payments in a second session, and keep the newer bookmark of the two. This is
 correct while `hostD1` gives `DB`. Step 6 must keep one bookmark for each database there, because a
 main D1 bookmark means nothing to `HOST_DB`.
-
-`hosted-server-service.ts` and `hosted-site-server.ts` give the main D1 handle as `hosts` to
-`getServerEntitlement` until the third PR of this step.
 
 `sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
 is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
@@ -527,12 +533,24 @@ on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
 | Credit spend from a server wallet | 1 | 1 | 0 + 1 |
 | Server usage report | 1 | 2, in parallel | 1 + 1 |
 | License state (`getState`) | 2 | 3-4 | 2 + 1-2 |
+| Account deletion blockers | 1 batch | 1 read + 1 batch, in parallel | 1 + 1 batch |
+| Billing state server plans (`getState`) | 1 | 2 | 1 + 1 |
+| Storage buy, plan change target | 1 | 2 | 1 + 1 |
+| First plan email (`#firstPlanStarted`) | 1 | 2, in parallel | 1 + 1 |
+| SCIM user read (`scimUser`) | 1 | 2 | 1 + 1 |
+| Hosted pool snapshot (cron) | 1 | 2 | 1 + 1 |
+| Hosted tick: plan changes, abandoned unpaid servers, ended plans (cron, each) | 1 | 1 with no candidate, else 3 | 0-1 + 1-2 |
+| Hosted create, unpaid reuse | 1 | 1-3 | 0-1 + 1-2 |
+| Hosted activity report, when the lifecycle write changes nothing | 1 | 2 | 1 + 1 |
+| Site bucket, custom limit (Apps D1 on, as production) | 1 Apps + 1 main | 1 Apps + 1 | 1 Apps + 0 + 1 |
+| Site bucket, shared (Apps D1 on, as production) | 1 Apps + 1 main | 1 Apps + 1-2 | 1 Apps + 1 + 0-1 |
 
 The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
 is the same as before or lower, with one exception: a host list with a pending incoming owner
 transfer makes 2 main D1 reads (payments and senders) instead of 1. A pending transfer is rare and
-ends when the receiver accepts or declines it. The owners read runs on the main D1 also when the
-token owner reads or the session truth object are on, as the old `EXISTS` did.
+ends when the receiver accepts or declines it. With Apps D1 `off` (preview and test), the site bucket
+now makes the split reads that production makes, not one joined read. The owners read runs on the
+main D1 also when the token owner reads or the session truth object are on, as the old `EXISTS` did.
 
 ### Kept writes
 
@@ -546,16 +564,12 @@ mode. The scan blocks a `write` mode while one remains.
 | Ordered writes: write the account session first, then the mobile link rows; undo the first write when the second fails. | `d1-auth-repository.ts` (`redeemMobileConnectLink`, `replaceMobileConnectLink`, `revokeMobileConnectLink`, `redeemMobileAuthTicket`, `closeAccount`) |
 | Ordered writes: write the user, then the company user; a retry completes it. | `company-sign-in.ts` (`scimCreate`) |
 | Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
-| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change), `hosted-site-server.ts` (`limitReason`) |
+| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 
 ### Pending reads
 
-The third PR of this step moves these reads. Each PR removes its entries from
-`HOST_D1_PENDING_STATEMENTS`.
-
-| Area | Files |
-| --- | --- |
-| Hosted servers, billing and company sign-in | `hosted-server-service.ts` (`create`, `tick`, `reportActivity`), `billing-service.ts` (`getState`, `buyStorage`, `#planChangeTarget`, `#firstPlanStarted`), `company-sign-in.ts` (`scimUser`), `account-deletion.ts`, `hosted-site-server.ts` (with `serverPlanEntitledSql` of `billing-entitlement.ts`), `hosted-pool-snapshot.ts` |
+None. `HOST_D1_PENDING_STATEMENTS` is empty. A new read that joins a host table with another
+database fails the scan.
 
 ## Later steps
 
@@ -570,9 +584,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
 4. Bookmarks for each database: done, see
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
-5. Statement moves: in progress, see [Statement moves](#statement-moves). The session and ticket
-   reads, and the host list, membership, owner transfer and entitlement reads, are moved. The hosted
-   server, billing and company sign-in reads are pending.
+5. Statement moves: done, see [Statement moves](#statement-moves). Every crossing read is moved.
+   The crossing writes are kept, each with a plan in [Kept writes](#kept-writes).
 6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
    day with 0 compare differences (developer decision, 2026-12-12).
 
@@ -590,6 +603,13 @@ Each step is a separate PR. Each production switch needs the developer's approva
 - The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
   D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
 
+- The hosted tick candidate reads (`pickHostedRows`) have no `LIMIT`: the plan filter is in code, so
+  the host read returns the id, owner and payment state of each server that matches the SQL
+  condition, and the code keeps the first `TICK_BATCH_SIZE`. The old statement scanned the same rows
+  to apply its `EXISTS` filter, so the rows read should be about the same, but the Worker now gets
+  more rows. The number of hosted servers in production was not measured.
+- `test:signin-d1` (the SCIM path of `scimUser`) needs a Worker build and was not run locally. CI
+  runs it.
 - The 70% read share and its parts (51% and 19%) come from the brief of this step. This step did
   not query a production D1.
 - Some tables are host data but are not in this step: `server_claims`, `team_tunnels`,

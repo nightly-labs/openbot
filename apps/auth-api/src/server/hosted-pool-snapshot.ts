@@ -22,7 +22,7 @@ export interface HostedPoolGroup {
   free_in_30d: number;
 }
 
-interface PoolRow {
+interface PoolMachineRow {
   location: string;
   product: string;
   offered: number;
@@ -31,27 +31,53 @@ interface PoolRow {
   observed_state: string | null;
   plan_ended_at: number | null;
   deletion_scheduled_at: number | null;
+}
+
+interface PoolPlan {
   cancel_period_end: number | null;
   renewing: number;
   open_plan: number;
   any_plan: number;
 }
 
-const PLAN_COLUMNS = `h.server_id, h.desired_state, h.observed_state, h.plan_ended_at, h.deletion_scheduled_at,
-  (SELECT MAX(s.current_period_end) FROM billing_subscriptions s
-    WHERE s.server_id = h.server_id AND s.status IN ${OPEN_STATUSES_SQL} AND s.cancel_at_period_end = 1) AS cancel_period_end,
-  EXISTS(SELECT 1 FROM billing_subscriptions s
-    WHERE s.server_id = h.server_id AND s.status IN ${OPEN_STATUSES_SQL} AND s.cancel_at_period_end = 0) AS renewing,
-  EXISTS(SELECT 1 FROM billing_subscriptions s
-    WHERE s.server_id = h.server_id AND s.status IN ${OPEN_STATUSES_SQL}) AS open_plan,
-  EXISTS(SELECT 1 FROM billing_subscriptions s WHERE s.server_id = h.server_id) AS any_plan`;
+type PoolRow = PoolMachineRow & PoolPlan;
 
-export const readHostedPool = Effect.fn("HostedPool.read")(function* (database: D1Database, now: number) {
-  const rows = yield* Effect.tryPromise({
-    try: () =>
-      database
-        .prepare(
-          `SELECT p.location, p.product,
+const NO_PLAN: PoolPlan = { cancel_period_end: null, renewing: 0, open_plan: 0, any_plan: 0 };
+
+const PLAN_COLUMNS = "h.server_id, h.desired_state, h.observed_state, h.plan_ended_at, h.deletion_scheduled_at";
+
+const POOL_PLANS_SQL = `SELECT server_id,
+    MAX(CASE WHEN status IN ${OPEN_STATUSES_SQL} AND cancel_at_period_end = 1 THEN current_period_end END) AS cancel_period_end,
+    COALESCE(MAX(status IN ${OPEN_STATUSES_SQL} AND cancel_at_period_end = 0), 0) AS renewing,
+    COALESCE(MAX(status IN ${OPEN_STATUSES_SQL}), 0) AS open_plan,
+    1 AS any_plan
+  FROM billing_subscriptions
+  WHERE server_id IN (SELECT value FROM json_each(?))
+  GROUP BY server_id`;
+
+function poolCall<A>(operation: () => Promise<A>): Effect.Effect<A, HostedPoolSnapshotError> {
+  return Effect.tryPromise({ try: operation, catch: () => new HostedPoolSnapshotError({}) });
+}
+
+const poolPlans = Effect.fn("HostedPool.plans")(function* (database: D1Database, machines: readonly PoolMachineRow[]) {
+  const serverIds = [
+    ...new Set(machines.flatMap((machine) => (machine.server_id === null ? [] : [machine.server_id]))),
+  ];
+  if (serverIds.length === 0) return new Map<string, PoolPlan>();
+  const plans = yield* poolCall(() =>
+    database.prepare(POOL_PLANS_SQL).bind(JSON.stringify(serverIds)).all<PoolPlan & { server_id: string }>(),
+  );
+  return new Map(plans.results.map(({ server_id, ...plan }) => [server_id, plan]));
+});
+
+export const readHostedPool = Effect.fn("HostedPool.read")(function* (
+  databases: { readonly database: D1Database; readonly hosts: D1Database },
+  now: number,
+) {
+  const machines = yield* poolCall(() =>
+    databases.hosts
+      .prepare(
+        `SELECT p.location, p.product,
            (p.assign_token_hash IS NOT NULL AND COALESCE(p.seen_at, 0) > ?) AS offered, ${PLAN_COLUMNS}
          FROM operator_hosts p LEFT JOIN hosted_servers h ON h.operator_host = p.host_id
          WHERE p.removed_at IS NULL
@@ -60,12 +86,15 @@ export const readHostedPool = Effect.fn("HostedPool.read")(function* (database: 
          FROM hosted_servers h
          WHERE h.operator_host IS NOT NULL AND NOT EXISTS(
            SELECT 1 FROM operator_hosts p WHERE p.host_id = h.operator_host AND p.removed_at IS NULL)`,
-        )
-        .bind(now - POOL_SEEN_WITHIN_MS)
-        .all<PoolRow>(),
-    catch: () => new HostedPoolSnapshotError({}),
-  });
-  if (rows.results.length === 0) return [];
+      )
+      .bind(now - POOL_SEEN_WITHIN_MS)
+      .all<PoolMachineRow>(),
+  );
+  if (machines.results.length === 0) return [];
+  const plans = yield* poolPlans(databases.database, machines.results);
+  const rows = machines.results.map(
+    (machine): PoolRow => ({ ...machine, ...((machine.server_id && plans.get(machine.server_id)) || NO_PLAN) }),
+  );
   const groups = new Map<string, HostedPoolGroup>();
   const group = (location: string, product: string) => {
     const key = `${location}\n${product}`;
@@ -88,7 +117,7 @@ export const readHostedPool = Effect.fn("HostedPool.read")(function* (database: 
     return created;
   };
   const total = group(POOL_TOTAL, POOL_TOTAL);
-  for (const row of rows.results) {
+  for (const row of rows) {
     const { state, freeAt } = machineState(row, now);
     for (const target of [group(row.location, row.product), total]) {
       target.machines += 1;

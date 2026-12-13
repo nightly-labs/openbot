@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { bucketHasRoomSql, SERVER_SITE_LIMIT_SQL } from "../src/server/hosted-site-server";
+import { bucketHasRoomSql, SERVER_PRESENT_SQL, SERVER_SITE_LIMIT_SQL } from "../src/server/hosted-site-server";
 import { migratedDatabase, migration } from "./sqlite-d1";
 
 const databases: DatabaseSync[] = [];
@@ -47,7 +47,12 @@ describe("server site limits migration", () => {
     for (const limit of [0, 1001, 2.5]) expect(() => insert.run("host-2", "owner", limit)).toThrow();
     expect(() => insert.run("host-2", "missing", 10)).toThrow();
 
-    const customLimit = (serverId: string) => database.prepare(SERVER_SITE_LIMIT_SQL).get(serverId);
+    const customLimit = (serverId: string) => {
+      const limit = database.prepare(SERVER_SITE_LIMIT_SQL).get(serverId);
+      if (!limit) return undefined;
+      const server = database.prepare(SERVER_PRESENT_SQL).get(serverId, String(limit.owner_user_id));
+      return server?.present === 1 ? { site_limit: limit.site_limit } : undefined;
+    };
     expect(customLimit("host-1")).toEqual({ site_limit: 200 });
     expect(customLimit("hosted-1")).toEqual({ site_limit: 75 });
 
@@ -70,7 +75,7 @@ describe("server site limits migration", () => {
     ]);
     database.exec(migration("0060_remote_owner_transfers.sql"));
     for (const bucket of [
-      { kind: "shared", serverId: "host-1", limit: 3 },
+      { kind: "shared", serverId: "host-1", limit: 3, entitledServers: "[]" },
       { kind: "server", serverId: "host-1", limit: 3, custom: false },
       { kind: "unlinked", limit: 1 },
     ] as const) {
@@ -79,7 +84,7 @@ describe("server site limits migration", () => {
         .prepare(`EXPLAIN QUERY PLAN SELECT (${room.sql}) AS room`)
         .all(...room.binds)
         .map((row) => String(row.detail));
-      expect(plan.filter((detail) => /^SCAN (?!CONSTANT ROW)/u.test(detail))).toEqual([]);
+      expect(plan.filter((detail) => /^SCAN (?!CONSTANT ROW|json_each VIRTUAL TABLE)/u.test(detail))).toEqual([]);
     }
 
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);

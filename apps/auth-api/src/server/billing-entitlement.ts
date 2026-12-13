@@ -276,12 +276,52 @@ export const accountLicense = Effect.fn("Billing.accountLicense")(function* (
   return row ? { users: row.users, entitled: licenseEntitled(row, now) } : null;
 });
 
-export function serverPlanEntitledSql(server: string, owner: string): string {
-  const plans = BILLING_PLANS.map((plan) => `'${plan.id}'`).join(", ");
-  return `EXISTS (SELECT 1 FROM billing_subscriptions b
-    WHERE b.server_id = ${server} AND ${subscriptionPaysForOwnerSql("b", owner)} AND b.plan IN (${plans})
-      AND (b.status IN ('active', 'trialing') OR (b.status = 'past_due' AND b.current_period_end > ?)))`;
+const ENTITLED_PLANS_SQL = `(${BILLING_PLANS.map((plan) => `'${plan.id}'`).join(", ")})`;
+
+const ENTITLED_SERVER_SUBSCRIPTIONS_SQL = `SELECT server_id, user_id FROM billing_subscriptions
+  WHERE server_id IN (SELECT value FROM json_each(?1)) AND plan IN ${ENTITLED_PLANS_SQL}
+    AND (status IN ('active', 'trialing') OR (status = 'past_due' AND current_period_end > ?2))`;
+
+const ACCEPTED_TRANSFERS_SQL = `SELECT host_id, from_user_id FROM remote_owner_transfers
+  WHERE host_id IN (SELECT value FROM json_each(?)) AND status = 'accepted'`;
+
+function payerKey(serverId: string, userId: string): string {
+  return JSON.stringify([serverId, userId]);
 }
+
+export const entitledServerIds = Effect.fn("Billing.entitledServerIds")(function* (
+  databases: EntitlementDatabases,
+  serverIds: readonly string[],
+  ownerId: string,
+  now: number,
+): Effect.fn.Return<string[], BillingEntitlementError> {
+  if (serverIds.length === 0) return [];
+  const subscriptions = yield* entitlementRead(() =>
+    databases.database
+      .prepare(ENTITLED_SERVER_SUBSCRIPTIONS_SQL)
+      .bind(JSON.stringify(serverIds), now)
+      .all<{ server_id: string; user_id: string }>(),
+  );
+  const transferred = [
+    ...new Set(subscriptions.results.filter((row) => row.user_id !== ownerId).map((row) => row.server_id)),
+  ];
+  const transfers =
+    transferred.length === 0
+      ? []
+      : (yield* entitlementRead(() =>
+          databases.hosts
+            .prepare(ACCEPTED_TRANSFERS_SQL)
+            .bind(JSON.stringify(transferred))
+            .all<{ host_id: string; from_user_id: string }>(),
+        )).results;
+  const accepted = new Set(transfers.map((row) => payerKey(row.host_id, row.from_user_id)));
+  const entitledIds = new Set(
+    subscriptions.results
+      .filter((row) => row.user_id === ownerId || accepted.has(payerKey(row.server_id, row.user_id)))
+      .map((row) => row.server_id),
+  );
+  return serverIds.filter((serverId) => entitledIds.has(serverId));
+});
 
 export function licenseEntitled(license: { status: string; current_period_end: number | null }, now: number): boolean {
   const status = license.status;
