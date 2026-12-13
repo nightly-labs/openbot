@@ -358,6 +358,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
 
   function onContent(content: GeminiServerContent): void {
     if (content.interrupted === true) {
+      sendSettled();
       stopPlayback();
       silenced = false;
       if (step === "speaking") setStep(settledStep());
@@ -379,6 +380,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       }
     }
     if (content.turnComplete === true) {
+      sendSettled();
       flushLines();
       silenced = false;
       turnDone = true;

@@ -145,6 +145,7 @@ export class GeminiLiveVoice {
   readonly #sessions = new Map<string, GeminiSession>();
   readonly #asks = new Set<PendingAsk>();
   readonly #starts = new Map<string | null, number>();
+  #turnEndRefused = false;
 
   constructor(hooks: GeminiLiveVoiceHooks) {
     this.#hooks = hooks;
@@ -181,8 +182,11 @@ export class GeminiLiveVoice {
       .trim();
     const lockedToken = (setup: ReturnType<typeof geminiLiveSetup>) =>
       this.#token(key, setup, owner !== null).pipe(Effect.map((token) => ({ setup, token })));
-    const { setup, token } = yield* lockedToken(geminiLiveSetup(name)).pipe(
-      Effect.catchTag("GeminiLiveTurnEndRefused", () => lockedToken(geminiLiveSetup(name, false))),
+    const { setup, token } = yield* lockedToken(geminiLiveSetup(name, !this.#turnEndRefused)).pipe(
+      Effect.catchTag("GeminiLiveTurnEndRefused", () => {
+        this.#turnEndRefused = true;
+        return lockedToken(geminiLiveSetup(name, false));
+      }),
     );
     if (start !== this.#starts.get(memberId)) return yield* failure(sourceText("error.voice.live.disconnected"));
     const session: GeminiSession = { id: randomUUID(), agentId: agent.id, owner, calls: new Set() };

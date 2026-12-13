@@ -98,13 +98,20 @@ check(
 );
 
 tokenBodies.length = 0;
-const fallback = await Effect.runPromise(geminiVoice(true).start(agent.id));
+const refusingVoice = geminiVoice(true);
+const fallback = await Effect.runPromise(refusingVoice.start(agent.id));
 check(
   "a Google refusal of the turn-end setting starts the call with Google's default instead of failing",
   tokenBodies.length === 2 &&
     field(tokenBodies[1], "bidiGenerateContentSetup", "realtimeInputConfig") === undefined &&
     field(JSON.parse(fallback.setup), "setup", "realtimeInputConfig") === undefined &&
     fallback.token === "auth_tokens/token-2",
+  tokenBodies.length,
+);
+await Effect.runPromise(refusingVoice.start(agent.id));
+check(
+  "after one refusal the next call asks Google only once",
+  tokenBodies.length === 3 && field(tokenBodies[2], "bidiGenerateContentSetup", "realtimeInputConfig") === undefined,
   tokenBodies.length,
 );
 
@@ -286,13 +293,41 @@ check(
   asks.slice(2),
 );
 
-socket.receive(toolCall("call-5", "never sent"));
+const turnComplete: Json = { serverContent: { turnComplete: true } };
+socket.receive(transcript("check the "));
+socket.receive(toolCall("call-5", "check the build"));
+socket.receive({ serverContent: { inputTranscription: { text: "build" }, turnComplete: true } });
+check(
+  "the end of Gemini's turn sends the waiting request with the transcript that came before it",
+  asks.length === 5 && asks[4]?.callId === "call-5" && heardUser(asks[4]) === "check the build",
+  asks.slice(4),
+);
+
+socket.receive(transcript("deploy it"));
+socket.receive(toolCall("call-6", "deploy it"));
+socket.receive(turnComplete);
+socket.receive(transcript("and then run the tests"));
+check(
+  "words that the user says after Gemini's turn ends do not join the earlier request",
+  asks.length === 6 && asks[5]?.callId === "call-6" && heardUser(asks[5]) === "deploy it",
+  asks.slice(5),
+);
+socket.receive(toolCall("call-7", "run the tests"));
+socket.receive({ serverContent: { interrupted: true, inputTranscription: { text: "no, stop" } } });
+check(
+  "new speech that interrupts Gemini sends the waiting request first",
+  asks.length === 7 && asks[6]?.callId === "call-7" && heardUser(asks[6]) === "and then run the tests",
+  asks.slice(6),
+);
+advance(2_000);
+
+socket.receive(toolCall("call-8", "never sent"));
 socket.receive(transcript("words before the call ends"));
 disposeConversation();
 advance(5_000);
 check(
   "ending the call drops the waiting request",
-  asks.length === 4 && stops.includes(session.sessionId) && timers.size === 0,
+  asks.length === 7 && stops.includes(session.sessionId) && timers.size === 0,
   { asks: asks.length, stops, timers: timers.size },
 );
 
