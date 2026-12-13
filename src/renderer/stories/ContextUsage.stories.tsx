@@ -64,9 +64,11 @@ function ComposerToolbar(props: {
 }) {
   return (
     <div class="composer-toolbar">
-      <Button type="button" variant="ghost" class="composer-button" aria-label="Add">
-        <Plus aria-hidden="true" />
-      </Button>
+      <div class="composer-add-actions">
+        <Button type="button" variant="ghost" class="composer-button" aria-label="Add">
+          <Plus aria-hidden="true" />
+        </Button>
+      </div>
       <div class="composer-primary-actions">
         <Show when={props.usage}>
           {(usage) => (

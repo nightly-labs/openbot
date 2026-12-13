@@ -198,7 +198,7 @@
 }
 
 .composer[data-compact] {
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   min-height: 48px;
   align-items: center;
   gap: 8px;
@@ -253,6 +253,7 @@
   color: var(--openbot-text-primary);
 }
 
+.composer-add-actions,
 .composer-primary-actions {
   display: flex;
   align-items: center;
@@ -582,7 +583,7 @@
   display: contents;
 }
 
-.composer[data-compact] .composer-toolbar > .composer-button {
+.composer[data-compact] .composer-toolbar > .composer-add-actions {
   grid-column: 1;
   grid-row: 1;
 }
