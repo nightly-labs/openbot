@@ -122,7 +122,7 @@ class ProviderDiscovery extends Context.Service<
           );
           if (Result.isSuccess(prefixed)) return { baseUrl: versioned, models: prefixed.success };
           if (Result.isSuccess(typed)) return { baseUrl: target.baseUrl, models: typed.success };
-          return yield* Effect.fail(typed.failure);
+          return yield* Effect.fail(typed.failure._tag === "ModelListNotFound" ? prefixed.failure : typed.failure);
         });
         const scan = Effect.fn("ProviderDiscovery.scanModelServers")(function* () {
           if (modelScan) return yield* Fiber.join(modelScan);

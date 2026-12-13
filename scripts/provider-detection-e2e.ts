@@ -43,6 +43,7 @@ async function fakeServer(
   models: (string | ListedModel)[],
   redirectTo?: string,
   answers?: readonly string[],
+  refused?: readonly string[],
 ): Promise<FakeServer> {
   const seen: Seen[] = [];
   const server: Server = createServer((request: IncomingMessage, response) => {
@@ -53,6 +54,10 @@ async function fakeServer(
     });
     if (redirectTo) {
       response.writeHead(302, { location: `${redirectTo}/models` }).end();
+      return;
+    }
+    if (refused?.includes(request.url ?? "")) {
+      response.writeHead(401, { "content-type": "application/json" }).end('{"message":"bad key"}');
       return;
     }
     if (answers && !answers.includes(request.url ?? "")) {
@@ -395,7 +400,8 @@ try {
   const bothPaths = await fakeServer(["root-and-v1"], undefined, ["/models", "/v1/models"]);
   const rootOnly = await fakeServer(["root-only"], undefined, ["/models"]);
   const hiddenServer = await fakeServer(["hidden"], undefined, ["/models", "/v1/models"]);
-  servers.push(bothPaths, rootOnly, hiddenServer);
+  const keyed = await fakeServer([], undefined, [], ["/v1/models"]);
+  servers.push(bothPaths, rootOnly, hiddenServer, keyed);
   const bare = (server: FakeServer) => server.baseUrl.slice(0, -"/v1".length);
   const discoveredBoth = await Effect.runPromise(
     detection.discoverModels({ baseUrl: `${bare(bothPaths)}/`, apiKey: null, headers: [] }),
@@ -410,6 +416,10 @@ try {
     discoveredRoot.models.map((model) => model.id),
     ["root-only"],
   );
+  const keyedFailure = await Effect.runPromise(
+    Effect.flip(detection.discoverModels({ baseUrl: bare(keyed), apiKey: "sk-wrong", headers: [] })),
+  );
+  assert.equal(keyedFailure._tag, "ModelServerRejected", "A refused key at /v1 beats a missing list at the root.");
   const explicit = await Effect.runPromise(
     detection.discoverModels({ baseUrl: bothPaths.baseUrl, apiKey: null, headers: [] }),
   );
@@ -437,6 +447,7 @@ try {
     discoveredBare: discoveredBoth.baseUrl,
     discoveredRootOnly: discoveredRoot.baseUrl,
     discoveredExplicit: explicit.baseUrl,
+    keyedFailure: keyedFailure.message,
     scannedBare: scannedBoth[0]?.baseUrl,
     scannedHidden: versionedScan.find((server) => server.baseUrl.startsWith(bare(hiddenServer)))?.baseUrl,
   };

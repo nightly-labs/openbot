@@ -404,10 +404,10 @@ export function CustomProviderDialog(props: CustomProviderDialogProps) {
       askedEndpoint() === endpointKey() ? versionedBaseUrl(draft.baseUrl, list.baseUrl) : undefined,
     );
     if (baseUrl) {
+      setAskedEndpoint(untrack(() => JSON.stringify(customProviderEndpoint({ ...draft, baseUrl }))));
       setDraft((state) => {
         state.baseUrl = baseUrl;
       });
-      setAskedEndpoint(untrack(endpointKey));
     }
     const models = list.models;
     if (models.length > 0) setPicking(true);
