@@ -325,6 +325,7 @@ export interface WorkflowsDependencies {
     question: string;
     timeoutMs?: number;
   }) => Effect.Effect<{ model: string; probability: number }, { readonly message: string }>;
+  decisionFallback?: () => "fail" | "text";
   chooseTextModel?: (
     request: Omit<WorkflowTextRequest, "prompt">,
   ) => Effect.Effect<WorkflowTextChoice, { readonly message: string }>;
@@ -1251,7 +1252,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   question: fieldText(node, "rule"),
                 }).pipe(Effect.result);
                 if (Result.isFailure(decided)) {
-                  if (fieldText(node, "decisionFallback") === "text") {
+                  const fallback = fieldText(node, "decisionFallback") || dependencies.decisionFallback?.() || "fail";
+                  if (fallback === "text") {
                     yield* startGeneration(step, node, run);
                     return;
                   }

@@ -40,7 +40,8 @@ A condition can use a decision model:
 - The step input is the state.
 - For `noul`, the branch is `yes` when the probability is at or above `decisionThreshold`.
 - The step record keeps the model, probability, threshold and branch.
-- If the decision fails, the step fails by default. A condition can fall back to the text model.
+- If the decision fails, the step fails by default. A condition can fall back to the text model with
+  `decisionFallback`, or the host setting when the condition does not set its own.
 
 ## Settings
 

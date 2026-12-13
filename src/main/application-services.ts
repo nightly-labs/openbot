@@ -2991,6 +2991,7 @@ export async function createApplicationServices({
             })),
           );
       },
+      decisionFallback: () => serverDecision.get().fallback,
       chooseTextModel: (request) =>
         service.chooseWorkflowModel(request).pipe(
           Effect.mapError((failure) => ({
