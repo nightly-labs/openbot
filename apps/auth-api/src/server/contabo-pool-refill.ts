@@ -10,6 +10,7 @@ import { contaboPoolUserData } from "./contabo-pool-user-data";
 import { randomToken, sha256 } from "./crypto";
 import type { HostedPoolAlert } from "./hosted-pool-alert";
 import { POOL_SEEN_WITHIN_MS, poolLocations } from "./hosted-server-service";
+import { d1Wrote } from "./observed-d1";
 
 const CONTABO_POOL_BUFFER = 3;
 export const CONTABO_SELF_PREPARE_STALE_MS = 45 * 60_000;
@@ -83,7 +84,7 @@ export const refillContaboPool = Effect.fn("ContaboPool.refill")(function* (refi
       .bind(holder, now + CONTABO_REFILL_LEASE_MS, now)
       .run(),
   );
-  if (leased.meta.changes !== 1) return null;
+  if (!d1Wrote(leased)) return null;
   return yield* refillWithLease(refill).pipe(
     Effect.ensuring(
       store("lease release", () =>
@@ -195,7 +196,7 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
         .bind(hash, now, row.host_id, row.prepare_requested_at)
         .run(),
     );
-    if (claimed.meta.changes !== 1) continue;
+    if (!d1Wrote(claimed)) continue;
     const reinstalled = yield* contabo
       .reinstall(instance.instanceId, {
         imageId: order.imageId,
