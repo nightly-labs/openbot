@@ -7,6 +7,7 @@ import {
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
+import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
@@ -117,6 +118,7 @@ export interface DrainHooks {
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   mayFailOver(agentId: string): boolean;
@@ -1071,6 +1073,7 @@ export class DrainScheduler {
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
+              sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(item.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,

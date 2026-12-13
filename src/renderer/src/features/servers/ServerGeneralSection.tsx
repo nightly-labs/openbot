@@ -27,6 +27,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createStore, Show, snapshot } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { ServerComputerAccessSetting } from "./ServerComputerAccessSetting";
 import { ServerRemoteChatContentSetting } from "./ServerRemoteChatContentSetting";
 import { ServerSignalHomeSetting } from "./ServerSignalHomeSetting";
 import { serverCanAdminister } from "./server-capabilities";
@@ -469,6 +470,17 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
           <ServerRemoteChatContentSetting serverId={props.server.id} disabled={Boolean(busy())} run={run} />
         </Show>
         {panel.features}
+        <Show when={props.computerAccess}>
+          {(computerAccess) => (
+            <ServerComputerAccessSetting
+              {...computerAccess()}
+              serverId={props.server.id}
+              disabled={Boolean(busy())}
+              menuMount={menuMount()}
+              run={run}
+            />
+          )}
+        </Show>
         <Show when={canRotateKey() || keyChangedAt() !== undefined}>
           <SettingsSection title={t("server.settings.hostKeyTitle")}>
             <ItemGroup class="settings-modal-card">

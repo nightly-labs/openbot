@@ -646,6 +646,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:analytics-region-default
 
+      - name: Run the client computer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-computer
+
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
@@ -2200,6 +2204,17 @@ jobs:
         with:
           name: host-d1-capture-report
           path: .openbot-build/host-d1-capture/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 capture writes E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-capture-writes
+      - name: Upload the host D1 capture writes report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-capture-writes-report
+          path: .openbot-build/host-d1-capture-writes/report.json
           if-no-files-found: ignore
           retention-days: 7
 

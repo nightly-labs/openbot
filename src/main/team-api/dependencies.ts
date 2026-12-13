@@ -65,6 +65,7 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ClientComputerHub } from "../client-computer-hub";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
@@ -746,6 +747,16 @@ export type TeamApiClientBrowser = Pick<
   "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
 >;
 
+export type TeamApiClientComputer = Pick<
+  ClientComputerHub,
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
+>;
+
+export type TeamApiClientSessionHub = Pick<
+  TeamApiClientBrowser & TeamApiClientComputer,
+  "sessionEnded" | "connectionLost" | "connectionBack" | "shares"
+>;
+
 export interface TeamApiWatchRelay {
   available(): boolean;
   setup(): Effect.Effect<WatchRelaySetup | null>;
@@ -786,6 +797,7 @@ export interface TeamApiOptions {
   geminiLive?: TeamApiGeminiLiveVoice;
   voiceTranscription?: TeamApiVoiceTranscription;
   clientBrowser?: TeamApiClientBrowser;
+  clientComputer?: TeamApiClientComputer;
   hostedSites?: TeamApiHostedSites;
   agentImport?: TeamApiAgentImport;
   hermesImport?: TeamApiHermesImport;

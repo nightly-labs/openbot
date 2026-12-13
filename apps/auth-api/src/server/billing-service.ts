@@ -107,6 +107,7 @@ import {
   type LicenseSync,
   ordersLicense,
 } from "./license-service";
+import { d1Wrote } from "./observed-d1";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import type { ServerWalletCache } from "./server-wallet-cache";
@@ -1207,7 +1208,7 @@ export class BillingService {
           .bind(dependencies.now(), request.subscriptionId, userId)
           .run(),
       );
-      if (requested.meta.changes !== 1) return yield* planChangeUnavailable();
+      if (!d1Wrote(requested)) return yield* planChangeUnavailable();
       return yield* this.getState(userId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1674,7 +1675,7 @@ export class BillingService {
         )
         .run(),
     );
-    if (stored.meta.changes !== 1) return;
+    if (!d1Wrote(stored)) return;
     const changed = dependencies.onCustomServerChanged;
     if (changed) {
       yield* changed(serverId).pipe(
