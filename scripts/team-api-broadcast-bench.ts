@@ -27,8 +27,9 @@ const SEATS = 3;
 const SOCKET_DEADLINE_MS = 60_000;
 const DELTA_WORDS = ["The ", "host ", "streams ", "one ", "reply ", "to ", "each ", "joined ", "client. "];
 
-type Scope = "chat" | "status" | "open-chat" | "other-chat";
-const SCOPES: readonly Scope[] = ["chat", "status", "open-chat", "other-chat"];
+type Scope = "chat" | "status" | "open-chat" | "other-chat" | "all-chats";
+type DeltaScope = Exclude<Scope, "chat" | "status">;
+const SCOPES: readonly Scope[] = ["chat", "status", "open-chat", "other-chat", "all-chats"];
 const OTHER_AGENT_ID = "agent-other";
 
 interface Options {
@@ -296,12 +297,18 @@ async function openClient(port: number, token: string, includeConversations: boo
   return client;
 }
 
-async function sendDeltaScope(client: BenchClient, scope: "open-chat" | "other-chat"): Promise<void> {
+const DELTA_SCOPE_AGENTS: Record<DeltaScope, string[] | null> = {
+  "open-chat": [AGENT_ID],
+  "other-chat": [OTHER_AGENT_ID],
+  "all-chats": null,
+};
+
+async function sendDeltaScope(client: BenchClient, scope: DeltaScope): Promise<void> {
   const barrier = `delta-scope-${scope}`;
   client.socket.send(
     JSON.stringify({
       type: CONVERSATION_DELTA_SCOPE_CONTROL,
-      agentIds: [scope === "open-chat" ? AGENT_ID : OTHER_AGENT_ID],
+      agentIds: DELTA_SCOPE_AGENTS[scope],
     }),
   );
   client.socket.send(JSON.stringify({ type: "sync-barrier", id: barrier }));
@@ -311,8 +318,8 @@ async function sendDeltaScope(client: BenchClient, scope: "open-chat" | "other-c
 function deltaScopeFailures(result: RunResult): string[] {
   const deltas = result.perClient.messagesByType["conversation-delta"] ?? 0;
   const completed = result.perClient.messagesByType["turn-completed"] ?? 0;
-  if (result.scope === "open-chat" && deltas !== result.deltas)
-    return [`open-chat got ${deltas} of ${result.deltas} deltas for the agent in its scope.`];
+  if ((result.scope === "open-chat" || result.scope === "all-chats") && deltas !== result.deltas)
+    return [`${result.scope} got ${deltas} of ${result.deltas} deltas for the agent in its scope.`];
   if (result.scope === "other-chat" && (deltas !== 0 || completed !== 1))
     return [`other-chat got ${deltas} deltas and ${completed} turn completions for an agent outside its scope.`];
   return [];
@@ -535,7 +542,7 @@ async function run(port: number, tokens: readonly string[], clientCount: number,
       const token = tokens[index % tokens.length] ?? "";
       const client = await openClient(port, token, includeConversations);
       clients.push(client);
-      if (scope === "open-chat" || scope === "other-chat") await sendDeltaScope(client, scope);
+      if (scope !== "chat" && scope !== "status") await sendDeltaScope(client, scope);
     }
     const events = replayEvents(options.deltas, options.snapshotEvery);
     for (const client of clients) client.counting = true;

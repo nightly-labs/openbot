@@ -2996,7 +2996,7 @@ export class TeamApiServer {
         if (deltaScope) {
           if (!connection.capabilities.has(CONVERSATION_DELTA_SCOPE_CAPABILITY))
             throw new Error("Conversation delta scope is not enabled for this client.");
-          connection.deltaAgentIds = new Set(deltaScope.agentIds);
+          connection.deltaAgentIds = deltaScope.agentIds ? new Set(deltaScope.agentIds) : null;
           return;
         }
         const sync = decodeSyncClientMessage(parsed);

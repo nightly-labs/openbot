@@ -38,7 +38,8 @@ export class MobileConversationStore {
   #pushPreviews = new Map<string, StoredPushPreview[]>();
   #views = new Map<string, MobileConversation>();
   #listeners = new Map<string, Set<() => void>>();
-  #observedListeners = new Set<(agentIds: string[], agentId: string, observed: boolean) => void>();
+  #liveListeners = new Set<(agentIds: string[]) => void>();
+  #liveKey = "";
   #indices = new Map<string, Map<string, number>>();
   #deltas = new Map<string, Delta[]>();
   #cancelFrame: (() => void) | null = null;
@@ -72,20 +73,23 @@ export class MobileConversationStore {
     return Boolean(this.#listeners.get(agentId)?.size);
   }
 
-  observedAgentIds() {
-    return [...this.#listeners.keys()];
+  liveAgentIds() {
+    return [...new Set([...this.#listeners.keys(), ...this.#upToDate, ...this.#loads.keys()])].sort();
   }
 
-  onObservedChange(listener: (agentIds: string[], agentId: string, observed: boolean) => void) {
-    this.#observedListeners.add(listener);
+  onLiveChange(listener: (agentIds: string[]) => void) {
+    this.#liveListeners.add(listener);
     return () => {
-      this.#observedListeners.delete(listener);
+      this.#liveListeners.delete(listener);
     };
   }
 
-  #observedChanged(agentId: string, observed: boolean) {
-    const agentIds = this.observedAgentIds();
-    for (const listener of this.#observedListeners) listener(agentIds, agentId, observed);
+  #liveChanged() {
+    const agentIds = this.liveAgentIds();
+    const key = agentIds.join("\n");
+    if (key === this.#liveKey) return;
+    this.#liveKey = key;
+    for (const listener of this.#liveListeners) listener(agentIds);
   }
 
   isUpToDate(agentId: string) {
@@ -114,10 +118,12 @@ export class MobileConversationStore {
     if ((this.#latestReads.get(agentId) ?? 0) > load) return;
     this.#upToDate.delete(agentId);
     this.#missedLatest.add(agentId);
+    this.#liveChanged();
   }
 
   markStale() {
     this.#upToDate.clear();
+    this.#liveChanged();
   }
 
   invalidate(agentId: string) {
@@ -125,24 +131,24 @@ export class MobileConversationStore {
     this.#upToDate.delete(agentId);
     const pending = this.#loads.get(agentId);
     if (pending) pending.stale = true;
+    this.#liveChanged();
     return false;
   }
 
   subscribe(agentId: string, listener: () => void) {
     this.#warmed.delete(agentId);
     let listeners = this.#listeners.get(agentId);
-    const added = !listeners;
     if (!listeners) {
       listeners = new Set();
       this.#listeners.set(agentId, listeners);
     }
     listeners.add(listener);
-    if (added) this.#observedChanged(agentId, true);
+    this.#liveChanged();
     return () => {
       listeners.delete(listener);
       if (!listeners.size) {
         this.#listeners.delete(agentId);
-        this.#observedChanged(agentId, false);
+        this.#liveChanged();
         const entry = this.#entries.get(agentId);
         if (entry?.detached) {
           const latest = this.#beforeDetach.get(agentId);
@@ -192,6 +198,7 @@ export class MobileConversationStore {
     this.#journals.delete(agentId);
     this.#olderLoads.delete(agentId);
     this.#beforeDetach.delete(agentId);
+    this.#liveChanged();
     for (const listener of this.#listeners.get(agentId) ?? []) listener();
   }
 
@@ -242,6 +249,7 @@ export class MobileConversationStore {
     this.#loads.clear();
     this.#journals.clear();
     this.#olderLoads.clear();
+    this.#liveChanged();
     for (const [id, entry] of this.#entries) {
       if (entry.olderLoading) this.#publish(id, { ...entry, olderLoading: false }, false);
     }
@@ -466,6 +474,7 @@ export class MobileConversationStore {
     if (latest) this.#beforeDetach.set(page.agentId, latest);
     this.#latestPages.delete(page.agentId);
     this.#upToDate.delete(page.agentId);
+    this.#liveChanged();
     this.#publish(page.agentId, { ...page, olderLoading: false, olderError: false, detached: true });
   }
 
@@ -503,6 +512,7 @@ export class MobileConversationStore {
           } while (load.dirty || (load.stale && this.isObserved(agentId)));
           if (load.stale) return page;
           this.#upToDate.add(agentId);
+          this.#liveChanged();
           this.#missedLatest.delete(agentId);
           this.#latestReads.set(agentId, serial);
           perfMarks.fresh("agent", agentId);
@@ -516,12 +526,14 @@ export class MobileConversationStore {
           if (this.#loads.get(agentId) === load) {
             this.#loads.delete(agentId);
             this.#journals.delete(agentId);
+            this.#liveChanged();
             if (this.#deltas.has(agentId)) this.flush();
           }
         }),
     };
     this.#loads.set(agentId, load);
     this.#journals.set(agentId, { base: this.#entries.get(agentId)?.revision ?? 0, deltas: [] });
+    this.#liveChanged();
     return load.promise;
   }
 

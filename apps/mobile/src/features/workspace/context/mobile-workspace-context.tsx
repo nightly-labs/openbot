@@ -60,7 +60,6 @@ import { BROWSER_PROXIES_CAPABILITY } from "@openbot/contracts/team-protocol/bro
 import { BROWSING_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/browsing-memory-v1";
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
-import { CONVERSATION_DELTA_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   AGENT_WELCOME_CAPABILITY,
@@ -1962,29 +1961,25 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     ],
   );
 
+  const sendDeltaScope = useCallback((hostId: string, client: RemoteTeamTransportRef, agentIds: readonly string[]) => {
+    const serverOf = new Map(agentsRef.current.map((agent) => [agent.id, agent.serverId]));
+    client.setConversationDeltaScope(agentIds.filter((agentId) => (serverOf.get(agentId) ?? hostId) === hostId));
+  }, []);
   const registerConnection = useCallback(
     (hostId: string, handle: ServerConnectionHandle | null) => {
       if (handle) connections.current.set(hostId, handle);
       else connections.current.delete(hostId);
-      handle?.client.setConversationDeltaScope(conversationStore.observedAgentIds());
+      if (handle) sendDeltaScope(hostId, handle.client, conversationStore.liveAgentIds());
       if (handle && quietStarts.current.delete(hostId)) handle.quietStart();
     },
-    [conversationStore],
+    [conversationStore, sendDeltaScope],
   );
   useEffect(
     () =>
-      conversationStore.onObservedChange((agentIds, agentId, observed) => {
-        for (const connection of connections.current.values()) connection.client.setConversationDeltaScope(agentIds);
-        const serverId = agentsRef.current.find((agent) => agent.id === agentId)?.serverId;
-        if (!serverId || !serverCapabilities.current.get(serverId)?.includes(CONVERSATION_DELTA_SCOPE_CAPABILITY))
-          return;
-        if (!observed) conversationStore.invalidate(agentId);
-        else if (conversationStore.isUpToDate(agentId))
-          void Promise.resolve()
-            .then(() => loadConversation(agentId, serverId, true))
-            .catch(() => undefined);
+      conversationStore.onLiveChange((agentIds) => {
+        for (const [hostId, connection] of connections.current) sendDeltaScope(hostId, connection.client, agentIds);
       }),
-    [conversationStore, loadConversation],
+    [conversationStore, sendDeltaScope],
   );
   const wakeHostedServer = useMemo(
     () =>

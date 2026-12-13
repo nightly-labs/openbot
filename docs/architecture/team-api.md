@@ -476,13 +476,15 @@ a host of protocols 1-9. The mobile share extension stays on 9. The
 `agent-event-scope` message has no length limit and always sends the full list.
 
 With `conversation-delta-scope-v1`, a client sends the event control
-`{ type: "conversation-delta-scope", agentIds }` (at most 64 agents) with the chats that it shows.
-The host then sends `conversation-delta` only for those agents. All other events, `turn-progress`
+`{ type: "conversation-delta-scope", agentIds }` with the agents whose live reply text it keeps. The
+host then sends `conversation-delta` only for those agents. `agentIds: null` (also for a list of
+more than 256 agents) sends the deltas of all agents again. All other events, `turn-progress`
 included, do not change. A client that never sends the control gets the deltas of all agents. The
-WebRTC host peer keeps the last control and sends it again when its local events socket opens
-again. The mobile app sends the agents that have an open chat screen, a message screen or a voice
-call. It marks a chat as not current when the chat leaves that set, and reloads a chat that is
-current when the chat enters it, so no delta is missing between a prefetch and the new scope.
+WebRTC host peer keeps the last control of its session and sends it again when its local events
+socket opens again. The mobile app sends, to each server, its agents that have an open chat, message
+or voice call screen, a current cached chat, or a chat that loads: the same agents whose deltas the
+phone applies. It sends the list again each time that set changes, so the phone behaves as before
+and the host stops only the deltas that the phone discarded.
 
 All WebRTC frames of protocols 1 to 10 use one framing (`webrtc-framing.ts`; the names keep the
 `V2` spelling, and `v2.ts` only re-exports it). The bodyless request frame of protocols 4 to 10 (a

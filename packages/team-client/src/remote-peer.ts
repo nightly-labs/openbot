@@ -54,8 +54,8 @@ import {
 import {
   CONVERSATION_DELTA_SCOPE_CAPABILITY,
   CONVERSATION_DELTA_SCOPE_CONTROL,
-  CONVERSATION_DELTA_SCOPE_MAX_AGENTS,
   type ConversationDeltaScopeControl,
+  conversationDeltaScopeAgentIds,
 } from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
@@ -692,7 +692,7 @@ export function createRemoteTeamPeer(
   let typingInFlight: {
     state: { agentId: string | null; typing: boolean };
   } | null = null;
-  let conversationDeltaScope: string[] | null = null;
+  let conversationDeltaScope: Pick<ConversationDeltaScopeControl, "agentIds"> | null = null;
   const typingSentRecently = (sent: { agentId: string | null; typing: boolean; sentAt: number } | null) =>
     sent !== null && (!sent.typing || Date.now() - sent.sentAt < TYPING_REFRESH_MILLISECONDS);
 
@@ -729,7 +729,7 @@ export function createRemoteTeamPeer(
       );
     },
     setConversationDeltaScope(agentIds: readonly string[]) {
-      conversationDeltaScope = agentIds.slice(0, CONVERSATION_DELTA_SCOPE_MAX_AGENTS);
+      conversationDeltaScope = { agentIds: conversationDeltaScopeAgentIds(agentIds) };
       const state = peer;
       if (state && isPeerOnline(state)) sendConversationDeltaScope(state);
     },
@@ -2761,9 +2761,9 @@ export function createRemoteTeamPeer(
   }
 
   function sendConversationDeltaScope(state: PeerState) {
-    const agentIds = conversationDeltaScope;
-    if (!agentIds || !state.hostCapabilities.includes(CONVERSATION_DELTA_SCOPE_CAPABILITY)) return;
-    void runPeerEffect(sendEventControl(state, { type: CONVERSATION_DELTA_SCOPE_CONTROL, agentIds })).catch(
+    const scope = conversationDeltaScope;
+    if (!scope || !state.hostCapabilities.includes(CONVERSATION_DELTA_SCOPE_CAPABILITY)) return;
+    void runPeerEffect(sendEventControl(state, { type: CONVERSATION_DELTA_SCOPE_CONTROL, ...scope })).catch(
       () => undefined,
     );
   }

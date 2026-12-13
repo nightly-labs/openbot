@@ -28,7 +28,10 @@ import {
   isConditionalReadRevision,
   isConditionalReadRoute,
 } from "@openbot/contracts/team-protocol/conditional-read-v1";
-import { CONVERSATION_DELTA_SCOPE_CONTROL } from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
+import {
+  CONVERSATION_DELTA_SCOPE_CAPABILITY,
+  CONVERSATION_DELTA_SCOPE_CONTROL,
+} from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
@@ -450,6 +453,7 @@ export class TeamWebRtcHostPeer {
     this.#eventsSentThrough = 0;
     this.#eventResetPending = false;
     this.#pendingSyncControls = [];
+    this.#deltaScope = null;
     const expiresAt = connection.sessionExpiresAt * 1_000;
     if (expiresAt <= Date.now()) return;
     const session = yield* remoteDecode(() => this.#store.openRemoteSession({ ...connection, expiresAt }));
@@ -1290,6 +1294,7 @@ export class TeamWebRtcHostPeer {
         return;
       }
       if (control.type === CONVERSATION_DELTA_SCOPE_CONTROL) {
+        if (!this.#peerCapabilities.has(CONVERSATION_DELTA_SCOPE_CAPABILITY)) return;
         this.#deltaScope = JSON.stringify(control);
         socket?.send(this.#deltaScope);
         return;
@@ -1473,6 +1478,7 @@ export class TeamWebRtcHostPeer {
     }
     this.#localSessionId = null;
     this.#localSessionToken = null;
+    this.#deltaScope = null;
     this.#sessionMembershipId = null;
     this.#sessionBinding = null;
     this.#sessionPreparation = null;
