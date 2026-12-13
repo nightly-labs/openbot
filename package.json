@@ -2,7 +2,7 @@
   "name": "openbot",
   "productName": "OpenBot",
   "desktopName": "openbot.desktop",
-  "version": "0.88.0",
+  "version": "0.89.0",
   "description": "A local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
   "author": {
     "name": "Norbert Bodziony",
@@ -230,6 +230,7 @@
     "typecheck:remote": "bun run --cwd remote/api typecheck",
     "typecheck:status": "bun run --cwd apps/status typecheck",
     "typecheck:extension": "bun run --cwd apps/browser-extension typecheck",
+    "typecheck:obsidian": "bun run --cwd apps/obsidian-plugin typecheck",
     "typecheck": "bun run --parallel 'typecheck:*'",
     "lint": "biome check --max-diagnostics=none .",
     "i18n:check": "bun scripts/i18n-check.ts",
@@ -405,7 +406,7 @@
     "test:workflow-step-settings": "bun scripts/workflow-step-settings-e2e.ts",
     "test:workflow-team-api": "bun scripts/workflow-team-api-e2e.ts",
     "test:instance-transfer": "bun scripts/instance-transfer-everything-e2e.ts && bun scripts/instance-transfer-mcp-address-e2e.ts",
-    "test:discord-github-files": "bun scripts/discord-github-files-e2e.ts",
+    "test:discord-github-files": "bun scripts/discord-github-files-e2e.ts && bun run test:github-proxy",
     "test:antigravity-accounts": "bun scripts/antigravity-accounts-e2e.ts",
     "test:antigravity-usage-metering": "bun scripts/antigravity-usage-metering-e2e.ts",
     "test:antigravity-quota-failover": "bun scripts/antigravity-quota-failover-e2e.ts",
@@ -474,7 +475,7 @@
     "test:claude-live-context": "bun scripts/claude-live-context-e2e.ts",
     "test:claude-background-hold": "bun scripts/claude-background-hold-e2e.ts && bun scripts/claude-quiet-background-e2e.ts && bun scripts/claude-pool-task-background-e2e.ts",
     "test:claude-turn-context": "bun scripts/claude-turn-context-e2e.ts",
-    "test:claude-late-steer": "bun scripts/claude-late-steer-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts --drop && bun scripts/claude-steer-idle-release-e2e.ts --exit-mid",
+    "test:claude-late-steer": "bun scripts/claude-late-steer-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts --drop && bun scripts/claude-steer-idle-release-e2e.ts --exit-mid && bun scripts/claude-stop-queued-steer-e2e.ts && bun scripts/claude-stop-queued-steer-e2e.ts --old-cli && bun scripts/claude-stop-queued-steer-e2e.ts --openbot-stop",
     "test:claude-steer-now": "bun scripts/claude-steer-now-e2e.ts && bun scripts/claude-steer-now-e2e.ts --held=takeover && bun scripts/claude-steer-now-e2e.ts --held=api-key && bun scripts/claude-steer-now-e2e.ts --held=thinking && bun scripts/claude-steer-now-e2e.ts --held=reply",
     "test:claude-process-crash": "bun scripts/claude-process-crash-e2e.ts",
     "test:question-steer-order": "bun scripts/question-steer-order-e2e.ts",
@@ -528,6 +529,7 @@
     "test:remote-connect-timeout-text": "bun scripts/remote-connect-timeout-text-e2e.ts",
     "test:web-hidden-host-peers": "bun scripts/web-hidden-host-peers-e2e.ts",
     "test:remote-peer-signal-home": "bun scripts/remote-peer-signal-home-e2e.ts",
+    "test:obsidian": "bun scripts/obsidian-plugin-e2e.ts",
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
     "test:signal-handoff": "bun scripts/signal-handoff-e2e.ts",
     "test:signal-ingress-any-home": "bun scripts/signal-ingress-any-home-e2e.ts",
@@ -665,6 +667,7 @@
     "test:apns-failure-log": "bun apps/auth-api/scripts/apns-failure-log-e2e.ts",
     "test:apns-provider-token": "node apps/auth-api/scripts/apns-provider-token-e2e.ts",
     "test:github-installation-tokens": "node apps/auth-api/scripts/github-installation-tokens-e2e.ts",
+    "test:github-proxy": "bun scripts/github-proxy-e2e.ts",
     "test:wear-push": "bun apps/auth-api/scripts/wear-push-e2e.ts",
     "test:host-replica-reads": "bun apps/auth-api/scripts/host-replica-reads-e2e.ts",
     "test:d1-replica-reads-all": "bun apps/auth-api/scripts/d1-replica-reads-all-e2e.ts",
@@ -688,6 +691,8 @@
     "test:signin-d1": "bun apps/auth-api/scripts/signin-d1-e2e.ts --no-build",
     "test:billing-d1-dual-write": "bun apps/auth-api/scripts/billing-d1-dual-write-e2e.ts --no-build",
     "test:apps-d1-dual-write": "bun apps/auth-api/scripts/apps-d1-dual-write-e2e.ts --no-build",
+    "test:host-d1-capture": "bun apps/auth-api/scripts/host-d1-capture-e2e.ts",
+    "test:host-d1-capture-writes": "bun apps/auth-api/scripts/host-d1-capture-writes-e2e.ts",
     "test:activity-truth": "bun apps/auth-api/scripts/activity-truth-e2e.ts --no-build",
     "test:billing-object": "bun apps/auth-api/scripts/billing-object-e2e.ts --no-build",
     "test:session-truth-shadow": "bun apps/auth-api/scripts/session-truth-shadow-e2e.ts --no-build",
@@ -882,6 +887,7 @@
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
     "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
@@ -910,11 +916,17 @@
     "@react-native/dev-middleware": {
       "ws": "7.5.14"
     },
+    "app-builder-lib": {
+      "tar": "8.1.6"
+    },
     "metro": {
       "ws": "7.5.14"
     },
     "miniflare": {
       "ws": "8.23.0"
+    },
+    "node-gyp": {
+      "tar": "8.1.6"
     },
     "react-devtools-core": {
       "ws": "7.5.14"

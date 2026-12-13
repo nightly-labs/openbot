@@ -73,10 +73,13 @@ export function createSettingsVoiceStore(active: () => boolean) {
     server: null,
     geminiLiveKey: false,
   });
-  const setServer = (server: VoiceServerSettings | null) =>
+  let serverRevision = 0;
+  const setServer = (server: VoiceServerSettings | null) => {
+    serverRevision += 1;
     setState((draft) => {
       draft.server = server;
     });
+  };
   const setStatus = (status: VoiceModelStatus) =>
     setState((draft) => {
       draft.statuses[status.modelId] = status;
@@ -93,6 +96,8 @@ export function createSettingsVoiceStore(active: () => boolean) {
   createEffect(active, (isActive) => {
     if (!isActive) return;
     const voice = voicePort().voice;
+    const revision = serverRevision;
+    let closed = false;
     const stopModel = voice.onModelStatus(setStatus);
     const stopSpeechModel = voice.onSpeechModelStatus(setSpeechStatus);
     const stopServer = voice.onServerSettings(setServer);
@@ -105,17 +110,21 @@ export function createSettingsVoiceStore(active: () => boolean) {
       voice.getGeminiLiveStatus(LOCAL_SERVER_ID),
     ])
       .then(([statuses, settings, speechStatus, speechSettings, server, gemini]) => {
+        if (closed) return;
         for (const status of statuses) setStatus(status);
         setState((draft) => {
           draft.settings = settings;
           draft.speech.status = speechStatus;
           draft.speech.settings = speechSettings;
-          draft.server = server;
+          if (revision === serverRevision) draft.server = server;
           draft.geminiLiveKey = gemini.available;
         });
       })
-      .catch((error: unknown) => fail(error, "settings.voice.loadFailed"));
+      .catch((error: unknown) => {
+        if (!closed) fail(error, "settings.voice.loadFailed");
+      });
     return () => {
+      closed = true;
       stopModel();
       stopSpeechModel();
       stopServer();

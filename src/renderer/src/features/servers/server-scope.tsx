@@ -135,15 +135,18 @@ const ServerScope = createSimpleContext({
       connection.sequence === selectedServer()?.connectionSequence &&
       connection.recovery.phase === "online" &&
       transportReady();
-    createEffect(loaded, (ready) => {
-      if (!ready) return;
-      setConnection((draft) => {
-        draft.synced = true;
-      });
-      serverOpenTiming.shown(activeServerId(), "live");
-    });
+    createEffect(
+      () => (loaded() ? activeServerId() : undefined),
+      (serverId) => {
+        if (!serverId) return;
+        setConnection((draft) => {
+          draft.synced = true;
+        });
+        serverOpenTiming.shown(serverId, "live");
+      },
+    );
     const recovery = createRemoteConnectionRecovery(
-      loadWorkspace,
+      () => Promise.resolve().then(loadWorkspace),
       (error) => {
         if (!scopeIsCurrent()) return;
         const text = currentText();
@@ -174,6 +177,7 @@ const ServerScope = createSimpleContext({
     let loadingSequence: number | undefined;
     let fullLoad: { serverId: string; account: string | null; sequence: number | undefined } | undefined;
     async function loadWorkspace(): Promise<void> {
+      if (!scopeIsCurrent() || !bootstrapReady() || !serversLoaded()) return;
       loadingSequence = undefined;
       try {
         await readWorkspace((sequence) => {

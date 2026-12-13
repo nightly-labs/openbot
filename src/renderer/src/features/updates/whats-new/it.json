@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Aggiorna alla versione 0.89.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chiedi a un agente informazioni su una parte dello schermo. Premi Option+Space su Mac o Alt+Q su Windows o Linux, seleziona un’area, poi scrivi o detta la tua domanda.",
+          "Pagine della Dashboard. Chiedi a un agente di creare una pagina con numeri, grafici, tabelle e pulsanti, e pubblicala sul web se vuoi.",
+          "Dopo che un agente Claude o Codex risponde, il campo del messaggio può mostrare un messaggio successivo suggerito. Premi Tab per usarlo.",
+          "Gli agenti Codex su GPT-6.3 Astra possono usare la modalità Persistente per continuare un compito lungo senza un nuovo messaggio da parte tua.",
+          "Puoi eliminare il server locale predefinito e ripristinarlo entro 30 giorni."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "I server a cui ti sei unito si connettono e si riconnettono più velocemente e inviano meno dati.",
+          "La barra laterale mostra un anello di utilizzo per ogni provider. Seleziona un anello per confrontare i limiti dell’account e quando si rinnovano."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Il pulsante Interrompi ora ferma un agente Claude che lavora su un passaggio lungo, e anche i suoi messaggi in coda.",
+          "Gemini non ti chiede più di accedere di nuovo dopo una breve perdita della rete."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Aggiorna alla versione 0.88.0 il server a cui ti sei unito per usare le nuove funzioni del server."],

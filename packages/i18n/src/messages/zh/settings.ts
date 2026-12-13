@@ -93,7 +93,7 @@ export const messages = {
   "settings.keepRunning.title": "让 OpenBot 在后台保持运行",
   "settings.keepRunning.description": "关闭窗口后，让进行中的任务继续运行。",
   "settings.menuBar.title": "在菜单栏中显示 OpenBot",
-  "settings.menuBar.description": "通过菜单栏图标打开或退出 OpenBot。",
+  "settings.menuBar.description": "从菜单栏询问屏幕内容或打开 OpenBot。",
   "settings.keepAwake.title": "让这台电脑保持唤醒",
   "settings.keepAwake.description": "电脑接通电源时，自动化任务会按时运行。显示器仍可关闭。",
   "settings.keepAwakeOnBattery.title": "使用电池时也保持唤醒",
@@ -785,6 +785,8 @@ export const messages = {
   "settings.voice.pause.description":
     "在语音对话中，如果你在这段时间内没有说话，OpenBot 会发送你的话。如果你说话较慢或会停下来思考，请选择更长的停顿。Codex 实时语音会自行判断结束。",
   "settings.voice.pause.seconds": "{seconds} 秒",
+  "settings.voice.pause.custom": "自定义",
+  "settings.voice.pause.range": "请输入 {min} 到 {max} 秒之间的时长。",
   "settings.voice.loadFailed": "语音模型列表读取失败。",
   "settings.voice.saveFailed": "无法保存语音设置。请重试。",
   "settings.voice.downloadFailed": "无法开始下载。请重试。",

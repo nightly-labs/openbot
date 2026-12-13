@@ -1,6 +1,7 @@
 import { isBoundedString, isIdentifier } from "../ipc-bounded-values";
 import { isConversationMessage } from "../ipc-conversation-messages";
 import type { ConversationSearchPage } from "../ipc-conversations";
+import { copyJsonValue } from "../json-value";
 import { isDynamicRecord, isNumber } from "../runtime-values";
 import {
   type AdminDecoder,
@@ -57,7 +58,7 @@ const page: AdminDecoder = (input) => {
     if (taskId !== null && !isIdentifier(taskId)) throw new Error("Invalid thread message search task.");
     return taskId;
   });
-  const copy: TeamProtocolV2Json = JSON.parse(JSON.stringify(input));
+  const copy: TeamProtocolV2Json = copyJsonValue(input);
   const wire = toWireAgentKeys(copy);
   if (!isProviderAwareConversationSearch(wire)) throw new Error("Invalid thread message search page.");
   const projected = projectProviderAwareConversationSearch(wire);

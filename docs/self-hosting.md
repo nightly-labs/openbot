@@ -13,6 +13,9 @@ self-hosted account service with its own keys. See
 
 - Accounts on your service are separate from accounts on `openbot.run`. Each person signs in again.
 - Each desktop and phone that connects to a host must use the same service.
+- In the [Obsidian plugin](../apps/obsidian-plugin/README.md), open **Account service URL**
+  before sign-in. Enter the HTTPS origin of your account service, for example
+  `https://api.example.com`. The service supplies the Signal address.
 - Invitations are `openbot://join` links. Copy a link from the app and send it yourself. The app
   does not send an invitation by email.
 - The browser client at `openbot.run/app` does not work with your service.

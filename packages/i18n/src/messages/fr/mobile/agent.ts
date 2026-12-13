@@ -339,6 +339,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Très élevé",
   "mobile.agent.runtime.effort.max": "Maximum",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Persistant",
   "mobile.agent.runtime.loadingModels": "Chargement des modèles…",
   "mobile.agent.runtime.noModels": "Aucun modèle disponible pour ce fournisseur.",
   "mobile.agent.runtime.searchModels": "Rechercher des modèles",

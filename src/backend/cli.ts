@@ -12,7 +12,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Option, Result, type Scope } from "effect";
 import { providerCheckTimeoutMs } from "./disk-restore";
 import type { SignInRegion } from "./kimi-region";
-import type { ProcessLaunch } from "./process-launch";
+import { limitProcessOutputDrain, type ProcessLaunch } from "./process-launch";
 import { launchedProcessOutput } from "./process-launch-output";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
@@ -658,15 +658,18 @@ export const kimiLoginArgs = Effect.fn("Cli.kimiLoginArgs")(function* (
 ): Effect.fn.Return<readonly string[], ProviderClientOperationError> {
   const target = cliSpawnTarget(cli.executable, ["login", "--help"]);
   const probe = Effect.tryPromise({
-    try: (signal) =>
-      execFileAsync(target.command, target.args, {
+    try: (signal) => {
+      const read = execFileAsync(target.command, target.args, {
         signal,
         timeout: CLI_VERSION_TIMEOUT_MS,
         maxBuffer: 64 * 1024,
         windowsHide: process.platform === "win32",
         windowsVerbatimArguments: target.windowsVerbatimArguments,
         env: { ...process.env, ...cliPathEnvironment(cli), ...env },
-      }),
+      });
+      limitProcessOutputDrain(read.child);
+      return read;
+    },
     catch: (cause) => {
       const timedOut = isDynamicRecord(cause) && cause.killed === true;
       return providerFailure(
@@ -1208,12 +1211,14 @@ function launchedWhereOutput(launchProcess: ProcessLaunch, command: string, path
 }
 
 function execFileWhereOutput(command: string, path: string | null): Promise<string> {
-  return execFileAsync(windowsSystemTool("where.exe"), [command], {
+  const read = execFileAsync(windowsSystemTool("where.exe"), [command], {
     timeout: WHERE_TIMEOUT_MS,
     maxBuffer: WHERE_MAX_BUFFER_BYTES,
     windowsHide: true,
     ...(path === null ? {} : { env: withWindowsPath(process.env, path) }),
-  }).then(({ stdout }) => stdout);
+  });
+  limitProcessOutputDrain(read.child);
+  return read.then(({ stdout }) => stdout);
 }
 
 export function windowsWhere(command: string, path: string | null, launchProcess?: ProcessLaunch): Promise<string> {
@@ -1384,6 +1389,7 @@ export function runInLoginShell(
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    limitProcessOutputDrain(child);
     const chunks: Buffer[] = [];
     let size = 0;
     let failure: Error | null = null;
@@ -1600,15 +1606,18 @@ function execFileVersionOutput(
   { timeout, env }: VersionReadOptions,
 ): Effect.Effect<{ stdout: string }, ProviderClientOperationError> {
   return Effect.tryPromise({
-    try: (signal) =>
-      execFileAsync(target.command, [...target.args], {
+    try: (signal) => {
+      const read = execFileAsync(target.command, [...target.args], {
         signal,
         timeout,
         maxBuffer: CLI_VERSION_MAX_BUFFER_BYTES,
         env,
         windowsHide: true,
         ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
-      }),
+      });
+      limitProcessOutputDrain(read.child);
+      return read;
+    },
     catch: providerFailure,
   });
 }

@@ -37,7 +37,7 @@ const assignments: AdminDecoder = (input) => {
   if (!isDynamicRecord(input) || Object.keys(input).length > CHAT_LIMIT)
     throw new Error("Invalid sidebar assignments.");
   return Object.fromEntries(
-    Object.entries(input).map(([chatId, sectionId]) => [identifier(chatId), identifier(sectionId)]),
+    Object.entries(input).map(([chatId, sectionId]) => [identifier(chatId), identifier(sectionId)] as const),
   );
 };
 const layout = fields({

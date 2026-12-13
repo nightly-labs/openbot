@@ -302,6 +302,23 @@ async function aRegistrationWithAnotherKeyDropsTheSteps() {
     code: again.code,
     stored: storedSteps(),
   });
+
+  const renamed = await result(
+    plane.registerHost(OWNER, {
+      hostId: HOST_ID,
+      name: "Studio 2",
+      ownerMembershipId: "membership-owner",
+      devicePublicKey: third.pem,
+      rotateCredential: false,
+      machineToken: again.value?.machineToken ?? "",
+    }),
+  );
+  const hostName = (await Effect.runPromise(plane.listHosts(OWNER.id))).find((entry) => entry.hostId === HOST_ID)?.name;
+  check(
+    "a registration that keeps its machine token renames the host and gets no new token",
+    renamed.code === null && renamed.value?.machineToken === null && hostName === "Studio 2",
+    { code: renamed.code, hostName },
+  );
 }
 
 async function aHostThatLeavesDropsItsSteps() {
@@ -333,6 +350,18 @@ async function aUsedOwnerMembershipIdConflicts() {
   check("the same host registers with a new owner membership ID", fresh.status === 200, fresh);
 }
 
+async function anAcceptedOwnerTransferGivesTheHostAnOwnerSession() {
+  const { plane, machineToken } = await setup();
+  const offered = await Effect.runPromise(plane.createOwnerTransfer(OWNER, { hostId: HOST_ID, email: OTHER.email }));
+  await Effect.runPromise(plane.acceptOwnerTransfer(OTHER, offered.transferId));
+  const issued = await result(plane.issueTransferredOwnerSession(HOST_ID, machineToken ?? "", null));
+  check(
+    "after an accepted owner transfer the host gets a session of the new owner",
+    issued.code === null && typeof issued.value?.sessionToken === "string",
+    { code: issued.code },
+  );
+}
+
 const scenarios = [
   aUsedOwnerMembershipIdConflicts,
   theHostMovesToTheNewKey,
@@ -341,6 +370,7 @@ const scenarios = [
   onlyTheLatestStepsStay,
   aRegistrationWithAnotherKeyDropsTheSteps,
   aHostThatLeavesDropsItsSteps,
+  anAcceptedOwnerTransferGivesTheHostAnOwnerSession,
 ];
 for (const scenario of scenarios) {
   try {

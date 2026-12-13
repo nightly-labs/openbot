@@ -1,8 +1,8 @@
 # OpenBot Remote
 
-This directory holds our own control plane for WebRTC connections. The Remote API relays SDP and ICE.
-Team files, chats, commands and video never pass through the Remote API or Cloudflare. The exceptions
-are the OpenBot Slack app, the OpenBot Discord bot and the OpenBot Telegram bot: see
+The Remote API relays SDP and ICE for WebRTC connections. It can also pass encrypted Team data
+between a client and its host on [separate WebSockets](#team-relay). The account service does
+not receive this traffic. For the chat services, see
 [Slack requests](#slack-requests), [Discord](#discord) and [Telegram updates](#telegram-updates).
 
 ## Flow
@@ -15,7 +15,7 @@ are the OpenBot Slack app, the OpenBot Discord bot and the OpenBot Telegram bot:
 6. Chromium sets up WebRTC. The Team API uses the `rpc`, `events` and `files` channels.
 7. ICE picks either a direct `p2p` path or `relay` through this coturn. Cloudflare is never on the data path.
 
-Signal has no database. It stores no tokens, SDP, ICE, file names or message contents. Room and presence
+Signal has no database. It writes no tokens, SDP, ICE, file names or message contents to disk. Room and presence
 data exist only in process memory. The one exception is the queue of a hosted server that sleeps (see
 [Sleeping hosted servers](#sleeping-hosted-servers)): Signal keeps a Slack, Discord or Telegram event
 for it in memory, sealed to the host's key so that Signal cannot read it, for at most 10 minutes.
@@ -31,6 +31,47 @@ Ending a session and changing access both write a revocation event to a durable 
 to deliver it to Signal immediately. If Signal is unreachable, the Worker retries the delivery from cron. An
 ordinary reconnect still does not ask Cloudflare. Ended and expired sessions are removed after the 10-minute
 validation window.
+
+## Team relay
+
+The host and client each set `teamRelay: true` in the Signal hello. A host in private network
+mode omits this field. Signal offers `team-relay-v1` in the client's `ready` message only if
+both peers support it and the process has room. Signal also sets `teamRelay` on the host's
+`peer-ready` message so the host can wait for the relay if WebRTC setup fails. Older peers keep
+the WebRTC path.
+
+1. The client sends `team-relay-request` with its active connection ID. Signal issues one pair of
+   grants per connection. It sends a different random grant to each peer on its authenticated
+   control socket. Only the grant digests stay in memory. If the relay is full or the host
+   disconnected before the request arrived, Signal replies with `team-relay-unavailable`.
+   This also applies to the client's previous connection ID after the host resumes. WebRTC
+   can still connect. Signal refuses requests for another client's connection.
+2. Both peers open `WSS /v1/team-relay` on the same Signal server as their control sockets.
+   Each sends its grant in the first text frame within 5 seconds. Each grant works once.
+   Both must arrive within 20 seconds of issue. Never put a grant in a URL or log.
+3. Signal sends `ready` to both sockets. The peers exchange public keys. They bind the keys
+   to Team authentication and encrypt Team data end to end. Signal forwards binary frames
+   of 1 to 32,768 bytes. It can see the size and time of a frame. It keeps no frame history.
+4. A closed data socket, invalid frame or full send buffer closes both data sockets.
+   Loss, replacement or revocation of a control connection also cancels unused grants and
+   closes the pair. A new Signal connection needs new grants.
+
+One process accepts up to 4,096 pairs and 1,024 data sockets that have not yet sent a grant.
+`REMOTE_MAX_CONNECTIONS_PER_IP` also limits these waiting sockets per address. The data and
+control sockets have separate 1 MiB send buffers. Bun sends WebSocket pings on idle connections.
+Route both paths to the same process. Grants do not transfer to a new process during an update.
+The metrics endpoint reports reserved and connected pairs together in `openbot_remote_team_relay_pairs`.
+`openbot_remote_team_relay_bytes_total` counts binary bytes forwarded in both directions.
+
+Run `bun run test:signal` from the repository root to check grants, encryption and revocation.
+With Chrome installed, add `--desktop-relay` to check desktop connections with working, blocked,
+failed and stalled WebRTC. The report is in `.openbot-build/signal-security-e2e/report.json`.
+
+For a gradual release, update Signal first, then the hosts, then the clients. Check the number of
+relay pairs, network traffic and available sockets on each Signal server. On a phone in the affected
+region, check the first connection and a change from Wi-Fi to mobile data. Compare connection
+failures and time to the first successful connection for the same app version and network.
+The relay cannot help a device that cannot reach Signal or a host that is offline.
 
 ## Slack requests
 

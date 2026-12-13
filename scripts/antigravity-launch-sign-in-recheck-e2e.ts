@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { AgentProviderState } from "@openbot/contracts/ipc";
 import { Effect, Exit } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -14,7 +14,9 @@ import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backe
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-launch-sign-in-recheck-e2e");
 const RECOVERY_WAIT_MS = 30_000;
 const PI_VERSION_DELAY_MS = 7_000;
-const EXHAUSTION_WAIT_MS = 75_000;
+const SHORT_SERIES_WAIT_MS = 75_000;
+const LONG_OUTAGE_WAIT_MS = 150_000;
+const SHORT_SERIES_STARTS = 4;
 
 const FAKE_AGY = `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
@@ -79,12 +81,16 @@ lines.on("line", (line) => {
 interface CaseReport {
   atLaunch?: { state: AgentProviderState | undefined; recheckPending: boolean; starts: number };
   sendDuringRecheck?: { failed: boolean; recheckPending: boolean; signInRequired: boolean };
+  afterSeries?: { state: AgentProviderState | undefined; starts: number };
+  wakeWithoutSavedSignIn?: { recheckPending: boolean };
+  wakeWithSavedSignIn?: { recheckPending: boolean };
   end?: { states: (AgentProviderState | undefined)[]; recheckPending: boolean; starts: number };
 }
 
 interface Report {
   passed: boolean;
   offlineAtLaunch?: CaseReport;
+  longOutage?: CaseReport;
   signedOut?: CaseReport;
   error?: string;
 }
@@ -93,6 +99,7 @@ const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-launch-recheck-e2
 const log = join(root, "agy.jsonl");
 const signedInFile = join(root, "signed-in");
 const offlineFile = join(root, "offline");
+const savedSignInFile = join(root, "gemini", "antigravity-acp", "antigravity-oauth-token");
 const executable = join(root, "bin", "antigravity");
 const slowPi = join(root, "bin", "pi");
 const report: Report = { passed: false };
@@ -118,6 +125,19 @@ process.env.PI_CODING_AGENT_DIR = join(root, "pi-agent");
 async function starts(): Promise<number> {
   const text = await readFile(log, "utf8").catch(() => "");
   return text.split("\n").filter(Boolean).length;
+}
+
+async function waitUntil(what: string, condition: () => boolean | Promise<boolean>, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`);
+    await new Promise((resolveWait) => setTimeout(resolveWait, 200));
+  }
+}
+
+async function saveSignIn(): Promise<void> {
+  await mkdir(dirname(savedSignInFile), { recursive: true });
+  await writeFile(savedSignInFile, "{}");
 }
 
 const store = new AgentStore(join(root, "profile"), join(root, "home"), new OpenBotDatabase(join(root, "profile")));
@@ -230,6 +250,7 @@ try {
     async () => {
       await writeFile(signedInFile, "");
       await writeFile(offlineFile, "");
+      await saveSignIn();
     },
     () => rm(offlineFile, { force: true }),
     (runtime) => stateOf(runtime) === "available",
@@ -241,6 +262,28 @@ try {
   assert.equal(report.offlineAtLaunch.end?.recheckPending, false);
   assert.equal(report.offlineAtLaunch.end?.starts, 2, "Gemini started at launch and for 1 recheck");
 
+  report.longOutage = await runCase(
+    async () => {
+      await writeFile(signedInFile, "");
+      await writeFile(offlineFile, "");
+      await saveSignIn();
+    },
+    async () => {
+      await waitUntil("3 offline rechecks", async () => (await starts()) >= SHORT_SERIES_STARTS, SHORT_SERIES_WAIT_MS);
+      await rm(offlineFile, { force: true });
+    },
+    (runtime) => stateOf(runtime) === "available",
+    LONG_OUTAGE_WAIT_MS,
+  );
+  assert.equal(report.longOutage.atLaunch?.state, "sign-in-required");
+  assert.equal(report.longOutage.end?.states.at(-1), "available");
+  assert.equal(report.longOutage.end?.recheckPending, false);
+  assert.equal(
+    report.longOutage.end?.starts,
+    SHORT_SERIES_STARTS + 1,
+    "Gemini started at launch, for 3 rechecks while offline, and for 1 later recheck",
+  );
+
   const signedOut: CaseReport = {};
   report.signedOut = signedOut;
   Object.assign(
@@ -249,6 +292,7 @@ try {
       async () => {
         await rm(signedInFile, { force: true });
         await rm(offlineFile, { force: true });
+        await rm(savedSignInFile, { force: true });
       },
       async (runtime) => {
         const send = await Effect.runPromiseExit(runtime.ensureProvider("antigravity"));
@@ -257,17 +301,39 @@ try {
           recheckPending: runtime.signInRecheckPending("antigravity"),
           signInRequired: runtime.signInRequired("antigravity"),
         };
+        await waitUntil(
+          "the sign-in rechecks to end",
+          () => !runtime.signInRecheckPending("antigravity"),
+          SHORT_SERIES_WAIT_MS,
+        );
+        signedOut.afterSeries = { state: stateOf(runtime), starts: await starts() };
+        runtime.recheckSignInsAfterWake();
+        signedOut.wakeWithoutSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
+        await writeFile(signedInFile, "");
+        await saveSignIn();
+        runtime.recheckSignInsAfterWake();
+        signedOut.wakeWithSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
       },
-      (runtime) => !runtime.signInRecheckPending("antigravity"),
-      EXHAUSTION_WAIT_MS,
+      (runtime) => stateOf(runtime) === "available",
+      RECOVERY_WAIT_MS,
     ),
   );
   assert.equal(signedOut.atLaunch?.state, "sign-in-required");
   assert.equal(signedOut.atLaunch?.recheckPending, true);
   assert.deepEqual(signedOut.sendDuringRecheck, { failed: true, recheckPending: true, signInRequired: true });
-  assert.equal(signedOut.end?.recheckPending, false);
-  assert.equal(signedOut.end?.states.at(-1), "sign-in-required");
-  assert.equal(signedOut.end?.starts, 5, "Gemini started at launch, for the send, and for 3 rechecks");
+  assert.deepEqual(
+    signedOut.afterSeries,
+    { state: "sign-in-required", starts: 5 },
+    "With no saved sign-in, Gemini started at launch, for the send, and for 3 rechecks only",
+  );
+  assert.deepEqual(
+    signedOut.wakeWithoutSavedSignIn,
+    { recheckPending: false },
+    "A wake with no saved sign-in starts nothing",
+  );
+  assert.deepEqual(signedOut.wakeWithSavedSignIn, { recheckPending: true });
+  assert.equal(signedOut.end?.states.at(-1), "available");
+  assert.equal(signedOut.end?.starts, 6, "A wake with a saved sign-in started Gemini once more");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);

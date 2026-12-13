@@ -77,8 +77,8 @@ runs.
 The `hosted-list` member of `TRUTH_ADD_BACK_CUTS` (see
 [Add-back cuts](host-truth-shadow.md#add-back-cuts)) keeps the answer of `list`
 (`GET /v2/hosting/servers/`) in the Cache API. The production Worker has 128 text bindings, which is
-the limit, so this cut has no var of its own. Production (`list`) and `env.preview` (`off`) do not
-have the cut. `env.test` has it. Code: `apps/auth-api/src/server/hosted-list-cache.ts`.
+the limit, so this cut has no var of its own. Production (from 2026-12-12) and `env.test` have the
+cut. `env.preview` (`off`) does not have it. Code: `apps/auth-api/src/server/hosted-list-cache.ts`.
 
 - **Entry.** The key is `owner:<userId>` (cache `hosted-list`). The value is the server summaries
   and the D1 bookmark of the read. The life of an entry is 5 s, in one location.
@@ -122,8 +122,8 @@ The total is probably much less than the ~300 q/min target.
 
 The `hosted-lifecycle` member of `TRUTH_ADD_BACK_CUTS` (see
 [Add-back cuts](host-truth-shadow.md#add-back-cuts)) changes two more paths. The production Worker
-has 128 text bindings, so this cut uses the existing variable. Production does not have the cut.
-`env.test` has it. Code: `reportActivity` and `poolAssignment` in `hosted-server-service.ts`. Test:
+has 128 text bindings, so this cut uses the existing variable. Production (from 2026-12-12) and
+`env.test` have the cut. Code: `reportActivity` and `poolAssignment` in `hosted-server-service.ts`. Test:
 `bun run test:hosted-server-d1-cuts`.
 
 | Path | Cut off | Cut on |

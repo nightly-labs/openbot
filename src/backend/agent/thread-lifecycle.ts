@@ -1630,13 +1630,12 @@ export class ThreadLifecycle {
     );
   }
 
-  readonly loadSessionForCompaction = Effect.fn("ThreadLifecycle.loadSessionForCompaction")(function* (
+  readonly loadExistingSession = Effect.fn("ThreadLifecycle.loadExistingSession")(function* (
     this: ThreadLifecycle,
     agentId: string,
     client: AgentClient,
     externalThreadId: string,
   ) {
-    if (this.#conversation.openClientFor(externalThreadId) === client) return true;
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return false;
     const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);

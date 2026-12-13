@@ -2,10 +2,11 @@
 
 ## Team API compatibility boundary
 
-Current remote connections use Team API protocol v9 over three ordered WebRTC DataChannels: `rpc`,
-`events`, and `files`. A sandboxed hidden Chromium page owns each `RTCPeerConnection`. Electron main
-uses a `MessagePort` and transfers binary data as `ArrayBuffer`. Signal carries SDP and ICE only,
-except the Slack requests of an agent's Slack app (see [Messaging connections](channels-and-messaging.md#messaging-connections)).
+The Team API uses four ordered channels for RPC, events, files and desktop data.
+A sandboxed hidden Chromium page owns the WebRTC and WebSocket connections on desktop.
+Electron main uses a `MessagePort` and transfers binary data as `ArrayBuffer`.
+Signal carries the WebRTC setup messages. It can also pass encrypted data on separate sockets
+when both peers support the [Team relay](../../remote/README.md#team-relay).
 OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC codec, and event stream.
 On a phone build with the `react-native-webrtc` module, each server connection runs in the React
 Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
@@ -34,6 +35,38 @@ conversation does not move: the host closes the local session of the old connect
 takes it over, and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
+
+### Encrypted WebSocket fallback
+
+The client starts WebRTC first. If Signal advertises `team-relay-v1` and the four data channels
+have not opened in two seconds, the client asks for relay grants. The shared client can ask
+immediately if WebRTC is unavailable. WebRTC continues while the relay connects. The client
+selects one path before it starts Team authentication. The host selects the path of the first
+client data. Neither peer moves an authenticated session to a different transport. A lost
+connection starts normal recovery. An older Signal or host, or a host in private network mode,
+keeps the original WebRTC behavior. Remote Desktop media still needs WebRTC.
+
+Each peer sends a fresh X25519 public key as its first binary message after the relay is ready.
+The binding for each key is `team-relay-v1:` followed by its unpadded base64url value. HKDF-SHA256
+expands the shared secret to 64 bytes with no salt and the UTF-8 bytes of the JSON array
+`["openbot-team-relay-v1", connectionId, clientBinding, hostBinding]` as context. The first
+32 bytes encrypt records from client to host. The last 32 encrypt records from host to client.
+The existing Team authentication signs both bindings in the fingerprint fields. The host checks
+the ticket and the client signature. The client checks the signature with the known host key.
+A relay that substitutes a key cannot complete those checks. The relay can delay or drop traffic.
+
+Each record uses ChaCha20-Poly1305. Its 12-byte nonce starts with eight zero bytes and ends with
+the big-endian record number, starting at zero in each direction. The peer closes before reuse.
+An invalid tag, replay or missing record breaks the connection. The encrypted first byte selects
+RPC, events, files, desktop or browser egress (0 to 4). Bit 7 marks text. Binary messages use
+the same chunk framing and size limits as WebRTC. Control bytes 253, 254 and 255 mean pong, ping
+and byte acknowledgement. After a frame brings the unacknowledged total to 16 KiB or more,
+the receiver sends that total as a four-byte big-endian count. The sender waits at 512 KiB
+and closes after 60 seconds without progress. An idle peer checks the path every 20 seconds
+and closes after 40 seconds without a record.
+
+### Network route and recovery
+
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
 remote connection to the computer. With `private`, the host gives WebRTC no ICE servers, and the
 hidden page removes each local, remote, and SDP candidate that is not a `host` candidate on a private
@@ -58,7 +91,8 @@ reconnect. When the connection from before the background stays (`kept` on the `
 no read stopped at background entry, the first attempt only checks the path with the compatibility
 read and reads the open chats again; the event stream delivered every event, or an `event-reset`
 asks for a full load. A new connection, a stopped read, a refresh and a failed check load the
-workspace again. The time away decides what happens to the connection:
+workspace again. A returning client checks an open WebSocket relay with the compatibility request.
+For WebRTC, the time away decides what happens to the connection:
 after less than 30 s the path is kept. After 30 s the host stopped using the path (ICE consent), so the
 peer renews its Signal socket and restarts ICE; a host that dropped the connection answers with a new
 fingerprint, and the peer fails at once instead of after a read timeout. A connection that is lost

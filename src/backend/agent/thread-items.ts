@@ -466,6 +466,7 @@ export function toolUsage(item: ThreadItem): ToolUsage | null {
   if (item.type === "dynamicToolCall") {
     const namespace = getString(item, "namespace");
     const tool = getString(item, "tool");
+    if (!namespace && (tool === "bash" || tool === "powershell")) return { kind: "command", failed };
     return namespace
       ? { kind: "mcp", server: namespace, ...(tool ? { tool } : {}), failed }
       : { kind: "other", failed };
@@ -619,8 +620,7 @@ function reportedError(part: string): string {
 const FAILURE_WINDOW = CONVERSATION_TRACE_TEXT_LIMIT * 16;
 
 function isShellCommand(item: ThreadItem): boolean {
-  const tool = item.type === "dynamicToolCall" && !getString(item, "namespace") ? getString(item, "tool") : undefined;
-  return toolUsage(item)?.kind === "command" || tool === "bash" || tool === "powershell";
+  return toolUsage(item)?.kind === "command";
 }
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {

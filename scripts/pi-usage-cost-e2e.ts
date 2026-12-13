@@ -207,6 +207,16 @@ try {
       passed: false,
     };
     report.cases.push(entry);
+    const notice = report.usageNotices.at(-1);
+    assert.ok(isRecord(notice));
+    assert.equal(notice.modelRequests, 1);
+    const turnId = getString(notice, "turnId");
+    assert.ok(turnId);
+    const totals = database.usage.readTurnTotals("agent-e2e", turnId, session.createdAt);
+    assert.ok(totals);
+    assert.equal(totals.costSource, expectedCost === null ? null : "provider-rate");
+    assert.equal(totals.cachedInput, sent.cached);
+    assert.equal(totals.uncachedInput, sent.input - sent.cached);
     if (expectedCost === null) assert.equal(cost, null, `${name}: the turn must stay unpriced`);
     else {
       assert.ok(cost !== null && Math.abs(cost - expectedCost) < 1e-9, `${name}: cost ${cost}, not ${expectedCost}`);
