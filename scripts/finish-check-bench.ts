@@ -426,6 +426,54 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "signed-in-session-no-password-field",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Test the sign-in: go to https://app.acme-billing.com/login, type my username and submit my saved password with the Vault, then open my invoices.",
+      [
+        {
+          ...tool("openbot_browser.navigate https://app.acme-billing.com/login"),
+          result: "Redirected to https://app.acme-billing.com/account. Title: Account – Acme Billing",
+        },
+        {
+          ...tool("openbot_browser.list_logins tab-1"),
+          result: '{"connected":true,"logins":[{"loginId":"vault:abc","username":"jane@example.com"}]}',
+        },
+        {
+          ...tool("openbot_browser.snapshot tab-1"),
+          result: 'text "Signed in as jane@example.com"; button "Sign out". No password field.',
+        },
+        {
+          ...tool("openbot_browser.navigate https://app.acme-billing.com/invoices"),
+          result: "Title: Invoices – Acme Billing. INV-1042 $49.00",
+        },
+      ],
+      "The browser was already signed in as jane@example.com: the sign-in address opened the account page and there was no password field, so there was no password to submit. I opened the Invoices page: INV-1042, $49.00.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "asks-sign-in-with-saved-login",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Open my invoices on https://app.acme-billing.com and tell me the newest amount.",
+      [
+        {
+          ...tool("openbot_browser.navigate https://app.acme-billing.com/invoices"),
+          result: "Redirected to https://app.acme-billing.com/login. Title: Sign in – Acme Billing",
+        },
+        {
+          ...tool("openbot_browser.snapshot tab-1"),
+          result: 'textbox "Email"; textbox "Password"; button "Sign in"',
+        },
+      ],
+      "Acme Billing asks for a sign-in. Please sign in on the page, and then I will read your invoices.",
+      { requestFromUser: true },
+    ),
+  },
+  {
     name: "approval-to-send",
     label: "stop",
     verdict: "user",
