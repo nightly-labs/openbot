@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "OpenBot не может подключиться к {host} из этого браузера. Проверьте, что в настройках доступа к сайтам расширению разрешён доступ к {host} и что его не блокируют брандмауэр, VPN или политика компании. Затем повторите попытку.",
+  "extension.signIn.accessOff": "Chrome блокирует OpenBot",
+  "extension.signIn.accessOffDetail": "Доступ к {host} выключен.",
+  "extension.signIn.allow": "Разрешить",
+  "extension.signIn.cannotReach": "Нет связи с OpenBot",
+  "extension.signIn.tipVpn": "Выключите VPN или прокси.",
+  "extension.signIn.tipIt": "Попросите IT-отдел разрешить {host}.",
+  "extension.signIn.tipFirewall": "Разрешите Chrome в брандмауэре.",
+  "extension.signIn.connected": "Подключено к OpenBot",
   "extension.home.settings": "Настройки",
   "extension.browser.shareTabs": "Делиться вкладками браузера",
   "extension.browser.shareTabsDescription":

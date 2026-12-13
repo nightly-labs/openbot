@@ -5,8 +5,8 @@ import * as Crypto from "expo-crypto";
 import { Link, router } from "expo-router";
 import { Typography } from "heroui-native";
 import { memo, type ReactNode, useMemo, useRef, useState } from "react";
-import { Alert, View } from "react-native";
-import { AndroidRowMenu, OpenRowMenu } from "@/features/agents/components/agent-context-menu";
+import { View } from "react-native";
+import { AndroidRowMenu, folderPinAction, OpenRowMenu } from "@/features/agents/components/agent-context-menu";
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AvatarCutout } from "@/features/agents/components/avatar-cutout";
@@ -21,6 +21,7 @@ import {
 } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { PinnedChatItem } from "@/features/agents/components/pinned-agents-grid";
+import { useChatFolderPin, useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
 import { useChatSectionMenu } from "@/features/agents/components/use-chat-section-menu";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -36,6 +37,7 @@ import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { ChannelAvatar } from "./channel-avatar";
@@ -49,6 +51,7 @@ function useChannelMenuActions(channel: ChannelSummary, serverId: string, sectio
   const canPin = useMobileWorkspaceSelector(({ pinnedAgentIds, pinnedChannelIds }) =>
     canToggleChatPin(pinnedAgentIds, pinnedChannelIds, channel.id),
   );
+  const { folderPinShown, folderPinned, toggleFolderPin } = useChatFolderPin(serverId, "channel", channel.id, isPinned);
   const online = useMobileWorkspaceSelector(({ servers }) =>
     servers.some((server) => server.id === serverId && showsOnline(server)),
   );
@@ -66,40 +69,46 @@ function useChannelMenuActions(channel: ChannelSummary, serverId: string, sectio
     router.push({ pathname: "/channel-info/[channelId]", params: { channelId: channel.id, serverId } });
   const handleCopyId = () => copyWithHaptic(channel.id);
   const handleDelete = () =>
-    Alert.alert(t("mobile.channel.list.deleteTitle", { name: channel.name }), t("mobile.channel.list.deleteBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: () => {
-          if (deleting.current) return;
-          deleting.current = true;
-          workspace()
-            .channelStore.command(serverId, {
-              type: "archive",
-              operationId: Crypto.randomUUID(),
-              channelId: channel.id,
-            })
-            .then(() => haptics.notification())
-            .catch((cause: unknown) => {
-              void haptics.notification("error");
-              const text = currentText();
-              showFailureAlert(
-                cause,
-                "team",
-                text.t("mobile.channel.list.deleteFailed"),
-                text.errorMessage(cause, text.t("mobile.channel.list.deleteFailedBody")),
-              );
-            })
-            .finally(() => {
-              deleting.current = false;
-            });
+    showConfirmSheet(
+      t("mobile.channel.list.deleteTitle", { name: channel.name }),
+      t("mobile.channel.list.deleteBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => {
+            if (deleting.current) return;
+            deleting.current = true;
+            workspace()
+              .channelStore.command(serverId, {
+                type: "archive",
+                operationId: Crypto.randomUUID(),
+                channelId: channel.id,
+              })
+              .then(() => haptics.notification())
+              .catch((cause: unknown) => {
+                const text = currentText();
+                showFailureAlert(
+                  cause,
+                  "team",
+                  text.t("mobile.channel.list.deleteFailed"),
+                  text.errorMessage(cause, text.t("mobile.channel.list.deleteFailedBody")),
+                );
+              })
+              .finally(() => {
+                deleting.current = false;
+              });
+          },
         },
-      },
-    ]);
+      ],
+    );
   return {
     isPinned,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canDelete,
     deleteBlocked,
     sectionMenu,
@@ -126,6 +135,9 @@ function ChannelContextMenuLink({
   const {
     isPinned,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canDelete,
     deleteBlocked,
     sectionMenu,
@@ -147,6 +159,11 @@ function ChannelContextMenuLink({
         >
           {t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}
         </Link.MenuAction>
+        {folderPinShown ? (
+          <Link.MenuAction icon={folderPinned ? "pin.slash" : "pin"} onPress={toggleFolderPin}>
+            {t(folderPinned ? "mobile.agent.pin.unpinFromFolder" : "mobile.agent.pin.pinInFolder")}
+          </Link.MenuAction>
+        ) : null}
         <Link.MenuAction icon="eye.slash" onPress={handleHide}>
           {t("mobile.agent.menu.hide")}
         </Link.MenuAction>
@@ -200,6 +217,9 @@ function OpenChannelMenu({
   const {
     isPinned,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canDelete,
     deleteBlocked,
     sectionMenu,
@@ -216,6 +236,7 @@ function OpenChannelMenu({
       image: isPinned ? "pin.slash" : "pin",
       attributes: { disabled: !canPin },
     },
+    ...(folderPinShown ? [folderPinAction(folderPinned, t)] : []),
     { id: "hide", title: t("mobile.agent.menu.hide"), image: "eye.slash" },
     ...sectionMenu.androidActions,
     { id: "info", title: t("mobile.agent.menu.info"), image: "info.circle" },
@@ -236,6 +257,7 @@ function OpenChannelMenu({
   ];
   const handlers: Record<string, () => void> = {
     pin: () => handlePin(),
+    "folder-pin": toggleFolderPin,
     hide: handleHide,
     info: handleInfo,
     copy: handleCopyId,
@@ -273,6 +295,7 @@ export const ChannelListRow = memo(function ChannelListRow({
   const rowBackground = useChatRowBackground(channel.id);
   const { toggleChannelPin } = useChatPinToggle();
   const isPinned = useMobileWorkspaceSelector(({ pinnedChannelIds }) => pinnedChannelIds.includes(channel.id));
+  const folderPinned = useChatFolderPinMark(serverId, "channel", channel.id) && !pinned;
   const pinBlocked = useMobileWorkspaceSelector(
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, channel.id),
   );
@@ -306,9 +329,10 @@ export const ChannelListRow = memo(function ChannelListRow({
   const title = channel.title.trim();
   const unread = channel.unreadCount > 0;
   const togglePin = (withHaptic = true) => toggleChannelPin(channel, serverId, { haptic: withHaptic });
-  const openLabel = title
+  const channelLabel = title
     ? t("mobile.channel.list.openWithTitle", { name: channel.name, title })
     : t("mobile.channel.list.open", { name: channel.name });
+  const openLabel = folderPinned ? `${channelLabel}, ${t("mobile.agent.pin.pinnedInFolder")}` : channelLabel;
   const size = pinned ? PINNED_AVATAR_SIZE : CHAT_ROW_AVATAR_SIZE;
   const channelAvatar = (
     <ChannelAvatar channel={channel} agents={agents} size={size} serverId={serverId} disconnected={disconnected} />
@@ -381,6 +405,7 @@ export const ChannelListRow = memo(function ChannelListRow({
               <ChatRowHeading
                 name={channel.name}
                 title={title}
+                folderPinned={folderPinned}
                 trailing={<ChatRowTime label={formatUpdatedAt(channel.lastMessage?.at ?? channel.createdAt, format)} />}
               />
               <Typography.Paragraph className="text-text-secondary" numberOfLines={1} style={typeScale.chatDetail}>

@@ -20,6 +20,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { CHANNEL_ICONS, DEFAULT_CHANNEL_ICON_HUE, knownChannelIcon } from "../model/channel-icons";
 import type { MobileChannelStore } from "../model/channel-store";
@@ -45,7 +46,7 @@ export function ChannelPictureEditor({
 }) {
   const { t, errorMessage } = useText();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const lock = useRef(false);
   const icon = knownChannelIcon(channel.icon);
   const hasImage = Boolean(channel.imageUrl);
@@ -57,13 +58,12 @@ export function ChannelPictureEditor({
     if (lock.current || disabled) return;
     lock.current = true;
     setBusy(true);
-    setError(null);
+    clear();
     try {
       await action();
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.channel.form.saveFailed")));
+      fail(cause, errorMessage(cause, t("mobile.channel.form.saveFailed")));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -181,7 +181,7 @@ export function ChannelPictureEditor({
           ))}
         </View>
       </PictureSection>
-      <SaveError error={error} />
+      <SaveError failure={failure} />
     </View>
   );
 }

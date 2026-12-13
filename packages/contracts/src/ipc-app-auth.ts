@@ -196,6 +196,7 @@ export interface CentralAuthUser {
 export interface CentralAuthIssue {
   code: string;
   message: string;
+  suggestion?: string;
   retryAfterSeconds?: number;
   reference?: string;
 }
@@ -370,6 +371,7 @@ export interface ComputerUsePermissionApp {
 }
 
 export interface ComputerUseHighlightPlacement {
+  id: string;
   x: number;
   y: number;
   width: number;

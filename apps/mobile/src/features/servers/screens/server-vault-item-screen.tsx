@@ -12,9 +12,12 @@ import {
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { Children, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useUniwind } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { VaultTwoStepSection } from "@/features/servers/components/vault-two-step-section";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useServerVault } from "@/features/servers/model/use-server-vault";
 import { useVaultAgentPicker } from "@/features/servers/model/vault-agent-picker";
 import {
@@ -39,10 +42,12 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import type { SheetFormFieldProps } from "@/shared/components/sheet-form-field.types";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
@@ -86,20 +91,32 @@ export function ServerVaultItemScreen() {
   const { t } = useText();
   const { serverId, itemId, kind } = useLocalSearchParams<{ serverId: string; itemId?: string; kind?: string }>();
   const vault = useServerVault(serverId);
+  const cause = useServerUnavailableCause(serverId, (checks) => checks.canManageVault(serverId));
   const saved = itemId ? vault.query.data?.items.find((item) => item.id === itemId) : undefined;
   const itemKind = saved?.kind ?? (isKind(kind) && (kind !== "apiKey" || vault.canManageApiKeys) ? kind : undefined);
-  if (!vault.server || !vault.canManage || !itemKind || (itemId && !saved))
+  if (!vault.server || !vault.canManage)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={cause}
+        message={cause === "permission" ? t("mobile.server.vault.unavailable") : undefined}
+      />
+    );
+  if (!itemKind || (itemId && !saved))
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!vault.server
-            ? t("mobile.server.unavailable")
-            : !vault.canManage
-              ? t("mobile.server.vault.unavailable")
-              : vault.query.isPending && !vault.query.isError
-                ? t("mobile.server.vault.loading")
-                : t("mobile.server.vault.gone")}
-        </SettingsNote>
+        {vault.query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.vault.loadFailed")}
+            error={vault.query.error}
+            retrying={vault.query.isFetching}
+            onRetry={() => void vault.query.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {vault.query.isPending ? t("mobile.server.vault.loading") : t("mobile.server.vault.gone")}
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   const contacts = (vault.query.data?.items ?? []).filter(
@@ -172,7 +189,7 @@ export function VaultItemForm({
   const locked = action.isPending;
   const formId = useId();
 
-  useDiscardGuard((dirty || locked) && !leaving, { busy: () => locked, warn: true });
+  useDiscardGuard((dirty || locked) && !leaving, { busy: () => locked });
 
   const edit = (change: Partial<VaultDraft>) => {
     setDraft((current) => ({ ...current, ...change }));
@@ -189,7 +206,7 @@ export function VaultItemForm({
   };
   const remove = () => {
     if (!saved) return;
-    Alert.alert(t("mobile.server.vault.deleteTitle"), t("mobile.server.vault.deleteBody", { host }), [
+    showConfirmSheet(t("mobile.server.vault.deleteTitle"), t("mobile.server.vault.deleteBody", { host }), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.server.vault.deleteConfirm"),
@@ -270,11 +287,7 @@ export function VaultItemForm({
         label={saved ? undefined : t("mobile.server.vault.addConfirm")}
         onSave={save}
       />
-      {failure ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {failure}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={failure} cause={action.error ?? undefined} className="px-4" />
       <View className="gap-5">
         {kind === "login" ? (
           <>

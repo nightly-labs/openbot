@@ -14,4 +14,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "De socketmap {path} van Computerbesturing is toegankelijk voor andere gebruikers.",
   "error.computerUse.socketNotReady": "Er is binnen {seconds} seconden geen verbinding geaccepteerd. {reason}",
+  "error.computerUse.stoppedByUser":
+    "De gebruiker heeft computerbesturing voor deze agent gestopt. Gebruik computerbesturing niet meer in deze beurt.",
 } as const satisfies PartialTranslation<typeof source>;

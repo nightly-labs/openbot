@@ -14,6 +14,8 @@ import { TriggerNode } from "@openbot/ui/features/workflows/WorkflowTriggerNode"
 import type { WorkflowCatalogs } from "@openbot/ui/features/workflows/workflow-model";
 import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { WorkflowsCanvas } from "../src/features/workflows/WorkflowsCanvas";
+import { type StoryBuilderScript, storyBuilderHost } from "./workflow-builder-story-host";
 import { NodeGallery } from "./workflow-node-gallery";
 import { createStoryPresence } from "./workflow-presence-story";
 import {
@@ -31,7 +33,7 @@ import {
   storyWebhook,
   todayAt,
 } from "./workflow-story-data";
-import { STORY_ALL_FEATURES, WorkflowInAppStory, WorkflowStory } from "./workflow-story-host";
+import { STORY_ALL_FEATURES, WorkflowAppWindow, WorkflowInAppStory, WorkflowStory } from "./workflow-story-host";
 
 const TASK = "Check competitor sites, changelogs and launch posts since yesterday";
 const RESULT = AGENT_RESULT;
@@ -46,6 +48,31 @@ const CHATGPT_NOT_CONNECTED: WorkflowCatalogs = {
     ),
   },
 };
+
+const BUILDER_SCRIPT: StoryBuilderScript = {
+  reply: "I named the research, summary, cover and post steps, so the canvas reads from left to right.",
+  edits: [
+    { after: 900, node: "research", fields: { stepName: "Competitor research" } },
+    { after: 1400, node: "cover", fields: { stepName: "Cover image" } },
+    { after: 1100, node: "publish", fields: { stepName: "Post to #market" } },
+    { after: 1300, node: "summary", fields: { stepName: "Three-line summary" } },
+  ],
+};
+
+function WorkflowBuilderStory() {
+  const host = storyBuilderHost([competitorWatch(), newCompetitorAlert()], BUILDER_SCRIPT);
+  return (
+    <WorkflowAppWindow>
+      <WorkflowsCanvas
+        host={host}
+        admin
+        agents={STORY_CATALOGS.agents}
+        models={STORY_CATALOGS.models}
+        status={STORY_CATALOGS.status}
+      />
+    </WorkflowAppWindow>
+  );
+}
 
 const meta = {
   title: "Workflows",
@@ -91,6 +118,10 @@ export const InApp: Story = {
 export const InAppOpening: Story = {
   name: "In app, opening",
   render: () => <WorkflowInAppStory workflows={[competitorWatch(), newCompetitorAlert()]} opening />,
+};
+
+export const InAppWithBuilder: Story = {
+  render: () => <WorkflowBuilderStory />,
 };
 
 export const HiggsfieldVideo: Story = {

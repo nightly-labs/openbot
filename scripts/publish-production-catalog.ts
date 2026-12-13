@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { APPS_D1_DATABASE, readAppsD1Truth } from "./apps-d1-truth";
 import { buildProductionCatalog } from "./build-production-catalog";
 import { cloudflareAccessHeaders } from "./cloudflare-access-headers";
 
@@ -62,11 +63,30 @@ export interface Publication {
   retiredAgents: string[];
 }
 
+function ownerSql(publishedAt: number): string {
+  return `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (${sql(owner.id)}, ${sql(owner.identityKey)}, ${sql(owner.email)}, ${sql(owner.name)}, ${sql(owner.avatarUrl)}, ${publishedAt}, ${publishedAt}) ON CONFLICT(id) DO UPDATE SET identity_key = excluded.identity_key, email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url, updated_at = excluded.updated_at;`;
+}
+
+function ownerProfileSql(): string {
+  return `INSERT INTO apps_user_profiles(user_id, name, avatar_url) VALUES (${sql(owner.id)}, ${sql(owner.name)}, ${sql(owner.avatarUrl)}) ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, avatar_url = excluded.avatar_url;`;
+}
+
 export function createPublicationSql(publication: Publication, publishedAt: number): string {
-  const statements = [
-    "PRAGMA foreign_keys = ON;",
-    `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (${sql(owner.id)}, ${sql(owner.identityKey)}, ${sql(owner.email)}, ${sql(owner.name)}, ${sql(owner.avatarUrl)}, ${publishedAt}, ${publishedAt}) ON CONFLICT(id) DO UPDATE SET identity_key = excluded.identity_key, email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url, updated_at = excluded.updated_at;`,
-  ];
+  return `${["PRAGMA foreign_keys = ON;", ownerSql(publishedAt), ...catalogStatements(publication, publishedAt)].join("\n")}\n`;
+}
+
+export function createSplitPublicationSql(
+  publication: Publication,
+  publishedAt: number,
+): { main: string; apps: string } {
+  return {
+    main: `${["PRAGMA foreign_keys = ON;", ownerSql(publishedAt)].join("\n")}\n`,
+    apps: `${[ownerProfileSql(), ...catalogStatements(publication, publishedAt)].join("\n")}\n`,
+  };
+}
+
+function catalogStatements(publication: Publication, publishedAt: number): string[] {
+  const statements: string[] = [];
 
   for (const skill of publication.skills) {
     const bundleKey = remoteBundleKey(skill);
@@ -92,7 +112,7 @@ export function createPublicationSql(publication: Publication, publishedAt: numb
     );
   }
 
-  return `${statements.join("\n")}\n`;
+  return statements;
 }
 
 export async function publishProductionCatalog(
@@ -152,9 +172,19 @@ export async function publishProductionCatalog(
       ]);
     }
 
+    const publishedAt = Date.now();
     const sqlPath = join(temporaryRoot, "publish.sql");
-    await writeFile(sqlPath, createPublicationSql(publication, Date.now()));
-    await run(wrangler, ["d1", "execute", productionDatabase, mode, "--file", sqlPath, "--yes"]);
+    if (readAppsD1Truth({ wrangler, cwd: authApiRoot, location: mode }) === "apps") {
+      const split = createSplitPublicationSql(publication, publishedAt);
+      const appsSqlPath = join(temporaryRoot, "publish-apps.sql");
+      await writeFile(sqlPath, split.main);
+      await writeFile(appsSqlPath, split.apps);
+      await run(wrangler, ["d1", "execute", productionDatabase, mode, "--file", sqlPath, "--yes"]);
+      await run(wrangler, ["d1", "execute", APPS_D1_DATABASE, mode, "--file", appsSqlPath, "--yes"]);
+    } else {
+      await writeFile(sqlPath, createPublicationSql(publication, publishedAt));
+      await run(wrangler, ["d1", "execute", productionDatabase, mode, "--file", sqlPath, "--yes"]);
+    }
     process.stdout.write(
       `Published ${publication.skills.length} skills and ${publication.agents.length} agents to ${target} under owner ${owner.name}, and unlisted ${publication.retiredAgents.length} retired agents.\n`,
     );

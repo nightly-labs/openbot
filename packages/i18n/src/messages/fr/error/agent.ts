@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Les agents ne peuvent être ajoutés que sur l’ordinateur qui les exécute.",
   "error.agent.joinedServerUpdate": "Un agent d’un serveur rejoint ne peut pas être modifié d’ici.",
   "error.agent.searchQueryRequired": "Une requête de recherche est requise.",
+  "error.agent.searchTimedOut": "La recherche a pris trop de temps. Utilisez des mots plus précis et réessayez.",
+  "error.agent.searchBusy": "Trop de recherches sont en cours. Réessayez dans un instant.",
   "error.agent.messageTooLong": "Le message est trop long.",
   "error.agent.messageOrAttachmentRequired": "Un message ou une pièce jointe est requis.",
   "error.agent.promptAnswersTooLong": "Les réponses sont trop longues.",
@@ -137,7 +139,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "La connexion s’est interrompue pendant que l’agent compactait son contexte, la tâche s’est donc arrêtée. Vérifiez votre connexion internet et que {variable}, sous Variables dans les réglages de {provider}, est l’adresse API de votre service de modèles (souvent en /v1). Puis envoyez un message.",
   "error.agent.compactionLoopStopped":
-    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Désactivez les serveurs MCP ou l'utilisation de l'ordinateur dont cet agent n'a pas besoin, puis envoyez un message. Si vous ou l'agent avez changé le moment où {provider} compacte, annulez ce changement.",
+    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Choisissez un modèle avec une fenêtre de contexte plus grande. Si vous ou l'agent avez changé le moment où {provider} compacte, annulez ce changement.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Votre prochain message démarre une nouvelle session {provider} dans ce chat. L'agent peut oublier certains détails de son travail précédent : répétez ce qui est important.",
   "error.agent.compactionRepeatStopped":
     "{provider} a dû raccourcir ce chat encore et encore pendant un même tour, car un fichier ou le résultat d'un outil ne tient pas dans la fenêtre de contexte du modèle. OpenBot a arrêté ce tour. Demande à l'agent de lire une partie plus petite du fichier, ou choisis un modèle avec une fenêtre de contexte plus grande.",
   "error.agent.selectedGone": "L’agent sélectionné n’existe plus.",
@@ -243,4 +247,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "La capture d’écran a échoué. Réessayez.",
   "error.agent.terminalNoAgent": "Le dossier de cet agent n’est pas sur cet ordinateur.",
   "error.agent.terminalFailed": "Le terminal n’a pas pu démarrer.",
+  "error.agent.retryUnavailable": "Ce tour ne peut pas être relancé maintenant.",
+  "error.agent.retryModelUnavailable": "Ce modèle n’est pas disponible pour cet agent en ce moment.",
+  "error.agent.memorySourceAccount": "Connectez-vous d’abord à l’app de mémoire pour cet agent.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -7,7 +7,7 @@ import {
 } from "@openbot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { DraftAttachment } from "@openbot/contracts/ipc";
-import { AppWindow, Badge, Blocks, Listbox, Puzzle, Split, UsersRound } from "@openbot/ui";
+import { AppWindow, ArrowRightToLine, Badge, Blocks, Button, Listbox, Puzzle, Split, UsersRound } from "@openbot/ui";
 import { usesTouchLayout } from "@openbot/ui/utils";
 import { Dynamic, type JSX, Portal } from "@solidjs/web";
 import {
@@ -22,6 +22,7 @@ import {
   untrack,
 } from "solid-js";
 import { normalizedSearchText, snippetAround } from "../../components/global-search-text";
+import { plainTextDirectionOverride } from "../../content-direction";
 import type {
   ComposerAgent,
   ComposerBrowserTab,
@@ -45,6 +46,7 @@ import {
   insertPlainText,
   isEditCommandRunning,
   mentionTokenAtCaretBoundary,
+  moveRangeOutOfText,
   placeCaretAtChildOffset,
   placeCaretAtEnd,
   placeSerializedCaret,
@@ -106,6 +108,8 @@ interface ComposerEditorProps {
   onOpenTag?: ((kind: "tab" | "thread", id: string) => void) | undefined;
   value: string;
   placeholder: string;
+  suggestion?: string | null | undefined;
+  onDismissSuggestion?: (() => void) | undefined;
   ariaLabel: string;
   disabled: boolean;
   size?: "default" | "compact";
@@ -141,6 +145,7 @@ interface ComposerEditorProps {
 }
 
 export type { ComposerPasteResult, ComposerSelection } from "./composer-dom";
+export { insertAtSelection, insertPastedText } from "./composer-dom";
 
 export interface QuoteRequest {
   id: number;
@@ -224,6 +229,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   } | null>(null);
   const attachmentTooltipId = `composer-file-tooltip-${createUniqueId()}`;
   const pickerListId = `composer-picker-${createUniqueId()}`;
+  const suggestionId = `composer-suggestion-${createUniqueId()}`;
   const pickerOptionId = (option: PickerOption) =>
     `${pickerListId}-${encodeURIComponent(JSON.stringify(pickerOptionKey(option)))}`;
   const [pickerFrame, setPickerFrame] = createSignal<PickerFrame>(
@@ -800,12 +806,13 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const offset = savedCaret !== null && savedCaret <= value.length ? savedCaret : value.length;
     const range = rangeFromTextOffsets(editor, offset, offset);
     if (!range) return;
+    moveRangeOutOfText(range);
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
     range.insertNode(createQuoteToken(messageId, text));
     const beforeCaret = value.slice(0, offset);
     if (beforeCaret && !/\s$/u.test(beforeCaret)) range.insertNode(document.createTextNode(" "));
-    range.setStartAfter(trailingSpace);
+    range.setStart(trailingSpace, trailingSpace.length);
     range.collapse(true);
     const selection = window.getSelection();
     selection?.removeAllRanges();
@@ -925,11 +932,51 @@ export function ComposerEditor(props: ComposerEditorProps) {
     return true;
   }
 
+  function shownSuggestion(): string | null {
+    const suggestion = props.suggestion?.trim();
+    return suggestion && !props.disabled && !props.value && !dictating() && (props.attachments?.length ?? 0) === 0
+      ? suggestion
+      : null;
+  }
+
+  function acceptSuggestion(suggestion: string) {
+    if (!editor) return;
+    setAttachmentTooltip(null);
+    renderEditorValue(editor, suggestion, tagSources(), attachmentTokenActions);
+    editor.focus({ preventScroll: true });
+    placeCaretAtEnd(editor);
+    emitValue();
+    updateMention();
+  }
+
+  function acceptShownSuggestion() {
+    const suggestion = shownSuggestion();
+    if (suggestion) acceptSuggestion(suggestion);
+  }
+
+  function handleSuggestionKeyDown(event: KeyboardEvent): boolean {
+    const suggestion = shownSuggestion();
+    if (!suggestion || mention() || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+    if (event.key === "Tab" || event.key === "ArrowRight") {
+      event.preventDefault();
+      acceptSuggestion(suggestion);
+      return true;
+    }
+    if (event.key === "Escape" && props.onDismissSuggestion) {
+      event.preventDefault();
+      event.stopPropagation();
+      props.onDismissSuggestion();
+      return true;
+    }
+    return false;
+  }
+
   function handleKeyDown(event: KeyboardEvent) {
     if (props.disabled) return;
     const sendShortcut: SendShortcut = props.sendShortcut ?? "enter";
     if (isComposing || event.isComposing || event.keyCode === 229 || event.key === "Process") return;
     if (handleMentionPickerKeyDown(event)) return;
+    if (handleSuggestionKeyDown(event)) return;
     if (
       event.key === "Tab" &&
       !event.altKey &&
@@ -1098,15 +1145,42 @@ export function ComposerEditor(props: ComposerEditorProps) {
   return (
     <div class="composer-editor-root" data-size={props.size ?? "default"} data-dictating={dictating() ? "" : undefined}>
       <Show when={!props.value && !dictating()}>
-        <span class="composer-editor-placeholder" aria-hidden="true">
-          {props.placeholder}
-        </span>
+        <Show
+          when={shownSuggestion()}
+          fallback={
+            <span class="composer-editor-placeholder" aria-hidden="true">
+              {props.placeholder}
+            </span>
+          }
+        >
+          <span class="composer-editor-placeholder composer-editor-suggestion">
+            <span class="composer-editor-suggestion-text" aria-hidden="true">
+              {shownSuggestion()}
+            </span>
+            <Button
+              variant="outline"
+              size="xs"
+              class="composer-editor-suggestion-key"
+              tabindex={-1}
+              aria-label={t("composer.suggestion.use")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={acceptShownSuggestion}
+            >
+              <ArrowRightToLine aria-hidden="true" />
+              <span aria-hidden="true">{t("composer.suggestion.key")}</span>
+            </Button>
+            <span id={suggestionId} hidden>
+              {t("composer.suggestion.description", { text: shownSuggestion() ?? "" })}
+            </span>
+          </span>
+        </Show>
       </Show>
       {/* biome-ignore lint/a11y/useSemanticElements: contenteditable is required for inline agent chips. */}
       {/* biome-ignore lint/a11y/useFocusableInteractive: Solid 2 uses the lowercase tabindex DOM attribute. */}
       <div
         ref={(element) => (editor = element)}
         class="composer-editor-surface"
+        dir={plainTextDirectionOverride(props.value)}
         contenteditable={props.disabled ? "false" : "true"}
         role="textbox"
         tabindex={props.disabled ? -1 : 0}
@@ -1116,7 +1190,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
         aria-autocomplete={props.disabled ? undefined : "list"}
         aria-haspopup={props.disabled ? undefined : "listbox"}
         aria-controls={activePickerOptionId() ? pickerListId : undefined}
-        aria-keyshortcuts={props.onSteer ? "Tab" : undefined}
+        aria-keyshortcuts={props.onSteer || shownSuggestion() ? "Tab" : undefined}
+        aria-describedby={shownSuggestion() ? suggestionId : undefined}
         spellcheck="true"
         data-cuelume-type=""
         onFocus={ensureEditorSelection}

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, decodeUsageTokens, type UsageTokens } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-usage-metering-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-metering-"));
@@ -112,6 +113,7 @@ const report: {
   cases: CaseReport[];
   analytics?: { processedTokens: number; turns: number; missingUsageTurns: number };
   planUsage?: { windows: number; googleRequests: string[]; prompts: number };
+  externalToolFallback?: boolean;
   passed: boolean;
   error?: string;
 } = { cases: [], passed: false };
@@ -163,8 +165,7 @@ function protocol(): LogEntry[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -262,6 +263,23 @@ const idle = (agentId: string) =>
 
 try {
   await runCauseEffect(agents.initialize());
+  await runCauseEffect(
+    agents.saveMcpServer({
+      config: {
+        id: "",
+        name: "notes",
+        transport: "http",
+        enabled: true,
+        url: "http://127.0.0.1:1/mcp",
+        headers: [],
+        command: "",
+        args: [],
+        env: [],
+        envPassthrough: [],
+        workingDirectory: "",
+      },
+    }),
+  );
   const first: Turn = { input: 12_000, cached: 4_000, output: 800, thought: 300 };
   const agent = await runCauseEffect(
     agents.createAgent({
@@ -306,6 +324,12 @@ try {
   const promptsBefore = protocol().filter((entry) => entry.prompt !== undefined).length;
   const plan = await runCauseEffect(agents.getUsage(agent.id));
   const prompts = protocol().flatMap((entry) => (entry.prompt === undefined ? [] : [entry.prompt]));
+  const firstPrompt = prompts[0] ?? "";
+  report.externalToolFallback =
+    firstPrompt.includes("Your MCP servers: notes") &&
+    firstPrompt.includes('openbot.tool_call: {"name":"<server>.<tool>"') &&
+    !firstPrompt.includes("for built-ins only");
+  assert.ok(report.externalToolFallback, "The agent can use tool_call for a missing tool on the notes server.");
   report.planUsage = {
     windows: plan.limits.filter((limit) => limit.primary || limit.secondary).length,
     googleRequests: [...googleRequests],

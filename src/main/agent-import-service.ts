@@ -17,6 +17,7 @@ import {
   type CreateChannelRoutineInput,
   type CreateRoutineInput,
   isChannelDraft,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Result } from "effect";
@@ -561,7 +562,7 @@ export class AgentImportService {
     if (selectedChannels.length !== input.channelKeys.length)
       return yield* archiveFailure(new Error(sourceText("error.import.channelNotInExport")));
     const agentLimit = this.agents.agentLimit();
-    if (this.agents.listAgents().length + selected.length > agentLimit)
+    if (withoutWorkflowBuilder(this.agents.listAgents()).length + selected.length > agentLimit)
       return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
 
     const archive = yield* readArchiveEffect(staged.path, staged.limits);

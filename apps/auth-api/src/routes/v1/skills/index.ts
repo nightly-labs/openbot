@@ -10,6 +10,7 @@ import {
   enforceMarketplaceMutationRateLimit,
   json,
   publicMarketplaceJson,
+  requestCopyCreatorProfile,
   requestSkillMarketplace,
   requestUser,
   skillErrorResponse,
@@ -65,6 +66,7 @@ export const Route = createFileRoute("/v1/skills/")({
               return apiError(400, "invalid_submission", "A skill bundle and category are required.");
             }
             if (icon !== null && !(icon instanceof File)) return apiError(400, "invalid_icon", "The icon is invalid.");
+            yield* requestCopyCreatorProfile(user.id);
             return json(
               yield* requestSkillMarketplace().submit({
                 user,

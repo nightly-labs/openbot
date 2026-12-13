@@ -101,14 +101,66 @@ cannot show it, or when the user asks for PR evidence. Then use
 - `--page=<target-id|url-substring>` selects a window or an embedded
   browser view. `--service=test-client` selects the second client.
 - Wait for a role, not for elapsed time.
-- `dev:automation` cannot close a window or run a script. For window
-  lifecycle checks, use CDP on the instance's `remoteDebuggingPort`.
+- `--name` also matches part of a name. Add `--exact` when two names
+  share text, such as "Settings" and "View agent settings". `--exact` also
+  applies to `--wait-for`.
+- `dev:automation` cannot close a window, run a script, press a key or
+  right-click. For these, use CDP on the instance's `remoteDebuggingPort`,
+  for example a short `playwright-core` script in `.openbot-build/` with
+  `chromium.connectOverCDP`. End it with `process.exit(0)`, not
+  `browser.close()`.
+- A snapshot stops at 20,000 characters. A menu or dialog in a portal at
+  the end of the page can be missing; read it with the CDP script and
+  `page.locator('[role="menu"]').ariaSnapshot()`.
+- Native menus, context menus and save or open dialogs are not in the
+  DOM. Do not send System Events keys and do not take screen captures for
+  them: they go to the app in front, which can be the user's own app. Test
+  the service below the dialog with the same input, or ask the user to do
+  the step.
+- A scratch CDP script takes its ports as arguments from `dev:status`. A
+  restart can change the ports, and a fixed port can reach another
+  worktree's app. A new renderer port also changes the localStorage
+  origin: for a persistence check across a restart, start again with
+  `OPENBOT_DEV_RENDERER_PORT=<old port>`.
 - For the browser client, use the preview or Chrome DevTools tools on the
   URL that the stack reports.
 - For the iOS app, use the device tools to open the simulator. Take a
   simulator screenshot only when the result is visual.
 - For a restart check, stop only the stack you started with
   `bun run dev:stop`, then start it again with the same flags.
+
+Limits of the local stack:
+
+- The test client of `dev:test-client` joins the host over HTTP, so it
+  does not run the WebRTC peer (`createRemoteTeamPeer`). For a change to
+  peer auth or the host key, use the web client at `/app` on the Auth API
+  port, or start with `OPENBOT_DEV_CLIENT_TRANSPORT=webrtc`. The local
+  Auth API shows the development sign-in code on the page.
+- A dev host keeps its members and invites in its local team store, not
+  in the local D1. The web client cannot act as the test-client member,
+  and a desktop invite link does not use the Worker join path. Test member
+  flows on the desktop test client. For the Worker invite path, add a
+  `remote_invites` row to the local D1 and accept it with an API session
+  (`/v1/auth/email/start` with a UUID v4 `Idempotency-Key`, then
+  `/v1/auth/email/verify` with the `developmentCode`).
+- Telegram needs the account service bot settings and a webhook through
+  Signal, so a local stack returns `telegram_not_configured`. Use WhatsApp
+  for a local linked-chat smoke.
+- Without `DOTENV_PRIVATE_KEY_DEV`, billing, licenses and hosted server
+  offers are hidden. This is not a regression.
+- Chromium fake-microphone switches cannot reach the dev app. For voice
+  input, run `bun run voice:prepare` (runtime and model, in
+  `.openbot-build/voice/`), then replace
+  `navigator.mediaDevices.getUserMedia` over CDP with a Web Audio stream
+  that plays a WAV file. Assert one word of the transcript, not the exact
+  phrase.
+- A provider CLI Delete in the dev app also removes it from the installed
+  OpenBot app, because they share the CLI store. Copy the provider folder
+  first and put it back after the test.
+
+When the stack does not behave as expected, read
+[Development environment](../../../docs/development-environment.md)
+before you report a product bug.
 
 Also look for problems outside the plan: renderer console errors in the
 `dev:automation` stderr, errors in the stack log, and a UI that does not

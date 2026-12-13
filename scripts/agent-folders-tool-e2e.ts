@@ -10,6 +10,7 @@ import type { z } from "zod";
 import type { AgentFolderGrants, addAgentFoldersToolSchema } from "../src/backend/agent/agent-folders-tool";
 import type { createAgentToolSchema } from "../src/backend/agent/profile-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-folders-tool-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-folders-tool-"));
@@ -175,8 +176,7 @@ function toolLogs(): ToolLog[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

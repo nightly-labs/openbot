@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "エージェントは、それを実行するコンピューターでのみ追加できます。",
   "error.agent.joinedServerUpdate": "参加中のサーバーのエージェントはここから更新できません。",
   "error.agent.searchQueryRequired": "検索語句が必要です。",
+  "error.agent.searchTimedOut": "検索に時間がかかりすぎました。より具体的な語句で、もう一度お試しください。",
+  "error.agent.searchBusy": "実行中の検索が多すぎます。少し待ってから、もう一度お試しください。",
   "error.agent.messageTooLong": "メッセージが長すぎます。",
   "error.agent.messageOrAttachmentRequired": "メッセージまたは添付ファイルが必要です。",
   "error.agent.promptAnswersTooLong": "回答が長すぎます。",
@@ -135,7 +137,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "エージェントがコンテキストを圧縮している間に接続が切れたため、タスクが停止しました。インターネット接続を確認してください。{provider} の設定の「変数」にある {variable} が、モデルサービスの API アドレス（多くの場合 /v1 で終わります）であることも確認してください。その後、メッセージを送信してください。",
   "error.agent.compactionLoopStopped":
-    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。このエージェントに不要な MCP サーバーやコンピューター操作をオフにしてから、メッセージを送信してください。{provider} が圧縮するタイミングをあなたかエージェントが変更した場合は、その変更を元に戻してください。",
+    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。より大きなコンテキストウィンドウを持つモデルを選んでください。{provider} が圧縮するタイミングをあなたかエージェントが変更した場合は、その変更を元に戻してください。",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。次のメッセージで、このチャットに新しい {provider} セッションが始まります。エージェントは以前の作業の一部の詳細を忘れることがあるため、重要なことはもう一度伝えてください。",
   "error.agent.compactionRepeatStopped":
     "ファイルまたはツールの結果がモデルのコンテキストウィンドウに収まらないため、{provider} は 1 回のターンでこのチャットを何度も短縮する必要がありました。OpenBot はこのターンを停止しました。ファイルの小さな部分を読むようにエージェントに依頼するか、より大きなコンテキストウィンドウを持つモデルを選択してください。",
   "error.agent.selectedGone": "選択したエージェントはもう存在しません。",
@@ -242,4 +246,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
+  "error.agent.retryUnavailable": "このターンは今は再試行できません。",
+  "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
+  "error.agent.memorySourceAccount": "先にこのエージェントでメモリーアプリにサインインしてください。",
 } as const satisfies PartialTranslation<typeof source>;

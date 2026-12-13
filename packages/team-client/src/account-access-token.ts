@@ -74,7 +74,10 @@ function accountPathname(path: string): string {
 
 export function requiresAccountSessionToken(path: string, method = "GET"): boolean {
   const pathname = accountPathname(path);
-  if (pathname === "/v1/me" && method.toUpperCase() === "DELETE") return true;
+  const upperMethod = method.toUpperCase();
+  if (pathname === "/v1/me" && upperMethod === "DELETE") return true;
+  if (pathname === "/v2/remote/sessions" && upperMethod === "POST") return true;
+  if (upperMethod === "POST" && /^\/v2\/hosting\/servers\/[^/]+\/activity$/u.test(pathname)) return true;
   return SESSION_TOKEN_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 

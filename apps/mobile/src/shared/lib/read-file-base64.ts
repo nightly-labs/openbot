@@ -1,4 +1,5 @@
-import type { File } from "expo-file-system";
+import { bytesToBase64 } from "@openbot/team-client/base64";
+import { type File, FileMode } from "expo-file-system";
 import { isAndroid } from "@/shared/lib/platform";
 
 export async function readFileBase64(file: File): Promise<string> {
@@ -17,4 +18,18 @@ export async function readFileBase64(file: File): Promise<string> {
     });
     return dataUrl.slice(dataUrl.indexOf(",") + 1);
   }
+}
+
+export async function readFileBytes(file: File, offset: number, length: number): Promise<Uint8Array> {
+  const handle = file.open(FileMode.ReadOnly);
+  try {
+    handle.offset = offset;
+    return await handle.readBytes(length);
+  } finally {
+    handle.close();
+  }
+}
+
+export async function readFileBase64Part(file: File, offset: number, length: number): Promise<string> {
+  return bytesToBase64(await readFileBytes(file, offset, length));
 }

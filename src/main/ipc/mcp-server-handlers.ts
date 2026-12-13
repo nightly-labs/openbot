@@ -8,6 +8,7 @@ import {
   decodeMcpTestResult,
   decodeSignInRelayFlow,
   hostOnlySignInPage,
+  isAgentMemoryAppServerId,
   MCP_SERVERS_CAPABILITY,
   type McpAccessSnapshot,
   type McpServerConfig,
@@ -228,8 +229,13 @@ export function mcpServerIpcHandlers({
         },
       }),
       saveMcpServer: scopedHandler(parseSaveMcpServer, {
-        local: (parsed) => {
+        local: async (parsed) => {
           startToolRuntimes();
+          if (
+            isAgentMemoryAppServerId(parsed.config.id) &&
+            !service.listMcpServers().some((server) => server.id === parsed.config.id)
+          )
+            await runCauseEffect(mcpAccess.limitNewServer(parsed.config.id, []));
           return runCauseEffect(service.saveMcpServer(parsed));
         },
         remote: (parsed, serverId) => remoteList(serverId, MCP_ROUTES.save, parsed),

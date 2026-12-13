@@ -234,6 +234,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot이 서버를 불러오지 못했어요. 다시 시도하세요.",
   "error.remote.localServerNotStarted":
     "이 컴퓨터의 서버가 시작되지 않았어요. 다시 시도하세요. 시작되지 않으면 이 컴퓨터에서 OpenBot을 다시 시작하세요.",
+  "error.remote.restoreConflict":
+    "일부 서버 파일이 없거나 변경되었습니다. OpenBot이 서버를 안전하게 복원할 수 없습니다.",
+  "error.remote.localServerShared": "다른 계정에서 이 로컬 작업 공간을 사용합니다. 이 계정에서는 삭제할 수 없습니다.",
+  "error.remote.localServerCleanupPending": "일부 서버 파일을 이동하지 못했습니다. 다음 시작 시 다시 시도합니다.",
+  "error.remote.localServerBusy":
+    "이 컴퓨터의 에이전트 작업, 워크플로 및 파일 전송이 끝날 때까지 기다린 후 다시 시도하세요.",
   "error.remote.localServerAccountRemovalFailed":
     "서버는 해당 컴퓨터에서 삭제되었지만 계정에는 아직 표시됩니다. 계정에서 제거하려면 다시 삭제하세요.",
 } as const satisfies PartialTranslation<typeof source>;

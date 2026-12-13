@@ -17,6 +17,8 @@ export const messages = {
   "error.email.server": "Il server di posta ha rifiutato la richiesta. Riprova più tardi.",
   "error.email.keywords": "Questo server di posta non può salvare i tag sui messaggi.",
   "error.email.duplicate": "Esiste già.",
+  "error.email.limit":
+    "Questo server ha raggiunto il numero massimo di caselle di posta. Rimuovine una prima di aggiungerne un'altra.",
   "error.email.missing": "Non esiste più. Ricarica la posta.",
   "error.email.tooLarge": "I file sono troppo grandi. Invia meno file o file più piccoli.",
   "error.email.filesGone": "I file allegati non sono più sul server. Rimuovili e allegali di nuovo.",

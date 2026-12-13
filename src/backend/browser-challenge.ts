@@ -211,7 +211,7 @@ export const detectChallenge = Effect.fn("Browser.detectChallenge")(function* (
 });
 
 const NEEDS_USER_NEXT =
-  "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it.";
+  "On a task that the user asked for, also in a routine run, try to solve this security check yourself: take a screenshot, then pick its images, move its slider, or type the characters in its picture. Never type account data, a secret, or other text that the page asks for, and do not reload it or send it to a solver service. Only when it stays after 3 tries, a screenshot is refused, or you cannot see its picture, call request_takeover so the user solves it; in a routine run, report it then.";
 
 const HTTP_SIGN_IN_NEXT =
   "The site asks for a username and password in its own sign-in prompt, not in the page, so the page has no fields to fill. Call request_takeover: the user types them in the sign-in box of the browser. Never ask for them in chat. In a routine run, report the sign-in requirement.";
@@ -255,7 +255,7 @@ export function describeChallenge(
       status: "click-once",
       waitedMs,
       target: { kind: "point", x: clickOnce.x, y: clickOnce.y },
-      next: "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload or solve a puzzle. If the check stays, call request_takeover so the user solves it; in a routine run, report it.",
+      next: "This check can pass with one click on its checkbox. Call click with target, then call snapshot, which waits for the check. Click it only once, and do not reload. When the check stays, the next snapshot says what to do.",
     };
   if (detected) return { vendor: detected.vendor, status: "needs-user", waitedMs, next: NEEDS_USER_NEXT };
   if (clearedVendor)

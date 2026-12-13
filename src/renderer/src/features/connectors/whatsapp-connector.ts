@@ -1,10 +1,12 @@
 import type {
   MessagingDesktopApi,
   StartWhatsAppLinkInput,
+  WhatsAppAgentOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import type { WhatsAppAgentSetupProps } from "@openbot/ui/features/settings/WhatsAppAgentPanel";
 import { WHATSAPP_LINK_IDLE } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
 import { currentText } from "@openbot/ui/text";
 import { createSignal, onCleanup, untrack } from "solid-js";
@@ -33,6 +35,7 @@ export type WhatsAppPort = Pick<
   | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
   | "setWhatsAppSenderReadOnly"
+  | "setWhatsAppGroupEveryMessage"
 >;
 
 export const whatsappPort = (): WhatsAppPort => window.openbot.messaging;
@@ -55,6 +58,7 @@ export type HostWhatsAppApi = Pick<
   | "hostSetWhatsAppWorkingMessage"
   | "hostSetWhatsAppStatusReactions"
   | "hostSetWhatsAppSenderReadOnly"
+  | "hostSetWhatsAppGroupEveryMessage"
 >;
 
 export function hostWhatsAppPort(
@@ -83,7 +87,32 @@ export function hostWhatsAppPort(
     setWhatsAppWorkingMessage: (input) => call((api, id) => api.hostSetWhatsAppWorkingMessage(input, id)),
     setWhatsAppStatusReactions: (input) => call((api, id) => api.hostSetWhatsAppStatusReactions(input, id)),
     setWhatsAppSenderReadOnly: (input) => call((api, id) => api.hostSetWhatsAppSenderReadOnly(input, id)),
+    setWhatsAppGroupEveryMessage: (input) => call((api, id) => api.hostSetWhatsAppGroupEveryMessage(input, id)),
   };
+}
+
+export type WhatsAppAgentPort = Pick<
+  MessagingDesktopApi,
+  "getWhatsAppAgentOverview" | "connectWhatsAppAgent" | "disconnectWhatsAppAgent"
+>;
+
+export const whatsappAgentPort = (): WhatsAppAgentPort => window.openbot.messaging;
+
+export type HostWhatsAppAgentApi = Pick<
+  MessagingDesktopApi,
+  "hostGetWhatsAppAgentOverview" | "hostConnectWhatsAppAgent" | "hostDisconnectWhatsAppAgent"
+>;
+
+export function hostWhatsAppAgentPort(
+  serverId: () => string | undefined,
+  host: () => HostWhatsAppAgentApi = () => window.openbot.messaging,
+): () => WhatsAppAgentPort | null {
+  const port: WhatsAppAgentPort = {
+    getWhatsAppAgentOverview: () => host().hostGetWhatsAppAgentOverview(serverId() ?? ""),
+    connectWhatsAppAgent: (input) => host().hostConnectWhatsAppAgent(input, serverId() ?? ""),
+    disconnectWhatsAppAgent: (input) => host().hostDisconnectWhatsAppAgent(input, serverId() ?? ""),
+  };
+  return () => (serverId() ? port : null);
 }
 
 const POLL_MS = 3_000;
@@ -92,14 +121,40 @@ const LINK_POLL_MS = 1_000;
 export function createWhatsAppConnector(
   port: () => WhatsAppPort,
   options: MessagingConnectorOptions,
+  agentPort: () => WhatsAppAgentPort | null = () => null,
 ): ConnectorController {
   const [loaded, setLoaded] = createSignal<{ overview: WhatsAppOverview | null; error: string | null } | null>(null);
+  const [agentLoaded, setAgentLoaded] = createSignal<{
+    overview: WhatsAppAgentOverview | null;
+    error: string | null;
+  } | null>(null);
   const [link, setLink] = createSignal<WhatsAppLinkState>(WHATSAPP_LINK_IDLE);
   const overview = () => loaded()?.overview ?? null;
   const actions = createConnectorActions("connector.whatsapp.actionFailed", "whatsapp");
   let reads = 0;
+  let agentReads = 0;
 
+  const reloadAgent = () => {
+    const agents = untrack(agentPort);
+    if (!agents) return;
+    const read = ++agentReads;
+    void agents
+      .getWhatsAppAgentOverview()
+      .then((next) => {
+        if (actions.disposed() || read !== agentReads) return;
+        setAgentLoaded({ overview: next, error: null });
+      })
+      .catch((error: unknown) => {
+        if (actions.disposed() || read !== agentReads) return;
+        const { t, errorMessage } = currentText();
+        setAgentLoaded((current) => ({
+          overview: current?.overview ?? null,
+          error: errorMessage(error, t("connector.readFailed")),
+        }));
+      });
+  };
   const reload = () => {
+    reloadAgent();
     const read = ++reads;
     void port()
       .getWhatsAppOverview()
@@ -164,6 +219,35 @@ export function createWhatsAppConnector(
   };
 
   const connections = () => overview()?.connections ?? [];
+  const withAgentPort = (call: (agents: WhatsAppAgentPort) => Promise<unknown>) => () => {
+    const agents = untrack(agentPort);
+    return agents ? call(agents) : Promise.reject(new Error(sourceText("error.team.connectorsUnsupported")));
+  };
+  const agentSetup: WhatsAppAgentSetupProps = {
+    get agents() {
+      return options.agents();
+    },
+    get connections() {
+      return agentLoaded()?.overview?.connections ?? [];
+    },
+    get busy() {
+      return actions.busy();
+    },
+    get loadError() {
+      return agentLoaded()?.error ?? null;
+    },
+    onRetry: reload,
+    onConnect: (token, agentId, replaceWorkspaceId, done) =>
+      actions.run(
+        withAgentPort((agents) => agents.connectWhatsAppAgent({ token, agentId, replaceWorkspaceId })),
+        { settled: reload, track: "connect_started", done },
+      ),
+    onDisconnect: (workspaceId) =>
+      run(
+        withAgentPort((agents) => agents.disconnectWhatsAppAgent({ workspaceId })),
+        "disconnected",
+      ),
+  };
   return {
     id: "whatsapp",
     ready: () => loaded() !== null,
@@ -202,6 +286,12 @@ export function createWhatsAppConnector(
         get loadError() {
           return loaded()?.error ?? null;
         },
+        get agentSetup() {
+          return agentPort() ? agentSetup : undefined;
+        },
+        get ready() {
+          return loaded() !== null && (agentPort() === null || agentLoaded() !== null);
+        },
         onRetry: reload,
         onStartLink: startLink,
         onEndLink: endLink,
@@ -231,6 +321,8 @@ export function createWhatsAppConnector(
         onRemoveSender: (workspaceId, senderId) => run(() => port().removeWhatsAppSender({ workspaceId, senderId })),
         onSetSenderReadOnly: (workspaceId, senderId, readOnly) =>
           run(() => port().setWhatsAppSenderReadOnly({ workspaceId, senderId, readOnly })),
+        onSetGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
+          run(() => port().setWhatsAppGroupEveryMessage({ workspaceId, groupId, everyMessage })),
         onAnswerRequest: (workspaceId, code, approve) =>
           run(() => port().answerWhatsAppRequest({ workspaceId, code, approve })),
       },

@@ -36,14 +36,19 @@ export interface HighlightDisplay {
   bounds: Rectangle;
 }
 
+export interface ComputerUseHighlight {
+  id: string;
+  target: ComputerUseHighlightTarget;
+  cursor: ComputerUseCursorPoint | null;
+}
+
 export interface ComputerUseHighlightControllerOptions<W extends HighlightOverlayWindow = BrowserWindow> {
   createWindow: (bounds: Rectangle) => W;
   loadWindow: (window: W) => Promise<void>;
-  place: (window: W, placement: ComputerUseHighlightPlacement) => void;
-  readTarget: (
-    previous: ComputerUseHighlightTarget | null,
-  ) => Effect.Effect<ComputerUseHighlightTarget | null, CuaDriverFailure>;
-  readPointer?: () => ComputerUseCursorPoint | null;
+  place: (window: W, placements: readonly ComputerUseHighlightPlacement[]) => void;
+  readTargets: (
+    previous: ReadonlyMap<string, ComputerUseHighlightTarget>,
+  ) => Effect.Effect<readonly ComputerUseHighlight[], CuaDriverFailure>;
   displays: () => readonly HighlightDisplay[];
   idle?: () => boolean;
   cornerRadius?: number;
@@ -55,8 +60,8 @@ export class ComputerUseHighlightController<W extends HighlightOverlayWindow = B
   readonly #options: ComputerUseHighlightControllerOptions<W>;
   readonly #logger: Logger;
   readonly #overlays = new Map<number, Overlay<W>>();
-  #target: ComputerUseHighlightTarget | null = null;
-  #loggedWindowId: number | null = null;
+  #targets: ReadonlyMap<string, ComputerUseHighlightTarget> = new Map();
+  #loggedWindows = "";
   #timer: ReturnType<typeof setInterval> | null = null;
   #timerInterval = 0;
   #tick: Deferred.Deferred<void> | null = null;
@@ -133,14 +138,15 @@ export class ComputerUseHighlightController<W extends HighlightOverlayWindow = B
   readonly #refresh = Effect.fn("ComputerUseHighlight.refresh")(function* (this: ComputerUseHighlightController<W>) {
     const generation = this.#generation;
     const stale = () => this.#destroyed || this.#generation !== generation;
-    const target = yield* this.#options.readTarget(this.#target);
+    const highlights = yield* this.#options.readTargets(this.#targets);
     if (stale()) return;
-    this.#target = target;
-    if ((target?.windowId ?? null) !== this.#loggedWindowId) {
-      this.#loggedWindowId = target?.windowId ?? null;
-      this.#logger.debug("Computer Use highlight moved", { window: toLogValue(this.#loggedWindowId) });
+    this.#targets = new Map(highlights.map((highlight) => [highlight.id, highlight.target]));
+    const windows = highlights.map((highlight) => highlight.target.windowId).join(",");
+    if (windows !== this.#loggedWindows) {
+      this.#loggedWindows = windows;
+      this.#logger.debug("Computer Use highlight moved", { windows: toLogValue(windows) });
     }
-    if (!target) {
+    if (highlights.length === 0) {
       this.#hide();
       if (this.#overlays.size === 0 && this.#options.idle?.() && this.#timer) {
         clearInterval(this.#timer);
@@ -152,7 +158,6 @@ export class ComputerUseHighlightController<W extends HighlightOverlayWindow = B
     }
     if (this.#timer) this.#poll(this.#options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
     const displays = this.#options.displays();
-    const pointer = this.#options.readPointer?.() ?? null;
     for (const id of [...this.#overlays.keys()]) {
       if (!displays.some((display) => display.id === id)) this.#retire(id);
     }
@@ -185,27 +190,32 @@ export class ComputerUseHighlightController<W extends HighlightOverlayWindow = B
         overlay.bounds = display.bounds;
         overlay.window.setBounds(display.bounds, false);
       }
-      this.#place(overlay.window, target, display.bounds, pointer);
+      this.#place(overlay.window, highlights, display.bounds);
     }
   }).bind(this);
 
-  #place(window: W, target: ComputerUseHighlightTarget, display: Rectangle, pointer: ComputerUseCursorPoint | null) {
-    this.#options.place(window, {
-      x: target.bounds.x - display.x,
-      y: target.bounds.y - display.y,
-      width: target.bounds.width,
-      height: target.bounds.height,
-      cornerRadius: this.#options.cornerRadius ?? DEFAULT_CORNER_RADIUS,
-      windowTitle: target.title,
-      cursor: cursorIn(pointer, display),
-      covered: target.covered.map((area) => inDisplay(area, display)),
-    });
+  #place(window: W, highlights: readonly ComputerUseHighlight[], display: Rectangle) {
+    const cornerRadius = this.#options.cornerRadius ?? DEFAULT_CORNER_RADIUS;
+    this.#options.place(
+      window,
+      highlights.map(({ id, target, cursor }) => ({
+        id,
+        x: target.bounds.x - display.x,
+        y: target.bounds.y - display.y,
+        width: target.bounds.width,
+        height: target.bounds.height,
+        cornerRadius,
+        windowTitle: target.title,
+        cursor: cursorIn(cursor, display),
+        covered: target.covered.map((area) => inDisplay(area, display)),
+      })),
+    );
     if (!window.isVisible()) window.showInactive();
     this.#hiddenAt = null;
   }
 
   #hide(): void {
-    this.#target = null;
+    this.#targets = new Map();
     this.#hiddenAt ??= Date.now();
     if (Date.now() - this.#hiddenAt >= IDLE_OVERLAY_MS) {
       this.#retireAll();

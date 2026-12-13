@@ -4,9 +4,11 @@ import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { WorkflowGitHubEventRow } from "@/features/workflows/components/workflow-github-event-row";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useWorkflowCommands } from "@/features/workflows/model/use-workflow-commands";
 import { useWorkflowDetail, useWorkflowGitHubHistory, useWorkflowRuns } from "@/features/workflows/model/use-workflows";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const GROUPS = [
@@ -50,15 +52,19 @@ export function WorkflowGitHubEventsScreen() {
             ))}
           </SettingsSection>
         ))
+      ) : history.isError ? (
+        <LoadFailedView
+          title={t("mobile.workflow.github.history.loadFailed")}
+          message={failureReason({ errorMessage }, history.error, t("mobile.workflow.github.history.loadFailed"))}
+          error={history.error}
+          retrying={history.isFetching}
+          onRetry={() => void history.refetch()}
+        />
       ) : (
         <SettingsSection>
           <SettingsRow disclosure={false}>
             <Typography.Paragraph className="text-text-secondary">
-              {history.isError
-                ? errorMessage(history.error, t("mobile.workflow.github.history.loadFailed"))
-                : data
-                  ? t("mobile.workflow.github.history.none")
-                  : t("mobile.workflow.list.loading")}
+              {data ? t("mobile.workflow.github.history.none") : t("mobile.workflow.list.loading")}
             </Typography.Paragraph>
           </SettingsRow>
         </SettingsSection>

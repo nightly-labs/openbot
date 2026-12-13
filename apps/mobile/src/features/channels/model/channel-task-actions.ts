@@ -18,10 +18,12 @@ export function channelTaskActivities(
   tasks: readonly ChannelTask[],
   messages: readonly ChannelMessage[],
   leadAgentId: string | null,
+  startingTaskIds: readonly string[] = [],
 ): MobileAgentActivity[] {
   const workers = new Set<string>();
   for (const task of tasks) {
-    if (task.state === "running" && task.ownerAgentId) workers.add(task.ownerAgentId);
+    if ((task.state === "running" || startingTaskIds.includes(task.id)) && task.ownerAgentId)
+      workers.add(task.ownerAgentId);
   }
   const latestByAgent = new Map<string, ChannelMessage>();
   for (const entry of messages) {

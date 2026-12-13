@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "音声モデルをダウンロードできませんでした。もう一度お試しください。",
+  "error.voice.downloadUnreachable":
+    "音声モデルをダウンロードするために huggingface.co に接続できませんでした。インターネット接続とプロキシ設定を確認して、もう一度お試しください。",
+  "error.voice.downloadDiskSpace":
+    "音声モデルに必要な空きディスク容量が足りません。空き容量を増やして、もう一度お試しください。",
+  "error.voice.downloadDamaged": "ダウンロードした音声モデルが壊れています。もう一度お試しください。",
+  "error.voice.downloadUnavailable":
+    "huggingface.co は現在音声モデルを送信できません。しばらくしてからもう一度お試しください。",
   "error.voice.downloadStopped": "音声モデルのダウンロードを停止しました。",
   "error.voice.removeBusy": "音声文字起こしが終わってから、モデルを削除してください。",
   "error.voice.removeFailed": "音声モデルを削除できませんでした。もう一度お試しください。",
@@ -46,6 +53,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI がライブ音声の開始を拒否しました。しばらくしてからもう一度お試しいただくか、設定 でライブ音声をオフにして音声で話してください。",
   "error.voice.live.off": "Codex ライブ音声はオフです。設定 → 音声 でオンにしてください。",
+  "error.voice.geminiLive.off": "Gemini ライブ音声はオフです。設定 → 音声 でオンにしてください。",
+  "error.voice.geminiLive.serverKeyRequired":
+    "このサーバーには Gemini API キーがありません。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で追加します。",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google はこのサーバーの Gemini API キーを受け付けませんでした。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で変更します。",
+  "error.voice.geminiLive.unavailable": "この Gemini API キーでは Gemini 4 Live を使えません。",
+  "error.voice.geminiLive.failed": "Gemini ライブ音声を開始できませんでした: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google から OpenBot が読み取れない応答が届きました。もう一度お試しください。",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini ライブ音声の接続が切れました。マイクのミュートを解除すると再開します。",
   "error.voice.server.modelUnsupported":
     "{host} は {model} で文字起こしできません。設定 → 音声 で、音声サーバーの別の音声入力モデルを選んでください。",
 } as const satisfies PartialTranslation<typeof source>;

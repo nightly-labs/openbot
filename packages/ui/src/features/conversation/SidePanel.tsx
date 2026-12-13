@@ -10,7 +10,9 @@ import {
   ContextMenu,
   DropdownMenu,
   Ellipsis,
+  FileNameText,
   Folder,
+  fileNameHiddenWidth,
   Globe2,
   Group,
   LoaderCircle,
@@ -605,7 +607,10 @@ function wantedTabWidth(tab: HTMLElement, basis: number): number {
   if (!select || !label) return tab.offsetWidth;
   const contentEnd = (select.lastElementChild ?? label).getBoundingClientRect().right;
   const slack = select.getBoundingClientRect().right - pixels(getComputedStyle(select).paddingInlineEnd) - contentEnd;
-  const content = tab.offsetWidth - Math.max(0, slack) + Math.max(0, label.scrollWidth - label.clientWidth);
+  const content =
+    tab.offsetWidth -
+    Math.max(0, slack) +
+    Math.max(0, label.scrollWidth - label.clientWidth, fileNameHiddenWidth(label));
   return Math.max(tabWidthFloor(tab), basis > 0 ? Math.min(basis, content) : content);
 }
 
@@ -1231,7 +1236,9 @@ function SidePanelTabRow(
                     onFocus={(event) => keyboardFocus(event) && !selected() && select()}
                     onKeyDown={(event) => onTabKeyDown(event, value(), close)}
                   >
-                    <span class="side-panel-tab-label">{file().name}</span>
+                    <span class="side-panel-tab-label">
+                      <FileNameText name={file().name} />
+                    </span>
                   </Tabs.Trigger>
                   <Button
                     variant="ghost"

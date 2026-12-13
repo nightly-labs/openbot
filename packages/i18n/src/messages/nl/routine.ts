@@ -274,6 +274,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Wordt getoond als de host verbinding maakt met de relay.",
   "routine.webhook.relayOffline":
     "De host is offline. Verzoeken aan dit endpoint mislukken tot de host verbinding maakt.",
+  "routine.webhook.hostRemoved":
+    "Deze OpenBot is uit je account verwijderd, dus dit endpoint werkt niet meer. Verbind hem opnieuw voor een nieuw endpoint en geef dat aan de afzender.",
+  "routine.webhook.connectAgain": "Opnieuw verbinden",
+  "routine.webhook.connectAgainFailed": "Deze OpenBot kon niet opnieuw verbinden. Probeer het opnieuw.",
   "routine.webhook.events": "Events",
   "routine.webhook.filterEvents": "Events filteren",
   "routine.webhook.eventsAll": "Alle events",
@@ -347,6 +351,11 @@ export const messages = {
   "routine.settings.runInThread": "Uitvoeren in een aparte thread",
   "routine.settings.runInSaveFailed":
     "De routine is opgeslagen, maar de instelling voor een aparte thread niet. Probeer het opnieuw.",
+  "routine.settings.checkScript.label": "Controlescript",
+  "routine.settings.checkScript.help":
+    "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
+  "routine.settings.checkScript.remove": "Script verwijderen",
+  "routine.settings.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
   "routine.settings.resultDestination": "Antwoorden sturen naar",
   "routine.settings.resultDestination.none": "Alleen deze chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -359,4 +368,12 @@ export const messages = {
   "routine.settings.discardDescription": "Je niet-opgeslagen wijzigingen aan deze routine gaan verloren.",
   "routine.settings.discardConfirm": "Wijzigingen verwerpen",
   "routine.settings.keepEditing": "Verder bewerken",
+  "routine.webhook.domainUse": "Eigen domein gebruiken",
+  "routine.webhook.domainChange": "Domein wijzigen",
+  "routine.webhook.domainLabel": "Webhook-domein",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Een proxy op dit domein moet elk verzoek ongewijzigd naar hooks.openbot.run sturen. Alle webhook-eindpunten op deze server gebruiken het. Laat leeg om de standaard te gebruiken.",
+  "routine.webhook.domainChecking": "Domein controleren…",
+  "routine.webhook.domainFailed": "Het domein kon niet worden opgeslagen.",
 } as const satisfies PartialTranslation<typeof source>;

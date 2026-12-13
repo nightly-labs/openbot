@@ -23,23 +23,16 @@
     border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
   }
 
-  .app-frame-edge[data-window-page-kind="titled"] > .window-page > .email-window-page .email-head {
+  .app-frame-edge > .window-page > .email-window-page .email-head {
     margin-inline-start: max(0px, calc(var(--top-row-tabs-start, var(--left-panel-width)) - var(--email-side)));
     -webkit-app-region: drag;
   }
 
-  .app-frame-edge[data-window-page-kind="titled"]
-    > .window-page
-    > .email-window-page
-    .email-head
-    :is(button, input, a) {
+  .app-frame-edge > .window-page > .email-window-page .email-head :is(button, input, a) {
     -webkit-app-region: no-drag;
   }
 
-  .app-frame-edge.app-frame-email-window[data-window-page-kind="titled"]
-    > .window-page
-    > .email-window-page
-    .email-head {
+  .app-frame-edge.app-frame-email-window > .window-page > .email-window-page .email-head {
     margin-inline-start: 0;
   }
 }

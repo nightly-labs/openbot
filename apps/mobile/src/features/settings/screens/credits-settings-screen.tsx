@@ -1,6 +1,6 @@
 import { CREDIT_PACK_INDEXES, type CreditsState, creditStopAt, creditStopPrice } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import History from "lucide-react-native/icons/history";
 import Hourglass from "lucide-react-native/icons/hourglass";
@@ -19,7 +19,9 @@ import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/set
 import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
 import { useCreditsState } from "@/features/settings/model/credits";
 import { localCurrency } from "@/features/settings/model/local-currency";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const HIGHLIGHT_MAX_AGE_MS = 5000;
@@ -61,14 +63,16 @@ export function CreditsSettingsScreen() {
   if (credits.isError && !credits.data) {
     return (
       <SettingsContent>
-        <View className="items-center gap-4 px-4 pt-10">
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {errorMessage(credits.error, t("mobile.settings.credits.loadFailed"))}
-          </Typography.Paragraph>
-          <Button size="lg" isDisabled={credits.isFetching} onPress={() => void refetchCredits()}>
-            <Button.Label className="font-sans font-semibold">{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </View>
+        <LoadFailedView
+          title={t("mobile.settings.credits.loadFailed")}
+          message={distinctDetail(
+            errorMessage(credits.error, t("mobile.settings.credits.loadFailed")),
+            t("mobile.settings.credits.loadFailed"),
+          )}
+          error={credits.error}
+          retrying={credits.isFetching}
+          onRetry={() => void refetchCredits()}
+        />
       </SettingsContent>
     );
   }

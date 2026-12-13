@@ -23,6 +23,7 @@ export function AgentSearchSelect(props: {
   label: string;
   variant?: "ghost" | "outline";
   class?: string;
+  menuClass?: string | undefined;
   onChange: (agentId: string) => void;
 }) {
   const { t } = useText();
@@ -35,6 +36,7 @@ export function AgentSearchSelect(props: {
       onChange={props.onChange}
       label={t("conversation.tasks.page.agents")}
       triggerLabel={props.label}
+      menuClass={props.menuClass}
       triggerClass={[buttonVariants({ variant: props.variant ?? "ghost", size: "sm" }), "tasks-page-agent", props.class]
         .filter(Boolean)
         .join(" ")}

@@ -106,12 +106,12 @@ up on `EXDEV` or a permission error while the message paths have already been re
 
 ## Migration constants
 
-All in `src/backend/openbot-database-schema.ts`:
+In `src/backend/openbot-database-schema.ts`, except where the table names another file:
 
 | Constant | Value or meaning |
 | --- | --- |
 | `BASELINE_SCHEMA_VERSION` | `8` — the frozen baseline (`migrations/0008-baseline.ts`), where a new database starts |
-| `MIGRATIONS` | one contiguous entry per version from 8 up; read the last one from the release tag, never from here — a number written down here is stale the next time a migration ships |
+| `MIGRATIONS` | in `src/backend/migrations/registry.ts`: one entry per frozen file `migrations/<version>-<name>.ts`, contiguous from 8; read the last one from the release tag, never from here — a number written down here is stale the next time a migration ships |
 | `LATEST_SCHEMA_VERSION` | derived from the last `MIGRATIONS` entry |
 | `validateMigrationRegistry` | throws on a non-contiguous version |
 

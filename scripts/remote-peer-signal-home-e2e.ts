@@ -1,6 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
+import { MobileAnalytics } from "../apps/mobile/src/features/analytics/analytics-core";
+import { MobileConnectionAnalytics } from "../apps/mobile/src/features/analytics/connection";
+import type { SafeProperties } from "../apps/mobile/src/features/analytics/events";
 import {
   createRemoteTeamPeer,
   type RemoteSignalHomes,
@@ -87,6 +90,18 @@ const server = Bun.serve<SocketData>({
       const hello = JSON.parse(String(message));
       if (hello.type !== "hello") return;
       record({ kind: "hello", socket: socket.data.id, home: socket.data.home, at: performance.now() });
+      if (socket.data.home === "moved" || socket.data.home === "changed") return;
+      if (socket.data.home === "closed") {
+        socket.close(1011);
+        return;
+      }
+      if (socket.data.home.startsWith("refused/")) {
+        const code = socket.data.home.slice("refused/".length);
+        if (code === "permission_denied")
+          socket.send(JSON.stringify({ type: "host-waiting", version: 1, resumeToken: "private-token" }));
+        socket.send(JSON.stringify({ type: "error", version: 1, code, message: "private rejection text" }));
+        return;
+      }
       socket.send(
         JSON.stringify({
           type: "ready",
@@ -166,6 +181,97 @@ async function connectCase(name: string, savedHome: string | null, ticketHome: s
   };
 }
 
+async function mobileFailures() {
+  const sent: SafeProperties[] = [];
+  const analytics = new MobileAnalytics(() => ({
+    track(name, properties) {
+      if (name === "mobile_connection_action") sent.push(properties);
+      return undefined;
+    },
+    identify: () => undefined,
+    clear: () => undefined,
+  }));
+  analytics.setEnabled(true);
+  analytics.setUser({ id: "phone-test", email: "phone@example.test" });
+  const started = performance.now();
+  const trace = new MobileConnectionAnalytics(
+    analytics,
+    () => "off",
+    () => started,
+  );
+  let first = true;
+  for (const [home, phase, cause] of [
+    ["ticket/401", "before_signal", "authentication"],
+    ["ticket/429", "before_signal", "rate_limit"],
+    ["directory", "before_signal", "network"],
+    ["moved", "signal", "network"],
+    ["changed", "signal", "network"],
+    ["refused/host_unavailable", "host_unavailable", "unknown"],
+    ["refused/authentication_required", "signal", "authentication"],
+    ["refused/permission_denied", "signal", "permission"],
+    ["refused/host_busy", "signal", "conflict"],
+    ["refused/protocol_error", "signal", "invalid_request"],
+    ["refused/rate_limited", "signal", "rate_limit"],
+    ["refused/session_revoked", "signal", "authentication"],
+    ["refused/private_code", "signal", "unknown"],
+    ["closed", "signal", "network"],
+  ] as const) {
+    const limited = settled<void>();
+    const actions: RemoteTeamPeerActions = {
+      async getBootstrap() {
+        if (home.startsWith("ticket/"))
+          throw Object.assign(new Error("private ticket error"), { status: Number(home.slice("ticket/".length)) });
+        if (home === "directory")
+          throw Object.assign(new Error("private directory error"), { reference: "network/directory" });
+        trace.phase("ticket");
+        return { sessionId: "private-session", signalUrl: homeUrl(home), ticket: "private-ticket" };
+      },
+      async endSession() {},
+      async onConnectionUpdate(update) {
+        if (update.reference === "signal/rate_limited") limited.resolve();
+      },
+      async onTeamEvent() {},
+      async onDiagnostic({ step, detail }) {
+        trace.diagnostic(step, detail);
+      },
+    };
+    const peer = createRemoteTeamPeer({ current: actions }, { clientKind: "phone" });
+    const finish = trace.attempt();
+    try {
+      const start = events.length;
+      const attempt = peer.execute({ id: "connect", type: "connect", hostId: HOST_ID, hostPublicKey: "host-key" });
+      if (home === "moved" || home === "changed") {
+        const hello = await within(nextEvent((event) => event.kind === "hello" && event.home === home, start));
+        if (!hello) throw new Error("The phone did not open Signal before the network changed.");
+        if (home === "moved") peer.networkMoved();
+        else peer.networkChanged();
+      }
+      if (home === "refused/rate_limited") {
+        if ((await within(limited.promise)) === null) throw new Error("Signal did not report the rate limit.");
+        await peer.execute({ id: "disconnect", type: "disconnect" });
+      }
+      const result = await within(attempt);
+      if (!result || result.ok) throw new Error(`Expected a failed phone connection for ${home}.`);
+      finish("failed", "connection", result.reference);
+      await analytics.settled();
+      const event = sent.shift();
+      check(
+        `phone connection for ${home} reports the failure without the server text or reference`,
+        event?.failure_phase === phase &&
+          event.cause_code === cause &&
+          (event.launch_ms !== undefined) === first &&
+          (event.signal_socket_ms !== undefined) === (phase === "signal" || phase === "host_unavailable") &&
+          event.signal_ms === undefined &&
+          !/private|signal\/|http\/|network\/|host-e2e|phone@example/u.test(JSON.stringify(event)),
+        { phase: event?.failure_phase, cause: event?.cause_code },
+      );
+      first = false;
+    } finally {
+      await peer.dispose();
+    }
+  }
+}
+
 async function run() {
   const known = await connectCase("known-home", "home-a", "home-a");
   check("a saved home opens the Signal socket before the ticket arrives", known.opensBeforeTicket === 1, known);
@@ -200,6 +306,7 @@ async function run() {
     stale,
   );
 
+  await mobileFailures();
   server.stop(true);
   const passed = checks.every((entry) => entry.passed);
   await mkdir(OUT, { recursive: true });

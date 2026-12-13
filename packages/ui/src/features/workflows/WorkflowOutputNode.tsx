@@ -1,4 +1,4 @@
-import type { AppTranslate } from "@openbot/i18n";
+import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Bell, Button, CircleCheck, FileText, Hash, Play, Send, Skeleton } from "@openbot/ui";
 import { Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -14,6 +14,7 @@ import {
   NodeShell,
   NodeToolbar,
   oneOf,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
@@ -119,23 +120,29 @@ export function OutputNode(props: {
   const githubReady = useGitHubOutputReady(() => props.id);
   const isGitHub = () => target() === "github";
   const inputs = () => (HOST_TARGETS.includes(target()) ? TEXT_INPUTS : OUTPUT_INPUTS);
-  const runDisabled = () =>
-    locked() || !inputs().some((type) => board.connected(props.id, "in", type)) || (isGitHub() && !githubReady());
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!inputs().some((type) => board.connected(props.id, "in", type))) return "workflow.node.missingInput";
+    return board.waitsForEarlier(props.id) ? "workflow.node.reason.earlier" : undefined;
+  };
+  const runDisabled = () => runReason() !== undefined || (isGitHub() && !githubReady());
   const shown = () => resultValue(board.shown(props.id));
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={runDisabled()}
-          onClick={run.start}
-        >
-          {t("workflow.node.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={t("workflow.node.running")}
+            disabled={runDisabled()}
+            onClick={run.start}
+          >
+            {t("workflow.node.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.output.title")}

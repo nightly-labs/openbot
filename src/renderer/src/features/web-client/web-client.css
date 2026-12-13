@@ -237,6 +237,10 @@
     padding-inline-end: 0;
   }
 
+  .web-app-frame[data-web-mobile-pane="conversation"] .side-panel-scrim {
+    display: none;
+  }
+
   .web-app-frame[data-web-mobile-pane="conversation"] .browser-panel {
     width: 100%;
     max-width: 100%;

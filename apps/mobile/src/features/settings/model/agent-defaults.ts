@@ -19,6 +19,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { type ServerRowState, serverRowState } from "@/features/workspace/model/server-row-state";
 import type { MobileWorkspaceState, ServerChecks } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export const AGENT_DEFAULT_CHOICE_ORDER: readonly AgentDefaultChoice[] = ["default", "on", "off"];
@@ -134,7 +135,7 @@ export function useAgentDefaults(serverId: string) {
     queryFn: () => loadAgentDefaults(serverId),
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const pending = useRef(false);
   const overview = query.data ?? null;
 
@@ -164,7 +165,7 @@ export function useAgentDefaults(serverId: string) {
     } catch (cause) {
       queryClient.setQueryData<AgentDefaultsOverview | null>(queryKey, current);
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.host.failed")));
+      setError({ message: errorMessage(cause, t("mobile.agent.host.failed")), cause });
     } finally {
       pending.current = false;
       setSaving(false);

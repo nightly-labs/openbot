@@ -10,13 +10,13 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
-import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import {
   agentListWaitReason,
-  useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
+  useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -87,18 +87,18 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
-  const activity = useAgentListActivity(agent.id);
+  const activity = useAgentRowActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
-  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingThreadTaskId);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
   return (
-    <Link href={agentOpenHref(agent, waitingThreadTaskId)} asChild>
+    <Link href={agentOpenHref(agent, openThreadTaskId)} asChild>
       <ChatLinkPressable
-        chatId={waitingThreadTaskId ?? agent.id}
+        chatId={openThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
-        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadTotal)}
+        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadTotal, unreadInThreads)}
         className="size-14 items-center justify-center rounded-2xl"
         style={{ backgroundColor: background, borderCurve: "continuous" }}
       >
@@ -217,6 +217,7 @@ export function ChatListRail({
         data={entries}
         keyExtractor={railEntryKey}
         renderItem={renderItem}
+        strictMode
         initialNumToRender={RAIL_BATCH}
         maxToRenderPerBatch={RAIL_BATCH}
         windowSize={RAIL_WINDOW_SIZE}

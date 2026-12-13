@@ -74,7 +74,7 @@ function geminiMcpLoadFailure(text: string): { name: string; reason: string } | 
 }
 
 const GEMINI_NETWORK_FAILURE =
-  /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b/u;
+  /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b|\bnetwork issue connecting to the server\b/u;
 
 const GEMINI_REQUEST_FAILURES = [
   ["error.provider.antigravityLocationUnsupported", /\bUser location is not supported\b/iu],
@@ -450,6 +450,7 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   approvedEditSweep: /^\s*Tool call was approved but never executed\.?\s*$/u,
   mcpCallInputNamesServer: true,
   bridgeToolsWithoutCard: true,
+  elicitationQuestionInTitle: true,
   sessionNotFound: (error, sessionId) => {
     if (error.code === -32603 && error.message.startsWith(`Failed to read session ${sessionId};`)) return true;
     if (error.code === -32602 && error.message === `Session not found: ${sessionId}`) return true;

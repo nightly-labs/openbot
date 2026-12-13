@@ -26,6 +26,7 @@ export interface AgentHistorySelection {
   outgoing?: boolean;
   notices?: boolean;
   acrossResets?: boolean;
+  activeUserMessages?: boolean;
   limit: number;
 }
 
@@ -90,7 +91,9 @@ export class AgentHistoryQueries {
           AND item_type = '${AGENT_EXCHANGE_ITEM_TYPE}' AND json_extract(message_json, '$.exchange.direction') = 'outgoing')
           OR (? AND author = 'system' AND item_type IN ('${NO_ANSWER_NOTICE_ITEM_TYPE}', '${TURN_FAILURE_NOTICE_ITEM_TYPE}')))
         AND COALESCE(item_type, '') NOT IN ('commentary', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
-        AND COALESCE(json_extract(message_json, '$.delivery.status'), 'completed') IN ('completed', 'failed', 'interrupted')
+        AND (COALESCE(json_extract(message_json, '$.delivery.status'), 'completed') IN ('completed', 'failed', 'interrupted')
+          OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
+            AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
         AND (? IS NULL OR message_id = ?)
         AND (? IS NULL OR (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?))
@@ -100,6 +103,7 @@ export class AgentHistoryQueries {
           threadId,
           selection.outgoing ? 1 : 0,
           selection.notices ? 1 : 0,
+          selection.activeUserMessages ? 1 : 0,
           selection.author ?? null,
           selection.author ?? null,
           messageId,

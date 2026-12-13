@@ -3,6 +3,16 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "OpenBot 無法從此瀏覽器連線到 {host}。請確認擴充功能的網站存取權限設定允許訪問 {host}，並且沒有防火牆、VPN 或公司策略阻止它。然後重試。",
+  "extension.signIn.accessOff": "Chrome 阻止了 OpenBot",
+  "extension.signIn.accessOffDetail": "對 {host} 的訪問已關閉。",
+  "extension.signIn.allow": "允許",
+  "extension.signIn.cannotReach": "無法連線 OpenBot",
+  "extension.signIn.tipVpn": "請關閉 VPN 或代理。",
+  "extension.signIn.tipIt": "請讓 IT 部門允許 {host}。",
+  "extension.signIn.tipFirewall": "請在防火牆中允許 Chrome。",
+  "extension.signIn.connected": "已連線到 OpenBot",
   "extension.home.settings": "設定",
   "extension.browser.shareTabs": "共享瀏覽器分頁",
   "extension.browser.shareTabsDescription":

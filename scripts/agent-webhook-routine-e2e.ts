@@ -14,6 +14,7 @@ import {
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-webhook-routine-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-webhook-tool-"));
@@ -239,8 +240,7 @@ function toolLogs(): ToolLog[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -286,6 +286,8 @@ const events = new HostEventsService({
     setAccountActive: () => {},
     refresh: () => {},
     ensureHost: () => Effect.void,
+    removed: () => false,
+    connectAgain: () => Effect.void,
     registerRoute: (routeId) =>
       relayUp
         ? Effect.succeed(`${RELAY_ORIGIN}/v1/webhooks/${routeId}`)

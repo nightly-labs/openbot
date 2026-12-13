@@ -37,7 +37,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} не подтвердил подключение. Попробуйте снова.",
   "sitePage.connect.failure.enterprise": "Подключите одно рабочее пространство Slack, а не всю организацию.",
   "sitePage.connect.failure.takenSlack":
-    "Другой сервер OpenBot уже отвечает в этом рабочем пространстве Slack. Отключите его на том сервере и попробуйте снова.",
+    "Другой сервер OpenBot уже отвечает в этом рабочем пространстве Slack. Отключите его на том сервере или попросите администратора Slack удалить приложение OpenBot из рабочего пространства. Затем попробуйте снова.",
   "sitePage.connect.failure.takenDiscord":
     "Другой сервер OpenBot уже отвечает на этом сервере Discord. Отключите его на том сервере и попробуйте снова.",
   "sitePage.connect.failure.unavailable": "OpenBot сейчас не может подключиться к {name}. Попробуйте позже.",
@@ -110,6 +110,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Жалоба отправлена",
   "sitePage.report.sentBody": "Спасибо. Мы получили вашу жалобу.",
   "sitePage.report.home": "На главную страницу",
+  "sitePage.artifact.unavailablePageTitle": "Артефакт недоступен — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Этот артефакт недоступен",
+  "sitePage.artifact.goneBody": "Владелец удалил его, срок его действия истёк или OpenBot его заблокировал.",
+  "sitePage.artifact.missingBody": "Ссылка неверна. Попросите у владельца новую ссылку.",
+  "sitePage.artifact.home": "На главную страницу",
   "sitePage.pricing.title": "Цены OpenBot",
   "sitePage.pricing.description":
     "Облачные серверы и лицензия для команд. OpenBot бесплатен для личного использования на своём компьютере.",

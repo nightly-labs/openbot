@@ -75,6 +75,7 @@ fun AgentPage(agent: WatchAgent, nav: NavHostController) {
   LaunchedEffect(agent.unread ?: 0) { if (agent.message == null) store.markRead(agent) }
   LaunchedEffect(agent.unread ?: 0, messageFits) { if (agent.message != null && messageFits == true) store.markRead(agent) }
   val messages = agent.wait == null
+  val lines = rememberTextLines()
   ColorBackdrop(agent.color) {
     WatchScreen(
       edgeButton =
@@ -107,9 +108,9 @@ fun AgentPage(agent: WatchAgent, nav: NavHostController) {
       item { StateCapsule(agent) }
       when (val wait = agent.wait) {
         is WatchWait.Approval -> approvalContent(spec, agent, wait.wait, nav, text, state.canAct)
-        is WatchWait.Question -> questionContent(spec, agent, wait.wait, nav, full = false)
-        is WatchWait.Phone -> phoneWaitContent(spec, agent, wait.reason, wait.text, text, state.canAct)
-        WatchWait.Unknown -> phoneWaitContent(spec, agent, null, null, text, state.canAct)
+        is WatchWait.Question -> questionContent(spec, agent, wait.wait, nav, fullText = null)
+        is WatchWait.Phone -> phoneWaitContent(spec, lines, agent, wait.reason, wait.text, text, state.canAct)
+        WatchWait.Unknown -> phoneWaitContent(spec, lines, agent, null, null, text, state.canAct)
         null ->
           if (agent.state == WatchAgentState.Idle) {
             idleContent(spec, agent, nav, text) { messageFits = it }
@@ -131,7 +132,7 @@ private fun TransformingLazyColumnScope.approvalContent(
   canAct: Boolean,
 ) {
   item(key = "body") {
-    TextCard(wait.body, lines = 3, monospaced = true, onOpen = { nav.go(RouteKind.Detail, agent.key) })
+    PreviewCard(spec, wait.body, lines = 3, onOpen = { nav.go(RouteKind.Detail, agent.key) }, monospaced = true)
   }
   if (!wait.whole) item { Note(text(TextKey.APPROVAL_TOO_LONG), WatchTones.Orange) }
   if (wait.whole) {
@@ -158,13 +159,14 @@ private fun TransformingLazyColumnScope.approvalContent(
 
 private fun TransformingLazyColumnScope.phoneWaitContent(
   spec: TransformationSpec,
+  lines: TextLines,
   agent: WatchAgent,
   reason: WatchPhoneReason?,
   question: String?,
   text: WatchText,
   canAct: Boolean,
 ) {
-  if (question != null) item { TextCard(question, lines = null) }
+  if (question != null) longText(spec, lines, "question", question)
   val note =
     when (reason) {
       WatchPhoneReason.Question ->
@@ -224,7 +226,7 @@ private fun TransformingLazyColumnScope.idleContent(
   val message = agent.message
   if (message != null) {
     item(key = "message") {
-      TextCard(message, lines = 3, onOpen = { nav.go(RouteKind.Detail, agent.key) }, onFits = onFits)
+      PreviewCard(spec, message, lines = 3, onOpen = { nav.go(RouteKind.Detail, agent.key) }, onFits = onFits)
     }
   } else {
     item { Note(text(TextKey.REPLY_NONE)) }
@@ -294,19 +296,20 @@ fun AgentDetailScreen(agent: WatchAgent, nav: NavHostController) {
   if (wait !is WatchWait.Approval && wait !is WatchWait.Question) {
     LaunchedEffect(agent.unread ?: 0) { store.markRead(agent) }
   }
+  val lines = rememberTextLines()
   ColorBackdrop(agent.color) {
     WatchScreen { spec ->
       when (wait) {
-        is WatchWait.Approval -> approvalDetail(spec, agent, wait.wait, nav, text, state.canAct)
+        is WatchWait.Approval -> approvalDetail(spec, lines, agent, wait.wait, nav, text, state.canAct)
         is WatchWait.Question -> {
           item { DetailTitle(agent.name) }
-          questionContent(spec, agent, wait.wait, nav, full = true)
+          questionContent(spec, agent, wait.wait, nav, fullText = lines)
         }
         else -> {
           item { DetailTitle(agent.name) }
           item { AgentAvatar(agent, 36.dp) }
           item { StateCapsule(agent) }
-          agent.message?.let { message -> item { TextCard(message, lines = null) } }
+          agent.message?.let { message -> longText(spec, lines, "message", message) }
         }
       }
     }
@@ -327,6 +330,7 @@ fun DetailTitle(title: String) {
 
 private fun TransformingLazyColumnScope.approvalDetail(
   spec: TransformationSpec,
+  lines: TextLines,
   agent: WatchAgent,
   wait: WatchApprovalWait,
   nav: NavHostController,
@@ -351,7 +355,7 @@ private fun TransformingLazyColumnScope.approvalDetail(
       }
     }
   }
-  item { TextCard(wait.body, lines = null, monospaced = true) }
+  longText(spec, lines, "body", wait.body, LongTextKind.Code)
   wait.location?.takeIf { it.isNotEmpty() }?.let { location ->
     item {
       Text(
@@ -362,11 +366,7 @@ private fun TransformingLazyColumnScope.approvalDetail(
       )
     }
   }
-  wait.why?.takeIf { it.isNotEmpty() }?.let { why ->
-    item {
-      Text(why, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-    }
-  }
+  wait.why?.takeIf { it.isNotEmpty() }?.let { why -> longText(spec, lines, "why", why, LongTextKind.Small) }
   if (wait.whole) {
     item(key = "allow") {
       val store = LocalStore.current

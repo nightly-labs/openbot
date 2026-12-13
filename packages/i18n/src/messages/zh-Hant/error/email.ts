@@ -15,6 +15,7 @@ export const messages = {
   "error.email.server": "郵件伺服器拒絕了請求。請稍後重試。",
   "error.email.keywords": "此郵件伺服器無法在郵件上儲存標籤。",
   "error.email.duplicate": "此項已存在。",
+  "error.email.limit": "此伺服器已達到電子郵件數量上限。請先移除一個電子郵件，再新增另一個。",
   "error.email.missing": "此項已不存在。請重新載入郵件。",
   "error.email.tooLarge": "檔案太大。請傳送更少或更小的檔案。",
   "error.email.filesGone": "附加的檔案已不在伺服器上。請移除後重新附加。",

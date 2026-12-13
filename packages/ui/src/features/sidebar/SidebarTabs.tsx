@@ -159,9 +159,9 @@ export function SidebarTabs(props: ParentProps) {
       {(active) => (
         <SlidingTabs.Root class="sidebar-tabs-root" value={active().id} onChange={sidebarTabs.selectTab}>
           <SidebarTabStrip />
-          <SlidingTabs.Content value={active().id} class="sidebar-tab-panel">
+          <SlidingTabs.Panel value={active().id} class="sidebar-tab-panel">
             {props.children}
-          </SlidingTabs.Content>
+          </SlidingTabs.Panel>
         </SlidingTabs.Root>
       )}
     </Show>

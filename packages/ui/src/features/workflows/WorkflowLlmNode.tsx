@@ -1,4 +1,5 @@
 import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
 import { Button, Play, Sparkles } from "@openbot/ui";
 import { untrack } from "solid-js";
 import { useText } from "../../text";
@@ -15,6 +16,7 @@ import {
   NodeToolbar,
   oneOf,
   ResultField,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
@@ -48,20 +50,27 @@ export function LlmNode(props: { id: string; prompt?: string; system?: string })
   );
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!prompt().trim()) return "workflow.node.reason.prompt";
+    return undefined;
+  };
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={!prompt().trim() || locked()}
-          onClick={run.start}
-        >
-          {t("workflow.node.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={t("workflow.node.running")}
+            disabled={runReason() !== undefined}
+            onClick={run.start}
+          >
+            {t("workflow.node.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.llm.title")}

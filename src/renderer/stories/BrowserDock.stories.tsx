@@ -106,3 +106,15 @@ export const Reply: Story = {
     },
   },
 };
+
+export const NotesNotSent: Story = {
+  args: {
+    notes: [
+      { id: "note-1", text: "Make this button larger" },
+      { id: "note-2", text: "The price here is wrong" },
+    ],
+    onOpenNote: fn(),
+    onRemoveNote: fn(),
+    error: "Chief cannot take messages now. Go back to the chat to see why.",
+  },
+};

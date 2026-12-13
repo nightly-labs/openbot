@@ -1,8 +1,12 @@
 import type { AgentProviderRef } from "./agent-providers";
+import { isChatChartLanguage, parseChatChart } from "./chat-chart";
+import { chatPreviewKind } from "./chat-preview";
 
 const NARRATION_ITEM_ID = /:(?:narration:\d+|assistant(?::\d+)?|text:\d+)$/u;
 
 const CODEX_MESSAGE_ITEM_ID = /^msg_[0-9a-f]+$/u;
+
+const CLAUDE_ASIDE_ITEM_ID = /:narration:\d+:aside$/u;
 
 export function isNarrationItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
   if (id === undefined) return false;
@@ -30,4 +34,63 @@ export function showsNarration(text: string, shown: Set<string>): boolean {
   if ((key.match(CONTENT_CHARACTER)?.length ?? 0) < 2 || shown.has(key)) return false;
   shown.add(key);
   return true;
+}
+
+export interface NarrationItem {
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+const CODE_FENCE_OPENING = /^ {0,3}(`{3,})([^`]*)$/u;
+
+function drawsVisual(language: string, code: string): boolean {
+  if (isChatChartLanguage(language)) return parseChatChart(code, language) !== null;
+  return chatPreviewKind(language) !== null;
+}
+
+function visualBlocks(text: string): string[] {
+  const lines = text.split("\n");
+  const blocks: string[] = [];
+  for (let start = 0; start < lines.length; start += 1) {
+    const opening = CODE_FENCE_OPENING.exec(lines[start] ?? "");
+    if (!opening) continue;
+    const closing = new RegExp(`^ {0,3}\`{${opening[1]?.length ?? 3},}\\s*$`, "u");
+    const end = lines.findIndex((line, index) => index > start && closing.test(line));
+    if (end < 0) break;
+    const language = opening[2]?.trim().split(/\s+/u)[0] ?? "";
+    const code = lines.slice(start + 1, end).join("\n");
+    if (code.trim() && drawsVisual(language, code)) blocks.push(code);
+    start = end;
+  }
+  return blocks;
+}
+
+export function liftsVisualBlock(item: NarrationItem, shown: ReadonlySet<string>): boolean {
+  if (item.streaming || !item.text.includes("```")) return false;
+  if (![NARRATION_ITEM_ID, CODEX_MESSAGE_ITEM_ID, CLAUDE_ASIDE_ITEM_ID].some((pattern) => pattern.test(item.id)))
+    return false;
+  const known = [...shown];
+  return visualBlocks(item.text).some((code) => {
+    const key = narrationKey(code);
+    return !known.some((text) => text.includes(key));
+  });
+}
+
+export interface TimedNarrationItem extends NarrationItem {
+  readonly createdAt: string | undefined;
+}
+
+export function liftedVisualItemIds(
+  items: readonly TimedNarrationItem[],
+  answers: Iterable<string>,
+  answeredAt: string | undefined,
+): Set<string> {
+  const shown = new Set(answers);
+  const lifted = new Set<string>();
+  for (const item of items) {
+    const beforeAnswer = !answeredAt || !item.createdAt || item.createdAt <= answeredAt;
+    if (beforeAnswer && liftsVisualBlock(item, shown) && showsNarration(item.text, shown)) lifted.add(item.id);
+  }
+  return lifted;
 }

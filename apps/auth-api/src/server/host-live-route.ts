@@ -1,13 +1,21 @@
 import { Effect } from "effect";
+import { sha256 } from "./crypto";
 import { runApiResponse } from "./effect-runtime";
-import { HOST_LIVE_HOST_HEADER, type HostLiveBindings, hostLiveNamespace } from "./host-live";
+import {
+  HOST_LIVE_CREDENTIAL_HEADER,
+  HOST_LIVE_HOST_HEADER,
+  type HostLiveBindings,
+  hostLiveNamespace,
+} from "./host-live";
 import type { HostState } from "./host-state-object";
 import { apiError, bearerCredential, remoteControlPlaneErrorResponse, requestRemoteControlPlane } from "./request-auth";
 
-function objectRequest(request: Request, hostId: string): Request {
+function objectRequest(request: Request, hostId: string, credential: string | null): Request {
   const headers = new Headers(request.headers);
   headers.delete("Authorization");
+  headers.delete(HOST_LIVE_CREDENTIAL_HEADER);
   headers.set(HOST_LIVE_HOST_HEADER, hostId);
+  if (credential) headers.set(HOST_LIVE_CREDENTIAL_HEADER, credential);
   return new Request(request, { headers });
 }
 
@@ -19,8 +27,9 @@ const openHostSocket = Effect.fn("HostLive.open")(function* (
   const machineToken = bearerCredential(request);
   if (!machineToken) return apiError(401, "host_unauthorized", "The host credential is invalid.");
   yield* requestRemoteControlPlane().assertHostCredential(hostId, machineToken);
+  const credential = yield* sha256(machineToken).pipe(Effect.orElseSucceed(() => null));
   const stub = namespace.get(namespace.idFromName(hostId));
-  return yield* Effect.promise(() => stub.fetch(objectRequest(request, hostId)));
+  return yield* Effect.promise(() => stub.fetch(objectRequest(request, hostId, credential)));
 });
 
 export function hostLiveResponse(request: Request, hostId: string, bindings: HostLiveBindings): Promise<Response> {

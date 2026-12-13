@@ -68,7 +68,8 @@ fun ChannelPage(channel: WatchChannel, nav: NavHostController) {
       val message = channel.message
       if (message != null) {
         item(key = "message") {
-          TextCard(
+          PreviewCard(
+            spec,
             message,
             lines = 3,
             onOpen = { nav.go(RouteKind.ChannelDetail, channel.key) },
@@ -89,12 +90,13 @@ fun ChannelPage(channel: WatchChannel, nav: NavHostController) {
 fun ChannelDetailScreen(channel: WatchChannel) {
   val store = LocalStore.current
   LaunchedEffect(channel.unread ?: 0) { store.markRead(channel) }
+  val lines = rememberTextLines()
   ColorBackdrop(channel.color) {
-    WatchScreen {
+    WatchScreen { spec ->
       item { DetailTitle(channel.name) }
       item { ChannelAvatar(channel, 36.dp) }
       item { ChannelStateCapsule(channel) }
-      channel.message?.let { message -> item { TextCard(message, lines = null) } }
+      channel.message?.let { message -> longText(spec, lines, "message", message) }
     }
   }
 }

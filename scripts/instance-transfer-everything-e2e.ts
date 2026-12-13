@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { NO_GOOGLE_APP_CALLS } from "@openbot/contracts/google-apps-usage";
 import {
   AGENT_PROVIDERS,
   type AgentDefaults,
@@ -11,6 +12,7 @@ import {
   type AgentMemoryLimit,
   type AgentSummary,
   type BusyMessageMode,
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -28,6 +30,8 @@ import {
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { GoogleAppsState } from "../src/main/google-apps-allowance";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/instance-transfer-everything-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-transfer-everything-"));
@@ -47,6 +51,7 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { HISTORY_IMPORTED_EVENT } = await import("../src/backend/agent-history-transfer");
 const { InstanceTransferService } = await import("../src/main/instance-transfer-service");
+const { FREE_SPACE_MARGIN_BYTES } = await import("../src/main/instance-transfer-chunks");
 type MemberPreferences<Id> = import("../src/main/instance-transfer-service").MemberPreferences<Id>;
 const { INSTANCE_TRANSFER_MANIFEST } = await import("../src/main/instance-transfer-manifest");
 const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
@@ -174,8 +179,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function codexLog(): Array<{ method: string; params: unknown }> {
   try {
-    return readFileSync(fakeLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(fakeLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -183,7 +187,7 @@ function codexLog(): Array<{ method: string; params: unknown }> {
   }
 }
 
-function profile(name: string) {
+function profile(name: string, disk?: { freeBytes: number; dataBytes?: number }) {
   const userData = join(root, name, "user-data");
   const profileHome = join(root, name, "home");
   mkdirSync(profileHome, { recursive: true });
@@ -212,6 +216,8 @@ function profile(name: string) {
       setAccountActive: () => {},
       refresh: () => {},
       ensureHost: () => Effect.void,
+      removed: () => false,
+      connectAgain: () => Effect.void,
       registerRoute: (routeId) => Effect.succeed(`https://signal.example.test/v1/webhooks/${routeId}`),
       revokeRoute: () => Effect.void,
     },
@@ -219,11 +225,13 @@ function profile(name: string) {
   });
   const positions = new Map<string, { nodeKey: string; x: number; y: number }[]>();
   const pins = new Set<string>();
+  const folderPins = new Set<string>();
   const levels = new Map<string, "all" | "needs-me" | "nothing">();
   const approvals = new Map<string, boolean>();
   const serverPreferences: {
     timezone: string | null;
     personality: { responseStyle: ResponseStyle };
+    sharedInstructions: { enabled: boolean; aboutUser: string; rules: string };
     busyMessageMode: { mode: BusyMessageMode };
     agentDefaults: AgentDefaults;
     memoryLimit: { limit: AgentMemoryLimit };
@@ -234,14 +242,18 @@ function profile(name: string) {
     browsingMemory: { enabled: boolean };
     claudeUserSetup: boolean;
     cacheExpiryCompaction: boolean;
+    promptSuggestions: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
     claudeCompactWindow: number | null;
+    contextCompactionSizes: ContextCompactionSize[];
     machineAlerts: MachineAlertSettings;
     modelVisibility: { provider: string; hidden: string[] }[];
     turnLimits: HostTurnLimitsInput;
+    googleAppsUsage: GoogleAppsState;
   } = {
     timezone: null,
     personality: { responseStyle: "natural" },
+    sharedInstructions: { enabled: false, aboutUser: "", rules: "" },
     busyMessageMode: { mode: "queue" },
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     memoryLimit: { limit: 128 },
@@ -252,11 +264,14 @@ function profile(name: string) {
     browsingMemory: { enabled: true },
     claudeUserSetup: false,
     cacheExpiryCompaction: true,
+    promptSuggestions: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
     claudeCompactWindow: null,
+    contextCompactionSizes: [],
     machineAlerts: DEFAULT_MACHINE_ALERT_SETTINGS,
     modelVisibility: [],
     turnLimits: { turnLimit: null, agentTaskLimit: null },
+    googleAppsUsage: { month: "2026-12", calls: NO_GOOGLE_APP_CALLS, paidCredits: 0, limitCredits: 500 },
   };
   const identity: {
     name: string;
@@ -277,6 +292,17 @@ function profile(name: string) {
   });
   const transfer = new InstanceTransferService({
     agents,
+    userDataPath: userData,
+    ...(disk
+      ? {
+          importDisk: (path: string) =>
+            Effect.succeed(
+              path === userData && disk.dataBytes !== undefined
+                ? { device: 1, freeBytes: disk.dataBytes }
+                : { device: 0, freeBytes: disk.freeBytes },
+            ),
+        }
+      : {}),
     skills: { library: () => library, installLocal: () => Effect.void },
     sharedSkills: {
       list: () =>
@@ -301,6 +327,8 @@ function profile(name: string) {
       setNotificationLevel: (agentId, level) => Effect.sync(() => levels.set(agentId, level)),
       pinned: (agentId) => pins.has(agentId),
       pin: (agentId) => Effect.sync(() => pins.add(agentId)),
+      folderPinned: (agentId) => folderPins.has(agentId),
+      folderPin: (agentId) => Effect.sync(() => folderPins.add(agentId)),
       autoApproves: (agentId) => approvals.get(agentId) ?? true,
       setAutoApprove: (agentId, value) => Effect.sync(() => approvals.set(agentId, value)),
       apiKeyNames: () => Effect.succeed(["WEATHER_API_KEY"]),
@@ -308,6 +336,7 @@ function profile(name: string) {
     serverPreferences: {
       timezone: preference("timezone"),
       personality: preference("personality"),
+      sharedInstructions: preference("sharedInstructions"),
       busyMessageMode: preference("busyMessageMode"),
       agentDefaults: preference("agentDefaults"),
       memoryLimit: preference("memoryLimit"),
@@ -318,11 +347,14 @@ function profile(name: string) {
       browsingMemory: preference("browsingMemory"),
       claudeUserSetup: preference("claudeUserSetup"),
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
+      promptSuggestions: preference("promptSuggestions"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
       claudeCompactWindow: preference("claudeCompactWindow"),
+      contextCompactionSizes: preference("contextCompactionSizes"),
       machineAlerts: preference("machineAlerts"),
       modelVisibility: preference("modelVisibility"),
       turnLimits: preference("turnLimits"),
+      googleAppsUsage: preference("googleAppsUsage"),
     },
     memberPreferences: {
       read: () => [...members.values()],
@@ -335,6 +367,7 @@ function profile(name: string) {
             server: preferences.server,
             agents: [...member.agents, ...preferences.agents],
             pins: [...member.pins, ...preferences.pins],
+            folderPins: [...member.folderPins, ...preferences.folderPins],
           });
           return true;
         }),
@@ -389,6 +422,7 @@ function profile(name: string) {
     agents,
     transfer,
     pins,
+    folderPins,
     levels,
     approvals,
     workflows,
@@ -410,6 +444,98 @@ function idle(agents: InstanceType<typeof AgentService>, agentId: string) {
 }
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+async function checkIncompleteTransfer(file: string, archive: Record<string, Uint8Array>) {
+  const { zipSync } = await import("fflate");
+  const entries = Object.entries(archive);
+  const manifest = archive[INSTANCE_TRANSFER_MANIFEST];
+  assert.ok(manifest);
+  const expanded = entries.reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const historyBytes = entries
+    .filter(([name]) => /\/(?:history\/chat-|messages-)\d/u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const dataBytes = entries
+    .filter(([name]) => !name.startsWith("shared/") && !/\/(?:files|workspace|skills)\//u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  assert.ok(historyBytes > 0);
+  const disk: { freeBytes: number; dataBytes?: number } = { freeBytes: FREE_SPACE_MARGIN_BYTES };
+  const host = profile("limited", disk);
+  await runCauseEffect(host.agents.initialize());
+  const original = host.agents.listAgents().map((agent) => agent.id);
+  const apply = async (path: string) => {
+    const preview = await runCauseEffect(host.transfer.stage(path));
+    return runCauseEffect(
+      host.transfer.apply({
+        token: preview.token,
+        keys: preview.agents.map((agent) => agent.key),
+        includeSettings: true,
+        includeServerPreferences: true,
+      }),
+    );
+  };
+  const onlyManifest = join(root, "manifest-only.zip");
+  await writeFile(onlyManifest, zipSync({ [INSTANCE_TRANSFER_MANIFEST]: manifest }));
+  await assert.rejects(apply(onlyManifest), /not enough free disk space/);
+  pass("the host checks space for agent records even without files", host.identity.saved.length === 0);
+  disk.freeBytes += expanded + historyBytes;
+  await assert.rejects(apply(file), /not enough free disk space/);
+  disk.freeBytes = Number.MAX_SAFE_INTEGER;
+  disk.dataBytes = FREE_SPACE_MARGIN_BYTES + dataBytes;
+  await assert.rejects(apply(file), /not enough free disk space/);
+  pass("the database disk must hold the event and the message", host.identity.saved.length === 0);
+  assert.deepEqual(
+    host.agents.listAgents().map((agent) => agent.id),
+    original,
+  );
+  pass(
+    "the host checks temporary space before it creates agents or changes settings",
+    host.identity.saved.length === 0,
+  );
+
+  delete disk.dataBytes;
+  disk.freeBytes = FREE_SPACE_MARGIN_BYTES + expanded * 2;
+  const incomplete = join(root, "missing-files.zip");
+  const kept = Object.entries(archive).filter(
+    ([name]) => !name.includes("/history/files/") && !(name.startsWith("channels/") && name.includes("/files/")),
+  );
+  const largeFile = new Uint8Array(expanded * 2);
+  await writeFile(
+    incomplete,
+    zipSync({
+      ...Object.fromEntries(kept),
+      "shared/keep-local.txt": largeFile,
+      "shared/Transfers/old.txt": largeFile,
+    }),
+  );
+  await assert.rejects(apply(incomplete), /not enough free disk space/);
+  const localFile = join(host.store.sharedRoot, "keep-local.txt");
+  mkdirSync(host.store.sharedRoot, { recursive: true });
+  await writeFile(localFile, "local");
+  const result = await apply(incomplete);
+  pass(
+    "the host excludes existing shared files and old transfer folders",
+    (await readFile(localFile, "utf8")) === "local",
+  );
+  const writer = result.agents.find((agent) => agent.name === "Writer");
+  const newsroom = host.agents.channels.store.list("local").find((channel) => channel.name === "Newsroom");
+  assert.ok(writer && newsroom);
+  const note = host.agents
+    .readTransferHistory(writer.id)
+    .flatMap((thread) => thread.messages)
+    .find((message) => message.text === `Remember: ${HISTORY_MARK}.`);
+  const layout = host.agents.channels.store
+    .messages(newsroom.id)
+    .find((entry) => entry.message.text === "Plan the front page.");
+  pass(
+    "the chat keeps the text and reports the missing file",
+    Boolean(note && !note.attachments?.length) && result.warnings.some((warning) => warning.includes("shelf-note.txt")),
+  );
+  pass(
+    "the channel keeps the text and reports the missing file",
+    Boolean(layout && !layout.message.attachments?.length) &&
+      result.warnings.some((warning) => warning.includes("front-page-layout.txt")),
+  );
+}
 
 try {
   await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
@@ -469,6 +595,7 @@ try {
     }),
   );
   source.pins.add(writer.id);
+  source.folderPins.add(editor.id);
   source.levels.set(writer.id, "needs-me");
   source.approvals.set(editor.id, false);
 
@@ -667,6 +794,11 @@ try {
   Object.assign(source.serverPreferences, {
     timezone: "Europe/Warsaw",
     personality: { responseStyle: "classic" },
+    sharedInstructions: {
+      enabled: true,
+      aboutUser: "I am Ada, an editor in Warsaw.",
+      rules: "Write in British English.",
+    },
     busyMessageMode: { mode: "steer" },
     agentDefaults: { ...DEFAULT_AGENT_DEFAULTS, commitCoAuthor: !DEFAULT_AGENT_DEFAULTS.commitCoAuthor },
     memoryLimit: { limit: 256 },
@@ -677,6 +809,7 @@ try {
     browsingMemory: { enabled: false },
     claudeUserSetup: true,
     cacheExpiryCompaction: false,
+    promptSuggestions: false,
     mediaApprovalCredits: {
       agents: false,
       askWhenBlocked: false,
@@ -685,9 +818,19 @@ try {
       videoModel: null,
     },
     claudeCompactWindow: 400_000,
+    contextCompactionSizes: [
+      { provider: "codex", tokens: 300_000 },
+      { provider: "pi", tokens: null },
+    ],
     machineAlerts: { diskPercent: 70, memoryPercent: 75, cpuPercent: 80, responsibleMemberId: "member-on-old-server" },
     modelVisibility: [{ provider: "codex", hidden: ["gpt-old-model"] }],
     turnLimits: { turnLimit: "unlimited", agentTaskLimit: 6 },
+    googleAppsUsage: {
+      month: "2026-12",
+      calls: { gmail: 640, calendar: 120, drive: 15 },
+      paidCredits: 6,
+      limitCredits: 40,
+    },
   } satisfies typeof source.serverPreferences);
 
   const fflate = await import("fflate");
@@ -715,9 +858,16 @@ try {
       { kind: "agent", id: writer.id },
       { kind: "channel", id: channel.id },
     ],
+    folderPins: [{ kind: "agent", id: editor.id }],
   });
-  source.members.set("account-bob", { accountId: "account-bob", server: "all", agents: [], pins: [] });
-  target.members.set("account-ada", { accountId: "account-ada", server: null, agents: [], pins: [] });
+  source.members.set("account-bob", {
+    accountId: "account-bob",
+    server: "all",
+    agents: [],
+    pins: [],
+    folderPins: [],
+  });
+  target.members.set("account-ada", { accountId: "account-ada", server: null, agents: [], pins: [], folderPins: [] });
 
   const chatsOnly = join(root, "chats-only.zip");
   await runCauseEffect(
@@ -750,6 +900,8 @@ try {
   }
 
   const file = join(root, "transfer.zip");
+  mkdirSync(source.store.sharedRoot, { recursive: true });
+  await writeFile(join(source.store.sharedRoot, "keep-local.txt"), "source");
   const exported = await runCauseEffect(
     source.transfer.exportTo(file, {
       agentIds: [writer.id, editor.id, archivist.id, keeper.id],
@@ -768,7 +920,12 @@ try {
   assert.ok(manifestBytes, "The file has no manifest.");
   const manifest: {
     agents: { name: string; preferences?: { hidden?: boolean; hiddenWorks?: boolean } }[];
-    serverPreferences?: { timezone?: unknown; promptCacheTtl?: unknown; ownerNotificationLevel?: unknown };
+    serverPreferences?: {
+      timezone?: unknown;
+      promptCacheTtl?: unknown;
+      ownerNotificationLevel?: unknown;
+      claudeCompactWindow?: unknown;
+    };
     settings?: { workflows?: { title: string; format?: unknown; graph: unknown }[] };
   } = JSON.parse(new TextDecoder().decode(manifestBytes));
   const fileWorkflows = manifest.settings?.workflows ?? [];
@@ -839,7 +996,11 @@ try {
       manifest.serverPreferences.ownerNotificationLevel === "needs-me",
     JSON.stringify(manifest.serverPreferences),
   );
-  if (manifest.serverPreferences) manifest.serverPreferences.promptCacheTtl = "9h";
+  if (manifest.serverPreferences) {
+    manifest.serverPreferences.promptCacheTtl = "9h";
+    manifest.serverPreferences.claudeCompactWindow = null;
+  }
+  target.serverPreferences.claudeCompactWindow = 200_000;
   const filePreferences = (name: string) => manifest.agents.find((agent) => agent.name === name)?.preferences;
   pass(
     "the file says that its hidden agents work",
@@ -856,6 +1017,7 @@ try {
     !Object.keys(archive).some((name) => name.toLowerCase().startsWith("shared/transfers/")),
   );
 
+  await checkIncompleteTransfer(file, archive);
   const preview = await runCauseEffect(target.transfer.stage(file));
   pass("preview offers each agent", preview.agents.length === 4);
   const published: { channelId: string; revision: number }[] = [];
@@ -871,6 +1033,10 @@ try {
     }),
   );
   report.importWarnings = result.warnings;
+  pass(
+    "the host copies a new shared file",
+    (await readFile(join(target.store.sharedRoot, "keep-local.txt"), "utf8")) === "source",
+  );
   const releasedPreview = await runCauseEffect(released.transfer.stage(file));
   pass("the preview says that the file has server preferences", releasedPreview.hasServerPreferences === true);
   const releasedResult = await runCauseEffect(
@@ -884,22 +1050,36 @@ try {
     "an import without server preferences, as a released client sends, replaces none of them",
     released.serverPreferences.timezone === null &&
       released.serverPreferences.personality.responseStyle === "natural" &&
+      released.serverPreferences.sharedInstructions.rules === "" &&
       released.identity.saved.length === 0 &&
       !released.identity.name.endsWith("source") &&
       !releasedResult.warnings.some((warning) => warning.includes("server preference")),
     JSON.stringify({ timezone: released.serverPreferences.timezone, saved: released.identity.saved.length }),
   );
-  const { promptCacheTtl: _ttl, ...movedPreferences } = {
+  const {
+    promptCacheTtl: _ttl,
+    claudeCompactWindow: _sourceClaudeSize,
+    ...movedPreferences
+  } = {
     ...source.serverPreferences,
     machineAlerts: { ...source.serverPreferences.machineAlerts, responsibleMemberId: null },
   };
-  const { promptCacheTtl: targetTtl, ...arrivedPreferences } = target.serverPreferences;
+  const {
+    promptCacheTtl: targetTtl,
+    claudeCompactWindow: targetClaudeSize,
+    ...arrivedPreferences
+  } = target.serverPreferences;
   pass(
     "the server preferences arrive",
     JSON.stringify(arrivedPreferences) === JSON.stringify(movedPreferences),
     JSON.stringify(target.serverPreferences),
   );
   pass("a server preference that is not valid is left out", targetTtl === "5m", targetTtl);
+  pass(
+    "a file from an older host with no Claude context size keeps the size of this host",
+    targetClaudeSize === 200_000,
+    String(targetClaudeSize),
+  );
   const targetSkills = await runCauseEffect(target.library.list());
   const factCheck = targetSkills.filter((skill) => skill.slug === "fact-check");
   pass(
@@ -1030,6 +1210,7 @@ try {
     "the pin and the notification level move",
     target.pins.has(newWriter.id) && target.levels.get(newWriter.id) === "needs-me",
   );
+  pass("the owner's folder pin moves", target.folderPins.has(newEditor.id) && !target.folderPins.has(newWriter.id));
   pass("an approval choice that restricts moves", target.approvals.get(newEditor.id) === false);
   pass(
     "no approval warning when this computer already allows the agent",
@@ -1083,7 +1264,10 @@ try {
       ada.agents[0]?.agentId === newEditor.id &&
       ada.agents[0]?.level === "nothing" &&
       ada.pins.some((pin) => pin.kind === "agent" && pin.id === newWriter.id) &&
-      ada.pins.some((pin) => pin.kind === "channel" && pin.id === newChannel.id),
+      ada.pins.some((pin) => pin.kind === "channel" && pin.id === newChannel.id) &&
+      ada.folderPins.length === 1 &&
+      ada.folderPins[0]?.kind === "agent" &&
+      ada.folderPins[0]?.id === newEditor.id,
     JSON.stringify(ada),
   );
   pass("a member who is not on the new server gets nothing", !target.members.has("account-bob"));

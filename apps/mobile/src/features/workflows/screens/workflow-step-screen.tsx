@@ -1,4 +1,9 @@
-import { type AgentReasoningEffort, canAdministerServer, type WorkflowNode } from "@openbot/contracts/ipc";
+import {
+  type AgentReasoningEffort,
+  canAdministerServer,
+  type WorkflowNode,
+  workflowReasoningEfforts,
+} from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -44,6 +49,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -57,6 +63,7 @@ const EFFORT_LABEL = {
   xhigh: "mobile.agent.runtime.effort.xhigh",
   max: "mobile.agent.runtime.effort.max",
   ultra: "mobile.agent.runtime.effort.ultra",
+  persistent: "mobile.agent.runtime.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
 const FIELD_LIMIT = 20_000;
@@ -141,13 +148,13 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const value = provider && model ? `${provider}:${model}` : "";
   const options = models.data ?? [];
   const current = options.find((option) => option.provider === provider && option.id === model);
-  const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
+  const efforts =
+    current && current.reasoningEffortConfigurable !== false
+      ? workflowReasoningEfforts(current.supportedReasoningEfforts)
+      : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (
-    <SettingsSection
-      title={t("mobile.workflow.step.model")}
-      footer={models.isError ? t("mobile.workflow.step.modelsFailed") : undefined}
-    >
+    <SettingsSection title={t("mobile.workflow.step.model")}>
       <SettingsRow
         trailing={
           <SettingsPicker<string>
@@ -188,6 +195,15 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
           }
         >
           <Typography.Paragraph>{t("mobile.workflow.step.effort")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {models.isError ? (
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={t("mobile.workflow.step.modelsFailed")}
+            retrying={models.isFetching}
+            onRetry={() => void models.refetch()}
+          />
         </SettingsRow>
       ) : null}
     </SettingsSection>

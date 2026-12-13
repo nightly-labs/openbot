@@ -19,6 +19,7 @@ function springValue(seconds: number, damping: number, frequency: number): numbe
   );
 }
 
+export const IMAGE_GROW: KeyframeAnimationOptions = { duration: 360, easing: "cubic-bezier(0.44, 0.58, 0, 1)" };
 export const ZOOM_IN: KeyframeAnimationOptions = { duration: 450, easing: springEasing(450, 0.78, 21) };
 export const ZOOM_OUT_DURATION = 190;
 export const ZOOM_OUT: KeyframeAnimationOptions = {

@@ -143,6 +143,7 @@ export class MobileEmailSignInError extends Error {
     message: string,
     readonly code: string,
     readonly retryAfterSeconds?: number,
+    readonly suggestion?: string,
   ) {
     super(message);
   }
@@ -299,6 +300,7 @@ async function mobileEmailRequest(
 
 const EMAIL_SIGN_IN_ERRORS = new Map<string, MobileTextKey>([
   ["invalid_email", "mobile.auth.email.error.invalidEmail"],
+  ["email_undeliverable", "mobile.auth.email.error.undeliverable"],
   ["code_recently_sent", "mobile.auth.email.error.wait"],
   ["rate_limited", "mobile.auth.email.error.wait"],
   ["email_delivery_rate_limited", "mobile.auth.email.error.wait"],
@@ -321,7 +323,12 @@ function mobileEmailError(
 ): MobileEmailSignInError {
   const code = errorCode(body);
   const key = EMAIL_SIGN_IN_ERRORS.get(code) ?? fallback;
-  return new MobileEmailSignInError(currentText().t(key), code, retryAfterSeconds(response));
+  return new MobileEmailSignInError(currentText().t(key), code, retryAfterSeconds(response), emailSuggestion(body));
+}
+
+function emailSuggestion(body: DynamicRecord | null): string | undefined {
+  const value = isDynamicRecord(body?.error) ? body.error.suggestion : undefined;
+  return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
 }
 
 function retryAfterSeconds(response: Response | undefined): number | undefined {

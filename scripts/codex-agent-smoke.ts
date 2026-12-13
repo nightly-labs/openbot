@@ -26,7 +26,7 @@ const ECHO_TOOL = "smoke_echo";
 const ECHO_TEXT = "smoke-echo-7341";
 const BROWSER_NAMESPACE = "openbot_browser";
 const TAB_TITLE = "Smoke tab 5512";
-const DIRECT_BROWSER_TOOLS = ["open", "list_tabs", "run_script"];
+const DIRECT_BROWSER_TOOLS = ["open", "list_tabs", "snapshot", "navigate", "click", "type", "run_script"];
 
 const TURNS: Array<{ step: string; prompt: string; expect: string[] }> = [
   {

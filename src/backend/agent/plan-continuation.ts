@@ -50,15 +50,25 @@ const NAMES_NEXT_STEP = new RegExp(
   "i",
 );
 
-const WORK_VERB = String.raw`(?:run|re-?run|check|test|fix|update|edit|write|create|add|build|install|open|read|look|search|inspect|review|verify|start|try|apply|implement|rename|move|refactor|debug|finish|continue|configure|set\s+up|generate|download|compile|patch|query|consult(?!\s+with\b)|fetch|retrieve|pull)`;
+const WORK_VERB = String.raw`(?:run|re-?run|check|test|fix|update|edit|write|create|add|build|install|open|read|look|search|inspect|review|verify|start|try|apply|implement|rename|move|refactor|debug|finish|continue|configure|set\s+up|generate|download|compile|patch|query|consult(?!\s+with\b)|fetch|retrieve|pull|call(?!\s+back\b|\s+(?:it|this|that)\s+(?!now\b)[a-z]))`;
 const WORK_GERUND = String.raw`(?:(?:re-?)?running(?!\s+(?:late|low|out|behind|into)\b)|checking(?!\s+with\b)|testing|fixing|updating|editing|writing(?!\s+to\b)|creating|adding|building|installing|opening|reading|looking\s+(?:at|into|up|through|for(?!\s+your\b))|searching|inspecting|reviewing|verifying|trying(?!\s+(?:my|our)\b)|applying|implementing|refactoring|debugging|configuring|generating|downloading|compiling|patching|querying|consulting(?!\s+with\b)|fetching|retrieving|pulling)`;
 const SENTENCE_START = String.raw`(?:^|[.!:…–—]\s+|\s-\s+|\n\s*)`;
 const ANNOUNCES_WORK = new RegExp(
   String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|next|first|then|so)[,:]?\s+)*(?:let\s+me|i['’]ll|i\s+will|i['’]m\s+going\s+to|i\s+am\s+going\s+to)\s+(?:(?:now|first|next|then|also|quickly)\s+)?${WORK_VERB}\b(?!\s+you\b)${NOT_WAITING}${SENTENCE_CHAR}{0,120}[.:…]?\s*$`,
   "i",
 );
+const ACTION_GERUND = String.raw`(?:${WORK_GERUND}|calling(?!\s+(?:it|this|that)\s+(?!now\b)[a-z])|asking(?!\s+(?:you|your)\b)|retrying|starting(?!\s+to\b)|saving)`;
+const ACTION_OBJECT =
+  "(?:it|them|that|this|those|these|the|a|an|for|to|up|out|in|on|into|over|back|all|each|every|my|our)";
 const STATES_WORK = new RegExp(
-  String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:(?:i['’]m|i\s+am)\s+(?:now\s+)?${WORK_GERUND}\b(?!\s+you\b)${NOT_WAITING}${SENTENCE_CHAR}{0,120}[.:…]?|${WORK_GERUND}\b${NOT_WAITING}${SENTENCE_CHAR}{0,120}(?:…|\.{3}))\s*$`,
+  String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:(?:i['’]m|i\s+am)\s+(?:now\s+)?${WORK_GERUND}\b(?!\s+you\b)${NOT_WAITING}${SENTENCE_CHAR}{0,120}[.:…]?|${ACTION_GERUND}\b${NOT_WAITING}${SENTENCE_CHAR}{0,120}(?:…|\.{3}))\s*$`,
+  "i",
+);
+const STATE_WORD =
+  "(?:works?|worked|pass(?:es|ed)?|fails?|failed|is|are|was|were|be|been|succeed(?:s|ed)?|runs?|ran|loads?|loaded|shows?|showed|looks?|looked|returns?|returned|takes?|took|keeps?|kept|crash(?:es|ed)?|fix(?:es|ed)|solve[sd]?|resolve[sd]?|help(?:s|ed)|makes?|made|breaks?|broke|needs?|needed|gets?|got|causes?|caused|lets|allows?|allowed|stops?|stopped|gave|threw|hit|printed|produced|came|went|said|told|seems?|feels?|stays?|does|did|has|have|had|can|could|will|would|should|no|not|never|(?:does|did|is|are|was|were|can|won|has|have)n['’]t)";
+const ACTION_WORD = String.raw`\s+(?!${STATE_WORD}(?![\w'’]))(?![^\s!?,;]*[^\s.!?,;s]s\s+(?!now\b)[^\s.!?,;])(?:[^\s.!?,;]|\.(?=\S))+`;
+const DOES_WORK_NOW = new RegExp(
+  String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:(?!running\s+(?:on|in)\b)${ACTION_GERUND}\s+(?:now|${ACTION_OBJECT}\b${NOT_WAITING}(?:${ACTION_WORD}){0,6}\s+now)|(?:retrying|starting|restarting|trying\s+again)\s+(?:with|by)\b${NOT_WAITING}(?:${ACTION_WORD}){1,3})[\s.!…]*$`,
   "i",
 );
 
@@ -153,11 +163,16 @@ function stoppedBeforeNextStep(answer: string | undefined): boolean {
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
-  return ANNOUNCES_WORK.test(plain) || STATES_WORK.test(plain) || PT_ANNOUNCES_WORK.test(plain);
+  return (
+    ANNOUNCES_WORK.test(plain) || STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) || PT_ANNOUNCES_WORK.test(plain)
+  );
 }
 
 const PROMISES_WORK =
   /(?:^|[^\p{L}'’])(?<!(?:^|[^\p{L}])(?:não|nao|nunca)\s+)(?:i['’]ll|i\s+will|let\s+me|i['’]m\s+going\s+to|i\s+am\s+going\s+to|(?:eu\s+)?vou|(?:eu\s+)?irei|deix[ae](?:-me|\s+eu))\s+(?!(?:not|never|know|wait|hold|pause|stop|be\s+here|aguardar|esperar|ficar\s+(?:aguardando|esperando|no\s+aguardo))(?!\p{L}))\p{L}/iu;
+
+const REPORTS_BLOCK =
+  /\b(?:i(?:['’]m| am| remain) (?:still )?(?:blocked|stuck|unable to)|i (?:hit|ran into) (?:a |an )?(?:block(?:er)?|wall|roadblock)|i (?:can(?:not|['’]t)|could(?: not|n['’]t)) (?:access|reach|open|sign in|log in|continue|proceed|complete|finish)|(?:status\s*:\s*|^)blocked|(?:please|can you|could you|you (?:need|have) to|i need you to) (?:take over|sign in|log in))\b/imu;
 
 const UNDONE_WORK_ANSWER_MAX = 1200;
 const LIST_ITEM = /^\s*(?:[-*+•]|\d+[.)])\s+/u;
@@ -206,12 +221,14 @@ function closingParts(plain: string): ClosingParts {
 
 export function leavesWorkUndone(answer: string | undefined): boolean {
   const text = answer?.trim() ?? "";
-  if (text.length === 0 || text.length > UNDONE_WORK_ANSWER_MAX || waitsForUser(answer)) return false;
+  if (text.length === 0 || text.length > UNDONE_WORK_ANSWER_MAX) return false;
   const plain = text
     .replace(/^(\s*)\*\s+/gmu, "$1- ")
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
+  if (REPORTS_BLOCK.test(plain)) return true;
+  if (waitsForUser(answer)) return false;
   const { earlier, closing, asksBeforeList } = closingParts(plain);
   if (asksBeforeList) return false;
   const admitsOpenWork = (sentence: string) => ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence);
@@ -255,6 +272,17 @@ const stepKey = (step: ConversationPlanStep) => JSON.stringify([step.text, step.
 
 function openSteps(plan: ConversationPlan, earlierSteps: ReadonlySet<string>): ConversationPlanStep[] {
   return plan.steps.filter((step) => step.status !== "completed" && !earlierSteps.has(stepKey(step)));
+}
+
+export type TurnPlanMark = "cleared" | "untracked";
+
+const NO_OPEN_STEPS: ConversationPlan = { explanation: null, steps: [] };
+
+export function continuationPlan(
+  plan: ConversationPlan | null,
+  mark: TurnPlanMark | undefined,
+): ConversationPlan | null {
+  return mark === "untracked" || (mark === "cleared" && plan === null) ? NO_OPEN_STEPS : plan;
 }
 
 export function earlierPlanOf(messages: readonly ConversationMessage[], turnId: string): ConversationPlan | null {

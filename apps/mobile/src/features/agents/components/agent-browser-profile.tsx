@@ -7,11 +7,13 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
+import Globe from "lucide-react-native/icons/globe";
 import Plus from "lucide-react-native/icons/plus";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { BrowserProfileDot } from "@/features/servers/components/browser-profile-dot";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import { openBrowserProfilePage, openBrowserProfilesPage } from "@/features/servers/model/browser-profile-pages";
 import { useAgentBrowserProfile, useServerBrowserProfiles } from "@/features/servers/model/use-server-browser-profiles";
@@ -23,7 +25,10 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 function useChoiceLabel() {
@@ -70,23 +75,28 @@ export function AgentBrowserProfileScreen() {
   const agentProfile = useAgentBrowserProfile(serverId, agentId);
   const list = useServerBrowserProfiles(serverId);
   const [pending, setPending] = useState<AgentBrowserProfile | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [moved, setMoved] = useState(false);
   const current = agentProfile.query.data;
   const profiles = list.profiles;
-  if (!agentProfile.available || !current || !profiles)
+  if (!agentProfile.available) return <ServerUnavailablePage serverId={serverId} cause={list.unavailable} />;
+  if (!current || !profiles)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!agentProfile.available
-            ? t("mobile.server.browserProfiles.unavailable")
-            : agentProfile.query.isError || list.query.isError
-              ? errorMessage(
-                  agentProfile.query.error ?? list.query.error,
-                  t("mobile.server.browserProfiles.loadFailed"),
-                )
-              : t("mobile.server.browserProfiles.loading")}
-        </SettingsNote>
+        {agentProfile.query.isError || list.query.isError ? (
+          <LoadFailedView
+            icon={Globe}
+            title={t("mobile.server.browserProfiles.loadFailed")}
+            error={agentProfile.query.error ?? list.query.error}
+            retrying={agentProfile.query.isFetching || list.query.isFetching}
+            onRetry={() => {
+              if (agentProfile.query.isError) void agentProfile.query.refetch();
+              if (list.query.isError) void list.query.refetch();
+            }}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.browserProfiles.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -94,7 +104,7 @@ export function AgentBrowserProfileScreen() {
     if (pending || !current || sameAgentBrowserProfile(next, current)) return;
     void haptics.selection();
     setPending(next);
-    setError(null);
+    clear();
     agentProfile
       .choose(next)
       .then(() => {
@@ -102,8 +112,7 @@ export function AgentBrowserProfileScreen() {
         setMoved(true);
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.agent.browserProfile.saveFailed")));
+        fail(cause, errorMessage(cause, t("mobile.agent.browserProfile.saveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -123,11 +132,7 @@ export function AgentBrowserProfileScreen() {
 
   return (
     <SettingsContent>
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError failure={failure} className="px-4" />
       <SettingsSection footer={t("mobile.agent.browserProfile.footer")}>
         {choices.map((choice) => {
           const selected = sameAgentBrowserProfile(choice, current);

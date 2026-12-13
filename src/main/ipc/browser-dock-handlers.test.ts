@@ -58,6 +58,7 @@ const PRESENTATION: BrowserDockPresentation = {
   handoffPending: false,
   canHandoff: false,
   notes: [],
+  error: null,
 };
 
 const FRAME: BrowserDockFrame = { seq: 1, height: 120, glass: [] };

@@ -67,6 +67,7 @@ interface ServerOutput {
   handshake: Handshake | null;
   kept: boolean;
   startSettled: boolean;
+  ended: boolean;
 }
 
 interface ServerProcess {
@@ -93,7 +94,6 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
   const sessions = new Map<string, StreamableHTTPServerTransport>();
   const children = new Set<ServerProcess>();
   const running: RunningServer[] = [];
-  const abandoned = new WeakSet<StreamableHTTPServerTransport>();
   let starting: RunningServer | null = null;
   let closing = false;
 
@@ -110,6 +110,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       handshake: null,
       kept: false,
       startSettled: false,
+      ended: false,
     };
     const server = startServer(launch, output);
     const { child } = server;
@@ -145,7 +146,9 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
   };
 
   const keepStarting = (entry: RunningServer) => {
-    if (starting || !entry.output.handshake || !running.includes(entry)) return false;
+    const handshake = entry.output.handshake;
+    if (starting || !handshake || !running.includes(entry)) return false;
+    if (handshake.answer && isJSONRPCErrorResponse(handshake.answer)) return false;
     entry.output.transport = null;
     entry.output.pending.clear();
     entry.output.kept = true;
@@ -161,8 +164,10 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
     void stopServer(entry.server);
   };
 
-  const open = () => {
+  const open = (response: ServerResponse) => {
     let live: RunningServer | null = null;
+    let abandoned = false;
+    let closed = false;
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomBytes(16).toString("hex"),
       onsessioninitialized: (id) => {
@@ -189,18 +194,32 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       if (isJSONRPCNotification(message) && message.method === "notifications/initialized") live.initialized = true;
       live.child.stdin?.write(serializeMessage(message));
     };
+    const settleAbandonedStart = (entry: RunningServer) => {
+      if (keepStarting(entry)) return;
+      entry.output.kept = true;
+      reportFailedStart(launch, entry.output);
+      entry.output.startSettled = true;
+      void stopServer(entry.server);
+    };
     transport.onclose = () => {
+      closed = true;
       transports.delete(transport);
       if (transport.sessionId) sessions.delete(transport.sessionId);
       if (!live || live.output.transport !== transport) return;
-      if (abandoned.has(transport)) {
-        if (keepStarting(live)) return;
-        live.output.kept = true;
-        reportFailedStart(launch, live.output);
-      }
+      if (abandoned) return settleAbandonedStart(live);
+      if (live.output.ended) return;
       live.output.startSettled = true;
       void stopServer(live.server);
     };
+    response.once("close", () => {
+      if (response.writableFinished || closing) return;
+      abandoned = true;
+      if (!closed) {
+        void transport.close().catch(() => undefined);
+        return;
+      }
+      if (live && live.output.transport === transport && !live.output.startSettled) settleAbandonedStart(live);
+    });
     return transport;
   };
 
@@ -216,13 +235,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       response.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }));
       return;
     }
-    const transport = existing ?? open();
-    if (!existing)
-      response.once("close", () => {
-        if (response.writableFinished || closing) return;
-        abandoned.add(transport);
-        void transport.close().catch(() => undefined);
-      });
+    const transport = existing ?? open(response);
     void transport
       .handleRequest(request, response)
       .catch(() => {
@@ -400,13 +413,17 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
     }
   });
   child.stdin?.on("error", () => undefined);
-  child.once("error", end);
+  const exited = () => {
+    output.ended = true;
+    end();
+  };
+  child.once("error", exited);
   child.once("exit", () => {
     const stdout = child.stdout;
-    if (!stdout || stdout.readableEnded || stdout.destroyed) return end();
+    if (!stdout || stdout.readableEnded || stdout.destroyed) return exited();
     const drained = () => {
       clearTimeout(limit);
-      end();
+      exited();
     };
     const limit = setTimeout(drained, OUTPUT_DRAIN_MS);
     stdout.once("end", drained);

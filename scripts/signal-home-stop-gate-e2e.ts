@@ -175,7 +175,7 @@ const shim = spawn("bun", [resolve(ROOT, "apps/auth-api/scripts/ingress-tickets-
     INGRESS_E2E_TELEGRAM_BOT_ID: TELEGRAM_BOT_ID,
     INGRESS_E2E_SIGNAL_HOMES: (["a", "b", "c"] as const).map((id) => `${id}=${homeUrl(id)}`).join(","),
     INGRESS_E2E_SIGNAL_HOME_COUNTRIES: `${COUNTRY}=b+c`,
-    INGRESS_E2E_INGRESS_HOME_MODE: "on",
+    INGRESS_E2E_SIGNAL_SERVICE: "on",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -254,6 +254,11 @@ async function waitForEntryState(home: Home, isEntry: boolean) {
       const homeOutput = output.filter((chunk) => chunk.startsWith(`[${home.id}] `)).join("");
       throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}: ${homeOutput.slice(-800)}`);
     }
+    const ready = await fetch(`http://127.0.0.1:${home.healthPort}/health/ready`).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (!ready) return false;
     const text = await metrics(home).catch(() => "");
     return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
   }, `Signal ${home.id} entry state ${isEntry}`);

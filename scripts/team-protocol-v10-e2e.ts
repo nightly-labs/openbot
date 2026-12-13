@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type AgentModelOption, LEGACY_AGENT_REASONING_EFFORTS } from "@openbot/contracts/ipc";
+import { type AgentEvent, type AgentModelOption, LEGACY_AGENT_REASONING_EFFORTS } from "@openbot/contracts/ipc";
 import {
   createTeamProtocolV2Request,
   decodeTeamProtocolSupportV9,
@@ -20,6 +20,7 @@ import {
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import {
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   expandTeamCapabilitiesV10,
   TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES,
   TEAM_WEB_CLIENT_PROTOCOL,
@@ -28,10 +29,15 @@ import {
   teamCapabilityLists,
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol/current";
+import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+import {
+  decodeTeamProtocolV8BaseCurrentEvent,
+  encodeTeamProtocolV8BaseCurrentEvent,
+} from "@openbot/contracts/team-protocol/v8-base-adapter";
 import { TEAM_LONG_CAPABILITY_LISTS_CAPABILITY, TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import {
   decodeTeamProtocolSupportV10,
@@ -40,6 +46,7 @@ import {
   TEAM_PROTOCOL_V10,
 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -424,6 +431,7 @@ try {
       );
       assert.equal(support.absent.includes(MAC_APPS_LIMIT), process.platform === "darwin");
       const expanded = expandTeamCapabilitiesV10(support);
+      assert.ok(!expanded.includes(VOICE_AGENT_PREPARE_CAPABILITY), "The host has no voice service.");
       assert.equal(expanded.includes(MAC_APPS_LIMIT), process.platform !== "darwin");
       const after9 = support.capabilities.filter((capability) => !baseline.has(capability));
       assert.deepEqual(sorted(expanded), sorted([...protocol9List, ...after9]));
@@ -731,6 +739,52 @@ try {
     assert.ok("error" in frame, `A malformed list got a result: ${JSON.stringify(frame)}.`);
     assert.equal(frame.error.code, "protocol_error");
     return { status: frame.error.status, code: frame.error.code };
+  });
+
+  await step("Conversation-delta itemType capability gates wire encoding and decoding", async () => {
+    assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY));
+    assert.ok(!teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY));
+    const deltaEvent: Extract<AgentEvent, { type: "conversation-delta" }> = {
+      type: "conversation-delta",
+      agentId: source.id,
+      threadId: "thread-1",
+      turnId: "turn-1",
+      messageId: "turn-1:reasoning",
+      delta: "First check the tag.",
+      createdAt: "2026-12-07T10:00:00.000Z",
+      revision: 4,
+      itemType: "commentary",
+    };
+    const taskDeltaEvent: Extract<AgentEvent, { type: "agent-task-conversation-delta" }> = {
+      type: "agent-task-conversation-delta",
+      taskId: "task-1",
+      agentId: source.id,
+      threadId: "thread-1",
+      turnId: "turn-1",
+      messageId: "turn-1:reasoning",
+      delta: "First check the tag.",
+      createdAt: "2026-12-07T10:00:00.000Z",
+      revision: 4,
+      itemType: "commentary",
+    };
+
+    const enabledEncoded = encodeTeamProtocolV8BaseCurrentEvent(deltaEvent, { deltaItemType: true });
+    assert.ok(enabledEncoded !== null);
+    const enabledWire = record(JSON.parse(enabledEncoded), "enabled delta");
+    assert.equal(enabledWire.itemType, "commentary");
+    assert.deepEqual(decodeTeamProtocolV8BaseCurrentEvent(enabledWire), { kind: "known", event: deltaEvent });
+
+    const legacyEncoded = encodeTeamProtocolV8BaseCurrentEvent(deltaEvent);
+    assert.ok(legacyEncoded !== null);
+    const legacyWire = record(JSON.parse(legacyEncoded), "legacy delta");
+    assert.equal(Object.hasOwn(legacyWire, "itemType"), false);
+    const { itemType: _droppedDeltaType, ...legacyDelta } = deltaEvent;
+    assert.deepEqual(decodeTeamProtocolV8BaseCurrentEvent(legacyWire), { kind: "known", event: legacyDelta });
+
+    assert.deepEqual(optionalTeamEvent(taskDeltaEvent, { deltaItemType: true }), taskDeltaEvent);
+    const { itemType: _droppedTaskType, ...legacyTaskDelta } = taskDeltaEvent;
+    assert.deepEqual(optionalTeamEvent(taskDeltaEvent), legacyTaskDelta);
+    return { capability: CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY };
   });
 
   report.passed = report.steps.every((entry) => entry.passed);

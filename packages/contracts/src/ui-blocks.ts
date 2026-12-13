@@ -1,3 +1,4 @@
+import { parseHealthRequest, type UiBlockHealthRequest } from "./health";
 import { INPUT_LIMITS } from "./input-limits";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
 import type { AgentPromptQuestion, ConversationMessageSender } from "./ipc-conversation-messages";
@@ -207,11 +208,14 @@ export interface ConversationUiBlock {
   vault?: UiBlockVaultRequest;
   apiKey?: true;
   location?: true;
+  health?: UiBlockHealthRequest;
 }
 
 export const UI_API_KEY_SCOPE_FIELD_ID = "scope";
 
 export const UI_LOCATION_FIELD_ID = "location";
+
+export const UI_HEALTH_FIELD_ID = "health";
 
 export function isUiBlockType(value: unknown): value is UiBlockType {
   return isOneOf(UI_BLOCK_TYPES, value);
@@ -669,6 +673,8 @@ function readConversationUiBlock(value: unknown): ConversationUiBlock {
   if (record.vault !== undefined) block.vault = readVaultRequest(spec, record.vault);
   if (record.apiKey === true && spec.type === "form") block.apiKey = true;
   if (record.location === true && spec.type === "form") block.location = true;
+  const health = spec.type === "form" ? parseHealthRequest(record.health) : null;
+  if (health) block.health = health;
   return block;
 }
 

@@ -2,16 +2,23 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
-  "error.voice.downloadFailed": "Não foi possível baixar o modelo de voz. Tente novamente.",
-  "error.voice.downloadStopped": "O download do modelo de voz foi interrompido.",
+  "error.voice.downloadFailed": "Não foi possível baixar o modelo de voz. Tente de novo.",
+  "error.voice.downloadUnreachable":
+    "O OpenBot não conseguiu se conectar a huggingface.co para baixar o modelo de voz. Verifique a conexão com a internet e as configurações de proxy e tente novamente.",
+  "error.voice.downloadDiskSpace":
+    "Não há espaço livre em disco suficiente para o modelo de voz. Libere espaço e tente novamente.",
+  "error.voice.downloadDamaged": "O download do modelo de voz está corrompido. Tente novamente.",
+  "error.voice.downloadUnavailable":
+    "huggingface.co não pode enviar o modelo de voz agora. Tente novamente mais tarde.",
+  "error.voice.downloadStopped": "Download do modelo de voz interrompido.",
   "error.voice.removeBusy": "Aguarde o fim da transcrição de voz e depois remova o modelo.",
   "error.voice.removeFailed": "Não foi possível remover o modelo de voz. Tente novamente.",
-  "error.voice.runtimeUnavailable": "A transcrição de voz local não está disponível nesta plataforma.",
-  "error.voice.modelUnavailable": "O modelo de voz está indisponível.",
-  "error.voice.transcriptionTimedOut": "O tempo para transcrever a voz esgotou.",
+  "error.voice.runtimeUnavailable": "A transcrição de voz local está indisponível nesta plataforma.",
+  "error.voice.modelUnavailable": "O modelo de voz não está disponível.",
+  "error.voice.transcriptionTimedOut": "A transcrição de voz excedeu o tempo limite.",
   "error.voice.prepareRequired":
-    "A transcrição de voz local está indisponível. Execute `bun run voice:prepare` e reinicie o OpenBot.",
-  "error.voice.transcriptionFailed": "O OpenBot não conseguiu transcrever esta gravação.",
+    "A transcrição de voz local não está disponível. Execute `bun run voice:prepare` e reinicie o OpenBot.",
+  "error.voice.transcriptionFailed": "O OpenBot não pôde transcrever esta gravação.",
   "error.voice.videoModelMissing":
     "Nenhum modelo de reconhecimento de fala para gravações está configurado em Configurações → Voz.",
   "error.voice.videoModelMissingServer":
@@ -46,6 +53,16 @@ export const messages = {
   "error.voice.live.refused":
     "A OpenAI recusou iniciar a voz ao vivo. Tente novamente mais tarde ou desative a voz ao vivo em Definições para falar por voz.",
   "error.voice.live.off": "A voz ao vivo do Codex está desativada. Ative-a em Definições → Voz.",
+  "error.voice.geminiLive.off": "A voz ao vivo do Gemini está desativada. Ative-a em Configurações → Voz.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Este servidor não tem uma chave de API do Gemini. O proprietário ou um administrador a adiciona em Configurações do servidor → Padrões dos agentes.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "O Google não aceitou a chave de API do Gemini deste servidor. O proprietário ou um administrador a altera em Configurações do servidor → Padrões dos agentes.",
+  "error.voice.geminiLive.unavailable": "Esta chave de API do Gemini não pode usar o Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Não foi possível iniciar a voz ao vivo do Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "O Google enviou uma resposta que o OpenBot não consegue ler. Tente novamente.",
+  "error.voice.geminiLive.connectionLost":
+    "A voz ao vivo do Gemini perdeu a conexão. Ative o microfone para iniciá-la de novo.",
   "error.voice.server.modelUnsupported":
     "{host} não consegue transcrever com {model}. Em Definições → Voz, escolha outro modelo de ditado para o servidor de voz.",
 } as const satisfies PartialTranslation<typeof source>;

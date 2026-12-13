@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOSTED_SITE_HOST_ID_HEADER, HOSTED_SITE_HOST_TOKEN_HEADER } from "@openbot/contracts/hosted-sites";
 import { z } from "zod";
+import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
 import { developmentChildEnvironment } from "./development-environment";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -591,6 +592,15 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
 };
 
 async function main(args: string[]) {
+  requireAppsD1TruthOnMain(
+    readAppsD1Truth({
+      wrangler: join(ROOT, "node_modules/.bin/wrangler"),
+      cwd: join(ROOT, "apps/auth-api"),
+      location: "--local",
+      env: developmentChildEnvironment(process.env, "app"),
+    }),
+    "The hosted site limits E2E",
+  );
   const api = args[args.indexOf("--api") + 1];
   if (!args.includes("--api") || !api) throw new Error("Pass --api <Worker origin>.");
   const chosen = SCENARIOS.filter((scenario) => args.includes(scenario));

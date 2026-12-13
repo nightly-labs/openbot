@@ -1,6 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useUniwind } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { useServerMembers } from "@/features/servers/model/use-server-members";
 import { setRoleMember, useServerRoles } from "@/features/servers/model/use-server-roles";
 import {
@@ -14,7 +16,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
 export function ServerMemberRolesScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { theme } = useUniwind();
   const { serverId, membershipId } = useLocalSearchParams<{ serverId: string; membershipId: string }>();
   const { members } = useServerMembers(serverId);
@@ -22,30 +24,31 @@ export function ServerMemberRolesScreen() {
   const member = members.data?.find(
     (candidate) => candidate.membershipId === membershipId && candidate.status === "active",
   );
-  if (!available || !member || member.role !== "member" || !list)
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerRoles(serverId)} />;
+  const rolesFailed = !list && roles.isError;
+  const failed = rolesFailed ? roles : !member && members.isError ? members : null;
+  if (failed)
+    return (
+      <SettingsContent>
+        <ServerLoadFailedView
+          title={t(rolesFailed ? "mobile.server.roles.loadFailed" : "mobile.server.members.loadFailedTitle")}
+          error={failed.error}
+          retrying={failed.isFetching}
+          onRetry={() => void failed.refetch()}
+        />
+      </SettingsContent>
+    );
+  if (member?.role !== "member" || !list)
     return (
       <SettingsContent>
         <SettingsNote>
-          {!available
-            ? t("mobile.server.roles.unavailable")
-            : roles.isError
-              ? errorMessage(roles.error, t("mobile.server.roles.loadFailed"))
-              : members.isError
-                ? errorMessage(members.error, t("mobile.server.members.loadFailed"))
-                : !list || members.isPending
-                  ? t("mobile.server.roles.loading")
-                  : !member
-                    ? t("mobile.server.members.gone")
-                    : // Roles apply only to a member.
-                      t("mobile.server.roles.memberAdmin")}
+          {!list || members.isPending
+            ? t("mobile.server.roles.loading")
+            : !member
+              ? t("mobile.server.members.gone")
+              : t("mobile.server.roles.memberAdmin")}
         </SettingsNote>
-        {roles.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={roles.isFetching} onPress={() => void roles.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
       </SettingsContent>
     );
   const name = member.name || member.email;
@@ -53,11 +56,7 @@ export function ServerMemberRolesScreen() {
     <SettingsContent>
       <SettingsSection
         title={t("mobile.server.roles.memberTitle", { name })}
-        footer={
-          action.error
-            ? errorMessage(action.error, t("mobile.server.roles.saveFailed"))
-            : t("mobile.server.roles.memberHint")
-        }
+        footer={t("mobile.server.roles.memberHint")}
       >
         {list.length === 0 ? (
           <SettingsRow disclosure={false}>

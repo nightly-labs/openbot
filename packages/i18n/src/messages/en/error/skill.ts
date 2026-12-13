@@ -50,6 +50,10 @@ export const messages = defineMessages("error.skill", {
   "error.skill.localNoRevisions": "Local skill has no published revisions.",
   "error.skill.localNotFound": "This local skill does not exist. Check its ID in the list of local skills.",
   "error.skill.localRevisionNotFound": "This local skill has no revision {revision}. Its latest revision is {latest}.",
+  "error.skill.localRevisionAhead":
+    "Revision {revision} of this skill does not exist yet. Its latest revision is {latest}. Set expectedRevision to {latest}.",
+  "error.skill.localRevisionChanged":
+    "This skill changed after revision {revision}. Its latest revision is {latest}. Read it before you revise it.",
   "error.skill.localNameTaken": "A local skill with this name already exists. Revise it instead.",
   "error.skill.localNameClash":
     'This name and the local skill "{name}" both become "{slug}". To change that skill, revise it. To add a new skill, change the Latin letters or digits in this name.',

@@ -28,6 +28,7 @@ import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/cont
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect } from "effect";
 import { type AccountAttribution, requestFirstTouch } from "./account-attribution";
+import type { AccountDeletion } from "./account-deletion";
 import {
   type AuthService,
   AuthServiceError,
@@ -53,6 +54,7 @@ import { readJsonObject } from "./json-body";
 import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
+import { startSessionWithTicket } from "./session-start-ticket";
 import { sendTeamInviteEmail } from "./team-invite-email";
 import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
@@ -69,6 +71,7 @@ export interface BrowserApiServices {
     | "verifyEmailCode"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
+    | "ensureReceivesMail"
     | "updateAnalytics"
     | "updateChatColor"
     | "updateName"
@@ -103,6 +106,7 @@ export interface BrowserApiServices {
     | "acceptOwnerTransfer"
     | "declineOwnerTransfer"
   >;
+  sessionStartTicket: () => boolean;
   companySignIn: () => CompanySignInService;
   extensionSignIn: () => ExtensionSignInService;
   hostLogo: (hostId: string, version: string) => ReturnType<typeof readHostLogo>;
@@ -130,6 +134,7 @@ export interface BrowserApiServices {
     | "referralCredit"
   > | null;
   referrals: () => Pick<Referrals, "page">;
+  accountDeletion: () => AccountDeletion;
   avatarBucket: () => R2Bucket;
   hostedSites: () => Pick<HostedSiteService, "list" | "delete">;
   sourceIp: (request: Request) => string;
@@ -192,6 +197,11 @@ export function browserSessionToken(request: Request): string | null {
 
 const METHODS: ReadonlySet<string> = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const AVATAR_PATH = "v1/me/avatar";
+const ACCOUNT_DELETION_ACTIONS: Partial<Record<string, "status" | "schedule" | "cancel">> = {
+  GET: "status",
+  POST: "schedule",
+  DELETE: "cancel",
+};
 
 function browserWriteContentTypeAllowed(request: Request, path: string): boolean {
   const contentType = request.headers.get("Content-Type")?.toLowerCase() ?? "";
@@ -217,6 +227,16 @@ export function handleBrowserApi(request: Request, services: BrowserApiServices)
     return Promise.resolve(failure(403, "browser_request_refused", "The browser request was refused."));
   return runApiResponse(handleBrowserOperation(request, path, services), services.errorResponse);
 }
+
+const endPreviousSession = Effect.fn("BrowserApi.endPreviousSession")(
+  function* (request: Request, services: BrowserApiServices) {
+    const previous = browserSessionToken(request);
+    if (!previous) return;
+    const user = yield* services.auth.authenticate(previous);
+    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
+  },
+  (effect) => Effect.ignore(effect),
+);
 
 const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function* (
   request: Request,
@@ -248,11 +268,7 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
       Effect.catchTag("CompanySignInError", (refusal) => Effect.succeed({ error: refusal.code })),
     );
   if ("error" in result) return back(result.error);
-  const previous = browserSessionToken(request);
-  if (previous) {
-    const user = yield* services.auth.authenticate(previous);
-    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-  }
+  yield* endPreviousSession(request, services);
   cookies.push(`${COOKIE}=${result.session.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
   return back();
 });
@@ -282,11 +298,7 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       firstTouch: requestFirstTouch(body.firstTouch),
       referralCode: isReferralCode(body.referralCode) ? body.referralCode : null,
     });
-    const previous = browserSessionToken(request);
-    if (previous) {
-      const user = yield* services.auth.authenticate(previous);
-      if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-    }
+    yield* endPreviousSession(request, services);
     const response = json({ user: result.user });
     response.headers.set("Set-Cookie", `${COOKIE}=${result.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
     return response;
@@ -448,7 +460,14 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
   const body = yield* readJsonObject(request);
   if (path === "v2/remote/sessions")
     return json(
-      yield* services.remote.startSession(user.id, yield* requiredString(body, "hostId"), yield* sha256(token)),
+      yield* startSessionWithTicket(services.remote, {
+        userId: user.id,
+        hostId: yield* requiredString(body, "hostId"),
+        authSessionHash: yield* sha256(token),
+        clientPublicKey: body.clientPublicKey,
+        boundToAuthSession: true,
+        ticketOn: services.sessionStartTicket(),
+      }),
       201,
     );
   const [, encodedEndedSessionId] = /^v2\/remote\/sessions\/([^/]+)\/end$/u.exec(path) ?? [];
@@ -507,6 +526,10 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
     return json(yield* removeAccountAvatar(services.auth, services.avatarBucket(), token, user));
   if (path === "v1/me/sessions" && request.method === "GET")
     return json({ sessions: yield* services.auth.listAccountSessions(token) });
+  if (path === "v1/me/deletion") {
+    const action = ACCOUNT_DELETION_ACTIONS[request.method];
+    if (action) return json(yield* services.accountDeletion()[action](user.id));
+  }
   if (path === "v2/server-claims" && request.method === "POST")
     return json(yield* services.auth.createServerClaimForUser(user.id));
   if (path.startsWith("v1/me/billing") || path.startsWith("v1/me/license"))

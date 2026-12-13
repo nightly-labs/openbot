@@ -12,6 +12,7 @@ import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client"
 import type { AgentCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import { completeLines } from "./complete-lines";
 import { installFakeAgent } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-history-save-failure-e2e");
@@ -162,8 +163,7 @@ const report: {
 
 const prompts = (): string[] =>
   existsSync(logPath)
-    ? readFileSync(logPath, "utf8")
-        .split("\n")
+    ? completeLines(readFileSync(logPath, "utf8"))
         .filter(Boolean)
         .flatMap((line) => {
           const entry = JSON.parse(line);

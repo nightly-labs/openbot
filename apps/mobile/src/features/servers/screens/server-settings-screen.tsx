@@ -8,7 +8,8 @@ import LogOut from "lucide-react-native/icons/log-out";
 import Palette from "lucide-react-native/icons/palette";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
-import { Alert, Keyboard, View } from "react-native";
+import { Keyboard, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
 import { ServerStatusLabel } from "@/features/servers/components/server-status-label";
 import { useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
@@ -36,9 +37,11 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { useLiveServerRecovery } from "@/features/workspace/context/server-recovery-countdown";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
-import { useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 export function ServerSettingsScreen() {
@@ -96,16 +99,16 @@ function ServerStatusLine({ server }: { server: MobileServer }) {
 }
 
 function ServerVisibilitySection({ server }: { server: MobileServer }) {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const otherVisible = useMobileWorkspaceSelector((workspace) =>
     workspace.servers.some((item) => item.id !== server.id && !item.hidden),
   );
   const { setServerHidden } = useMobileWorkspaceActions();
-  const { busy, error, perform } = useLockedAction();
+  const { busy, perform } = useLockedAction();
   const hidden = server.hidden === true;
   if (!hidden && !otherVisible) return null;
   return (
-    <SettingsSection footer={error}>
+    <SettingsSection>
       <SettingsRow
         leading={<RowIcon icon={hidden ? Eye : EyeOff} tone="accent" />}
         disclosure={false}
@@ -114,11 +117,10 @@ function ServerVisibilitySection({ server }: { server: MobileServer }) {
           void perform(
             () => setServerHidden(server.id, !hidden),
             (caught) =>
-              errorMessage(
+              reportServerFailure(
                 caught,
-                hidden
-                  ? t("mobile.server.drawer.showFailed", { name: server.name })
-                  : t("mobile.server.drawer.hideFailed", { name: server.name }),
+                hidden ? "mobile.server.drawer.showFailed" : "mobile.server.drawer.hideFailed",
+                server.name,
               ),
           )
         }
@@ -138,20 +140,20 @@ function ServerExitSection({
   server: MobileServer;
   hostedServerIds: ReadonlySet<string> | null;
 }) {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { leaveServer, removeServer, deleteLocalServer } = useMobileWorkspaceActions();
   const serverId = server.id;
   const localKind = useMobileWorkspaceSelector((workspace) => workspace.localServerKind(serverId));
-  const { busy, error, perform } = useLockedAction();
+  const { busy, perform } = useLockedAction();
   if (server.role !== "owner")
     return (
-      <SettingsSection footer={error}>
+      <SettingsSection>
         <SettingsRow
           leading={<RowIcon icon={LogOut} tone="danger" />}
           disclosure={false}
           disabled={busy}
           onPress={() =>
-            Alert.alert(
+            showConfirmSheet(
               t("mobile.server.settings.leaveTitle", { name: server.name }),
               t("mobile.server.settings.leaveBody"),
               [
@@ -160,10 +162,13 @@ function ServerExitSection({
                   text: t("mobile.server.settings.leave"),
                   style: "destructive",
                   onPress: () =>
-                    void perform(async () => {
-                      await leaveServer(serverId);
-                      router.dismiss();
-                    }),
+                    void perform(
+                      async () => {
+                        await leaveServer(serverId);
+                        router.dismiss();
+                      },
+                      (caught) => reportServerFailure(caught, "mobile.server.drawer.leaveFailed", server.name),
+                    ),
                 },
               ],
             )
@@ -175,13 +180,13 @@ function ServerExitSection({
     );
   if (localKind === "onComputer")
     return (
-      <SettingsSection footer={error}>
+      <SettingsSection>
         <SettingsRow
           leading={<RowIcon icon={Trash2} tone="danger" />}
           disclosure={false}
           disabled={busy}
           onPress={() =>
-            Alert.alert(
+            showConfirmSheet(
               t("mobile.server.settings.deleteTitle", { name: server.name }),
               t("mobile.server.settings.deleteBody"),
               [
@@ -195,7 +200,7 @@ function ServerExitSection({
                         await deleteLocalServer(serverId);
                         router.dismiss();
                       },
-                      (caught) => errorMessage(caught, t("mobile.server.settings.updateFailed")),
+                      (caught) => reportServerFailure(caught, "mobile.server.drawer.deleteFailed", server.name),
                     ),
                 },
               ],
@@ -208,13 +213,13 @@ function ServerExitSection({
     );
   if (!hostedServerIds || hostedServerIds.has(serverId)) return null;
   return (
-    <SettingsSection footer={error}>
+    <SettingsSection>
       <SettingsRow
         leading={<RowIcon icon={Trash2} tone="danger" />}
         disclosure={false}
         disabled={busy}
         onPress={() =>
-          Alert.alert(
+          showConfirmSheet(
             t("mobile.server.settings.removeTitle", { name: server.name }),
             t("mobile.server.settings.removeBody"),
             [
@@ -228,7 +233,7 @@ function ServerExitSection({
                       await removeServer(serverId);
                       router.dismiss();
                     },
-                    (caught) => errorMessage(caught, t("mobile.server.settings.updateFailed")),
+                    (caught) => reportServerFailure(caught, "mobile.server.drawer.removeFailed", server.name),
                   ),
               },
             ],
@@ -239,6 +244,26 @@ function ServerExitSection({
       </SettingsRow>
     </SettingsSection>
   );
+}
+
+function reportServerFailure(
+  caught: unknown,
+  title:
+    | "mobile.server.drawer.showFailed"
+    | "mobile.server.drawer.hideFailed"
+    | "mobile.server.drawer.leaveFailed"
+    | "mobile.server.drawer.removeFailed"
+    | "mobile.server.drawer.deleteFailed",
+  name: string,
+): null {
+  const text = currentText();
+  showFailureAlert(
+    caught,
+    "team",
+    text.t(title, { name }),
+    text.errorMessage(caught, text.t("mobile.server.drawer.actionFailed")),
+  );
+  return null;
 }
 
 function ServerHeader({ server }: { server: MobileServer }) {
@@ -263,6 +288,7 @@ function ServerIdentityForm({ server }: { server: MobileServer }) {
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCause, setErrorCause] = useState<unknown>();
   const name = draftName ?? server.name;
   const trimmed = name.trim();
   const nameChanged = draftName !== undefined && trimmed !== server.name;
@@ -270,7 +296,7 @@ function ServerIdentityForm({ server }: { server: MobileServer }) {
   const nameValid =
     !nameChanged || (trimmed.length >= INPUT_LIMITS.serverNameMin && trimmed.length <= INPUT_LIMITS.serverName);
 
-  useDiscardGuard(dirty || saving, { busy: () => pending.current, warn: true });
+  useDiscardGuard(dirty || saving, { busy: () => pending.current });
 
   function editPicture(): void {
     Keyboard.dismiss();
@@ -291,6 +317,7 @@ function ServerIdentityForm({ server }: { server: MobileServer }) {
     } catch (cause) {
       void haptics.notification("error");
       setError(errorMessage(cause, t("mobile.server.settings.identitySaveFailed")));
+      setErrorCause(cause);
     } finally {
       pending.current = false;
       setSaving(false);
@@ -341,11 +368,7 @@ function ServerIdentityForm({ server }: { server: MobileServer }) {
           )}
         </SettingsNote>
       ) : null}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-1 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={error} cause={errorCause} className="px-1" />
       <SheetSaveAction dirty={dirty} canSave={nameValid && available} pending={saving} onSave={() => void save()} />
     </View>
   );

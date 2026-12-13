@@ -157,6 +157,7 @@ function paymentStatement(after: string): string {
         AS refund_counted
     FROM billing_sales_facts f
    WHERE f.fact_type IN (${PAYMENT_TYPES_SQL})
+     AND COALESCE(json_extract(f.attributes_json, '$.product'), 'server') <> 'credits'
      AND f.delivery_enqueued_at IS NOT NULL
      AND f.user_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM billing_analytics_events h WHERE h.source_key = 'history:' || f.source_key)

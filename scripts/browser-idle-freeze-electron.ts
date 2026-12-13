@@ -39,6 +39,10 @@ const TIMER_PAGE = `<!doctype html><meta charset="utf-8"><title>tick 0</title>
   }, 50);
 </script>`;
 
+const LAUNCH_PAGE = `<!doctype html><meta charset="utf-8"><title>launcher</title>
+<a id="independent" href="/timer?independent" target="_blank">independent</a>
+<a id="linked" href="/timer?linked" target="_blank" rel="opener">linked</a>`;
+
 const scriptSchema = z.object({
   status: z.literal("completed"),
   value: z.object({
@@ -50,9 +54,9 @@ const scriptSchema = z.object({
 
 const cases: string[] = [];
 const measurements: Record<string, number | string | boolean> = {};
-const server = createServer((_request, response) => {
+const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.end(TIMER_PAGE);
+  response.end(request.url === "/launch" ? LAUNCH_PAGE : TIMER_PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -188,6 +192,59 @@ async function main(): Promise<void> {
     );
     recordCases("restored-tab-answers-agent");
 
+    phase("page-opened-tab-freezes");
+    const origin = new URL(timerUrl).origin;
+    const launcherTab = await runCauseEffect(restored.open(`${origin}/launch`, "fixture-thread", "fixture-agent"));
+    const launcher = await waitForContents(`${origin}/launch`, "The launcher tab did not load.");
+    const openFromPage = async (linkId: string, url: string) => {
+      await call(restored, "snapshot", { tabId: launcherTab.id, image: "never" });
+      await launcher.executeJavaScript(`document.getElementById(${JSON.stringify(linkId)}).click()`, true);
+      const opened = await waitForContents(url, `The page did not open ${url}.`);
+      const openedFrom = ticks(opened);
+      await waitForTicks(opened, (value) => value > openedFrom, `The tab at ${url} did not run its timer.`);
+      const tabId = restored.activeTabId;
+      assert(tabId, `The tab at ${url} is not the selected tab.`);
+      return { contents: opened, tabId };
+    };
+    const independent = await openFromPage("independent", `${origin}/timer?independent`);
+    assert.equal(independent.contents.opener, null, "The target=_blank tab kept a link to its opener.");
+    measurements.pageOpenedFreezeObservedMs = await waitForStill(
+      independent.contents,
+      "The idle tab that a page opened was not frozen.",
+    );
+    recordCases("idle-page-opened-tab-freezes");
+    const thawed = scriptSchema.parse(
+      parseBrowserToolText(
+        text(
+          await call(restored, "run_script", {
+            tabId: independent.tabId,
+            script: `
+              const before = await evaluate("readTicks()");
+              await sleep(500);
+              const after = await evaluate("readTicks()");
+              const lifecycle = await evaluate("window.lifecycle");
+              return { before, after, lifecycle };
+            `,
+          }),
+        ),
+      ),
+    );
+    assert(thawed.value.after > thawed.value.before, "The page-opened tab did not run during the agent call.");
+    recordCases("agent-call-thaws-page-opened-tab");
+
+    phase("linked-tab-stays-awake");
+    const linked = await openFromPage("linked", `${origin}/timer?linked`);
+    assert(linked.contents.opener, "The rel=opener tab has no link to its opener.");
+    const linkedFrom = ticks(linked.contents);
+    const linkedUntil = Date.now() + FREEZE_MS + STILL_WINDOW_MS;
+    await waitForTicks(
+      linked.contents,
+      (value) => value > linkedFrom && Date.now() >= linkedUntil,
+      "The tab with a live link to its opener was frozen.",
+      linkedUntil + STATE_DEADLINE_MS,
+    );
+    recordCases("linked-page-opened-tab-stays-awake");
+
     const report = {
       status: "passed",
       runId,
@@ -199,7 +256,7 @@ async function main(): Promise<void> {
       cases,
       measurements,
       scope:
-        "Owned hidden native process, temporary profile, and a loopback timer page. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible and restore. No provider calls.",
+        "Owned hidden native process, temporary profile, and a loopback timer page. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible, restore, and tabs that a page opened with and without an opener link. No provider calls.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);

@@ -77,6 +77,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
       main: PROBE_WORKER,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         {
           binding: "DB",

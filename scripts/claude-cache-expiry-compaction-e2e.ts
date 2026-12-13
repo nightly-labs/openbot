@@ -18,6 +18,7 @@ import {
 } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-cache-expiry-compaction-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-cache-expiry-"));
@@ -246,7 +247,8 @@ const report: {
     small?: { compactPrompts: number };
     switchedOff?: { compactPrompts: number };
     backgroundWork?: { compactPrompts: number };
-    usageLimit?: { compactPrompts: number; limitedBeforeTimer: boolean };
+    releasedClient?: { compactPrompts: number; releasedBeforeTimer: boolean; clients: number };
+    usageLimit?: { compactPrompts: number; limitedBeforeTimer: boolean; clients: number };
     fiveMinutes?: { compactPrompts: number };
     cancelled?: { compactPrompts: number };
     errors?: string[];
@@ -290,8 +292,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 const prompts = (): string[] =>
   existsSync(logPath)
-    ? readFileSync(logPath, "utf8")
-        .split("\n")
+    ? completeLines(readFileSync(logPath, "utf8"))
         .filter(Boolean)
         .flatMap((line) => {
           const entry = JSON.parse(line);
@@ -305,13 +306,20 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 let compactionSwitch = true;
+const idleRelease = { afterMs: 10 * 60_000, checkMs: 100 };
+const clients: ClaudeStandIn[] = [];
 const agents = new AgentService({
   store,
   mailbox,
   browser,
   preferredProvider: "claude",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
-  clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+  clientFactory: (_provider, cli) => {
+    const client = new ClaudeStandIn(cli);
+    clients.push(client);
+    return client;
+  },
+  providerIdleRelease: idleRelease,
   cacheExpiryCompactionDelayMs: DELAY_MS,
   cacheExpiryCompaction: () => compactionSwitch,
 });
@@ -374,7 +382,7 @@ try {
   await runTurn("SMALL context.");
   await quietPeriod();
   report.cases.small = { compactPrompts: compactions() };
-  if (compactions() !== 1) report.failures.push("A context under 200K tokens was compacted.");
+  if (compactions() !== 1) report.failures.push("A context under 100K tokens was compacted.");
 
   await runTurn("Large context with the SHORT-CACHE of 5 minutes.");
   await quietPeriod();
@@ -405,6 +413,26 @@ try {
   if (compactions() !== beforeBackground)
     report.failures.push("A thread was compacted while Claude ran background work.");
 
+  await runTurn("Large context, then the provider CLI stops while idle.");
+  const beforeRelease = compactions();
+  const clientsBeforeRelease = clients.length;
+  const released = clients.at(-1);
+  idleRelease.afterMs = 0;
+  await waitFor("the idle provider CLI to stop", () => released && !released.running);
+  idleRelease.afterMs = 10 * 60_000;
+  const releasedBeforeTimer = compactions() === beforeRelease;
+  await waitFor("the compaction after the provider CLI stopped", () => compactions() === beforeRelease + 1);
+  report.cases.releasedClient = {
+    compactPrompts: compactions(),
+    releasedBeforeTimer,
+    clients: clients.length - clientsBeforeRelease,
+  };
+  if (!releasedBeforeTimer)
+    report.failures.push("The provider CLI stopped after the timer, so this check did not run.");
+  if (clients.length === clientsBeforeRelease)
+    report.failures.push("The compaction ran with no new provider CLI after the idle one stopped.");
+  await waitFor("the agent to be idle after the compaction", () => idle(agent.id));
+
   const agentErrors = errors.filter((error) => error.agentId === agent.id).map((error) => error.message);
   report.cases.errors = agentErrors;
   if (agentErrors.length > 0) report.failures.push(`Errors: ${JSON.stringify(agentErrors)}.`);
@@ -427,11 +455,22 @@ try {
   await waitFor("the usage limit", () =>
     agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === helper.id),
   );
+  const limitedClient = clients.at(-1);
+  idleRelease.afterMs = 0;
+  await waitFor("the idle provider CLI to stop during the usage limit", () => limitedClient && !limitedClient.running);
+  idleRelease.afterMs = 10 * 60_000;
   const limitedBeforeTimer = compactions() === beforeLimit;
+  const clientsDuringLimit = clients.length;
   await quietPeriod();
-  report.cases.usageLimit = { compactPrompts: compactions(), limitedBeforeTimer };
+  report.cases.usageLimit = {
+    compactPrompts: compactions(),
+    limitedBeforeTimer,
+    clients: clients.length - clientsDuringLimit,
+  };
   if (!limitedBeforeTimer) report.failures.push("The usage limit came after the timer, so this check did not run.");
   else if (compactions() !== beforeLimit) report.failures.push("A thread was compacted during a usage limit.");
+  if (clients.length !== clientsDuringLimit)
+    report.failures.push("The provider CLI started again for a compaction that the usage limit stops.");
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

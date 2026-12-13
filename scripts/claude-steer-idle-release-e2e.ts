@@ -12,6 +12,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const EXIT_MID = process.argv.includes("--exit-mid");
 const DROP = EXIT_MID || process.argv.includes("--drop");
@@ -280,12 +281,7 @@ const report: {
 } = { mode: EXIT_MID ? "process-exit-mid-turn" : DROP ? "process-exit" : "idle-release-race", passed: false };
 
 const events = (): StandInEvent[] =>
-  existsSync(eventLog)
-    ? readFileSync(eventLog, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line))
-    : [];
+  existsSync(eventLog) ? completeLines(readFileSync(eventLog, "utf8")).map((line) => JSON.parse(line)) : [];
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);

@@ -36,7 +36,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} bağlantıyı onaylamadı. Tekrar deneyin.",
   "sitePage.connect.failure.enterprise": "Tüm kuruluşu değil, tek bir Slack çalışma alanını bağlayın.",
   "sitePage.connect.failure.takenSlack":
-    "Başka bir OpenBot sunucusu bu Slack çalışma alanında zaten yanıt veriyor. O sunucuda bağlantısını kesin, sonra tekrar deneyin.",
+    "Başka bir OpenBot sunucusu bu Slack çalışma alanında zaten yanıt veriyor. O sunucuda bağlantısını kesin veya bir Slack yöneticisinden OpenBot uygulamasını çalışma alanından kaldırmasını isteyin. Sonra tekrar deneyin.",
   "sitePage.connect.failure.takenDiscord":
     "Başka bir OpenBot sunucusu bu Discord sunucusunda zaten yanıt veriyor. O sunucuda bağlantısını kesin, sonra tekrar deneyin.",
   "sitePage.connect.failure.unavailable": "OpenBot şu anda {name} ile bağlantı kuramıyor. Daha sonra tekrar deneyin.",
@@ -108,6 +108,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Bildirim gönderildi",
   "sitePage.report.sentBody": "Teşekkürler. Bildiriminizi aldık.",
   "sitePage.report.home": "Ana sayfaya git",
+  "sitePage.artifact.unavailablePageTitle": "Yapıt kullanılamıyor — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Bu yapıt kullanılamıyor",
+  "sitePage.artifact.goneBody": "Sahibi sildi, süresi doldu veya OpenBot engelledi.",
+  "sitePage.artifact.missingBody": "Bağlantı doğru değil. Sahibinden yeni bir bağlantı isteyin.",
+  "sitePage.artifact.home": "Ana sayfaya git",
   "sitePage.pricing.title": "OpenBot fiyatlandırması",
   "sitePage.pricing.description":
     "Barındırılan sunucular ve ekipler için lisans. OpenBot, kendi bilgisayarınızda kişisel kullanım için ücretsizdir.",

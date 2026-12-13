@@ -1,10 +1,12 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type {
-  QueueDelivery,
-  QueueSnapshot,
-  ReorderQueueInput,
-  SteerQueuedMessageInput,
-  UpdateQueuedMessageInput,
+import {
+  isAgentModelChoice,
+  type QueueDelivery,
+  type QueueSnapshot,
+  type ReorderQueueInput,
+  type RetryTurnInput,
+  type SteerQueuedMessageInput,
+  type UpdateQueuedMessageInput,
 } from "@openbot/contracts/ipc";
 import { TEAM_QUEUE_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import {
@@ -39,6 +41,7 @@ export interface AgentQueueRouteDependencies {
     | "editQueuedMessage"
     | "reorderQueue"
     | "interrupt"
+    | "retryTurn"
     | "listAgents"
   >;
 }
@@ -133,6 +136,21 @@ export async function routeAgentQueue(
     const body = await readJson(request);
     requireListedAgent(agents, agentId);
     await runCauseEffect(agents.interrupt(agentId, stringField(body, "turnId")));
+    return empty(204);
+  }
+  if (method === "POST" && (action === "retry-turn" || action === "retry-turn/model")) {
+    const body = await readJson(request);
+    requireListedAgent(agents, agentId);
+    const model = action === "retry-turn/model" ? body.model : undefined;
+    if (action === "retry-turn/model" && !isAgentModelChoice(model))
+      throw new HttpError(400, sourceText("error.team.retryModelInvalid"));
+    await runCauseEffect(
+      agents.retryTurn({
+        agentId,
+        turnId: stringField(body, "turnId"),
+        ...(isAgentModelChoice(model) ? { model } : {}),
+      } satisfies RetryTurnInput),
+    );
     return empty(204);
   }
 

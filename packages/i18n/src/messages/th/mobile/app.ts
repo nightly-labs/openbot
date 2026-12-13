@@ -40,6 +40,7 @@ export const messages = {
   "mobile.app.route.remoteDesktop": "ควบคุมคอมพิวเตอร์",
   "mobile.app.route.marketplace": "มาร์เก็ตเพลส",
   "mobile.app.route.library": "คลัง",
+  "mobile.app.route.dashboard": "แดชบอร์ด",
   "mobile.app.quickAction.search": "ค้นหา",
   "mobile.app.quickAction.share": "แชร์ OpenBot",
   "mobile.app.quickAction.support": "เดี๋ยวก่อน อย่าเพิ่งลบเลย!",

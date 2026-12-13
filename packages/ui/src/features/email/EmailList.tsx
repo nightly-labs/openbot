@@ -638,7 +638,7 @@ export function ScopeMenu(props: { view: EmailViewState }) {
   const [aliasesOpen, setAliasesOpen] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
   const [removeOpen, setRemoveOpen] = createSignal(false);
-  const account = () => view.accounts()[0];
+  const account = () => view.scopeAccount();
   const place = () => (view.data.query === "" ? view.placeName(view.data.place) : t("email.search.label"));
   return (
     <h2 class="email-title">
@@ -666,6 +666,22 @@ export function ScopeMenu(props: { view: EmailViewState }) {
                     <AtSign aria-hidden="true" />
                     {t("email.aliases.menu")}
                   </DropdownMenu.Item>
+                  <Show when={view.model.multiAccount}>
+                    <DropdownMenu.Item
+                      disabled={view.data.overview?.defaultAccountId === mailbox().id}
+                      onSelect={() => void view.model.setDefaultAccount(mailbox().id)}
+                    >
+                      <Show
+                        when={view.data.overview?.defaultAccountId === mailbox().id}
+                        fallback={<Star aria-hidden="true" />}
+                      >
+                        <Check aria-hidden="true" />
+                      </Show>
+                      {view.data.overview?.defaultAccountId === mailbox().id
+                        ? t("email.scope.isDefault")
+                        : t("email.scope.useDefault", { address: mailbox().address })}
+                    </DropdownMenu.Item>
+                  </Show>
                   <DropdownMenu.Separator />
                   <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => setRemoveOpen(true)}>
                     <Trash2 aria-hidden="true" />

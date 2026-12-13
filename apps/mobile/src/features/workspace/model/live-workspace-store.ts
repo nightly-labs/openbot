@@ -1,15 +1,17 @@
-import type { BrowserTakeoverRequest } from "@openbot/contracts/ipc";
+import type { BrowserTakeoverRequest, TurnRetryOffer } from "@openbot/contracts/ipc";
 import type { BrowserPermissionRequestState } from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import type { MobileBrowserTabs, MobileHttpSignIns } from "../../browser/model/browser-tabs";
 import type { MobileAgentActivities } from "./agent-activity";
 import type { MobileContextStates } from "./context-states";
 import type { PendingApproval } from "./pending-approvals";
+import type { MobilePromptSuggestions } from "./prompt-suggestions";
 import type { MobileThreadWait } from "./thread-waits";
 import type { TurnStepLines } from "./turn-step-lines";
 
-interface AgentErrorLink {
+interface AgentErrorEntry {
   message: string;
-  link: string;
+  link?: string;
+  retry?: TurnRetryOffer;
 }
 
 export interface LiveWorkspaceState {
@@ -25,7 +27,8 @@ export interface LiveWorkspaceState {
   browserPermissions: Record<string, readonly BrowserPermissionRequestState[]>;
   browserHttpSignIns: Record<string, MobileHttpSignIns>;
   approvalRequests: Record<string, readonly PendingApproval[]>;
-  agentErrorLinks: Record<string, Record<string, AgentErrorLink>>;
+  agentErrors: Record<string, Record<string, AgentErrorEntry>>;
+  promptSuggestionsByServer: Record<string, MobilePromptSuggestions>;
 }
 
 export type LiveAgentKey =
@@ -136,7 +139,8 @@ export class LiveWorkspaceStore {
     browserPermissions: {},
     browserHttpSignIns: {},
     approvalRequests: {},
-    agentErrorLinks: {},
+    agentErrors: {},
+    promptSuggestionsByServer: {},
   };
   readonly #listeners = new Set<Listener>();
   readonly #keyListeners = new Map<keyof LiveWorkspaceState, Set<Listener>>();

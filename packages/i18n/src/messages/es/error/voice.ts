@@ -3,6 +3,12 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "No se pudo descargar el modelo de voz. Inténtalo de nuevo.",
+  "error.voice.downloadUnreachable":
+    "OpenBot no pudo conectarse a huggingface.co para descargar el modelo de voz. Comprueba la conexión a internet y la configuración del proxy, y vuelve a intentarlo.",
+  "error.voice.downloadDiskSpace":
+    "No hay suficiente espacio libre en disco para el modelo de voz. Libera espacio y vuelve a intentarlo.",
+  "error.voice.downloadDamaged": "La descarga del modelo de voz está dañada. Inténtalo de nuevo.",
+  "error.voice.downloadUnavailable": "huggingface.co no puede enviar el modelo de voz ahora. Inténtalo más tarde.",
   "error.voice.downloadStopped": "Se detuvo la descarga del modelo de voz.",
   "error.voice.removeBusy": "Espera a que termine la transcripción de voz y luego quita el modelo.",
   "error.voice.removeFailed": "No se pudo quitar el modelo de voz. Inténtalo de nuevo.",
@@ -48,6 +54,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI rechazó iniciar la voz en directo. Inténtalo de nuevo más tarde o desactiva la voz en directo en Ajustes para hablar por voz.",
   "error.voice.live.off": "La voz en directo de Codex está desactivada. Actívala en Ajustes → Voz.",
+  "error.voice.geminiLive.off": "La voz en directo de Gemini está desactivada. Actívala en Ajustes → Voz.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Este servidor no tiene una clave de API de Gemini. Su propietario o un administrador la añade en Ajustes del servidor → Predeterminados de agentes.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google no aceptó la clave de API de Gemini de este servidor. Su propietario o un administrador la cambia en Ajustes del servidor → Predeterminados de agentes.",
+  "error.voice.geminiLive.unavailable": "Esta clave de API de Gemini no puede usar Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "La voz en directo de Gemini no pudo iniciarse: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google envió una respuesta que OpenBot no puede leer. Inténtalo de nuevo.",
+  "error.voice.geminiLive.connectionLost":
+    "La voz en directo de Gemini perdió la conexión. Activa el micrófono para iniciarla de nuevo.",
   "error.voice.server.modelUnsupported":
     "{host} no puede transcribir con {model}. En Ajustes → Voz, elige otro modelo de dictado para el servidor de voz.",
 } as const satisfies PartialTranslation<typeof source>;

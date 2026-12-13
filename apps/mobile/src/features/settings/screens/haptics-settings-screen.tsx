@@ -11,18 +11,21 @@ export function HapticsSettingsScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
   const preference = useHapticsPreference();
-  const [failed, setFailed] = useState<HapticsSetting | null>(null);
+  const [failed, setFailed] = useState<{ setting: HapticsSetting; cause: unknown } | null>(null);
   function save(setting: HapticsSetting, value: boolean) {
     setFailed(null);
-    void saveHapticsPreference(setting, value).catch(() => {
-      setFailed(setting);
+    void saveHapticsPreference(setting, value).catch((cause: unknown) => {
+      setFailed({ setting, cause });
       void haptics.notification("error");
     });
   }
   const busy = !preference.ready || preference.saving;
   return (
     <SettingsContent>
-      <SettingsSection footer={failed ? t("mobile.settings.saveFailed") : t("mobile.settings.feedback.footer")}>
+      <SettingsSection
+        failure={failed ? { message: t("mobile.settings.saveFailed"), cause: failed.cause } : null}
+        footer={t("mobile.settings.feedback.footer")}
+      >
         <SettingsRow>
           <SettingsSwitch
             value={preference.enabled}
@@ -33,7 +36,11 @@ export function HapticsSettingsScreen() {
           />
         </SettingsRow>
         {failed ? (
-          <SettingsRow disabled={preference.saving} disclosure={false} onPress={() => save(failed, preference[failed])}>
+          <SettingsRow
+            disabled={preference.saving}
+            disclosure={false}
+            onPress={() => save(failed.setting, preference[failed.setting])}
+          >
             <Typography.Paragraph>{t("mobile.settings.feedback.retry")}</Typography.Paragraph>
           </SettingsRow>
         ) : null}

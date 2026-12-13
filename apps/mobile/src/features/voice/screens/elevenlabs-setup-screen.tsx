@@ -2,7 +2,6 @@ import { router, Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import {
   SettingsContent,
   SettingsNote,
@@ -10,7 +9,9 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useVoicePreview } from "../components/use-voice-preview";
 import { elevenLabsVoiceParts } from "../model/elevenlabs";
@@ -23,24 +24,30 @@ function ElevenLabsSection({
   onError,
 }: {
   preview: ReturnType<typeof useVoicePreview>;
-  onError: (message: string) => void;
+  onError: (message: string, cause: unknown) => void;
 }) {
   const readsReplies = useVoiceSettings((state) => state.engine === "elevenlabs");
   const { t } = useText();
   const voice = useVoiceSettings((state) => state.elevenLabsVoice);
   const remove = () =>
-    Alert.alert(t("mobile.settings.voice.elevenLabs.removeTitle"), t("mobile.settings.voice.elevenLabs.removeBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("mobile.settings.voice.elevenLabs.removeKey"),
-        style: "destructive",
-        onPress: () => {
-          preview.stop();
-          clearElevenLabsVoices();
-          void removeElevenLabsKey().catch(() => onError(currentText().t("mobile.settings.voice.removeFailed")));
+    showConfirmSheet(
+      t("mobile.settings.voice.elevenLabs.removeTitle"),
+      t("mobile.settings.voice.elevenLabs.removeBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("mobile.settings.voice.elevenLabs.removeKey"),
+          style: "destructive",
+          onPress: () => {
+            preview.stop();
+            clearElevenLabsVoices();
+            void removeElevenLabsKey().catch((cause: unknown) =>
+              onError(currentText().t("mobile.settings.voice.removeFailed"), cause),
+            );
+          },
         },
-      },
-    ]);
+      ],
+    );
   return (
     <>
       <SettingsSection
@@ -89,9 +96,9 @@ export function ElevenLabsSetupScreen() {
   const { t } = useText();
   const preview = useVoicePreview();
   const hasKey = useVoiceSettings((state) => state.hasElevenLabsKey);
-  const [error, setError] = useState<string | null>(null);
-  const showError = useRef((message: string) => {
-    setError(message);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
+  const showError = useRef((text: string, cause: unknown) => {
+    setError({ text, cause });
     void haptics.notification("error");
   }).current;
   useEffect(() => {
@@ -112,7 +119,8 @@ export function ElevenLabsSetupScreen() {
           </SettingsRow>
         </SettingsSection>
       )}
-      {error || preview.error ? <SettingsNote>{error ?? preview.error}</SettingsNote> : null}
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
+      {preview.error ? <SettingsNote>{preview.error}</SettingsNote> : null}
     </SettingsContent>
   );
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -175,16 +174,22 @@ fun TransformingLazyColumnItemScope.SectionHeader(spec: TransformationSpec, titl
 }
 
 @Composable
-fun TextCard(
+fun TransformingLazyColumnItemScope.PreviewCard(
+  spec: TransformationSpec,
   text: String,
-  modifier: Modifier = Modifier,
-  lines: Int? = 3,
+  lines: Int,
+  onOpen: () -> Unit,
   monospaced: Boolean = false,
-  onOpen: (() -> Unit)? = null,
   onFits: ((Boolean) -> Unit)? = null,
 ) {
   val fits by rememberUpdatedState(onFits)
-  val body: @Composable () -> Unit = {
+  Card(
+    onClick = onOpen,
+    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+    colors = CardDefaults.cardColors(containerColor = WatchTones.Card, contentColor = Color.White),
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    transformation = SurfaceTransformation(spec),
+  ) {
     Text(
       text = text,
       modifier = Modifier.fillMaxWidth(),
@@ -194,29 +199,10 @@ fun TextCard(
         } else {
           MaterialTheme.typography.bodyMedium
         },
-      maxLines = lines ?: Int.MAX_VALUE,
+      maxLines = lines,
       overflow = TextOverflow.Ellipsis,
       onTextLayout = { layout -> fits?.invoke(!layout.hasVisualOverflow) },
     )
-  }
-  if (onOpen != null) {
-    Card(
-      onClick = onOpen,
-      modifier = modifier.fillMaxWidth(),
-      colors = CardDefaults.cardColors(containerColor = WatchTones.Card, contentColor = Color.White),
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-      body()
-    }
-  } else {
-    Box(
-      modifier
-        .fillMaxWidth()
-        .background(WatchTones.Card, RoundedCornerShape(16.dp))
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-      body()
-    }
   }
 }
 

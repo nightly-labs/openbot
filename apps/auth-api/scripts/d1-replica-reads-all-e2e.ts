@@ -31,6 +31,7 @@ const LIVE_ACTIVITY_TOKEN = "a".repeat(64);
 const REVOKED_TOKEN = "revoked-session-token-0001";
 const SIGNAL_HOMES = "a=wss://a.signal.openbot.test, b=wss://b.signal.openbot.test";
 const SESSION_CHANGES_SQL = /\bauth_session_changes\b/u;
+const SESSION_USER_SQL = /FROM auth_sessions JOIN users ON users\.id = auth_sessions\.user_id/u;
 const START_SESSION_SQL = /FROM remote_memberships m\s+LEFT JOIN remote_sessions s/u;
 const HOMED_ELSEWHERE_SQL = /SELECT host_id, signal_home FROM remote_hosts/u;
 const clock = { offset: 0 };
@@ -140,6 +141,7 @@ async function measure() {
     primaryVersion: number;
     replicaVersion: number;
     lag: boolean;
+    feedDown: boolean;
     pending: Write[][];
     type: string;
     statements: Statement[];
@@ -149,6 +151,7 @@ async function measure() {
     primaryVersion: 1,
     replicaVersion: 1,
     lag: false,
+    feedDown: false,
     pending: [],
     type: "setup",
     statements: [],
@@ -215,6 +218,7 @@ async function measure() {
 
     async #execute<T>(call: (prepared: D1PreparedStatement) => Promise<T>): Promise<T> {
       const write = !isReadOnly(this.sql);
+      if (world.feedDown && SESSION_CHANGES_SQL.test(this.sql)) throw new Error("The session change feed is down");
       const instance = this.router.pick(write);
       const database = instance === "primary" ? primary : replica;
       const started = performance.now();
@@ -374,7 +378,6 @@ async function measure() {
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
     REMOTE_SIGNAL_HOMES: SIGNAL_HOMES,
-    SIGNAL_INGRESS_HOME_MODE: "on",
     REMOTE_AUTH_WEBHOOK_SECRET: WEBHOOK_SECRET,
     REMOTE_TICKET_KEY_ID: "ticket-1",
     REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
@@ -460,6 +463,8 @@ async function measure() {
     ["POST", /^\/v2\/remote\/hosts\/([^/]+)\/invites$/u, "v2/remote/hosts/$hostId/invites.ts", ["hostId"]],
     ["POST", /^\/v2\/remote\/invites\/accept$/u, "v2/remote/invites/accept.ts", []],
     ["POST", /^\/v2\/remote\/resume\/validate-batch$/u, "v2/remote/resume/validate-batch.ts", []],
+    ["POST", /^\/v1\/auth\/logout$/u, "v1/auth/logout.ts", []],
+    ["POST", /^\/v1\/team-auth\/ticket$/u, "v1/team-auth/ticket.ts", []],
     ["POST", /^\/v1\/auth\/email\/start$/u, "v1/auth/email/start.ts", []],
     ["POST", /^\/v1\/auth\/email\/verify$/u, "v1/auth/email/verify.ts", []],
     ["POST", /^\/v1\/media\/jobs\/?$/u, "v1/media/jobs/index.ts", []],
@@ -1149,6 +1154,146 @@ async function measure() {
       pollReads.every((entry) => entry.instance === "replica"),
     { status: refusedAfterPoll.status, calls: upstream.calls - callsBeforePoll, reads: pollReads.map(describe) },
   );
+
+  world.type = "session reads";
+  const sessionReads = (answer: Answer) => answer.statements.filter((entry) => SESSION_USER_SQL.test(entry.sql));
+  const insertSession =
+    "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)";
+  for (const id of ["reader", "revoker", "elsewhere", "minter"])
+    await seed(
+      "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
+      id,
+      `email:${id}@example.test`,
+      `${id}@example.test`,
+      id,
+    );
+  const readerToken = "replica-reader-token-0001";
+  await seed(insertSession, "auth-reader", "reader", tokenHash(readerToken), NOW + 30 * DAY_MS, Date.now(), Date.now());
+  const readerMe = await send("/v1/me", { token: readerToken });
+  const readerReads = sessionReads(readerMe);
+  check(
+    "GET /v1/me without a bookmark reads the session on a replica while the session change feed is fresh",
+    readerMe.status === 200 &&
+      readerMe.body.email === "reader@example.test" &&
+      readerReads.length === 1 &&
+      readerReads.every((entry) => entry.instance === "replica"),
+    { status: readerMe.status, statements: readerMe.statements.map(describe) },
+  );
+
+  world.lag = true;
+  const newReaderToken = "replica-reader-token-0002";
+  await primaryOnly(
+    insertSession,
+    "auth-reader-new",
+    "reader",
+    tokenHash(newReaderToken),
+    NOW + 30 * DAY_MS,
+    Date.now(),
+    Date.now(),
+  );
+  const newReaderMe = await send("/v1/me", { token: newReaderToken });
+  const newReaderReads = sessionReads(newReaderMe);
+  check(
+    "GET /v1/me without a bookmark of a session that only the primary has reads the replica, then the primary",
+    newReaderMe.status === 200 &&
+      newReaderMe.body.email === "reader@example.test" &&
+      newReaderReads.length === 2 &&
+      newReaderReads[0]?.instance === "replica" &&
+      newReaderReads[1]?.instance === "primary",
+    { status: newReaderMe.status, statements: newReaderMe.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  clock.offset += 61_000;
+  world.feedDown = true;
+  const unmarkedMe = await send("/v1/me", { token: readerToken });
+  world.feedDown = false;
+  const unmarkedReads = sessionReads(unmarkedMe);
+  check(
+    "GET /v1/me without a bookmark reads the session on the primary while the session change feed is not loaded",
+    unmarkedMe.status === 200 &&
+      unmarkedReads.length === 1 &&
+      unmarkedReads.every((entry) => entry.instance === "primary"),
+    { status: unmarkedMe.status, statements: unmarkedMe.statements.map(describe) },
+  );
+
+  const revokerToken = "replica-revoker-token-0001";
+  await seed(
+    insertSession,
+    "auth-revoker",
+    "revoker",
+    tokenHash(revokerToken),
+    NOW + 30 * DAY_MS,
+    Date.now(),
+    Date.now(),
+  );
+  world.lag = true;
+  const loggedOut = await send("/v1/auth/logout", { method: "POST", token: revokerToken });
+  const revokedHere = await send("/v1/me", { token: revokerToken });
+  const revokedHereReads = sessionReads(revokedHere);
+  check(
+    "GET /v1/me of a session that this isolate revoked is refused at once while the replica still has the session",
+    loggedOut.status === 204 &&
+      revokedHere.status === 401 &&
+      revokedHereReads.length === 2 &&
+      revokedHereReads[0]?.instance === "replica" &&
+      revokedHereReads[1]?.instance === "primary",
+    { loggedOut: loggedOut.status, status: revokedHere.status, statements: revokedHere.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  const elsewhereToken = "replica-elsewhere-token-0001";
+  await seed(
+    insertSession,
+    "auth-elsewhere",
+    "elsewhere",
+    tokenHash(elsewhereToken),
+    NOW + 30 * DAY_MS,
+    Date.now(),
+    Date.now(),
+  );
+  world.lag = true;
+  await primaryOnly("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'auth-elsewhere'", Date.now());
+  clock.offset += 61_000;
+  const revokedElsewhere = await send("/v1/me", { token: elsewhereToken });
+  const revokedElsewhereReads = sessionReads(revokedElsewhere);
+  const revokedElsewhereFeed = revokedElsewhere.statements.filter(sessionChange);
+  check(
+    "GET /v1/me of a session revoked in another isolate is refused once the session change feed lists the revocation",
+    revokedElsewhere.status === 401 &&
+      revokedElsewhereFeed.length > 0 &&
+      revokedElsewhereFeed.every((entry) => entry.instance === "primary") &&
+      revokedElsewhereReads.length === 2 &&
+      revokedElsewhereReads[0]?.instance === "replica" &&
+      revokedElsewhereReads[1]?.instance === "primary",
+    { status: revokedElsewhere.status, statements: revokedElsewhere.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  const minterToken = "replica-minter-token-0001";
+  await seed(insertSession, "auth-minter", "minter", tokenHash(minterToken), NOW + 30 * DAY_MS, Date.now(), Date.now());
+  await send("/v1/me", { token: minterToken });
+  world.lag = true;
+  await primaryOnly("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'auth-minter'", Date.now());
+  const minterMe = await send("/v1/me", { token: minterToken });
+  const minterTicket = await send("/v1/team-auth/ticket", {
+    ...json("POST", { serverId: "6f1c2b7e-4d3a-4e8b-9c1d-2a3b4c5d6e7f" }),
+    token: minterToken,
+  });
+  const minterTicketReads = sessionReads(minterTicket);
+  check(
+    "POST /v1/team-auth/ticket of a session revoked on the primary is refused while the replica still has the session",
+    minterMe.status === 200 &&
+      minterTicket.status === 401 &&
+      minterTicketReads.length > 0 &&
+      minterTicketReads.every((entry) => entry.instance === "primary"),
+    { me: minterMe.status, status: minterTicket.status, statements: minterTicket.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
 
   world.type = "session start";
   const bookmarked = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });

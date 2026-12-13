@@ -87,6 +87,14 @@
   text-align: start;
 }
 
+.account-login-suggestion {
+  align-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .account-login > .account-login-error {
   margin-top: 18px;
 }

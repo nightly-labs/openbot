@@ -55,6 +55,10 @@ export const messages = {
     "Deze lokale vaardigheid bestaat niet. Controleer de ID in de lijst met lokale vaardigheden.",
   "error.skill.localRevisionNotFound":
     "Deze lokale vaardigheid heeft geen revisie {revision}. De nieuwste revisie is {latest}.",
+  "error.skill.localRevisionAhead":
+    "Revisie {revision} van deze vaardigheid bestaat nog niet. De nieuwste revisie is {latest}. Zet expectedRevision op {latest}.",
+  "error.skill.localRevisionChanged":
+    "Deze vaardigheid is gewijzigd na revisie {revision}. De nieuwste revisie is {latest}. Lees die voordat je haar herziet.",
   "error.skill.localNameTaken": "Er bestaat al een lokale vaardigheid met deze naam. Herzie die in plaats daarvan.",
   "error.skill.localNameClash":
     "Deze naam en de lokale vaardigheid “{name}” worden allebei “{slug}”. Herzie die vaardigheid om haar te wijzigen. Wijzig de Latijnse letters of cijfers in deze naam om een nieuwe vaardigheid toe te voegen.",

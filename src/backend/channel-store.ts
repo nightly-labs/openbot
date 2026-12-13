@@ -48,7 +48,7 @@ function verbatimJsonPart(value: string): string {
     .reduce((longest, part) => (part.length > longest.length ? part : longest), "");
 }
 
-const CHANNEL_SUMMARY_ROWS_SQL = `SELECT c.channel_json AS channel_json,
+const CHANNEL_SUMMARY_SELECT = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
     WHERE m.channel_id = c.channel_id
       AND ${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
@@ -56,7 +56,12 @@ const CHANNEL_SUMMARY_ROWS_SQL = `SELECT c.channel_json AS channel_json,
       AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
       AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
     ORDER BY m.sequence DESC, m.message_id DESC LIMIT 1) AS latest_json
-  FROM projection_channels AS c ORDER BY c.rowid`;
+  FROM projection_channels AS c`;
+
+const CHANNEL_SUMMARY_ROWS_SQL = `${CHANNEL_SUMMARY_SELECT} ORDER BY c.rowid`;
+
+const CHANNEL_SUMMARY_ROWS_BY_ID_SQL = `${CHANNEL_SUMMARY_SELECT}
+  WHERE c.channel_id IN (SELECT value FROM json_each(?)) ORDER BY c.rowid`;
 
 const TASK_COUNTS_SQL = `SELECT
     COALESCE(SUM(json_extract(task_json, '$.state') = 'running'), 0) AS running,
@@ -70,6 +75,9 @@ interface TaskCounts {
 
 const CHANNEL_THREADS_SQL =
   "SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts ORDER BY channel_id, agent_id";
+
+const CHANNEL_THREADS_BY_ID_SQL = `SELECT channel_id, agent_id, thread_id FROM projection_channel_contexts
+  WHERE channel_id IN (SELECT value FROM json_each(?)) ORDER BY channel_id, agent_id`;
 
 const UNREAD_COUNT_SQL = `SELECT COUNT(*) AS unread FROM projection_channel_messages AS m
   WHERE m.channel_id = ?
@@ -361,11 +369,37 @@ export class ChannelStore {
   }
 
   list(memberId: string, signedOutMessagesAreTheirs = false): ChannelSummary[] {
+    const connection = this.database.connection;
+    return this.#summaries(
+      databaseRows(cachedStatement(connection, CHANNEL_SUMMARY_ROWS_SQL).all()),
+      databaseRows(cachedStatement(connection, CHANNEL_THREADS_SQL).all()),
+      memberId,
+      signedOutMessagesAreTheirs,
+    );
+  }
+
+  summaries(memberId: string, channelIds: readonly string[]): ChannelSummary[] {
+    if (channelIds.length === 0) return [];
+    const connection = this.database.connection;
+    const ids = JSON.stringify(channelIds);
+    return this.#summaries(
+      databaseRows(cachedStatement(connection, CHANNEL_SUMMARY_ROWS_BY_ID_SQL).all(ids)),
+      databaseRows(cachedStatement(connection, CHANNEL_THREADS_BY_ID_SQL).all(ids)),
+      memberId,
+      false,
+    );
+  }
+
+  #summaries(
+    rows: readonly DynamicRecord[],
+    threadRows: readonly DynamicRecord[],
+    memberId: string,
+    signedOutMessagesAreTheirs: boolean,
+  ): ChannelSummary[] {
     const excludedId = signedOutMessagesAreTheirs ? SIGNED_OUT_CHANNEL_MEMBER_ID : memberId;
-    const rows = databaseRows(cachedStatement(this.database.connection, CHANNEL_SUMMARY_ROWS_SQL).all());
     const keepsCounts = this.#keepsCounts();
     const threads = new Map<string, ChannelThread[]>();
-    for (const row of databaseRows(cachedStatement(this.database.connection, CHANNEL_THREADS_SQL).all())) {
+    for (const row of threadRows) {
       const channelId = requiredStringColumn(row, "channel_id");
       const thread = {
         agentId: requiredStringColumn(row, "agent_id"),

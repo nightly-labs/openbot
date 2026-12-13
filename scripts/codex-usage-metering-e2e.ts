@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, decodeUsageTokens, type UsageTokens } from "@openbot/contracts/ipc";
+import { teeLogLines } from "@openbot/logging";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { startProviderLog } from "../src/main/provider-log";
+import { appendRemoteDiagnosticLog } from "../src/main/remote-diagnostics";
+import { providerTurnReport, readTurnMetric, type TurnMetric } from "./provider-turn-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-usage-metering-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-usage-metering-"));
@@ -59,9 +64,19 @@ const answer = (message) => {
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
+      if (JSON.stringify(params.input).includes(${JSON.stringify(THREAD_TITLE_MARKER)})) {
+        write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
+        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { type: "agentMessage", id: "message-" + turnId, text: '{"title":"Work"}', phase: "final_answer" } } });
+        return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
+      }
       const prompts = (/prompts=([0-9,]+)/.exec(JSON.stringify(params.input))?.[1] ?? "1000").split(",").map(Number);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      const tools = [
+        ...[1, 2].map((index) => ({ type: "commandExecution", id: "cmd-" + index, command: "printf PRIVATE_COMMAND_FIXTURE", cwd: "/private/path", status: "inProgress" })),
+        { type: "dynamicToolCall", id: "mcp", namespace: "private-server", tool: "bash", arguments: {} },
+      ];
+      for (const item of tools) write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
       const total = usage.get(params.threadId) ?? { input: 0, cached: 0, written: 0, output: 0, prompt: 0 };
       for (const prompt of prompts) {
         const cached = Math.min(total.prompt, prompt);
@@ -69,9 +84,11 @@ const answer = (message) => {
         Object.assign(total, { input: total.input + prompt, cached: total.cached + cached, written: total.written + written, output: total.output + 100, prompt });
         const tokenUsage = { total: breakdown(total.input, total.cached, total.written, total.output), last: breakdown(prompt, cached, written, 100), modelContextWindow: 1000000 };
         write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage } });
+        write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage } });
       }
       usage.set(params.threadId, total);
       setTimeout(() => {
+        for (const item of tools) write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { ...item, status: "completed", exitCode: 0, aggregatedOutput: "PRIVATE_OUTPUT_FIXTURE" } } });
         const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
         write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
@@ -142,6 +159,7 @@ interface CaseReport {
   turnId: string;
   records: UsageRecord[];
   expectedCost: number;
+  metric?: TurnMetric;
   passed: boolean;
 }
 
@@ -202,6 +220,9 @@ const sqlite = () => {
   return connection;
 };
 const closeReader = () => connection?.close();
+const lines: string[] = [];
+const stopCapture = teeLogLines(["provider-turn"], (line) => lines.push(line));
+const stopProviderLog = startProviderLog(join(userData, "logs"));
 
 function records(turnId: string): UsageRecord[] {
   return sqlite()
@@ -261,6 +282,28 @@ function check(name: string, threadId: string, turnId: string, agentId: string, 
     assert.equal(record.context, entry.context, `${name}: request ${index + 1} context price`);
     assert.ok(record.cost !== null && Math.abs(record.cost - entry.cost) < 1e-12, `${name}: request ${index + 1} cost`);
   }
+  const line = lines[report.cases.length - 1];
+  assert.ok(line, `${name}: no local measurement`);
+  assert.doesNotMatch(line, /PRIVATE_|private-server|private\/path|prompts=|thread-|turn-/u);
+  assert.ok(!line.includes(agentId));
+  const metric = readTurnMetric(line);
+  assert.ok(metric, `${name}: invalid measurement`);
+  result.metric = metric;
+  assert.equal(metric.provider, "codex");
+  assert.equal(metric.platform, process.platform);
+  assert.equal(metric.status, "completed");
+  assert.equal(metric.commands, 2);
+  assert.equal(metric.timedCommands, 2);
+  assert.equal(metric.stepsLimited, false);
+  assert.ok(metric.commandMs <= metric.toolMs && metric.toolMs <= metric.turnMs);
+  assert.equal(metric.modelRequests, want.length);
+  assert.equal(metric.costSource, "estimate");
+  assert.ok(metric.costUsd !== null && Math.abs(metric.costUsd - result.expectedCost) < 1e-12);
+  for (const field of ["cachedInput", "uncachedInput", "cacheCreation"] as const)
+    assert.equal(
+      metric[field],
+      want.reduce((sum, entry) => sum + entry.tokens[field], 0),
+    );
   result.passed = true;
 }
 
@@ -370,11 +413,36 @@ try {
     analytics.totals.estimatedCostUsd !== null && Math.abs(analytics.totals.estimatedCostUsd - cost) < 1e-12,
     "Analytics count each cost once.",
   );
+  assert.equal(lines.length, report.cases.length);
+  mkdirSync(OUT, { recursive: true });
+  const directory = join(userData, "logs", "providers");
+  await Effect.runPromise(
+    appendRemoteDiagnosticLog(directory, "providers", '2026-01-01 INFO [provider-turn] Turn {"provider":"PRIVATE"}\n'),
+  );
+  const log = join(directory, "providers.log");
+  const recordedLines = (await readFile(log, "utf8")).split("\n").filter((line) => readTurnMetric(line));
+  assert.deepEqual(recordedLines, lines);
+  await writeFile(join(OUT, "providers.log"), `${recordedLines.join("\n")}\n`);
+  const groups = await providerTurnReport([log]);
+  assert.equal(groups.length, 1);
+  const group = groups[0];
+  assert.ok(group);
+  assert.equal(group.turns, report.cases.length);
+  assert.equal(group.elapsedMs.turns, group.turns);
+  assert.ok(group.elapsedMs.total >= group.turnMs);
+  assert.equal(group.commands, 2 * report.cases.length);
+  assert.ok(group.commandMs > 0);
+  assert.equal(group.modelRequests.total, recorded.length);
+  assert.equal(group.costUsd.reported.turns, 0);
+  assert.equal(group.costUsd.estimate.turns, report.cases.length);
+  assert.ok(Math.abs(group.costUsd.estimate.total - cost) < 1e-12);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
+  stopCapture();
+  stopProviderLog();
   await runCauseEffect(agents.stop()).catch(() => {});
   closeReader();
   database.close();

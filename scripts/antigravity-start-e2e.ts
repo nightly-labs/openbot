@@ -18,6 +18,7 @@ import {
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
 import { sweepProviderTemp } from "../src/backend/provider-temp";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-start-e2e");
 const WAIT_MS = 15_000;
@@ -124,7 +125,13 @@ interface Report {
   launchSweep?: { left: string[] };
   lowDisk?: { attempts: number; spawns: number; message: string | null | undefined };
   slowStart?: {
-    timedOut: { state: string | undefined; message: string | null | undefined; lastError: string | null };
+    timedOut: {
+      state: string | undefined;
+      message: string | null | undefined;
+      connectionState: string | undefined;
+      signInPending: boolean | undefined;
+      lastError: string | null;
+    };
     retry: { spawns: number; state: string | undefined };
     keyChange: { spawns: number; state: string | undefined };
     logLines: string[];
@@ -180,8 +187,7 @@ process.env.GEMINI_HOME = join(root, "gemini");
 
 async function starts(): Promise<StartEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -374,10 +380,14 @@ try {
   const timedOut = {
     state: timedOutRow?.state,
     message: timedOutRow?.message,
+    connectionState: timedOutRow?.connectionState,
+    signInPending: timedOutRow?.signInPending,
     lastError: slow.lastError("antigravity"),
   };
   assert.equal(timedOut.state, "error");
   assert.equal(timedOut.message, sourceText("error.provider.cliTimedOut", { provider: "Gemini" }));
+  assert.equal(timedOut.connectionState, "connecting", "the picker keeps Gemini while the retry waits");
+  assert.equal(timedOut.signInPending, false, "a retry opens no sign-in page");
   assert.equal(timedOut.lastError, sourceText("error.provider.acpStartTimedOut", { provider: "Gemini", seconds: "5" }));
   await waitFor(
     "the retry to connect the slow server",

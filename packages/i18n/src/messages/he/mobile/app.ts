@@ -40,6 +40,7 @@ export const messages = {
   "mobile.app.route.remoteDesktop": "שליטה במחשב",
   "mobile.app.route.marketplace": "חנות",
   "mobile.app.route.library": "ספרייה",
+  "mobile.app.route.dashboard": "לוח מחוונים",
   "mobile.app.quickAction.search": "חיפוש",
   "mobile.app.quickAction.share": "שיתוף OpenBot",
   "mobile.app.quickAction.support": "רגע, אל תמחקו אותי!",

@@ -18,6 +18,7 @@ const WEB_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
 const WEB_MEDIA_BYTES = MOBILE_ATTACHMENT_BYTES;
 const CACHE_BYTES = 64 * 1024 * 1024;
 const CONCURRENT_DOWNLOADS = 2;
+const CONCURRENT_COPY_DOWNLOADS = 6;
 
 const MEDIA_TYPES: ReadonlySet<string> = new Set([
   "image/png",
@@ -102,6 +103,7 @@ export function createWebAttachmentMedia(
     publish();
   };
   const limited = createDownloadLimit(CONCURRENT_DOWNLOADS);
+  const copyLimited = createDownloadLimit(CONCURRENT_COPY_DOWNLOADS, true);
 
   const entryFor = (attachment: AttachmentSummary, type: string, bytes: Uint8Array<ArrayBuffer>): Entry => {
     const blob = new Blob([bytes], { type });
@@ -115,7 +117,7 @@ export function createWebAttachmentMedia(
 
   async function download(attachment: AttachmentSummary, type: string, limit: number, key: string, copy = false) {
     const started = generation;
-    return limited(async () => {
+    return (copy ? copyLimited : limited)(async () => {
       try {
         if (generation !== started) return false;
         const file: WebFile =

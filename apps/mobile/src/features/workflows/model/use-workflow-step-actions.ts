@@ -2,7 +2,7 @@ import type { WorkflowStep } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
   useMobileWorkspaceActions,
@@ -11,7 +11,6 @@ import {
 import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
-import { haptics } from "@/shared/lib/haptics";
 import { currentText } from "@/shared/lib/text";
 
 type WorkflowStepFailure =
@@ -23,9 +22,8 @@ type WorkflowStepFailure =
 const NOT_SENT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 
 export function showWorkflowFailure(error: unknown, title: MobileTextKey) {
-  void haptics.notification("error");
   const text = currentText();
-  Alert.alert(text.t(title), text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")));
+  showFailureAlert(error, "routine", text.t(title), text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")));
 }
 
 async function sendWhenConnected<T>(operation: () => Promise<T>): Promise<T> {

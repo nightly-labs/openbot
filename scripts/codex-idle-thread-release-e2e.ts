@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-idle-thread-release-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-idle-"));
@@ -67,6 +68,13 @@ const answer = (message) => {
       loaded.add(id);
       return write({ id: message.id, result: { thread: { id, turns: [] } } });
     }
+    case "thread/realtime/start": {
+      const threadId = params.threadId;
+      write({ id: message.id, result: {} });
+      write({ method: "thread/realtime/sdp", params: { threadId, sdp: "answer" } });
+      return write({ method: "thread/realtime/transcript/delta", params: { threadId, role: "user", delta: "Where is" } });
+    }
+    case "thread/realtime/stop": return write({ id: message.id, result: {} });
     case "thread/resume":
       if (!loaded.has(params.threadId) && !hasRollout(params.threadId))
         return write({ id: message.id, error: { code: -32600, message: "no rollout found for thread id " + params.threadId } });
@@ -150,6 +158,9 @@ interface Report {
   timeout?: { thread: string; released: boolean; next: ResumedTurn };
   backgroundTerminal?: { thread: string; checksWhileHeld: number; releasedWhileHeld: boolean; releasedAfter: boolean };
   race?: { thread: string; turnResumed: boolean; releasedAfterTurnEnd: boolean };
+  voice?: { resumedWhileSpeaking: boolean; turnsBeforeHangup: number; reusedAfterHangup: boolean };
+  transcribedVoice?: { resumes: number; turnsWhilePreparing: number; next: ResumedTurn };
+  refreshedVoice?: { resumes: number; turnsWhilePreparing: number; next: ResumedTurn };
   limit?: {
     older: string;
     newer: string;
@@ -188,8 +199,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): ProtocolLine[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): ProtocolLine => JSON.parse(line));
   } catch {
@@ -369,6 +379,39 @@ try {
     newerReleasedAfterOlderTurn: true,
   };
 
+  const voiceFrom = protocol().length;
+  const call = await runCauseEffect(app.agents.startLiveVoice({ agentId: newer.agentId, sdp: "offer" }, null));
+  await waitFor(
+    "the idle chat to resume during speech",
+    () => requested("thread/resume", newer.thread, voiceFrom) >= 0,
+  );
+  await runCauseEffect(app.agents.stopLiveVoice(call.sessionId));
+  const turnsBeforeHangup = count("turn/start", newer.thread, voiceFrom);
+  const next = await nextTurn(app, newer.agentId, newer.thread);
+  report.voice = {
+    resumedWhileSpeaking: count("thread/resume", newer.thread, voiceFrom) === 1,
+    turnsBeforeHangup,
+    reusedAfterHangup: next.sameSession && next.turnStarts === 1 && next.newThreads === 0 && !next.resumedBeforeTurn,
+  };
+
+  await waitFor(
+    "the first chat to become idle after the live voice call",
+    () => requested("thread/unsubscribe", older.thread, voiceFrom) >= 0,
+  );
+  const prepareAndSpeak = async () => {
+    const from = protocol().length;
+    await runCauseEffect(app.agents.prepareVoiceAgent(older.agentId));
+    await runCauseEffect(app.agents.prepareVoiceAgent(older.agentId));
+    return {
+      resumes: count("thread/resume", older.thread, from),
+      turnsWhilePreparing: count("turn/start", older.thread, from),
+      next: await nextTurn(app, older.agentId, older.thread),
+    };
+  };
+  report.transcribedVoice = await prepareAndSpeak();
+  app.agents.responseStyleChanged();
+  report.refreshedVoice = await prepareAndSpeak();
+
   const deleted = await createAgent(app, "Delete");
   const workspace = app.store.list().find((agent) => agent.id === deleted.agentId)?.workspacePath ?? "";
   const deleteFrom = protocol().length;
@@ -391,6 +434,18 @@ try {
     report.race.releasedAfterTurnEnd &&
     report.limit.newerKept &&
     resumedCleanly(report.limit.olderNext) &&
+    report.voice.resumedWhileSpeaking &&
+    report.voice.turnsBeforeHangup === 0 &&
+    report.voice.reusedAfterHangup &&
+    [report.transcribedVoice, report.refreshedVoice].every(
+      (voice) =>
+        voice.resumes === 1 &&
+        voice.turnsWhilePreparing === 0 &&
+        voice.next.sameSession &&
+        voice.next.turnStarts === 1 &&
+        voice.next.newThreads === 0 &&
+        !voice.next.resumedBeforeTurn,
+    ) &&
     report.delete.archivedBeforeReturn &&
     report.delete.workspaceRemoved &&
     errors.length === 0;

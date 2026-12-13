@@ -1,0 +1,64 @@
+import { type AgentEvent, agentMemoryAppConfig, type TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
+import { runTeamEffect } from "@openbot/team-client";
+import {
+  readAgentMemorySource,
+  saveMcpServer,
+  type TeamAdminRequestError,
+  updateAgentMemorySource,
+} from "@openbot/team-client/team-admin-requests";
+import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import type { AgentMemorySourceApi, AgentMemorySourceRelay } from "@openbot/ui/features/conversation/AgentMemorySource";
+import { Effect } from "effect";
+import { memorySourceChanges } from "../conversation/memory-source-port";
+import { webMcpRelay } from "./web-mcp-relay";
+
+type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
+
+export function webMemorySourceApi(request: () => TeamApiRequest, onHostEvent?: HostEvents): AgentMemorySourceApi {
+  const run = <T>(effect: Effect.Effect<T, TeamAdminRequestError>) =>
+    runTeamEffect(effect.pipe(Effect.mapError((error) => error.cause)));
+  const waiting = new Map<string, (relay: AgentMemorySourceRelay | null) => void>();
+  const relay = webMcpRelay((url, page) => {
+    waiting.get(url)?.(
+      page
+        ? {
+            page,
+            open: () => relay.open(url),
+            paste: (address) => relay.paste(url, address),
+            cancel: () => relay.cancel(url),
+          }
+        : null,
+    );
+  });
+  return {
+    read: (agentId) => run(readAgentMemorySource(request(), agentId)),
+    update: (input) => run(updateAgentMemorySource(request(), input)),
+    signIn: async (app, agentId, onRelay) => {
+      const config = agentMemoryAppConfig(app, agentId);
+      const show = onRelay ?? (() => undefined);
+      waiting.set(config.url, show);
+      try {
+        const result = await relay.signIn(request(), config);
+        if (!result) throw new Error(sourceText("error.mcp.signInOnHost"));
+        if (result.error) throw new Error(result.error);
+      } finally {
+        if (waiting.get(config.url) === show) waiting.delete(config.url);
+        show(null);
+      }
+      await run(saveMcpServer(request(), { config }));
+      return config.id;
+    },
+    cancelSignIn: (app, agentId) => relay.cancel(agentMemoryAppConfig(app, agentId).url),
+    ...(onHostEvent
+      ? {
+          subscribe: (agentId: string, listener: () => void) => {
+            const changed = memorySourceChanges(agentId, listener);
+            return onHostEvent((event) => {
+              if (event.type === "agents-changed") changed(event.agents);
+            });
+          },
+        }
+      : {}),
+  };
+}

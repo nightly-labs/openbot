@@ -7,7 +7,6 @@ export const messages = {
     "ثبّت وكلاء على هذا الخادم. تحتفظ إزالة بيئة التشغيل بإعدادات الوكيل وبيانات اعتماده ومحادثاته.",
   "customProvider.registry.search": "البحث في السجل",
   "customProvider.registry.empty": "لا يوجد وكلاء يطابقون هذا البحث.",
-  "customProvider.registry.agentId": "معرّف الوكيل المخصص",
   "customProvider.registry.install": "تثبيت",
   "customProvider.registry.update": "تحديث",
   "customProvider.registry.remove": "إزالة بيئة التشغيل",

@@ -2,28 +2,34 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
-  "error.voice.downloadFailed": "Impossibile scaricare il modello vocale. Riprova.",
-  "error.voice.downloadStopped": "Il download del modello vocale è stato interrotto.",
+  "error.voice.downloadFailed": "Il download del modello vocale non è riuscito. Riprova.",
+  "error.voice.downloadUnreachable":
+    "OpenBot non è riuscito a connettersi a huggingface.co per scaricare il modello vocale. Controlla la connessione a Internet e le impostazioni del proxy, poi riprova.",
+  "error.voice.downloadDiskSpace":
+    "Non c'è abbastanza spazio libero su disco per il modello vocale. Libera spazio, poi riprova.",
+  "error.voice.downloadDamaged": "Il download del modello vocale è danneggiato. Riprova.",
+  "error.voice.downloadUnavailable": "huggingface.co non può inviare il modello vocale ora. Riprova più tardi.",
+  "error.voice.downloadStopped": "Il download del modello vocale si è fermato.",
   "error.voice.removeBusy": "Attendi la fine della trascrizione vocale, poi rimuovi il modello.",
   "error.voice.removeFailed": "Impossibile rimuovere il modello vocale. Riprova.",
-  "error.voice.runtimeUnavailable": "La trascrizione vocale locale non è disponibile su questa piattaforma.",
-  "error.voice.modelUnavailable": "Il modello vocale non è disponibile.",
-  "error.voice.transcriptionTimedOut": "La trascrizione vocale è scaduta.",
+  "error.voice.runtimeUnavailable": "Su questa piattaforma non è disponibile la trascrizione vocale in locale.",
+  "error.voice.modelUnavailable": "Il modello vocale non è raggiungibile.",
+  "error.voice.transcriptionTimedOut": "Tempo scaduto per la trascrizione vocale.",
   "error.voice.prepareRequired":
-    "La trascrizione vocale locale non è disponibile. Esegui `bun run voice:prepare` e riavvia OpenBot.",
-  "error.voice.transcriptionFailed": "OpenBot non è riuscito a trascrivere questa registrazione.",
+    "La trascrizione vocale in locale non è disponibile. Lancia `bun run voice:prepare` e riavvia OpenBot.",
+  "error.voice.transcriptionFailed": "La trascrizione di questa registrazione non è riuscita.",
   "error.voice.videoModelMissing":
     "Nessun modello di riconoscimento vocale per le registrazioni è configurato in Impostazioni → Voce.",
   "error.voice.videoModelMissingServer":
     "Su questo server non è configurato nessun modello di riconoscimento vocale. Un proprietario o un amministratore può configurare un modello nelle impostazioni del server, in Riconoscimento vocale.",
   "error.voice.cloud.keyRequired": "Aggiungi la tua chiave API di {provider} in Impostazioni → Voce.",
   "error.voice.cloud.keyRejected":
-    "{provider} non ha accettato la chiave API. Controlla la chiave in Impostazioni → Voce.",
+    "La chiave API è stata rifiutata da {provider}. Verifica la chiave in Impostazioni → Voce.",
   "error.voice.cloud.quotaExceeded": "La tua quota di {provider} è esaurita.",
   "error.voice.cloud.rateLimited": "{provider} è occupato. Riprova tra poco.",
-  "error.voice.cloud.termsRequired": "Accetta i termini di ElevenLabs nel tuo account ElevenLabs, poi riprova.",
-  "error.voice.cloud.streamEnded": "Lo stream della dettatura è terminato. Registra di nuovo.",
-  "error.voice.cloud.tooLong": "La registrazione è troppo lunga.",
+  "error.voice.cloud.termsRequired": "Accetta i termini di ElevenLabs dal tuo account ElevenLabs e poi riprova.",
+  "error.voice.cloud.streamEnded": "Lo stream di dettatura è terminato. Registra di nuovo.",
+  "error.voice.cloud.tooLong": "La registrazione supera la durata consentita.",
   "error.voice.cloud.keySaveFailed": "Impossibile salvare la chiave API di {provider}.",
   "error.voice.speech.runtimeUnavailable": "La sintesi vocale locale non è disponibile su questa piattaforma.",
   "error.voice.speech.modelRequired": "Scarica il modello di sintesi vocale in Impostazioni → Voce.",
@@ -48,6 +54,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI ha rifiutato di avviare la voce dal vivo. Riprova più tardi, oppure disattiva la voce dal vivo in Impostazioni per parlare a voce.",
   "error.voice.live.off": "La voce dal vivo di Codex è disattivata. Attivala in Impostazioni → Voce.",
+  "error.voice.geminiLive.off": "La voce dal vivo di Gemini è disattivata. Attivala in Impostazioni → Voce.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Questo server non ha una chiave API di Gemini. Il proprietario o un amministratore la aggiunge in Impostazioni server → Predefiniti degli agenti.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google non ha accettato la chiave API di Gemini di questo server. Il proprietario o un amministratore la cambia in Impostazioni server → Predefiniti degli agenti.",
+  "error.voice.geminiLive.unavailable": "Questa chiave API di Gemini non può usare Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Non è stato possibile avviare la voce dal vivo di Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google ha inviato una risposta che OpenBot non riesce a leggere. Riprova.",
+  "error.voice.geminiLive.connectionLost":
+    "La voce dal vivo di Gemini ha perso la connessione. Riattiva il microfono per avviarla di nuovo.",
   "error.voice.server.modelUnsupported":
     "{host} non può trascrivere con {model}. In Impostazioni → Voce, scegli un altro modello di dettatura per il server vocale.",
 } as const satisfies PartialTranslation<typeof source>;

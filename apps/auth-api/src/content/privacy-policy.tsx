@@ -838,6 +838,11 @@ export function PrivacyPolicy() {
         applicable data protection laws.
       </p>
       <p>
+        Users can delete their account in the profile settings of OpenBot when the account has no active paid plan,
+        license or hosted server, and owns no server that has other members. The deletion takes effect 30 days after the
+        request, and users can cancel it until then.
+      </p>
+      <p>
         Upon account deletion, OpenBot removes personal data associated with the account from its central account
         services, except where continued retention is necessary to comply with legal obligations, protect legitimate
         interests, or maintain essential security and operational records.

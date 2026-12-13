@@ -445,12 +445,14 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
               ),
             );
           let dialogReturned = false;
-          const deadline = Date.now() + timeoutMs;
+          const startedAt = Date.now();
+          const deadline = startedAt + timeoutMs;
           const timeoutMessage = `Browser ${action} timed out.`;
           let actionRecorded = false;
           let dispatched = false;
           let cancellationConfirmed = false;
           let pageKeepsLoading = false;
+          let pageSettled = false;
           let stalledSettle: Fiber.Fiber<void, BrowserOperationError> | undefined;
           const completion = yield* Effect.forkIn(
             Effect.gen(function* () {
@@ -493,6 +495,7 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
               if (!cancellationConfirmed) yield* Fiber.await(completion);
               if (
                 !pageKeepsLoading &&
+                !pageSettled &&
                 !dialogReturned &&
                 !tab.closing &&
                 !tab.contents.isDestroyed() &&
@@ -520,7 +523,7 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
             );
             if (!pageKeepsLoading) {
               const settleTimeout = Math.max(1, deadline - Date.now());
-              const settle = yield* Effect.forkIn(tab.engine.settle(settleTimeout), tab.scope, {
+              const settle = yield* Effect.forkIn(tab.engine.settle(settleTimeout, startedAt), tab.scope, {
                 startImmediately: true,
               });
               yield* withTimeout(Fiber.join(settle), settleTimeout, timeoutMessage).pipe(
@@ -539,6 +542,7 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
                   }),
                 ),
               );
+              pageSettled = stalledSettle === undefined;
             }
             tab.diagnostics.action({
               action,
@@ -624,7 +628,8 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
             new Error("Browser inspection is protected during authentication. Use takeover."),
           );
         yield* browserSync(requireEvaluable);
-        const deadline = Date.now() + timeoutMs;
+        const startedAt = Date.now();
+        const deadline = startedAt + timeoutMs;
         const timeoutMessage = "Browser evaluate timed out.";
         const value = yield* boundEngineOperation(
           tab,
@@ -642,7 +647,7 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
         const settleTimeout = yield* browserSync(() => remainingTime(deadline, timeoutMessage));
         yield* boundEngineOperation(
           tab,
-          tab.engine.settle(settleTimeout),
+          tab.engine.settle(settleTimeout, startedAt),
           settleTimeout,
           timeoutMessage,
           keepQueueBlocked,
@@ -680,7 +685,8 @@ export const runTabFillFields = Effect.fn("BrowserTab.fillFields")(
   ) =>
     enqueueTabOperation(tab, (_tab, keepQueueBlocked) =>
       Effect.gen(function* () {
-        const deadline = Date.now() + timeoutMs;
+        const startedAt = Date.now();
+        const deadline = startedAt + timeoutMs;
         const progress: BrowserFillFieldsProgress = {
           confirmed: [],
           failedIndex: null,
@@ -744,7 +750,7 @@ export const runTabFillFields = Effect.fn("BrowserTab.fillFields")(
           const settleTimeout = yield* browserSync(() => remainingTime(deadline, "Browser fill_fields timed out."));
           yield* boundEngineOperation(
             tab,
-            tab.engine.settle(settleTimeout),
+            tab.engine.settle(settleTimeout, startedAt),
             settleTimeout,
             "Browser fill_fields timed out.",
             keepQueueBlocked,

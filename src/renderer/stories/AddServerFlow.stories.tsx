@@ -17,6 +17,7 @@ interface FlowProps {
   failFirstTry?: boolean;
   serverLimit?: number;
   licenseOffer?: { used: number; trialEnd?: number };
+  browser?: boolean;
 }
 
 function AddServerFlow(props: FlowProps) {
@@ -25,6 +26,7 @@ function AddServerFlow(props: FlowProps) {
   const [contactNote, setContactNote] = createSignal(false);
   const [joinNote, setJoinNote] = createSignal(false);
   const [localNote, setLocalNote] = createSignal(false);
+  const [downloadNote, setDownloadNote] = createSignal(false);
   const [manageNote, setManageNote] = createSignal(false);
   const [setupStatus, setSetupStatus] = createSignal<HostedServerSetupStatus | null>(null);
   const [pending, setPending] = createSignal({ id: "", name: "" });
@@ -97,6 +99,11 @@ function AddServerFlow(props: FlowProps) {
             "New server on this computer" was clicked. The app opens the dialog that names the server here.
           </Text>
         </Show>
+        <Show when={downloadNote()}>
+          <Text tone="muted">
+            "Download OpenBot" was clicked. The browser opens the download page in a new tab here.
+          </Text>
+        </Show>
       </main>
 
       <Show when={addOpen()}>
@@ -113,10 +120,15 @@ function AddServerFlow(props: FlowProps) {
             setAddOpen(false);
             setJoinNote(true);
           }}
-          onCreateLocal={() => {
-            setAddOpen(false);
-            setLocalNote(true);
-          }}
+          onCreateLocal={
+            props.browser
+              ? undefined
+              : () => {
+                  setAddOpen(false);
+                  setLocalNote(true);
+                }
+          }
+          onDownloadApp={props.browser ? () => setDownloadNote(true) : undefined}
           onCreate={async () => {
             await new Promise((resolve) => window.setTimeout(resolve, 700));
             const count = servers().filter((server) => server.id.startsWith("hosted-")).length;
@@ -178,6 +190,10 @@ export const ClickPlus: Story = {
 
 export const DialogOpen: Story = {
   render: () => <AddServerFlow startOpen />,
+};
+
+export const InBrowser: Story = {
+  render: () => <AddServerFlow startOpen browser />,
 };
 
 export const SetupFails: Story = {

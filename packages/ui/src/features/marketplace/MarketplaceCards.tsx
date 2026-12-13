@@ -3,7 +3,7 @@ import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { AppLogo, Done } from "./MarketplaceParts";
 import { customServerOff, customServerStatus, type MarketplaceApp, pluginNeedsMac } from "./marketplace-model";
-import type { MarketplaceScope } from "./marketplace-view";
+import { connectorOpensSetup, type MarketplaceScope, openAppSetup } from "./marketplace-view";
 
 export function useInstalls() {
   const { t, format } = useText();
@@ -45,10 +45,15 @@ export function AppAction(props: {
       return;
     }
     if (app.kind === "connector") {
+      const connector = model().connector(app.connector);
+      const startable = app.status === "idle" && connector?.ready() === true;
+      if (startable && connectorOpensSetup(app)) {
+        openAppSetup(props.scope.nav, app.id);
+        return;
+      }
       const view = props.scope.nav.state.stack.at(-1);
       if (view?.kind !== "app" || view.id !== app.id) props.scope.nav.go({ kind: "app", id: app.id });
-      const connector = model().connector(app.connector);
-      if (app.status === "idle" && connector?.ready()) connector.connect?.();
+      if (startable) connector?.connect?.();
       return;
     }
     if (app.kind !== "plugin") return;

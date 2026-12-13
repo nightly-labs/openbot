@@ -606,9 +606,20 @@
   }
 }
 
-.server-settings-timezone-pending {
+.ui-skeleton.server-settings-pending-control {
+  width: 168px;
+  height: var(--openbot-control-md);
+  border-radius: var(--openbot-radius-md);
+}
+
+.ui-skeleton.server-settings-pending-wide {
   width: 220px;
-  min-height: var(--openbot-control-sm);
+}
+
+.ui-skeleton.server-settings-pending-line {
+  width: 60%;
+  min-height: var(--openbot-leading-sm);
+  margin-top: var(--openbot-space-1);
 }
 
 .server-settings-credits-field {
@@ -623,4 +634,30 @@
   width: 88px;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+.server-custom-behavior {
+  display: grid;
+}
+
+.settings-modal-card .server-custom-behavior > .ui-switch-field {
+  min-height: calc(var(--openbot-space-8) + var(--openbot-space-4));
+  justify-content: space-between;
+  gap: var(--openbot-space-6);
+  padding: calc(var(--openbot-space-2) + var(--openbot-space-0-5)) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields {
+  display: grid;
+  gap: var(--openbot-space-4);
+  padding: var(--openbot-space-1) var(--openbot-space-4) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields > .settings-field {
+  margin: 0;
+}
+
+.server-custom-behavior-fields > .settings-field > span {
+  margin-inline: 0;
+  font-size: var(--openbot-text-sm);
 }

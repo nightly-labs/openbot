@@ -1,9 +1,10 @@
 import type { AppTextKey, AppTranslate, TranslatedLocale } from "@openbot/i18n";
 import { localeDirection } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { app, BrowserWindow, dialog, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { DOWNLOAD_URL, RELEASES_URL } from "./download-url";
+import { escapeHtml, lockedDataPagePreferences } from "./locked-data-page";
 import { exportStartDiagnostics } from "./maintenance-service";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { recoveryPlushSvg } from "./start-recovery-plush";
@@ -50,12 +51,6 @@ export interface StartRecovery {
 }
 
 export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRecovery {
-  const recoverySession = session.fromPartition(PARTITION);
-  recoverySession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  recoverySession.setPermissionCheckHandler(() => false);
-  recoverySession.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !details.url.startsWith("data:") }),
-  );
   const window = new BrowserWindow({
     width: 520,
     height: 640,
@@ -68,15 +63,7 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
     icon: options.iconPath,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1c1e" : "#ffffff",
     autoHideMenuBar: true,
-    webPreferences: {
-      session: recoverySession,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: lockedDataPagePreferences(PARTITION),
   });
   window.setMenuBarVisibility(false);
 
@@ -135,7 +122,7 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
   contents.on("will-navigate", (event) => {
     event.preventDefault();
     if (!event.isMainFrame || event.frame !== contents.mainFrame) return;
-    const action = readAction(event.url, options.previousRelease);
+    const action = readAction(event.url, options);
     if (!action || busy || settled) return;
     if (action === "retry" || action === "quit") {
       if (action === "retry") window.hide();
@@ -174,13 +161,7 @@ type Notice = "diagnosticsSaved" | "actionFailed";
 
 async function runRecoveryDialog(options: StartRecoveryOptions): Promise<RecoveryChoice> {
   const t = options.translate;
-  const actions: RecoveryAction[] = [
-    "retry",
-    options.previousRelease ? "previous-version" : "latest-version",
-    "export-diagnostics",
-    "open-data-folder",
-    "quit",
-  ];
+  const actions = shownActions(options);
   let notice: Notice | null = null;
   for (;;) {
     const { body, hint } = recoveryText(options);
@@ -208,8 +189,20 @@ function recoveryText(options: StartRecoveryOptions): { body: string; hint: stri
       version: options.summary.appVersion,
       count: options.summary.consecutiveFailures,
     }),
-    hint: t(options.previousRelease ? "startup.recoveryHint" : "startup.recoveryHintLatest"),
+    hint: t(recoveryHint(options)),
   };
+}
+
+function recoveryHint({ summary, previousRelease }: StartRecoveryOptions): AppTextKey {
+  if (summary.damagedDatabase) return "startup.recoveryHintDamagedData";
+  return previousRelease ? "startup.recoveryHint" : "startup.recoveryHintLatest";
+}
+
+function shownActions({ summary, previousRelease }: StartRecoveryOptions): RecoveryAction[] {
+  const version: RecoveryAction[] = summary.damagedDatabase
+    ? []
+    : [previousRelease ? "previous-version" : "latest-version"];
+  return ["retry", ...version, "export-diagnostics", "open-data-folder", "quit"];
 }
 
 function noticeText(t: AppTranslate, notice: Notice | null): string | null {
@@ -246,23 +239,12 @@ async function runAction(
   }
 }
 
-function readAction(url: string, previousRelease: string | null): RecoveryAction | null {
-  const hidden: RecoveryAction = previousRelease ? "latest-version" : "previous-version";
-  for (const action of ACTIONS) if (action !== hidden && url === actionUrl(action)) return action;
-  return null;
+function readAction(url: string, options: StartRecoveryOptions): RecoveryAction | null {
+  return shownActions(options).find((action) => url === actionUrl(action)) ?? null;
 }
 
 function actionUrl(action: RecoveryAction): string {
   return `${ACTION_ORIGIN}/recovery/${action}`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 function recoveryPage(options: StartRecoveryOptions, plush: string | null, notice: Notice | null): string {
@@ -311,11 +293,9 @@ ${plush ?? ""}
 <p class="muted">${text(hint)}</p>
 ${shownNotice ? `<p class="notice" role="status">${text(shownNotice)}</p>` : ""}
 <div class="actions">
-${link("retry", true)}
-${link(options.previousRelease ? "previous-version" : "latest-version")}
-${link("export-diagnostics")}
-${link("open-data-folder")}
-${link("quit")}
+${shownActions(options)
+  .map((action) => link(action, action === "retry"))
+  .join("\n")}
 </div>
 </body>
 </html>`;

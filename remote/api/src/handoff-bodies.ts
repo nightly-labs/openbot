@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { SignalRefusals, TrustedResumeToken } from "./state-snapshot";
+import { TrustedResumeToken } from "./state-snapshot";
 
 const mutableArray = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Pair = Schema.mutable(Schema.Tuple([Schema.String, Schema.String]));
@@ -127,7 +127,6 @@ export const decodeClaimAnswer = decoder(ClaimAnswer);
 export const decodeDeliveredAnswer = decoder(DeliveredAnswer);
 export const decodeTrustedBatch = decoder(TrustedBatch);
 export const decodeStatusAnswer = decoder(StatusAnswer);
-export const decodeRefusals = decoder(SignalRefusals);
 export const decodeQueueHandoff = decoder(QueueHandoff);
 export const decodeDiscordSessionHandoff = decoder(DiscordSessionHandoff);
 export const decodeDiscordDeliveryRequest = decoder(DiscordDeliveryRequest);

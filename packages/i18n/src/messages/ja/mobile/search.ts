@@ -40,7 +40,6 @@ export const messages = {
   "mobile.search.loading": "検索中…",
   "mobile.search.failedTitle": "一部の結果を読み込めませんでした",
   "mobile.search.errorBody": "このコンピューターへの接続を確認して、もう一度お試しください。",
-  "mobile.search.retry": "もう一度試す",
   "mobile.search.showMore": "さらにメッセージを表示",
   "mobile.search.showMoreFiles": "さらにファイルを表示",
   "mobile.search.youWrote": "あなた: {text}",

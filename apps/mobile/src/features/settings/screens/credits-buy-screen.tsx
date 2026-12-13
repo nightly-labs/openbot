@@ -16,6 +16,7 @@ import { creditColorStep, creditPackPalette } from "@/features/settings/model/cr
 import { useCreditsState } from "@/features/settings/model/credits";
 import { localCurrency } from "@/features/settings/model/local-currency";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const STICKER_NUMBER_SIZE = 24;
@@ -30,9 +31,18 @@ export function CreditsBuyScreen() {
   if (!credits.data) {
     return (
       <SettingsContent>
-        <Typography.Paragraph align="center" className="px-4 pt-10 text-text-secondary">
-          {credits.isError ? t("mobile.settings.credits.loadFailed") : t("mobile.settings.credits.loading")}
-        </Typography.Paragraph>
+        {credits.isError ? (
+          <LoadFailedView
+            title={t("mobile.settings.credits.loadFailed")}
+            error={credits.error}
+            retrying={credits.isFetching}
+            onRetry={() => void credits.refetch()}
+          />
+        ) : (
+          <Typography.Paragraph align="center" className="px-4 pt-10 text-text-secondary">
+            {t("mobile.settings.credits.loading")}
+          </Typography.Paragraph>
+        )}
       </SettingsContent>
     );
   }

@@ -5,9 +5,10 @@ import {
   watchClockAccepts,
   watchTicketProofMessage,
 } from "@openbot/contracts/signal-protocol/watch-relay";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { decodeBase64Url, randomToken, sha256 } from "./crypto";
 import { RemoteControlPlaneError, type RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry, sessionTokenOwner } from "./session-directory";
 import type { SessionTruth } from "./session-truth";
 
 export const WATCH_SESSIONS_PER_USER = 5;
@@ -62,6 +63,10 @@ function invalidPublicKey(): RemoteControlPlaneError {
   return new RemoteControlPlaneError(400, "invalid_remote_request", "The watch public key is invalid.");
 }
 
+function watchCheckUnavailable(): RemoteControlPlaneError {
+  return new RemoteControlPlaneError(503, "session_check_unavailable", "The account service is busy. Try again.");
+}
+
 function watchSessionEnded(): RemoteControlPlaneError {
   return new RemoteControlPlaneError(401, "watch_session_ended", "The watch session has ended.");
 }
@@ -83,6 +88,9 @@ export class WatchSessions {
   constructor(dependencies: WatchSessionDependencies) {
     this.#dependencies = dependencies;
   }
+
+  readonly #truthChanged = (userIds: readonly string[], now: number): Effect.Effect<void> =>
+    this.#dependencies.sessionTruth ? this.#dependencies.sessionTruth.changedNow(userIds, now) : Effect.void;
 
   readonly create = Effect.fn("WatchSessions.create")(function* (
     this: WatchSessions,
@@ -139,13 +147,14 @@ export class WatchSessions {
            )`,
           )
           .bind(now, input.userId, input.userId, now, WATCH_SESSIONS_PER_USER),
+        sessionDirectoryEntry(database, "watch", tokenHash),
       ]),
     );
     const expiresAt = inserted?.results[0]?.expires_at;
     if (expiresAt === undefined) {
       return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
     }
-    this.#dependencies.sessionTruth?.changed([input.userId]);
+    yield* this.#truthChanged([input.userId], now);
     const created: CreatedWatchSession = { watchSessionId, token, expiresAt };
     return created;
   }).bind(this);
@@ -169,15 +178,16 @@ export class WatchSessions {
       return yield* new RemoteControlPlaneError(404, "watch_session_not_found", "The watch session was not found.");
     }
     if (owned.revoked_at !== null) return;
+    const revokedAt = now();
     yield* storeCall(() =>
       database
         .prepare(
           "UPDATE watch_sessions SET revoked_at = ? WHERE watch_session_id = ? AND user_id = ? AND revoked_at IS NULL",
         )
-        .bind(now(), watchSessionId, userId)
+        .bind(revokedAt, watchSessionId, userId)
         .run(),
     );
-    this.#dependencies.sessionTruth?.changed([userId]);
+    yield* this.#truthChanged([userId], revokedAt);
   }).bind(this);
 
   readonly issueTicket = Effect.fn("WatchSessions.issueTicket")(function* (
@@ -188,24 +198,7 @@ export class WatchSessions {
     const { database, now: clock, issueTicket, allowTicket } = this.#dependencies;
     const tokenHash = yield* sha256(watchToken);
     const now = clock();
-    const session = yield* storeCall(() =>
-      database
-        .prepare(
-          `SELECT w.watch_session_id, w.user_id, w.public_key, w.expires_at
-         FROM watch_sessions w
-         JOIN auth_sessions parent ON parent.token_hash = w.auth_session_hash AND parent.user_id = w.user_id
-         WHERE w.token_hash = ? AND w.revoked_at IS NULL AND w.expires_at > ?
-           AND parent.revoked_at IS NULL AND parent.expires_at > ?
-         LIMIT 1`,
-        )
-        .bind(tokenHash, now, now)
-        .first<ActiveWatchSessionRow>(),
-    );
-    this.#dependencies.sessionTruth?.compareWatch({
-      tokenHash,
-      now,
-      found: session ? { userId: session.user_id, watchSessionId: session.watch_session_id } : null,
-    });
+    const session = yield* this.#activeSession(tokenHash, now);
     if (!session) return yield* watchSessionEnded();
     if (allowTicket && !(yield* allowTicket(session.watch_session_id))) {
       return yield* new RemoteControlPlaneError(429, "rate_limited", "Too many watch requests. Try again later.");
@@ -230,12 +223,70 @@ export class WatchSessions {
       clientPublicKey: session.public_key,
       sessionExpiresAt: session.expires_at,
     });
-    yield* storeCall(() =>
-      database
-        .prepare("UPDATE watch_sessions SET last_used_at = ? WHERE watch_session_id = ? AND revoked_at IS NULL")
-        .bind(now, session.watch_session_id)
-        .run(),
-    );
+    const activity = this.#dependencies.sessionTruth?.activity;
+    if (activity) {
+      activity({ kind: "watch", userId: session.user_id, sessionId: session.watch_session_id, lastUsedAt: null, now });
+    } else {
+      yield* storeCall(() =>
+        database
+          .prepare("UPDATE watch_sessions SET last_used_at = ? WHERE watch_session_id = ? AND revoked_at IS NULL")
+          .bind(now, session.watch_session_id)
+          .run(),
+      );
+    }
     return issued;
+  }).bind(this);
+
+  readonly #activeSession = Effect.fn("WatchSessions.activeSession")(function* (
+    this: WatchSessions,
+    tokenHash: string,
+    now: number,
+  ) {
+    const { database, sessionTruth } = this.#dependencies;
+    if (sessionTruth?.source === "object") return yield* this.#objectSession(sessionTruth, tokenHash, now);
+    const session = yield* storeCall(() =>
+      database
+        .prepare(
+          `SELECT w.watch_session_id, w.user_id, w.public_key, w.expires_at
+         FROM watch_sessions w
+         JOIN auth_sessions parent ON parent.token_hash = w.auth_session_hash AND parent.user_id = w.user_id
+         WHERE w.token_hash = ? AND w.revoked_at IS NULL AND w.expires_at > ?
+           AND parent.revoked_at IS NULL AND parent.expires_at > ?
+         LIMIT 1`,
+        )
+        .bind(tokenHash, now, now)
+        .first<ActiveWatchSessionRow>(),
+    );
+    sessionTruth?.compareWatch({
+      tokenHash,
+      now,
+      found: session ? { userId: session.user_id, watchSessionId: session.watch_session_id } : null,
+    });
+    return session;
+  }).bind(this);
+
+  readonly #objectSession = Effect.fn("WatchSessions.objectSession")(function* (
+    this: WatchSessions,
+    truth: SessionTruth,
+    tokenHash: string,
+    now: number,
+  ) {
+    const owner = yield* sessionTokenOwner(this.#dependencies.database, "watch", tokenHash).pipe(
+      Effect.mapError(watchCheckUnavailable),
+    );
+    if (!owner) return null;
+    const answered = yield* Effect.result(
+      truth.watch({ userId: owner.userId, tokenHash, now, createdAt: owner.createdAt }),
+    );
+    if (Result.isFailure(answered)) return yield* watchCheckUnavailable();
+    const valid = answered.success;
+    if (!valid) return null;
+    const session: ActiveWatchSessionRow = {
+      watch_session_id: valid.watchSessionId,
+      user_id: owner.userId,
+      public_key: valid.publicKey,
+      expires_at: valid.expiresAt,
+    };
+    return session;
   }).bind(this);
 }

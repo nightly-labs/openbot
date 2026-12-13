@@ -14,6 +14,7 @@ export const messages = {
   "error.email.server": "邮件服务器拒绝了请求。请稍后重试。",
   "error.email.keywords": "此邮件服务器无法在邮件上保存标签。",
   "error.email.duplicate": "此项已存在。",
+  "error.email.limit": "此服务器已达到邮箱数量上限。请先移除一个邮箱，再添加另一个。",
   "error.email.missing": "此项已不存在。请重新加载邮件。",
   "error.email.tooLarge": "文件太大。请发送更少或更小的文件。",
   "error.email.filesGone": "附加的文件已不在服务器上。请移除后重新附加。",

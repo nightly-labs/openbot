@@ -12,9 +12,12 @@ const chunkGapMs = Number(process.env.FAKE_CHUNK_GAP_MS ?? 0);
 const quietMs = Number(process.env.FAKE_QUIET_MS ?? 0);
 const retryMs = Number(process.env.FAKE_RETRY_MS ?? 0);
 const rateRetryMs = Number(process.env.FAKE_RATE_RETRY_MS ?? 0);
+const compactMs = Number(process.env.FAKE_COMPACT_MS ?? 0);
 const loadSession = process.env.FAKE_NO_LOAD !== "1";
 const silentNew = process.env.FAKE_SILENT_NEW === "1";
 const sessionCapabilities = process.env.FAKE_RESUME === "1" ? { sessionCapabilities: { resume: {} } } : {};
+const resumeDelayMs = Number(process.env.FAKE_RESUME_DELAY_MS ?? 0);
+const listAnswer = process.env.FAKE_LIST ?? "answer";
 const resumed = new Set<string>();
 const held = new Map<string, HeldPrompt>();
 let count = 0;
@@ -24,9 +27,14 @@ function retryNotice(
   sessionId: string,
   attempt: number | null,
   message = "Timed out waiting for response headers",
+  type?: string,
 ): void {
-  const retry = attempt === null ? null : { attempt, error: { message } };
+  const retry = attempt === null ? null : { attempt, error: { message, ...(type ? { type } : {}) } };
   peer.update(sessionId, { sessionUpdate: "session_info_update", _meta: { "opencode/retry": retry } });
+}
+
+function grokCompaction(peer: AcpPeer, sessionId: string, sessionUpdate: string): void {
+  peer.notify("_x.ai/session_notification", { sessionId, update: { sessionUpdate } });
 }
 
 function setup(sessionId: string) {
@@ -50,8 +58,16 @@ function restore(request: AcpRequest, peer: AcpPeer): void {
   const sessionId = request.params.sessionId ?? "";
   logEntry({ event: request.method, sessionId });
   if (request.method === "session/resume") resumed.add(sessionId);
-  peer.reply(request, setup(sessionId));
+  setTimeout(() => peer.reply(request, setup(sessionId)), request.method === "session/resume" ? resumeDelayMs : 0);
 }
+
+function listSessions(request: AcpRequest, peer: AcpPeer): void {
+  logEntry({ event: "session/list" });
+  if (listAnswer === "answer") peer.reply(request, {});
+  if (listAnswer === "busy") setInterval(() => peer.notify("_fake/working", {}), 100);
+}
+
+if (listAnswer === "noisy") setInterval(() => process.stderr.write("working\n"), 100);
 
 function promptText(params: AcpParams): string {
   const text = (params.prompt ?? []).map((block) => block.text ?? "").join("");
@@ -78,6 +94,7 @@ serveFakeAcpAgent(
     },
     "session/load": restore,
     "session/resume": restore,
+    "session/list": listSessions,
     "session/set_config_option": (request, peer) =>
       peer.reply(request, { configOptions: setup(request.params.sessionId ?? "").configOptions }),
     "session/prompt": (request, peer) => {
@@ -115,14 +132,40 @@ serveFakeAcpAgent(
           );
         return;
       }
+      if (text === "compact-slow") {
+        grokCompaction(peer, sessionId, "auto_compact_started");
+        setTimeout(() => {
+          grokCompaction(peer, sessionId, "auto_compact_completed");
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, compactMs);
+        return;
+      }
+      if (text === "compact-fail-hang") {
+        grokCompaction(peer, sessionId, "auto_compact_started");
+        setTimeout(() => grokCompaction(peer, sessionId, "auto_compact_failed"), compactMs);
+        return;
+      }
       if (text === "retry-rate-limit") {
         for (let attempt = 2; attempt <= 4; attempt += 1)
           setTimeout(
             () => {
               if (attempt > 2) retryNotice(peer, sessionId, null);
-              retryNotice(peer, sessionId, attempt, "Rate limit exceeded");
+              retryNotice(peer, sessionId, attempt, "Rate limit exceeded", "provider.rate-limit");
             },
             rateRetryMs * (attempt - 1),
+          );
+        setTimeout(() => {
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, rateRetryMs * 3.5);
+        return;
+      }
+      if (text === "vibe-retry") {
+        for (let attempt = 1; attempt <= 3; attempt += 1)
+          setTimeout(
+            () => peer.notify("_session/retrying", { sessionId, category: "server_error", detail: "HTTP 503" }),
+            rateRetryMs * attempt,
           );
         setTimeout(() => {
           peer.say(sessionId, "ok");

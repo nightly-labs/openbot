@@ -126,7 +126,9 @@ async function main(): Promise<void> {
         const opened = await call("open", { url: `https://${site.website}` });
         const unread = openedTabSchema.safeParse(opened);
         if (unread.success) tabId = unread.data.tab.id;
-        let page: Page = pageSchema.parse(unread.success ? await call("snapshot", { tabId, image: "never" }) : opened);
+        let page: Page = pageSchema.parse(
+          unread.success ? await call("snapshot", { tabId, image: "never", full: true }) : opened,
+        );
         tabId = page.tabId;
         const note = (next: Page) => {
           page = next;
@@ -137,11 +139,11 @@ async function main(): Promise<void> {
         for (let read = 0; read < 4 && page.challenge; read += 1) {
           const { status, target } = page.challenge;
           if (status === "checking") {
-            note(pageSchema.parse(await call("snapshot", { tabId, image: "never" })));
+            note(pageSchema.parse(await call("snapshot", { tabId, image: "never", full: true })));
           } else if (status === "click-once" && target && !result.clicked) {
             result.clicked = true;
             await call("click", { tabId, target });
-            note(pageSchema.parse(await call("snapshot", { tabId, image: "never" })));
+            note(pageSchema.parse(await call("snapshot", { tabId, image: "never", full: true })));
           } else break;
         }
         if (!page.challenge && (page.elements?.length ?? 0) === 0) {
@@ -154,7 +156,7 @@ async function main(): Promise<void> {
             if (typeof length === "number" && length > 200) break;
             await new Promise((resolve) => setTimeout(resolve, 500));
           }
-          note(pageSchema.parse(await call("snapshot", { tabId, image: "never" })));
+          note(pageSchema.parse(await call("snapshot", { tabId, image: "never", full: true })));
         }
         result.url = page.url;
         if (page.title !== undefined) result.title = page.title;

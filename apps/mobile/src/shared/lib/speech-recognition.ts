@@ -8,7 +8,17 @@ type Recognizer = NonNullable<typeof speechRecognition>;
 
 export type SupportedLocales = { locales: string[]; installedLocales: string[] };
 
-const DEFAULT_SERVICE_WAIT_MS = 2000;
+const LOCALE_WAIT_MS = 2000;
+
+const NO_LOCALES: SupportedLocales = { locales: [], installedLocales: [] };
+
+function withinLocaleWait<T>(lookup: Promise<T>, late: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(late), LOCALE_WAIT_MS);
+  });
+  return Promise.race([lookup, waited]).finally(() => clearTimeout(timer));
+}
 
 function defaultServicePackage(module: Recognizer): string {
   try {
@@ -21,22 +31,18 @@ function defaultServicePackage(module: Recognizer): string {
 function defaultServiceLocales(module: Recognizer): Promise<string[]> {
   const androidRecognitionServicePackage = defaultServicePackage(module);
   if (!androidRecognitionServicePackage) return Promise.resolve([]);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<string[]>((resolve) => {
-    timer = setTimeout(() => resolve([]), DEFAULT_SERVICE_WAIT_MS);
-  });
   const listed = module.getSupportedLocales({ androidRecognitionServicePackage }).then(
     ({ locales }) => locales,
     (): string[] => [],
   );
-  return Promise.race([listed, late]).finally(() => clearTimeout(timer));
+  return withinLocaleWait(listed, []);
 }
 
 export async function recognitionLocales(module: Recognizer): Promise<SupportedLocales> {
   let onDevice: SupportedLocales | null = null;
   let failure: unknown;
   try {
-    onDevice = await module.getSupportedLocales({});
+    onDevice = await withinLocaleWait(module.getSupportedLocales({}), NO_LOCALES);
   } catch (error) {
     failure = error;
   }

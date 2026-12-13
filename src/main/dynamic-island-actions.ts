@@ -10,10 +10,9 @@ import type { PromptResponder } from "../backend/agent/attention-registry";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 
-export type CriticalAction = Extract<
-  DynamicIslandAction,
-  { type: "answer-prompt" | "respond-approval" | "send-message" | "stop-agent" }
->;
+export type CriticalAction =
+  | Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" | "stop-agent" }>
+  | (Extract<DynamicIslandAction, { type: "send-message" }> & { attachmentDraftIds?: string[] });
 
 export interface DynamicIslandActionAgent {
   respondToPrompt(
@@ -49,7 +48,12 @@ export const performDynamicIslandCriticalAction = Effect.fn("DynamicIsland.criti
 ) {
   const { decodeVoid, decodeQueuedMessageReceipt } = decoders;
   if (action.type === "send-message") {
-    const input = { agentId: action.agentId, text: action.text, clientMessageId: action.clientMessageId };
+    const input = {
+      agentId: action.agentId,
+      text: action.text,
+      ...(action.attachmentDraftIds?.length ? { attachmentDraftIds: action.attachmentDraftIds } : {}),
+      clientMessageId: action.clientMessageId,
+    };
     return yield* action.serverId === LOCAL_SERVER_ID
       ? local.sendMessage(input, sender()).pipe(Effect.asVoid)
       : remote

@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Option, Schedule, Schema } from "effect";
 
 const SCHEMA_VERSION = 3;
 const SAMPLE_INTERVAL_MILLISECONDS = 5 * 60 * 1_000;
 const FETCH_TIMEOUT_MILLISECONDS = 5_000;
+const DEFAULT_WORKER_HEALTH_PORT_BASE = 9650;
 const WEBHOOK_ANSWER_STATUSES = ["200", "202", "400", "401", "404", "413", "415", "429", "503"] as const;
 const WEBHOOK_COUNTERS = [
   ["webhook_waits", "openbot_remote_webhook_waits_total"],
@@ -114,6 +115,43 @@ function networkInterval(previous: NetworkSample | null, current: NetworkSample 
 
 const total = (page: string, name: string) => samples(page, name).reduce((sum, sample) => sum + sample.value, 0);
 
+interface CpuSample {
+  seconds: number;
+  at: number;
+  startedAt: number;
+}
+
+function cpuCorePct(previous: CpuSample | null, current: CpuSample | null) {
+  if (!previous || !current || current.startedAt !== previous.startedAt || current.at <= previous.at) return null;
+  if (current.seconds < previous.seconds) return null;
+  const elapsedSeconds = (current.at - previous.at) / 1_000;
+  return Math.round((1_000 * (current.seconds - previous.seconds)) / elapsedSeconds) / 10;
+}
+
+const eventLoopLag = (page: string) =>
+  page.includes("openbot_remote_event_loop_lag_max_milliseconds")
+    ? total(page, "openbot_remote_event_loop_lag_max_milliseconds")
+    : null;
+
+function processInterval(page: string, previous: CpuSample | null, current: CpuSample | null) {
+  const properties: Record<string, number> = {};
+  const lag = eventLoopLag(page);
+  if (lag !== null) properties.signal_event_loop_lag_max_ms = lag;
+  const cpu = cpuCorePct(previous, current);
+  if (cpu !== null) properties.signal_cpu_core_pct = cpu;
+  return properties;
+}
+
+function cpuSample(page: string): CpuSample | null {
+  return page.includes("openbot_remote_process_cpu_seconds_total")
+    ? {
+        seconds: total(page, "openbot_remote_process_cpu_seconds_total"),
+        at: Date.now(),
+        startedAt: total(page, "openbot_remote_process_start_time_seconds"),
+      }
+    : null;
+}
+
 const request = (url: string, source: CapacityReportError["source"], init: RequestInit = {}) =>
   Effect.tryPromise({
     try: async (signal) => {
@@ -130,17 +168,54 @@ const request = (url: string, source: CapacityReportError["source"], init: Reque
     catch: () => new CapacityReportError({ source }),
   });
 
+interface CapacityBase {
+  webhook: Map<string, number> | null;
+  network: NetworkSample | null;
+  cpu: CpuSample | null;
+  workerCpu: Map<string, CpuSample | null>;
+}
+
+interface SignalWorker {
+  id: string;
+  metricsUrls: string[];
+}
+
 interface ReporterConfig {
   trackUrl: string;
   clientId: string;
   clientSecret: string;
   turnMetricsUrl: string;
   signalMetricsUrls: string[];
+  workers: SignalWorker[];
   signalMetricsToken: string;
   turnHost: string;
   intervalMilliseconds: number;
   networkRoutePath: string;
   networkDevicePath: string;
+}
+
+const urlList = (value: string) =>
+  value
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean);
+
+const WORKER_ID = /^[a-z0-9-]{1,32}$/u;
+const MAX_WORKERS = 24;
+
+function readWorkers(list: string, healthPortBase: number): SignalWorker[] {
+  const ids = list
+    .split(",")
+    .map((entry) => entry.trim().split("=")[0] ?? "")
+    .filter((id) => WORKER_ID.test(id))
+    .slice(0, MAX_WORKERS);
+  return ids.map((id, index) => {
+    const healthPort = healthPortBase + 2 * (index + 1);
+    return {
+      id,
+      metricsUrls: [`http://127.0.0.1:${healthPort}/metrics`, `http://127.0.0.1:${healthPort + 1}/metrics`],
+    };
+  });
 }
 
 function readConfig(environment: Record<string, string | undefined>): ReporterConfig | null {
@@ -154,10 +229,11 @@ function readConfig(environment: Record<string, string | undefined>): ReporterCo
     clientId,
     clientSecret,
     turnMetricsUrl: environment.TURN_METRICS_URL ?? "http://127.0.0.1:9641/metrics",
-    signalMetricsUrls: (environment.SIGNAL_METRICS_URL?.trim() || "http://127.0.0.1:9642/metrics")
-      .split(",")
-      .map((url) => url.trim())
-      .filter(Boolean),
+    signalMetricsUrls: urlList(environment.SIGNAL_METRICS_URL?.trim() || "http://127.0.0.1:9642/metrics"),
+    workers: readWorkers(
+      environment.SIGNAL_WORKERS ?? "",
+      Number(environment.SIGNAL_WORKER_HEALTH_PORT_BASE) || DEFAULT_WORKER_HEALTH_PORT_BASE,
+    ),
     signalMetricsToken,
     turnHost,
     intervalMilliseconds: Number(environment.CAPACITY_REPORT_INTERVAL_MS) || SAMPLE_INTERVAL_MILLISECONDS,
@@ -166,18 +242,51 @@ function readConfig(environment: Record<string, string | undefined>): ReporterCo
   };
 }
 
-const report = Effect.fn("CapacityReport.report")(function* (
-  config: ReporterConfig,
-  base: { webhook: Map<string, number> | null; network: NetworkSample | null },
-) {
-  const [network, turn, signal] = yield* Effect.all(
+const signalPage = (config: ReporterConfig, urls: string[]) =>
+  Effect.firstSuccessOf(
+    urls.map((url) => request(url, "signal", { headers: { Authorization: `Bearer ${config.signalMetricsToken}` } })),
+  );
+
+function workerProperties(config: ReporterConfig, pages: Option.Option<string>[], base: CapacityBase) {
+  const properties: Record<string, number> = { signal_workers: config.workers.length };
+  let up = 0;
+  let sockets = 0;
+  let peerConnections = 0;
+  const cpu: number[] = [];
+  const lag: number[] = [];
+  config.workers.forEach((worker, index) => {
+    const page = pages[index];
+    if (!page || Option.isNone(page)) {
+      base.workerCpu.set(worker.id, null);
+      return;
+    }
+    up += 1;
+    sockets += total(page.value, "openbot_remote_signal_sockets");
+    peerConnections += total(page.value, "openbot_remote_peer_connections");
+    const sample = cpuSample(page.value);
+    const pct = cpuCorePct(base.workerCpu.get(worker.id) ?? null, sample);
+    base.workerCpu.set(worker.id, sample);
+    if (pct !== null) cpu.push(pct);
+    const workerLag = eventLoopLag(page.value);
+    if (workerLag !== null) lag.push(workerLag);
+  });
+  properties.signal_workers_up = up;
+  properties.signal_worker_sockets = sockets;
+  properties.signal_worker_peer_connections = peerConnections;
+  if (cpu.length > 0) properties.signal_worker_cpu_core_pct_max = Math.max(...cpu);
+  if (lag.length > 0) properties.signal_worker_event_loop_lag_max_ms = Math.max(...lag);
+  return properties;
+}
+
+const report = Effect.fn("CapacityReport.report")(function* (config: ReporterConfig, base: CapacityBase) {
+  const [network, turn, signal, workerPages] = yield* Effect.all(
     [
       readNetwork(config),
       request(config.turnMetricsUrl, "turn"),
-      Effect.firstSuccessOf(
-        config.signalMetricsUrls.map((url) =>
-          request(url, "signal", { headers: { Authorization: `Bearer ${config.signalMetricsToken}` } }),
-        ),
+      signalPage(config, config.signalMetricsUrls),
+      Effect.all(
+        config.workers.map((worker) => signalPage(config, worker.metricsUrls).pipe(Effect.option)),
+        { concurrency: "unbounded" },
       ),
     ],
     { concurrency: "unbounded" },
@@ -197,6 +306,10 @@ const report = Effect.fn("CapacityReport.report")(function* (
   if (previous) Object.assign(properties, webhookInterval(signal, previous, counters));
   Object.assign(properties, networkInterval(base.network, network));
   if (network) base.network = network;
+  const cpu = cpuSample(signal);
+  Object.assign(properties, processInterval(signal, base.cpu, cpu));
+  base.cpu = cpu;
+  if (config.workers.length > 0) Object.assign(properties, workerProperties(config, workerPages, base));
   for (const type of ALLOCATION_TYPES.values()) properties[`turn_allocations_${type}`] = 0;
   for (const sample of samples(turn, "turn_total_allocations")) {
     const type = ALLOCATION_TYPES.get(sample.type);
@@ -221,10 +334,7 @@ const main = Effect.gen(function* () {
     );
     return;
   }
-  const base: { webhook: Map<string, number> | null; network: NetworkSample | null } = {
-    webhook: null,
-    network: null,
-  };
+  const base: CapacityBase = { webhook: null, network: null, cpu: null, workerCpu: new Map() };
   yield* Effect.suspend(() => report(config, base)).pipe(
     Effect.catch((error) => Effect.sync(() => console.warn("Capacity report failed.", { source: error.source }))),
     Effect.repeat(Schedule.spaced(config.intervalMilliseconds)),

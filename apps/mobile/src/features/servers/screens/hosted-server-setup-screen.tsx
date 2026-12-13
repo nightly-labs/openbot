@@ -8,6 +8,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import CircleX from "lucide-react-native/icons/circle-x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AppLogo } from "@/features/auth/components/app-logo";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
@@ -72,7 +73,6 @@ export function HostedServerSetupScreen() {
   const [server, setServer] = useState<HostedServerSummary | null>(() => knownHostedServer(serverId));
   const [missing, setMissing] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
   const listed = servers.some((entry) => entry.id === serverId);
   const status: HostedSetupStatus | null = missing ? "error" : server ? hostedSetupStatus(server, listed) : null;
   const settled = status !== null && hostedSetupSettled(status);
@@ -150,14 +150,14 @@ export function HostedServerSetupScreen() {
     if (!calls || retrying) return;
     void haptics.impact("medium");
     setRetrying(true);
-    setActionError(null);
     try {
       const next = await calls.wake(serverId);
       rememberHostedServer(next);
       setServer(next);
     } catch (cause) {
       const text = currentText();
-      setActionError(text.errorMessage(cause, text.t("mobile.server.hosted.wakeFailed")));
+      const title = text.t("mobile.server.hosted.wakeFailed");
+      showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
     } finally {
       setRetrying(false);
     }
@@ -220,11 +220,6 @@ export function HostedServerSetupScreen() {
       )}
 
       <View className="gap-3">
-        {actionError ? (
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {actionError}
-          </Typography.Paragraph>
-        ) : null}
         {missing || status === "payment" ? null : status === "ready" ? (
           <Button
             size="lg"

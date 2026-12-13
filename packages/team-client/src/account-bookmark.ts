@@ -10,10 +10,14 @@ function accountOrigin(url: string | URL): string | null {
   }
 }
 
-export function accountBookmarkHeaders(url: string | URL): Record<string, string> {
+export function accountBookmark(url: string | URL): string | null {
   const origin = accountOrigin(url);
-  const bookmark = origin === null ? undefined : bookmarks.get(origin);
-  return bookmark === undefined ? {} : { [ACCOUNT_BOOKMARK_HEADER]: bookmark };
+  return origin === null ? null : (bookmarks.get(origin) ?? null);
+}
+
+export function accountBookmarkHeaders(url: string | URL): Record<string, string> {
+  const bookmark = accountBookmark(url);
+  return bookmark === null ? {} : { [ACCOUNT_BOOKMARK_HEADER]: bookmark };
 }
 
 export function rememberAccountBookmark(

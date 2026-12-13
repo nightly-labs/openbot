@@ -47,8 +47,10 @@ export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Recor
     else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
     else if (input.mutedAgentIds?.has(agentId)) continue;
     else {
-      const unread = (input.unreadReplies[agentId] ?? 0) + (input.unreadThreadReplies?.[agentId] ?? 0);
-      if (unread > 0) states[agentId] = { kind: "unread", count: unread };
+      const own = input.unreadReplies[agentId] ?? 0;
+      const inThreads = input.unreadThreadReplies?.[agentId] ?? 0;
+      if (own > 0) states[agentId] = { kind: "unread", count: own + inThreads };
+      else if (inThreads > 0) states[agentId] = { kind: "unread", count: inThreads, inThreads: true };
       else if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
     }
   }

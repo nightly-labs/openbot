@@ -8,6 +8,7 @@ import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
+import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { parseBrowserToolText } from "./browser-snapshot-text";
 
 const argument = (name: string) => {
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
     };
     const image = (result: DynamicToolResult) => {
       const item = result.contentItems.find((content) => content.type === "inputImage");
-      assert(item?.type === "inputImage", "Missing tool image.");
+      assert(item?.type === "inputImage", result.success ? "Missing tool image." : text(result));
       return item.imageUrl;
     };
     const open = async (path: string) => {
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
 
     measurements.displayScaleFactor = screen.getPrimaryDisplay().scaleFactor;
     const page = await open("/box");
+    await waitForPresentedFrame(page.contents);
     const viewport = z
       .object({ width: z.number(), height: z.number(), scale: z.number() })
       .parse(
@@ -149,7 +151,7 @@ async function main(): Promise<void> {
     const reset = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
     assert.equal(reset.success, true, text(reset));
 
-    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never" })));
+    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never", full: true })));
     const boxElement = z
       .object({ elements: z.array(z.object({ ref: z.string(), name: z.string() })) })
       .parse(read)
@@ -233,7 +235,7 @@ async function main(): Promise<void> {
     measurements.longSnapshotResultChars = text(await call("snapshot", { tabId: long.tab.id, image: "never" })).length;
 
     const report = {
-      status: "passed",
+      status: "browser-complete",
       runId,
       sourceSha: argument("source-sha"),
       electron: process.versions.electron,

@@ -147,6 +147,9 @@ function decodeMobileConnectedDevice(value: unknown): MobileConnectedDevice {
     connectedAt: record.connectedAt,
     lastActiveAt: record.lastActiveAt,
     via: record.via === "link" ? "link" : "code",
+    ...(record.connectLinkHostId === undefined
+      ? {}
+      : { connectLinkHostId: requiredString(record, "connectLinkHostId") }),
   };
 }
 

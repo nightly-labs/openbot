@@ -1,0 +1,1160 @@
+diff --git a/android/src/main/java/expo/modules/camera/CameraViewModule.kt b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+index 62a1808a102174538f45599dc7e246d60e28d453..096303f52a88f6ec73e5e2178ca7f8a9bfbfd101 100644
+--- a/android/src/main/java/expo/modules/camera/CameraViewModule.kt
++++ b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+@@ -60,7 +60,8 @@ val cameraEvents = arrayOf(
+   "onFaceDetectionError",
+   "onPictureSaved",
+   "onAvailableLensesChanged",
+-  "onRecordingProgress"
++  "onRecordingProgress",
++  "onCameraRangeChanged"
+ )
+ 
+ val cameraPermissions = if (VRUtilities.isQuest()) {
+@@ -348,6 +349,18 @@ class CameraViewModule : Module() {
+         view.animateShutter = animate ?: true
+       }
+ 
++      Prop("exposureBias") { view, exposureBias: Float? ->
++        if (view.exposureBias != exposureBias) {
++          view.exposureBias = exposureBias
++        }
++      }
++
++      Prop("zoomFactor") { view, zoomFactor: Float? ->
++        if (view.zoomFactor != zoomFactor) {
++          view.zoomFactor = zoomFactor
++        }
++      }
++
+       Prop("zoom") { view, zoom: Float? ->
+         zoom?.let {
+           if (view.zoom != it) {
+diff --git a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+index a676d64e853b96fc838ea27165cf265929df91a1..c40fe433ff9591de2ae0068785f9fbc4b289812a 100644
+--- a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
++++ b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+@@ -54,6 +54,7 @@ import expo.modules.camera.common.BarcodeScannedEvent
+ import expo.modules.camera.common.CameraMountErrorEvent
+ import expo.modules.camera.common.PictureSavedEvent
+ import expo.modules.camera.common.RecordingProgressEvent
++import expo.modules.camera.common.CameraRangeEvent
+ import expo.modules.camera.records.BarcodeSettings
+ import expo.modules.camera.records.BarcodeType
+ import expo.modules.camera.records.CameraMode
+@@ -169,6 +170,18 @@ class ExpoCameraView(
+       setCameraZoom(value)
+     }
+ 
++  var zoomFactor: Float? = null
++    set(value) {
++      field = value
++      setCameraZoom(zoom)
++    }
++
++  var exposureBias: Float? = null
++    set(value) {
++      field = value
++      setCameraExposure()
++    }
++
+   var autoFocus: FocusMode = FocusMode.OFF
+     set(value) {
+       field = value
+@@ -247,6 +260,7 @@ class ExpoCameraView(
+   )
+ 
+   private val onRecordingProgress by EventDispatcher<RecordingProgressEvent>()
++  private val onCameraRangeChanged by EventDispatcher<CameraRangeEvent>()
+   private var lastRecordingProgressTimestamp = 0L
+ 
+   // Scanning-related properties
+@@ -680,17 +694,55 @@ class ExpoCameraView(
+   }
+ 
+   private fun setCameraZoom(value: Float) {
++    val factor = zoomFactor
++    if (factor != null) {
++      val state = camera?.cameraInfo?.zoomState?.value ?: return
++      camera?.cameraControl?.setZoomRatio(factor.coerceIn(state.minZoomRatio, state.maxZoomRatio))
++      return
++    }
+     val maxZoomRatio = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+     val targetZoomRatio = max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
+     camera?.cameraControl?.setZoomRatio(targetZoomRatio)
+   }
+ 
++  private fun setCameraExposure() {
++    val bias = exposureBias ?: return
++    val state = camera?.cameraInfo?.exposureState ?: return
++    val step = state.exposureCompensationStep.toFloat()
++    if (!state.isExposureCompensationSupported || step <= 0f) return
++    val range = state.exposureCompensationRange
++    val index = (bias / step).roundToInt().coerceIn(range.lower, range.upper)
++    if (index != state.exposureCompensationIndex) {
++      camera?.cameraControl?.setExposureCompensationIndex(index)
++    }
++  }
++
++  private fun emitCameraRange(cameraInfo: CameraInfo) {
++    val state = cameraInfo.zoomState.value ?: return
++    val minFactor = state.minZoomRatio.toDouble()
++    val lensFactors = if (minFactor < 1.0) listOf(minFactor, 1.0) else listOf(1.0)
++    val exposure = cameraInfo.exposureState
++    val step = if (exposure.isExposureCompensationSupported) exposure.exposureCompensationStep.toDouble() else 0.0
++    onCameraRangeChanged(
++      CameraRangeEvent(
++        minFactor,
++        state.maxZoomRatio.toDouble(),
++        lensFactors,
++        exposure.exposureCompensationRange.lower * step,
++        exposure.exposureCompensationRange.upper * step
++      )
++    )
++    setCameraZoom(zoom)
++    setCameraExposure()
++  }
++
+   private fun observeCameraState(cameraInfo: CameraInfo) {
+     cameraInfo.cameraState.observe(currentActivity) {
+       when (it.type) {
+         CameraState.Type.OPEN -> {
+           onCameraReady(Unit)
+           setTorchEnabled(enableTorch)
++          emitCameraRange(cameraInfo)
+         }
+ 
+         else -> {}
+diff --git a/android/src/main/java/expo/modules/camera/common/CommonEvents.kt b/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
+index cf475117d065541c7477382ab2cdc1e953f56a9d..5dec4852bbb815a199da10ebf7197e8cbcee497d 100644
+--- a/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
++++ b/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
+@@ -16,6 +16,15 @@ class BarcodeScannedEvent(
+   @Field val extra: Bundle?
+ ) : Record
+ 
++@OptimizedRecord
++class CameraRangeEvent(
++  @Field val minFactor: Double,
++  @Field val maxFactor: Double,
++  @Field val lensFactors: List<Double>,
++  @Field val minExposure: Double,
++  @Field val maxExposure: Double
++) : Record
++
+ @OptimizedRecord
+ class CameraMountErrorEvent(
+   @Field val message: String
+diff --git a/build/Camera.types.d.ts b/build/Camera.types.d.ts
+index 0be9079729dcb4b2f4f8cc179b1e8a9aba77ae47..1d744c21da6aee00a7b781591a5ce56b9e384c29 100644
+--- a/build/Camera.types.d.ts
++++ b/build/Camera.types.d.ts
+@@ -4,6 +4,34 @@ import type { Ref } from 'react';
+ import type { ViewProps } from 'react-native';
+ import type { AndroidBarcode } from './AndroidBarcode.types';
+ import type { PictureRef } from './PictureRef';
++export type CorrectedDocument = {
++    uri: string;
++    outline: number[][];
++};
++export type DocumentDetection = {
++    corners: number[][];
++    quad: number[][];
++};
++export type CameraRange = {
++    minFactor: number;
++    maxFactor: number;
++    lensFactors: number[];
++    minExposure: number;
++    maxExposure: number;
++};
++export type CameraControlPicker = {
++    id: string;
++    title: string;
++    symbol: string;
++    options: string[];
++    selected: number;
++};
++export type CameraControlChange = {
++    zoomFactor?: number;
++    exposureBias?: number;
++    pickerId?: string;
++    pickerIndex?: number;
++};
+ export type CameraType = 'front' | 'back';
+ /**
+  * Flash mode for the camera.
+@@ -377,6 +405,11 @@ export type CameraViewProps = ViewProps & {
+      * @default 0
+      */
+     zoom?: number;
++    zoomFactor?: number;
++    exposureBias?: number;
++    cameraControls?: CameraControlPicker[];
++    captureButton?: boolean;
++    documentDetection?: boolean;
+     /**
+      * Used to select image or video output.
+      * @default 'picture'
+@@ -524,6 +557,10 @@ export type CameraViewProps = ViewProps & {
+      * @platform ios
+      */
+     onAvailableLensesChanged?: (event: AvailableLenses) => void;
++    onCameraRangeChanged?: (event: CameraRange) => void;
++    onCameraControlChanged?: (event: CameraControlChange) => void;
++    onCaptureButton?: () => void;
++    onDocumentDetected?: (event: DocumentDetection) => void;
+     /**
+      * Callback invoked repeatedly while a video recording is in progress.
+      * The values are read from the native recorder, so they track the media actually written to disk.
+diff --git a/build/CameraView.d.ts b/build/CameraView.d.ts
+index 11144cc15076e954168b1b13280331e1e297c08e..8b2791ccfa8bbb2ee801344c39eed3d337b00f9e 100644
+--- a/build/CameraView.d.ts
++++ b/build/CameraView.d.ts
+@@ -1,6 +1,6 @@
+ import { type EventSubscription } from 'expo';
+ import { Component } from 'react';
+-import type { CameraCapturedPicture, CameraOrientation, CameraPictureOptions, CameraViewProps, CameraRecordingOptions, CameraViewRef, DocumentScanningOptions, DocumentScanningResult, ScanningOptions, ScanningResult, VideoCodec, AvailableLenses, LensInfo, RecordingProgress } from './Camera.types';
++import type { CameraCapturedPicture, CameraOrientation, CameraPictureOptions, CameraViewProps, CameraRecordingOptions, CameraViewRef, DocumentScanningOptions, DocumentScanningResult, ScanningOptions, ScanningResult, VideoCodec, AvailableLenses, LensInfo, RecordingProgress, CorrectedDocument } from './Camera.types';
+ import type { PictureRef } from './PictureRef';
+ export default class CameraView extends Component<CameraViewProps> {
+     /**
+@@ -141,6 +141,8 @@ export default class CameraView extends Component<CameraViewProps> {
+      * @platform android
+      * @platform ios
+      */
++    static isLiveDocumentDetectionAvailable: boolean;
++    static correctDocumentAsync(uri: string, outline?: number[][], exact?: boolean): Promise<CorrectedDocument | null>;
+     static scanDocumentAsync(options?: DocumentScanningOptions): Promise<DocumentScanningResult | null>;
+     /**
+      * Invokes the `listener` function when a bar code has been successfully scanned. The callback is provided with
+diff --git a/build/CameraView.js b/build/CameraView.js
+index f00bbe0a474d6e6d364abcba3f0d2e32afc20e06..b47b0680e8a51fc5884c485d34f357f0b8d89b95 100644
+--- a/build/CameraView.js
++++ b/build/CameraView.js
+@@ -168,7 +168,14 @@ export default class CameraView extends Component {
+    *
+    * @platform android
+    * @platform ios
+-   */ static async scanDocumentAsync(options) {
++   */ static isLiveDocumentDetectionAvailable = Platform.OS === 'ios' && typeof CameraManager.correctDocumentAsync === 'function';
++    static async correctDocumentAsync(uri, outline, exact) {
++        if (!CameraView.isLiveDocumentDetectionAvailable) {
++            return null;
++        }
++        return await CameraManager.correctDocumentAsync(uri, outline ?? null, exact ?? false) ?? null;
++    }
++    static async scanDocumentAsync(options) {
+         if (Platform.OS === 'web' || !CameraView.isDocumentScannerAvailable) {
+             return null;
+         }
+@@ -226,6 +233,18 @@ export default class CameraView extends Component {
+     _onAvailableLensesChanged = ({ nativeEvent })=>{
+         this.props.onAvailableLensesChanged?.(nativeEvent);
+     };
++    _onDocumentDetected = ({ nativeEvent })=>{
++        this.props.onDocumentDetected?.(nativeEvent);
++    };
++    _onCameraRangeChanged = ({ nativeEvent })=>{
++        this.props.onCameraRangeChanged?.(nativeEvent);
++    };
++    _onCameraControlChanged = ({ nativeEvent })=>{
++        this.props.onCameraControlChanged?.(nativeEvent);
++    };
++    _onCaptureButton = ()=>{
++        this.props.onCaptureButton?.();
++    };
+     _onMountError = ({ nativeEvent })=>{
+         this.props.onMountError?.(nativeEvent);
+     };
+@@ -266,6 +285,10 @@ export default class CameraView extends Component {
+             onMountError: this._onMountError,
+             onBarcodeScanned: onBarcodeScanned,
+             onAvailableLensesChanged: this._onAvailableLensesChanged,
++            onCameraRangeChanged: this._onCameraRangeChanged,
++            onCameraControlChanged: this._onCameraControlChanged,
++            onCaptureButton: this._onCaptureButton,
++            onDocumentDetected: this._onDocumentDetected,
+             onPictureSaved: _onPictureSaved,
+             onResponsiveOrientationChanged: this._onResponsiveOrientationChanged,
+             onRecordingProgress: this._onRecordingProgress
+diff --git a/ios/CameraViewModule.swift b/ios/CameraViewModule.swift
+index 51baba655952d7fd07607bd08e96b0027734da80..103cdf91bf2cf020cbe4f53c8373970fe69f06f1 100644
+--- a/ios/CameraViewModule.swift
++++ b/ios/CameraViewModule.swift
+@@ -4,7 +4,7 @@ import AVFoundation
+ import ExpoModulesCore
+ import VisionKit
+ 
+-let cameraEvents = ["onCameraReady", "onMountError", "onPictureSaved", "onBarcodeScanned", "onResponsiveOrientationChanged", "onAvailableLensesChanged", "onRecordingProgress"]
++let cameraEvents = ["onCameraReady", "onMountError", "onPictureSaved", "onBarcodeScanned", "onResponsiveOrientationChanged", "onAvailableLensesChanged", "onRecordingProgress", "onCameraRangeChanged", "onCameraControlChanged", "onCaptureButton", "onDocumentDetected"]
+ 
+ struct ScannerContext {
+   var controller: Any?
+@@ -131,6 +131,32 @@ public final class CameraViewModule: Module, ScannerResultHandler {
+         }
+       }
+ 
++      Prop("documentDetection") { (view, enabled: Bool?) in
++        view.detectsDocuments = enabled ?? false
++      }
++
++      Prop("exposureBias") { (view, exposureBias: Double?) in
++        let next = exposureBias.map { Float($0) }
++        if view.exposureBias != next {
++          view.exposureBias = next
++        }
++      }
++
++      Prop("cameraControls") { (view, pickers: [CameraControlPicker]?) in
++        view.cameraControlPickers = pickers
++      }
++
++      Prop("captureButton") { (view, enabled: Bool?) in
++        view.capturesWithButtons = enabled ?? false
++      }
++
++      Prop("zoomFactor") { (view, zoomFactor: Double?) in
++        let next = zoomFactor.map { CGFloat($0) }
++        if view.zoomFactor != next {
++          view.zoomFactor = next
++        }
++      }
++
+       Prop("zoom") { (view, zoom: Double?) in
+         if let zoom, fabs(view.zoom - zoom) > Double.ulpOfOne {
+           view.zoom = zoom
+@@ -354,6 +380,14 @@ public final class CameraViewModule: Module, ScannerResultHandler {
+       }
+     }
+ 
++    AsyncFunction("correctDocumentAsync") { (uri: String, hint: [[Double]]?, exact: Bool?) -> [String: Any]? in
++      guard let url = URL(string: uri) else {
++        throw DocumentScanFailedException("the photo address is not valid")
++      }
++      let path = FileSystemUtilities.generatePathInCache(self.appContext, in: "DocumentScanner", extension: ".jpg")
++      return try DocumentDetector.correct(url, hint: hint.flatMap { DocumentQuad($0) }, exact: exact ?? false, writeTo: path)
++    }
++
+     AsyncFunction("scanDocumentAsync") { (options: DocumentScannerOptions?) -> [String: Any]? in
+       try await self.scanDocument(options: options ?? DocumentScannerOptions())
+     }
+diff --git a/node_modules/expo-camera/ios/Current/CameraControls.swift b/ios/Current/CameraControls.swift
+new file mode 100644
+index 0000000000000000000000000000000000000000..63ab8d966d82a49961eb4bc17b6c0b943d63f70e
+--- /dev/null
++++ b/ios/Current/CameraControls.swift
+@@ -0,0 +1,129 @@
++import AVFoundation
++import ExpoModulesCore
++
++struct CameraControlPicker: Record {
++  @Field var id: String = ""
++  @Field var title: String = ""
++  @Field var symbol: String = ""
++  @Field var options: [String] = []
++  @Field var selected: Int = 0
++
++  var layout: [String] {
++    [id, title, symbol] + options
++  }
++}
++
++final class CameraControls: NSObject {
++  private let session: AVCaptureSession
++  private let controlsQueue = DispatchQueue(label: "cameraControlsQueue")
++  private let onChange: ([String: Any]) -> Void
++  private var pickers: [CameraControlPicker]?
++  private var device: AVCaptureDevice?
++  private var zoomUnit: CGFloat = 1
++  private var indexPickers: [String: AnyObject] = [:]
++  private var lastHardwareChange = Date.distantPast
++
++  init(session: AVCaptureSession, onChange: @escaping ([String: Any]) -> Void) {
++    self.session = session
++    self.onChange = onChange
++  }
++
++  var isDrivingDevice: Bool {
++    Date().timeIntervalSince(lastHardwareChange) < 0.5
++  }
++
++  func update(_ next: [CameraControlPicker]?) {
++    let previous = pickers
++    pickers = next
++    guard let next, let previous, next.map(\.layout) == previous.map(\.layout) else {
++      rebuild()
++      return
++    }
++    guard #available(iOS 18.0, *) else {
++      return
++    }
++    for picker in next {
++      guard let control = indexPickers[picker.id] as? AVCaptureIndexPicker else {
++        continue
++      }
++      let index = max(0, min(control.numberOfIndexes - 1, picker.selected))
++      controlsQueue.async {
++        if control.selectedIndex != index {
++          control.selectedIndex = index
++        }
++      }
++    }
++  }
++
++  func attach(_ device: AVCaptureDevice, zoomUnit: CGFloat) {
++    self.device = device
++    self.zoomUnit = zoomUnit
++    rebuild()
++  }
++
++  private func emit(_ change: [String: Any], drivesDevice: Bool) {
++    DispatchQueue.main.async { [weak self] in
++      guard let self else {
++        return
++      }
++      if drivesDevice {
++        self.lastHardwareChange = Date()
++      }
++      self.onChange(change)
++    }
++  }
++
++  private func rebuild() {
++    guard #available(iOS 18.0, *), session.supportsControls else {
++      return
++    }
++    if session.controlsDelegate == nil {
++      session.setControlsDelegate(self, queue: controlsQueue)
++    }
++    session.beginConfiguration()
++    defer { session.commitConfiguration() }
++    for control in session.controls {
++      session.removeControl(control)
++    }
++    indexPickers = [:]
++    guard let pickers, let device else {
++      return
++    }
++    let unit = zoomUnit
++    var controls: [AVCaptureControl] = [
++      AVCaptureSystemZoomSlider(device: device) { [weak self] factor in
++        self?.emit(["zoomFactor": Double(factor / unit)], drivesDevice: true)
++      },
++      AVCaptureSystemExposureBiasSlider(device: device) { [weak self] bias in
++        self?.emit(["exposureBias": Double(bias)], drivesDevice: true)
++      }
++    ]
++    for picker in pickers where !picker.options.isEmpty {
++      let control = AVCaptureIndexPicker(picker.title, symbolName: picker.symbol, localizedIndexTitles: picker.options)
++      let id = picker.id
++      control.setActionQueue(controlsQueue) { [weak self] index in
++        self?.emit(["pickerId": id, "pickerIndex": index], drivesDevice: false)
++      }
++      let selected = max(0, min(picker.options.count - 1, picker.selected))
++      controlsQueue.sync {
++        control.selectedIndex = selected
++      }
++      indexPickers[id] = control
++      controls.append(control)
++    }
++    for control in controls.prefix(session.maxControlsCount) where session.canAddControl(control) {
++      session.addControl(control)
++    }
++  }
++}
++
++@available(iOS 18.0, *)
++extension CameraControls: AVCaptureSessionControlsDelegate {
++  func sessionControlsDidBecomeActive(_ session: AVCaptureSession) {}
++
++  func sessionControlsWillEnterFullscreenAppearance(_ session: AVCaptureSession) {}
++
++  func sessionControlsWillExitFullscreenAppearance(_ session: AVCaptureSession) {}
++
++  func sessionControlsDidBecomeInactive(_ session: AVCaptureSession) {}
++}
+diff --git a/ios/Current/CameraSessionManager.swift b/ios/Current/CameraSessionManager.swift
+index 9ac259afa1a6136e94883dfb8fd5624034aaa9aa..edfa31944189b09b74b5ce07fc7124b61f3b479c 100644
+--- a/ios/Current/CameraSessionManager.swift
++++ b/ios/Current/CameraSessionManager.swift
+@@ -14,6 +14,8 @@ protocol CameraSessionManagerDelegate: AnyObject {
+   var torchEnabled: Bool { get }
+   var autoFocus: AVCaptureDevice.FocusMode { get }
+   var zoom: CGFloat { get }
++  var zoomFactor: CGFloat? { get }
++  var exposureBias: Float? { get }
+   var onMountError: EventDispatcher { get }
+   var onCameraReady: EventDispatcher { get }
+   var permissionsManager: EXPermissionsInterface? { get }
+@@ -21,6 +23,7 @@ protocol CameraSessionManagerDelegate: AnyObject {
+   var barcodeScanner: BarcodeScanner? { get }
+ 
+   func emitAvailableLenses()
++  func cameraDeviceDidChange(_ device: AVCaptureDevice, range: [String: Any], zoomUnit: CGFloat)
+   func configurePreviewRotation()
+ }
+ 
+@@ -218,7 +221,28 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+     do {
+       try device.lockForConfiguration()
+       defer { device.unlockForConfiguration() }
+-      device.videoZoomFactor = minZoomFactor * pow(device.activeFormat.videoMaxZoomFactor / minZoomFactor, delegate.zoom)
++      if let zoomFactor = delegate.zoomFactor {
++        device.videoZoomFactor = max(device.minAvailableVideoZoomFactor, min(device.maxAvailableVideoZoomFactor, zoomFactor * minZoomFactor))
++      } else {
++        device.videoZoomFactor = minZoomFactor * pow(device.activeFormat.videoMaxZoomFactor / minZoomFactor, delegate.zoom)
++      }
++    } catch {
++      log.info("\(#function): \(error.localizedDescription)")
++    }
++  }
++
++  func updateExposure() {
++    guard let device = captureDeviceInput?.device, let bias = delegate?.exposureBias else {
++      return
++    }
++
++    do {
++      try device.lockForConfiguration()
++      defer { device.unlockForConfiguration() }
++      let target = max(device.minExposureTargetBias, min(device.maxExposureTargetBias, bias))
++      if device.exposureTargetBias != target {
++        device.setExposureTargetBias(target, completionHandler: nil)
++      }
+     } catch {
+       log.info("\(#function): \(error.localizedDescription)")
+     }
+@@ -341,6 +365,20 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+     return CGFloat(truncating: switchOver)
+   }
+ 
++  private func deviceDidChange(_ device: AVCaptureDevice) {
++    let unit = minZoomFactor
++    let lensFactors = [CGFloat(1.0)] + device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
++    updateZoom()
++    updateExposure()
++    delegate?.cameraDeviceDidChange(device, range: [
++      "minFactor": Double(device.minAvailableVideoZoomFactor / unit),
++      "maxFactor": Double(device.maxAvailableVideoZoomFactor / unit),
++      "lensFactors": lensFactors.map { Double($0 / unit) },
++      "minExposure": Double(device.minExposureTargetBias),
++      "maxExposure": Double(device.maxExposureTargetBias)
++    ], zoomUnit: unit)
++  }
++
+   private func addDevice(_ device: AVCaptureDevice, minZoomFactor: CGFloat = 1.0) {
+     guard let delegate else {
+       return
+@@ -348,7 +386,7 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+ 
+     self.minZoomFactor = minZoomFactor
+     if captureDeviceInput?.device.uniqueID == device.uniqueID {
+-      updateZoom()
++      deviceDidChange(device)
+       return
+     }
+ 
+@@ -367,7 +405,7 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+       if session.canAddInput(deviceInput) {
+         session.addInput(deviceInput)
+         captureDeviceInput = deviceInput
+-        updateZoom()
++        deviceDidChange(device)
+       }
+     } catch {
+       delegate.onMountError(["message": "Camera could not be started - \(error.localizedDescription)"])
+diff --git a/ios/Current/CameraView.swift b/ios/Current/CameraView.swift
+index 4fcefeaf556e8a411b0f20112249b9c5a4ad862e..75a9d2825aceadcafdc85b5161ed7b4c2d49ea1a 100644
+--- a/ios/Current/CameraView.swift
++++ b/ios/Current/CameraView.swift
+@@ -1,4 +1,5 @@
+ import UIKit
++import AVKit
+ @preconcurrency import ExpoModulesCore
+ import CoreMotion
+ 
+@@ -147,6 +148,86 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
+     }
+   }
+ 
++  private var documentDetector: DocumentDetector?
++
++  var detectsDocuments = false {
++    didSet {
++      guard detectsDocuments != oldValue else {
++        return
++      }
++      if detectsDocuments {
++        let detector = DocumentDetector(
++          session: sessionManager.session,
++          sessionQueue: sessionQueue,
++          previewLayer: previewLayer
++        ) { [weak self] detection in
++          self?.onDocumentDetected(detection)
++        }
++        documentDetector = detector
++        detector.start()
++      } else {
++        documentDetector?.stop()
++        documentDetector = nil
++      }
++    }
++  }
++
++  var zoomFactor: CGFloat? {
++    didSet {
++      guard !cameraControls.isDrivingDevice else {
++        return
++      }
++      sessionQueue.async {
++        self.sessionManager.updateZoom()
++      }
++    }
++  }
++
++  var exposureBias: Float? {
++    didSet {
++      guard !cameraControls.isDrivingDevice else {
++        return
++      }
++      sessionQueue.async {
++        self.sessionManager.updateExposure()
++      }
++    }
++  }
++
++  private var cameraControls: CameraControls!
++
++  var cameraControlPickers: [CameraControlPicker]? {
++    didSet {
++      let pickers = cameraControlPickers
++      let controls: CameraControls = cameraControls
++      sessionQueue.async {
++        controls.update(pickers)
++      }
++    }
++  }
++
++  private var captureInteraction: UIInteraction?
++
++  var capturesWithButtons = false {
++    didSet {
++      guard capturesWithButtons != oldValue, #available(iOS 17.2, *) else {
++        return
++      }
++      if capturesWithButtons {
++        let interaction = AVCaptureEventInteraction { [weak self] event in
++          if event.phase == .ended {
++            self?.onCaptureButton()
++          }
++        }
++        addInteraction(interaction)
++        captureInteraction = interaction
++      } else if let captureInteraction {
++        removeInteraction(captureInteraction)
++        self.captureInteraction = nil
++      }
++    }
++  }
++
+   // MARK: - Events
+ 
+   let onCameraReady = EventDispatcher()
+@@ -155,6 +236,10 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
+   let onBarcodeScanned = EventDispatcher()
+   let onResponsiveOrientationChanged = EventDispatcher()
+   let onAvailableLensesChanged = EventDispatcher()
++  let onCameraRangeChanged = EventDispatcher()
++  let onCameraControlChanged = EventDispatcher()
++  let onCaptureButton = EventDispatcher()
++  let onDocumentDetected = EventDispatcher()
+   let onRecordingProgress = EventDispatcher()
+ 
+   internal var deviceOrientation: UIInterfaceOrientation {
+@@ -170,6 +255,9 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
+     photoCapture = CameraPhotoCapture(delegate: self)
+     videoRecording = CameraVideoRecording(delegate: self)
+     session = sessionManager.session
++    cameraControls = CameraControls(session: sessionManager.session) { [weak self] change in
++      self?.onCameraControlChanged(change)
++    }
+ 
+     setupPreview()
+     barcodeScanner = createBarcodeScanner()
+@@ -247,6 +335,13 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
+     }
+   }
+ 
++  func cameraDeviceDidChange(_ device: AVCaptureDevice, range: [String: Any], zoomUnit: CGFloat) {
++    cameraControls.attach(device, zoomUnit: zoomUnit)
++    DispatchQueue.main.async { [weak self] in
++      self?.onCameraRangeChanged(range)
++    }
++  }
++
+   func emitAvailableLenses() {
+     DispatchQueue.main.async { [weak self] in
+       guard let self else {
+diff --git a/node_modules/expo-camera/ios/Current/DocumentDetector.swift b/ios/Current/DocumentDetector.swift
+new file mode 100644
+index 0000000000000000000000000000000000000000..4db3073fd8945a7f066cd22342f0b4260c645790
+--- /dev/null
++++ b/ios/Current/DocumentDetector.swift
+@@ -0,0 +1,323 @@
++import AVFoundation
++import CoreImage
++import UIKit
++import Vision
++
++struct DocumentQuad {
++  let points: [CGPoint]
++
++  init(points: [CGPoint]) {
++    self.points = points
++  }
++
++  init(_ observation: VNRectangleObservation) {
++    points = [observation.topLeft, observation.topRight, observation.bottomRight, observation.bottomLeft]
++      .map { CGPoint(x: $0.x, y: 1 - $0.y) }
++  }
++
++  init?(_ values: [[Double]]) {
++    guard values.count == 4, values.allSatisfy({ $0.count == 2 }) else {
++      return nil
++    }
++    points = values.map { CGPoint(x: $0[0], y: $0[1]) }
++  }
++
++  var values: [[Double]] {
++    points.map { [Double($0.x), Double($0.y)] }
++  }
++
++  var bounds: CGRect {
++    let xs = points.map(\.x)
++    let ys = points.map(\.y)
++    return CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
++  }
++
++  var area: CGFloat {
++    var sum: CGFloat = 0
++    for index in points.indices {
++      let next = points[(index + 1) % points.count]
++      sum += points[index].x * next.y - next.x * points[index].y
++    }
++    return abs(sum) / 2
++  }
++
++  func distance(to other: DocumentQuad) -> CGFloat {
++    zip(points, other.points).map { hypot($0.x - $1.x, $0.y - $1.y) }.reduce(0, +) / 4
++  }
++
++  func overlap(with other: DocumentQuad) -> CGFloat {
++    let shared = bounds.intersection(other.bounds)
++    guard !shared.isNull else {
++      return 0
++    }
++    let sharedArea = shared.width * shared.height
++    let union = bounds.width * bounds.height + other.bounds.width * other.bounds.height - sharedArea
++    return union > 0 ? sharedArea / union : 0
++  }
++
++  func blended(toward other: DocumentQuad, by amount: CGFloat) -> DocumentQuad {
++    DocumentQuad(points: zip(points, other.points).map {
++      CGPoint(x: $0.x + ($1.x - $0.x) * amount, y: $0.y + ($1.y - $0.y) * amount)
++    })
++  }
++}
++
++struct DocumentCandidates {
++  let rectangles: [DocumentQuad]
++  let segment: DocumentQuad?
++  let segmentConfidence: Float
++
++  static func find(with handler: VNImageRequestHandler) -> DocumentCandidates {
++    let rectangles = VNDetectRectanglesRequest()
++    rectangles.maximumObservations = 6
++    rectangles.minimumConfidence = 0.7
++    rectangles.minimumSize = 0.15
++    rectangles.minimumAspectRatio = 0.3
++    rectangles.maximumAspectRatio = 1
++    rectangles.quadratureTolerance = 30
++    let segmentation = VNDetectDocumentSegmentationRequest()
++    try? handler.perform([rectangles, segmentation])
++    let observation = segmentation.results?.first
++    return DocumentCandidates(
++      rectangles: (rectangles.results ?? []).map { DocumentQuad($0) },
++      segment: observation.map { DocumentQuad($0) },
++      segmentConfidence: observation?.confidence ?? 0
++    )
++  }
++
++  var best: DocumentQuad? {
++    if let segment {
++      let matching = rectangles
++        .map { ($0, $0.overlap(with: segment)) }
++        .filter { $0.1 > 0.75 }
++        .max { $0.1 < $1.1 }
++      if let matching {
++        return matching.0
++      }
++      if segmentConfidence >= 0.8 {
++        return segment
++      }
++    }
++    return rectangles.max { $0.area < $1.area }
++  }
++
++  func nearest(to hint: DocumentQuad, within limit: CGFloat) -> DocumentQuad? {
++    (rectangles + [segment].compactMap { $0 })
++      .map { ($0, $0.distance(to: hint)) }
++      .filter { $0.1 < limit }
++      .min { $0.1 < $1.1 }?
++      .0
++  }
++}
++
++final class DocumentDetector: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
++  private static let interval: TimeInterval = 0.08
++  private static let follow: CGFloat = 0.07
++  private static let settle: CGFloat = 0.006
++  private static let smoothing: CGFloat = 0.35
++  private static let showFrames = 2
++  private static let switchFrames = 4
++  private static let allowedMisses = 5
++
++  private let session: AVCaptureSession
++  private let sessionQueue: DispatchQueue
++  private let frameQueue = DispatchQueue(label: "documentDetectionQueue")
++  private weak var previewLayer: AVCaptureVideoPreviewLayer?
++  private let onDetected: ([String: Any]) -> Void
++  private var output: AVCaptureVideoDataOutput?
++  private var lastRun = Date.distantPast
++  private var shown: DocumentQuad?
++  private var pending: DocumentQuad?
++  private var pendingFrames = 0
++  private var misses = 0
++
++  init(
++    session: AVCaptureSession,
++    sessionQueue: DispatchQueue,
++    previewLayer: AVCaptureVideoPreviewLayer,
++    onDetected: @escaping ([String: Any]) -> Void
++  ) {
++    self.session = session
++    self.sessionQueue = sessionQueue
++    self.previewLayer = previewLayer
++    self.onDetected = onDetected
++  }
++
++  func start() {
++    sessionQueue.async { [weak self] in
++      guard let self, self.output == nil else { return }
++      let output = AVCaptureVideoDataOutput()
++      output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
++      output.alwaysDiscardsLateVideoFrames = true
++      output.setSampleBufferDelegate(self, queue: self.frameQueue)
++      self.session.beginConfiguration()
++      if self.session.canAddOutput(output) {
++        self.session.addOutput(output)
++        self.output = output
++        self.matchPreviewRotation(output.connection(with: .video))
++      }
++      self.session.commitConfiguration()
++    }
++  }
++
++  func stop() {
++    sessionQueue.async { [weak self] in
++      guard let self, let output = self.output else { return }
++      output.setSampleBufferDelegate(nil, queue: nil)
++      self.session.beginConfiguration()
++      if self.session.outputs.contains(output) {
++        self.session.removeOutput(output)
++      }
++      self.session.commitConfiguration()
++      self.output = nil
++    }
++  }
++
++  private var previewAngle: CGFloat {
++    if #available(iOS 17.0, *), let angle = previewLayer?.connection?.videoRotationAngle {
++      return angle
++    }
++    return 90
++  }
++
++  private func matchPreviewRotation(_ connection: AVCaptureConnection?) {
++    guard let connection else {
++      return
++    }
++    if #available(iOS 17.0, *) {
++      let angle = previewAngle
++      if connection.isVideoRotationAngleSupported(angle) {
++        connection.videoRotationAngle = angle
++      }
++    } else if connection.isVideoOrientationSupported {
++      connection.videoOrientation = previewLayer?.connection?.videoOrientation ?? .portrait
++    }
++  }
++
++  private func remainingRotation(_ connection: AVCaptureConnection) -> CGImagePropertyOrientation {
++    guard #available(iOS 17.0, *) else {
++      return .up
++    }
++    let turn = Int((previewAngle - connection.videoRotationAngle).rounded())
++    switch ((turn % 360) + 360) % 360 {
++    case 90:
++      return .right
++    case 180:
++      return .down
++    case 270:
++      return .left
++    default:
++      return .up
++    }
++  }
++
++  func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
++    let now = Date()
++    guard now.timeIntervalSince(lastRun) > Self.interval, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
++      return
++    }
++    lastRun = now
++    let orientation = remainingRotation(connection)
++    let width = CGFloat(CVPixelBufferGetWidth(pixelBuffer))
++    let height = CGFloat(CVPixelBufferGetHeight(pixelBuffer))
++    let sideways = orientation == .right || orientation == .left
++    let frame = sideways ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
++    let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: orientation)
++    track(DocumentCandidates.find(with: handler))
++    let quad = shown
++    DispatchQueue.main.async { [weak self] in
++      guard let self, let layer = self.previewLayer else { return }
++      guard let quad else {
++        self.onDetected(["corners": [[Double]](), "quad": [[Double]]()])
++        return
++      }
++      let bounds = layer.bounds
++      let scale = max(bounds.width / frame.width, bounds.height / frame.height)
++      let left = (bounds.width - frame.width * scale) / 2
++      let top = (bounds.height - frame.height * scale) / 2
++      let corners = quad.points.map {
++        CGPoint(x: left + $0.x * frame.width * scale, y: top + $0.y * frame.height * scale)
++      }
++      guard bounds.width > 0, bounds.height > 0 else {
++        return
++      }
++      self.onDetected([
++        "corners": corners.map { [Double($0.x), Double($0.y)] },
++        "quad": corners.map { [Double($0.x / bounds.width), Double($0.y / bounds.height)] }
++      ])
++    }
++  }
++
++  private func track(_ candidates: DocumentCandidates) {
++    if let shown, let near = candidates.nearest(to: shown, within: Self.follow) {
++      misses = 0
++      pending = nil
++      pendingFrames = 0
++      if shown.distance(to: near) > Self.settle {
++        self.shown = shown.blended(toward: near, by: Self.smoothing)
++      }
++      return
++    }
++    misses += 1
++    guard let best = candidates.best else {
++      pending = nil
++      pendingFrames = 0
++      if misses > Self.allowedMisses {
++        shown = nil
++      }
++      return
++    }
++    if let pending, pending.distance(to: best) < Self.follow {
++      self.pending = pending.blended(toward: best, by: Self.smoothing)
++      pendingFrames += 1
++    } else {
++      pending = best
++      pendingFrames = 1
++    }
++    if pendingFrames >= (shown == nil ? Self.showFrames : Self.switchFrames) {
++      shown = pending
++      pending = nil
++      pendingFrames = 0
++      misses = 0
++    } else if misses > Self.allowedMisses {
++      shown = nil
++    }
++  }
++
++  static func correct(_ url: URL, hint: DocumentQuad?, exact: Bool, writeTo path: String) throws -> [String: Any]? {
++    guard let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
++      throw DocumentScanFailedException("could not read the photo")
++    }
++    let extent = image.extent
++    let quad: DocumentQuad?
++    if exact, let hint {
++      quad = hint
++    } else {
++      let candidates = DocumentCandidates.find(with: VNImageRequestHandler(ciImage: image, options: [:]))
++      let usableHint = hint.flatMap { extent.height >= extent.width ? $0 : nil }
++      quad = usableHint.map { candidates.nearest(to: $0, within: 0.02) ?? $0 } ?? candidates.best
++    }
++    guard let quad, quad.area > 0.02 else {
++      return nil
++    }
++    func vector(_ point: CGPoint) -> CIVector {
++      CIVector(cgPoint: CGPoint(x: extent.minX + point.x * extent.width, y: extent.minY + (1 - point.y) * extent.height))
++    }
++    guard let filter = CIFilter(name: "CIPerspectiveCorrection") else {
++      throw DocumentScanFailedException("could not straighten the page")
++    }
++    filter.setValue(image, forKey: kCIInputImageKey)
++    filter.setValue(vector(quad.points[0]), forKey: "inputTopLeft")
++    filter.setValue(vector(quad.points[1]), forKey: "inputTopRight")
++    filter.setValue(vector(quad.points[2]), forKey: "inputBottomRight")
++    filter.setValue(vector(quad.points[3]), forKey: "inputBottomLeft")
++    guard let corrected = filter.outputImage,
++      let cgImage = CIContext().createCGImage(corrected, from: corrected.extent),
++      let data = UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.9) else {
++      throw DocumentScanFailedException("could not straighten the page")
++    }
++    let target = URL(fileURLWithPath: path)
++    try data.write(to: target, options: .atomic)
++    return ["uri": target.absoluteString, "outline": quad.values]
++  }
++}
+diff --git a/src/Camera.types.ts b/src/Camera.types.ts
+index 0345aec1806325d3fa760079146bec838780c122..6ac451975498e08c929087deae8cd615d337816f 100644
+--- a/src/Camera.types.ts
++++ b/src/Camera.types.ts
+@@ -6,6 +6,34 @@ import type { ViewProps } from 'react-native';
+ import type { AndroidBarcode } from './AndroidBarcode.types';
+ import type { PictureRef } from './PictureRef';
+ 
++export type CorrectedDocument = {
++  uri: string;
++  outline: number[][];
++};
++export type DocumentDetection = {
++  corners: number[][];
++  quad: number[][];
++};
++export type CameraRange = {
++  minFactor: number;
++  maxFactor: number;
++  lensFactors: number[];
++  minExposure: number;
++  maxExposure: number;
++};
++export type CameraControlPicker = {
++  id: string;
++  title: string;
++  symbol: string;
++  options: string[];
++  selected: number;
++};
++export type CameraControlChange = {
++  zoomFactor?: number;
++  exposureBias?: number;
++  pickerId?: string;
++  pickerIndex?: number;
++};
+ export type CameraType = 'front' | 'back';
+ 
+ /**
+@@ -413,6 +441,11 @@ export type CameraViewProps = ViewProps & {
+    * @default 0
+    */
+   zoom?: number;
++  zoomFactor?: number;
++  exposureBias?: number;
++  cameraControls?: CameraControlPicker[];
++  captureButton?: boolean;
++  documentDetection?: boolean;
+   /**
+    * Used to select image or video output.
+    * @default 'picture'
+@@ -560,6 +593,10 @@ export type CameraViewProps = ViewProps & {
+    * @platform ios
+    */
+   onAvailableLensesChanged?: (event: AvailableLenses) => void;
++  onCameraRangeChanged?: (event: CameraRange) => void;
++  onCameraControlChanged?: (event: CameraControlChange) => void;
++  onCaptureButton?: () => void;
++  onDocumentDetected?: (event: DocumentDetection) => void;
+   /**
+    * Callback invoked repeatedly while a video recording is in progress.
+    * The values are read from the native recorder, so they track the media actually written to disk.
+diff --git a/src/CameraView.tsx b/src/CameraView.tsx
+index a96c4aaeffc4bdfcd1b790ba5f92ef977cc0f287..c0d8631012953703a6cbcc61c00905b3499890b6 100644
+--- a/src/CameraView.tsx
++++ b/src/CameraView.tsx
+@@ -14,6 +14,10 @@ import type {
+   ScanningResult,
+   VideoCodec,
+   AvailableLenses,
++  CameraRange,
++  CameraControlChange,
++  CorrectedDocument,
++  DocumentDetection,
+   LensInfo,
+   RecordingProgress,
+ } from './Camera.types';
+@@ -273,6 +277,20 @@ export default class CameraView extends Component<CameraViewProps> {
+    * @platform android
+    * @platform ios
+    */
++  static isLiveDocumentDetectionAvailable: boolean =
++    Platform.OS === 'ios' && typeof CameraManager.correctDocumentAsync === 'function';
++
++  static async correctDocumentAsync(
++    uri: string,
++    outline?: number[][],
++    exact?: boolean
++  ): Promise<CorrectedDocument | null> {
++    if (!CameraView.isLiveDocumentDetectionAvailable) {
++      return null;
++    }
++    return (await CameraManager.correctDocumentAsync(uri, outline ?? null, exact ?? false)) ?? null;
++  }
++
+   static async scanDocumentAsync(
+     options?: DocumentScanningOptions
+   ): Promise<DocumentScanningResult | null> {
+@@ -340,6 +358,22 @@ export default class CameraView extends Component<CameraViewProps> {
+     this.props.onCameraReady?.();
+   };
+ 
++  _onDocumentDetected = ({ nativeEvent }: { nativeEvent: DocumentDetection }) => {
++    this.props.onDocumentDetected?.(nativeEvent);
++  };
++
++  _onCameraRangeChanged = ({ nativeEvent }: { nativeEvent: CameraRange }) => {
++    this.props.onCameraRangeChanged?.(nativeEvent);
++  };
++
++  _onCameraControlChanged = ({ nativeEvent }: { nativeEvent: CameraControlChange }) => {
++    this.props.onCameraControlChanged?.(nativeEvent);
++  };
++
++  _onCaptureButton = () => {
++    this.props.onCaptureButton?.();
++  };
++
+   _onAvailableLensesChanged = ({ nativeEvent }: { nativeEvent: AvailableLenses }) => {
+     this.props.onAvailableLensesChanged?.(nativeEvent);
+   };
+@@ -403,6 +437,10 @@ export default class CameraView extends Component<CameraViewProps> {
+         onMountError={this._onMountError}
+         onBarcodeScanned={onBarcodeScanned}
+         onAvailableLensesChanged={this._onAvailableLensesChanged}
++        onCameraRangeChanged={this._onCameraRangeChanged}
++        onCameraControlChanged={this._onCameraControlChanged}
++        onCaptureButton={this._onCaptureButton}
++        onDocumentDetected={this._onDocumentDetected}
+         onPictureSaved={_onPictureSaved}
+         onResponsiveOrientationChanged={this._onResponsiveOrientationChanged}
+         onRecordingProgress={this._onRecordingProgress}

@@ -4,10 +4,11 @@ import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { type MessageChannelTargets, type MessageFiles, openMessageActions } from "../model/message-actions-sheet";
 
@@ -33,7 +34,6 @@ export function reportTeamResult(work: Promise<void>, failedTitle: MobileTextKey
   return work.then(
     () => void haptics.notification("success"),
     (error: unknown) => {
-      void haptics.notification("error");
       const title = currentText().t(failedTitle);
       showFailureAlert(error, "team", title, currentText().errorMessage(error, title));
     },
@@ -61,8 +61,12 @@ export function useMessageActions(input: MessageActionsInput | null) {
         setPending({ emoji, over: reactions });
         onReact(emoji).catch((error: unknown) => {
           setPending(null);
-          void haptics.notification("error");
-          showFailureAlert(error, "turn", t("mobile.chat.message.reactionFailed"), t("mobile.chat.copyFailedMessage"));
+          showFailureAlert(
+            error,
+            "turn",
+            t("mobile.chat.message.reactionFailed"),
+            currentText().errorMessage(error, t("mobile.chat.message.reactionFailedMessage")),
+          );
         });
       }
     : undefined;
@@ -70,7 +74,7 @@ export function useMessageActions(input: MessageActionsInput | null) {
   const confirmDelete = onDelete
     ? () => {
         const text = currentText();
-        Alert.alert(text.t("mobile.chat.message.deleteTitle"), text.t("mobile.chat.message.deleteBody"), [
+        showConfirmSheet(text.t("mobile.chat.message.deleteTitle"), text.t("mobile.chat.message.deleteBody"), [
           { text: text.t("common.cancel"), style: "cancel" },
           {
             text: text.t("common.delete"),

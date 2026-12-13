@@ -257,6 +257,10 @@ export const messages = {
   "routine.webhook.urlPending": "กำลังสร้างเอนด์พอยต์…",
   "routine.webhook.urlPendingOffline": "จะแสดงเมื่อโฮสต์เชื่อมต่อกับรีเลย์",
   "routine.webhook.relayOffline": "โฮสต์ออฟไลน์อยู่ คำขอไปยังเอนด์พอยต์นี้จะล้มเหลวจนกว่าโฮสต์จะเชื่อมต่อ",
+  "routine.webhook.hostRemoved":
+    "OpenBot นี้ถูกนำออกจากบัญชีของคุณแล้ว เอนด์พอยต์นี้จึงใช้งานไม่ได้ เชื่อมต่ออีกครั้งเพื่อรับเอนด์พอยต์ใหม่ แล้วส่งให้ผู้ส่ง",
+  "routine.webhook.connectAgain": "เชื่อมต่ออีกครั้ง",
+  "routine.webhook.connectAgainFailed": "เชื่อมต่อ OpenBot นี้อีกครั้งไม่สำเร็จ ลองอีกครั้ง",
   "routine.webhook.events": "เหตุการณ์",
   "routine.webhook.filterEvents": "กรองเหตุการณ์",
   "routine.webhook.eventsAll": "เหตุการณ์ทั้งหมด",
@@ -325,6 +329,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "ทำงานหนึ่งครั้งเมื่อ OpenBot เปิด",
   "routine.settings.runInThread": "ทำงานในเธรดแยก",
   "routine.settings.runInSaveFailed": "บันทึกงานประจำแล้ว แต่ยังไม่ได้บันทึกการตั้งค่าเธรดแยก ลองอีกครั้ง",
+  "routine.settings.checkScript.label": "สคริปต์ตรวจสอบ",
+  "routine.settings.checkScript.help":
+    "ก่อนการรันตามกำหนดแต่ละครั้ง OpenBot จะรันสคริปต์นี้จากโฟลเดอร์สคริปต์ของเอเจนต์ หากสคริปต์ไม่พบสิ่งใหม่ การรันจะจบโดยไม่ใช้โมเดล",
+  "routine.settings.checkScript.remove": "ลบสคริปต์",
+  "routine.settings.checkScript.removeFailed": "ยังไม่ได้ลบสคริปต์ตรวจสอบ ลองอีกครั้ง",
   "routine.settings.resultDestination": "ส่งคำตอบไปที่",
   "routine.settings.resultDestination.none": "เฉพาะแชทนี้",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -336,4 +345,12 @@ export const messages = {
   "routine.settings.discardDescription": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกของงานประจำนี้จะหายไป",
   "routine.settings.discardConfirm": "ทิ้งการเปลี่ยนแปลง",
   "routine.settings.keepEditing": "แก้ไขต่อ",
+  "routine.webhook.domainUse": "ใช้โดเมนของคุณเอง",
+  "routine.webhook.domainChange": "เปลี่ยนโดเมน",
+  "routine.webhook.domainLabel": "โดเมนของเว็บฮุก",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "พร็อกซีบนโดเมนนี้ต้องส่งคำขอแต่ละรายการไปยัง hooks.openbot.run โดยไม่เปลี่ยนแปลง ปลายทางเว็บฮุกทั้งหมดบนเซิร์ฟเวอร์นี้ใช้โดเมนนี้ เว้นว่างไว้เพื่อใช้ค่าเริ่มต้น",
+  "routine.webhook.domainChecking": "กำลังตรวจสอบโดเมน…",
+  "routine.webhook.domainFailed": "บันทึกโดเมนไม่ได้",
 } as const satisfies PartialTranslation<typeof source>;

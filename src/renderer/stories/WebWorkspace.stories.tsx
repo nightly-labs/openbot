@@ -116,6 +116,23 @@ export const SavedFrameSlowConnect: Story = {
   args: { createRuntime: savedFrameSlowRuntime },
 };
 
+const statusReadyDuringConnectRuntime: WebRuntimeFactory = (accountId, events, accountFetch) => {
+  const runtime = createMockWebRuntime(accountId, events, accountFetch);
+  return {
+    ...runtime,
+    status: async () => ({ ...(await runtime.status()), phase: "starting" }),
+    connect: async (host, options) => {
+      options?.early?.start();
+      events.event(host.hostId, { type: "status", status: await runtime.status() });
+      return runtime.connect(host, options);
+    },
+  };
+};
+
+export const StatusReadyDuringConnect: Story = {
+  args: { createRuntime: statusReadyDuringConnectRuntime },
+};
+
 export const NoHost: Story = {
   args: { accountEmail: "you@example.com", createRuntime: noHostRuntime },
 };

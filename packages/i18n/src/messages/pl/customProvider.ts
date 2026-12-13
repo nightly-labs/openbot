@@ -7,7 +7,6 @@ export const messages = {
     "Instaluj agentów na tym serwerze. „Usuń środowisko” zachowuje ustawienia agenta, poświadczenia i rozmowy.",
   "customProvider.registry.search": "Szukaj w rejestrze",
   "customProvider.registry.empty": "Żaden agent nie pasuje do wyszukiwania.",
-  "customProvider.registry.agentId": "ID własnego agenta",
   "customProvider.registry.install": "Zainstaluj",
   "customProvider.registry.update": "Zaktualizuj",
   "customProvider.registry.remove": "Usuń środowisko",

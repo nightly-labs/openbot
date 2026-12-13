@@ -15,12 +15,14 @@ import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { DRAFT_THREAD_ID } from "@/features/chat/components/chat-thread-menu";
 import { useServerThreadReads } from "@/features/chat/components/use-agent-thread-reads";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { TaskListRow } from "@/features/servers/components/task-list-row";
 import { useServerTasks } from "@/features/servers/model/use-server-tasks";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { RetryLine, type UnavailableCause } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -102,17 +104,24 @@ export function ServerTasksScreen() {
   const openTask = useCallback((task: AgentTask) => latest.current.open(task), []);
   const runAction = useCallback((task: AgentTask, id: string) => latest.current.run(task, id), []);
 
+  const unavailable: UnavailableCause | null = !hasServer
+    ? null
+    : !supported
+      ? online
+        ? "update"
+        : "offline"
+      : agents.length > 0 && !online && tasks.length === 0
+        ? "offline"
+        : null;
   const note = !hasServer
     ? t("mobile.server.unavailable")
-    : !supported
-      ? t(online ? "mobile.server.threads.unsupported" : "mobile.server.threads.offline")
+    : unavailable
+      ? t(unavailable === "update" ? "mobile.server.threads.unsupported" : "mobile.server.threads.offline")
       : agents.length === 0
         ? t("mobile.server.threads.noAgents")
-        : !online && tasks.length === 0
-          ? t("mobile.server.threads.offline")
-          : !ready && tasks.length === 0
-            ? t("mobile.server.threads.loading")
-            : null;
+        : !ready && tasks.length === 0
+          ? t("mobile.server.threads.loading")
+          : null;
   const [shownTasks, setShownTasks] = useState(tasks);
   if (shownTasks !== tasks && !sameTasks(shownTasks, tasks)) setShownTasks(tasks);
   const unreadKey = threadReads
@@ -201,16 +210,15 @@ export function ServerTasksScreen() {
               <>
                 {largeTitle}
                 <View className="pt-1">
-                  {note ? <EmptyNote text={note} /> : null}
+                  {unavailable ? (
+                    <ServerUnavailableView serverId={serverId} cause={unavailable} message={note ?? undefined} />
+                  ) : note ? (
+                    <EmptyNote text={note} />
+                  ) : null}
                   {retry ? (
-                    <Pressable accessibilityRole="button" className="px-5 py-2" onPress={retry}>
-                      <Typography.Paragraph className="text-muted" style={typeScale.preview}>
-                        {t("mobile.server.threads.loadFailed")}{" "}
-                        <Typography.Paragraph className="font-medium text-accent-text" style={typeScale.preview}>
-                          {t("common.retry")}
-                        </Typography.Paragraph>
-                      </Typography.Paragraph>
-                    </Pressable>
+                    <View className="px-5 py-2">
+                      <RetryLine message={t("mobile.server.threads.loadFailed")} onRetry={retry} />
+                    </View>
                   ) : null}
                   {!note && items.length === 0 && !retry ? (
                     <EmptyNote

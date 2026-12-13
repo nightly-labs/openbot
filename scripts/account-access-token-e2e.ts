@@ -19,6 +19,7 @@ const OUT = join(ROOT, ".openbot-build", "account-access-token");
 const SERVER = join(ROOT, "apps", "auth-api", "scripts", "account-access-token-server.ts");
 const MOBILE_ACCOUNT_FETCH = join(ROOT, "apps", "mobile", "src", "features", "auth", "api", "account-fetch.ts");
 const ACCESS_LIFETIME_MS = 10 * 60_000;
+const LONG_ACCESS_LIFETIME_MS = 30 * 60_000;
 const START_LIMIT_MS = 30_000;
 const USER = { id: "user-1", email: "user@example.test", name: "User", avatarUrl: null };
 
@@ -43,6 +44,7 @@ interface ServiceControl {
   expireNextAccess?: boolean;
   refuseNextAccess?: boolean;
   clock?: number | null;
+  lifetimeMs?: number;
   addSessions?: string[];
 }
 
@@ -196,6 +198,11 @@ const d1: {
     sessionLookupsAfter: number;
     d1QueriesOfIssueCalls: number;
   };
+  oneHourAtOneRequestPer30sWith30MinTokens?: {
+    requests: number;
+    accessTokenRequests10Min: number;
+    accessTokenRequests30Min: number;
+  };
 } = {};
 let passed = false;
 let failure: string | undefined;
@@ -262,6 +269,27 @@ try {
     "the session list and the license send the session token",
     sessionOnly.length === 2 && sessionOnly.every((entry) => entry.bearer === "session"),
     shapeOf(sessionOnly),
+  );
+
+  from = await sentCount(after);
+  const activityPath = "/v2/hosting/servers/host-1/activity";
+  await runCauseEffect(
+    afterManager.requestAuthorized(
+      activityPath,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inUse: true, nextRunAt: null }),
+      },
+      identity,
+    ),
+  );
+  await runCauseEffect(afterManager.requestAuthorized("/v1/me", { method: "GET" }, identity));
+  const activity = await sentSince(after, from);
+  check(
+    "a hosted server reports activity once and keeps its access token for the next account request",
+    sameShape(activity, [`POST ${activityPath} session 204`, "GET /v1/me access 200"]),
+    shapeOf(activity),
   );
 
   from = await sentCount(after);
@@ -426,7 +454,13 @@ try {
   const timedService = await startService({ addSessions: [timedToken], clock });
   const hourService = await startService({ addSessions: [timedToken], clock });
   const missingService = await startService({ addSessions: [timedToken], clock, mode: "missing" });
-  const clockServices = [timedService, hourService, missingService];
+  const longService = await startService({ addSessions: [timedToken], clock, lifetimeMs: LONG_ACCESS_LIFETIME_MS });
+  const longHourService = await startService({
+    addSessions: [timedToken],
+    clock,
+    lifetimeMs: LONG_ACCESS_LIFETIME_MS,
+  });
+  const clockServices = [timedService, hourService, missingService, longService, longHourService];
   const advance = async (milliseconds: number) => {
     clock += milliseconds;
     await Promise.all(clockServices.map((service) => service.control({ clock })));
@@ -476,6 +510,41 @@ try {
     d1.oneHourAtOneRequestPer30s,
   );
 
+  const longTokens = new AccountAccessTokens({ now: () => clock });
+  const longBearer = () => Effect.runPromise(longTokens.bearer(request(longService)));
+  const longFirst = await longBearer();
+  await advance(Math.floor(LONG_ACCESS_LIFETIME_MS * 0.8) - 2_000);
+  const longBeforeRefresh = await longBearer();
+  await advance(3_000);
+  const longAfterRefresh = await longBearer();
+  const longIssued = (await longService.log()).issued;
+  check(
+    "a 30 min access token stays in use until 24 min, then the client gets a new one",
+    longFirst.startsWith("oba1.") &&
+      longBeforeRefresh === longFirst &&
+      longAfterRefresh !== longFirst &&
+      longAfterRefresh.startsWith("oba1.") &&
+      longIssued.length === 2,
+    { issued: longIssued.length },
+  );
+
+  const longHourTokens = new AccountAccessTokens({ now: () => clock });
+  for (let second = 0; second < 3_600; second += 30) {
+    await Effect.runPromise(longHourTokens.bearer(request(longHourService)));
+    await advance(30_000);
+  }
+  const longHourLog = await longHourService.log();
+  d1.oneHourAtOneRequestPer30sWith30MinTokens = {
+    requests: 120,
+    accessTokenRequests10Min: hourLog.issued.length,
+    accessTokenRequests30Min: longHourLog.issued.length,
+  };
+  check(
+    "one hour at one request each 30 s needs 3 access tokens with a 30 min lifetime",
+    longHourLog.issued.length === 3,
+    d1.oneHourAtOneRequestPer30sWith30MinTokens,
+  );
+
   const missingTokens = new AccountAccessTokens({ now: () => clock });
   const firstMissing = await Effect.runPromise(missingTokens.bearer(request(missingService)));
   await advance(59 * 60_000);
@@ -502,15 +571,21 @@ try {
     ["GET", "/v1/me/license"],
     ["GET", "/v1/mobile-auth/devices?includeDesktop=true"],
     ["POST", "/v1/mobile-auth/session/revoke"],
+    ["POST", "/v2/remote/sessions/"],
+    ["POST", "/v2/hosting/servers/host-2/activity/"],
   ];
   const accessPaths = [
     ["GET", "/v1/me"],
     ["PUT", "/v1/me/analytics"],
     ["GET", "/v2/remote/hosts/"],
     ["POST", "/v2/hosting/servers/x/wake"],
+    ["GET", "/v2/hosting/servers/x/activity"],
+    ["POST", "/v2/remote/hosts/x/live-activity"],
+    ["POST", "/v2/remote/sessions/session-1/ticket"],
+    ["POST", "/v2/remote/sessions/session-1/end"],
   ];
   check(
-    "sign-out, account delete, email change, billing, license and the session list are session-token paths",
+    "hosted activity and session operations use the session token and leave other routes unchanged",
     sessionOnlyPaths.every(([method, path]) => requiresAccountSessionToken(path ?? "", method)) &&
       accessPaths.every(([method, path]) => !requiresAccountSessionToken(path ?? "", method)),
   );

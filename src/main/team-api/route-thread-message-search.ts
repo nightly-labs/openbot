@@ -6,6 +6,13 @@ import {
   THREAD_MESSAGE_SEARCH_ROUTES,
 } from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
+import {
+  type ConversationSearchBudget,
+  type ConversationSearchError,
+  conversationSearchBudget,
+} from "../../backend/conversation-search";
+import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
@@ -13,11 +20,33 @@ import { messageTextCut, nullableString, readJson, WEBRTC_FRAME_BODY_BUDGET } fr
 
 const DEFAULT_PAGE_SIZE = 50;
 
-export function searchPageWithinFrame(
-  search: (limit: number) => ConversationSearchPage,
+type MessageSearch = (
   limit: number,
-): ConversationSearchPage {
-  let page = search(limit);
+  budget: ConversationSearchBudget,
+) => Effect.Effect<ConversationSearchPage, ConversationSearchError>;
+
+function httpFailure(failure: ConversationSearchError) {
+  switch (failure._tag) {
+    case "ConversationSearchTimedOut":
+      return { cause: new HttpError(503, sourceText("error.agent.searchTimedOut")) };
+    case "ConversationSearchBusy":
+      return { cause: new HttpError(503, sourceText("error.agent.searchBusy")) };
+    case "ConversationSearchFailed":
+      return failure;
+  }
+}
+
+function runSearch(
+  search: MessageSearch,
+  limit: number,
+  budget: ConversationSearchBudget,
+): Promise<ConversationSearchPage> {
+  return runCauseEffect(search(limit, budget).pipe(Effect.mapError(httpFailure)));
+}
+
+export async function searchPageWithinFrame(search: MessageSearch, limit: number): Promise<ConversationSearchPage> {
+  const budget = conversationSearchBudget();
+  let page = await runSearch(search, limit, budget);
   let bytes = Buffer.byteLength(JSON.stringify(page));
   if (bytes > WEBRTC_FRAME_BODY_BUDGET) {
     let kept = 0;
@@ -27,7 +56,7 @@ export function searchPageWithinFrame(
       if (size > WEBRTC_FRAME_BODY_BUDGET) break;
       kept += 1;
     }
-    page = search(Math.max(1, kept));
+    page = await runSearch(search, Math.max(1, kept), budget);
     bytes = Buffer.byteLength(JSON.stringify(page));
   }
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return page;
@@ -57,8 +86,8 @@ export async function routeThreadMessageSearch(
   const limit = isNumber(body.limit)
     ? Math.min(Math.max(body.limit, 1), THREAD_MESSAGE_SEARCH_PAGE_LIMIT)
     : DEFAULT_PAGE_SIZE;
-  const page = searchPageWithinFrame(
-    (size) => agents.searchConversationMessages(query, agentId, cursor, size, true, hiddenAgentIds),
+  const page = await searchPageWithinFrame(
+    (size, budget) => agents.searchConversationMessages(query, agentId, cursor, size, true, hiddenAgentIds, budget),
     limit,
   );
   return json(200, { ...page, results: page.results.map((result) => ({ ...result, taskId: result.taskId ?? null })) });

@@ -693,11 +693,11 @@ async function sessionCases() {
     const plain = await sessionRequest(client, null);
     results[`${label}: no bookmark`] = plain;
     check(
-      `${label} with no bookmark reads the primary as before`,
+      `${label} with no bookmark reads the replica while the change list is loaded`,
       plain.status === 200 &&
         plain.user === "user" &&
-        plain.queries.primaryReads === 1 &&
-        plain.queries.replicaReads === 0,
+        plain.queries.primaryReads === 0 &&
+        plain.queries.replicaReads === 1,
       plain,
     );
 
@@ -758,8 +758,8 @@ async function sessionCases() {
     const lagNoBookmark = await sessionRequest(client, null);
     results[`${label}: stale replica, no bookmark`] = lagNoBookmark;
     check(
-      `${label} with no bookmark refuses a revoked account session that the replica does not show`,
-      lagNoBookmark.status === 401,
+      `${label} with no bookmark accepts a revoked account session for the replica lag before the change list shows it`,
+      lagNoBookmark.status === 200 && lagNoBookmark.queries.primaryReads === 0,
       lagNoBookmark,
     );
   }

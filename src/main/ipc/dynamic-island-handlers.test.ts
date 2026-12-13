@@ -133,6 +133,27 @@ describe("dynamic island handlers", () => {
     expect(actions).toEqual([{ type: "open-browser-takeover", ...page }]);
   });
 
+  it("takes a publish wake only from the main renderer, with a whole token and a bounded delay", () => {
+    vi.useFakeTimers();
+    try {
+      const { call } = register();
+      const wake = { token: 1, delayMs: 80 };
+      expect(() => call("requestPublishWake", ISLAND_ID, wake)).toThrow("outside the main renderer");
+      expect(() => call("requestPublishWake", OTHER_ID, wake)).toThrow("outside the main renderer");
+      for (const invalid of [
+        { token: -1, delayMs: 80 },
+        { token: 1.5, delayMs: 80 },
+        { token: 1, delayMs: 5000 },
+        { token: 1, delayMs: Number.NaN },
+      ]) {
+        expect(() => call("requestPublishWake", MAIN_ID, invalid)).toThrow("publish wake is invalid");
+      }
+      expect(() => call("requestPublishWake", MAIN_ID, wake)).not.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects a renderer outside the app", () => {
     const { regions } = register();
     const listener = registrations.get("dynamicIsland:setInputRegion");

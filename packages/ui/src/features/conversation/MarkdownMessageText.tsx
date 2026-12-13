@@ -8,14 +8,16 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
-import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
+import { Button, Check, Checkbox, Image as ImageIcon, LayoutDashboard } from "@openbot/ui";
+import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { Dynamic } from "@solidjs/web";
 import { Marked, type Token, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { textDirection } from "../../content-direction";
+import { blockDirectionOverride, textDirection } from "../../content-direction";
 import { useText } from "../../text";
 import { AttachmentReferenceVisual, attachmentReferenceTone } from "./AttachmentReference";
 import { CodeBlock } from "./CodeBlock";
@@ -39,7 +41,13 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  onAction?: ((action: string, label: string) => void) | undefined;
+  actionState?: ((action: string) => MarkdownActionState | undefined) | undefined;
 };
+
+export type MarkdownActionState = "chosen" | "other";
+
+const PRIMARY_ACTION_TITLE = "primary";
 
 type MarkdownContentProps = Omit<
   MarkdownMessageTextProps,
@@ -235,6 +243,38 @@ function lexInlineTokens(body: string): Token[] {
   return tokens;
 }
 
+export interface MarkdownBlock {
+  type: string;
+  raw: string;
+  lang: string | undefined;
+  text: string;
+}
+
+export interface MarkdownBlocksOfBody {
+  blocks: MarkdownBlock[];
+  definitions: string;
+}
+
+function linkDefinitionLines(links: TokensList["links"]): string {
+  return Object.entries(links)
+    .map(([label, link]) => {
+      const title = link.title ? ` "${link.title.replaceAll('"', "&quot;")}"` : "";
+      return `[${label}]: <${link.href ?? ""}>${title}`;
+    })
+    .join("\n");
+}
+
+export function markdownBlocks(body: string): MarkdownBlocksOfBody {
+  const tokens = lexBlockTokens(body, true);
+  const blocks = tokens.flatMap((token): MarkdownBlock[] => {
+    if (token.type === "space" || token.type === "def") return [];
+    const lang = token.type === "code" && typeof token.lang === "string" ? token.lang.trim() : undefined;
+    const text = "text" in token && typeof token.text === "string" ? token.text : token.raw;
+    return [{ type: token.type, raw: token.raw.trim(), lang, text }];
+  });
+  return { blocks, definitions: linkDefinitionLines(tokens.links) };
+}
+
 export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   let streamed: StreamedTokens | undefined;
   const tokens = createMemo(() => {
@@ -274,6 +314,8 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       onOpenTag: props.onOpenTag,
       linkFavicons: props.linkFavicons,
       remoteContent: props.remoteContent,
+      onAction: props.onAction,
+      actionState: props.actionState,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -394,7 +436,12 @@ function MarkdownBlock(props: {
       if (!tokenIs(token, "heading")) return token.raw;
       const level = headingLevel(token.depth);
       return (
-        <Dynamic component={`h${level}`} class="message-markdown-heading" data-level={level} dir="auto">
+        <Dynamic
+          component={`h${level}`}
+          class="message-markdown-heading"
+          data-level={level}
+          dir={proseDirection(token.tokens)}
+        >
           <MarkdownInline
             tokens={token.tokens}
             content={props.content}
@@ -407,7 +454,7 @@ function MarkdownBlock(props: {
     case "paragraph": {
       if (!tokenIs(token, "paragraph")) return token.raw;
       return (
-        <p dir="auto">
+        <p dir={proseDirection(token.tokens)}>
           <MarkdownInline
             tokens={token.tokens}
             content={props.content}
@@ -546,7 +593,7 @@ function MarkdownList(props: {
         return (
           <li
             class={renderedItem.item.task ? "message-markdown-task" : undefined}
-            dir="auto"
+            dir={blockDirectionOverride(blocksProseText(renderedItem.item.tokens)) ?? "auto"}
             data-holds-table={holdsTableAttribute(renderedItem.item.tokens)}
           >
             <Show when={renderedItem.item.task}>
@@ -602,13 +649,13 @@ function MarkdownTable(props: { token: Tokens.Table; content: MarkdownContentPro
       <table
         class="message-markdown-table"
         style={`--message-markdown-table-columns: ${headers().length}`}
-        dir={tokensDirection([...headers(), ...rows().flat()].flatMap((cell) => cell.tokens))}
+        dir={cellsDirection([...headers(), ...rows().flat()])}
       >
         <thead>
           <tr>
             <For each={headers()}>
               {(cell) => (
-                <th scope="col" data-align={cell.align ?? "left"}>
+                <th scope="col" data-align={cell.align ?? "left"} dir={cellDirectionOverride(cell)}>
                   <MarkdownInline tokens={cell.tokens} content={props.content} />
                 </th>
               )}
@@ -621,7 +668,7 @@ function MarkdownTable(props: { token: Tokens.Table; content: MarkdownContentPro
               <tr>
                 <For each={row}>
                   {(cell, cellIndex) => (
-                    <td data-align={cell.align ?? "left"}>
+                    <td data-align={cell.align ?? "left"} dir={cellDirectionOverride(cell)}>
                       <MarkdownInline
                         tokens={cell.tokens}
                         content={props.content}
@@ -730,6 +777,42 @@ function MarkdownInline(props: {
             if (!tokenIs(token, "link")) return token.raw;
             if (item.semanticTag) {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
+            }
+            const dashboardPageId = dashboardPageLinkId(token.href);
+            if (dashboardPageId !== null) {
+              return (
+                <ReferenceChip
+                  kind="dashboard"
+                  name={markdownInlinePlainText(token.tokens) || token.text}
+                  class="message-reference-chip"
+                  icon={<LayoutDashboard />}
+                  onClick={
+                    props.content.onOpenTag ? () => props.content.onOpenTag?.("dashboard", dashboardPageId) : undefined
+                  }
+                />
+              );
+            }
+            const onAction = props.content.onAction;
+            const action = onAction ? dashboardPageActionId(token.href) : null;
+            if (onAction && action !== null) {
+              const label = markdownInlinePlainText(token.tokens) || token.text;
+              const state = () => props.content.actionState?.(action);
+              return (
+                <Button
+                  class="markdown-action"
+                  variant={token.title === PRIMARY_ACTION_TITLE ? "default" : "outline"}
+                  size="xs"
+                  type="button"
+                  aria-pressed={props.content.actionState ? (state() === "chosen" ? "true" : "false") : undefined}
+                  data-action-state={state()}
+                  onClick={() => onAction(action, label)}
+                >
+                  <Show when={state() === "chosen"}>
+                    <Check aria-hidden="true" />
+                  </Show>
+                  {label}
+                </Button>
+              );
             }
             const url = safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);
@@ -852,6 +935,18 @@ function tokensDirection(tokens: readonly Token[]): "ltr" | "rtl" | undefined {
 }
 
 function tokenDirection(token: Token): "ltr" | "rtl" | undefined {
+  if (!isProseToken(token)) return undefined;
+  if ((tokenIs(token, "paragraph") || tokenIs(token, "heading") || tokenIs(token, "text")) && token.tokens) {
+    const override = blockDirectionOverride(proseText(token.tokens));
+    if (override) return override;
+  }
+  if (tokenIs(token, "list")) return tokensDirection(token.items);
+  if (tokenIs(token, "table")) return cellsDirection([...token.header, ...token.rows.flat()]);
+  if ("tokens" in token && token.tokens) return tokensDirection(token.tokens);
+  return "text" in token && typeof token.text === "string" ? textDirection(token.text) : undefined;
+}
+
+function isProseToken(token: Token): boolean {
   switch (token.type) {
     case "code":
     case "codespan":
@@ -860,14 +955,43 @@ function tokenDirection(token: Token): "ltr" | "rtl" | undefined {
     case "html":
     case "image":
     case "checkbox":
-      return undefined;
+      return false;
   }
-  if (tokenIs(token, "list")) return tokensDirection(token.items);
-  if (tokenIs(token, "table"))
-    return tokensDirection([...token.header, ...token.rows.flat()].flatMap((cell) => cell.tokens));
-  if (tokenIs(token, "link") && linkTitle(token.text, token.href) === undefined) return undefined;
-  if ("tokens" in token && token.tokens) return tokensDirection(token.tokens);
-  return "text" in token && typeof token.text === "string" ? textDirection(token.text) : undefined;
+  return !(tokenIs(token, "link") && linkTitle(token.text, token.href) === undefined);
+}
+
+function proseText(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === "br") return "\n";
+      if (!isProseToken(token)) return " ";
+      if ("tokens" in token && token.tokens) return proseText(token.tokens);
+      return "text" in token && typeof token.text === "string" ? token.text : " ";
+    })
+    .join("");
+}
+
+function blocksProseText(tokens: readonly Token[]): string {
+  return tokens
+    .filter((token) => tokenIs(token, "paragraph") || tokenIs(token, "text"))
+    .map((token) => ("tokens" in token && token.tokens ? proseText(token.tokens) : token.raw))
+    .join("\n");
+}
+
+function proseDirection(tokens: readonly Token[]): "rtl" | "auto" {
+  return blockDirectionOverride(proseText(tokens)) ?? "auto";
+}
+
+function cellDirectionOverride(cell: Tokens.TableCell): "rtl" | undefined {
+  return blockDirectionOverride(proseText(cell.tokens));
+}
+
+function cellsDirection(cells: readonly Tokens.TableCell[]): "ltr" | "rtl" | undefined {
+  for (const cell of cells) {
+    const direction = cellDirectionOverride(cell) ?? tokensDirection(cell.tokens);
+    if (direction) return direction;
+  }
+  return undefined;
 }
 
 function textTokenEndsWithTagMarker(token: Token | undefined): boolean {
@@ -1324,6 +1448,12 @@ function fileUrlPath(value: string): string | null {
   return /^\/[A-Za-z]:\//u.test(match[1]) ? match[1].slice(1) : match[1];
 }
 
+function sandboxFilePath(value: string): string | null {
+  const path = /^sandbox:((?:[/\\]?[A-Za-z]:[/\\]|\/).*)$/iu.exec(value.trim())?.[1];
+  if (!path || /^[/\\]{2}|[\0\r\n]/u.test(decodedFileUrlPath(path))) return null;
+  return /^[/\\][A-Za-z]:[/\\]/u.test(path) ? path.slice(1) : path;
+}
+
 function decodedFileUrlPath(path: string): string {
   try {
     return decodeURIComponent(path);
@@ -1434,10 +1564,11 @@ function withoutLinkFragment(href: string): string {
 }
 
 function linkFileTargets(href: string): { shared: string | null; workspace: string | null } {
-  const fileUrl = fileUrlPath(href);
+  const localPath = /^\s*sandbox:/iu.test(href) ? sandboxFilePath(href) : (fileUrlPath(href) ?? href);
+  if (localPath === null) return { shared: null, workspace: null };
   return {
-    shared: sharedFileTarget(decodedFileUrlPath(fileUrl ?? href)),
-    workspace: workspaceFileTarget(fileUrl ?? href),
+    shared: sharedFileTarget(decodedFileUrlPath(localPath)),
+    workspace: workspaceFileTarget(localPath),
   };
 }
 

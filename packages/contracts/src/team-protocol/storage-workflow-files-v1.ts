@@ -1,4 +1,5 @@
 import { isDynamicRecord, isString } from "../runtime-values";
+import { teamRoutePathname } from "./route-pathname";
 import { STORAGE_ROUTES } from "./storage-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
@@ -37,7 +38,7 @@ export function withStorageWorkflowFiles(
   projected: TeamProtocolV2Json,
   source: unknown,
 ): TeamProtocolV2Json {
-  if (new URL(path, "http://openbot.invalid").pathname !== STORAGE_ROUTES.usage) return projected;
+  if (teamRoutePathname(path) !== STORAGE_ROUTES.usage) return projected;
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
   const files = projected.files;
   const sourceFiles = source.files;

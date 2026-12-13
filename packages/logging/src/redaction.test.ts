@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   containsSecret,
+  containsSecretBesidesSavedValues,
   createOpenBotLogger,
   type LogValue,
   redactPostText,
@@ -531,6 +532,21 @@ describe("replaceSecretValueGroup", () => {
   it("skips a short value unless the set allows it", () => {
     replaceSecretValueGroup("test-short", [{ values: ["shrt"] }]);
     expect(redactText("shrt")).toBe("shrt");
+  });
+});
+
+describe("containsSecretBesidesSavedValues", () => {
+  it("tells a saved-value match from an email, a labeled password and a key format", () => {
+    replaceSecretValueGroup("test-publish", [{ values: ["path", "5"], allowShort: true }]);
+    const prose = "Use the file path. Leave at 9:45.";
+
+    expect(containsSecret(prose)).toBe(true);
+    expect(containsSecretBesidesSavedValues(prose)).toBe(false);
+    expect(containsSecretBesidesSavedValues(`${prose} Write to ops@example.com.`)).toBe(true);
+    expect(containsSecretBesidesSavedValues(`${prose} password: path`)).toBe(true);
+    expect(containsSecretBesidesSavedValues(`${prose} key sk-ant-abcdefgh1234`)).toBe(true);
+    expect(containsSecret(prose)).toBe(true);
+    replaceSecretValueGroup("test-publish", []);
   });
 });
 

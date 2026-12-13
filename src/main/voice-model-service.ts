@@ -46,7 +46,7 @@ export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 export const SPEECH_HOST_THREADS = 4;
 
 export function transcriptionHostThreads(processors = availableParallelism()): number {
-  return Math.min(6, Math.max(4, Math.floor(processors / 2)));
+  return Math.min(processors, 6, Math.max(4, Math.floor(processors / 2)));
 }
 
 export interface VoiceModelFile {
@@ -199,6 +199,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
 
   readonly getStatus = Effect.fn("VoiceModel.getStatus")(function* (this: VoiceModelService<Id>) {
     if (this.#status.phase === "downloading" || this.#removal) return this.#copyStatus();
+    if (this.#status.phase === "error" && !(yield* this.#isComplete())) return this.#copyStatus();
     return yield* this.#readStatus();
   }).bind(this);
 
@@ -254,11 +255,12 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
         } else if (Result.isFailure(downloaded)) {
           const cause = downloaded.failure.cause;
           const stopped = cause instanceof Error && cause.name === "AbortError";
-          if (!stopped) logger.warn(`Could not download the ${this.modelId} model.`, downloadFailureReason(cause));
+          const reason = downloadFailureReason(cause);
+          if (!stopped) logger.warn(`Could not download the ${this.modelId} model.`, reason);
           this.#setStatus({
             phase: "error",
             progress: null,
-            message: stopped ? sourceText("error.voice.downloadStopped") : sourceText("error.voice.downloadFailed"),
+            message: stopped ? sourceText("error.voice.downloadStopped") : downloadFailureMessage(reason),
           });
         }
         return this.#copyStatus();
@@ -510,6 +512,29 @@ function downloadFailureReason(cause: unknown): string {
       return error.code;
   }
   return "unknown";
+}
+
+const UNREACHABLE_ERROR_CODES = new Set([
+  "EAI_AGAIN",
+  "ECONNABORTED",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EHOSTUNREACH",
+  "ENETDOWN",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+function downloadFailureMessage(reason: string): string {
+  if (reason === "download-stalled" || reason.startsWith("net::ERR_") || UNREACHABLE_ERROR_CODES.has(reason))
+    return sourceText("error.voice.downloadUnreachable");
+  if (reason === "ENOSPC" || reason === "EDQUOT") return sourceText("error.voice.downloadDiskSpace");
+  if (reason === "download-integrity-failed" || reason === "download-too-large")
+    return sourceText("error.voice.downloadDamaged");
+  if (/^download-status-(429|5\d\d)$/.test(reason)) return sourceText("error.voice.downloadUnavailable");
+  return sourceText("error.voice.downloadFailed");
 }
 
 export const removeLegacyWhisperCache = Effect.fn("VoiceModel.removeLegacyWhisperCache")(function* (directory: string) {

@@ -35,6 +35,7 @@ const NO_RULES: WhatsAppSenderRules = {
   contacts: new Map(),
   groups: new Set(),
   readOnly: new Set(),
+  everyMessage: new Set(),
 };
 
 export class WhatsAppRuntime {

@@ -2,12 +2,12 @@ import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { type MobileAgent, useMobileWorkspaceReader } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 export function AgentDeleteSection({ agent, disabled }: { agent: MobileAgent; disabled: boolean }) {
@@ -25,7 +25,6 @@ export function AgentDeleteSection({ agent, disabled }: { agent: MobileAgent; di
       void haptics.notification("success");
       router.dismissTo("/connected");
     } catch (error) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         error,
@@ -46,9 +45,8 @@ export function AgentDeleteSection({ agent, disabled }: { agent: MobileAgent; di
         disabled={disabled || deleting}
         disclosure={false}
         onPress={() => {
-          void haptics.notification("warning");
           const text = currentText();
-          Alert.alert(
+          showConfirmSheet(
             text.t("mobile.agent.menu.deleteTitle", { name: agent.name }),
             text.t("mobile.agent.menu.deleteBody"),
             [

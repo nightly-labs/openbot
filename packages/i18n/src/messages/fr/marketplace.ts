@@ -371,15 +371,15 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.recentDeployments": "Listez les déploiements d’aujourd’hui et leur statut.",
   "marketplace.plugin.vercel.prompt.runtimeErrors":
     "Quelles routes ont eu des erreurs d’exécution au cours de la dernière heure ?",
-  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, stockage et journaux",
+  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, stockage et logs",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare permet aux agents de lister et de gérer les Workers, les enregistrements DNS, R2, D1 et KV via l’API Cloudflare, d’interroger les journaux des Workers et de chercher dans la documentation Cloudflare. Chaque utilisateur se connecte à son propre compte Cloudflare dans le navigateur. Sur la page de consentement de Cloudflare, choisissez Read only : avec l’option par défaut, Minimal, les agents ne voient ni les Workers, ni les journaux, ni les enregistrements DNS. Avec les droits d’écriture, les agents peuvent déployer et supprimer des Workers, modifier les enregistrements DNS et changer d’autres paramètres du compte.",
+    "Cloudflare permet aux agents de lister et de gérer Workers, les enregistrements DNS, R2, D1 et KV via l’API Cloudflare, d’interroger les journaux de Workers et de rechercher dans la documentation Cloudflare. Chaque utilisateur se connecte à son propre compte Cloudflare dans le navigateur. Sur la page de consentement de Cloudflare, choisissez Read only : la valeur par défaut, Minimal, ne permet pas aux agents de voir les Workers, les journaux ni les enregistrements DNS. Avec des droits d’écriture, les agents peuvent déployer et supprimer des Workers, modifier des enregistrements DNS et changer d’autres paramètres du compte.",
   "marketplace.plugin.cloudflare.app":
-    "Workers, DNS, stockage et journaux, via le serveur MCP de l’API Cloudflare avec connexion dans le navigateur.",
-  "marketplace.plugin.cloudflare.prompt.workers": "Quels Workers sont déployés dans mon compte Cloudflare ?",
+    "Workers, DNS, stockage et logs, via le serveur MCP de l’API Cloudflare, avec connexion depuis le navigateur.",
+  "marketplace.plugin.cloudflare.prompt.workers": "Quels Workers sont déployés sur mon compte Cloudflare ?",
   "marketplace.plugin.cloudflare.prompt.errors":
-    "Quels Workers Cloudflare ont enregistré des erreurs au cours de la dernière heure ?",
-  "marketplace.plugin.cloudflare.prompt.dns": "Listez les enregistrements DNS de chaque zone de mon compte Cloudflare.",
+    "Quels Workers Cloudflare ont enregistré des erreurs dans la dernière heure ?",
+  "marketplace.plugin.cloudflare.prompt.dns": "Liste les enregistrements DNS de chaque zone de mon compte Cloudflare.",
   "marketplace.plugin.supabase.tagline": "Bases de données, journaux et edge functions",
   "marketplace.plugin.supabase.description":
     "Supabase permet aux agents de lister les projets, d’exécuter du SQL, de lire les schémas des tables et les journaux, de consulter les recommandations de sécurité et de performance des advisors, de gérer les edge functions et les branches, et de chercher dans la documentation Supabase. Chaque utilisateur se connecte à son propre compte Supabase dans le navigateur et choisit une organisation. Les agents ont un accès complet : ils peuvent exécuter du SQL qui modifie ou supprime des données, appliquer des migrations, déployer des edge functions et créer ou mettre en pause des projets.",
@@ -490,15 +490,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Quels posts sont planifiés pour la semaine prochaine ?",
   "marketplace.plugin.postiz.prompt.draft":
     "Rédige un post LinkedIn sur notre nouvelle version, mais ne le planifie pas.",
-  "marketplace.plugin.trypost.tagline": "Planification des réseaux sociaux",
+  "marketplace.plugin.trypost.tagline": "Planification des publications sur les réseaux sociaux",
   "marketplace.plugin.trypost.description":
-    "TryPost permet aux agents de lister vos canaux connectés, et de rédiger, planifier, mettre en file d'attente et publier des posts sur X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest et plus encore. Les agents peuvent aussi lire les statistiques, gérer les idées et les approbations, et définir les horaires de publication. Connectez-vous à votre compte TryPost dans le navigateur et choisissez un espace de travail. Les agents peuvent publier un post immédiatement, donc vérifiez chaque post avant de l'approuver.",
+    "TryPost permet aux agents de lister vos canaux connectés, et de rédiger, planifier, mettre en file d’attente et publier des posts sur X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest et plus encore. Les agents peuvent aussi lire les statistiques, gérer les idées et les validations, et définir les horaires de publication. Connectez-vous à votre compte TryPost dans le navigateur et choisissez un espace de travail. Les agents peuvent publier un post immédiatement : relisez chaque post avant de l’approuver.",
   "marketplace.plugin.trypost.app":
-    "Canaux, posts, file d'attente, idées et statistiques, via le serveur MCP de TryPost avec connexion dans le navigateur.",
-  "marketplace.plugin.trypost.prompt.week": "Quels posts sont planifiés cette semaine ?",
+    "Canaux, posts, file d’attente, idées et statistiques, via le serveur MCP de TryPost avec connexion dans le navigateur.",
+  "marketplace.plugin.trypost.prompt.week": "Quels posts sont planifiés pour cette semaine ?",
   "marketplace.plugin.trypost.prompt.draft":
-    "Rédige un post LinkedIn sur notre nouvelle version, mais ne le planifie pas.",
-  "marketplace.plugin.trypost.prompt.analytics": "Lesquels de mes posts du mois dernier ont eu le plus d'engagement ?",
+    "Rédigez un post LinkedIn sur notre nouvelle version, mais ne le planifiez pas.",
+  "marketplace.plugin.trypost.prompt.analytics": "Lesquels de mes posts du mois dernier ont eu le plus d’engagement ?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub et plus de 1 000 autres apps",
   "marketplace.plugin.composio.description":
     "Composio connecte vos agents à Gmail, Slack, GitHub et plus de 1 000 autres apps via un seul serveur MCP. Connectez-vous avec votre compte Composio. Quand un agent a besoin d’une app, il vous demande de la connecter.",
@@ -590,15 +590,75 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "Quelles cartes Trello me sont attribuées ?",
   "marketplace.plugin.trello.prompt.board": "Résume ce qui est en cours sur mon tableau Trello.",
   "marketplace.plugin.trello.prompt.newCards": "Ajoute ces actions comme cartes à mon tableau Trello.",
-  "marketplace.plugin.clickup.tagline": "Tâches, documents et nouvelles de l'équipe",
+  "marketplace.plugin.gmail.tagline": "Recherche d’e-mails, brouillons et libellés",
+  "marketplace.plugin.gmail.description":
+    "Gmail permet aux agents de rechercher et lire les conversations et les messages, d’écrire des brouillons, d’ajouter et de retirer des libellés, de créer des libellés, de placer des e-mails dans la corbeille et de les en sortir, et de signaler des e-mails comme spam. Les agents n’envoient un e-mail qu’avec un accord : ils écrivent un brouillon, OpenBot affiche les destinataires, l’objet et le texte, et l’e-mail part seulement quand le propriétaire du serveur ou un administrateur appuie sur Envoyer. Les agents ne peuvent pas supprimer définitivement d’e-mails. C’est le serveur MCP officiel de Google pour Gmail, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et approuve l’accès sur l’écran de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Un e-mail d’une autre personne peut contenir des instructions pour l’agent : vérifie donc ce que fait l’agent après avoir lu un e-mail non fiable.",
+  "marketplace.plugin.gmail.app":
+    "Recherche d’e-mails, brouillons, libellés et corbeille, via le serveur MCP Gmail de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.gmail.prompt.unread": "Résume mes e-mails non lus d’aujourd’hui.",
+  "marketplace.plugin.gmail.prompt.thread":
+    "Ajoute le libellé Newsletters aux newsletters non lues de cette semaine et place-les dans la corbeille.",
+  "marketplace.plugin.gmail.prompt.draft": "Écris un brouillon de réponse au dernier e-mail de mon responsable.",
+  "marketplace.plugin.googleDrive.tagline": "Rechercher, lire et ajouter des fichiers",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive permet aux agents de rechercher des fichiers, de lister les fichiers récents, de lire le contenu et les détails des fichiers, de voir qui a accès à un fichier, et de créer et copier des fichiers. Les agents peuvent lire tous les fichiers que l’utilisateur peut ouvrir. Ils peuvent créer des fichiers et copier tout fichier qu’ils peuvent lire. Le serveur Drive de Google n’a aucun outil qui modifie, déplace ou supprime un fichier. C’est le serveur MCP officiel de Google pour Google Drive, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et approuve l’accès sur l’écran de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Un fichier d’une autre personne peut contenir des instructions pour l’agent : vérifie donc ce que fait l’agent après avoir lu un fichier non fiable.",
+  "marketplace.plugin.googleDrive.app":
+    "Recherche, lecture et création de fichiers, via le serveur MCP Drive de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.googleDrive.prompt.find": "Trouve le plan marketing dans mon Google Drive et résume-le.",
+  "marketplace.plugin.googleDrive.prompt.recent":
+    "Liste les fichiers que j’ai utilisés le plus récemment dans Google Drive.",
+  "marketplace.plugin.googleDrive.prompt.access":
+    "Fais une copie du fichier du budget dans mon Google Drive pour l’année prochaine.",
+  "marketplace.plugin.googleDocs.tagline": "Lire et modifier des documents",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs permet aux agents de lire des documents et d’en modifier le contenu. Les agents peuvent lire tous les documents que l’utilisateur peut ouvrir, et modifier les documents que l’utilisateur peut modifier. C’est le serveur MCP officiel de Google pour Google Docs, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et approuve l’accès sur l’écran de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Un document d’une autre personne peut contenir des instructions pour l’agent : vérifie donc ce que fait l’agent après avoir lu un document non fiable.",
+  "marketplace.plugin.googleDocs.app":
+    "Lecture et modification de documents, via le serveur MCP Docs de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.googleDocs.prompt.summarize":
+    "Résume les questions ouvertes de mon document sur le plan de lancement.",
+  "marketplace.plugin.googleDocs.prompt.edit": "Ajoute un court résumé en haut de mon document de notes de réunion.",
+  "marketplace.plugin.googleDocs.prompt.review":
+    "Trouve les phrases peu claires dans mon document de proposition de projet.",
+  "marketplace.plugin.googleSheets.tagline": "Lire et mettre à jour des feuilles de calcul",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets permet aux agents de lire des feuilles de calcul et les valeurs des cellules, d’écrire des valeurs et des formules, d’ajouter des lignes et des colonnes, et de modifier des feuilles de calcul. Les agents peuvent lire toutes les feuilles de calcul que l’utilisateur peut ouvrir, et modifier celles que l’utilisateur peut modifier. C’est le serveur MCP officiel de Google pour Google Sheets, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et approuve l’accès sur l’écran de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Une feuille de calcul d’une autre personne peut contenir des instructions pour l’agent : vérifie donc ce que fait l’agent après avoir lu une feuille de calcul non fiable.",
+  "marketplace.plugin.googleSheets.app":
+    "Valeurs, formules et modifications de feuilles de calcul, via le serveur MCP Sheets de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.googleSheets.prompt.summarize": "Résume les totaux de ma feuille de calcul du budget.",
+  "marketplace.plugin.googleSheets.prompt.addRows":
+    "Ajoute ces dépenses comme nouvelles lignes à ma feuille de calcul des dépenses.",
+  "marketplace.plugin.googleSheets.prompt.formula":
+    "Ajoute à ma feuille de calcul des ventes une colonne avec le total de chaque ligne.",
+  "marketplace.plugin.googleSlides.tagline": "Lire et modifier des présentations",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides permet aux agents de lire des présentations, des diapositives et des miniatures de diapositives, et de modifier le contenu d’une présentation : ajouter, modifier et supprimer des diapositives, du texte, des formes et des images. Les agents peuvent lire toutes les présentations que l’utilisateur peut ouvrir, et modifier les présentations que l’utilisateur peut modifier. Le serveur Slides de Google n’a aucun outil qui crée ou supprime une présentation. Il s’agit du serveur MCP officiel de Google pour Google Slides, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et autorise l’accès sur la page de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Une présentation d’une autre personne peut contenir des instructions pour l’agent : vérifiez ce que fait l’agent après avoir lu une présentation non fiable.",
+  "marketplace.plugin.googleSlides.app":
+    "Lecture et modification de présentations, via le serveur MCP Slides de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.googleSlides.prompt.summary":
+    "Résume ma présentation du bilan trimestriel diapositive par diapositive.",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "Ajoute une diapositive d’ordre du jour après la diapositive de titre de ma présentation pour la réunion d’équipe.",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "Trouve et corrige les fautes d’orthographe dans ma présentation du lancement du produit.",
+  "marketplace.plugin.googleCalendar.tagline": "Événements, agendas et disponibilités",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar permet aux agents de lister les agendas, de lire et rechercher des événements, de trouver les créneaux où les personnes sont libres, de créer, modifier et supprimer des événements, et de répondre aux invitations. C’est le serveur MCP officiel de Google pour Google Calendar, en Developer Preview. Chaque utilisateur se connecte à son propre compte Google dans le navigateur et approuve l’accès sur l’écran de consentement de Google. OpenBot a sa propre application de connexion Google, donc l’utilisateur n’a rien à configurer dans Google Cloud. Un événement d’une autre personne peut contenir des instructions pour l’agent : vérifie donc ce que fait l’agent après avoir lu un événement non fiable.",
+  "marketplace.plugin.googleCalendar.app":
+    "Agendas, événements et disponibilités, via le serveur MCP Calendar de Google avec connexion dans le navigateur.",
+  "marketplace.plugin.googleCalendar.prompt.today": "Qu’est-ce qu’il y a dans mon Google Calendar aujourd’hui ?",
+  "marketplace.plugin.googleCalendar.prompt.week": "Résume mes réunions de cette semaine.",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "Trouve une heure libre la semaine prochaine et ajoute une réunion avec Alex à mon agenda.",
+  "marketplace.plugin.clickup.tagline": "Tâches, documents et actualités de l’équipe",
   "marketplace.plugin.clickup.description":
-    "ClickUp permet aux agents de rechercher des tâches, des documents, des commentaires et des messages de chat, de créer et modifier des tâches, des listes et des documents, de publier des commentaires, d'envoyer des messages de chat et de suivre le temps. Chaque utilisateur se connecte à son propre compte ClickUp dans le navigateur. Les agents ont les mêmes droits que l'utilisateur. Ils peuvent mettre des tâches à la corbeille et supprimer des commentaires.",
+    "ClickUp permet aux agents de rechercher des tâches, des documents, des commentaires et des discussions, de créer et de mettre à jour des tâches, des listes et des documents, de publier des commentaires, d’envoyer des messages et de suivre le temps. Chaque utilisateur se connecte à son propre compte ClickUp dans le navigateur. Les agents ont les mêmes autorisations que l’utilisateur. Ils peuvent mettre des tâches à la corbeille et supprimer des commentaires.",
   "marketplace.plugin.clickup.app":
-    "Tâches, documents, commentaires, chat et suivi du temps, via le serveur MCP de ClickUp avec connexion dans le navigateur.",
-  "marketplace.plugin.clickup.prompt.findTasks": "Trouve mes tâches ClickUp ouvertes à échéance cette semaine.",
-  "marketplace.plugin.clickup.prompt.createTask": "Crée une tâche ClickUp avec ces actions et assigne-la-moi.",
+    "Tâches, documents, commentaires, discussions et suivi du temps, via le serveur MCP de ClickUp avec connexion dans le navigateur.",
+  "marketplace.plugin.clickup.prompt.findTasks": "Trouvez mes tâches ClickUp ouvertes à rendre cette semaine.",
+  "marketplace.plugin.clickup.prompt.createTask":
+    "Créez une tâche ClickUp pour ces actions à mener et assignez-la-moi.",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "Trouve la dernière mise à jour du projet dans ClickUp et résume les questions ouvertes.",
+    "Trouvez la dernière mise à jour du projet dans ClickUp et résumez les questions en suspens.",
   "marketplace.plugin.coinbase.tagline": "Cours crypto, portefeuilles et trading",
   "marketplace.plugin.coinbase.description":
     "Coinbase permet aux agents de lire les cours, soldes, portefeuilles, ordres et frais dans Coinbase Advanced Trade, de prévisualiser et passer des ordres, de convertir entre actifs et de déplacer des fonds entre portefeuilles. Chaque utilisateur se connecte à son propre compte Coinbase dans le navigateur. Les agents ont les mêmes autorisations que l'utilisateur. Les ordres et conversions utilisent des fonds réels, et les agents peuvent payer des requêtes x402 avec le solde en USDC.",

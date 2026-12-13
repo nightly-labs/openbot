@@ -14,4 +14,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "Katalog gniazda Sterowania komputerem {path} jest dostępny dla innych użytkowników.",
   "error.computerUse.socketNotReady": "Nie przyjął połączenia w ciągu {seconds} s. {reason}",
+  "error.computerUse.stoppedByUser":
+    "Użytkownik zatrzymał Sterowanie komputerem dla tego agenta. Nie używaj Sterowania komputerem ponownie w tej turze.",
 } as const satisfies PartialTranslation<typeof source>;

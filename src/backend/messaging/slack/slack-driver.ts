@@ -52,6 +52,18 @@ const RECENT_SUBTYPES = new Set(["file_share", "bot_message", "thread_broadcast"
 const CHANNEL_PAGE_LIMIT = 200;
 const PLACES_LIMIT = 500;
 
+function attachedFilesText(files: unknown): string {
+  if (!Array.isArray(files)) return "";
+  const names = files.filter(isDynamicRecord).flatMap(
+    (file) =>
+      [file.name, file.title, file.id]
+        .filter(isString)
+        .map((name) => name.replace(/[\r\n]+/g, " ").trim())
+        .find(Boolean) ?? [],
+  );
+  return names.length ? `(Attached files: ${names.join(", ")})` : "";
+}
+
 const REACTIONS: Record<StatusReaction, string> = {
   received: "eyes",
   done: "white_check_mark",
@@ -72,6 +84,7 @@ class SlackAdapter implements MessagingAdapter {
   readonly #places = new Map<string, Deferred.Deferred<string>>();
   readonly #directChannels = new Map<string, string>();
   #botUserId = "";
+  #botId = "";
 
   constructor(botToken: string, options: MessagingDriverOptions & { origin?: string | undefined }) {
     this.#api = new SlackWebApi({ token: botToken, origin: options.origin, rateLimited: options.rateLimited });
@@ -89,10 +102,12 @@ class SlackAdapter implements MessagingAdapter {
     const bot = yield* this.#api.call("bots.info", { bot: botId });
     const appId = isDynamicRecord(bot.bot) && isString(bot.bot.app_id) ? bot.bot.app_id : "";
     this.#botUserId = botUserId;
+    this.#botId = botId;
     return {
       workspaceId,
       workspaceName: isString(payload.team) ? payload.team : workspaceId,
       botUserId,
+      botId,
       appId,
       missingScopes: SLACK_BOT_SCOPES.filter((scope) => !scopes.includes(scope)),
     };
@@ -345,14 +360,19 @@ class SlackAdapter implements MessagingAdapter {
   ): Effect.fn.Return<ContextEntry[], MessagingAdapterError> {
     const raw = messages.map((message) => (isString(message.text) ? message.text : ""));
     const names = yield* mentionNames(
-      raw.flatMap((text) => slackMentionIds(text, this.#botUserId)),
+      raw.flatMap((text) => slackMentionIds(text, this.#botUserId, this.#botId)),
       (userId) => this.authorName(userId),
     );
     const entries: ContextEntry[] = [];
     for (const [index, message] of messages.entries()) {
       const ts = String(message.ts);
       const replies = withReplyCounts && typeof message.reply_count === "number" ? message.reply_count : 0;
-      const text = withMentionNames(plainText(raw[index] ?? "", this.#botUserId), names);
+      const text = [
+        withMentionNames(plainText(raw[index] ?? "", this.#botUserId, this.#botId), names),
+        attachedFilesText(message.files),
+      ]
+        .filter(Boolean)
+        .join("\n");
       entries.push({
         id: ts,
         authorName: yield* this.#author(message),

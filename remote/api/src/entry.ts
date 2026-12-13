@@ -1,6 +1,6 @@
 import { Resolver } from "node:dns/promises";
 import { Effect, FiberHandle, Layer, Result, Schema } from "effect";
-import type { RemoteApiConfig, SignalEntryConfig } from "./config";
+import type { RemoteApiConfig, SignalEntryConfig, SignalEntryRole } from "./config";
 
 const MISSES_TO_LEAVE = 2;
 const LOOKUP_TIMEOUT_MILLISECONDS = 3_000;
@@ -16,19 +16,26 @@ export interface SignalEntryHooks {
 export class SignalEntry {
   readonly #config: SignalEntryConfig | null;
   readonly #signalId: string | null;
+  readonly #role: SignalEntryRole;
   readonly #resolver: Resolver;
-  #entry = true;
+  #entry: boolean;
   #misses = 0;
 
-  constructor(config: Pick<RemoteApiConfig, "entry" | "signalId">) {
+  constructor(config: Pick<RemoteApiConfig, "entry" | "entryRole" | "signalId">) {
     this.#config = config.entry;
     this.#signalId = config.signalId;
+    this.#role = config.entryRole;
+    this.#entry = config.entryRole === "auto";
     this.#resolver = new Resolver({ timeout: LOOKUP_TIMEOUT_MILLISECONDS, tries: 2 });
     if (config.entry?.dnsServer) this.#resolver.setServers([config.entry.dnsServer]);
   }
 
   get enabled(): boolean {
     return this.#config !== null;
+  }
+
+  get role(): SignalEntryRole {
+    return this.#role;
   }
 
   get isEntry(): boolean {
@@ -43,6 +50,10 @@ export class SignalEntry {
     const config = this.#config;
     return Layer.effectDiscard(
       Effect.gen({ self: this }, function* () {
+        if (this.#role === "never") {
+          console.log("OpenBot Signal is an extra worker: it is never the entry.");
+          return;
+        }
         const handle = yield* FiberHandle.make<void>();
         const start = FiberHandle.run(handle, hooks.whileEntry, { onlyIfMissing: true });
         if (!config) {

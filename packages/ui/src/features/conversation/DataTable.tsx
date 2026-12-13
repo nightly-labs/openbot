@@ -2,7 +2,7 @@ import { Button, Check, Copy } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onCleanup } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { firstTextDirection } from "../../content-direction";
+import { firstTextDirection, plainTextDirectionOverride } from "../../content-direction";
 import { useText } from "../../text";
 
 export type DataTableAlignment = "left" | "center" | "right";
@@ -97,7 +97,7 @@ export function DataTable(props: {
             <tr>
               <For each={props.table.headers}>
                 {(header, index) => (
-                  <th scope="col" data-align={props.table.alignments[index()]}>
+                  <th scope="col" data-align={props.table.alignments[index()]} dir={plainTextDirectionOverride(header)}>
                     {props.renderCell?.(header) ?? header}
                   </th>
                 )}
@@ -110,7 +110,9 @@ export function DataTable(props: {
                 <tr>
                   <For each={row}>
                     {(cell, index) => (
-                      <td data-align={props.table.alignments[index()]}>{props.renderCell?.(cell) ?? cell}</td>
+                      <td data-align={props.table.alignments[index()]} dir={plainTextDirectionOverride(cell)}>
+                        {props.renderCell?.(cell) ?? cell}
+                      </td>
                     )}
                   </For>
                 </tr>

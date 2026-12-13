@@ -53,6 +53,10 @@ export const messages = {
   "error.skill.localNotFound": "Ta lokalna umiejętność nie istnieje. Sprawdź jej ID na liście lokalnych umiejętności.",
   "error.skill.localRevisionNotFound":
     "Ta lokalna umiejętność nie ma wersji {revision}. Jej najnowsza wersja to {latest}.",
+  "error.skill.localRevisionAhead":
+    "Wersja {revision} tej umiejętności jeszcze nie istnieje. Jej najnowsza wersja to {latest}. Ustaw expectedRevision na {latest}.",
+  "error.skill.localRevisionChanged":
+    "Ta umiejętność zmieniła się po wersji {revision}. Jej najnowsza wersja to {latest}. Przeczytaj ją, zanim ją poprawisz.",
   "error.skill.localNameTaken": "Lokalna umiejętność o tej nazwie już istnieje. Zamiast tego ją zmień.",
   "error.skill.localNameClash":
     "Ta nazwa i lokalna umiejętność „{name}” dają tę samą wartość „{slug}”. Aby zmienić tę umiejętność, popraw ją. Aby dodać nową umiejętność, zmień litery łacińskie lub cyfry w tej nazwie.",

@@ -11,6 +11,7 @@ import type {
   SaveEventRoutineInput,
   SaveEventRoutineResult,
   SetWebhookSecretInput,
+  WebhookDomainSettings,
   WebhookSecret,
   WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
@@ -38,6 +39,8 @@ export interface HostEventsApi {
   setSecret(input: SetWebhookSecretInput): Effect.Effect<void, HostEventsFailure>;
   giveSecretToAgent(input: EventRoutineRef): Effect.Effect<AgentWebhookSecret, HostEventsFailure>;
   sendTestEvent(input: EventRoutineRef): Effect.Effect<WebhookTestResult, HostEventsFailure>;
+  getWebhookDomain(): Effect.Effect<WebhookDomainSettings, HostEventsFailure>;
+  setWebhookDomain(input: WebhookDomainSettings): Effect.Effect<WebhookDomainSettings, HostEventsFailure>;
   listActivity(input: ListEventActivityInput): Effect.Effect<EventActivity[], HostEventsFailure>;
   listRoutineRuns(input: ListEventRoutineRunsInput): Effect.Effect<EventRoutineRun[], HostEventsFailure>;
 }

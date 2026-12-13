@@ -10,8 +10,10 @@ import {
   json,
   remoteControlPlaneErrorResponse,
   requestRemoteControlPlane,
+  requestSessionStartTicketOn,
   requestUser,
 } from "../../../../server/request-auth";
+import { startSessionWithTicket } from "../../../../server/session-start-ticket";
 
 export const Route = createFileRoute("/v2/remote/sessions/")({
   server: {
@@ -26,7 +28,14 @@ export const Route = createFileRoute("/v2/remote/sessions/")({
             const body = yield* readJsonObject(request);
             if (!isString(body.hostId)) return apiError(400, "invalid_remote_request", "The host ID is invalid.");
             return json(
-              yield* requestRemoteControlPlane().startSession(user.id, body.hostId, yield* sha256(token)),
+              yield* startSessionWithTicket(requestRemoteControlPlane(), {
+                userId: user.id,
+                hostId: body.hostId,
+                authSessionHash: yield* sha256(token),
+                clientPublicKey: body.clientPublicKey,
+                boundToAuthSession: false,
+                ticketOn: requestSessionStartTicketOn(),
+              }),
               201,
             );
           }),

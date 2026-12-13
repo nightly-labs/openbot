@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/appandflow/reservedregions/ReservedRegionsView.kt b/android/src/main/java/com/appandflow/reservedregions/ReservedRegionsView.kt
-index 4e7f17b448d3196f547ac39daadd67fe936c5d2a..3a2eed28d386cae032b988d86e4ff4d778a06b28 100644
+index 4e7f17b448d3196f547ac39daadd67fe936c5d2a..8d472248e0285feaf532b5088c5fe94e43d80020 100644
 --- a/android/src/main/java/com/appandflow/reservedregions/ReservedRegionsView.kt
 +++ b/android/src/main/java/com/appandflow/reservedregions/ReservedRegionsView.kt
 @@ -39,6 +39,17 @@ class ReservedRegionsView(context: Context) : ReactViewGroup(context), UIManager
@@ -48,6 +48,15 @@ index 4e7f17b448d3196f547ac39daadd67fe936c5d2a..3a2eed28d386cae032b988d86e4ff4d7
      return result
    }
  
+@@ -129,7 +141,7 @@ class ReservedRegionsView(context: Context) : ReactViewGroup(context), UIManager
+ 
+     if (regions == lastRegions) return false
+     lastRegions = regions
+-    handler(this, regions, !hasDispatchedRegions)
++    handler(this, regions, false)
+     hasDispatchedRegions = true
+     if (awaitingFirstMount) {
+       awaitingFirstMount = false
 diff --git a/ios/ReservedRegionsView.mm b/ios/ReservedRegionsView.mm
 index 04b38972d2cf73c56a128c977e121b1b8533d5e9..e268fe04d7c11d5f719c4af3aac1169a941409f5 100644
 --- a/ios/ReservedRegionsView.mm

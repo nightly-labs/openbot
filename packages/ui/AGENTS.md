@@ -22,5 +22,12 @@ Keep platform features in typed content slots or adapters, not environment check
 Biome rejects desktop preload access as well as application imports; keep its boundary fixtures
 in `tools/ui-foundation/fixtures` when extending the rule.
 
+Design decisions for shared features:
+
+- Agent messages keep their bubble. Do not make agent replies plain text on the canvas.
+- Provider sign-in keeps `ProviderPicker` and `ProviderCodeLoginDialog`. Connect uses the automatic
+  method (browser or relay callback). Code and paste methods are alternatives in the row actions
+  menu, and a fallback button when the browser sign-in stalls.
+
 Check affected desktop, public web, preview, and Storybook consumers. Run focused checks only, as
 required by the root instructions. Native mobile consumes shared brand tokens and contracts, not this UI.

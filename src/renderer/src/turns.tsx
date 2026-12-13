@@ -10,6 +10,7 @@ import type {
   MediaApprovalRead,
   QueueSnapshot,
   RoutineFields,
+  TurnRetryWait,
 } from "@openbot/contracts/ipc";
 import type { AgentActiveQueues } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { approvalIsCut, withWholeApproval } from "@openbot/team-client/runtime-attention";
@@ -52,7 +53,10 @@ const Turns = createSimpleContext({
     const seed = dynamicIslandCoordinator.serverState(scopeServerId);
     const [activeTurns, setActiveTurns] = createSignal<Record<string, string | null>>(seed?.activeTurns ?? {});
     const [turnProgressStore, setTurnProgress] = createStore<
-      Record<string, { turnId: string; detail: string; running?: boolean; activity?: string } | undefined>
+      Record<
+        string,
+        { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait } | undefined
+      >
     >({ ...seed?.turnProgress });
     const turnProgress = () => turnProgressStore;
     const [turnStepLines, setTurnStepLines] = createSignal<TurnStepLines>({});

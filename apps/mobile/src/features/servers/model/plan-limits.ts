@@ -152,11 +152,15 @@ export function lowestPlanLimitsFirst(rows: readonly PlanLimitRow[]): PlanLimitR
   return [...rows].sort((left, right) => left.remainingPercent - right.remainingPercent);
 }
 
+function ringRemainingPercent(row: PlanLimitRow): number {
+  return row.windows.length > 0 ? row.remainingPercent : -1;
+}
+
 export function mostLeftAccountPerProvider(rows: readonly PlanLimitRow[]): PlanLimitRow[] {
   const best = new Map<AgentProviderId, PlanLimitRow>();
   for (const row of rows) {
     const current = best.get(row.provider);
-    if (!current || row.remainingPercent > current.remainingPercent) best.set(row.provider, row);
+    if (!current || ringRemainingPercent(row) > ringRemainingPercent(current)) best.set(row.provider, row);
   }
   return lowestPlanLimitsFirst([...best.values()]);
 }

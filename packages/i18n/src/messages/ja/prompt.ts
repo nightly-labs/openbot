@@ -109,11 +109,13 @@ export const messages = {
     "このサーバーのエージェントはクレジットを使えません。サーバーのオーナーまたは管理者にオンにしてもらってください。",
   "prompt.creditsHold.dontAsk": "今後は確認しない",
   "prompt.creditsHold.skip": "スキップ",
+  "prompt.creditsHold.ownUse": "自分のクレジット（{balance}）で {cost} を支払いますか？",
+  "prompt.creditsHold.useOwn": "確認",
   "prompt.creditsHold.turnOn": "オンにする",
   "prompt.creditsHold.dontAskServer": "このサーバーのエージェントは、すべてのメンバーにクレジットを求めなくなります。",
   "prompt.creditsHold.dontAskMember":
     "エージェントはあなたにだけクレジットを求めなくなります。ほかのメンバーには引き続き届きます。",
   "prompt.creditsHold.mutedServer": "このサーバーのエージェントはクレジットを求めません",
-  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバー設定で「{setting}」をオンにしてください。",
+  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバーの設定で「{setting}」をオンにしてください。",
   "prompt.creditsHold.mutedMember": "エージェントはあなたにクレジットを求めません",
 } as const satisfies PartialTranslation<typeof source>;

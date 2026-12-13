@@ -1,4 +1,4 @@
-import { AGENT_REASONING_EFFORTS } from "./ipc-agent-identity";
+import { WORKFLOW_REASONING_EFFORTS } from "./ipc-agent-identity";
 import { WORKFLOW_DISCORD_ACTIONS, WORKFLOW_DISCORD_EMOJI, WORKFLOW_DISCORD_EVENTS } from "./ipc-workflow-discord";
 import {
   WORKFLOW_GITHUB_ACTIONS,
@@ -44,7 +44,7 @@ function known(...lists: readonly (readonly string[])[]): readonly string[] {
 
 const RUNTIME: WorkflowFieldSpec = { runtime: true };
 const TEMPLATE: WorkflowFieldSpec = { runtime: true, template: true };
-const EFFORT: WorkflowFieldSpec = { runtime: true, values: AGENT_REASONING_EFFORTS };
+const EFFORT: WorkflowFieldSpec = { runtime: true, values: WORKFLOW_REASONING_EFFORTS };
 const CONNECTION: WorkflowFieldSpec = { runtime: true, id: "connection" };
 const PLACE: WorkflowFieldSpec = { runtime: true, id: "place" };
 const STEP: WorkflowFieldSpec = { runtime: true, step: true };

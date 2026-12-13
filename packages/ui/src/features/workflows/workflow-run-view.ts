@@ -8,6 +8,8 @@ export interface WorkflowRunView {
 
 export const EMPTY_WORKFLOW_RUN_VIEW: WorkflowRunView = { runs: [], soloSteps: [], nextBefore: null };
 
+export const WORKFLOW_RUN_PAGE = 20;
+
 export type WorkflowNodeRunStatus = "waiting" | "running" | "done" | "failed" | "approval";
 
 export interface WorkflowNodeResult {

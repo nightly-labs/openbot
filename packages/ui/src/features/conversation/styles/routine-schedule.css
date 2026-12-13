@@ -753,6 +753,17 @@ code.routine-webhook-secret {
   font-weight: inherit;
 }
 
+.routine-webhook-domain {
+  display: grid;
+  gap: var(--openbot-space-2);
+}
+
+.routine-webhook-domain-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
 .routine-webhook-disclosure-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);

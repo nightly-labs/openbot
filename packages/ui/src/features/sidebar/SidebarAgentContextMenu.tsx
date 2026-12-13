@@ -15,6 +15,7 @@ import {
 import { Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
+import { SidebarFolderPinItem } from "./SidebarFolderPinItem";
 import { DeleteIcon, EditIcon } from "./SidebarIcons";
 import { SidebarMoveToSubmenu } from "./SidebarMoveToSubmenu";
 import type { SidebarPinnedItem } from "./sidebar-pins";
@@ -64,6 +65,9 @@ export function SidebarAgentContextMenu(menuProps: { agent: AgentProfile; pinned
           </Show>
           <span>{menuProps.pinned ? t("sidebar.unpin") : t("sidebar.pin")}</span>
         </ContextMenu.Item>
+        <Show when={!menuProps.pinned && !menuProps.userHidden}>
+          <SidebarFolderPinItem item={ref()} />
+        </Show>
         <Show when={unread() && props.onMarkAgentRead}>
           {(markRead) => (
             <ContextMenu.Item onSelect={() => markRead()(menuProps.agent.id)}>

@@ -18,6 +18,7 @@ import {
   optionalStringColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { cachedStatement } from "../database/statement-cache";
 import { refreshThreadOrder } from "../database/thread-message-order";
 import type { OpenBotDatabase } from "../openbot-database";
 
@@ -46,6 +47,7 @@ export interface AgentThreadRecord {
   closedAt: string | null;
   branch: AgentThreadBranch | null;
   routineId: string | null;
+  workflowId: string | null;
 }
 
 interface AgentThreadBranch {
@@ -70,6 +72,7 @@ export interface AgentThreadInput {
   title: string;
   titleSource: Exclude<AgentThreadTitleSource, "user">;
   routineId?: string;
+  workflowId?: string;
 }
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
@@ -83,9 +86,10 @@ export class AgentThreadStore {
 
   task(taskId: string): AgentThreadRecord | null {
     const row = databaseRow(
-      this.#database.connection
-        .prepare(`${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`)
-        .get(taskId, taskId),
+      cachedStatement(
+        this.#database.connection,
+        `${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`,
+      ).get(taskId, taskId),
     );
     return row ? decodeThread(row) : null;
   }
@@ -95,6 +99,15 @@ export class AgentThreadStore {
       this.#database.connection
         .prepare(`${SELECT_THREAD} WHERE agent_id = ? AND routine_id = ?`)
         .get(agentId, routineId),
+    );
+    return row ? decodeThread(row) : null;
+  }
+
+  threadForWorkflow(agentId: string, workflowId: string): AgentThreadRecord | null {
+    const row = databaseRow(
+      this.#database.connection
+        .prepare(`${SELECT_THREAD} WHERE agent_id = ? AND workflow_id = ?`)
+        .get(agentId, workflowId),
     );
     return row ? decodeThread(row) : null;
   }
@@ -165,12 +178,11 @@ export class AgentThreadStore {
 
   openTaskIds(agentId: string): string[] {
     return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
+      cachedStatement(
+        this.#database.connection,
+        `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
            WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at, thread_id`,
-        )
-        .all(agentId),
+      ).all(agentId),
     ).map((row) => requiredStringColumn(row, "task_id"));
   }
 
@@ -390,8 +402,8 @@ export class AgentThreadStore {
         db.prepare(
           `INSERT INTO projection_agent_threads
              (thread_id, agent_id, legacy_task_id, origin, title, title_source, outcome, error, created_at,
-              updated_at, archived_at, last_event_sequence, routine_id)
-           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?)`,
+              updated_at, archived_at, last_event_sequence, routine_id, workflow_id)
+           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?)`,
         ).run(
           threadId,
           input.agentId,
@@ -402,6 +414,7 @@ export class AgentThreadStore {
           now,
           sequence,
           input.routineId ?? null,
+          input.workflowId ?? null,
         );
         return null;
       },
@@ -433,6 +446,20 @@ export class AgentThreadStore {
         db.prepare(
           `UPDATE projection_agent_threads SET title = ?, last_event_sequence = ?
            WHERE thread_id = ? AND title_source <> 'user'`,
+        ).run(title, sequences[0] ?? 0, threadId);
+        return null;
+      },
+    );
+  }
+
+  nameAutomatically(threadId: string, title: string): void {
+    this.#database.dispatch(
+      `agent-thread-named:${threadId}:${randomUUID()}`,
+      [{ aggregateType: "agent-thread", aggregateId: threadId, eventType: "agent-thread.renamed", payload: {} }],
+      (db, sequences) => {
+        db.prepare(
+          `UPDATE projection_agent_threads SET title = ?, title_source = 'agent', last_event_sequence = ?
+           WHERE thread_id = ? AND title_source = 'auto'`,
         ).run(title, sequences[0] ?? 0, threadId);
         return null;
       },
@@ -589,5 +616,6 @@ function decodeThread(row: DynamicRecord): AgentThreadRecord {
         ? { sourceThreadId, sourceMessageId, throughMessageId }
         : null,
     routineId: optionalStringColumn(row, "routine_id"),
+    workflowId: optionalStringColumn(row, "workflow_id"),
   };
 }

@@ -66,9 +66,10 @@ const X_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>X</ti
 <div data-testid="tweetText">Carol thinks this is nonsense.</div></article>
 </main>
 <script>
-document.querySelector('[data-testid="replyComposerSubmit"]').addEventListener("click", () => {
+document.querySelector('[data-testid="replyComposerSubmit"]').addEventListener("click", (event) => {
   const box = document.querySelector('[data-testid="tweetTextarea_0"]');
   document.body.dataset.posted = box.innerText;
+  document.body.dataset.postedByUser = String(event.isTrusted);
   document.body.dataset.postedAt = String(Date.now());
   box.textContent = "";
 });
@@ -91,9 +92,10 @@ const X_REDESIGN_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><ti
 </article>
 </main>
 <script>
-document.querySelector("button.bg-btn-primary").addEventListener("click", () => {
+document.querySelector("button.bg-btn-primary").addEventListener("click", (event) => {
   const box = document.querySelector("textarea");
   document.body.dataset.posted = box.value;
+  document.body.dataset.postedByUser = String(event.isTrusted);
   box.value = "";
 });
 </script></body></html>`;
@@ -162,6 +164,7 @@ const captureServer = Bun.serve({
   },
 });
 const ANALYTICS_CHOICE_KEY = "openbot.analytics.v1";
+const PANEL_X_STATUS = `chrome.runtime.sendMessage({ kind: "openbot-x-panel", action: "status" }).catch(() => null)`;
 async function capturedEvent(test: (event: CapturedEvent) => boolean, label: string): Promise<CapturedEvent> {
   const deadline = Date.now() + UI_WAIT_MS;
   for (;;) {
@@ -187,15 +190,16 @@ interface Report {
   dictation?: { micShown: boolean; transcript: string; draftHasWords: boolean };
   x?: {
     serviceRules: { answersRules: boolean; sameHashAnswersNull: boolean };
-    unchangedWithoutAgent: boolean | null;
+    notReadyWithoutAgent: boolean | null;
     armedWithServedRules: boolean;
     xAgentId: string;
     taskId: string;
     messageHasPostThreadAndWords: boolean;
     otherReplyLeftOut: boolean;
     postedAtOnce: boolean;
+    postedByUserClick: boolean;
     queueEmptyAfterSend: boolean;
-    redesign?: { posted: boolean; messageComplete: boolean };
+    redesign?: { posted: boolean; postedByUserClick: boolean; messageComplete: boolean };
     panelStayed?: boolean;
   };
   create?: {
@@ -262,6 +266,7 @@ const launchOptions = {
 };
 let context = await chromium.launchPersistentContext(profile, launchOptions);
 await context.addInitScript((base64) => {
+  if (!navigator.mediaDevices) return;
   navigator.mediaDevices.getUserMedia = async () => {
     const audio = new AudioContext();
     await audio.resume();
@@ -534,7 +539,7 @@ try {
     { timeout: 150_000 },
   );
   const transcript = await composer.inputValue();
-  const draftHasWords = /summar/i.test(transcript) && /page/i.test(transcript);
+  const draftHasWords = /open page/i.test(transcript);
   report.dictation = { micShown: true, transcript, draftHasWords };
   await shot(page, "5-dictation-text");
   assert.ok(draftHasWords, `The draft does not have the spoken words: ${transcript}`);
@@ -769,22 +774,21 @@ try {
     await replyBox.click();
     await xPage.keyboard.type(`@OpenBot_ ${xQuestion}`);
   }
-  let unchangedWithoutAgent: boolean | null = null;
+  let notReadyWithoutAgent: boolean | null = null;
   if (!(await xAgent())) {
     await writeReply();
-    await waitFor(
+    const status = await waitFor(
       host.page,
-      "the offscreen page is open",
-      () => worker.evaluate<boolean>("chrome.offscreen.hasDocument()"),
-      (open) => open,
+      "the side panel answers the X status",
+      () => worker.evaluate<{ ready?: unknown } | null>(PANEL_X_STATUS),
+      (answer) => answer !== null && typeof answer === "object",
     );
-    const ready = await page.evaluate<boolean>(
-      'chrome.runtime.sendMessage({ kind: "openbot-x-offscreen", action: "status" }).then((value) => value?.ready === true)',
-    );
-    await xPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    unchangedWithoutAgent = ready !== true && (await reply.getAttribute("data-openbot-x")) === null;
+    const ready = status?.ready === true;
+    const blocked = xPage.locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="blocked"]');
+    await blocked.waitFor({ timeout: 60_000 });
+    notReadyWithoutAgent = ready !== true && ((await blocked.getAttribute("title")) ?? "").includes("has no X agent");
     await shot(xPage, "6-x-without-agent");
-    assert.ok(unchangedWithoutAgent, "The reply button changed with no X agent on the host.");
+    assert.ok(notReadyWithoutAgent, "The reply button did not say that the server has no X agent.");
     const seeded = spawnSync("bun", ["run", "marketplace:seed:local"], {
       cwd: resolve(EXTENSION, "../.."),
       stdio: "ignore",
@@ -803,11 +807,11 @@ try {
   );
   await writeReply();
   await xPage
-    .locator('[data-testid="replyComposerSubmit"][data-openbot-x="armed"]')
+    .locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="armed"]')
     .waitFor({ timeout: 60_000 })
     .catch(async (error: unknown) => {
-      const known = await page.evaluate<string>(
-        'Promise.all([chrome.runtime.sendMessage({ kind: "openbot-x-offscreen", action: "status" }), chrome.storage.local.get("openbot.x-rules.v1")]).then((value) => JSON.stringify(value))',
+      const known = await worker.evaluate<string>(
+        `Promise.all([${PANEL_X_STATUS}, chrome.storage.local.get("openbot.x-rules.v1")]).then((value) => JSON.stringify(value))`,
       );
       throw new Error(`The reply button did not change. The extension knew: ${known}`, { cause: error });
     });
@@ -818,6 +822,7 @@ try {
   const posted = await xPage.evaluate(() => ({
     text: document.body.dataset.posted ?? "",
     at: Number(document.body.dataset.postedAt),
+    byUser: document.body.dataset.postedByUser === "true",
   }));
   await shot(xPage, "8-x-posted");
   const xTasks = await waitFor(
@@ -846,6 +851,7 @@ try {
     !sent.text.includes("@OpenBot_");
   const otherReplyLeftOut = !sent.text.includes("Carol thinks");
   const postedAtOnce = posted.text.includes(xQuestion) && posted.at - clickedAt < 5_000;
+  const postedByUserClick = posted.byUser;
   const outboxKey = "openbot.x-outbox.v1";
   const outbox = () =>
     page.evaluate<number>(
@@ -854,18 +860,20 @@ try {
   await waitFor(host.page, "the queue of posts is empty", outbox, (count) => count === 0);
   report.x = {
     serviceRules,
-    unchangedWithoutAgent,
+    notReadyWithoutAgent,
     armedWithServedRules: true,
     xAgentId,
     taskId: xTask.id,
     messageHasPostThreadAndWords,
     otherReplyLeftOut,
     postedAtOnce,
+    postedByUserClick,
     queueEmptyAfterSend: true,
   };
   assert.ok(messageHasPostThreadAndWords, `The X agent message is not complete: ${sent.text}`);
   assert.ok(otherReplyLeftOut, "The X agent message has the reply of another person.");
   assert.ok(postedAtOnce, "The page did not post the reply at once.");
+  assert.ok(postedByUserClick, "The page posted the reply from a click that the extension made.");
 
   const redesignQuestion = `Is the redesign claim true? ${run}`;
   const redesignTasksBefore = new Set(
@@ -874,12 +882,13 @@ try {
   await xPage.goto(`${xBase}${X_REDESIGN_PATH}`);
   await xPage.locator("textarea").click();
   await xPage.keyboard.type(`@OpenBot_ ${redesignQuestion}`);
-  const redesignReply = xPage.locator('button.bg-btn-primary[data-openbot-x="armed"]');
+  const redesignReply = xPage.locator('button.bg-btn-primary[data-openbot-x-reply="armed"]');
   await redesignReply.waitFor({ timeout: 60_000 });
   await shot(xPage, "8a-x-redesign-armed");
   await redesignReply.click();
   await xPage.waitForFunction(() => document.body.dataset.posted !== undefined, null, { timeout: 5_000 });
   const redesignPosted = (await xPage.evaluate(() => document.body.dataset.posted ?? "")).includes(redesignQuestion);
+  const redesignPostedByUserClick = await xPage.evaluate(() => document.body.dataset.postedByUser === "true");
   const redesignTasks = await waitFor(
     host.page,
     "The X agent has a thread for the redesigned page",
@@ -911,8 +920,16 @@ try {
     redesignSent.text.includes("https://pbs.twimg.com/media/coffee.jpg") &&
     !redesignSent.text.includes("Erin thinks") &&
     !redesignSent.text.includes("@OpenBot_");
-  report.x = { ...report.x, redesign: { posted: redesignPosted, messageComplete: redesignMessageComplete } };
+  report.x = {
+    ...report.x,
+    redesign: {
+      posted: redesignPosted,
+      postedByUserClick: redesignPostedByUserClick,
+      messageComplete: redesignMessageComplete,
+    },
+  };
   assert.ok(redesignPosted, "The redesigned page did not post the reply.");
+  assert.ok(redesignPostedByUserClick, "The redesigned page posted the reply from a click that the extension made.");
   assert.ok(
     redesignMessageComplete,
     `The X agent message from the redesigned page is not complete: ${redesignSent.text}`,

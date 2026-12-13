@@ -16,6 +16,21 @@ const LABELS = {
   error: "mobile.workspace.status.error",
 } as const satisfies Record<MobileServerState, MobileTextKey>;
 
+const HOST_UNAVAILABLE_REFERENCE = "signal/host_unavailable";
+
+export function serverUnreachable(
+  server: Pick<MobileServer, "hosted" | "recoveryStatus" | "connectionFailure">,
+): boolean {
+  const phase = server.recoveryStatus?.phase;
+  return (
+    server.hosted !== true &&
+    phase !== undefined &&
+    phase !== "online" &&
+    phase !== "suspended" &&
+    server.connectionFailure?.reference === HOST_UNAVAILABLE_REFERENCE
+  );
+}
+
 export function showsOnline(server: Pick<MobileServer, "state" | "resuming"> | undefined): boolean {
   return server?.state === "online" || server?.resuming === true;
 }
@@ -25,7 +40,8 @@ export function serverStatusLabel(
   t: MobileTranslate,
 ): string {
   if (showsOnline(server)) return t(LABELS.online);
-  if (server.state === "connecting" && !server.initialConnectionPending) return t(LABELS.offline);
+  if (server.state === "connecting" && !server.initialConnectionPending)
+    return t("mobile.workspace.status.reconnecting");
   return t(LABELS[server.state]);
 }
 

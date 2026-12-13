@@ -52,7 +52,17 @@ interface AgentAnalyticsProperties {
   server_kind: ServerKind;
 }
 
-const CREDITS_CARD_ACTIONS = ["buy", "enable", "continue", "skip", "mute", "unmute", "allow", "set_default"] as const;
+const CREDITS_CARD_ACTIONS = [
+  "buy",
+  "own",
+  "enable",
+  "continue",
+  "skip",
+  "mute",
+  "unmute",
+  "allow",
+  "set_default",
+] as const;
 type CreditsCardAnalyticsAction = (typeof CREDITS_CARD_ACTIONS)[number];
 
 const WORKFLOW_ACTIONS = [
@@ -183,7 +193,7 @@ interface DesktopAnalyticsEvents {
     failure_code?: string;
   };
   remote_desktop_action: {
-    action: "connect" | "disconnect" | "select_display";
+    action: "connect" | "disconnect" | "disconnect_unseen" | "select_display";
     result: AnalyticsResult;
     transport?: "unknown" | "p2p" | "relay";
     failure_code?: string;
@@ -511,6 +521,7 @@ const SAFE_FAILURE_CODES = new Set([
   "email_delivery_failed",
   "email_delivery_not_configured",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "email_sign_in_failed",
   "email_sign_in_start_failed",
   "identity_save_failed",
@@ -615,7 +626,7 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
     "invite_qr_shown",
   ],
   browser_action: ["open", "activate", "reload", "close"],
-  remote_desktop_action: ["connect", "disconnect", "select_display"],
+  remote_desktop_action: ["connect", "disconnect", "disconnect_unseen", "select_display"],
   update_action: ["check", "download", "install"],
   marketplace_action: ["view", "install", "update", "uninstall", "publish", "enable", "disable"],
   memory_action: ["create", "update", "delete", "clear"],

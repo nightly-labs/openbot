@@ -22,6 +22,17 @@ class ProxySignInRefused extends Error {}
 
 export class RelayAddressRefused extends Error {}
 
+export type RelaySiteRefusal = "lookup" | "connect";
+
+export class RelaySiteRefused extends Error {
+  readonly reason: RelaySiteRefusal;
+
+  constructor(reason: RelaySiteRefusal) {
+    super("The site did not open on the exit.");
+    this.reason = reason;
+  }
+}
+
 export type RelayExitFailure = BrowserProxyFailure | "address";
 
 interface RelayExitConnection {
@@ -37,10 +48,12 @@ export interface BrowserProxyRelay {
   readonly username: string;
   readonly password: string;
   readonly exitFailure: () => RelayExitFailure | null;
+  readonly siteRefusal: (host: string) => RelaySiteRefusal | null;
   readonly close: Effect.Effect<void>;
 }
 
 const RELAY_USERNAME = "openbot";
+const SITE_REFUSALS_MAX = 64;
 const HEAD_MAX_BYTES = 64 * 1024;
 const HEAD_TIMEOUT_MS = 30_000;
 const SOCKS_TIMEOUT_MS = 20_000;
@@ -60,6 +73,13 @@ interface RelayRequest {
   target: RelayTarget;
   head: Buffer;
   tunnel: boolean;
+}
+
+function siteKey(host: string): string {
+  return host
+    .replace(/^\[(.*)\]$/u, "$1")
+    .replace(/\.$/u, "")
+    .toLowerCase();
 }
 
 function parsePort(text: string): number | null {
@@ -257,6 +277,7 @@ function relayConnection(
   authorization: Buffer,
   open: Set<() => void>,
   noteExit: (failure: RelayExitFailure | null) => void,
+  noteSite: (host: string, refusal: RelaySiteRefusal | null) => void,
 ): void {
   let head = Buffer.alloc(0);
   const fail = (response: string) => {
@@ -290,6 +311,7 @@ function relayConnection(
       ({ stream: site, early: fromSite }) => {
         open.delete(stop);
         noteExit(null);
+        noteSite(request.target.host, null);
         if (client.destroyed) return site.destroy();
         const close = () => site.destroy();
         open.add(close);
@@ -309,7 +331,9 @@ function relayConnection(
       },
       (error: unknown) => {
         open.delete(stop);
-        if (!attempt.signal.aborted)
+        noteSite(request.target.host, error instanceof RelaySiteRefused ? error.reason : null);
+        if (error instanceof RelaySiteRefused) noteExit(null);
+        else if (!attempt.signal.aborted)
           noteExit(
             error instanceof ProxySignInRefused
               ? "signIn"
@@ -331,15 +355,25 @@ export const openBrowserProxyRelay = Effect.fn("openBrowserProxyRelay")(function
   const authorization = Buffer.from(`Basic ${Buffer.from(`${RELAY_USERNAME}:${password}`).toString("base64")}`);
   const open = new Set<() => void>();
   let exitFailure: RelayExitFailure | null = null;
+  const siteRefusals = new Map<string, RelaySiteRefusal>();
   const noteExit = (failure: RelayExitFailure | null) => {
     exitFailure = failure;
+    if (failure !== null) siteRefusals.clear();
+  };
+  const noteSite = (host: string, refusal: RelaySiteRefusal | null) => {
+    const key = siteKey(host);
+    siteRefusals.delete(key);
+    if (refusal === null) return;
+    siteRefusals.set(key, refusal);
+    const oldest = siteRefusals.keys().next().value;
+    if (siteRefusals.size > SITE_REFUSALS_MAX && oldest !== undefined) siteRefusals.delete(oldest);
   };
   const server: Server = createServer((client) => {
     const close = () => client.destroy();
     open.add(close);
     client.once("close", () => open.delete(close));
     client.setNoDelay(true);
-    relayConnection(client, exit, authorization, open, noteExit);
+    relayConnection(client, exit, authorization, open, noteExit, noteSite);
   });
   server.maxConnections = MAX_CONNECTIONS;
   const port = yield* Effect.callback<number, BrowserOperationError>((resume) => {
@@ -367,5 +401,13 @@ export const openBrowserProxyRelay = Effect.fn("openBrowserProxyRelay")(function
     open.clear();
     for (const stop of stops) stop();
   });
-  return { host: "127.0.0.1", port, username: RELAY_USERNAME, password, exitFailure: () => exitFailure, close };
+  return {
+    host: "127.0.0.1",
+    port,
+    username: RELAY_USERNAME,
+    password,
+    exitFailure: () => exitFailure,
+    siteRefusal: (host) => siteRefusals.get(siteKey(host)) ?? null,
+    close,
+  };
 });

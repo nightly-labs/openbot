@@ -15,11 +15,16 @@ import type { EmailError } from "./email-operations";
 
 export interface EmailPreferences {
   enabled: boolean;
+  defaultAccountId: string | null;
   tags: EmailTag[];
   rules: EmailRule[];
   domainRules: EmailDomainRule[];
   icons: EmailFolderIcon[];
   order: EmailOrder;
+}
+
+function isIdentifier(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 128;
 }
 
 function decodeOrder(value: unknown, known: readonly EmailTag[]): EmailOrder {
@@ -47,6 +52,7 @@ function decodePreferences(parsed: unknown): EmailPreferences | null {
     : [];
   return {
     enabled: parsed.enabled === true,
+    defaultAccountId: isIdentifier(parsed.defaultAccountId) ? parsed.defaultAccountId : null,
     tags,
     rules,
     domainRules,
@@ -63,6 +69,7 @@ export class EmailPreferenceStore {
       path,
       defaultValue: {
         enabled: false,
+        defaultAccountId: null,
         tags: [],
         rules: [],
         domainRules: [],
@@ -81,6 +88,7 @@ export class EmailPreferenceStore {
     const value = this.#store.get();
     return {
       enabled: value.enabled,
+      defaultAccountId: value.defaultAccountId,
       tags: [...value.tags],
       rules: [...value.rules],
       domainRules: [...value.domainRules],

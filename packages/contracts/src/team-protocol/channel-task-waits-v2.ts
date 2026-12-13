@@ -1,5 +1,6 @@
 import { type DynamicRecord, isDynamicRecord, isString } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const CHANNEL_TASK_WAITS_V2_CAPABILITY = "channel-task-waits-v2";
@@ -21,7 +22,8 @@ function invalid(): never {
   throw new Error("Invalid channel task waits.");
 }
 
-function projectWait(wait: DynamicRecord, taskId: string, agentId: string): TeamProtocolV2Json {
+function projectWait(wait: DynamicRecord, taskId: string, agentId: string, agentWorking: boolean): TeamProtocolV2Json {
+  if (agentWorking && wait.reason === "agent-working") return { taskId, agentId, reason: "agent-working" };
   if (wait.reason === "channel-full") {
     const working = wait.workingAgentIds;
     if (working === undefined) return { taskId, agentId, reason: "channel-full" };
@@ -49,8 +51,9 @@ export function withChannelTaskWaitsV2(
   path: string,
   projected: TeamProtocolV2Json,
   source: unknown,
+  agentWorking = false,
 ): TeamProtocolV2Json {
-  if (new URL(path, "http://openbot.invalid").pathname !== CHANNEL_ROUTES.read) return projected;
+  if (teamRoutePathname(path) !== CHANNEL_ROUTES.read) return projected;
   if (!isDynamicRecord(projected) || !isDynamicRecord(source) || source.waits === undefined) return projected;
   const tasks = Array.isArray(projected.tasks)
     ? projected.tasks.flatMap((task) => (isDynamicRecord(task) ? [task] : []))
@@ -66,7 +69,7 @@ export function withChannelTaskWaitsV2(
       seen.add(wait.taskId);
       const task = tasks.find((item) => item.id === wait.taskId);
       if (task?.state !== "queued" || task.ownerAgentId !== wait.agentId) invalid();
-      return projectWait(wait, wait.taskId, wait.agentId);
+      return projectWait(wait, wait.taskId, wait.agentId, agentWorking);
     }),
   };
 }

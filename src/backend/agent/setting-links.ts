@@ -1,4 +1,4 @@
-import { AGENT_PROVIDERS } from "@openbot/contracts/agent-providers";
+import { AGENT_PROVIDERS, agentProviderName, PICKER_PROVIDERS } from "@openbot/contracts/agent-providers";
 import {
   AGENT_PERMISSION_LEVELS,
   type AgentPermissionLevel,
@@ -146,7 +146,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "voice.speech-voice": {
     title: "Voice",
-    place: `${APP} > Voice`,
+    place: `On a computer: ${APP} > Voice. On the phone app: Settings > Voice > Reply voice, tap the model in use (such as Supertonic 3 or an ElevenLabs model), then Set up > Voice. The Voice row on the phone's Settings > Voice screen, shown only while GPT live voice is on, chooses the live conversation voice, not this one.`,
     about: "The voice that reads replies aloud.",
     words: "tts voice speaker",
   },
@@ -467,7 +467,9 @@ const PROVIDER_WORDS: readonly string[] = [
   "openai",
   "chatgpt",
   "gemini",
+  "xai",
 ];
+const PROVIDER_NAMES = PICKER_PROVIDERS.map(agentProviderName).join(", ");
 const ACCOUNT_WORDS = ["account", "subscription"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
@@ -532,6 +534,13 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
     words: "claude code claude.md home user own personal setup config hooks plugins skills load",
     foundWithoutServerWord: ["claude"],
+  },
+  {
+    title: "Providers",
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider. On the phone app: Server settings > Providers.`,
+    about: `Only the owner or an admin signs in a provider; a member asks the owner. OpenBot supports these providers: ${PROVIDER_NAMES}. Each agent uses one provider and model: choose them in the agent's settings, Agent model.`,
+    words: ["provider providers supported available list sign signin login connect", ...PROVIDER_WORDS].join(" "),
+    foundWithoutServerWord: ["provider", ...PROVIDER_WORDS],
   },
   {
     title: "Provider accounts",

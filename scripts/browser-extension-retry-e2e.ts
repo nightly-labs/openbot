@@ -10,6 +10,9 @@ const NAME = "browser-extension-retry-e2e";
 const EXTENSION = resolve(import.meta.dirname, "../apps/browser-extension");
 const WAIT_MS = 30_000;
 const BURST = 12;
+const HOST_LIST_KEY = "openbot.host-list.v1";
+const HOST_LIST_TTL_MS = 15 * 60_000;
+const CACHE_CYCLES = 6;
 const browserExecutable = argument("browser-executable");
 
 type ListAnswer = "empty" | "revoked" | "offline";
@@ -123,7 +126,15 @@ const context = await chromium.launchPersistentContext(profile, {
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const phases: Phase[] = [];
-let panelPhase: { sessionStarts: number; sessionCreates: number; sessionEnds: number } | null = null;
+let panelPhase: { sessionStarts: number; sessionCreates: number; sessionEnds: number; lists: number } | null = null;
+let cachePhase: {
+  ttlMs: number;
+  cycles: number;
+  offlineLists: number;
+  transientLists: number;
+  freshLists: number;
+  expiredLists: number;
+} | null = null;
 let transientPhase: {
   sessionStarts: number;
   sessionCreates: number;
@@ -146,6 +157,23 @@ async function until<T>(label: string, read: () => Promise<T>, ready: (value: T)
 function signIn(worker: Worker, token: string): Promise<void> {
   const session = { token, user: { id: "retry-e2e-user", email: "retry-e2e@example.com" } };
   return worker.evaluate(`chrome.storage.local.set({ "openbot.session.v1": ${JSON.stringify(session)} })`);
+}
+
+function expireHostList(worker: Worker): Promise<boolean> {
+  return worker.evaluate<boolean>(
+    `chrome.storage.local.get(${JSON.stringify(HOST_LIST_KEY)}).then(async (items) => {
+      const cached = items[${JSON.stringify(HOST_LIST_KEY)}];
+      if (!cached) return false;
+      await chrome.storage.local.set({ ${JSON.stringify(HOST_LIST_KEY)}: { ...cached, at: Date.now() - ${HOST_LIST_TTL_MS} - 1000 } });
+      return true;
+    })`,
+  );
+}
+
+async function sendCycles(worker: Worker): Promise<number> {
+  const before = lists;
+  for (let index = 0; index < CACHE_CYCLES; index += 1) await askSend(worker);
+  return lists - before;
 }
 
 function askStatus(worker: Worker): Promise<string> {
@@ -243,11 +271,16 @@ try {
   assert.equal(offline.sessionStarts, 1, "Each try after a dropped connection must reuse the started session.");
   assert.equal(offline.sessionEnds, 0, "A failed connect must keep its remote session for the next try.");
   assert.equal(offline.sessionCreates, 1, "Each try after the first must use the same remote session.");
+  assert.ok(
+    offline.lists + offline.sendLists <= 1,
+    `Connect cycles to an offline server listed ${offline.lists + offline.sendLists} times, expected at most 1.`,
+  );
 
   const transientStarts = sessionStarts;
   const transientCreates = sessionCreates;
   const transientEnds = endedSessions.length;
   const transientTickets = ticketSessions.length;
+  const transientLists = lists;
   ticketFailures = 2;
   await signIn(worker, "retry-e2e-token-5");
   await until(
@@ -275,6 +308,7 @@ try {
   const panelStartsBefore = sessionStarts;
   const panelCreatesBefore = sessionCreates;
   const panelEndsBefore = sessionEnds;
+  const panelListsBefore = lists;
   const extensionId = new URL(worker.url()).host;
   const panel = await context.newPage();
   const panelSignals = signalOpens;
@@ -295,9 +329,29 @@ try {
     sessionStarts: sessionStarts - panelStartsBefore,
     sessionCreates: sessionCreates - panelCreatesBefore,
     sessionEnds: sessionEnds - panelEndsBefore,
+    lists: lists - panelListsBefore,
   };
   assert.equal(panelPhase.sessionEnds, 0, "Closing the side panel must keep the remote session for sharing.");
   assert.equal(panelPhase.sessionCreates, 0, "The offscreen page must use the session of the side panel.");
+  assert.equal(
+    panelPhase.lists,
+    1,
+    "The side panel must read a fresh server list once, and the offscreen page must use it.",
+  );
+
+  const freshLists = await sendCycles(worker);
+  assert.ok(await expireHostList(worker), "The extension must keep the server list.");
+  const expiredLists = await sendCycles(worker);
+  cachePhase = {
+    ttlMs: HOST_LIST_TTL_MS,
+    cycles: CACHE_CYCLES,
+    offlineLists: offline.lists + offline.sendLists,
+    transientLists: panelListsBefore - transientLists,
+    freshLists,
+    expiredLists,
+  };
+  assert.equal(freshLists, 0, `${CACHE_CYCLES} connect cycles listed ${freshLists} times, expected 0.`);
+  assert.equal(expiredLists, 1, `Cycles after the end of the TTL listed ${expiredLists} times, expected 1.`);
 
   passed = true;
 } finally {
@@ -306,6 +360,8 @@ try {
     phases,
     transient: transientPhase,
     panel: panelPhase,
+    cache: cachePhase,
+    listRequests: lists,
     passed,
   });
   process.stdout.write(`${path}\n`);

@@ -7,7 +7,9 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, MODEL_SWITCH_ITEM_TYPES } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-quota-failover-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-quota-failover-"));
@@ -69,6 +71,10 @@ function handle(message) {
   }
   if (message.method === "session/prompt") {
     const text = params.prompt.map((block) => block.text ?? "").join("");
+    if (text.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) {
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: '{"title":"Work"}' } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
     if (teammateTurn(message, params, text)) return;
     const model = current.get(params.sessionId) ?? MODELS[0];
     const quota = (model.startsWith("gemini-quota-") || model === "gemini-spent") && text.includes("QUOTA-NOW");
@@ -277,8 +283,7 @@ function prompts(): Prompt[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

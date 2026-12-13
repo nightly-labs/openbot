@@ -9,6 +9,8 @@ import {
   type AcpFlavor,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
+  GROK_ACP_FLAVOR,
+  MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
@@ -41,16 +43,29 @@ interface Report {
   toolAfterCancel?: { status: string | null; error: string | null };
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
-  rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
+  rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
+  vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
+  grokCompaction?: {
+    slowStatus: string | null;
+    slowReply: string;
+    slowElapsedMs: number;
+    failedStatus: string | null;
+    failedError: string | null;
+    failedElapsedMs: number;
+    statuses: string[];
+  };
   tool?: { status: string | null; elapsedMs: number };
   openTool?: { longToolStatus: string | null; hangStatus: string | null; error: string | null; elapsedMs: number };
   stop?: { status: string | null; elapsedMs: number; next: string | null };
   stream?: { deltaBeforeCompletion: boolean; reply: string };
   antigravity?: { stalled: boolean; stopStatus: string | null };
   antigravitySilent?: { status: string | null; error: string | null; elapsedMs: number };
+  antigravityBusyList?: { endedBeforeStop: boolean; lists: number; stopStatus: string | null };
+  antigravityHungList?: { mode: string; status: string | null; error: string | null; elapsedMs: number }[];
+  slowResume?: { status: string | null; reply: string; resumes: number };
   antigravityOpenStep?: {
     longStepStatus: string | null;
     hangStatus: string | null;
@@ -89,7 +104,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline",
+  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -97,6 +112,7 @@ async function open(
   firstUpdateMs?: number,
   turnStallMs: number | null = STALL_MS,
   argv: readonly string[] = ["acp"],
+  requestTimeoutMs = 20_000,
 ): Promise<AgentClient> {
   const executable = join(root, provider, "bin", provider);
   await installFakeAgent(executable, "stall", {
@@ -105,7 +121,7 @@ async function open(
     FAKE_CHUNK_GAP_MS: String(CHUNK_GAP_MS),
     ...env,
   });
-  const client = new AcpAgentClient({ executable, version: "99.0.0", source: "managed" }, 20_000, {
+  const client = new AcpAgentClient({ executable, version: "99.0.0", source: "managed" }, requestTimeoutMs, {
     provider,
     flavor,
     argv,
@@ -270,19 +286,78 @@ try {
   assert.ok(forever.elapsedMs < RETRY_MS * 4, "Later retries did not keep the turn open.");
 
   const rateThread = await startThread(retrying, { cwd: workspace });
+  const rateProgress: string[] = [];
+  const noteRateProgress = (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/turn-progress" || getString(notification.params, "threadId") !== rateThread)
+      return;
+    const detail = getString(notification.params, "detail");
+    if (detail) rateProgress.push(detail);
+  };
+  retrying.on("notification", noteRateProgress);
   const rateLimited = await timed(() =>
     runTurn(retrying, rateThread, { text: "retry-rate-limit", timeoutMs: RETRY_STALL_MS * 10 }),
   );
+  retrying.off("notification", noteRateProgress);
   report.rateLimitRetry = {
     status: rateLimited.value.status,
     reply: rateLimited.value.reply,
     elapsedMs: rateLimited.elapsedMs,
+    progress: rateProgress,
   };
+  assert.deepEqual(
+    rateProgress,
+    [
+      ...[1, 2, 3].map((attempt) =>
+        sourceText("status.provider.modelRetryRateLimited", { provider: "OpenCode", attempt }),
+      ),
+      sourceText("status.provider.modelRetryRecovered"),
+    ],
+    "Each rate limit retry shows its status, and the answer after it shows the recovery.",
+  );
   assert.equal(rateLimited.value.status, "completed", "Rate limit retries keep the turn open.");
   assert.equal(rateLimited.value.reply, "ok", "The answer after the rate limit retries is the turn's answer.");
   assert.ok(
     rateLimited.elapsedMs >= RATE_RETRY_MS + RETRY_STALL_MS * 1.2,
     "The turn went on after the first retry's limit.",
+  );
+
+  assert.ok(
+    (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
+    "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
+  );
+  const vibe = await open(
+    "mistral",
+    MISTRAL_ACP_FLAVOR,
+    join(root, "vibe-retry.jsonl"),
+    { FAKE_RATE_RETRY_MS: String(RATE_RETRY_MS) },
+    undefined,
+    undefined,
+    RETRY_STALL_MS,
+  );
+  const vibeThread = await startThread(vibe, { cwd: workspace });
+  const vibeProgress: string[] = [];
+  const onVibeProgress = (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/turn-progress" || !isRecord(notification.params)) return;
+    const detail = getString(notification.params, "detail");
+    if (detail) vibeProgress.push(detail);
+  };
+  vibe.on("notification", onVibeProgress);
+  const vibeRetried = await timed(() =>
+    runTurn(vibe, vibeThread, { text: "vibe-retry", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  vibe.off("notification", onVibeProgress);
+  report.vibeRetry = {
+    status: vibeRetried.value.status,
+    reply: vibeRetried.value.reply,
+    elapsedMs: vibeRetried.elapsedMs,
+    progress: vibeProgress,
+  };
+  assert.equal(vibeRetried.value.status, "completed", "Vibe retry notices keep a Mistral turn open.");
+  assert.equal(vibeRetried.value.reply, "ok", "The answer after the Vibe retries is the turn's answer.");
+  assert.ok(vibeRetried.elapsedMs >= RETRY_STALL_MS * 2, "The turn went on past the limit while Vibe retried.");
+  assert.ok(
+    vibeProgress.includes(sourceText("status.provider.retryServerErrorAgain", { provider: "Mistral" })),
+    "The chat says that Mistral tries again, with no attempt count.",
   );
 
   const endpoint = await open("opencode", OPENCODE_ACP_FLAVOR, join(root, "endpoint.jsonl"), {}, (modelId) =>
@@ -341,6 +416,48 @@ try {
     "A silent prompt of that flavor names the stall.",
   );
   assert.ok(slowHang.elapsedMs >= STALL_MS * 3, "The silent prompt was ended at the flavor's limit, not before.");
+
+  const grok = await open("grok", GROK_ACP_FLAVOR, join(root, "grok-compaction.jsonl"), {
+    FAKE_COMPACT_MS: String(STALL_MS * 3),
+  });
+  const compactionStatuses: string[] = [];
+  grok.on("notification", (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/context-compaction") return;
+    compactionStatuses.push(getString(notification.params, "status") ?? "");
+  });
+  const grokThread = await startThread(grok, { cwd: workspace });
+  const compacted = await timed(() => runTurn(grok, grokThread, { text: "compact-slow", timeoutMs: STALL_MS * 10 }));
+  const failedThread = await startThread(grok, { cwd: workspace });
+  const compactionFailed = await timed(() =>
+    runTurn(grok, failedThread, { text: "compact-fail-hang", timeoutMs: STALL_MS * 10 }),
+  );
+  report.grokCompaction = {
+    slowStatus: compacted.value.status,
+    slowReply: compacted.value.reply,
+    slowElapsedMs: compacted.elapsedMs,
+    failedStatus: compactionFailed.value.status,
+    failedError: compactionFailed.value.error,
+    failedElapsedMs: compactionFailed.elapsedMs,
+    statuses: compactionStatuses,
+  };
+  assert.equal(compacted.value.status, "completed", "A Grok turn is not ended while Grok compacts its context.");
+  assert.equal(compacted.value.reply, "ok", "The answer after the compaction is the turn's answer.");
+  assert.ok(compacted.elapsedMs >= STALL_MS * 3, "The compaction was silent for longer than the plain limit.");
+  assert.equal(compactionFailed.value.status, "failed", "A silent Grok turn after a failed compaction still fails.");
+  assert.equal(
+    compactionFailed.value.error,
+    sourceText("error.agent.turnStalled", { provider: "Grok" }),
+    "A silent turn after a failed compaction names the stall.",
+  );
+  assert.ok(
+    compactionFailed.elapsedMs < STALL_MS * 3 + STALL_MS * 3,
+    "The plain limit applies again after the compaction fails.",
+  );
+  assert.deepEqual(
+    compactionStatuses,
+    ["running", "completed", "running", "failed"],
+    "Grok's compaction notices show as context compaction.",
+  );
 
   const tool = await timed(() => runTurn(client, thread, { text: "tool" }));
   report.tool = { status: tool.value.status, elapsedMs: tool.elapsedMs };
@@ -425,6 +542,76 @@ try {
   };
   assert.equal(silentTurn.value.status, "failed", "A silent Antigravity prompt ends at its silent limit.");
   assert.ok(silentTurn.elapsedMs >= STALL_MS * 2, "The silent prompt is not ended before its silent limit.");
+
+  const busyListLog = join(root, "antigravity-busy-list.jsonl");
+  const busyList = await open(
+    "antigravity",
+    ANTIGRAVITY_ACP_FLAVOR,
+    busyListLog,
+    { FAKE_LIST: "busy" },
+    undefined,
+    undefined,
+    STALL_MS,
+    ["acp"],
+    STALL_MS,
+  );
+  const busyListThread = await startThread(busyList, { cwd: workspace });
+  const busyListKept = new Promise<void>((settle) => {
+    busyList.on("diagnostic", (message: string) => {
+      if (message.includes("keeping its process")) settle();
+    });
+  });
+  let busyListEnded = false;
+  const busyListTurn = runTurn(busyList, busyListThread, { text: "hang", timeoutMs: STALL_MS * 20 }).finally(() => {
+    busyListEnded = true;
+  });
+  await busyListKept;
+  const busyListEndedBeforeStop = busyListEnded;
+  await runCauseEffect(busyList.request("turn/interrupt", { threadId: busyListThread }, (value) => value));
+  const busyListStop = await busyListTurn;
+  report.antigravityBusyList = {
+    endedBeforeStop: busyListEndedBeforeStop,
+    lists: (await readJsonl<LogEntry>(busyListLog)).filter((entry) => entry.event === "session/list").length,
+    stopStatus: busyListStop.status,
+  };
+  assert.ok(report.antigravityBusyList.lists >= 1, "OpenBot checks the silent Antigravity session.");
+  assert.equal(busyListEndedBeforeStop, false, "A session process that still writes output is kept.");
+  assert.equal(busyListStop.status, "interrupted", "A stop still ends the turn of the busy session.");
+
+  report.antigravityHungList = [];
+  for (const mode of ["hang", "noisy"] as const) {
+    const hungList = await open(
+      "antigravity",
+      ANTIGRAVITY_ACP_FLAVOR,
+      join(root, `antigravity-${mode}-list.jsonl`),
+      { FAKE_LIST: mode },
+      undefined,
+      undefined,
+      STALL_MS,
+      ["acp"],
+      STALL_MS,
+    );
+    const hungListThread = await startThread(hungList, { cwd: workspace });
+    const hungListTurn = await timed(() =>
+      runTurn(hungList, hungListThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+    );
+    report.antigravityHungList.push({
+      mode,
+      status: hungListTurn.value.status,
+      error: hungListTurn.value.error,
+      elapsedMs: hungListTurn.elapsedMs,
+    });
+    assert.equal(
+      hungListTurn.value.status,
+      "failed",
+      `A session process that does not answer and sends no ACP message is ended (${mode}).`,
+    );
+    assert.equal(
+      hungListTurn.value.error,
+      sourceText("error.provider.acpUnresponsive", { provider: "Gemini" }),
+      "The failure says that Gemini did not answer.",
+    );
+  }
 
   const openStepFlavor: AcpFlavor = { ...silentFlavor, openToolStallMs: TOOL_MS * 2 };
   const openStep = await open("antigravity", openStepFlavor, join(root, "antigravity-open-step.jsonl"));
@@ -551,6 +738,32 @@ try {
   assert.equal(quiet.status, "completed", "A quiet prompt after its first update completes.");
   assert.equal(quiet.reply, "working, done", "The quiet prompt's answer is whole.");
   assert.equal(report.quiet.prompts, 1, "A quiet prompt is not sent again.");
+
+  const slowResumeLog = join(root, "antigravity-slow-resume.jsonl");
+  const slowResume = await open(
+    "antigravity",
+    ANTIGRAVITY_ACP_FLAVOR,
+    slowResumeLog,
+    { FAKE_RESUME: "1", FAKE_RESUME_DELAY_MS: String(FIRST_UPDATE_MS * 2) },
+    undefined,
+    FIRST_UPDATE_MS * 3,
+    STALL_MS,
+    ["acp"],
+    FIRST_UPDATE_MS,
+  );
+  const slowResumeThread = await startThread(slowResume, { cwd: workspace });
+  const slowResumed = await runTurn(slowResume, slowResumeThread, {
+    text: "hang-once",
+    timeoutMs: FIRST_UPDATE_MS * 20,
+  });
+  report.slowResume = {
+    status: slowResumed.status,
+    reply: slowResumed.reply,
+    resumes: (await readJsonl<LogEntry>(slowResumeLog)).filter((entry) => entry.event === "session/resume").length,
+  };
+  assert.equal(slowResumed.status, "completed", "A resume that is slower than a request still continues the prompt.");
+  assert.equal(slowResumed.reply, "ok", "The prompt sent after the slow resume answers.");
+  assert.equal(report.slowResume.resumes, 1, "The session is resumed once.");
 
   const noLoadLog = join(root, "no-load.jsonl");
   const noLoad = await open("cline", DEFAULT_ACP_FLAVOR, noLoadLog, { FAKE_NO_LOAD: "1" });

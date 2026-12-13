@@ -12,6 +12,7 @@ import {
   marketplaceErrorResponse,
   publicMarketplaceJson,
   requestAgentMarketplace,
+  requestCopyCreatorProfile,
   requestUser,
 } from "../../../../server/request-auth";
 
@@ -65,6 +66,7 @@ export const Route = createFileRoute("/v1/marketplace/agents/")({
             if (!isString(snapshotText)) return apiError(400, "invalid_submission", "An agent snapshot is required.");
             if (avatar !== null && !(avatar instanceof File))
               return apiError(400, "invalid_avatar", "The avatar is invalid.");
+            yield* requestCopyCreatorProfile(user.id);
             return json(
               yield* requestAgentMarketplace().submit({
                 user,

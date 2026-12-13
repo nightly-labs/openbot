@@ -6,5 +6,12 @@
     "types": ["vite/client"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "stories/**/*.ts", "stories/**/*.tsx"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "stories/**/*.ts",
+    "stories/**/*.tsx",
+    "mobile-view/**/*.ts",
+    "mobile-view/**/*.tsx"
+  ]
 }

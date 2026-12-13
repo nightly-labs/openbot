@@ -42,15 +42,20 @@ import PinOff from "lucide-react-native/icons/pin-off";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
+import ScanText from "lucide-react-native/icons/scan-text";
 import Settings from "lucide-react-native/icons/settings";
 import Share from "lucide-react-native/icons/share";
 import Star from "lucide-react-native/icons/star";
 import StarOff from "lucide-react-native/icons/star-off";
+import Sun from "lucide-react-native/icons/sun";
+import SwitchCamera from "lucide-react-native/icons/switch-camera";
 import TextWrap from "lucide-react-native/icons/text-wrap";
 import Trash2 from "lucide-react-native/icons/trash";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import Users from "lucide-react-native/icons/users";
 import X from "lucide-react-native/icons/x";
+import Zap from "lucide-react-native/icons/zap";
+import ZapOff from "lucide-react-native/icons/zap-off";
 import {
   Fragment,
   type Ref,
@@ -71,6 +76,11 @@ export type { MenuAction, MenuComponentRef } from "@expo/ui/community/menu";
 const ICONS: Partial<Record<string, LucideIcon>> = {
   archivebox: Archive,
   "arrow.clockwise": RotateCw,
+  bolt: Zap,
+  "bolt.slash": ZapOff,
+  "camera.rotate": SwitchCamera,
+  "doc.viewfinder": ScanText,
+  "sun.max": Sun,
   "arrow.down": ArrowDown,
   "arrow.triangle.branch": GitBranch,
   "arrow.up": ArrowUp,

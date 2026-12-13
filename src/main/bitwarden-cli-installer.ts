@@ -12,28 +12,28 @@ import type { RuntimeTarget } from "./provider-runtime-descriptors";
 
 const { io: vaultCall } = causeHelpers(PasswordVaultError);
 
-const BITWARDEN_CLI_VERSION = "2026.9.1";
+const BITWARDEN_CLI_VERSION = "2026.11.1";
 
 const ARCHIVES: Record<RuntimeTarget, { name: string; sha256: string }> = {
   "darwin-arm64": {
-    name: "bw-macos-arm64",
-    sha256: "9f52edf5fb855e277315c1106f1bae326a87c41b425a4c0e00fd1440e77fa0a6",
+    name: "bw-bit-macos-arm64",
+    sha256: "0447a5c94b5893deb3fbe4f4ac02e8d811e2f9815c27d567d08b4fc70486cff1",
   },
   "darwin-x64": {
-    name: "bw-macos",
-    sha256: "7996558e562a7e5d1ef167f625e4dfde0230fe87246e01caf647aff5501ca658",
+    name: "bw-bit-macos",
+    sha256: "3a6960251682d428ca35bb74ebb43f80ae061a5df21651141aa23a8e0b90d0c5",
   },
   "linux-x64": {
-    name: "bw-linux",
-    sha256: "84289eaf59d691f04242605112f21b00e8dba65acdedbc60dde001a2860f2097",
+    name: "bw-bit-linux",
+    sha256: "4c074b8d7a4365075d6628a224f65f29e6797d806b0896850973997464346622",
   },
   "linux-arm64": {
-    name: "bw-linux-arm64",
-    sha256: "c451c773378a6f1f041ea26568a897b285a8656bee16a16e4914ce9e40fb7c79",
+    name: "bw-bit-linux-arm64",
+    sha256: "6e85ed7939414a768a58aa40fff53e2ba79584bb7de73e47b97b206bfb532497",
   },
   "win32-x64": {
-    name: "bw-windows",
-    sha256: "51712d5e21903cdd719847bd082041e0fafadd665e9bbf5d8cbfbbdcc8e36900",
+    name: "bw-bit-windows",
+    sha256: "23a3e34fdd11ec30ad0f5c9f3f89275f26567c64b2cbf7bb9b3d059805afedd4",
   },
 };
 

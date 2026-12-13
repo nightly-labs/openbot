@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CREDIT_MEDIA_PROMPT_LIMIT,
   CREDIT_MEDIA_REFERENCE_LIMIT,
@@ -10,6 +9,7 @@ import {
   type CreditMediaModel,
   type CreditMediaRequestProblem,
   creditMediaCost,
+  creditMediaInputType,
   creditMediaRequestProblem,
   creditMediaSpendable,
 } from "@openbot/contracts/credit-media";
@@ -25,7 +25,7 @@ import {
   type VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Exit, Fiber, type Scope } from "effect";
+import { Effect, Exit, Fiber, Option, type Scope } from "effect";
 import { z } from "zod";
 import { imageSizeOfBytes } from "../image-size";
 import type { DynamicToolResult } from "../protocol";
@@ -125,10 +125,16 @@ export interface CreditMediaToolCall {
   approve: (reason: string, offer: MediaApprovalOffer) => Effect.Effect<CreditMediaApproval>;
   hold: (
     reason: string,
-    hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
+    hold: { call: CreditsHoldCall; balance: number | null; own: number | null; wallet: CreditsHoldWallet },
   ) => Effect.Effect<CreditsHoldAnswer>;
   requesters: readonly string[];
   show: (media: CreditMediaShown) => Effect.Effect<string | null, unknown>;
+  answerBefore?: CreditMediaAnswerBefore;
+}
+
+export interface CreditMediaAnswerBefore {
+  at: number;
+  late: (text: string) => void;
 }
 
 export interface CreditAsksPerson {
@@ -156,7 +162,7 @@ export type CreditMediaOutcome =
   | "stopped"
   | "unavailable";
 
-type CreditsHoldOutcome = "continued" | "enabled" | "skipped" | "muted" | "not_asked" | "stopped";
+type CreditsHoldOutcome = "continued" | "own" | "enabled" | "skipped" | "muted" | "not_asked" | "stopped";
 
 export interface CreditMediaReport {
   agentId: string;
@@ -224,6 +230,36 @@ interface PlannedJob {
 
 const failure = (message: string) => openBotToolFailure(message);
 
+const STILL_MAKING_NOTE =
+  "It is still being made. It shows in the chat when it is ready, and its result arrives as the user's next message. Do not call the tool again for it. End your turn unless other work does not need it.";
+
+const lateResultSchema = z.object({ file: z.string().optional(), error: z.string().optional() });
+
+function lateResult(result: DynamicToolResult) {
+  const first = result.contentItems[0];
+  if (first?.type !== "inputText") return {};
+  try {
+    const parsed = lateResultSchema.safeParse(JSON.parse(first.text));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  }
+}
+
+function lateText(kind: CreditMediaGenerationKind, result: DynamicToolResult): string {
+  const data = lateResult(result);
+  if (!result.success)
+    return sourceText("status.agent.creditMediaLateFailed", {
+      reason: data.error ?? sourceText("error.agent.creditMediaNotSaved"),
+    });
+  const shown = sourceText(
+    kind === "image" ? "status.agent.creditImageLateShown" : "status.agent.creditVideoLateShown",
+  );
+  return data.file !== undefined
+    ? `${shown} ${sourceText("status.agent.creditMediaLateFile", { file: data.file })}`
+    : shown;
+}
+
 interface Blocked {
   reason: "balance" | "agentsOff";
   balance: number | null;
@@ -241,6 +277,10 @@ function spendableFor(media: CreditMediaWorkflows, model: CreditMediaModel) {
   return media
     .balance()
     .pipe(Effect.map((balance) => (balance ? creditMediaSpendable(balance, model.welcome === true) : null)));
+}
+
+function ownSpendable(media: CreditMediaWorkflows, model: CreditMediaModel) {
+  return media.own?.available() ? spendableFor(media.own, model) : Effect.succeed(null);
 }
 
 function listedModel(model: CreditMediaModel) {
@@ -502,6 +542,7 @@ interface UnfinishedJob {
   roles: readonly InputRole[];
   digest: string;
   at: number;
+  paidBy: CreditMediaWorkflows;
 }
 
 type Delivery = Pick<UnfinishedJob, "jobId" | "planned" | "roles"> & { files: readonly Uint8Array[]; key: string };
@@ -557,6 +598,7 @@ function holdOutcome(answer: CreditsHoldAnswer): CreditsHoldOutcome {
   if (answer.stopped) return "stopped";
   if (answer.action === "skip") return "skipped";
   if (answer.action === "mute") return "muted";
+  if (answer.own) return "own";
   return answer.enabled ? "enabled" : "continued";
 }
 
@@ -645,6 +687,7 @@ export class CreditMediaTools {
     const [models, balance] = yield* Effect.all([media.models(), media.balance()], { concurrency: "unbounded" });
     return openBotToolResult({
       balance: balance?.available ?? null,
+      ...(balance ? { wallet: balance.wallet } : {}),
       ...(balance?.welcome ? { freeCredits: balance.welcome } : {}),
       agentsCanUseCredits: this.#options.agentsAllowed(),
       askAboveCredits: this.#options.approvalCredits(),
@@ -666,7 +709,7 @@ export class CreditMediaTools {
     run.facts.references = roles.length;
     run.facts.modelSource = args.model === undefined ? "default" : "agent";
     const key = requestKey(call, args, inputs);
-    const resumed = yield* this.#resume(media, call, run, key);
+    const resumed = yield* this.#resume(call, run, key);
     if (resumed) return resumed;
     const models = yield* media.models();
     const defaultModels = this.#options.defaultModels(kind);
@@ -686,7 +729,8 @@ export class CreditMediaTools {
     const first = free ? { ...free.planned, freeNote: freeNoteText(asked, free.planned) } : asked;
     if (free) notePlan(run, first);
     const held = yield* this.#holdUntilFunded(media, call, run, first.model, first.cost);
-    if (held) return failure(held);
+    if (typeof held === "string") return failure(held);
+    const paying = held ?? media;
     const read = yield* Effect.result(call.readInputs(roles.map(({ path }) => path)));
     if (read._tag === "Failure") {
       run.facts.outcome = "input_failed";
@@ -700,7 +744,7 @@ export class CreditMediaTools {
         kind === "image"
           ? sourceText("status.agent.creditImageApproval", { model: name, credits: first.cost })
           : sourceText("status.agent.creditVideoApproval", { model: name, credits: first.cost });
-      const balance = yield* media.balance();
+      const balance = yield* paying.balance();
       const approval = yield* call.approve(reason, approvalOffer(models, kind, first, defaultModels, balance));
       run.facts.approval = {
         accepted: approval.accepted,
@@ -718,7 +762,7 @@ export class CreditMediaTools {
           return failure(chosen);
         }
         notePlan(run, chosen);
-        const chosenFunded = yield* this.#funded(media, chosen);
+        const chosenFunded = yield* this.#funded(paying, chosen);
         if (chosenFunded) {
           run.facts.outcome = "short";
           return failure(chosenFunded);
@@ -726,20 +770,20 @@ export class CreditMediaTools {
         planned = chosen;
       }
     }
-    return yield* this.#delivered(media, call, run, { jobId: randomUUID(), planned, roles, files, key });
+    return yield* this.#delivered(paying, call, run, { jobId: randomUUID(), planned, roles, files, key });
   });
 
   #resume = Effect.fn("CreditMediaTools.resume")(function* (
     this: CreditMediaTools,
-    media: CreditMediaWorkflows,
     call: CreditMediaToolCall,
     run: CreditMediaRun,
     key: string,
   ) {
     const earlier = this.#unfinished.get(key);
     if (!earlier || !this.#options.agentsAllowed()) return null;
+    const paidBy = earlier.paidBy;
     const live =
-      Date.now() - earlier.at <= UNFINISHED_JOB_MS ? yield* Effect.result(media.unfinished(earlier.jobId)) : null;
+      Date.now() - earlier.at <= UNFINISHED_JOB_MS ? yield* Effect.result(paidBy.unfinished(earlier.jobId)) : null;
     if (live?._tag === "Failure") {
       run.facts.outcome = "failed";
       return failure(live.failure.message);
@@ -750,18 +794,16 @@ export class CreditMediaTools {
     if (read._tag === "Failure" || inputsDigest(read.success) !== earlier.digest) return null;
     run.facts.agentModel = earlier.planned.model.id;
     notePlan(run, earlier.planned);
-    return yield* this.#delivered(media, call, run, { ...earlier, files: read.success, key });
+    return yield* this.#delivered(paidBy, call, run, { ...earlier, files: read.success, key });
   });
 
   #delivered(media: CreditMediaWorkflows, call: CreditMediaToolCall, run: CreditMediaRun, delivery: Delivery) {
     const { roles, files } = delivery;
     const readInput: CreditMediaInputRead = (attachmentId) => {
       const index = Number(attachmentId);
-      const role = roles[index];
       const bytes = files[index];
-      return Effect.succeed(
-        role && bytes ? { mimeType: attachmentMimeTypeForName(role.path), bytes: Effect.succeed(bytes) } : null,
-      );
+      const mimeType = roles[index] && bytes ? creditMediaInputType(bytes) : null;
+      return Effect.succeed(bytes && mimeType ? { mimeType, bytes: Effect.succeed(bytes) } : null);
     };
     return Effect.suspend(() => {
       run.delivering = true;
@@ -769,16 +811,34 @@ export class CreditMediaTools {
     }).pipe(
       Effect.onExit((exit) => this.#report(run, exitOutcome(exit, run.facts.outcome))),
       Effect.forkIn(this.#options.scope(), { startImmediately: true }),
-      Effect.flatMap(Fiber.join),
+      Effect.flatMap((fiber) => this.#answer(call, run, fiber)),
     );
   }
 
-  #remember(job: Delivery) {
+  #answer = Effect.fn("CreditMediaTools.answer")(function* (
+    this: CreditMediaTools,
+    call: CreditMediaToolCall,
+    run: CreditMediaRun,
+    delivery: Fiber.Fiber<DynamicToolResult>,
+  ) {
+    const answerBefore = call.answerBefore;
+    if (!answerBefore) return yield* Fiber.join(delivery);
+    const early = yield* Fiber.join(delivery).pipe(Effect.timeoutOption(Math.max(0, answerBefore.at - Date.now())));
+    if (Option.isSome(early)) return early.value;
+    yield* Fiber.join(delivery).pipe(
+      Effect.flatMap((result) => Effect.sync(() => answerBefore.late(lateText(run.facts.kind, result)))),
+      Effect.ignore,
+      Effect.forkIn(this.#options.scope(), { startImmediately: true }),
+    );
+    return openBotToolResult({ status: "making", next: STILL_MAKING_NOTE });
+  });
+
+  #remember(paidBy: CreditMediaWorkflows, job: Delivery) {
     const now = Date.now();
     for (const [key, earlier] of this.#unfinished)
       if (now - earlier.at > UNFINISHED_JOB_MS) this.#unfinished.delete(key);
     const { files, key, jobId, planned, roles } = job;
-    this.#unfinished.set(key, { jobId, planned, roles, digest: inputsDigest(files), at: now });
+    this.#unfinished.set(key, { jobId, planned, roles, digest: inputsDigest(files), at: now, paidBy });
   }
 
   #deliver = Effect.fn("CreditMediaTools.deliver")(function* (
@@ -801,7 +861,7 @@ export class CreditMediaTools {
     );
     if (made._tag === "Failure") {
       run.facts.outcome = "failed";
-      this.#remember(delivery);
+      this.#remember(media, delivery);
       return failure(made.failure.message);
     }
     const { bytes, mimeType, credits } = made.success;
@@ -838,7 +898,7 @@ export class CreditMediaTools {
     );
     if (shown._tag === "Failure") {
       run.facts.outcome = "not_saved";
-      this.#remember(delivery);
+      this.#remember(media, delivery);
       return failure(sourceText("error.agent.creditMediaNotSaved"));
     }
     run.facts.outcome = "generated";
@@ -914,11 +974,13 @@ export class CreditMediaTools {
       agentsAllowed: () => this.#options.agentsAllowed(),
       enableAgents: () => this.#options.enableAgents(),
       balance: () => spendableFor(media, model),
+      own: () => ownSpendable(media, model),
     };
-    const answer = yield* call.hold(reason, { call: { kind, cost }, balance: blocked.balance, wallet });
+    const own = blocked.reason === "balance" ? yield* ownSpendable(media, model) : null;
+    const answer = yield* call.hold(reason, { call: { kind, cost }, balance: blocked.balance, own, wallet });
     hold.answer = holdOutcome(answer);
     hold.via = answer.via ?? null;
-    if (answer.action === "continue") return null;
+    if (answer.action === "continue") return answer.own ? media.own : null;
     run.facts.outcome = answer.stopped ? "stopped" : answer.action === "skip" ? "skipped" : "muted";
     if (answer.action === "skip") return `The user skipped this step. ${NOT_AGAIN}`;
     const person = answer.responder?.person ?? null;

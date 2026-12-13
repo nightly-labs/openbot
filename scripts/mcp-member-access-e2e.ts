@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  agentMemoryAppConfig,
   decodeMcpAccessSnapshot,
   MASKED_MCP_SECRET,
   type McpAccessSnapshot,
@@ -618,6 +619,19 @@ try {
   const owner = await login(OWNER);
   const member = await login(MEMBER);
   const OPEN: McpServerAccess = { agents: null, everyone: "use", roles: {} };
+
+  await step("access: a new agent memory app row is open to no agent", async () => {
+    const config = { ...agentMemoryAppConfig("hindsight", "memory-access-agent"), enabled: false };
+    const byMember = await call("POST", MCP_ROUTES.save, { token: member, body: { config } });
+    refused(byMember, ADMIN_REQUIRED, "member memory app row");
+    const saved = await save(owner, config);
+    assert.equal(saved.id, config.id);
+    const access = (await readAccess(owner)).servers?.[config.id];
+    assert.deepEqual(access?.agents, [], "A new agent memory app row is open to other agents.");
+    const removed = await call("POST", MCP_ROUTES.remove, { token: owner, body: { mcpServerId: config.id } });
+    assert.equal(removed.status, 200, `Remove returned ${removed.status}.`);
+    return { id: config.id, access, member: byMember.status };
+  });
 
   await step("access: an owner reads each entry, a member reads only their own levels", async () => {
     const forOwner = await readAccess(owner);

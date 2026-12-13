@@ -4,6 +4,8 @@ export const NO_BLUR_ATTRIBUTE = "data-openbot-no-blur";
 
 export const STILL_FACES_ATTRIBUTE = "data-openbot-still-faces";
 
+export const DRAWS_ON_CPU_ATTRIBUTE = "data-openbot-draws-on-cpu";
+
 function read(): boolean {
   return document.documentElement.hasAttribute(STILL_FACES_ATTRIBUTE);
 }

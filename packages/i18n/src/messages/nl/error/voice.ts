@@ -3,6 +3,12 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "Kan het spraakmodel niet downloaden. Probeer het opnieuw.",
+  "error.voice.downloadUnreachable":
+    "OpenBot kan geen verbinding maken met huggingface.co om het spraakmodel te downloaden. Controleer de internetverbinding en de proxyinstellingen en probeer het opnieuw.",
+  "error.voice.downloadDiskSpace":
+    "Er is niet genoeg vrije schijfruimte voor het spraakmodel. Maak ruimte vrij en probeer het opnieuw.",
+  "error.voice.downloadDamaged": "De download van het spraakmodel is beschadigd. Probeer het opnieuw.",
+  "error.voice.downloadUnavailable": "huggingface.co kan het spraakmodel nu niet sturen. Probeer het later opnieuw.",
   "error.voice.downloadStopped": "De download van het spraakmodel is gestopt.",
   "error.voice.removeBusy": "Wacht tot de spraaktranscriptie klaar is en verwijder dan het model.",
   "error.voice.removeFailed": "Kan het spraakmodel niet verwijderen. Probeer het opnieuw.",
@@ -48,6 +54,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI weigerde live spraak te starten. Probeer het later opnieuw, of zet live spraak uit in Instellingen om met je stem te praten.",
   "error.voice.live.off": "Codex live spraak staat uit. Zet het aan in Instellingen → Spraak.",
+  "error.voice.geminiLive.off": "Gemini live spraak staat uit. Zet het aan in Instellingen → Spraak.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Deze server heeft geen Gemini API-sleutel. De eigenaar of een beheerder voegt die toe in Serverinstellingen → Standaarden voor agents.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google heeft de Gemini API-sleutel van deze server niet geaccepteerd. De eigenaar of een beheerder wijzigt die in Serverinstellingen → Standaarden voor agents.",
+  "error.voice.geminiLive.unavailable": "Deze Gemini API-sleutel kan Gemini 4 Live niet gebruiken.",
+  "error.voice.geminiLive.failed": "Gemini live spraak kon niet starten: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google stuurde een antwoord dat OpenBot niet kan lezen. Probeer het opnieuw.",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini live spraak heeft de verbinding verloren. Zet de microfoon weer aan om opnieuw te starten.",
   "error.voice.server.modelUnsupported":
     "{host} kan niet transcriberen met {model}. Kies in Instellingen een ander dicteermodel voor de spraakserver.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -267,7 +267,7 @@ try {
   await runCauseEffect(agents.initialize());
 
   const warning = await runCase("warning answer", "WARN-VERIFY");
-  assert.equal(warning.error?.link, null, "With no link in the answer or the log, the error has no link.");
+  assert.equal(warning.error?.link, null, "With no link in the answer or the log, no button opens a link.");
   warning.passed = true;
 
   const plain = await runCase("plain answer with a link", "PLAIN-VERIFY");
@@ -275,7 +275,7 @@ try {
   plain.passed = true;
 
   const rpc = await runCase("JSON-RPC error", "RPC-VERIFY");
-  assert.equal(rpc.error?.link, null, "A refused prompt with no link has no link.");
+  assert.equal(rpc.error?.link, null, "A refused prompt with no link shows no button that opens a link.");
   rpc.passed = true;
 
   const stopped = await runCase("stopped turn", "STOPPED-TURN", STOPPED_MESSAGE);
@@ -287,6 +287,10 @@ try {
   const logged = await runCase("link in the Antigravity log", "WARN-VERIFY");
   assert.equal(logged.error?.link, LOG_LINK, "A /v3/signin link from the Antigravity log opens the verification page.");
   logged.passed = true;
+
+  const rpcLogged = await runCase("JSON-RPC error with the link in the Antigravity log", "RPC-VERIFY");
+  assert.equal(rpcLogged.error?.link, LOG_LINK, "A refused prompt opens the verification page from the log.");
+  rpcLogged.passed = true;
 
   const normal = await runNormalAnswer("normal answer about verification");
   normal.passed = true;

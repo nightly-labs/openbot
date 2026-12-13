@@ -13,6 +13,9 @@ export const messages = {
   "email.side.moveUp": "上移",
   "email.side.moveDown": "下移",
   "email.side.moved": "已移動到第 {position} 位，共 {total} 個。",
+  "email.accounts.label": "電子郵件帳號，{account}",
+  "email.accounts.add": "新增帳號",
+  "email.accounts.defaultTag": "預設",
   "email.list.resize": "調整會話清單大小",
   "email.list.label": "會話",
   "email.list.empty": "沒有郵件",
@@ -30,6 +33,8 @@ export const messages = {
   "email.place.tag": "標籤",
 
   "email.scope.label": "{place}，{scope}",
+  "email.scope.isDefault": "預設電子郵件",
+  "email.scope.useDefault": "將 {address} 設為預設電子郵件",
   "email.scope.remove": "移除 {address}",
   "email.scope.removed": "已移除 {address}",
   "email.scope.removedHint": "郵件仍保留在郵件伺服器上。",
@@ -74,6 +79,7 @@ export const messages = {
   "email.row.count": { other: "{count} 封郵件" },
   "email.row.actions": "{subject} 的操作",
 
+  "email.action.copyAddress": "複製電子郵件地址",
   "email.action.markRead": "標為已讀",
   "email.action.markAllRead": "全部標為已讀",
   "email.action.markUnread": "標為未讀",

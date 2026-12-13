@@ -2,10 +2,12 @@ import { SPREADSHEET_MAX_COLUMNS, SPREADSHEET_MAX_ROWS } from "@openbot/contract
 import { File } from "expo-file-system";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
+import { readFileBase64Part } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
+import { FILE_CHUNK_BYTES } from "../model/chunked-file";
 import SpreadsheetPreview from "./spreadsheet-preview.dom";
 
 export interface DocumentPreviewProps {
@@ -30,12 +32,15 @@ export function SpreadsheetFilePreview({ uri, title, insets }: DocumentPreviewPr
     "border",
     "default",
   ]);
-  const base64 = useFileBase64(uri);
-  if (base64.error) return <PreviewMessage text={t("mobile.chat.preview.spreadsheetFailed")} />;
-  if (base64.value === null) return <PreviewMessage text={t("common.loading")} />;
+  const file = useFileSize(uri);
+  const readChunk = useFileChunkReader(uri);
+  if (file.error) return <PreviewMessage text={t("mobile.chat.preview.spreadsheetFailed")} />;
+  if (file.size === null) return <PreviewMessage text={t("common.loading")} />;
   return (
     <SpreadsheetPreview
-      base64={base64.value}
+      source={uri}
+      size={file.size}
+      readChunk={readChunk}
       title={title}
       locale={format.locale}
       insets={insets}
@@ -46,6 +51,7 @@ export function SpreadsheetFilePreview({ uri, title, insets }: DocumentPreviewPr
         border: String(border),
         field: String(field),
       }}
+      loadingText={t("common.loading")}
       failedText={t("mobile.chat.preview.spreadsheetFailed")}
       tooLargeText={t("mobile.chat.preview.spreadsheetTooLarge")}
       truncatedText={t("mobile.chat.preview.spreadsheetTruncated", {
@@ -65,23 +71,23 @@ export function PreviewMessage({ text }: { text: string }) {
   );
 }
 
-export function useFileBase64(uri: string | null) {
-  const [state, setState] = useState<{ value: string | null; error: boolean }>({ value: null, error: false });
-  useEffect(() => {
-    setState({ value: null, error: false });
-    if (!uri) return;
-    let active = true;
-    new File(uri)
-      .base64()
-      .then((value) => {
-        if (active) setState({ value, error: false });
-      })
-      .catch(() => {
-        if (active) setState({ value: null, error: true });
-      });
-    return () => {
-      active = false;
-    };
-  }, [uri]);
-  return state;
+const LOADING_FILE = { size: null, error: false };
+
+function fileSize(uri: string): { uri: string; size: number | null; error: boolean } {
+  try {
+    const file = new File(uri);
+    return file.exists && file.size > 0 ? { uri, size: file.size, error: false } : { uri, size: null, error: true };
+  } catch {
+    return { uri, size: null, error: true };
+  }
+}
+
+export function useFileSize(uri: string): { size: number | null; error: boolean } {
+  const [state, setState] = useState<{ uri: string; size: number | null; error: boolean } | null>(null);
+  useEffect(() => setState(fileSize(uri)), [uri]);
+  return state?.uri === uri ? state : LOADING_FILE;
+}
+
+export function useFileChunkReader(uri: string) {
+  return useCallback((offset: number) => readFileBase64Part(new File(uri), offset, FILE_CHUNK_BYTES), [uri]);
 }

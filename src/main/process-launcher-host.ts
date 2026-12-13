@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { releaseProcessOutput } from "../backend/process-launch";
 import {
   isProcessLauncherRequest,
   type ProcessLauncherEvent,
@@ -52,9 +53,10 @@ function start(request: Extract<ProcessLauncherRequest, { kind: "spawn" }>, send
       spawnFailed: child.pid === undefined,
     }),
   );
+  child.on("exit", (code, signal) => send({ kind: "exit", id, code, signal }));
   child.on("close", (code, signal) => {
     children.delete(id);
-    send({ kind: "exit", id, code, signal });
+    send({ kind: "close", id, code, signal });
   });
 }
 
@@ -70,6 +72,11 @@ function accept(message: unknown, send: Send): void {
     case "stdin-end":
       children.get(message.id)?.stdin?.end();
       return;
+    case "release-output": {
+      const child = children.get(message.id);
+      if (child) releaseProcessOutput(child);
+      return;
+    }
     case "kill":
       children.get(message.id)?.kill(message.signal);
       return;

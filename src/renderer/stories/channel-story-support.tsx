@@ -118,7 +118,7 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
       <Button variant="ghost" size="sm" class="conversation-title channel-title no-drag" aria-label="Channel settings">
         <ChannelAvatar members={members} agents={STORY_AGENTS} />
         <span class="channel-header-copy">
-          <h1>{name()}</h1>
+          <h1 class="conversation-title-heading">{name()}</h1>
           <span class="channel-header-title">Quarterly launch</span>
         </span>
       </Button>

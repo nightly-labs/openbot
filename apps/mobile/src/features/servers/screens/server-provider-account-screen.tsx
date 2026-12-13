@@ -21,14 +21,16 @@ import Trash2 from "lucide-react-native/icons/trash";
 import UserMinus from "lucide-react-native/icons/user-minus";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
-  isProviderKeyAccount,
   type ProviderAdmin,
   providerAccountStateKey,
   providerSignOutOffered,
+  usesAccountKey,
 } from "@/features/servers/model/provider-admin";
 import { useOpenSignIn } from "@/features/servers/model/use-open-sign-in";
 import { useServerProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
@@ -40,9 +42,11 @@ import {
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const RESET_OUTCOME_KEYS = {
@@ -53,7 +57,7 @@ const RESET_OUTCOME_KEYS = {
 } as const satisfies Record<ProviderUsageResetOutcome, string>;
 
 export function ServerProviderAccountScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const params = useLocalSearchParams<{ serverId: string; provider: string; accountId: string }>();
   const provider = isAgentProvider(params.provider) ? params.provider : null;
   const { available, admin, rows, refreshStatus } = useServerProviders(params.serverId);
@@ -64,18 +68,33 @@ export function ServerProviderAccountScreen() {
   const pool = admin?.accounts?.setPool
     ? accounts.list.data?.pools?.find((entry) => entry.provider === provider)?.pool
     : undefined;
-  if (!available || !admin?.accounts || !provider || !account)
+  const offRow = rows.find((row) => row.id === provider && row.status?.off === true);
+  if (!available)
+    return (
+      <ServerUnavailablePage
+        serverId={params.serverId}
+        permits={(checks) => checks.canManageProviders(params.serverId)}
+      />
+    );
+  if (!admin?.accounts || !provider || !account)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available || !admin || !provider
-            ? t("mobile.server.providers.unavailable")
-            : accounts.list.isError
-              ? errorMessage(accounts.list.error, t("mobile.server.providers.loadFailed"))
+        {admin?.accounts && provider && accounts.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.providers.loadFailed")}
+            error={accounts.list.error}
+            retrying={accounts.list.isFetching}
+            onRetry={() => void accounts.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!admin || !provider
+              ? t("mobile.server.providers.unavailable")
               : accounts.list.isPending
                 ? t("mobile.server.providers.loading")
                 : t("mobile.server.providers.accountGone")}
-        </SettingsNote>
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   return (
@@ -97,6 +116,13 @@ export function ServerProviderAccountScreen() {
           ? admin.signOut
           : null
       }
+      offNote={
+        offRow
+          ? admin.providerUse
+            ? t("mobile.server.providers.turnOnToUse", { name: offRow.name })
+            : t("mobile.server.providers.turnOnOnComputer")
+          : null
+      }
       onChanged={accounts.refresh}
       onStatusChanged={refreshStatus}
     />
@@ -113,6 +139,7 @@ function AccountPage({
   pool,
   usageResets,
   signOut,
+  offNote,
   onChanged,
   onStatusChanged,
 }: {
@@ -125,16 +152,17 @@ function AccountPage({
   pool: ProviderAccountPool | undefined;
   usageResets: ProviderAdmin["usageResets"];
   signOut: ProviderAdmin["signOut"];
+  offNote: string | null;
   onChanged: () => Promise<void>;
   onStatusChanged: () => Promise<void>;
 }) {
-  const { t, sourceText, errorMessage } = useText();
+  const { t, sourceText } = useText();
   const accountName = useProviderAccountName();
   const name = accountName(account, index, list);
   const [label, setLabel] = useState(account.label ?? "");
   const [pending, setPending] = useState<"rename" | "remove" | "reset" | "sign-out" | "pool" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const keyAccount = isProviderKeyAccount(provider, account.id);
+  const keyAccount = usesAccountKey(provider, account);
   const queryScope = useQueryScope();
   const credits = useQuery({
     queryKey: queryKeys.providerUsageResets(queryScope, serverId, provider),
@@ -147,7 +175,7 @@ function AccountPage({
       ? (credits.data?.find((reading) => reading.accountId === account.id)?.available ?? 0)
       : 0;
   const openSignIn = useOpenSignIn();
-  const [error, setError] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<{ text: string; cause: unknown } | null>(null);
   const locked = useRef(false);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -160,7 +188,7 @@ function AccountPage({
     if (locked.current) return;
     locked.current = true;
     setPending(kind);
-    setError(null);
+    setRenameError(null);
     setNotice(null);
     try {
       await operation();
@@ -168,13 +196,25 @@ function AccountPage({
       if (kind === "remove") setLeaving(true);
       else if (kind !== "reset") await onChanged();
     } catch (cause) {
-      setError(
-        errorMessage(
+      const failed = currentText();
+      if (kind === "rename") {
+        setRenameError({ text: failed.errorMessage(cause, failed.t("mobile.server.providers.accountFailed")), cause });
+      } else
+        showFailureAlert(
           cause,
-          t(kind === "reset" ? "mobile.server.providers.resetUsageFailed" : "mobile.server.providers.accountFailed"),
-        ),
-      );
-      void haptics.notification("error");
+          "provider",
+          failed.t(
+            kind === "reset"
+              ? "mobile.server.providers.resetUsageFailedTitle"
+              : "mobile.server.providers.accountFailedTitle",
+          ),
+          failed.errorMessage(
+            cause,
+            failed.t(
+              kind === "reset" ? "mobile.server.providers.resetUsageFailed" : "mobile.server.providers.accountFailed",
+            ),
+          ),
+        );
     } finally {
       locked.current = false;
       setPending(null);
@@ -206,11 +246,6 @@ function AccountPage({
         pending={pending === "rename"}
         onSave={() => void run("rename", () => accounts.rename(provider, account.id, trimmed || null))}
       />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <SheetFormField
         label={t("mobile.server.providers.accountName")}
         placeholder={account.email ?? t("mobile.agent.runtime.accountNumbered", { number: index + 1 })}
@@ -220,9 +255,10 @@ function AccountPage({
         hint={t("mobile.server.providers.accountNameHint")}
         onChangeText={(next) => {
           setLabel(next);
-          setError(null);
+          setRenameError(null);
         }}
       />
+      <SaveError error={renameError?.text ?? null} cause={renameError?.cause} className="px-4" />
       <SettingsSection footer={account.message ? sourceText(account.message) : undefined}>
         <SettingsRow disclosure={false} trailing={value(t(providerAccountStateKey(account.state)))}>
           <Typography.Paragraph>{t("mobile.server.providers.statusLabel")}</Typography.Paragraph>
@@ -252,6 +288,8 @@ function AccountPage({
             </SettingsRow>
           </SettingsSection>
         ) : null
+      ) : offNote && (accounts.canSignIn(provider) || codeSignIn) ? (
+        <SettingsNote>{offNote}</SettingsNote>
       ) : accounts.canSignIn(provider) || codeSignIn ? (
         <SettingsSection footer={t("mobile.server.providers.relayHint")}>
           {accounts.canSignIn(provider) ? (
@@ -287,7 +325,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={RotateCcw} tone="accent" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.resetUsageTitle", { name }),
                 t("mobile.server.providers.resetUsageBody"),
                 [
@@ -345,7 +383,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={LogOut} tone="danger" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.disconnectTitle", { name }),
                 t("mobile.server.providers.disconnectBody", { provider: agentProviderName(provider) }),
                 [
@@ -376,7 +414,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={Trash2} tone="danger" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.removeAccountTitle", { name }),
                 t("mobile.server.providers.removeAccountBody"),
                 [

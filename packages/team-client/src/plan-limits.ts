@@ -4,6 +4,7 @@ import {
   type AccountUsageWindow,
   type AgentProviderId,
   accountUsageCoversModel,
+  accountUsageHasReading,
   agentProviderDescriptor,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeUsageCredits,
@@ -138,8 +139,6 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
   for (const limit of usage?.limits ?? []) {
     if (!isAgentProvider(limit.id)) continue;
     const windows = limitWindows(limit);
-    if (windows.length === 0) continue;
-    const remainingPercent = Math.min(...windows.map((window) => window.remainingPercent));
     const groupWindows = (limit.groups ?? []).flatMap((group) => {
       const reported = reportedUsageWindows(group);
       return reported.map(
@@ -149,6 +148,8 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
         }),
       );
     });
+    if (windows.length === 0 && groupWindows.length === 0) continue;
+    const remainingPercent = Math.min(100, ...windows.map((window) => window.remainingPercent));
     rows.push({
       provider: limit.id,
       accountId: limit.accountId ?? null,
@@ -187,7 +188,7 @@ export function withUsageEvent(current: AccountUsage | null | undefined, event: 
       usageLimitKey(limit),
       keepUsageCredits(
         kept,
-        limit.primary || limit.secondary || !kept
+        accountUsageHasReading(limit) || limit.readFailedReason || !kept
           ? limit
           : { ...withoutReadFailed(limit), primary: kept.primary, secondary: kept.secondary },
       ),

@@ -144,7 +144,7 @@ const treeFile = Effect.fn("StorageUsage.treeFile")((path: string) =>
     Effect.map(
       (info): TreeFile =>
         info.isFile()
-          ? { bytes: Number(info.size), linkId: info.nlink > 1n ? `${info.dev}:${info.ino}` : null }
+          ? { bytes: Number(info.blocks * 512n), linkId: info.nlink > 1n ? `${info.dev}:${info.ino}` : null }
           : NO_TREE_FILE,
     ),
     Effect.catch(() => Effect.succeed(NO_TREE_FILE)),

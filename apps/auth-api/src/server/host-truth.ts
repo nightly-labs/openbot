@@ -9,6 +9,13 @@ import type {
   HostTruthSession,
   HostTruthSnapshot,
 } from "./host-truth-object";
+import { sendTruthCounts, type TruthCounterBindings, truthCounterDay, truthCounterStatement } from "./truth-counters";
+import {
+  type TruthAnswerKey,
+  type TruthLocalCache,
+  type TruthLocalCacheBindings,
+  truthLocalCache,
+} from "./truth-local-cache";
 
 type HostTruthMode = "shadow" | "compare" | "read";
 
@@ -35,14 +42,17 @@ const MAX_SWEEP = 200;
 const HOST_TRUTH_SYNC_ROUNDS = 3;
 const HOST_TRUTH_SYNC_ROUND_BUDGET_MS = 10_000;
 const HOST_TRUTH_LANE_STALE_MS = 30_000;
+const DEFAULT_SYNC_LIMIT_MS = 20_000;
+const MAX_SYNC_LIMIT_MS = 25_000;
 
-export interface HostTruthBindings {
+export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
   readonly DB: D1Database;
   readonly HOST_STATE?: DurableObjectNamespace<HostState> | undefined;
   readonly HOST_TRUTH_MODE?: string | undefined;
   readonly HOST_TRUTH_SAMPLE?: string | undefined;
   readonly HOST_TRUTH_SWEEP?: string | undefined;
   readonly HOST_TRUTH_READ_WAIT_MS?: string | undefined;
+  readonly HOST_TRUTH_SYNC_LIMIT_MS?: string | undefined;
 }
 
 export type HostTruthPlace = "start-session" | "session-ticket" | "host-ticket" | "route-host" | "host-read";
@@ -57,11 +67,14 @@ export interface HostTruthStore {
   sync(hostIds: readonly string[], now: number, inline?: boolean): Effect.Effect<void>;
   compare(hostId: string, place: HostTruthPlace, expected: HostTruthExpected, now: number): Effect.Effect<void>;
   readHost(hostId: string, now: number): Effect.Effect<HostTruthLookup>;
+  forget(hostIds: readonly string[], now: number): Effect.Effect<void>;
 }
 
 interface HostTruthTarget {
   readonly database: D1Database;
   readonly namespace: DurableObjectNamespace<HostState>;
+  readonly counters: TruthCounterBindings;
+  readonly syncLimitMs: number;
 }
 
 type HostRow = HostTruthHost & { kind: "host"; host_id: string; updated_at: number };
@@ -117,10 +130,6 @@ WHERE event_id IN (
 )
 RETURNING event_id, payload, attempts`;
 
-const COUNT = `INSERT INTO host_truth_differences(day, kind, count)
-SELECT ?, key, value FROM json_each(?) WHERE true
-ON CONFLICT(day, kind) DO UPDATE SET count = host_truth_differences.count + excluded.count`;
-
 const SWEEP_CURSOR = "SELECT cursor FROM host_truth_sweep WHERE slot = 1";
 
 const SWEEP_HOSTS = "SELECT host_id FROM remote_hosts WHERE host_id > ? ORDER BY host_id LIMIT ?";
@@ -159,11 +168,12 @@ function positive(value: string | undefined, fallback: number, limit: number): n
 
 function truthTarget(bindings: HostTruthBindings, database: D1Database = bindings.DB): HostTruthTarget | null {
   if (!truthMode(bindings.HOST_TRUTH_MODE) || !bindings.HOST_STATE) return null;
-  return { database, namespace: bindings.HOST_STATE };
-}
-
-function truthDay(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
+  return {
+    database,
+    namespace: bindings.HOST_STATE,
+    counters: bindings,
+    syncLimitMs: positive(bindings.HOST_TRUTH_SYNC_LIMIT_MS, DEFAULT_SYNC_LIMIT_MS, MAX_SYNC_LIMIT_MS),
+  };
 }
 
 function attempt<A>(call: () => Promise<A>): Effect.Effect<A | null> {
@@ -177,7 +187,9 @@ function tally(kinds: readonly string[]): Record<string, number> {
 }
 
 function countStatement(database: D1Database, now: number, counts: Record<string, number>): D1PreparedStatement[] {
-  return Object.keys(counts).length === 0 ? [] : [database.prepare(COUNT).bind(truthDay(now), JSON.stringify(counts))];
+  return Object.keys(counts).length === 0
+    ? []
+    : [truthCounterStatement(database, "host", truthCounterDay(now), counts)];
 }
 
 function queueStatement(database: D1Database, hostIds: readonly string[], now: number): D1PreparedStatement {
@@ -324,11 +336,12 @@ const queueDeferred = Effect.fn("HostTruth.queueDeferred")(function* (
   target: HostTruthTarget,
   deferred: readonly string[],
   now: number,
+  kind: "sync.deferred" | "sync.timeout",
 ) {
   const queued = yield* attempt(() =>
     target.database.batch([
       queueStatement(target.database, deferred, now),
-      ...countStatement(target.database, now, { "sync.deferred": deferred.length }),
+      ...countStatement(target.database, now, { [kind]: deferred.length }),
     ]),
   );
   if (!queued) console.error("Host truth sync could not be queued.");
@@ -382,6 +395,20 @@ function takeWaiting(lane: SyncLane): string[] {
   return hostIds;
 }
 
+const syncRound = Effect.fn("HostTruth.syncRound")(function* (
+  target: HostTruthTarget,
+  hostIds: readonly string[],
+  now: number,
+  limitMs: number,
+) {
+  const synced = yield* syncAndQueue(target, hostIds, now).pipe(Effect.timeoutOption(Math.max(limitMs, 1)));
+  if (Option.isNone(synced)) yield* queueDeferred(target, hostIds, now, "sync.timeout");
+});
+
+function roundAllowed(round: number, spent: number, limitMs: number): boolean {
+  return round < HOST_TRUTH_SYNC_ROUNDS && spent < HOST_TRUTH_SYNC_ROUND_BUDGET_MS && spent < limitMs;
+}
+
 const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   target: HostTruthTarget,
   hostIds: readonly string[],
@@ -391,18 +418,22 @@ const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   const lane = syncLane(target.namespace);
   for (const hostId of hostIds) lane.waiting.add(hostId);
   const started = Date.now();
-  if (lane.runningSince !== null && started - lane.runningSince < HOST_TRUTH_LANE_STALE_MS) return;
+  const previous = lane.runningSince;
+  if (previous !== null && started - previous < HOST_TRUTH_LANE_STALE_MS) return;
   lane.runningSince = started;
   yield* Effect.gen(function* () {
+    if (previous !== null) yield* countKinds(target.database, now, { "sync.stale-lane": 1 });
     for (
       let round = 0;
-      round < HOST_TRUTH_SYNC_ROUNDS && lane.waiting.size > 0 && Date.now() - started < HOST_TRUTH_SYNC_ROUND_BUDGET_MS;
+      lane.waiting.size > 0 && roundAllowed(round, Date.now() - started, target.syncLimitMs);
       round += 1
     ) {
-      yield* syncAndQueue(target, takeWaiting(lane), round === 0 ? now : Date.now());
+      const spent = Date.now() - started;
+      yield* syncRound(target, takeWaiting(lane), round === 0 ? now : Date.now(), target.syncLimitMs - spent);
     }
+    if (lane.runningSince === started) lane.runningSince = null;
     const left = takeWaiting(lane);
-    if (left.length > 0) yield* queueDeferred(target, left, Date.now());
+    if (left.length > 0) yield* queueDeferred(target, left, Date.now(), "sync.deferred");
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
@@ -473,18 +504,22 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   });
 });
 
-function flushReadCounts(database: D1Database, now: number): Effect.Effect<void> {
+function flushReadCounts(target: HostTruthTarget, now: number): Effect.Effect<void> {
   if (pendingCounts.counts.size === 0) return Effect.void;
   const counts = Object.fromEntries(pendingCounts.counts);
   pendingCounts.counts.clear();
   pendingCounts.flushedAt = now;
-  return countKinds(database, now, counts);
+  return sendTruthCounts(target.counters, target.database, "host", now, counts).pipe(
+    Effect.flatMap((counted) =>
+      counted ? Effect.void : Effect.sync(() => console.error("Host truth counter could not be written.")),
+    ),
+  );
 }
 
-function countRead(database: D1Database, now: number, kinds: readonly string[]): Effect.Effect<void> {
+function countRead(target: HostTruthTarget, now: number, kinds: readonly string[]): Effect.Effect<void> {
   pendingCounts.flushedAt ??= now;
   for (const kind of kinds) pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  return now - pendingCounts.flushedAt >= HOST_TRUTH_COUNT_FLUSH_MS ? flushReadCounts(database, now) : Effect.void;
+  return now - pendingCounts.flushedAt >= HOST_TRUTH_COUNT_FLUSH_MS ? flushReadCounts(target, now) : Effect.void;
 }
 
 function claimRepair(hostId: string, now: number): boolean {
@@ -508,29 +543,60 @@ const verifyHost = Effect.fn("HostTruth.verify")(function* (target: HostTruthTar
   const row = yield* Effect.tryPromise(() =>
     target.database.withSession("first-primary").prepare(VERIFY_HOST).bind(hostId).first<HostTruthHost>(),
   ).pipe(Effect.catch(() => Effect.succeed(undefined)));
-  if (row === undefined) return yield* countRead(target.database, now, ["read.verify.failed"]);
-  yield* countRead(target.database, now, ["read.verified"]);
+  if (row === undefined) return yield* countRead(target, now, ["read.verify.failed"]);
+  yield* countRead(target, now, ["read.verified"]);
   yield* compareHost(target, hostId, "host-read", { host: row }, now);
 });
 
+function validLookup(
+  target: HostTruthTarget,
+  sampled: () => boolean,
+  hostId: string,
+  now: number,
+  host: HostTruthHost,
+  count: Effect.Effect<void>,
+): HostTruthLookup {
+  return { host, background: sampled() ? count.pipe(Effect.andThen(verifyHost(target, hostId, now))) : count };
+}
+
 function readHost(
   target: HostTruthTarget,
+  answers: TruthLocalCache | null,
   wait: number,
   sampled: () => boolean,
   hostId: string,
   now: number,
 ): Effect.Effect<HostTruthLookup> {
+  if (!answers) return askHost(target, null, wait, sampled, hostId, now);
+  return answers
+    .lookup<HostTruthHost>(`host:${hostId}`, now)
+    .pipe(
+      Effect.flatMap((host) =>
+        host
+          ? Effect.succeed(validLookup(target, sampled, hostId, now, host, countRead(target, now, ["cache.hit"])))
+          : askHost(target, answers, wait, sampled, hostId, now),
+      ),
+    );
+}
+
+function askHost(
+  target: HostTruthTarget,
+  answers: TruthLocalCache | null,
+  wait: number,
+  sampled: () => boolean,
+  hostId: string,
+  now: number,
+): Effect.Effect<HostTruthLookup> {
+  const missed: readonly string[] = answers ? ["cache.miss"] : [];
   return askTruth(target, hostId, wait).pipe(
     Effect.map((answer): HostTruthLookup => {
       if (answer.state === "valid") {
-        const count = countRead(target.database, now, ["read.valid"]);
-        return {
-          host: answer.host,
-          background: sampled() ? count.pipe(Effect.andThen(verifyHost(target, hostId, now))) : count,
-        };
+        const count = countRead(target, now, [...missed, "read.valid"]);
+        const stored = answers ? answers.store(`host:${hostId}`, answer.host, now) : Effect.void;
+        return validLookup(target, sampled, hostId, now, answer.host, Effect.all([stored, count], { discard: true }));
       }
       const kind = answer.state === "slow" || answer.state === "failed" ? `read.${answer.state}` : "read.fallback";
-      const count = countRead(target.database, now, [kind, `read.fallback.${answer.state}`]);
+      const count = countRead(target, now, [...missed, kind, `read.fallback.${answer.state}`]);
       const repair =
         (answer.state === "unsynced" || answer.state === "stale") && claimRepair(hostId, now)
           ? syncAndQueue(target, [hostId], now)
@@ -551,6 +617,7 @@ export function hostTruthStore(
   const sample = positive(bindings.HOST_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   const wait = positive(bindings.HOST_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS, MAX_READ_WAIT_MS);
   const sampled = () => mode !== "shadow" && random() * sample < 1;
+  const answers = mode === "read" ? truthLocalCache(bindings) : null;
   return {
     mode,
     sync: (hostIds, now, inline = false) =>
@@ -559,8 +626,15 @@ export function hostTruthStore(
       sampled() ? compareHost(target, hostId, place, expected, now) : Effect.void,
     readHost: (hostId, now) =>
       mode === "read"
-        ? readHost(target, wait, sampled, hostId, now)
+        ? readHost(target, answers, wait, sampled, hostId, now)
         : Effect.succeed({ host: null, background: Effect.void }),
+    forget: (hostIds, now) =>
+      answers
+        ? answers.purge(
+            hostIds.map((hostId): TruthAnswerKey => `host:${hostId}`),
+            now,
+          )
+        : Effect.void,
   };
 }
 
@@ -581,7 +655,7 @@ export const retryPendingHostTruthSyncs = Effect.fn("HostTruth.retry")(function*
 ) {
   const target = truthTarget(bindings);
   if (!target) return;
-  yield* flushReadCounts(target.database, now);
+  yield* flushReadCounts(target, now);
   const claimed = yield* attempt(() =>
     target.database
       .prepare(CLAIM_SYNCS)

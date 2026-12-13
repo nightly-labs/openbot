@@ -5,7 +5,7 @@ import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
 import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
 import ScanFace from "lucide-react-native/icons/scan-face";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Modal, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Alert, BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { type EdgeInsets, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,8 +25,12 @@ import {
 import { appLockEnabled, PIN_LENGTH } from "@/features/app-lock/model/app-lock-storage";
 import { type DeviceUnlockKind, deviceUnlockKind } from "@/features/app-lock/model/device-unlock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { showSessionNotice } from "@/features/auth/model/session-notice";
 import { BloubBlock } from "@/shared/components/bloub-stage/bloub-block";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
+import { SaveError } from "@/shared/components/save-error";
+import { BlockingSheet } from "@/shared/components/states/blocking-sheet";
+import { OverlayModal } from "@/shared/components/states/overlay-modal";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
@@ -49,6 +53,16 @@ function DeviceUnlockIcon({ kind, size, color }: { kind: DeviceUnlockKind | null
   if (kind === "faceId") return <ScanFace size={size} color={color} />;
   if (kind === "touchId") return <Fingerprint size={size} color={color} />;
   return <LockKeyhole size={size} color={color} />;
+}
+
+export function useAppLockShown(): boolean {
+  const { session } = useMobileSession();
+  const status = useAppLock((state) => state.status);
+  const enabled = useAppLock((state) => appLockEnabled(state.config));
+  const locked = useAppLock((state) => state.locked);
+  const covered = useAppLock((state) => state.covered);
+  if (!session) return false;
+  return status === "failed" || status === "loading" || (enabled && (covered || (status === "ready" && locked)));
 }
 
 export function AppLockOverlay() {
@@ -113,18 +127,15 @@ export function AppLockOverlay() {
     return <FullWindowOverlay key={lockShown ? pathname : "cover"}>{content}</FullWindowOverlay>;
   }
   return (
-    <Modal
-      visible
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
+    <OverlayModal
+      transparent={false}
       onRequestClose={() => {
         if (confirming) cancelOwnerConfirmation();
         else BackHandler.exitApp();
       }}
     >
       {content}
-    </Modal>
+    </OverlayModal>
   );
 }
 
@@ -170,7 +181,7 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
       setBusy(true);
       try {
         await forgetAppLockAndSignOut(signOut);
-        if (afterTooManyAttempts) Alert.alert(t("mobile.appLock.lock.signedOut"));
+        if (afterTooManyAttempts) showSessionNotice("tooManyPins");
       } catch {
         setMessage(t("mobile.auth.error.signOutUnconfirmed"));
         void haptics.notification("error");
@@ -250,27 +261,20 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
 
   if (status === "failed") {
     return (
-      <LockLayout
-        insets={insets}
-        leaving={leaving}
-        onHeaderLayout={onHeaderLayout}
+      <BlockingSheet
+        icon={LockKeyhole}
         title={t("mobile.appLock.lock.title")}
         message={t("mobile.appLock.lock.loadFailed")}
-        footer={
-          <Button variant="ghost" size="sm" isDisabled={busy} onPress={confirmSignOut}>
-            <Button.Label>{t("mobile.appLock.lock.signOut")}</Button.Label>
+        detail={<SaveError error={message} className="mt-2" />}
+        actionLabel={t("mobile.appLock.lock.retry")}
+        onAction={() => void retryAppLockLoad()}
+        busy={busy}
+        secondary={
+          <Button size="lg" variant="ghost" className="mt-1.5 rounded-full" isDisabled={busy} onPress={confirmSignOut}>
+            <Button.Label className="font-sans font-semibold">{t("mobile.appLock.lock.signOut")}</Button.Label>
           </Button>
         }
-      >
-        <Button
-          variant="tertiary"
-          className="rounded-full px-8"
-          isDisabled={busy}
-          onPress={() => void retryAppLockLoad()}
-        >
-          <Button.Label>{t("mobile.appLock.lock.retry")}</Button.Label>
-        </Button>
-      </LockLayout>
+      />
     );
   }
 

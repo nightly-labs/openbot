@@ -130,6 +130,7 @@ export function IntegrationPage(
       readError?: string | null | undefined;
       onRetry?: (() => void) | undefined;
       failure?: { title: string; message: string } | null | undefined;
+      lead?: JSX.Element;
       alert?: JSX.Element;
       danger?: JSX.Element;
       children?: JSX.Element;
@@ -146,6 +147,7 @@ export function IntegrationPage(
         subtitle={props.tagline ?? props.subtitle}
         actions={props.actions}
       />
+      {props.lead}
       <Show when={props.readError}>{(message) => <ReadFailedAlert message={message()} onRetry={props.onRetry} />}</Show>
       <Show when={props.failure}>{(failure) => <ActionFailedAlert {...failure()} />}</Show>
       {props.alert}

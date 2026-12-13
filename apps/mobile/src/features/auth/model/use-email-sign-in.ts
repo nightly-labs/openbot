@@ -23,6 +23,7 @@ export interface SignInIssue {
   message: string;
   code: string;
   retryAfterSeconds?: number;
+  suggestion?: string;
 }
 
 const CODE_ISSUES = new Set(["invalid_sign_in_code", "sign_in_code_expired", "too_many_code_attempts"]);
@@ -83,6 +84,7 @@ export function useEmailSignIn({
         message: error.message,
         code: error.code,
         ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        ...(error.suggestion ? { suggestion: error.suggestion } : {}),
       };
     }
     return { message: errorMessage(error, fallback), code: "" };

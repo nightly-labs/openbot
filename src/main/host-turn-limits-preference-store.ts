@@ -7,8 +7,18 @@ import {
   isHostTurnLimit,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { type PreferenceFileFailure, PreferenceStore } from "./preference-file";
+
+const logger = createOpenBotLogger("host-turn-limits");
+
+function savedLimit<T>(name: string, value: unknown, isValid: (value: unknown) => value is T): T | null {
+  if (isValid(value)) return value;
+  if (value !== null && value !== undefined)
+    logger.warn(`The saved ${name} is not valid. OpenBot uses the default.`, { value });
+  return null;
+}
 
 export class HostTurnLimitsPreferenceStore {
   readonly #store: PreferenceStore<HostTurnLimitsInput>;
@@ -22,8 +32,8 @@ export class HostTurnLimitsPreferenceStore {
       decode: (parsed) =>
         isDynamicRecord(parsed) && parsed.version === 1
           ? {
-              turnLimit: isHostTurnLimit(parsed.turnLimit) ? parsed.turnLimit : null,
-              agentTaskLimit: isHostAgentTaskLimit(parsed.agentTaskLimit) ? parsed.agentTaskLimit : null,
+              turnLimit: savedLimit("turn limit", parsed.turnLimit, isHostTurnLimit),
+              agentTaskLimit: savedLimit("agent task limit", parsed.agentTaskLimit, isHostAgentTaskLimit),
             }
           : null,
     });

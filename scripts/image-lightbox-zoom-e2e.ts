@@ -26,6 +26,8 @@ interface Report {
   keys?: { fitPercent: number; zoomInPercent: number; buttonFitPercent: number };
   doubleClick?: { zoomedPercent: number; clickKeptViewer: boolean; fittedPercent: number };
   closedWithEscape?: boolean;
+  arrowKeysAfterOpen?: boolean;
+  trackpad?: { next: string; closedWithPull: boolean };
   pageErrors: string[];
   screenshots: string[];
   passed: boolean;
@@ -64,7 +66,9 @@ async function percent(): Promise<number> {
 }
 
 async function settledBox(): Promise<Box> {
-  await desktop.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await viewer().evaluate((dialog) =>
+    Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const box = await image().boundingBox();
   assert.ok(box, "The viewer shows no image.");
   return box;
@@ -97,14 +101,14 @@ try {
       if (!blob) throw new Error("The canvas made no PNG.");
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const drafts = await window.openbot.agent.importAttachmentData(
-        [{ name: fileName, mimeType: "image/png", bytes }],
+        [fileName, "second-image.png"].map((name) => ({ name, mimeType: "image/png", bytes })),
         "local",
       );
       return drafts.map((draft) => draft.id);
     },
     { fileName: IMAGE_NAME, width: IMAGE_WIDTH, height: IMAGE_HEIGHT },
   );
-  assert.equal(draftIds.length, 1, "The image did not import.");
+  assert.equal(draftIds.length, 2, "The image did not import.");
   await client.command({
     type: "send",
     operationId: crypto.randomUUID(),
@@ -160,6 +164,10 @@ try {
   assert.ok(Math.abs(draggedBox.y - wheelBox.y - 90) < 2, "The drag did not move the image with the pointer.");
   await shot("dragged", desktop.locator("body"));
 
+  await desktop.keyboard.press("ArrowRight");
+  const pannedBox = await settledBox();
+  assert.ok(pannedBox.x < draggedBox.x, "ArrowRight did not pan across the enlarged photo.");
+
   await desktop.keyboard.press("0");
   const fitPercent = await waitFor(desktop, "0 fits", percent, (value) => value === fittedPercent, UI_WAIT_MS);
   const refitBox = await settledBox();
@@ -174,6 +182,13 @@ try {
     (value) => value === fittedPercent,
     UI_WAIT_MS,
   );
+  const zoomIn = viewer().getByRole("button", { name: english("chat.preview.zoomIn"), exact: true });
+  while (await zoomIn.isEnabled()) {
+    await zoomIn.click();
+    await settledBox();
+  }
+  await desktop.keyboard.press("0");
+  await waitFor(desktop, "0 fits after the zoom limit", percent, (value) => value === fittedPercent, UI_WAIT_MS);
   report.keys = { fitPercent, zoomInPercent, buttonFitPercent };
 
   const doublePoint = centre(await settledBox());
@@ -182,7 +197,7 @@ try {
     desktop,
     "a double-click zooms in",
     percent,
-    (value) => value > fittedPercent * 2,
+    (value) => Math.abs(value - fittedPercent * 2) <= 1,
     UI_WAIT_MS,
   );
   await settledBox();
@@ -204,6 +219,46 @@ try {
   await desktop.keyboard.press("Escape");
   await viewer().waitFor({ state: "detached", timeout: UI_WAIT_MS });
   report.closedWithEscape = true;
+
+  await card.click();
+  await image().waitFor();
+  const next = desktop.getByRole("dialog", { name: "second-image.png" });
+  await desktop.keyboard.press("ArrowRight");
+  await next.waitFor({ timeout: UI_WAIT_MS });
+  await desktop.keyboard.press("ArrowLeft");
+  await viewer().waitFor({ timeout: UI_WAIT_MS });
+  report.arrowKeysAfterOpen = true;
+  await desktop.keyboard.press("Escape");
+  await viewer().waitFor({ state: "detached", timeout: UI_WAIT_MS });
+
+  await card.click();
+  await image().waitFor();
+  await image().hover();
+  for (let i = 0; i < 8; i++) await desktop.mouse.wheel(16, 1);
+  await next.waitFor();
+  await desktop.keyboard.press("Escape");
+  await next.waitFor({ state: "detached" });
+  const selectedCard = conversation().getByRole("button", {
+    name: english("attachment.preview", { name: "second-image.png" }),
+  });
+  await waitFor(
+    desktop,
+    "focus returns to the selected photo",
+    () => selectedCard.evaluate((button) => button === document.activeElement),
+    Boolean,
+    UI_WAIT_MS,
+  );
+
+  await desktop.keyboard.press("Enter");
+  await next.waitFor();
+  await desktop.keyboard.press("Escape");
+  await next.waitFor({ state: "detached" });
+
+  await card.click();
+  await image().hover();
+  for (let i = 0; i < 12; i++) await desktop.mouse.wheel(0, -14);
+  await viewer().waitFor({ state: "detached" });
+  report.trackpad = { next: "second-image.png", closedWithPull: true };
 
   assert.deepEqual(report.pageErrors, [], "The page had errors.");
   report.passed = true;

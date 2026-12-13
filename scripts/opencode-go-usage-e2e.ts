@@ -13,6 +13,7 @@ const RESETS_AT = "2026-11-01T10:00:00.000Z";
 
 interface UsageCase {
   readonly sent: readonly string[];
+  readonly workspaces: readonly (string | null)[];
   readonly reading: AccountRateLimitsReadResult;
 }
 
@@ -36,6 +37,14 @@ interface Report {
   allRejected?: UsageCase;
   storedGoKey?: UsageCase;
   storedGoKeyAfterConsole?: UsageCase;
+  signIn?: UsageCase;
+  signInNoLifetime?: UsageCase;
+  signInExpired?: UsageCase;
+  signInWithoutWorkspace?: UsageCase;
+  signInSelfHosted?: UsageCase;
+  signInRefused?: UsageCase;
+  signInAfterSavedKey?: UsageCase;
+  keyWithoutWorkspaceHeader?: UsageCase;
 }
 
 const report: Report = { passed: false };
@@ -46,13 +55,16 @@ const databaseFile = join(dataDirectory, "opencode.db");
 
 let accepted = new Set<string>();
 let sent: string[] = [];
+let workspaces: (string | null)[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
   async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== USAGE_URL) throw new Error(`Unexpected request to ${url}.`);
-    const key = new Headers(init?.headers).get("authorization")?.replace(/^Bearer /u, "") ?? "";
+    const headers = new Headers(init?.headers);
+    const key = headers.get("authorization")?.replace(/^Bearer /u, "") ?? "";
     sent.push(key);
+    workspaces.push(headers.get("x-opencode-org-id"));
     if (!accepted.has(key)) return Response.json({ error: "unauthorized" }, { status: 401 });
     const window = (percent: number) => ({ percent, resetsAt: RESETS_AT });
     return Response.json({ usage: { rolling: window(12), weekly: window(30), monthly: window(55) } });
@@ -99,8 +111,9 @@ function writeDatabase(rows: readonly CredentialRow[]) {
 async function readUsage(savedKey: string | null, accept: readonly string[]): Promise<UsageCase> {
   accepted = new Set(accept);
   sent = [];
+  workspaces = [];
   const reading = await runCauseEffect(readOpenCodeGoUsage(savedKey));
-  return { sent, reading };
+  return { sent, workspaces, reading };
 }
 
 const goReading = {
@@ -226,6 +239,68 @@ try {
   const oauth = await readUsage(null, ["fake-auth-file"]);
   report.oauthConsole = oauth;
   assert.deepEqual(oauth.sent, ["fake-auth-file"]);
+
+  const hourFromNow = Date.now() + 3_600_000;
+  interface SignInFields {
+    readonly expires: number;
+    readonly metadata?: { readonly orgID?: string; readonly orgName?: string; readonly server?: string };
+  }
+  const signInRow = (value: SignInFields) => ({
+    id: "account",
+    value: { type: "oauth", methodID: "console", access: "fake-access", refresh: "fake-refresh", ...value },
+    active: 1,
+    created: 2,
+  });
+  const workspace = { metadata: { orgID: "wrk_fake", orgName: "Fake" } };
+  writeDatabase([signInRow({ expires: hourFromNow, ...workspace })]);
+  const signIn = await readUsage(null, ["fake-access"]);
+  report.signIn = signIn;
+  assert.deepEqual(signIn.sent, ["fake-access"], "the OpenCode account sign-in reads the Go quota");
+  assert.deepEqual(signIn.workspaces, ["wrk_fake"], "the sign-in names its workspace");
+  assert.deepEqual(signIn.reading.rateLimits, goReading);
+
+  writeDatabase([signInRow({ expires: 0, ...workspace })]);
+  const signInNoLifetime = await readUsage(null, ["fake-access"]);
+  report.signInNoLifetime = signInNoLifetime;
+  assert.deepEqual(signInNoLifetime.sent, ["fake-access"], "a sign-in with no lifetime does not expire");
+
+  writeDatabase([signInRow({ expires: Date.now() - 1_000, ...workspace })]);
+  const signInExpired = await readUsage(null, ["fake-access", "fake-auth-file"]);
+  report.signInExpired = signInExpired;
+  assert.deepEqual(signInExpired.sent, ["fake-auth-file"], "an expired sign-in is not sent");
+
+  writeDatabase([signInRow({ expires: hourFromNow })]);
+  const signInWithoutWorkspace = await readUsage(null, ["fake-access", "fake-auth-file"]);
+  report.signInWithoutWorkspace = signInWithoutWorkspace;
+  assert.deepEqual(signInWithoutWorkspace.sent, ["fake-auth-file"], "a sign-in without a workspace is not sent");
+
+  writeDatabase([
+    signInRow({ expires: hourFromNow, metadata: { orgID: "wrk_fake", server: "https://console.example.com" } }),
+  ]);
+  const signInSelfHosted = await readUsage(null, ["fake-access", "fake-auth-file"]);
+  report.signInSelfHosted = signInSelfHosted;
+  assert.deepEqual(
+    signInSelfHosted.sent,
+    ["fake-auth-file"],
+    "a self-hosted Console sign-in does not go to opencode.ai",
+  );
+
+  writeDatabase([signInRow({ expires: hourFromNow, ...workspace })]);
+  const signInRefused = await readUsage(null, ["fake-auth-file"]);
+  report.signInRefused = signInRefused;
+  assert.deepEqual(signInRefused.sent, ["fake-access", "fake-auth-file"], "a refused sign-in tries the next key");
+  assert.deepEqual(signInRefused.workspaces, ["wrk_fake", null], "a key of auth.json names no workspace");
+  assert.deepEqual(signInRefused.reading.rateLimits, goReading);
+
+  const signedInSaved = await readUsage("fake-saved", ["fake-saved", "fake-access"]);
+  report.signInAfterSavedKey = signedInSaved;
+  assert.deepEqual(signedInSaved.sent, ["fake-saved"], "the key saved in OpenBot still comes first");
+
+  writeDatabase([{ id: "console", value: { type: "key", key: "fake-console", ...workspace }, active: 1, created: 2 }]);
+  const keyWithoutWorkspaceHeader = await readUsage(null, ["fake-console"]);
+  report.keyWithoutWorkspaceHeader = keyWithoutWorkspaceHeader;
+  assert.deepEqual(keyWithoutWorkspaceHeader.sent, ["fake-console"]);
+  assert.deepEqual(keyWithoutWorkspaceHeader.workspaces, [null], "a Console key keeps the request it had before");
 
   writeDatabase([{ id: "console", value: { type: "key", key: "fake-console" }, active: 1, created: 2 }]);
   process.env.OPENCODE_AUTH_CONTENT = JSON.stringify({ "opencode-go": { type: "api", key: "fake-inline" } });

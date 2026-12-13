@@ -11,7 +11,7 @@ const TriggerContext = createContext<((element: HTMLElement) => void) | null>(nu
 export interface LabelTooltipProps {
   content: JSX.Element;
   placement?: TooltipRootOptions["placement"];
-  class?: string;
+  class?: string | undefined;
   disabled?: boolean;
   children: JSX.Element;
 }

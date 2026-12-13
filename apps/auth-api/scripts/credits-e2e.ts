@@ -18,6 +18,7 @@ import {
 import { Effect } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
 import { BillingError, type BillingOperationError } from "../src/server/billing-errors";
+import { BillingSales } from "../src/server/billing-sales";
 import { creditActivity as readCreditActivity } from "../src/server/credit-activity";
 import { CREDIT_AUDIT_RETENTION_MS, CreditAudit } from "../src/server/credit-audit";
 import {
@@ -39,6 +40,7 @@ import {
 } from "../src/server/credit-spending";
 import { createHostedBilling } from "../src/server/hosted-billing";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
+import { SalesAnalyticsDelivery } from "../src/server/sales-analytics-delivery";
 import { EARLY_START_METADATA } from "../src/server/stripe-client";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -638,7 +640,50 @@ async function walletsAndTransfers() {
   const beforeInvoices = await state(OWNER.id);
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
-  await deliver("invoice.paid", creditInvoice("in_credits_reverse", "FR", "reverse"));
+  await deliver("invoice.paid", {
+    ...creditInvoice("in_credits_reverse", "FR", "reverse"),
+    currency: "usd",
+    amount_paid: 2_500,
+    total: 2_500,
+    total_excluding_tax: 2_500,
+  });
+  await deliver("invoice.payment_failed", creditInvoice("in_credits_failed", "US", "none"));
+  await deliver("invoice.paid", { ...creditInvoice("in_credits_free", "US", "none"), amount_paid: 0 });
+  const salesOptions = {
+    database: sqliteD1(database),
+    clientId: "openpanel-test",
+    clientSecret: "openpanel-test-secret",
+    fetch: stripe.fetch,
+  };
+  const sales = new BillingSales(salesOptions);
+  await Effect.runPromise(sales.processPending());
+  const pendingInvoices = database
+    .prepare("SELECT invoice_id FROM billing_sales_facts WHERE delivery_enqueued_at IS NULL")
+    .all();
+  check(
+    "an unavailable EUR rate leaves only the EUR credit invoice pending",
+    pendingInvoices.length === 1 && pendingInvoices[0]?.invoice_id === "in_credits_de",
+  );
+  const day = new Date().toISOString().slice(0, 10);
+  database
+    .prepare("INSERT INTO billing_fx_rates(day, currency, source_day, usd_rate) VALUES (?, 'eur', ?, 1.15)")
+    .run(day, day);
+  await Effect.runPromise(sales.processPending());
+  const delivery = new SalesAnalyticsDelivery(salesOptions);
+  await Effect.runPromise(delivery.drain());
+  const revenue = stripe.tracked.filter((event) => event.name === "revenue");
+  check(
+    "each paid credit invoice sends its amount without tax in USD once",
+    revenue.length === 2 &&
+      eventsOf(revenue, OWNER.id, {
+        product: "credits",
+        original_amount: 10_000,
+        original_currency: "eur",
+        __revenue: 11_500,
+        currency: "usd",
+      }).length === 1 &&
+      eventsOf(revenue, OWNER.id, { product: "credits", original_currency: "usd", __revenue: 2_500 }).length === 1,
+  );
   const afterInvoices = await state(OWNER.id);
   const ossRows = database.prepare("SELECT invoice_id, country, amount_eur FROM billing_vat_oss_sales").all();
   check(
@@ -646,7 +691,11 @@ async function walletsAndTransfers() {
     JSON.stringify(ossRows) === JSON.stringify([{ invoice_id: "in_credits_de", country: "DE", amount_eur: 10_000 }]),
     ossRows,
   );
-  const salesFacts = database.prepare("SELECT COUNT(*) AS count FROM billing_sales_facts").get()?.count;
+  const salesFacts = database
+    .prepare(
+      "SELECT COUNT(*) AS count FROM billing_sales_facts WHERE COALESCE(json_extract(attributes_json, '$.product'), 'server') <> 'credits'",
+    )
+    .get()?.count;
   check(
     "a credit invoice changes no wallet and writes no server or license sale",
     salesFacts === 0 && JSON.stringify(afterInvoices) === JSON.stringify(beforeInvoices),

@@ -16,6 +16,7 @@ import type {
 import { AgentHistoryQueries, type AgentHistorySelection } from "./database/agent-history-queries";
 import { type AgentModelChange, AgentRoster } from "./database/agent-roster";
 import { AgentUsage } from "./database/agent-usage";
+import type { MessageSearchPlan } from "./database/conversation-message-search";
 import { type ConversationMarkerExclusions, ConversationQueries } from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
 import { DatabaseCore, type DatabaseCoreOptions, type OrchestrationEventInput } from "./database/database-core";
@@ -51,9 +52,22 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
-import { pruneDatabaseRetention, type RetentionPruneResult } from "./database/retention-pruner";
+import {
+  pruneDatabaseRetention,
+  pruneDatabaseRetentionBatch,
+  type RetentionPruneBatch,
+  type RetentionPruneCursor,
+  type RetentionPruneResult,
+} from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
+import {
+  agentThreadFileHistory,
+  deleteAgentFileHistory,
+  deleteThreadFileHistory,
+  type StoredThreadFileHistory,
+  saveThreadFileHistory,
+} from "./database/thread-file-history";
 import { ThreadReplay } from "./database/thread-replay";
 import { type StoredThreadSummary, ThreadSummaries } from "./database/thread-summaries";
 
@@ -237,6 +251,14 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationRevision(agentId, threadId);
   }
 
+  reserveConversationRevision(): number {
+    return this.#core.reserveSequence();
+  }
+
+  threadMessageChangeSequence(threadId: string): number | null {
+    return this.#conversations.threadMessageChangeSequence(threadId);
+  }
+
   readConversationRuntime(
     agentId: string,
     threadId: string | null,
@@ -260,6 +282,14 @@ export class OpenBotDatabase {
 
   readTurnTrace(threadId: string, turnId: string) {
     return this.#agentHistory.turnTrace(threadId, turnId);
+  }
+
+  findLastConversationMessage(
+    agentId: string,
+    threadId: string | null,
+    matches: (message: ConversationMessage) => boolean,
+  ): ConversationMessage | undefined {
+    return this.#conversations.findLastConversationMessage(agentId, threadId, matches);
   }
 
   readConversationMessages(
@@ -310,6 +340,24 @@ export class OpenBotDatabase {
     options: ConversationMarkerExclusions = {},
   ): string | null {
     return this.#conversations.supportedConversationCursor(threadId, throughMessageId, options);
+  }
+
+  prepareMessageSearch(
+    query: string,
+    agentId?: string,
+    cursor?: string,
+    requestedLimit = 100,
+    includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): MessageSearchPlan | null {
+    return this.#conversations.prepareMessageSearch(
+      query,
+      agentId,
+      cursor,
+      requestedLimit,
+      includeSideThreads,
+      excludedAgentIds,
+    );
   }
 
   searchConversationMessages(
@@ -420,6 +468,22 @@ export class OpenBotDatabase {
 
   deletedConversationMessageIds(threadId: string): Set<string> {
     return deletedThreadMessageIds(this.connection, threadId);
+  }
+
+  saveThreadFileHistory(history: StoredThreadFileHistory): void {
+    saveThreadFileHistory(this.connection, history, new Date().toISOString());
+  }
+
+  agentThreadFileHistory(agentId: string): StoredThreadFileHistory[] {
+    return agentThreadFileHistory(this.connection, agentId);
+  }
+
+  deleteThreadFileHistory(threadId: string): void {
+    deleteThreadFileHistory(this.connection, threadId);
+  }
+
+  deleteAgentFileHistory(agentId: string): void {
+    deleteAgentFileHistory(this.connection, agentId);
   }
 
   pinnedThreadMessages(threadIds: readonly string[], limit: number): PinnedThreadMessage[] {
@@ -722,8 +786,16 @@ export class OpenBotDatabase {
     return pruneDatabaseRetention(this.#core);
   }
 
+  pruneRetentionBatch(cursor: RetentionPruneCursor): RetentionPruneBatch {
+    return pruneDatabaseRetentionBatch(this.#core, cursor);
+  }
+
   backfillMessageSearchBatch(batchSize?: number): number {
     return this.#conversations.backfillMessageSearchBatch(batchSize);
+  }
+
+  isMessageSearchReady(): boolean {
+    return this.#conversations.isMessageSearchReady();
   }
 }
 

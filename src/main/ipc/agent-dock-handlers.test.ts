@@ -292,6 +292,7 @@ describe("agent dock handlers", () => {
     expect(call("getPresentation", DOCK_ID)).toEqual(PRESENTATION);
     const channelSend: AgentDockAction = { ...SEND, seat: { kind: "channel", id: "channel-1" } };
     const threadSend: AgentDockAction = { ...SEND, taskId: "task-1" };
+    const fileSend: AgentDockAction = { ...SEND, attachmentDraftIds: ["draft-file-1", "draft-file-2"] };
     const threadActions: AgentDockAction[] = [
       { type: "open-thread", serverId: "local", agentId: "agent-1", threadId: "main" },
       { type: "open-thread", serverId: "local", agentId: "agent-1", threadId: "task-2", started: true },
@@ -303,10 +304,19 @@ describe("agent dock handlers", () => {
         text: "Plan the offsite",
         clientMessageId: "draft-2",
       },
+      {
+        type: "start-thread",
+        serverId: "local",
+        agentId: "agent-1",
+        text: "Plan the offsite",
+        attachmentDraftIds: ["draft-file-3"],
+        clientMessageId: "draft-4",
+      },
     ];
     await call("performAction", DOCK_ID, SEND);
     await call("performAction", DOCK_ID, channelSend);
     await call("performAction", DOCK_ID, threadSend);
+    await call("performAction", DOCK_ID, fileSend);
     for (const action of threadActions) await call("performAction", DOCK_ID, action);
     await call("performAction", DOCK_ID, { type: "open-settings" });
     call("setInteractive", DOCK_ID, { interactive: true, keyboard: true });
@@ -314,6 +324,7 @@ describe("agent dock handlers", () => {
       [DOCK_ID, SEND],
       [DOCK_ID, channelSend],
       [DOCK_ID, threadSend],
+      [DOCK_ID, fileSend],
       ...threadActions.map((action) => [DOCK_ID, action]),
       [DOCK_ID, { type: "open-settings" }],
     ]);
@@ -327,6 +338,16 @@ describe("agent dock handlers", () => {
       "action is invalid",
     );
     expect(() => call("performAction", DOCK_ID, { ...SEND, taskId: "" })).toThrow("action is invalid");
+    expect(() => call("performAction", DOCK_ID, { ...SEND, attachmentDraftIds: [""] })).toThrow("action is invalid");
+    expect(() => call("performAction", DOCK_ID, { ...SEND, attachmentDraftIds: "draft-file-1" })).toThrow(
+      "action is invalid",
+    );
+    expect(() =>
+      call("performAction", DOCK_ID, {
+        ...SEND,
+        attachmentDraftIds: Array.from({ length: 11 }, (_, index) => `draft-file-${index}`),
+      }),
+    ).toThrow("action is invalid");
     expect(() =>
       call("performAction", DOCK_ID, { type: "open-thread", serverId: "local", agentId: "agent-1", threadId: "" }),
     ).toThrow("action is invalid");

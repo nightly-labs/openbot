@@ -4,7 +4,13 @@ import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
-import { type AgentSummary, isAgentSummary, LOCAL_SERVER_LIMIT, type ServerSummary } from "@openbot/contracts/ipc";
+import {
+  type AgentSummary,
+  isAgentSummary,
+  LOCAL_SERVER_ID,
+  LOCAL_SERVER_LIMIT,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { Deferred, Duration, Effect, Exit, Schema, Scope, Semaphore } from "effect";
@@ -29,6 +35,7 @@ import type { TokenCipher } from "../remote-server-store";
 import { isLocalDevelopmentApi } from "../remote-server-urls";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import { validateServerName } from "../team-store";
+import type { DefaultServer, DefaultServerOwner } from "./default-server";
 import { LocalServerRegistry, type StoredLocalServer } from "./local-server-registry";
 
 export class LocalServerFailure extends Schema.TaggedError<LocalServerFailure>()("LocalServerFailure", {
@@ -42,6 +49,9 @@ const STOP_GRACE_MS = 6_000;
 const RESTART_DELAY = Duration.seconds(5);
 const RESTART_WINDOW_MS = 10 * 60_000;
 const RESTART_LIMIT = 3;
+const PUBLISH_RETRY_FIRST_MS = 1_000;
+const PUBLISH_RETRY_MAX_MS = 60_000;
+const PUBLISH_RETRY_AFTER_LIMIT_MS = 60 * 60_000;
 const SESSION_RENEW_AFTER_MS = 7 * 24 * 60 * 60_000;
 const SESSION_CHECK_INTERVAL = Duration.hours(1);
 const PROVIDER_HOMES_FOLDER = "provider-homes";
@@ -142,12 +152,14 @@ interface RunningChild {
 
 interface LocalServerAccount {
   accountId(): string | null;
+  accountPending(): boolean;
   register(input: {
     hostId: string;
     name: string;
     ownerMembershipId: string;
     devicePublicKey: string;
   }): Effect.Effect<void, RemoteWorkflowError>;
+  registerRetryAfterMs(cause: unknown): number | null;
   credential(hostId: string): string | null;
   listMembers(hostId: string): Effect.Effect<RemoteMemberRecord[], RemoteWorkflowError>;
   remove(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
@@ -240,6 +252,7 @@ export interface LocalServerListing {
 }
 
 export interface LocalServersOptions {
+  defaultServer?: { state: DefaultServer; owner: DefaultServerOwner; restartApp: () => void };
   registryPath: string;
   userDataRoot: string;
   agentRoot: string;
@@ -259,6 +272,14 @@ export interface LocalServersOptions {
 
 export type SpawnChild = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 
+function publishRetryDelayMs(attempt: number, retryAfterMs: number): number {
+  const backoffMs = Math.min(PUBLISH_RETRY_MAX_MS, PUBLISH_RETRY_FIRST_MS * 2 ** attempt);
+  return Math.max(
+    Math.round(backoffMs * (0.8 + Math.random() * 0.4)),
+    Math.min(retryAfterMs, PUBLISH_RETRY_AFTER_LIMIT_MS),
+  );
+}
+
 export function sandboxArguments(argv: readonly string[]): string[] {
   const end = argv.indexOf("--");
   return (end === -1 ? argv : argv.slice(0, end)).includes("--no-sandbox") ? ["--no-sandbox"] : [];
@@ -276,6 +297,7 @@ export class LocalServers {
   readonly #working = new Map<string, AgentSummary[]>();
   readonly #ready = new Map<string, LocalServerReady>();
   readonly #published = new Set<string>();
+  readonly #publishRetries = new Set<RunningChild>();
   #publishedAccountId: string | null = null;
   readonly #memberReads = new Map<string, boolean>();
   readonly #accountSteps = Semaphore.makeUnsafe(1);
@@ -286,6 +308,31 @@ export class LocalServers {
     this.#registry = new LocalServerRegistry(options.registryPath);
     this.#spawn = options.spawn ?? spawnProcess;
   }
+
+  get defaultServerDeleted(): boolean {
+    return this.#options.defaultServer?.state.deleted ?? false;
+  }
+
+  get cleanupPending(): boolean {
+    return this.#options.defaultServer?.state.cleanupPending ?? false;
+  }
+
+  recoveryAvailable(): boolean {
+    return this.#options.defaultServer?.state.recoveryAvailable(this.#options.account.accountId()) ?? false;
+  }
+
+  readonly recoverDefault = Effect.fn("LocalServers.recoverDefault")(function* (
+    this: LocalServers,
+    operation: "restore" | "discard",
+  ) {
+    const primary = this.#options.defaultServer;
+    if (!primary)
+      return yield* new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerNotFound")) });
+    yield* primary.state
+      .recover(primary.owner, () => this.workingAgents().length > 0, operation)
+      .pipe(toLocalServerFailure);
+    if (operation === "restore") primary.restartApp();
+  });
 
   workingAgents(): AgentSummary[] {
     return [...this.#working.values()].flat();
@@ -318,6 +365,7 @@ export class LocalServers {
     function* (this: LocalServers) {
       if (this.#stopped) return;
       const accountId = this.#options.account.accountId();
+      if (accountId === null && this.#options.account.accountPending()) return;
       if (this.#publishedAccountId !== null && this.#publishedAccountId !== accountId) {
         for (const id of this.#published) this.#send(id, { type: "unpublish" });
         this.#published.clear();
@@ -325,6 +373,15 @@ export class LocalServers {
         this.#announcePublished();
       }
       if (accountId === null) return;
+      const primary = this.#options.defaultServer;
+      if (primary)
+        yield* primary.state
+          .removeFromAccount(accountId, (serverId) => this.#options.account.remove(serverId))
+          .pipe(
+            Effect.catch(({ cause }) =>
+              Effect.sync(() => this.#options.log.warn("Could not remove the default server from the account.", cause)),
+            ),
+          );
       yield* this.#removeDeletedHosts();
       for (const entry of this.#registry.servers) {
         const running = this.#running.get(entry.id);
@@ -413,6 +470,14 @@ export class LocalServers {
     serverId: string,
     from: "desktop" | "device" = "desktop",
   ) {
+    if (serverId === LOCAL_SERVER_ID) {
+      const primary = this.#options.defaultServer;
+      if (from !== "desktop" || !primary)
+        return yield* new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerNotFound")) });
+      yield* primary.state.request(primary.owner, () => this.workingAgents().length > 0).pipe(toLocalServerFailure);
+      primary.restartApp();
+      return;
+    }
     const entry = this.#registry.findByServerId(serverId);
     if (from === "desktop" || !this.#registry.removedHostIds.includes(serverId) || entry)
       yield* this.#forget(yield* this.#entry(serverId), from === "desktop");
@@ -566,6 +631,7 @@ export class LocalServers {
     this: LocalServers,
     entry: StoredLocalServer,
     running: RunningChild,
+    attempt = 0,
   ) {
     const accountId = this.#options.account.accountId();
     const ready = this.#ready.get(entry.id);
@@ -584,7 +650,8 @@ export class LocalServers {
             if (
               !machineToken ||
               this.#options.account.accountId() !== accountId ||
-              this.#running.get(entry.id) !== running
+              this.#running.get(entry.id) !== running ||
+              running.stopping
             )
               return;
             registerSecretValue(machineToken);
@@ -595,12 +662,32 @@ export class LocalServers {
           }),
         ),
         Effect.catch(({ cause }) =>
-          Effect.sync(() =>
-            this.#options.log.warn("A server on this computer was not registered for the account.", cause),
-          ),
+          Effect.sync(() => {
+            const retryAfterMs = this.#options.account.registerRetryAfterMs(cause);
+            if (attempt === 0 || retryAfterMs === null)
+              this.#options.log.warn("A server on this computer was not registered for the account.", cause);
+            if (retryAfterMs !== null) this.#retryPublish(entry, running, attempt, retryAfterMs);
+          }),
         ),
       );
   });
+
+  #retryPublish(entry: StoredLocalServer, running: RunningChild, attempt: number, retryAfterMs: number): void {
+    if (this.#stopped || this.#publishRetries.has(running)) return;
+    this.#publishRetries.add(running);
+    this.#background(
+      Effect.sleep(Duration.millis(publishRetryDelayMs(attempt, retryAfterMs))).pipe(
+        Effect.andThen(
+          Effect.suspend(() => {
+            this.#publishRetries.delete(running);
+            if (this.#running.get(entry.id) !== running || running.stopping || this.#published.has(entry.id))
+              return Effect.void;
+            return this.#accountSteps.withPermit(this.#publishUnlocked(entry, running, attempt + 1));
+          }),
+        ),
+      ),
+    );
+  }
 
   readonly #removeDeletedHosts = Effect.fn("LocalServers.removeDeletedHosts")(function* (this: LocalServers) {
     for (const hostId of this.#registry.removedHostIds) {

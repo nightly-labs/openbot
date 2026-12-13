@@ -7,7 +7,6 @@ export const messages = {
     "Installiere Agenten auf diesem Server. „Laufzeit entfernen“ behält Agenteneinstellungen, Zugangsdaten und Unterhaltungen.",
   "customProvider.registry.search": "Registry durchsuchen",
   "customProvider.registry.empty": "Keine Agenten entsprechen dieser Suche.",
-  "customProvider.registry.agentId": "ID des benutzerdefinierten Agenten",
   "customProvider.registry.install": "Installieren",
   "customProvider.registry.update": "Aktualisieren",
   "customProvider.registry.remove": "Laufzeit entfernen",

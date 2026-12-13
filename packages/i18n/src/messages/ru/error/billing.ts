@@ -21,6 +21,11 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Оплата за добавленных пользователей не прошла. Обновите способ оплаты и попробуйте снова.",
   "error.billing.licenseUnavailable": "Лицензии сейчас недоступны.",
+  "error.billing.googleAppsHostRequired": "Покупать вызовы приложений Google может только сервер OpenBot.",
+  "error.billing.googleAppsRequestInvalid": "Запрос на вызовы приложений Google недействителен.",
+  "error.billing.googleAppsMonthInvalid": "Вызовы приложений Google можно купить только на этот или прошлый месяц.",
+  "error.billing.googleAppsBlockReleased":
+    "Эта покупка вызовов приложений Google остановлена. Отправьте её снова с новым ID запроса.",
   "error.billing.mediaContentRefused":
     "Проверка безопасности модели отклонила запрос или изображения. Она часто отклоняет реальных людей, известных персонажей, бренды, насилие и контент для взрослых. Измените их и попробуйте снова. Кредиты не списаны.",
   "error.billing.licenseOneUser":
@@ -33,9 +38,9 @@ export const messages = {
   "error.billing.vatIdInvalid":
     "Система НДС ЕС не знает этот номер НДС. Проверьте номер или продолжите без номера НДС.",
   "error.billing.vatUnavailable": "Оплата сейчас недоступна. Повторите попытку позже.",
-  "error.billing.invalidRequest": "Некорректный запрос оплаты.",
-  "error.billing.invalidResponse": "Некорректный ответ оплаты.",
-  "error.billing.notStripePage": "Страница оплаты не принадлежит Stripe.",
+  "error.billing.invalidRequest": "Запрос оплаты недопустим.",
+  "error.billing.invalidResponse": "Ответ по оплате недопустим.",
+  "error.billing.notStripePage": "Страница оплаты не относится к Stripe.",
   "error.billing.customServerOfferMissing": "У этого сервера нет тарифа для оплаты.",
   "error.billing.checkoutUnavailable": "Сейчас нельзя начать оплату. Повторите через минуту.",
 } as const satisfies PartialTranslation<typeof source>;

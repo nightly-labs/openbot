@@ -2,25 +2,24 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/plugin";
 
 export const messages = {
-  "plugin.link.website": "Sito web",
+  "plugin.link.website": "Sito internet",
   "plugin.link.privacyPolicy": "Informativa privacy",
-  "plugin.link.terms": "Termini di servizio",
-  "plugin.copyLink": "Copia link",
+  "plugin.link.terms": "Condizioni del servizio",
+  "plugin.copyLink": "Copia il link",
   "plugin.askPrompt": "Chiedi a {name}: {prompt}",
   "plugin.section.skills": "Skill",
-  "plugin.section.information": "Informazioni",
-  "plugin.info.developer": "Sviluppatore",
+  "plugin.section.information": "Dettagli",
+  "plugin.info.developer": "Autore",
   "plugin.info.category": "Categoria",
   "plugin.info.version": "Versione",
-
-  "plugin.uninstallDialog.title": "Disconnettere {name}?",
+  "plugin.uninstallDialog.title": "Vuoi scollegare {name}?",
   "plugin.uninstallDialog.description":
-    "Verrà rimosso ciò che {name} ha installato su questo computer. Non cambia nient'altro su questo host o su questo agente.",
-  "plugin.uninstallDialog.confirm": "Disconnetti",
-  "plugin.uninstallDialog.appsLabel": "App da rimuovere, {number}",
-  "plugin.uninstallDialog.appsTitle": "App rimosse da questo host",
+    "Questo rimuove ciò che {name} ha installato su questo computer. Nient’altro su questo host o su questo agente cambia.",
+  "plugin.uninstallDialog.confirm": "Scollega",
+  "plugin.uninstallDialog.appsLabel": "App da eliminare, {number}",
+  "plugin.uninstallDialog.appsTitle": "App eliminate da questo host",
   "plugin.uninstallDialog.appsNote":
-    "I loro tool non saranno più disponibili e ogni accesso che OpenBot ha conservato per loro verrà dimenticato.",
-  "plugin.uninstallDialog.skillsLabel": "Skill da rimuovere, {number}",
-  "plugin.uninstallDialog.skillsTitle": "Skill rimosse da {agentName}",
+    "I loro strumenti non saranno più disponibili e ogni accesso che OpenBot aveva salvato per loro viene dimenticato.",
+  "plugin.uninstallDialog.skillsLabel": "Skill da eliminare, {number}",
+  "plugin.uninstallDialog.skillsTitle": "Skill eliminate da {agentName}",
 } as const satisfies PartialTranslation<typeof source>;

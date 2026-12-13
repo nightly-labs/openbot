@@ -46,10 +46,16 @@ export interface BrowserAsk {
   detail: string;
 }
 
-export interface AskLabels {
+export interface OverlayLabels {
+  working: string;
+  takeOver: string;
+  userControl: string;
+  done: string;
+}
+
+export interface AskLabels extends OverlayLabels {
   title: string;
   body: string;
-  working: string;
 }
 
 export interface RunRequest {
@@ -59,13 +65,21 @@ export interface RunRequest {
 
 export function decodeRunRequest(value: unknown): RunRequest | null {
   if (!isDynamicRecord(value) || value.kind !== BROWSER_RUN_MESSAGE || !isDynamicRecord(value.labels)) return null;
-  const { title, body, working } = value.labels;
+  const { title, body, working, takeOver, userControl, done } = value.labels;
   if (!isString(title) || !isString(body) || !isString(working)) return null;
+  if (!isString(takeOver) || !isString(userControl) || !isString(done)) return null;
+  const short = (label: string) => label.slice(0, 200);
   try {
     const event = clientBrowserCommandEvent(value.event);
-    return event
-      ? { event, labels: { title: title.slice(0, 200), body: body.slice(0, 300), working: working.slice(0, 200) } }
-      : null;
+    const labels = {
+      title: short(title),
+      body: body.slice(0, 300),
+      working: short(working),
+      takeOver: short(takeOver),
+      userControl: short(userControl),
+      done: short(done),
+    };
+    return event ? { event, labels } : null;
   } catch {
     return null;
   }

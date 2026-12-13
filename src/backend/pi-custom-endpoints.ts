@@ -19,7 +19,7 @@ const DEFAULT_CONTEXT_WINDOW = 128_000;
 interface EndpointPayload {
   readonly id: string;
   readonly name: string;
-  readonly api: "openai-completions" | "mistral-conversations";
+  readonly api: "openai-completions" | "mistral-conversations" | "google-generative-ai";
   readonly baseUrl: string;
   readonly apiKey: string | null;
   readonly authHeader: boolean;
@@ -45,8 +45,21 @@ function keepsPiCompat(baseUrl: string): boolean {
   );
 }
 
-function piEndpoint(baseUrl: string): Pick<EndpointPayload, "api" | "baseUrl" | "compat"> {
+const GEMINI_API_HOST = "generativelanguage.googleapis.com";
+const GEMINI_OPENAI_SUFFIX = /\/openai\/*$/u;
+
+function geminiNativeBaseUrl(baseUrl: string): string | null {
+  const url = URL.parse(baseUrl);
+  if (url?.protocol !== "https:" || url.hostname !== GEMINI_API_HOST || url.search || url.hash) return null;
+  if (!GEMINI_OPENAI_SUFFIX.test(url.pathname)) return null;
+  return `${url.origin}${url.pathname.replace(GEMINI_OPENAI_SUFFIX, "")}`;
+}
+
+function piEndpoint(endpoint: CustomProviderConfig): Pick<EndpointPayload, "api" | "baseUrl" | "compat"> {
+  const { baseUrl } = endpoint;
   if (isMistralApi(baseUrl)) return { api: "mistral-conversations", baseUrl: baseUrl.replace(/\/v1\/*$/u, "") };
+  const geminiBaseUrl = endpoint.apiKey ? geminiNativeBaseUrl(baseUrl) : null;
+  if (geminiBaseUrl) return { api: "google-generative-ai", baseUrl: geminiBaseUrl };
   return {
     api: "openai-completions",
     baseUrl,
@@ -69,16 +82,21 @@ type PiThinkingLevelMap = Readonly<
   Record<"off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max", CustomProviderReasoningEffort | null>
 >;
 
-function thinkingLevelMap(efforts: readonly CustomProviderReasoningEffort[]): PiThinkingLevelMap {
+function thinkingLevelMap(
+  efforts: readonly CustomProviderReasoningEffort[],
+  api: EndpointPayload["api"],
+): PiThinkingLevelMap {
   const accepted = (effort: CustomProviderReasoningEffort) => (efforts.includes(effort) ? effort : null);
+  const acceptedAboveHigh = (effort: CustomProviderReasoningEffort) =>
+    api === "google-generative-ai" ? null : accepted(effort);
   return {
     off: accepted("none"),
     minimal: accepted("minimal"),
     low: accepted("low"),
     medium: accepted("medium"),
     high: accepted("high"),
-    xhigh: accepted("xhigh"),
-    max: accepted("max"),
+    xhigh: acceptedAboveHigh("xhigh"),
+    max: acceptedAboveHigh("max"),
   };
 }
 
@@ -115,7 +133,7 @@ const SOURCE = `export default function (pi) {
 `;
 
 function payload(endpoint: CustomProviderConfig): EndpointPayload {
-  const piApi = piEndpoint(endpoint.baseUrl);
+  const piApi = piEndpoint(endpoint);
   return {
     id: endpoint.id,
     name: endpoint.name,
@@ -130,7 +148,9 @@ function payload(endpoint: CustomProviderConfig): EndpointPayload {
         name: model.name,
         contextWindow,
         maxTokens: customModelOutputLimit(model, contextWindow),
-        ...(model.reasoningEfforts?.length ? { thinkingLevelMap: thinkingLevelMap(model.reasoningEfforts) } : {}),
+        ...(model.reasoningEfforts?.length
+          ? { thinkingLevelMap: thinkingLevelMap(model.reasoningEfforts, piApi.api) }
+          : {}),
         input: model.inputs?.includes("image") ? ["text", "image"] : ["text"],
       };
     }),

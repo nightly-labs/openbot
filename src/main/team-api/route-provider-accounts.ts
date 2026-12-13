@@ -31,7 +31,7 @@ import {
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
-import { sourceText } from "@openbot/i18n/source";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseProviderId } from "../ipc/app-inputs";
@@ -165,7 +165,14 @@ export async function routeProviderAccountPool(
   if (url.pathname === PROVIDER_ACCOUNT_POOL_ROUTES.list) return json(200, accounts.pools());
   const body = await readJson(request);
   const leftOut = Array.isArray(body.leftOut) ? body.leftOut.filter(isString) : [];
-  await runCauseEffect(accounts.setPool(parseProviderId(body.provider), body.enabled === true, leftOut));
+  const provider = parseProviderId(body.provider);
+  try {
+    await runCauseEffect(accounts.setPool(provider, body.enabled === true, leftOut));
+  } catch (error) {
+    if (error instanceof Error && matchingSourceKeys(error.message).length > 0)
+      throw new HttpError(409, redactText(error.message));
+    throw error;
+  }
   return json(200, {});
 }
 

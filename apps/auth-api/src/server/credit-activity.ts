@@ -6,6 +6,7 @@ import {
   type CreditActivityStatus,
   creditsFromTenths,
 } from "@openbot/contracts/credits";
+import { GOOGLE_APPS_MODEL_ID, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
 import { Effect } from "effect";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { LICENSE_GRANT_PREFIX } from "./credit-grants";
@@ -75,10 +76,31 @@ function holdsSql(walletFilter: string): string {
                  h.actor_user_id AS actor_id, h.server_id AS server_id, NULL AS other_server_id,
                  h.model_id AS model_id, h.status AS status, h.outcome AS outcome, NULL AS reference
             FROM credit_holds h
-           WHERE ${walletFilter}
+           WHERE ${walletFilter} AND h.model_id <> ?5
            ORDER BY h.created_at DESC
            LIMIT ?2`;
 }
+
+const GOOGLE_APPS_REQUEST_ID_LENGTH = 36;
+const GOOGLE_APPS_ACTIVITY_MONTHS = 12;
+
+function googleAppsActivityStart(now: Date): string {
+  return googleAppsMonth(
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (GOOGLE_APPS_ACTIVITY_MONTHS - 1), 1)),
+  );
+}
+const GOOGLE_APPS_MONTH_KEY = `substr(h.job_id, 1, length(h.job_id) - ${GOOGLE_APPS_REQUEST_ID_LENGTH + 1})`;
+
+const GOOGLE_APPS_SQL = `SELECT 'hold:' || ${GOOGLE_APPS_MONTH_KEY} AS id,
+                 'generation' AS kind, MAX(h.created_at) AS at, -SUM(h.charged_tenths) AS tenths,
+                 NULL AS actor_id, h.server_id AS server_id, NULL AS other_server_id,
+                 h.model_id AS model_id, 'charged' AS status, 'completed' AS outcome, NULL AS reference
+            FROM json_each(?4) s
+            JOIN credit_holds h ON h.job_id >= ?5 || ':' || s.value || ':' || ?8 AND h.job_id < ?5 || ':' || s.value || ';'
+           WHERE +h.server_id = s.value AND h.model_id = ?5 AND h.status = 'charged'
+           GROUP BY ${GOOGLE_APPS_MONTH_KEY}, h.server_id
+           ORDER BY at DESC
+           LIMIT ?2`;
 
 function serverFilter(alias: string): string {
   return `${alias}.server_id IN (SELECT value FROM json_each(?3))
@@ -91,13 +113,19 @@ const ACTIVITY_SQL = `
     UNION ALL SELECT * FROM (${ledgerSql(serverFilter("l"))})
     UNION ALL SELECT * FROM (${holdsSql("h.user_id = ?1")})
     UNION ALL SELECT * FROM (${holdsSql(serverFilter("h"))})
+    UNION ALL SELECT * FROM (${GOOGLE_APPS_SQL})
   )
   SELECT e.id, e.kind, e.at, e.tenths, e.actor_id, e.server_id, e.other_server_id, e.status, e.outcome,
-         e.reference, NULL AS actor_name, COALESCE(mm.name, e.model_id) AS model_name, mm.maker AS maker
+         e.reference, NULL AS actor_name,
+         CASE WHEN e.model_id = ?5 THEN ?6 ELSE COALESCE(mm.name, e.model_id) END AS model_name,
+         CASE WHEN e.model_id = ?5 THEN ?7 ELSE mm.maker END AS maker
     FROM entries e
     LEFT JOIN credit_media_models mm ON mm.model_id = e.model_id
    ORDER BY e.at DESC, e.id DESC
    LIMIT ?2`;
+
+const GOOGLE_APPS_ACTIVITY_NAME = "Google apps";
+const GOOGLE_APPS_ACTIVITY_MAKER = "Google";
 
 const OPENBOT_KINDS: readonly CreditActivityKind[] = ["free", "expired", "refund"];
 
@@ -162,7 +190,16 @@ export const creditActivity = Effect.fn("CreditActivity.read")(function* (
   const rows = yield* billingCall(() =>
     billing
       .prepare(ACTIVITY_SQL)
-      .bind(userId, CREDIT_ACTIVITY_LIMIT, JSON.stringify(serverIds), JSON.stringify(allServerIds))
+      .bind(
+        userId,
+        CREDIT_ACTIVITY_LIMIT,
+        JSON.stringify(serverIds),
+        JSON.stringify(allServerIds),
+        GOOGLE_APPS_MODEL_ID,
+        GOOGLE_APPS_ACTIVITY_NAME,
+        GOOGLE_APPS_ACTIVITY_MAKER,
+        googleAppsActivityStart(new Date()),
+      )
       .all<ActivityRow>(),
   );
   const names = yield* actorNames(database, rows.results, userId);

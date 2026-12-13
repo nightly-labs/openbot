@@ -41,6 +41,8 @@ const DockInfoSchema = Schema.Struct({
   visible: Schema.Boolean,
   allWorkspaces: Schema.Boolean,
   mainPid: Schema.Number,
+  boundingShape: Schema.Array(RectSchema),
+  inputShape: Schema.Array(RectSchema),
 });
 type DockInfo = typeof DockInfoSchema.Type;
 const StatsSchema = Schema.Struct({
@@ -88,6 +90,7 @@ try {
   assert.equal(dock.bounds.x + dock.bounds.width, SCREEN.width / SCALE, "the dock touches the right edge");
   assert.equal(dock.visible, true);
   steps.push({ step: "placement", detail: { bounds: dock.bounds, properties: properties.trim().split("\n") } });
+  steps.push({ step: "click area at rest", detail: await inputShapeMatches(app) });
   screenshot(session, "01-placement");
 
   await firstClick(desktop, fromPixels(300, 600), () => app.eval("main", "clicks.length", decodeNumber));
@@ -124,9 +127,19 @@ try {
       true,
     "the open chat",
   );
+  await until(
+    async () =>
+      (await app.eval(
+        "dock",
+        `document.querySelector('.agent-dock-panel [data-preview-kind="chart"] [role="img"][aria-label^="Dock chart"]') !== null`,
+        decodeBoolean,
+      )) === true,
+    "the drawn chart in the dock chat",
+  );
   await settle(app);
+  steps.push({ step: "click area with the chat open", detail: await inputShapeMatches(app) });
   screenshot(session, "03-chat");
-  steps.push({ step: "click opens the chat" });
+  steps.push({ step: "click opens the chat and draws its chart" });
 
   const composer = ".agent-dock-panel [contenteditable='true'], .agent-dock-panel textarea";
   const field = await screenPoint(app, composer);
@@ -177,6 +190,7 @@ try {
       return (next.bounds.y - startY) * direction >= expected - 1 ? next : undefined;
     }, "the dragged dock");
     await settle(app);
+    steps.push({ step: "click area after the drag", detail: await inputShapeMatches(app) });
     screenshot(session, "05-dragged");
     steps.push({ step: "drag moves the dock", detail: { from: startY, to: dock.bounds.y } });
   }
@@ -274,6 +288,16 @@ async function screenPoint(app: App, selector: string): Promise<{ x: number; y: 
   );
   assert.ok(box, `the dock shows ${selector}`);
   return { x: current.bounds.x + box.x + box.width / 2, y: current.bounds.y + box.y + box.height / 2 };
+}
+
+async function inputShapeMatches(app: App): Promise<{ input: readonly Rect[] }> {
+  const dock = await until(async () => {
+    const next = await app.dock();
+    return next.inputShape.length > 0 && JSON.stringify(next.inputShape) === JSON.stringify(next.boundingShape)
+      ? next
+      : undefined;
+  }, "the click area that matches the visible dock");
+  return { input: dock.inputShape };
 }
 
 function latestRegion(current: Stats): readonly Rect[] {

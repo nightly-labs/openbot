@@ -16,6 +16,7 @@ export const messages = {
   "error.email.server": "메일 서버가 요청을 거부했어요. 나중에 다시 시도하세요.",
   "error.email.keywords": "이 메일 서버는 메시지에 태그를 저장할 수 없어요.",
   "error.email.duplicate": "이미 있어요.",
+  "error.email.limit": "이 서버는 사서함의 최대 개수에 도달했습니다. 다른 사서함을 추가하기 전에 하나를 제거하세요.",
   "error.email.missing": "더 이상 존재하지 않아요. 메일을 다시 불러오세요.",
   "error.email.tooLarge": "파일이 너무 커요. 파일 수를 줄이거나 더 작은 파일을 보내세요.",
   "error.email.filesGone": "첨부한 파일이 더 이상 서버에 없어요. 파일을 제거하고 다시 첨부하세요.",

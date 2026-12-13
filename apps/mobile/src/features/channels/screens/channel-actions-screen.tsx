@@ -2,9 +2,10 @@ import * as Crypto from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useRef, useState } from "react";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
-import { SaveError } from "@/shared/components/save-error";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { ChannelTaskActions } from "../components/channel-task-actions";
@@ -25,7 +26,6 @@ export function ChannelActionsScreen() {
   );
   const tasks = channelTasksNeedingAction(page?.tasks ?? []);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
   const operations = useRef(new Map<string, string>());
   const [historyPending, setHistoryPending] = useState(false);
@@ -33,14 +33,17 @@ export function ChannelActionsScreen() {
     if (lock.current || !online) return;
     lock.current = true;
     setPending(true);
-    setError(null);
     try {
       await state.store.refreshHistory(serverId, channelId, t("mobile.channel.actions.historyStale"));
       setHistoryPending(false);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.channel.actions.refreshFailed")));
+      showFailureAlert(
+        cause,
+        "team",
+        t("mobile.channel.actions.refreshFailedTitle"),
+        errorMessage(cause, t("mobile.channel.actions.refreshFailed")),
+      );
     } finally {
       lock.current = false;
       setPending(false);
@@ -62,7 +65,6 @@ export function ChannelActionsScreen() {
       return;
     lock.current = true;
     setPending(true);
-    setError(null);
     const signature = JSON.stringify([serverId, channelId, taskId, type, recipientAgentId]);
     const operationId = operations.current.get(signature) ?? Crypto.randomUUID();
     operations.current.set(signature, operationId);
@@ -81,12 +83,17 @@ export function ChannelActionsScreen() {
       operations.current.delete(signature);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      if (cause instanceof ChannelHistoryRefreshError) {
+      const historyStale = cause instanceof ChannelHistoryRefreshError;
+      if (historyStale) {
         operations.current.delete(signature);
         setHistoryPending(true);
       }
-      setError(errorMessage(cause, t("mobile.channel.actions.changeFailed")));
+      showFailureAlert(
+        cause,
+        "team",
+        t(historyStale ? "mobile.channel.actions.refreshFailedTitle" : "mobile.channel.actions.changeFailedTitle"),
+        errorMessage(cause, t("mobile.channel.actions.changeFailed")),
+      );
     } finally {
       lock.current = false;
       setPending(false);
@@ -110,16 +117,18 @@ export function ChannelActionsScreen() {
           <Button.Label>{t("mobile.channel.actions.refreshHistory")}</Button.Label>
         </Button>
       ) : null}
-      {!tasks.length ? (
+      {tasks.length ? null : !page && state.error ? (
+        <LoadFailedView
+          title={t("mobile.channel.actions.loadFailed")}
+          error={state.error.cause}
+          retrying={state.loading}
+          onRetry={() => void state.store.refresh(serverId, channelId)}
+        />
+      ) : (
         <Typography.Paragraph>
-          {page
-            ? t("mobile.channel.actions.none")
-            : state.error
-              ? errorMessage(state.error.cause, t("mobile.channel.loadFailed"))
-              : t("mobile.channel.actions.loading")}
+          {t(page ? "mobile.channel.actions.none" : "mobile.channel.actions.loading")}
         </Typography.Paragraph>
-      ) : null}
-      <SaveError error={error} />
+      )}
     </SheetScrollView>
   );
 }

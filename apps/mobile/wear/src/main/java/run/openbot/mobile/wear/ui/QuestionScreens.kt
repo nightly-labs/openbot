@@ -68,15 +68,15 @@ fun TransformingLazyColumnScope.questionContent(
   agent: WatchAgent,
   wait: WatchQuestionWait,
   nav: NavHostController,
-  full: Boolean,
+  fullText: TextLines?,
 ) {
   val first = wait.questions.firstOrNull() ?: return
   item { QuestionHeading(wait, 0) }
-  item(key = "question") {
-    if (full) {
-      TextCard(first.question, lines = null)
-    } else {
-      TextCard(first.question, lines = 4, onOpen = { nav.go(RouteKind.Detail, agent.key) })
+  if (fullText != null) {
+    longText(spec, fullText, "question", first.question)
+  } else {
+    item(key = "question") {
+      PreviewCard(spec, first.question, lines = 4, onOpen = { nav.go(RouteKind.Detail, agent.key) })
     }
   }
   val single = wait.single
@@ -118,7 +118,7 @@ fun TransformingLazyColumnScope.questionContent(
       )
     }
   }
-  if (full) {
+  if (fullText != null) {
     item(key = "phone") {
       val store = LocalStore.current
       ActionButton(

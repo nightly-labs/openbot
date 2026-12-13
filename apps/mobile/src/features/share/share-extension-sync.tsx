@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
+import type { MobileChannelStore } from "@/features/channels/model/channel-store";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { useText } from "@/shared/lib/text";
+import { useShareChannels } from "./components/use-share-channels";
 import { useLastShareTarget } from "./model/last-share-target";
 import {
   forgetShareTargets,
   lockShareExtension,
-  readShareExtensionAgents,
+  readShareExtensionTargets,
   type ShareExtensionAgent,
+  type ShareExtensionChannel,
   type ShareExtensionDirectory,
   setShareExtensionSession,
   shareAvatarName,
@@ -24,6 +27,7 @@ interface ShareExtensionSyncProps {
   servers: readonly MobileServer[];
   serversReady: boolean;
   agents: readonly MobileAgent[];
+  channelStore: MobileChannelStore;
 }
 
 export function ShareExtensionSync({
@@ -33,13 +37,18 @@ export function ShareExtensionSync({
   servers,
   serversReady,
   agents,
+  channelStore,
 }: ShareExtensionSyncProps): null {
   const { t } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
-  const [saved] = useState(() => readShareExtensionAgents(apiUrl, userId) ?? []);
-  const offered = useRef(new Set(saved.map((agent) => shareConversationId(agent.serverId, agent.id))));
+  const [saved] = useState(() => readShareExtensionTargets(apiUrl, userId) ?? { agents: [], channels: [] });
+  const offered = useRef(new Set(saved.agents.map((agent) => shareConversationId(agent.serverId, agent.id))));
   const lastTarget = useLastShareTarget(apiUrl, userId);
+  const channels = useShareChannels(
+    channelStore,
+    servers.map((server) => server.id),
+  );
 
   useEffect(() => {
     setShareExtensionSession({ apiUrl, userId, sessionToken });
@@ -69,6 +78,7 @@ export function ShareExtensionSync({
     if (!serversReady) return null;
     const reachable = servers.filter((server) => server.publicKey);
     const offeredAgents: ShareExtensionAgent[] = [];
+    const offeredChannels: ShareExtensionChannel[] = [];
     for (const server of reachable) {
       const loaded = agents.filter((agent) => agent.serverId === server.id);
       const current =
@@ -79,8 +89,14 @@ export function ShareExtensionSync({
               name: agent.name,
               avatar: shareAvatarName(agent),
             }))
-          : saved.filter((agent) => agent.serverId === server.id);
+          : saved.agents.filter((agent) => agent.serverId === server.id);
       offeredAgents.push(...current);
+      const loadedChannels = channels.get(server.id);
+      offeredChannels.push(
+        ...(loadedChannels
+          ? loadedChannels.map((channel) => ({ serverId: server.id, id: channel.id, name: channel.name }))
+          : saved.channels.filter((channel) => channel.serverId === server.id)),
+      );
     }
     return {
       version: 1,
@@ -94,11 +110,12 @@ export function ShareExtensionSync({
         hosted: server.hosted === true,
       })),
       agents: offeredAgents,
+      channels: offeredChannels,
       lastTarget,
       text,
       accent,
     };
-  }, [serversReady, servers, agents, saved, apiUrl, userId, locked, lastTarget, text, accent]);
+  }, [serversReady, servers, agents, channels, saved, apiUrl, userId, locked, lastTarget, text, accent]);
 
   useEffect(() => {
     if (!directory) {

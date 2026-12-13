@@ -1,6 +1,6 @@
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
 import { createProviderAwareCodec, decodeTeamProtocolSupportProviderAware } from "./provider-aware-codec";
-import { TEAM_REASONING_EFFORTS } from "./reasoning-efforts-v1";
+import { TEAM_REASONING_EFFORTS_V2 } from "./reasoning-efforts-v2";
 
 export type {
   TeamProtocolProviderAwareCapability as TeamProtocolV8BaseCapability,
@@ -36,7 +36,7 @@ const codec = createProviderAwareCodec({
   providers: "open",
   authKinds: "open",
   agentModel: /^[A-Za-z0-9][A-Za-z0-9._:/[\],=-]{0,159}$/u,
-  reasoningEfforts: TEAM_REASONING_EFFORTS,
+  reasoningEfforts: TEAM_REASONING_EFFORTS_V2,
 });
 
 export const decodeTeamProtocolV8BaseEvent = codec.decodeEvent;

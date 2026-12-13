@@ -49,14 +49,18 @@ export function applyBrowserEvent(liveState: LiveWorkspaceStore, serverId: strin
   }
 }
 
-export function applyAgentErrorLink(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
+export function applyAgentError(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
   if (event.type !== "error" || !event.agentId) return;
-  const { agentId, message, link } = event;
-  liveState.update("agentErrorLinks", (current) => {
-    const links = current[serverId];
-    if (link) return { ...current, [serverId]: { ...links, [agentId]: { message, link } } };
-    if (!links?.[agentId]) return current;
-    const { [agentId]: _replaced, ...kept } = links;
+  const { agentId, message, link, retry } = event;
+  liveState.update("agentErrors", (current) => {
+    const errors = current[serverId];
+    if (link || retry)
+      return {
+        ...current,
+        [serverId]: { ...errors, [agentId]: { message, ...(link ? { link } : {}), ...(retry ? { retry } : {}) } },
+      };
+    if (!errors?.[agentId]) return current;
+    const { [agentId]: _replaced, ...kept } = errors;
     return { ...current, [serverId]: kept };
   });
 }
@@ -79,6 +83,10 @@ export function syncEventQueries(
   }
   applyTaskEvent(queryClient, scope, serverId, event);
   if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
+  if (event.type === "agent-voices-changed") {
+    queryClient.setQueryData(queryKeys.agentVoices(scope, serverId), event.agents);
+    return;
+  }
   if (event.type === "usage-changed") {
     queryClient.setQueryData<PlanLimits>(queryKeys.planLimits(scope, serverId), (current) =>
       current ? { ...current, usage: withUsageEvent(current.usage, event.usage) } : current,
@@ -129,6 +137,9 @@ export function syncEventQueries(
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
   }
+  if (event.type === "dashboard-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
+  }
   if (event.type === "host-turn-limits-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverTurnLimits(scope, serverId) });
     return;
@@ -151,6 +162,7 @@ export function syncEventQueries(
       queryKeys.providerModels(scope, serverId),
       queryKeys.providerPromptCache(scope, serverId),
       queryKeys.providerCacheExpiryCompaction(scope, serverId),
+      queryKeys.providerPromptSuggestions(scope, serverId),
       queryKeys.providerCompactWindow(scope, serverId),
       queryKeys.agentModels(scope, serverId),
     ])
@@ -164,7 +176,22 @@ export function syncEventQueries(
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflowList(scope, serverId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(scope, serverId, event.workflowId) });
   }
-  if (event.type === "agents-changed") invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  if (event.type === "agents-changed") scheduleAgentsChangedQueries(queryClient, scope, serverId);
+}
+
+const AGENTS_CHANGED_QUERIES_MS = 250;
+const scheduledAgentsChanged = new WeakMap<QueryClient, Set<string>>();
+
+function scheduleAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  const scheduled = scheduledAgentsChanged.get(queryClient) ?? new Set<string>();
+  scheduledAgentsChanged.set(queryClient, scheduled);
+  const id = JSON.stringify([...scope, serverId]);
+  if (scheduled.has(id)) return;
+  scheduled.add(id);
+  setTimeout(() => {
+    scheduled.delete(id);
+    invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  }, AGENTS_CHANGED_QUERIES_MS);
 }
 
 export function invalidateAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {

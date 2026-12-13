@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "Mover arriba",
   "email.side.moveDown": "Mover abajo",
   "email.side.moved": "Movido a la posición {position} de {total}.",
+  "email.accounts.label": "Cuenta del buzón, {account}",
+  "email.accounts.add": "Añadir cuenta",
+  "email.accounts.defaultTag": "Predeterminada",
   "email.list.resize": "Cambiar el tamaño de la lista de conversaciones",
   "email.list.label": "Conversaciones",
   "email.list.empty": "No hay correo",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "Etiqueta",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Buzón predeterminado",
+  "email.scope.useDefault": "Usar {address} como buzón predeterminado",
   "email.scope.remove": "Quitar {address}",
   "email.scope.removed": "{address} quitado",
   "email.scope.removedHint": "El correo sigue en el servidor de correo.",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { one: "{count} mensaje", other: "{count} mensajes" },
   "email.row.actions": "Acciones para {subject}",
 
+  "email.action.copyAddress": "Copiar dirección de correo",
   "email.action.markRead": "Marcar como leído",
   "email.action.markAllRead": "Marcar todo como leído",
   "email.action.markUnread": "Marcar como no leído",

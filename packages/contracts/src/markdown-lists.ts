@@ -20,6 +20,7 @@ function renumberFollowingItems(
   indent: string,
   number: number,
   delimiter: string,
+  shift: 1 | -1,
 ): { text: string; replacements: MarkdownListReplacement[] } {
   const lines = text.slice(lineEnd).split("\n");
   const replacements: MarkdownListReplacement[] = [];
@@ -43,8 +44,8 @@ function renumberFollowingItems(
     )
       break;
     const start = lineStart + indent.length;
-    replacements.push({ start, end: start + itemNumber.length, text: String(expected + 1) });
-    lines[index] = `${line.slice(0, indent.length)}${expected + 1}${line.slice(indent.length + itemNumber.length)}`;
+    replacements.push({ start, end: start + itemNumber.length, text: String(expected + shift) });
+    lines[index] = `${line.slice(0, indent.length)}${expected + shift}${line.slice(indent.length + itemNumber.length)}`;
     lineStart += line.length + 1;
     expected += 1;
   }
@@ -61,16 +62,22 @@ export function markdownListLineBreak(text: string, caret: number): MarkdownList
   if (!item || lineStart + item[0].length > caret) return null;
 
   const [marker, indent = "", bullet, number, delimiter, spacing = " ", task] = item;
-  if (!line.slice(marker.length).trim()) {
-    return { text: text.slice(0, lineStart) + text.slice(lineEnd), caret: lineStart };
-  }
   const currentNumber = number === undefined ? null : Number(number);
-  const nextMarker = bullet ?? `${(currentNumber ?? 0) + 1}${delimiter}`;
-  const insert = `\n${indent}${nextMarker}${spacing}${task ? "[ ] " : ""}`;
-  const renumbered =
+  const renumber = (shift: 1 | -1) =>
     currentNumber === null || delimiter === undefined
       ? { text, replacements: [] }
-      : renumberFollowingItems(text, lineEnd, indent, currentNumber, delimiter);
+      : renumberFollowingItems(text, lineEnd, indent, currentNumber, delimiter, shift);
+  if (!line.slice(marker.length).trim()) {
+    const renumbered = renumber(-1);
+    return {
+      text: renumbered.text.slice(0, lineStart) + renumbered.text.slice(lineEnd),
+      caret: lineStart,
+      ...(renumbered.replacements.length > 0 ? { replacements: renumbered.replacements } : {}),
+    };
+  }
+  const nextMarker = bullet ?? `${(currentNumber ?? 0) + 1}${delimiter}`;
+  const insert = `\n${indent}${nextMarker}${spacing}${task ? "[ ] " : ""}`;
+  const renumbered = renumber(1);
   return {
     text: renumbered.text.slice(0, caret) + insert + renumbered.text.slice(caret),
     caret: caret + insert.length,

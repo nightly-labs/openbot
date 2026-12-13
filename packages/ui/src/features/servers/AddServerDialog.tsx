@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Confetti,
   Dialog,
+  Download,
   DropdownMenu,
   ErrorReference,
   Heading,
@@ -91,6 +92,7 @@ interface AddServerDialogProps {
   onJoinWithInvite?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onCreate: (input: CreateHostedServerInput) => Promise<CreatedHostedServer>;
   onRetry: () => void;
   onOpenServer: () => void;
@@ -325,12 +327,16 @@ export function AddServerDialog(props: AddServerDialogProps) {
             </IconButton>
 
             <Show
-              when={step() === "pricing" && (props.onJoinWithInvite || props.onCreateLocal || props.onInstallServer)}
+              when={
+                step() === "pricing" &&
+                (props.onJoinWithInvite || props.onCreateLocal || props.onInstallServer || props.onDownloadApp)
+              }
             >
               <AddServerOtherOptions
                 disabled={creating()}
                 onCreateLocal={props.onCreateLocal}
                 onInstallServer={props.onInstallServer}
+                onDownloadApp={props.onDownloadApp}
                 onJoinWithInvite={props.onJoinWithInvite}
               />
             </Show>
@@ -596,6 +602,7 @@ export function AddServerOtherOptions(props: {
   disabled: boolean;
   onCreateLocal: (() => void) | undefined;
   onInstallServer: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onJoinWithInvite: (() => void) | undefined;
 }) {
   const { t } = useText();
@@ -621,6 +628,14 @@ export function AddServerOtherOptions(props: {
                 <DropdownMenu.Item onSelectAfterClose={() => onInstallServer()()}>
                   <Server aria-hidden="true" />
                   {t("server.install.title")}
+                </DropdownMenu.Item>
+              )}
+            </Show>
+            <Show when={props.onDownloadApp}>
+              {(onDownloadApp) => (
+                <DropdownMenu.Item onSelect={() => onDownloadApp()()}>
+                  <Download aria-hidden="true" />
+                  {t("webClient.notice.download")}
                 </DropdownMenu.Item>
               )}
             </Show>

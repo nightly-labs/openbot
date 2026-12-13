@@ -26,4 +26,11 @@ export const messages = {
   "mobile.widget.locked.detail": "打开 OpenBot 并解锁即可查看你的智能体。",
   "mobile.widget.signedOut.title": "登录 OpenBot",
   "mobile.widget.signedOut.detail": "登录后即可在此查看你的智能体。",
+  "mobile.widget.actions.ask": "问 {name}",
+  "mobile.widget.actions.choose.title": "为快捷指令选择一个智能体",
+  "mobile.widget.actions.choose.detail": "请在 OpenBot 的设置 > 快捷指令中选择。",
+  "mobile.widget.actions.camera": "拍照",
+  "mobile.widget.actions.photos": "添加照片",
+  "mobile.widget.actions.dictate": "听写",
+  "mobile.widget.actions.voice": "开始语音对话",
 } as const satisfies PartialTranslation<typeof source>;

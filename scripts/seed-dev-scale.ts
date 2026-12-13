@@ -4,7 +4,9 @@ import {
   AVATAR_HUES,
   type ChannelMessage,
   type ChannelTask,
+  CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
+  type ConversationTraceStep,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { strToU8, zlibSync } from "fflate";
@@ -19,11 +21,29 @@ export interface SeedScale {
   channels: number;
   channelMessages: number;
   attachments: number;
+  tools: number;
+  outputLines: number;
 }
 
-export const NO_SCALE: SeedScale = { agents: 0, messages: 0, channels: 0, channelMessages: 0, attachments: 0 };
+export const NO_SCALE: SeedScale = {
+  agents: 0,
+  messages: 0,
+  channels: 0,
+  channelMessages: 0,
+  attachments: 0,
+  tools: 0,
+  outputLines: 0,
+};
 
-const SCALE_KEYS: readonly (keyof SeedScale)[] = ["agents", "messages", "channels", "channelMessages", "attachments"];
+const SCALE_KEYS: readonly (keyof SeedScale)[] = [
+  "agents",
+  "messages",
+  "channels",
+  "channelMessages",
+  "attachments",
+  "tools",
+  "outputLines",
+];
 
 const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   agents: 500,
@@ -31,6 +51,8 @@ const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   channels: 100,
   channelMessages: 50_000,
   attachments: 200,
+  tools: CONVERSATION_TRACE_STEP_LIMIT,
+  outputLines: 5_000,
 };
 
 export function parseSeedScale(raw: string): SeedScale {
@@ -119,20 +141,138 @@ function scaledRequest(index: number): string {
   return `Check ${topic} again and tell me what changed since step ${index}.`;
 }
 
-function scaledMessages(prefix: string, count: number, now: number): ConversationMessage[] {
+function scaledMessages(
+  prefix: string,
+  count: number,
+  tools: number,
+  outputLines: number,
+  now: number,
+): ConversationMessage[] {
   const messages: ConversationMessage[] = [];
   for (let index = 0; index < count; index += 1) {
     const author = index % 2 === 0 ? "user" : "assistant";
+    const createdAt = now - 60 * 60_000 - (count - index) * 60_000;
+    const turnId = tools > 0 ? `${prefix}-turn-${index - (index % 2)}` : undefined;
+    if (author === "assistant" && turnId !== undefined) {
+      messages.push(...toolTurnMessages(turnId, index, tools, outputLines, createdAt - 59_000, createdAt));
+      continue;
+    }
     messages.push({
       id: `${prefix}-${index}`,
+      ...(turnId === undefined ? {} : { turnId }),
       author,
       source: author,
       text: author === "user" ? scaledRequest(index) : scaledReply(index),
-      createdAt: new Date(now - 60 * 60_000 - (count - index) * 60_000).toISOString(),
+      createdAt: new Date(createdAt).toISOString(),
       status: "completed",
     });
   }
   return messages;
+}
+
+const NARRATIONS = [
+  "I start with the callers, so I know what the change touches.",
+  "The callers are clear. Now I read the files and run the tests.",
+  "Two tests failed on the first run. I fix the order and run them again.",
+];
+
+function toolTurnMessages(
+  turnId: string,
+  index: number,
+  tools: number,
+  outputLines: number,
+  start: number,
+  end: number,
+) {
+  const topic = TOPICS[index % TOPICS.length] ?? "the plan";
+  const span = (end - start) / (tools + 1);
+  const narrations = Math.min(NARRATIONS.length, tools);
+  const commentary = (id: string, text: string, at: number): ConversationMessage => ({
+    id,
+    turnId,
+    author: "assistant",
+    text,
+    createdAt: new Date(at).toISOString(),
+    status: "completed",
+    itemType: "commentary",
+  });
+  const messages = [
+    commentary(
+      `${turnId}:reasoning`,
+      `**Planning the check**\n\nI compare ${topic} with the last report, then run the tests for \`step ${index % 7}\`.`,
+      start + span / 2,
+    ),
+  ];
+  for (let narration = 0; narration < narrations; narration += 1) {
+    const at = start + ((narration + 1) * (end - start)) / (narrations + 1);
+    messages.push(commentary(`${turnId}:narration:${narration}`, NARRATIONS[narration] ?? "", at));
+  }
+  const steps: ConversationTraceStep[] = [];
+  for (let step = 0; step < tools; step += 1) steps.push(traceStep(index, step, start + (step + 1) * span, span));
+  messages.push({
+    id: `${turnId}:assistant`,
+    turnId,
+    author: "assistant",
+    text: `${scaledReply(index)}\n\n${largeOutput(index, outputLines)}`,
+    createdAt: new Date(end).toISOString(),
+    status: "completed",
+    itemType: "agentMessage",
+    trace: { startedAt: new Date(start).toISOString(), endedAt: new Date(end).toISOString(), steps },
+  });
+  return messages;
+}
+
+function traceStep(index: number, step: number, at: number, span: number): ConversationTraceStep {
+  const file = `src/features/step-${index % 7}/part-${step}.ts`;
+  const base = {
+    id: `toolu_${index}_${step}`,
+    kind: "tool" as const,
+    startedAt: new Date(at).toISOString(),
+    endedAt: new Date(at + span * 0.8).toISOString(),
+  };
+  if (step % 4 === 0)
+    return { ...base, text: `Search for callers of step${index}`, command: `rg -n "step${index}" src` };
+  if (step % 4 === 1) return { ...base, text: `Read ${file}` };
+  if (step % 4 === 3) return { ...base, text: `Edit ${file}` };
+  const command = `bun run test:desktop -- ${file.replace(/\.ts$/, ".test.ts")}`;
+  if (step % 8 !== 6) return { ...base, text: `Run the tests for part ${step}`, command };
+  return {
+    ...base,
+    text: `Run the tests for part ${step}`,
+    command,
+    failed: true,
+    error: `Process exited with code 1: 2 of ${12 + (step % 9)} tests failed in part-${step}.test.ts (expected 3 entries, got 2).`,
+  };
+}
+
+function largeOutput(index: number, outputLines: number): string {
+  const lines: string[] = [];
+  if (index % 4 === 3) {
+    lines.push("```text");
+    const tests = outputLines > 0 ? outputLines : 80;
+    for (let test = 0; test < tests; test += 1) {
+      const mark = test % 23 === 5 ? "\u2717" : "\u2713";
+      lines.push(
+        ` ${mark} src/features/step-${index % 7}/part-${test}.test.ts > keeps the order (${12 + (test % 40)} ms)`,
+      );
+    }
+    lines.push(` Tests  ${tests - Math.ceil(tests / 23)} passed | ${Math.ceil(tests / 23)} failed (${tests})`, "```");
+  } else {
+    lines.push("```ts");
+    const parts = outputLines > 0 ? Math.ceil(outputLines / 6) : 20;
+    for (let part = 0; part < parts; part += 1) {
+      lines.push(
+        `export function part${part}(input: readonly Entry[], limit = ${(part + 1) * 10}): Entry[] {`,
+        `  const kept = input.filter((entry) => entry.step === ${part} && entry.size < limit);`,
+        "  kept.sort((left, right) => left.createdAt.localeCompare(right.createdAt));",
+        `  return kept.slice(0, ${part + 5});`,
+        "}",
+        "",
+      );
+    }
+    lines.push("```");
+  }
+  return ["Full output:", "", ...lines].join("\n");
 }
 
 const CRC_TABLE = (() => {
@@ -253,7 +393,7 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       }),
     );
     const threadId = await runCauseEffect(agentStore.ensureThreadId(agentId));
-    const messages = scaledMessages(agentId, scale.messages, now);
+    const messages = scaledMessages(agentId, scale.messages, scale.tools, scale.outputLines, now);
     if (index === 0) {
       for (let image = 0; image < scale.attachments; image += 1) {
         const attachment: AttachmentSummary = await runCauseEffect(

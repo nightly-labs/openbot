@@ -24,6 +24,8 @@ export function createMockEvents(
   let routines: EventRoutine[] = [];
   let sequence = 0;
   const status: EventStatus = { supported: true, connected: true };
+  let domain: string | null = null;
+  const webhookUrl = (id: string) => `https://${domain ?? "hooks.example.test"}/v1/webhooks/${id}`;
   const nextId = (prefix: string) => `${prefix}-${++sequence}`;
   const findRoutine = (id: string, owner: EventRoutineOwner) =>
     routines.find((routine) => routine.id === id && sameOwner(routine.owner, owner));
@@ -45,9 +47,7 @@ export function createMockEvents(
         active: input.active,
         timezone: input.timezone,
         trigger:
-          input.trigger.kind === "webhook"
-            ? { ...clone(input.trigger), url: `https://hooks.example.test/openbot/${id}` }
-            : clone(input.trigger),
+          input.trigger.kind === "webhook" ? { ...clone(input.trigger), url: webhookUrl(id) } : clone(input.trigger),
         ...(input.limitPolicy === undefined ? {} : { limitPolicy: input.limitPolicy }),
         ...(input.missedPolicy === undefined ? {} : { missedPolicy: input.missedPolicy }),
         ...(input.owner.kind === "agent" ? { runIn: input.runIn ?? existing?.runIn ?? "chat" } : {}),
@@ -97,6 +97,19 @@ export function createMockEvents(
     listRoutineRuns: async (input) => {
       if (!findRoutine(input.routineId, input.owner)) throw new Error("Routine not found.");
       return listRuns(input);
+    },
+    connectAgain: async () => {
+      delete status.removed;
+    },
+    getWebhookDomain: async () => ({ domain }),
+    setWebhookDomain: async (input) => {
+      domain = input.domain;
+      routines = routines.map((routine) =>
+        routine.trigger.kind === "webhook"
+          ? { ...routine, trigger: { ...routine.trigger, url: webhookUrl(routine.id) } }
+          : routine,
+      );
+      return { domain };
     },
   };
 }

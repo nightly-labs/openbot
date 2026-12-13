@@ -3,6 +3,8 @@ import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useMemo, useState } from "react";
 import { useCSSVariable } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { knownTimeZones, matchTimeZones, timeZoneLabel } from "@/features/servers/model/time-zones";
 import { useServerTimezone } from "@/features/servers/model/use-server-timezone";
 import {
@@ -11,8 +13,10 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const MATCH_LIMIT = 50;
@@ -24,19 +28,24 @@ export function ServerTimezoneScreen() {
   const { available, query, save } = useServerTimezone(serverId);
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const zones = useMemo(knownTimeZones, []);
   const settings = query.data;
-  if (!available || !settings)
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerTimezone(serverId)} />;
+  if (!settings)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.settings.timezoneUnavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.settings.timezoneLoadFailed"))
-              : t("mobile.server.settings.timezoneLoading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.settings.timezoneLoadFailed")}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.settings.timezoneLoading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const phoneZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -47,14 +56,13 @@ export function ServerTimezoneScreen() {
     if (pending !== null || zone === settings?.timezone) return;
     void haptics.selection();
     setPending(zone ?? "");
-    setError(null);
+    clear();
     save(zone)
       .then(() => {
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")));
+        fail(cause, errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -88,11 +96,6 @@ export function ServerTimezoneScreen() {
         value={search}
         onChangeText={setSearch}
       />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       {results ? (
         <SettingsSection
           footer={
@@ -117,6 +120,7 @@ export function ServerTimezoneScreen() {
           )}
         </SettingsSection>
       )}
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

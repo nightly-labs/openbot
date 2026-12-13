@@ -15,7 +15,7 @@ export function parseBrowserToolText(text: string) {
 
 const jsonString = (token: string) => z.string().parse(JSON.parse(token));
 
-function parseElementLine(line: string): DynamicRecord {
+export function parseElementLine(line: string): DynamicRecord {
   const tokens = lineTokens(line);
   const [ref = "", second = ""] = tokens;
   const role = second.startsWith('"') ? null : second;

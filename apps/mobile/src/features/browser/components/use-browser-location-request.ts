@@ -3,11 +3,13 @@ import {
   type BrowserPermissionRequestState,
   browserPermissionSite,
 } from "@openbot/contracts/team-protocol/browser-permissions-v1";
+import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { readCurrentLocation } from "@/features/chat/model/location-request";
 import { useBrowserPermissionRequest } from "@/features/workspace/components/use-live-workspace";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 async function deviceLocation(): Promise<BrowserLocation | null> {
@@ -34,6 +36,11 @@ export async function answerBrowserLocation(
   return "answered";
 }
 
+async function locationBlocked(): Promise<boolean> {
+  const permission = await Location.getForegroundPermissionsAsync().catch(() => null);
+  return permission !== null && !permission.granted && !permission.canAskAgain;
+}
+
 export function useBrowserLocationRequest({
   serverId,
   tabId,
@@ -57,8 +64,13 @@ export function useBrowserLocationRequest({
     const askAgain = () => setAttempt((value) => value + 1);
     const run = (allow: boolean, always = false) =>
       void answerBrowserLocation((answer) => answerBrowserPermission(serverId, answer), request, allow, always)
-        .then((result) => {
+        .then(async (result) => {
           if (result !== "unavailable") return;
+          if (await locationBlocked()) {
+            showPermissionSheet("location");
+            await answerBrowserLocation((answer) => answerBrowserPermission(serverId, answer), request, false, false);
+            return;
+          }
           notify(t("mobile.browser.location.unavailable"));
           askAgain();
         })

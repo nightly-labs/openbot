@@ -7,8 +7,10 @@ import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken, sha256 } from "./crypto";
 import { mobileSessionStatements } from "./d1-auth-repository";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import type { SessionTruth } from "./session-truth";
+import { type SigninD1Settings, type SigninStore, signinStore } from "./signin-d1";
 import { allowEverySourceIp, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { AuthUser, MobileAuthDeviceIdentity, WorkerBindings } from "./types";
 
@@ -206,6 +208,7 @@ type JoinServer = (
 
 export class CompanySignInService {
   readonly #database: D1Database;
+  readonly #signin: SigninStore;
   readonly #secret: string | null;
   readonly #development: boolean;
   readonly #browserExtensionIds: ReadonlySet<string>;
@@ -225,7 +228,8 @@ export class CompanySignInService {
     bindings: Pick<
       WorkerBindings,
       "DB" | "COMPANY_SIGN_IN_SECRET" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS"
-    >,
+    > &
+      SigninD1Settings,
     options: {
       fetch?: Fetch;
       now?: () => number;
@@ -242,6 +246,7 @@ export class CompanySignInService {
   ) {
     const secret = bindings.COMPANY_SIGN_IN_SECRET?.trim();
     this.#database = bindings.DB;
+    this.#signin = signinStore(bindings);
     this.#secret = secret && new TextEncoder().encode(secret).byteLength >= 32 ? secret : null;
     this.#development = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
     this.#browserExtensionIds = new Set(
@@ -422,17 +427,10 @@ export class CompanySignInService {
   ): Effect.fn.Return<void, CompanySignInFailure> {
     const windowStart = Math.floor(this.#now() / RATE_WINDOW_MS) * RATE_WINDOW_MS;
     const keyHash = yield* sha256(key).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
-    const row = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
-           ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
-           RETURNING attempts`,
-        )
-        .bind(keyHash, windowStart)
-        .first<{ attempts: number }>(),
-    );
-    if ((row?.attempts ?? limit + 1) > limit) return yield* tooManySignInAttempts();
+    const attempts = yield* this.#signin
+      .incrementRateLimit(keyHash, windowStart, limit)
+      .pipe(Effect.mapError(() => new CompanySignInOperationError({})));
+    if (attempts > limit) return yield* tooManySignInAttempts();
   });
 
   readonly startSignIn = Effect.fn("CompanySignIn.startSignIn")(function* (
@@ -542,6 +540,7 @@ export class CompanySignInService {
           )
           .bind(session.id, tokenHash, PERSISTENT_SESSION_EXPIRES_AT, now, now, codeHash, session.id),
         ...(input.device ? mobileSessionStatements(this.#database, { now, session, device: input.device }, null) : []),
+        sessionDirectoryEntry(this.#database, "auth", tokenHash),
       ]),
     );
     if (spent?.meta.changes !== 1) return yield* failed;
@@ -558,7 +557,7 @@ export class CompanySignInService {
         .bind(session.id)
         .first<UserRow>(),
     );
-    this.#sessionTruth?.changed([row?.id]);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([row?.id], now);
     if (!row) return yield* failed;
     return { sessionToken: session.token, user: mapUser(row) };
   });
@@ -642,6 +641,17 @@ export class CompanySignInService {
     active: boolean,
   ): Effect.fn.Return<void, CompanySignInFailure> {
     const now = this.#now();
+    if (!active) {
+      const signinCodesConsumed = yield* this.#signin.consumeUserChallenges(userId, now).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      );
+      if (!signinCodesConsumed) {
+        yield* this.#revokeUserAccess(connection, userId, now);
+        yield* this.#flushSessionRevocations();
+        return yield* new CompanySignInOperationError({});
+      }
+    }
     yield* storeCall(() =>
       this.#database
         .prepare(
@@ -653,6 +663,16 @@ export class CompanySignInService {
         .run(),
     );
     if (active) return yield* this.#join(connection.hostId, userId, { restore: true });
+    yield* this.#revokeUserAccess(connection, userId, now);
+    yield* this.#flushSessionRevocations();
+  });
+
+  readonly #revokeUserAccess = Effect.fn("CompanySignIn.revokeUserAccess")(function* (
+    this: CompanySignInService,
+    connection: { hostId: string; actorUserId: string },
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* storeCall(() =>
       this.#database.batch([
         this.#database
@@ -669,7 +689,7 @@ export class CompanySignInService {
           .bind(now, userId),
       ]),
     );
-    this.#sessionTruth?.changed([userId]);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId], now);
     const membership = yield* storeCall(() =>
       this.#database
         .prepare(
@@ -680,7 +700,6 @@ export class CompanySignInService {
         .first<{ membership_id: string }>(),
     );
     if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
-    yield* this.#flushSessionRevocations();
   });
 
   readonly #completeFlow = Effect.fn("CompanySignIn.completeFlow")(function* (

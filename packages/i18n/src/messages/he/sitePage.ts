@@ -33,7 +33,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} לא אישר את החיבור. יש לנסות שוב.",
   "sitePage.connect.failure.enterprise": "יש לחבר סביבת עבודה אחת של Slack, לא ארגון שלם.",
   "sitePage.connect.failure.takenSlack":
-    "שרת OpenBot אחר כבר משיב בסביבת העבודה הזו של Slack. יש לנתק אותה בשרת ההוא ולנסות שוב.",
+    "שרת OpenBot אחר כבר משיב בסביבת העבודה הזו של Slack. יש לנתק אותה בשרת ההוא, או לבקש ממנהל Slack להסיר את אפליקציית OpenBot מסביבת העבודה. לאחר מכן יש לנסות שוב.",
   "sitePage.connect.failure.takenDiscord":
     "שרת OpenBot אחר כבר משיב בשרת ה-Discord הזה. יש לנתק אותו בשרת ההוא ולנסות שוב.",
   "sitePage.connect.failure.unavailable": "OpenBot אינו יכול להתחבר אל {name} כעת. יש לנסות שוב מאוחר יותר.",
@@ -103,6 +103,11 @@ export const messages = {
   "sitePage.report.sentTitle": "הדיווח נשלח",
   "sitePage.report.sentBody": "תודה. קיבלנו את הדיווח שלך.",
   "sitePage.report.home": "מעבר לדף הבית",
+  "sitePage.artifact.unavailablePageTitle": "הפריט אינו זמין — OpenBot",
+  "sitePage.artifact.unavailableTitle": "הפריט הזה אינו זמין",
+  "sitePage.artifact.goneBody": "הבעלים מחק אותו, תוקפו פג, או ש-OpenBot חסם אותו.",
+  "sitePage.artifact.missingBody": "הקישור אינו נכון. בקשו מהבעלים קישור חדש.",
+  "sitePage.artifact.home": "מעבר לדף הבית",
   "sitePage.pricing.title": "תמחור OpenBot",
   "sitePage.pricing.description": "שרתים מתארחים ורישיון לצוותים. OpenBot חינמי לשימוש אישי במחשב שלך.",
   "sitePage.pricing.imageAlt": "צוות קטן. רעיונות מבריקים. שלושה סוכני OpenBot מתחת לכיפת זכוכית",

@@ -1,4 +1,5 @@
 import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
 import { Button, CircleCheck, Play, Split, Textarea } from "@openbot/ui";
 import { createMemo, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -15,6 +16,7 @@ import {
   NodeToolbar,
   oneOf,
   Port,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
@@ -50,6 +52,11 @@ export function ConditionNode(props: { id: string; rule?: string }) {
   const checked = () => board.catalogs().answers === true && check().trim() !== "";
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!board.connected(props.id, "in", "text")) return "workflow.node.missingInput";
+    return board.waitsForEarlier(props.id) ? "workflow.node.reason.earlier" : undefined;
+  };
   const taken = () => {
     if (run.running()) return undefined;
     const shown = board.shown(props.id);
@@ -58,17 +65,19 @@ export function ConditionNode(props: { id: string; rule?: string }) {
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={locked() || !board.connected(props.id, "in", "text")}
-          onClick={run.start}
-        >
-          {t("workflow.node.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={t("workflow.node.running")}
+            disabled={runReason() !== undefined}
+            onClick={run.start}
+          >
+            {t("workflow.node.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.condition.title")}

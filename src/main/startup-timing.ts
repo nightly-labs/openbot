@@ -137,7 +137,7 @@ export class StartupTiming {
   rendererLoaded(): void {
     if (this.#sent || this.#rendererLoaded) return;
     this.#rendererLoaded = true;
-    if (this.#workspaceReadyMs !== null) {
+    if (this.#options.server || this.#workspaceReadyMs !== null) {
       this.#send();
       return;
     }
@@ -173,7 +173,7 @@ export class StartupTiming {
       ["when_ready_ms", markMs("when-ready")],
       ["window_ready_ms", markMs("window-ready")],
       ["services_ready_ms", markMs("services-built")],
-      ["renderer_loaded_ms", markMs("renderer-loaded")],
+      ["renderer_loaded_ms", this.#options.server ? undefined : markMs("renderer-loaded")],
       ["workspace_ready_ms", this.#workspaceReadyMs ?? undefined],
     ];
     for (const [key, value] of values) if (value !== undefined) properties[key] = quantize(value);

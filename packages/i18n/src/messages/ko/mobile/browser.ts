@@ -55,6 +55,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "페이지가 응답하지 않아요. 다시 시도해 주세요.",
   "mobile.browser.notice.openTabFailed": "새 탭을 열 수 없었어요.",
   "mobile.browser.notice.closeTabFailed": "탭을 닫을 수 없었어요.",
+  "mobile.browser.notice.copyLinkFailed": "링크를 복사할 수 없어요.",
   "mobile.browser.help.title": "브라우저 사용하기",
   "mobile.browser.help.movingAround": "이동하기",
   "mobile.browser.help.scroll.title": "스크롤",

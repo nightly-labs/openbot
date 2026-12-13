@@ -5,6 +5,7 @@ import type { RemoteControlPlane } from "../../../server/remote-control-plane";
 import {
   hostedServerErrorResponse,
   requestAccountAttribution,
+  requestAccountDeletion,
   requestAuthService,
   requestAvatarBucket,
   requestBillingService,
@@ -16,6 +17,7 @@ import {
   requestOwnerTransferEmailDelivery,
   requestReferrals,
   requestRemoteControlPlane,
+  requestSessionStartTicketOn,
   requestTeamInviteEmailDelivery,
   schedule,
 } from "../../../server/request-auth";
@@ -24,11 +26,14 @@ import { requestSourceIp } from "../../../server/source-ip";
 function handle({ request }: { request: Request }) {
   let remote: RemoteControlPlane | null = null;
   return handleBrowserApi(request, {
-    auth: requestAuthService(),
+    get auth() {
+      return requestAuthService();
+    },
     get remote() {
       remote ??= requestRemoteControlPlane();
       return remote;
     },
+    sessionStartTicket: requestSessionStartTicketOn,
     companySignIn: requestCompanySignIn,
     extensionSignIn: requestExtensionSignIn,
     hostLogo: (hostId, version) => readHostLogo(requestAvatarBucket(), hostId, version),
@@ -40,6 +45,7 @@ function handle({ request }: { request: Request }) {
     attribution: requestAccountAttribution,
     billing: requestBillingService,
     referrals: requestReferrals,
+    accountDeletion: requestAccountDeletion,
     avatarBucket: requestAvatarBucket,
     hostedSites: requestHostedSiteService,
     sourceIp: requestSourceIp,
