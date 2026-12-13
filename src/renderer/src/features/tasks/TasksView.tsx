@@ -295,6 +295,10 @@ export function TasksView(props: TasksViewProps) {
     return state.pending ? [state.pending, ...listed] : listed;
   });
   const taskOf = (taskId: string) => tasks().find((task) => task.id === taskId);
+  const shownSelectedId = () => {
+    const taskId = state.selectedId;
+    return taskId && props.hiddenTaskIds?.().has(taskId) ? null : taskId;
+  };
 
   function setSnapshot(snapshot: AgentTasksSnapshot): void {
     const kept = new Set(snapshot.tasks.map((task) => task.id));
@@ -945,7 +949,7 @@ export function TasksView(props: TasksViewProps) {
           draft.took = null;
         })
       }
-      selectedId={state.selectedId}
+      selectedId={shownSelectedId()}
       waitOf={waitOf}
       sendShortcut={props.sendShortcut}
       macWindowControls={appInfo()?.platform === "darwin"}
