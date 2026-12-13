@@ -301,8 +301,7 @@ export class AgentTasks implements TaskLanes {
 
   isWaitThread(agentId: string, taskId: string): boolean {
     if (this.isSideThread(agentId, taskId)) return true;
-    const task = this.#store.task(taskId);
-    return task?.agentId === agentId && task.routineId !== null;
+    return this.#store.task(taskId)?.agentId === agentId && this.isRoutineThread(taskId);
   }
 
   waitThread(agentId: string, taskId: string): AgentThreadRecord | null {
