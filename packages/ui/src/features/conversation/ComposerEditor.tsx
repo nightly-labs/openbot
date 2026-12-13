@@ -171,6 +171,12 @@ const OFFICE_CLIPBOARD_HTML_MARKER = "urn:schemas-microsoft-com:office";
 
 const PICKER_EXIT_FALLBACK_MS = 300;
 
+function sameReferenceIds(previous: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
+  if (previous.size !== next.size) return false;
+  for (const id of previous) if (!next.has(id)) return false;
+  return true;
+}
+
 function isOfficeTextPaste(clipboard: DataTransfer, files: File[]): boolean {
   return (
     files.every((file) => file.type.startsWith("image/")) &&
@@ -296,10 +302,16 @@ export function ComposerEditor(props: ComposerEditorProps) {
   });
   const browserTabs = () => props.browserTabs ?? EMPTY_TABS;
   const threads = () => props.threads ?? EMPTY_THREADS;
-  const references = createMemo(() => ({
-    tabIds: new Set(browserTabs().map((tab) => tab.id)),
-    threadIds: new Set(threads().map((thread) => thread.id)),
-  }));
+  const references = createMemo(
+    () => ({
+      tabIds: new Set(browserTabs().map((tab) => tab.id)),
+      threadIds: new Set(threads().map((thread) => thread.id)),
+    }),
+    {
+      equals: (previous, next) =>
+        sameReferenceIds(previous.tabIds, next.tabIds) && sameReferenceIds(previous.threadIds, next.threadIds),
+    },
+  );
   const matchingTabs = createMemo(() => {
     const query = mention()?.query.trim().toLocaleLowerCase() ?? "";
     return browserTabs().filter((tab) => referenceMatches({ tab }, query));
