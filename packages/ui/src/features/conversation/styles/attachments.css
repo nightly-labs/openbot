@@ -292,7 +292,12 @@
   width: min(100%, 480px);
 }
 
-.message-entry .ui-bubble:has(.message-attachment[data-player="video"]) {
+.message-entry-agent .ui-bubble-variant-muted:has(:where(.message-attachment[data-player="video"])) {
+  min-width: min(480px, 100%);
+}
+
+.message-entry-user .ui-bubble:has(.message-attachment[data-player="video"]),
+.message-entry-agent .ui-bubble-variant-ghost:has(.message-attachment[data-player="video"]) {
   width: min(480px, 100%);
   max-width: min(480px, 100%);
 }
