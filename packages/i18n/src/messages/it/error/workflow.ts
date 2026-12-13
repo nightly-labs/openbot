@@ -19,7 +19,7 @@ export const messages = {
   "error.workflow.approvalAlone":
     "Un passaggio di approvazione non può essere eseguito da solo. Esegui il workflow, o eseguilo da questo passaggio.",
   "error.workflow.branchNotTaken":
-    "Nell’ultima esecuzione, la condizione prima di questo passaggio ha dato l’altra risposta, quindi questo passaggio non può essere eseguito. Esegui il workflow dalla condizione o da un passaggio precedente.",
+    "Una condizione prima di questo passaggio ha dato l’altra risposta, quindi questo passaggio non può essere eseguito. Esegui il workflow da quella condizione o da un passaggio precedente.",
   "error.workflow.interrupted": "OpenBot si è fermato durante questo passaggio. Eseguilo di nuovo.",
   "error.workflow.agentMissing": "Scegli un agente per questo passaggio.",
   "error.workflow.handoffFailed": "OpenBot non è riuscito a inviare questo passaggio al suo agente.",

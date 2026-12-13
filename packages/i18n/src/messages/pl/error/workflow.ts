@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.approvalAlone":
     "Krok zatwierdzenia nie może działać sam. Uruchom przepływ pracy albo uruchom go od tego kroku.",
   "error.workflow.branchNotTaken":
-    "W ostatnim uruchomieniu warunek przed tym krokiem dał inną odpowiedź, więc ten krok nie może działać. Uruchom przepływ pracy od warunku albo od wcześniejszego kroku.",
+    "Warunek przed tym krokiem dał inną odpowiedź, więc ten krok nie może działać. Uruchom przepływ pracy od tego warunku albo od wcześniejszego kroku.",
   "error.workflow.interrupted": "OpenBot zatrzymał się podczas tego kroku. Uruchom go ponownie.",
   "error.workflow.agentMissing": "Wybierz agenta dla tego kroku.",
   "error.workflow.handoffFailed": "OpenBot nie mógł wysłać tego kroku do jego agenta.",

@@ -16,7 +16,7 @@ export const messages = {
   "error.workflow.nodeUnsupported": "該版本的 OpenBot 暫時無法執行圖片、檔案和訊息步驟。",
   "error.workflow.approvalAlone": "審批步驟不能單獨執行。請執行工作流，或從此步驟開始執行。",
   "error.workflow.branchNotTaken":
-    "上次執行時，該步驟之前的條件給出了另一個答案，所以該步驟無法執行。請從該條件或更早的步驟開始執行工作流。",
+    "該步驟之前的一個條件給出了另一個答案，所以該步驟無法執行。請從該條件或更早的步驟開始執行工作流。",
   "error.workflow.interrupted": "該步驟執行時 OpenBot 停止了，請再次執行。",
   "error.workflow.agentMissing": "為該步驟選擇一個助手。",
   "error.workflow.handoffFailed": "OpenBot 無法把該步驟傳送給它的助手。",

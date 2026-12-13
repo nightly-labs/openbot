@@ -20,7 +20,7 @@ export const messages = {
   "error.workflow.approvalAlone":
     "Ein Genehmigungsschritt kann nicht allein laufen. Führe den Workflow aus oder starte ihn ab diesem Schritt.",
   "error.workflow.branchNotTaken":
-    "Im letzten Lauf hat die Bedingung vor diesem Schritt die andere Antwort gegeben, daher kann dieser Schritt nicht laufen. Starte den Workflow ab der Bedingung oder ab einem Schritt davor.",
+    "Eine Bedingung vor diesem Schritt hat die andere Antwort gegeben, daher kann dieser Schritt nicht laufen. Starte den Workflow ab dieser Bedingung oder ab einem Schritt davor.",
   "error.workflow.interrupted": "OpenBot wurde beendet, während dieser Schritt lief. Führe ihn erneut aus.",
   "error.workflow.agentMissing": "Wähle einen Agenten für diesen Schritt.",
   "error.workflow.handoffFailed": "OpenBot konnte diesen Schritt nicht an seinen Agenten senden.",

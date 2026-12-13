@@ -20,7 +20,7 @@ export const messages = {
   "error.workflow.approvalAlone":
     "承認ステップは単独で実行できません。ワークフローを実行するか、このステップから実行してください。",
   "error.workflow.branchNotTaken":
-    "前回の実行で、このステップの前の条件がもう一方の答えを返したため、このステップは実行できません。条件から、またはそれより前のステップからワークフローを実行してください。",
+    "このステップより前の条件がもう一方の答えを返したため、このステップは実行できません。その条件から、またはそれより前のステップからワークフローを実行してください。",
   "error.workflow.interrupted": "このステップの実行中に OpenBot が停止しました。もう一度実行してください。",
   "error.workflow.agentMissing": "このステップのエージェントを選択してください。",
   "error.workflow.handoffFailed": "OpenBot はこのステップをエージェントに送信できませんでした。",

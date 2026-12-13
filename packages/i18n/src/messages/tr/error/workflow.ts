@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported": "OpenBot'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
   "error.workflow.approvalAlone": "Onay adımı tek başına çalışamaz. İş akışını çalıştırın veya bu adımdan başlatın.",
   "error.workflow.branchNotTaken":
-    "Son çalıştırmada bu adımdan önceki koşul diğer cevabı verdi, bu yüzden bu adım çalışamaz. İş akışını koşuldan veya daha önceki bir adımdan çalıştırın.",
+    "Bu adımdan önceki bir koşul diğer cevabı verdi, bu yüzden bu adım çalışamaz. İş akışını o koşuldan veya daha önceki bir adımdan çalıştırın.",
   "error.workflow.interrupted": "Bu adım çalışırken OpenBot durdu. Adımı yeniden çalıştırın.",
   "error.workflow.agentMissing": "Bu adım için bir ajan seçin.",
   "error.workflow.handoffFailed": "OpenBot bu adımı ajanına gönderemedi.",

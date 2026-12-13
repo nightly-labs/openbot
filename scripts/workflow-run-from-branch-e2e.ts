@@ -74,6 +74,18 @@ const REPAIR_LOOP: WorkflowGraph = {
   strokes: [],
 };
 
+const TWO_STEP_BRANCH: WorkflowGraph = {
+  nodes: [
+    node("start", "trigger", 0, 0, { trigger: "manual" }),
+    node("gate", "condition", 300, 0, { rule: "The draft needs a fix." }),
+    node("done", "output", 600, 0, { target: "notify" }),
+    node("fix", "approval", 600, 300, { question: "Fix?" }),
+    node("check", "approval", 900, 300, { question: "Check?" }),
+  ],
+  edges: [edge("start", "gate"), edge("gate", "done", "no"), edge("gate", "fix", "yes"), edge("fix", "check")],
+  strokes: [],
+};
+
 let conditionAnswer = "no";
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-run-from-branch-"));
 const database = new OpenBotDatabase(directory);
@@ -211,6 +223,34 @@ try {
     { step: repairAgain, steps: await stepsOf(workflows, fromRepair.id) },
   );
   await runCauseEffect(workflows.stopRun(fromRepair.id));
+
+  conditionAnswer = "no";
+  const chain = await runCauseEffect(workflows.create({ title: "Two steps on a branch" }));
+  const chainId = chain.summary.id;
+  const chainSaved = await runCauseEffect(
+    workflows.saveGraph({ workflowId: chainId, baseRevision: chain.revision, graph: TWO_STEP_BRANCH }),
+  );
+  check("the two-step branch saves", chainSaved.ok, chainSaved);
+  const chainFull = (await runCauseEffect(workflows.startRun({ workflowId: chainId, requestId: "chain-1" }))).run;
+  await approveUntilEnd(workflows, chainFull.id);
+  const chainSteps = await stepsOf(workflows, chainFull.id);
+  check(
+    "a full run skips both steps on the branch that the condition did not take",
+    chainSteps.includes("fix:skipped") && chainSteps.includes("check:skipped"),
+    chainSteps,
+  );
+  const chainBefore = await runCount(workflows, chainId);
+  const secondStep = await runCauseEffect(
+    workflows.startRun({ workflowId: chainId, requestId: "from-check-1", fromNodeId: "check" }),
+  ).then(
+    () => null,
+    (error: unknown) => failureText(error),
+  );
+  check(
+    "a run from the second step on that branch is refused with the same reason, and no run is stored",
+    secondStep?.includes(REFUSAL) === true && (await runCount(workflows, chainId)) === chainBefore,
+    secondStep,
+  );
 
   report.passed = true;
 } catch (error) {
