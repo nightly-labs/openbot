@@ -38,6 +38,7 @@ export class MobileConversationStore {
   #pushPreviews = new Map<string, StoredPushPreview[]>();
   #views = new Map<string, MobileConversation>();
   #listeners = new Map<string, Set<() => void>>();
+  #observedListeners = new Set<(agentIds: string[], agentId: string, observed: boolean) => void>();
   #indices = new Map<string, Map<string, number>>();
   #deltas = new Map<string, Delta[]>();
   #cancelFrame: (() => void) | null = null;
@@ -69,6 +70,22 @@ export class MobileConversationStore {
 
   isObserved(agentId: string) {
     return Boolean(this.#listeners.get(agentId)?.size);
+  }
+
+  observedAgentIds() {
+    return [...this.#listeners.keys()];
+  }
+
+  onObservedChange(listener: (agentIds: string[], agentId: string, observed: boolean) => void) {
+    this.#observedListeners.add(listener);
+    return () => {
+      this.#observedListeners.delete(listener);
+    };
+  }
+
+  #observedChanged(agentId: string, observed: boolean) {
+    const agentIds = this.observedAgentIds();
+    for (const listener of this.#observedListeners) listener(agentIds, agentId, observed);
   }
 
   isUpToDate(agentId: string) {
@@ -114,15 +131,18 @@ export class MobileConversationStore {
   subscribe(agentId: string, listener: () => void) {
     this.#warmed.delete(agentId);
     let listeners = this.#listeners.get(agentId);
+    const added = !listeners;
     if (!listeners) {
       listeners = new Set();
       this.#listeners.set(agentId, listeners);
     }
     listeners.add(listener);
+    if (added) this.#observedChanged(agentId, true);
     return () => {
       listeners.delete(listener);
       if (!listeners.size) {
         this.#listeners.delete(agentId);
+        this.#observedChanged(agentId, false);
         const entry = this.#entries.get(agentId);
         if (entry?.detached) {
           const latest = this.#beforeDetach.get(agentId);

@@ -51,6 +51,12 @@ import {
   CONDITIONAL_READ_CAPABILITY,
   SYNC_ONLY_RELOAD_CAPABILITY,
 } from "@openbot/contracts/team-protocol/conditional-read-v1";
+import {
+  CONVERSATION_DELTA_SCOPE_CAPABILITY,
+  CONVERSATION_DELTA_SCOPE_CONTROL,
+  CONVERSATION_DELTA_SCOPE_MAX_AGENTS,
+  type ConversationDeltaScopeControl,
+} from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice-v1";
@@ -686,6 +692,7 @@ export function createRemoteTeamPeer(
   let typingInFlight: {
     state: { agentId: string | null; typing: boolean };
   } | null = null;
+  let conversationDeltaScope: string[] | null = null;
   const typingSentRecently = (sent: { agentId: string | null; typing: boolean; sentAt: number } | null) =>
     sent !== null && (!sent.typing || Date.now() - sent.sentAt < TYPING_REFRESH_MILLISECONDS);
 
@@ -720,6 +727,11 @@ export function createRemoteTeamPeer(
           lastTyping = null;
         },
       );
+    },
+    setConversationDeltaScope(agentIds: readonly string[]) {
+      conversationDeltaScope = agentIds.slice(0, CONVERSATION_DELTA_SCOPE_MAX_AGENTS);
+      const state = peer;
+      if (state && isPeerOnline(state)) sendConversationDeltaScope(state);
     },
     setWorkflowSpot(input: WorkflowSpotInput) {
       const state = peer;
@@ -2357,6 +2369,7 @@ export function createRemoteTeamPeer(
       void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
         state.fullSnapshotRequested = false;
       });
+      sendConversationDeltaScope(state);
     }
     return response;
   }
@@ -2586,6 +2599,7 @@ export function createRemoteTeamPeer(
           void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
             state.fullSnapshotRequested = false;
           });
+          sendConversationDeltaScope(state);
         }
         return response;
       }).pipe(
@@ -2746,7 +2760,18 @@ export function createRemoteTeamPeer(
     }, 16);
   }
 
-  function sendEventControl(state: PeerState, control: TeamProtocolV1CurrentEventControl | WorkflowSpotControl) {
+  function sendConversationDeltaScope(state: PeerState) {
+    const agentIds = conversationDeltaScope;
+    if (!agentIds || !state.hostCapabilities.includes(CONVERSATION_DELTA_SCOPE_CAPABILITY)) return;
+    void runPeerEffect(sendEventControl(state, { type: CONVERSATION_DELTA_SCOPE_CONTROL, agentIds })).catch(
+      () => undefined,
+    );
+  }
+
+  function sendEventControl(
+    state: PeerState,
+    control: TeamProtocolV1CurrentEventControl | WorkflowSpotControl | ConversationDeltaScopeControl,
+  ) {
     return Effect.fn("RemotePeer.sendEventControl")(function* () {
       yield* sendPayload(
         state,
@@ -2755,7 +2780,10 @@ export function createRemoteTeamPeer(
           encodeTeamProtocolV2Frame({
             version: 2,
             type: "event-control",
-            control: control.type === WORKFLOW_SPOT_CONTROL ? control : toWireTeamProtocolV1ClientEvent(control),
+            control:
+              control.type === WORKFLOW_SPOT_CONTROL || control.type === CONVERSATION_DELTA_SCOPE_CONTROL
+                ? control
+                : toWireTeamProtocolV1ClientEvent(control),
           }),
         ),
       );

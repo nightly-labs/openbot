@@ -1,5 +1,6 @@
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
+import { type ConversationDeltaScopeControl, conversationDeltaScopeControl } from "./conversation-delta-scope-v1";
 import { decodeSyncClientMessage, type SyncClientMessage } from "./sync-v1";
 import { type WorkflowSpotControl, workflowSpotControl } from "./workflow-presence-v1";
 
@@ -90,6 +91,7 @@ export type TeamProtocolV2EventFrame =
         | { type: "team-typing"; botId: string | null; typing: boolean }
         | { type: "team-direct-typing"; recipientMemberId: string; typing: boolean }
         | WorkflowSpotControl
+        | ConversationDeltaScopeControl
         | SyncClientMessage;
     };
 
@@ -302,6 +304,8 @@ export function decodeTeamProtocolV2EventFrame(value: string | unknown): TeamPro
     }
     const spot = workflowSpotControl(frame.control);
     if (spot) return { version: 2, type: "event-control", control: spot };
+    const deltaScope = conversationDeltaScopeControl(frame.control);
+    if (deltaScope) return { version: 2, type: "event-control", control: deltaScope };
   }
   throw invalid("event frame");
 }

@@ -30,6 +30,7 @@ export type RemoteTeamBridgeHandle = {
   networkChanged: (value: BridgeJson) => void;
   cancelUpload: (value: BridgeJson) => void;
   sendSync: (message: BridgeJson) => void;
+  setConversationDeltaScope: (agentIds: BridgeJson) => void;
 };
 
 interface RemoteTeamBridgeProps extends Omit<RemoteTeamPeerActions, "onTeamEvent"> {
@@ -227,6 +228,10 @@ export default function RemoteTeamBridge({
     }
     if (message) void peer.sendSync(message).catch(() => undefined);
   }).current;
+  const setConversationDeltaScope = useRef((value: unknown) => {
+    if (Array.isArray(value) && value.every((agentId) => typeof agentId === "string"))
+      peer.setConversationDeltaScope(value);
+  }).current;
 
   useDOMImperativeHandle<RemoteTeamBridgeHandle>(
     ref ?? null,
@@ -238,8 +243,9 @@ export default function RemoteTeamBridge({
       networkChanged,
       cancelUpload,
       sendSync,
+      setConversationDeltaScope,
     }),
-    [views, desktopStreams, teamCommands, setActive, networkChanged, cancelUpload, sendSync],
+    [views, desktopStreams, teamCommands, setActive, networkChanged, cancelUpload, sendSync, setConversationDeltaScope],
   );
 
   const readySent = useRef(false);

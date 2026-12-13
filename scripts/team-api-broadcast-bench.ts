@@ -7,6 +7,7 @@ import type { AgentEvent, AgentRuntimeSnapshot, AgentSummary, ConversationMessag
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { TEAM_PROTOCOL_V1_WEBSOCKET } from "@openbot/contracts/team-protocol";
+import { CONVERSATION_DELTA_SCOPE_CONTROL } from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import { TEAM_CURRENT_CAPABILITIES } from "@openbot/contracts/team-protocol/current";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
@@ -26,7 +27,9 @@ const SEATS = 3;
 const SOCKET_DEADLINE_MS = 60_000;
 const DELTA_WORDS = ["The ", "host ", "streams ", "one ", "reply ", "to ", "each ", "joined ", "client. "];
 
-type Scope = "chat" | "status";
+type Scope = "chat" | "status" | "open-chat" | "other-chat";
+const SCOPES: readonly Scope[] = ["chat", "status", "open-chat", "other-chat"];
+const OTHER_AGENT_ID = "agent-other";
 
 interface Options {
   clients: number[];
@@ -108,10 +111,11 @@ function parseOptions(argv: readonly string[]): Options {
     else if (flag === "--snapshot-every") options.snapshotEvery = parseList(value, flag)[0] ?? options.snapshotEvery;
     else if (flag === "--scopes") {
       const scopes = value.split(",").map((part) => part.trim());
-      if (scopes.length === 0 || scopes.some((scope) => scope !== "chat" && scope !== "status")) {
-        throw new Error("--scopes must be a list of chat and status.");
+      const isScope = (scope: string): scope is Scope => SCOPES.some((known) => known === scope);
+      if (scopes.length === 0 || !scopes.every(isScope)) {
+        throw new Error(`--scopes must be a list of ${SCOPES.join(", ")}.`);
       }
-      options.scopes = scopes.filter((scope): scope is Scope => scope === "chat" || scope === "status");
+      options.scopes = scopes.filter(isScope);
     } else if (flag === "--budget") options.budget = parseBudget(value);
     else throw new Error(`Unknown flag ${argument}. Use --clients, --deltas, --snapshot-every, --scopes or --budget.`);
   }
@@ -210,6 +214,7 @@ interface BenchClient {
   bytes: number;
   byType: Map<string, number>;
   runtimeSnapshotsSeen: number;
+  barriers: Set<string>;
   turnCompleted: boolean;
   completionSnapshot: boolean;
   wake: (() => void) | null;
@@ -222,6 +227,11 @@ function messageType(data: string): string {
   } catch {
     return "unparsed";
   }
+}
+
+function barrierId(data: string): string {
+  const value = JSON.parse(data);
+  return isDynamicRecord(value) && isString(value.id) ? value.id : "";
 }
 
 function waitFor(client: BenchClient, ready: () => boolean, what: string): Promise<void> {
@@ -252,6 +262,7 @@ async function openClient(port: number, token: string, includeConversations: boo
     bytes: 0,
     byType: new Map(),
     runtimeSnapshotsSeen: 0,
+    barriers: new Set(),
     turnCompleted: false,
     completionSnapshot: false,
     wake: null,
@@ -259,6 +270,7 @@ async function openClient(port: number, token: string, includeConversations: boo
   socket.addEventListener("message", (message) => {
     const data = String(message.data);
     const type = messageType(data);
+    if (type === "sync-barrier") client.barriers.add(barrierId(data));
     if (type === "runtime-snapshot") {
       client.runtimeSnapshotsSeen += 1;
       if (client.turnCompleted) client.completionSnapshot = true;
@@ -282,6 +294,28 @@ async function openClient(port: number, token: string, includeConversations: boo
   socket.send(JSON.stringify({ type: "runtime-snapshot-request" }));
   await waitFor(client, () => client.runtimeSnapshotsSeen >= 2, "the requested runtime snapshot");
   return client;
+}
+
+async function sendDeltaScope(client: BenchClient, scope: "open-chat" | "other-chat"): Promise<void> {
+  const barrier = `delta-scope-${scope}`;
+  client.socket.send(
+    JSON.stringify({
+      type: CONVERSATION_DELTA_SCOPE_CONTROL,
+      agentIds: [scope === "open-chat" ? AGENT_ID : OTHER_AGENT_ID],
+    }),
+  );
+  client.socket.send(JSON.stringify({ type: "sync-barrier", id: barrier }));
+  await waitFor(client, () => client.barriers.has(barrier), "the sync barrier after the delta scope");
+}
+
+function deltaScopeFailures(result: RunResult): string[] {
+  const deltas = result.perClient.messagesByType["conversation-delta"] ?? 0;
+  const completed = result.perClient.messagesByType["turn-completed"] ?? 0;
+  if (result.scope === "open-chat" && deltas !== result.deltas)
+    return [`open-chat got ${deltas} of ${result.deltas} deltas for the agent in its scope.`];
+  if (result.scope === "other-chat" && (deltas !== 0 || completed !== 1))
+    return [`other-chat got ${deltas} deltas and ${completed} turn completions for an agent outside its scope.`];
+  return [];
 }
 
 async function closeClient(client: BenchClient): Promise<void> {
@@ -494,12 +528,14 @@ async function sessionTokens(count: number): Promise<string[]> {
 }
 
 async function run(port: number, tokens: readonly string[], clientCount: number, scope: Scope): Promise<RunResult> {
-  const includeConversations = scope === "chat";
+  const includeConversations = scope !== "status";
   const clients: BenchClient[] = [];
   try {
     for (let index = 0; index < clientCount; index += 1) {
       const token = tokens[index % tokens.length] ?? "";
-      clients.push(await openClient(port, token, includeConversations));
+      const client = await openClient(port, token, includeConversations);
+      clients.push(client);
+      if (scope === "open-chat" || scope === "other-chat") await sendDeltaScope(client, scope);
     }
     const events = replayEvents(options.deltas, options.snapshotEvery);
     for (const client of clients) client.counting = true;
@@ -600,6 +636,7 @@ try {
     for (const scope of options.scopes) {
       const result = await run(port, tokens, clientCount, scope);
       results.push(result);
+      failures.push(...deltaScopeFailures(result));
       process.stdout.write(
         `${clientCount} clients, ${scope}: ${result.host.stringifyCalls} stringify calls (${result.host.stringifyPerEvent}/event), ` +
           `${result.host.runtimeSnapshots} runtime snapshots, ${result.perClient.messages.max} messages and ` +

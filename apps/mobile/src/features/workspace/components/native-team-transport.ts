@@ -319,6 +319,9 @@ export function createNativeTeamTransport(
       if (closed) throw new Error(sourceText("error.remote.hostConnectionOffline"));
       void peer.sendSync(message).catch(() => undefined);
     },
+    setConversationDeltaScope(agentIds) {
+      if (!closed) peer.setConversationDeltaScope(agentIds);
+    },
   };
 
   return {

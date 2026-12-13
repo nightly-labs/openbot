@@ -77,6 +77,7 @@ export interface RemoteTeamTransportRef {
   ): Promise<{ status: number; body: unknown }>;
   openRemoteDesktopStream(path: string, listener: (event: RemoteDesktopRelayEvent) => void): RemoteDesktopStream | null;
   sendSync(message: SyncClientMessage): void;
+  setConversationDeltaScope(agentIds: readonly string[]): void;
 }
 
 export type RemoteDesktopConnection = Pick<RemoteTeamTransportRef, "fetchRaw" | "openRemoteDesktopStream">;
@@ -126,6 +127,7 @@ export const RemoteTeamTransport = memo(
     latest.current = { props, refreshProfile };
 
     const bridge = useRef<RemoteTeamBridgeHandle>(null);
+    const deltaScope = useRef<string[] | null>(null);
     const deliverCommands = useCallback((commands: RemoteTeamCommand[]) => {
       const teamCommands = bridge.current?.teamCommands;
       if (typeof teamCommands === "function" && commands.length > 0) teamCommands(commands);
@@ -289,6 +291,10 @@ export const RemoteTeamTransport = memo(
               : message,
           );
         },
+        setConversationDeltaScope: (agentIds) => {
+          deltaScope.current = [...agentIds];
+          bridge.current?.setConversationDeltaScope?.(deltaScope.current);
+        },
       }),
       [enqueue, sendViewCommand, sendDesktopCommand, backgroundLane, newPage],
     );
@@ -304,6 +310,7 @@ export const RemoteTeamTransport = memo(
         `${latest.current.props.hostId} page ready, load ${pageLoads.current}, ${outstanding.length} commands waiting`,
       );
       sendActive(latest.current.props.active);
+      if (deltaScope.current) bridge.current?.setConversationDeltaScope?.(deltaScope.current);
       latest.current.props.onPhase?.("bridge");
       if (pageLoads.current > 1) latest.current.props.onNewPage?.();
       deliverCommands(outstanding);

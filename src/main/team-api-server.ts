@@ -130,6 +130,10 @@ import {
   SYNC_ONLY_RELOAD_CAPABILITY,
 } from "@openbot/contracts/team-protocol/conditional-read-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
+import {
+  CONVERSATION_DELTA_SCOPE_CAPABILITY,
+  conversationDeltaScopeControl,
+} from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import {
   AGENT_ADMIN_CAPABILITY,
@@ -764,6 +768,7 @@ interface EventClientState {
   capabilities: Set<string>;
   capabilitiesDeclared: boolean;
   includeConversationEvents: boolean;
+  deltaAgentIds: ReadonlySet<string> | null;
   typingAgentId: string | null;
   typingTimer: ReturnType<typeof setTimeout> | null;
   directTypingRecipientId: string | null;
@@ -2446,6 +2451,7 @@ export class TeamApiServer {
       if (event.type === "queue-changed" && supportsRuntimeSnapshots && !connection.includeConversationEvents) {
         continue;
       }
+      if (event.type === "conversation-delta" && connection.deltaAgentIds?.has(event.agentId) === false) continue;
       const { member, blocked, key: blockedKey } = accessFor(connection);
       if (
         (event.type === "crm-changed" || event.type === "provider-accounts-changed") &&
@@ -2930,6 +2936,7 @@ export class TeamApiServer {
       ),
       capabilitiesDeclared: !acceptsCapabilityDeclaration,
       includeConversationEvents: !supportsSnapshotTransport,
+      deltaAgentIds: null,
       typingAgentId: null,
       typingTimer: null,
       directTypingRecipientId: null,
@@ -2983,6 +2990,13 @@ export class TeamApiServer {
           if (!connection.capabilities.has(WORKFLOW_PRESENCE_CAPABILITY) || !this.#options.workflows)
             throw new Error("Workflow presence is not enabled for this client.");
           this.#workflowPresence.update(connection, presenceSeat, spot);
+          return;
+        }
+        const deltaScope = conversationDeltaScopeControl(parsed);
+        if (deltaScope) {
+          if (!connection.capabilities.has(CONVERSATION_DELTA_SCOPE_CAPABILITY))
+            throw new Error("Conversation delta scope is not enabled for this client.");
+          connection.deltaAgentIds = new Set(deltaScope.agentIds);
           return;
         }
         const sync = decodeSyncClientMessage(parsed);

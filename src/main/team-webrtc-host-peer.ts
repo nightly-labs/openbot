@@ -28,6 +28,7 @@ import {
   isConditionalReadRevision,
   isConditionalReadRoute,
 } from "@openbot/contracts/team-protocol/conditional-read-v1";
+import { CONVERSATION_DELTA_SCOPE_CONTROL } from "@openbot/contracts/team-protocol/conversation-delta-scope-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
@@ -267,6 +268,7 @@ export class TeamWebRtcHostPeer {
   readonly #events = new Map<number, string>();
   #eventCharacters = 0;
   #peerCapabilities = new Set<string>();
+  #deltaScope: string | null = null;
   #peerId: string | null = null;
   readonly #hostId: string;
   #localApiPort: number | null = null;
@@ -1251,6 +1253,7 @@ export class TeamWebRtcHostPeer {
         capabilities: TEAM_CURRENT_CAPABILITIES.filter((capability) => this.#peerCapabilities.has(capability)),
       }),
     );
+    if (this.#deltaScope) this.#eventsSocket.send(this.#deltaScope);
   }
 
   #scheduleLocalEventsReconnect(): void {
@@ -1284,6 +1287,11 @@ export class TeamWebRtcHostPeer {
         else if (this.#pendingSyncControls.length < MAXIMUM_PENDING_SYNC_CONTROLS)
           this.#pendingSyncControls.push(JSON.stringify(control));
         else return yield* new RemoteWorkflowError({ cause: new Error("Too many sync controls are waiting.") });
+        return;
+      }
+      if (control.type === CONVERSATION_DELTA_SCOPE_CONTROL) {
+        this.#deltaScope = JSON.stringify(control);
+        socket?.send(this.#deltaScope);
         return;
       }
       socket?.send(
