@@ -170,6 +170,8 @@ agents.
 
 **Marketplace → Apps → WhatsApp** opens on the WhatsApp agent. This uses the official WhatsApp Agent
 Platform (`https://api.whatsapp.com/agent/v1`). Only you can write to the agent, in your own WhatsApp.
+It cannot post in groups. For groups, or when WhatsApp has no **Settings → Agents**, link a number as
+a device (see below).
 
 1. In WhatsApp on your phone, open **Settings → Agents → Add an agent**. Type a name and copy the API
    key.
@@ -180,7 +182,8 @@ Each key has one answering agent. WhatsApp allows up to 5 agents, so you can con
 **Disconnect** deletes the key in OpenBot and keeps the agent and its conversations. To remove the
 agent from WhatsApp too, delete it in WhatsApp → Settings → Agents. When WhatsApp stops accepting a
 key, the row shows **Connect again**: make a new key and paste it. The row keeps its agent and its
-conversations. The legacy switch is at the top of the page.
+conversations. The switch **Link a number as a device** is at the top of the page. The connect dialog
+also has **Link a number instead**, which closes the dialog and opens the linked-number page.
 
 What happens in the agent chat:
 
@@ -193,9 +196,9 @@ What happens in the agent chat:
 - The messages are not end-to-end encrypted. See [PRIVACY.md](../PRIVACY.md#whatsapp-connections).
 - WhatsApp limits each key to 12 sends and 15 polls a minute.
 
-### Legacy: link a number as a device
+### Link a number as a device
 
-Turn on **Legacy: link a number as a device** on the WhatsApp page. The switch is on when a number is
+Turn on **Link a number as a device** on the WhatsApp page. The switch is on when a number is
 already linked.
 
 A WhatsApp number links to this computer as a device, as WhatsApp Web does. The messages go directly

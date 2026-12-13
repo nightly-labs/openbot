@@ -87,6 +87,7 @@ export function WhatsAppAgentPanel(
     setup: WhatsAppAgentSetupProps;
     hostName?: string | undefined;
     legacySwitch: JSX.Element;
+    onLinkNumber: () => void;
   },
 ) {
   const { t } = useText();
@@ -213,6 +214,10 @@ export function WhatsAppAgentPanel(
           props.setup.onConnect(token, agentId, connecting()?.replaceWorkspaceId ?? null, () => setConnecting(null))
         }
         onClose={() => setConnecting(null)}
+        onLinkNumber={() => {
+          setConnecting(null);
+          props.onLinkNumber();
+        }}
       />
       <DisconnectDialog
         connection={disconnecting()}
@@ -232,6 +237,7 @@ function ConnectDialog(props: {
   busy: boolean;
   onConnect: (token: string, agentId: string) => void;
   onClose: () => void;
+  onLinkNumber: () => void;
 }) {
   const { t } = useText();
   const [form, setForm] = createStore({ token: "", agentId: "", invalid: false });
@@ -268,6 +274,11 @@ function ConnectDialog(props: {
       onSubmit={submit}
       footer={
         <>
+          <Show when={props.start?.replaceWorkspaceId === null}>
+            <Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={props.onLinkNumber}>
+              {t("connector.whatsappAgent.linkNumberInstead")}
+            </Button>
+          </Show>
           <Button type="button" size="sm" variant="ghost" onClick={props.onClose}>
             {t("common.cancel")}
           </Button>
@@ -411,6 +422,7 @@ export function WhatsAppConnectorPanel(props: WhatsAppConnectorPanelProps) {
             setup={setup()}
             hostName={props.hostName}
             legacySwitch={legacySwitch()}
+            onLinkNumber={() => setLegacyChoice(true)}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
