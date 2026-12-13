@@ -111,7 +111,7 @@ export const messages = {
   "files.folder.changeFailed": "Klasörler değiştirilemedi",
   "files.drag.onlyAgent": "Yalnızca {name} içinde taşınabilir",
   "files.drag.mixedAgents": "Birden fazla ajanın dosyaları birlikte taşınamaz",
-  "files.action.reveal": "Finder'da göster",
+  "files.action.reveal": "Klasörde göster",
   "files.action.showInChat": "Sohbette aç",
   "files.action.moreActions": "{name} için diğer işlemler",
   "files.status.missing": "Yok",

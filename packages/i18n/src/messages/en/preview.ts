@@ -6,7 +6,7 @@ export const messages = defineMessages("preview", {
   "preview.panel.copy": "Copy file text",
   "preview.panel.openExternally": "Open file externally",
   "preview.panel.download": "Download file",
-  "preview.panel.reveal": "Show file in Finder",
+  "preview.panel.reveal": "Show file in folder",
   "preview.panel.transfer.title": "Downloading from server",
   "preview.panel.transfer.speed": "{size}/s",
   "preview.panel.transfer.timeLeft": "{time} left",

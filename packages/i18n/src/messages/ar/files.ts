@@ -170,7 +170,7 @@ export const messages = {
   "files.folder.changeFailed": "تعذّر تغيير المجلدات",
   "files.drag.onlyAgent": "يمكن النقل داخل {name} فقط",
   "files.drag.mixedAgents": "لا يمكن نقل ملفات أكثر من وكيل معًا",
-  "files.action.reveal": "إظهار في Finder",
+  "files.action.reveal": "إظهار في المجلد",
   "files.action.showInChat": "إظهار في الدردشة",
   "files.action.moreActions": "إجراءات أخرى لـ {name}",
   "files.status.missing": "غير موجود",

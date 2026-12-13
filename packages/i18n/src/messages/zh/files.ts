@@ -103,7 +103,7 @@ export const messages = {
   "files.folder.changeFailed": "无法更改文件夹",
   "files.drag.onlyAgent": "只能在 {name} 内移动",
   "files.drag.mixedAgents": "不能同时移动多个智能体的文件",
-  "files.action.reveal": "在访达中显示",
+  "files.action.reveal": "在文件夹中显示",
   "files.action.showInChat": "在聊天中显示",
   "files.action.moreActions": "更多关于 {name} 的操作",
   "files.status.missing": "找不到文件",

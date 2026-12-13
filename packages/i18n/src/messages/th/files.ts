@@ -93,7 +93,7 @@ export const messages = {
   "files.folder.changeFailed": "เปลี่ยนโฟลเดอร์ไม่สำเร็จ",
   "files.drag.onlyAgent": "ย้ายได้เฉพาะภายใน {name}",
   "files.drag.mixedAgents": "ย้ายไฟล์ของเอเจนต์มากกว่าหนึ่งตัวพร้อมกันไม่ได้",
-  "files.action.reveal": "แสดงใน Finder",
+  "files.action.reveal": "แสดงในโฟลเดอร์",
   "files.action.showInChat": "แสดงในแชท",
   "files.action.moreActions": "การดำเนินการเพิ่มเติมสำหรับ {name}",
   "files.status.missing": "ไม่พบ",

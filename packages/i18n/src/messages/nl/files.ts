@@ -105,7 +105,7 @@ export const messages = {
   "files.folder.changeFailed": "Kan de mappen niet wijzigen",
   "files.drag.onlyAgent": "Kan alleen binnen {name} worden verplaatst",
   "files.drag.mixedAgents": "Bestanden van meer dan één agent kunnen niet samen worden verplaatst",
-  "files.action.reveal": "Toon in Finder",
+  "files.action.reveal": "Toon in map",
   "files.action.showInChat": "Toon in chat",
   "files.action.moreActions": "Meer acties voor {name}",
   "files.status.missing": "Niet gevonden",

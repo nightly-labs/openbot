@@ -97,7 +97,7 @@ export const messages = {
   "files.folder.changeFailed": "フォルダを変更できませんでした",
   "files.drag.onlyAgent": "{name} の中でのみ移動できます",
   "files.drag.mixedAgents": "複数のエージェントのファイルはまとめて移動できません",
-  "files.action.reveal": "Finder で表示",
+  "files.action.reveal": "フォルダーで表示",
   "files.action.showInChat": "チャットで表示",
   "files.action.moreActions": "{name} のその他の操作",
   "files.status.missing": "見つかりません",

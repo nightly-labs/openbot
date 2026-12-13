@@ -114,7 +114,7 @@ export const messages = {
   "files.folder.changeFailed": "Die Ordner konnten nicht geändert werden",
   "files.drag.onlyAgent": "Nur innerhalb von {name} verschiebbar",
   "files.drag.mixedAgents": "Dateien mehrerer Agenten können nicht zusammen verschoben werden",
-  "files.action.reveal": "Im Finder anzeigen",
+  "files.action.reveal": "Im Ordner anzeigen",
   "files.action.showInChat": "Im Chat anzeigen",
   "files.action.moreActions": "Weitere Aktionen für {name}",
   "files.status.missing": "Nicht gefunden",

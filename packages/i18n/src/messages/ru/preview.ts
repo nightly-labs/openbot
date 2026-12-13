@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "Копировать текст файла",
   "preview.panel.openExternally": "Открыть файл в другом приложении",
   "preview.panel.download": "Загрузить файл",
-  "preview.panel.reveal": "Показать в Finder",
+  "preview.panel.reveal": "Показать в папке",
   "preview.panel.transfer.title": "Загрузка с сервера",
   "preview.panel.transfer.speed": "{size}/с",
   "preview.panel.transfer.timeLeft": "осталось {time}",

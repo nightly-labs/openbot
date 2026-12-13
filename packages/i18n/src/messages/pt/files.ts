@@ -108,7 +108,7 @@ export const messages = {
   "files.folder.changeFailed": "Não foi possível alterar as pastas",
   "files.drag.onlyAgent": "Só pode ser movido dentro de {name}",
   "files.drag.mixedAgents": "Arquivos de mais de um agente não podem ser movidos juntos",
-  "files.action.reveal": "Revelar no Finder",
+  "files.action.reveal": "Mostrar na pasta",
   "files.action.showInChat": "Exibir no chat",
   "files.action.moreActions": "Outras ações para {name}",
   "files.status.missing": "Não localizado",

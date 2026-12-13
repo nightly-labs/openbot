@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "คัดลอกข้อความในไฟล์",
   "preview.panel.openExternally": "เปิดไฟล์ในแอปอื่น",
   "preview.panel.download": "ดาวน์โหลดไฟล์",
-  "preview.panel.reveal": "แสดงไฟล์ใน Finder",
+  "preview.panel.reveal": "แสดงไฟล์ในโฟลเดอร์",
   "preview.panel.transfer.title": "กำลังดาวน์โหลดจากเซิร์ฟเวอร์",
   "preview.panel.transfer.speed": "{size}/วินาที",
   "preview.panel.transfer.timeLeft": "เหลืออีก {time}",
