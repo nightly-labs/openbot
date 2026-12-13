@@ -416,7 +416,11 @@ export function ProviderPicker(props: ProviderPickerProps) {
               const retry = () =>
                 props.onboarding &&
                 (primaryAction() === "retry" || (primaryAction() === "connect" && state() === "error"));
-              const run = (current: ProviderAction) => (runtimeStatus() ? runAction(current) : connect());
+              const run = (current: ProviderAction) => {
+                if (props.onboarding && (current === "download" || current === "retry")) props.onChange(option().id);
+                if (runtimeStatus()) runAction(current);
+                else connect();
+              };
               const fallback = () =>
                 codeFallbackOffered() || (props.onboarding && signingIn() && alternative() !== null);
               const fallbackText = () => {
@@ -964,10 +968,14 @@ function SetupDetail(props: { option: ProviderPickerOption; row: ProviderRow }) 
   const detail = () => {
     const status = error() ?? pending();
     if (status) return status;
+    if (!props.row.runtimeReady()) return props.option.description;
     if (props.option.state === "outdated") return t("provider.status.updateRequired");
     if (props.row.updatable()) return t("provider.status.updateAvailable");
     const message = props.row.statusMessage();
-    if (message && message !== agentProviderDescriptor(props.option.id).signInMessage) return sourceText(message);
+    const canConnect = props.row.connectKind() || props.row.keyConnect() || props.row.connectOptional();
+    if (message && (!canConnect || message !== agentProviderDescriptor(props.option.id).signInMessage)) {
+      return sourceText(message);
+    }
     return props.option.email ?? props.option.description ?? props.row.version();
   };
   return (

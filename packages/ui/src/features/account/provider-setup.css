@@ -1,3 +1,8 @@
+.provider-picker-setup .provider-setup-detail {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .provider-picker-setup .provider-setup-detail[data-pending] {
   color: var(--openbot-onboarding-free);
 }

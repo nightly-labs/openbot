@@ -53,7 +53,7 @@ export interface SetupProviderProps {
   providerAvailableVersions?: Partial<Record<AgentProviderId, string | null>> | undefined;
   onUpdateProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   onCancelProviderSignIn?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
-  onDownloadProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
+  onDownloadProvider?: ((provider: AgentProviderId, presentation?: "inline") => void | Promise<void>) | undefined;
   onCancelProviderDownload?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   onInstallProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -419,9 +419,9 @@ export function createSetupProviders(
     if (focusRefreshTimer) clearTimeout(focusRefreshTimer);
   });
 
-  function providerName(provider: AgentProviderId): string {
+  function providerName(provider: AgentProviderId | null): string {
     return (
-      SETUP_PROVIDERS.find((candidate) => candidate.id === provider)?.name ?? t("onboarding.provider.fallbackName")
+      providerOptions().find((candidate) => candidate.id === provider)?.name ?? t("onboarding.provider.fallbackName")
     );
   }
 
@@ -461,6 +461,22 @@ export function createSetupProviders(
     return followSignIn(provider, (connection) => connection.connectInMainlandChina?.(provider) ?? Promise.resolve());
   }
 
+  function prepareSignIn(provider: AgentProviderId): void {
+    setError("");
+    setProviderErrors((current) => ({ ...current, [provider]: undefined }));
+    refreshedConnectionStates.delete(provider);
+    connectionStartingMessages.set(
+      provider,
+      props.agentStatus.providers?.find((candidate) => candidate.id === provider)?.message ?? null,
+    );
+  }
+
+  function alternativeSignIn(provider: AgentProviderId): void {
+    chooseProvider(provider);
+    prepareSignIn(provider);
+    props.connection?.alternative(provider);
+  }
+
   async function followSignIn(
     provider: AgentProviderId,
     start: (connection: ProviderConnectionApi) => Promise<void>,
@@ -473,14 +489,8 @@ export function createSetupProviders(
       await start(connection);
       return true;
     }
-    setError("");
-    setProviderErrors((current) => ({ ...current, [provider]: undefined }));
+    prepareSignIn(provider);
     providersAwaitingFocusRefresh.add(provider);
-    refreshedConnectionStates.delete(provider);
-    connectionStartingMessages.set(
-      provider,
-      props.agentStatus.providers?.find((candidate) => candidate.id === provider)?.message ?? null,
-    );
     try {
       await start(connection);
       return true;
@@ -493,11 +503,11 @@ export function createSetupProviders(
 
   async function downloadProvider(provider: AgentProviderId): Promise<boolean> {
     if (!props.onDownloadProvider) return true;
-    chooseProvider(provider);
+    keepProviderRows();
     setError("");
     setProviderErrors((current) => ({ ...current, [provider]: undefined }));
     try {
-      await props.onDownloadProvider(provider);
+      await props.onDownloadProvider(provider, "inline");
       return true;
     } catch (cause) {
       setError(t("onboarding.error.download", { provider: providerName(provider) }), cause);
@@ -534,6 +544,8 @@ export function createSetupProviders(
   return {
     props,
     options: providerOptions,
+    providerName,
+    alternativeSignIn,
     rows: providerRows,
     customInMore,
     selectedProvider,
@@ -600,10 +612,7 @@ export function SetupProviderPicker(props: SetupProviderPickerProps) {
       ? {
           connectKind: api.connectKind,
           alternativeKind: api.alternativeKind,
-          alternative: (provider) => {
-            props.providers.chooseProvider(provider);
-            api.alternative(provider);
-          },
+          alternative: props.providers.alternativeSignIn,
           connect: async (provider) => {
             await props.providers.connectProvider(provider);
           },

@@ -356,7 +356,7 @@ export function InitialSetup(props: InitialSetupProps) {
                       ? t("onboarding.setup.continueWith", {
                           provider: providers.customSelected()
                             ? t("provider.custom.name")
-                            : providerName(selectedProvider()),
+                            : providers.providerName(selectedProvider()),
                         })
                       : t("onboarding.setup.chooseProvider")}
               </Button>
@@ -374,8 +374,4 @@ function RouteArrow() {
       <path d="M4 10h11M11 6l4 4-4 4" />
     </svg>
   );
-}
-
-function providerName(provider: AgentProviderId | null): string {
-  return provider === null ? agentProviderName("codex") : agentProviderName(provider);
 }

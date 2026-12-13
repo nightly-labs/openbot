@@ -2,7 +2,7 @@ import type { AgentModelId, AgentProviderId } from "@openbot/contracts/ipc";
 import { Button, ErrorReference, IconButton, X } from "@openbot/ui";
 import { SwapLabel } from "@openbot/ui/components/SwapLabel";
 import { useText } from "@openbot/ui/text";
-import { createSignal, createUniqueId, onSettled, Show } from "solid-js";
+import { createSignal, createUniqueId, onSettled, Show, untrack } from "solid-js";
 import { listenForEscape } from "./onboarding-escape";
 import { createSetupProviders, SetupProviderPicker, type SetupProviderProps } from "./SetupProviderPicker";
 import { createSetupNext } from "./setup-next";
@@ -17,18 +17,19 @@ export interface ServerOnboardingProps {
 export function ServerOnboarding(props: ServerOnboardingProps) {
   const { t } = useText();
   const [screenElement, setScreenElement] = createSignal<HTMLElement | undefined>();
-  const providers = createSetupProviders(props.setup);
+  const providers = createSetupProviders(untrack(() => props.setup));
   const next = createSetupNext(providers);
   const reasonId = createUniqueId();
 
-  const busy = () => {
+  const blocked = () => {
     const option = next.selectedOption();
     const phase = option?.runtimeStatus?.phase;
-    return phase === "downloading" || phase === "finishing" || option?.connectionState === "connecting";
+    if (phase === "downloading" || phase === "finishing" || option?.connectionState === "connecting") return true;
+    return !providers.selectedProviderConnected() && !next.selectedAction();
   };
   const actionLabel = () => {
     const option = next.selectedOption();
-    if (!option || busy() || providers.selectedProviderConnected()) return t("onboarding.server.continue");
+    if (!option || blocked() || providers.selectedProviderConnected()) return t("onboarding.server.continue");
     const phase = option.runtimeStatus?.phase;
     if (phase === "not-downloaded") return t("provider.aria.download", { name: option.name });
     if (phase === "download-error" || option.state === "error") return t("provider.aria.retry", { name: option.name });
@@ -87,7 +88,7 @@ export function ServerOnboarding(props: ServerOnboardingProps) {
             type="button"
             variant="default"
             class="onboarding-next"
-            disabled={busy() || !next.selectedOption()}
+            disabled={blocked()}
             aria-describedby={next.blockedReason() ? reasonId : undefined}
             onClick={continueToAgent}
           >

@@ -1,6 +1,6 @@
 import type { AgentStatus, ProviderRuntimeStatus } from "@openbot/contracts/ipc";
 import { Toaster, toast } from "@openbot/ui";
-import { onCleanup } from "solid-js";
+import { merge, onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { hostSetupProviderProps } from "../src/features/onboarding/host-setup-provider-props";
@@ -105,6 +105,34 @@ export const ProviderSetup: StoryEntry = {
             onClose={args.onClose}
           />
         )}
+      />
+    </MockedOnboardingApi>
+  ),
+};
+
+export const CustomProviderDownload: StoryEntry = {
+  render: (args) => (
+    <MockedOnboardingApi>
+      <FakeProviderDownloads
+        render={(settings) => {
+          const setup = hostSetupProviderProps(
+            merge(settings, {
+              customProviders: [
+                {
+                  id: "studio-local",
+                  name: "Studio Local",
+                  baseUrl: "http://127.0.0.1:11434/v1",
+                  hasApiKey: false,
+                  models: [{ id: "qwen3-coder:30b", name: "Qwen3 Coder 30B" }],
+                },
+              ],
+              onAddCustomProvider: fn(async () => "restarted" as const),
+            }),
+          );
+          return (
+            <ServerOnboarding serverName="OpenBot" setup={setup} onContinue={args.onContinue} onClose={args.onClose} />
+          );
+        }}
       />
     </MockedOnboardingApi>
   ),
