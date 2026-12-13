@@ -1386,7 +1386,14 @@ function AccountRow(
                   {t("provider.account.remove")}
                 </DropdownMenu.Item>
               </Show>
-              <Show when={own() && !keyReplacesOwn() && state() === "connected" && props.onDisconnect}>
+              <Show
+                when={
+                  own() &&
+                  !keyReplacesOwn() &&
+                  (state() === "connected" || state() === "signed-out") &&
+                  props.onDisconnect
+                }
+              >
                 {(disconnect) => (
                   <>
                     <DropdownMenu.Separator />
