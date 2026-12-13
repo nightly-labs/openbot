@@ -37,7 +37,8 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
 
   function remember(element: HTMLElement): void {
     const identity = shownIdentity;
-    if (identity === undefined || placeToRestore || untrack(deps.covered) || !untrack(deps.loaded)) return;
+    if (identity === undefined || identity !== untrack(deps.identity) || placeToRestore) return;
+    if (untrack(deps.covered) || !untrack(deps.loaded)) return;
     if (deps.followsLatest()) {
       chatReadingPlaces.write(identity, undefined);
       return;

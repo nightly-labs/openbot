@@ -115,6 +115,7 @@ const HOLD_TEXT = {
 const STICK_DISTANCE = 48;
 
 const READER_INPUT_WINDOW_MS = 250;
+const PLACE_WAIT_FRAMES = 30;
 
 const UP_SCROLL_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "PageUp", "Home"]);
 
@@ -340,6 +341,19 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   function messageTop(element: HTMLElement, message: HTMLElement): number {
     return message.getBoundingClientRect().top - element.getBoundingClientRect().top;
   }
+  function firstMessageInView(element: HTMLElement): HTMLElement | undefined {
+    const messages = element.querySelectorAll<HTMLElement>("[data-chat-search-message]");
+    const viewTop = element.getBoundingClientRect().top;
+    let low = 0;
+    let high = messages.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const message = messages[middle];
+      if (message && message.getBoundingClientRect().bottom <= viewTop) low = middle + 1;
+      else high = middle;
+    }
+    return messages[low];
+  }
   function rememberPlace(element: HTMLElement): void {
     const taskId = shownTaskId;
     const places = props.readingPlaces;
@@ -348,15 +362,18 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       places.write(taskId, undefined);
       return;
     }
-    for (const message of element.querySelectorAll<HTMLElement>("[data-chat-search-message]")) {
-      const offset = messageTop(element, message);
-      const messageId = message.dataset.chatSearchMessage;
-      if (offset + message.offsetHeight <= 0 || !messageId) continue;
-      places.write(taskId, { messageId, offset });
-      return;
-    }
+    const message = firstMessageInView(element);
+    const messageId = message?.dataset.chatSearchMessage;
+    if (message && messageId) places.write(taskId, { messageId, offset: messageTop(element, message) });
   }
-  function restorePlace(element: HTMLElement): void {
+  let placeFrame: number | undefined;
+  function stopPlaceWait(): void {
+    if (placeFrame !== undefined) cancelAnimationFrame(placeFrame);
+    placeFrame = undefined;
+  }
+  onCleanup(stopPlaceWait);
+  function restorePlace(element: HTMLElement, frame = 0): void {
+    stopPlaceWait();
     const place = placeToRestore;
     if (!place) return;
     const message = element.querySelector<HTMLElement>(`[data-chat-search-message="${CSS.escape(place.messageId)}"]`);
@@ -366,7 +383,11 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       return;
     }
     const messages = untrack(() => props.messages);
-    if (messages.length === 0 || messages.some((shown) => shown.id === place.messageId)) return;
+    if (messages.length === 0) return;
+    if (frame < PLACE_WAIT_FRAMES && messages.some((shown) => shown.id === place.messageId)) {
+      placeFrame = requestAnimationFrame(() => restorePlace(element, frame + 1));
+      return;
+    }
     placeToRestore = undefined;
     atEnd = true;
     element.scrollTop = element.scrollHeight;
