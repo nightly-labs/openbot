@@ -2797,11 +2797,13 @@ export class TurnLifecycle {
     if (!this.#runningTurns.has(turnId)) return;
     const snapshot = this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
     const lastItemId = this.#lastTurnItems.get(turnId);
-    const answer = this.#turnAnswers(snapshot, turnId).find(
-      (message) => message.id === lastItemId && isReplyAnswer(message),
+    const answers = this.#turnAnswers(snapshot, turnId).filter(
+      (message) => isCutAnswer(message) || (message.id === lastItemId && isReplyAnswer(message)),
     );
-    if (!answer) return;
-    this.#retriedAnswers.set(turnId, (this.#retriedAnswers.get(turnId) ?? new Set<string>()).add(answer.id));
+    if (answers.length === 0) return;
+    const retried = this.#retriedAnswers.get(turnId) ?? new Set<string>();
+    for (const answer of answers) retried.add(answer.id);
+    this.#retriedAnswers.set(turnId, retried);
   }
 
   #dropRetriedAnswers(agentId: string, snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
@@ -2810,9 +2812,13 @@ export class TurnLifecycle {
     this.#retriedAnswers.delete(turnId);
     const threadId = snapshot.threadId;
     const replaced = this.#turnAnswers(snapshot, turnId)
-      .filter((answer) => answer.id !== replacementId && retried.has(answer.id) && isReplyAnswer(answer))
+      .filter(
+        (answer) =>
+          answer.id !== replacementId && retried.has(answer.id) && (isReplyAnswer(answer) || isCutAnswer(answer)),
+      )
       .map((answer) => answer.id);
     if (!threadId || replaced.length === 0) return;
+    this.#deltas.flushTurn(turnId);
     const held = this.#heldQuietAnswers.get(turnId);
     for (const id of replaced) held?.delete(id);
     const revision = this.#store.database.persistConversationChanges({
@@ -5302,6 +5308,15 @@ function isReplyAnswer(message: ConversationMessage): boolean {
     message.author === "assistant" &&
     message.itemType === "final_answer" &&
     message.status === "completed" &&
+    message.text.trim() !== ""
+  );
+}
+
+function isCutAnswer(message: ConversationMessage): boolean {
+  return (
+    message.author === "assistant" &&
+    message.itemType === "final_answer" &&
+    message.status === "streaming" &&
     message.text.trim() !== ""
   );
 }
