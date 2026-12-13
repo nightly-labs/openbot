@@ -1995,12 +1995,12 @@ try {
       current.service.askGeminiLive({
         sessionId: voice.sessionId,
         callId: "fix-files",
-        request: `Fix a.ts and b.ts. ${verdicts(
-          { verdict: "continue", missing: "Fix b.ts.", delayMs: 3_000 },
+        request: `Fix voice-a.ts and voice-b.ts. ${verdicts(
+          { verdict: "continue", missing: "Fix voice-b.ts.", delayMs: 3_000 },
           { verdict: "done" },
         )} ${plan(
-          { steps: [], commands: ["fix a.ts"], answer: "I fixed a.ts." },
-          { steps: [], commands: ["fix b.ts"], answer: "I fixed b.ts." },
+          { steps: [], commands: ["fix voice-a.ts"], answer: "I fixed voice-a.ts." },
+          { steps: [], commands: ["fix voice-b.ts"], answer: "I fixed voice-b.ts." },
         )}`,
         heard: [],
       }),
@@ -2013,7 +2013,7 @@ try {
     assert.deepEqual(answers(), [], "The voice waits while the check runs.");
     await waitFor("the voice answer", () => answers().length > 0);
     assert.equal(turnsSince(mark).length, 2, "The continuation turn ran before the voice answer.");
-    assert.deepEqual(answers(), ["I fixed b.ts."], "The voice hears only the final answer.");
+    assert.deepEqual(answers(), ["I fixed voice-b.ts."], "The voice hears only the final answer.");
     await runCauseEffect(current.service.stopGeminiLive(voice.sessionId));
     return { answers: answers() };
   });
