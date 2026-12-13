@@ -98,7 +98,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot kapatılınca arka planda çalışmayı sürdürsün",
   "settings.keepRunning.description": "Pencereyi kapattıktan sonra etkin görevler çalışmaya devam eder.",
   "settings.menuBar.title": "OpenBot’u menü çubuğunda göster",
-  "settings.menuBar.description": "OpenBot’u menü çubuğundaki bir simgeden açın veya kapatın.",
+  "settings.menuBar.description": "Menü çubuğundan ekran hakkında soru sorun veya OpenBot’u açın.",
   "settings.keepAwake.title": "Bilgisayarı uyanık tut",
   "settings.keepAwake.description":
     "Bilgisayar prize takılıyken rutinler zamanında çalışır. Ekran yine de kapanabilir.",

@@ -554,6 +554,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多可以儲存 {limit} 個帳戶。",
   "error.provider.accountNotFound": "這台電腦上沒有此 {provider} 帳戶。請重新整理後重試。",
   "error.provider.accountAlreadyAdded": "此 {provider} 帳戶已連線。",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google 使用了已連線的 {provider} 帳戶登入。Google 會使用你在網頁瀏覽器中登入的帳戶。要新增其他帳戶，請選擇「用驗證碼新增帳號」，然後在 Google 頁面上選擇帳戶。",
   "error.provider.accountDefault": "無法移除第一個 {provider} 帳戶。",
   "error.provider.accountUsesKey":
     "此 {provider} 帳號使用已儲存的 API 金鑰，沒有登入。請在伺服器設定 → 供應商中更改金鑰。",

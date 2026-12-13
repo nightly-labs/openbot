@@ -67,6 +67,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     return active !== null && shown(agentId, active) && openIds(agentId).includes(active) ? active : MAIN_THREAD_ID;
   }
 
+  function mainThreadSelected(agentId: string): boolean {
+    const active = storedTabs(agentId).active;
+    if (active && active !== DRAFT_THREAD_ID && tasks.available() && !tasks.snapshot(agentId)) return false;
+    return activeId(agentId) === MAIN_THREAD_ID;
+  }
+
   function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
     const server = serverId();
     const stored = readThreadTabs();
@@ -464,6 +470,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     sideIds,
     hasDraft,
     activeId,
+    mainThreadSelected,
     hidden,
     open,
     openConversation,
