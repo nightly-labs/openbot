@@ -113,7 +113,7 @@ export interface EmailArrivalListener {
   arrived(arrivals: readonly EmailArrival[]): void;
 }
 
-export interface EmailArrivalMail {
+interface EmailArrivalMail {
   ref: EmailMessageRef;
   text: string;
   truncated: boolean;

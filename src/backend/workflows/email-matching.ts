@@ -73,7 +73,7 @@ function senderMatches(filter: string, address: string): boolean {
   return wanted.some((entry) => (entry.startsWith("@") ? sender.endsWith(entry) : sender === entry));
 }
 
-export function emailTriggerMatches(node: WorkflowNode, arrival: WorkflowEmailArrival): boolean {
+function emailTriggerMatches(node: WorkflowNode, arrival: WorkflowEmailArrival): boolean {
   if (node.kind !== "trigger" || node.fields.trigger !== "email") return false;
   if (text(node, "connectionId") !== arrival.accountId) return false;
   const folder = text(node, "folder");
