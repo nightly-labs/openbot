@@ -127,10 +127,10 @@ function QuestionnaireTitle(props: ComponentProps<"h2">): JSX.Element {
   return <h2 data-slot="questionnaire-title" class={cx("ui-questionnaire-title", props.class)} {...others} />;
 }
 
-function QuestionnaireDescription(props: ComponentProps<"p">): JSX.Element {
+function QuestionnaireDescription(props: ComponentProps<"div">): JSX.Element {
   const others = omit(props, "class");
   return (
-    <p data-slot="questionnaire-description" class={cx("ui-questionnaire-description", props.class)} {...others} />
+    <div data-slot="questionnaire-description" class={cx("ui-questionnaire-description", props.class)} {...others} />
   );
 }
 

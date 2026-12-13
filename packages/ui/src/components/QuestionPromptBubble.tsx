@@ -8,7 +8,11 @@ import { Bubble, BubbleContent, Button, Kbd, Questionnaire, Spinner, X } from "@
 import { useText } from "@openbot/ui/text";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
-import { MarkdownInlineText, markdownPlainText } from "../features/conversation/MarkdownMessageText";
+import {
+  MarkdownInlineText,
+  MarkdownMessageText,
+  markdownPlainText,
+} from "../features/conversation/MarkdownMessageText";
 import { isSendShortcutKey, type SendShortcut, sendShortcutAriaKey } from "../features/conversation/send-shortcut";
 
 export interface QuestionPromptComposerAnswer {
@@ -368,9 +372,6 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     return state.picks[question.id]?.includes(label) ?? false;
   }
 
-  const detail = (question: AgentPromptQuestion) =>
-    question.detail ?? (question.multiSelect ? t("prompt.question.chooseAll") : undefined);
-
   function givenAnswer(question: AgentPromptQuestion): string {
     const values = answerOf(question);
     if (values.length === 0) return t("prompt.question.skipped");
@@ -409,8 +410,27 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           <Questionnaire.Title class="question-prompt-title">
             <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
           </Questionnaire.Title>
-          <Show when={detail(question())}>
-            {(text) => <Questionnaire.Description class="question-prompt-detail">{text()}</Questionnaire.Description>}
+          <Show
+            when={question().detail}
+            fallback={
+              <Show when={question().multiSelect}>
+                <Questionnaire.Description class="question-prompt-detail">
+                  {t("prompt.question.chooseAll")}
+                </Questionnaire.Description>
+              </Show>
+            }
+          >
+            {(text) => (
+              <Questionnaire.Description class="question-prompt-detail message-markdown">
+                <MarkdownMessageText
+                  imagesAsLinks
+                  body={text()}
+                  agents={[]}
+                  onSelectAgent={() => {}}
+                  onOpenLink={props.onOpenLink}
+                />
+              </Questionnaire.Description>
+            )}
           </Show>
         </header>
         <Questionnaire.Choices
