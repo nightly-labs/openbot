@@ -321,6 +321,7 @@ export class PlanContinuation {
     origin?: string | undefined;
     worked: boolean;
     evidence?: readonly (string | null)[];
+    briefedThread?: boolean;
   }): ({ kind: ContinuationKind } & ContinuationCount) | typeof STOPPED | FinishCheckPending | null {
     const key = laneKey(input.agentId, input.taskId);
     const previous = this.#chains.get(key);
@@ -354,6 +355,7 @@ export class PlanContinuation {
     const mayRepeat = idleTurns <= IDLE_TURN_LIMIT;
     const earlierGaps = chained ? previous.earlierGaps : [];
     const mode = input.finishCheck ?? "no";
+    const briefed = input.briefedThread === true ? { briefedThread: true as const } : {};
     const checkAtLimit = (): FinishCheckPending | null => {
       if (!chained || mode === "no") return null;
       this.#keep(key, {
@@ -372,6 +374,7 @@ export class PlanContinuation {
         earlierSteps,
         evidence,
         origin: input.origin,
+        ...briefed,
       });
       return { kind: "check", continuations: count, earlierGaps };
     };
@@ -407,6 +410,7 @@ export class PlanContinuation {
         earlierSteps,
         evidence,
         origin: input.origin,
+        ...briefed,
       });
       return { kind: "check", continuations: count, earlierGaps };
     } else return checkAtLimit();
@@ -426,6 +430,7 @@ export class PlanContinuation {
       earlierSteps,
       evidence,
       origin: input.origin,
+      ...briefed,
     });
     return { kind, ...shown };
   }
@@ -448,7 +453,6 @@ export class PlanContinuation {
     agentId: string,
     taskId: string | null,
     gap: string,
-    briefedThread: boolean,
   ): ({ kind: ContinuationKind } & ContinuationCount) | typeof LIMIT_REACHED | null {
     const key = laneKey(agentId, taskId);
     const chain = this.#chains.get(key);
@@ -463,7 +467,6 @@ export class PlanContinuation {
       gap,
       earlierGaps: [...chain.earlierGaps, gap],
       shown,
-      ...(briefedThread ? { briefedThread } : {}),
     });
     return { kind: "finishCheck", ...shown };
   }
@@ -479,6 +482,7 @@ export class PlanContinuation {
     deliveryIds: readonly string[];
     plan: ConversationPlan | null;
     earlierPlan: ConversationPlan | null;
+    briefedThread?: boolean;
   }): ({ kind: ContinuationKind } & ContinuationCount) | null {
     return this.#afterFailure("compaction", input);
   }
@@ -489,6 +493,7 @@ export class PlanContinuation {
     deliveryIds: readonly string[];
     plan: ConversationPlan | null;
     earlierPlan: ConversationPlan | null;
+    briefedThread?: boolean;
   }): ({ kind: ContinuationKind } & ContinuationCount) | null {
     return this.#afterFailure("providerExit", input);
   }
@@ -501,6 +506,7 @@ export class PlanContinuation {
       deliveryIds: readonly string[];
       plan: ConversationPlan | null;
       earlierPlan: ConversationPlan | null;
+      briefedThread?: boolean;
     },
   ): ({ kind: ContinuationKind } & ContinuationCount) | null {
     const key = laneKey(input.agentId, input.taskId);
@@ -531,6 +537,7 @@ export class PlanContinuation {
       openSteps: JSON.stringify((plan ? openSteps(plan, earlierSteps) : []).map(stepKey)),
       earlierSteps,
       evidence: chained ? previous.evidence : new Set(),
+      ...(input.briefedThread === true ? { briefedThread: true as const } : {}),
     });
     return { kind, ...shown };
   }
@@ -542,13 +549,14 @@ export class PlanContinuation {
       this.#chains.delete(key);
       return null;
     }
-    if (chain.kind === "compaction") return compactionContinuationPrompt();
+    const briefed = chain.briefedThread === true;
+    if (chain.kind === "compaction") return compactionContinuationPrompt(briefed);
     if (chain.kind === "providerExit") return providerExitContinuationPrompt();
     if (chain.kind === "finishCheck" && chain.gap !== null)
-      return finishCheckContinuationPrompt(chain.gap, chain.shown, chain.briefedThread === true);
+      return finishCheckContinuationPrompt(chain.gap, chain.shown, briefed);
     return chain.kind === "plan" && chain.plan
-      ? planContinuationPrompt(openSteps(chain.plan, chain.earlierSteps), chain.shown)
-      : nextStepContinuationPrompt(chain.shown);
+      ? planContinuationPrompt(openSteps(chain.plan, chain.earlierSteps), chain.shown, briefed)
+      : nextStepContinuationPrompt(chain.shown, briefed);
   }
 
   #shown(count: number, idleTurns: number): ContinuationCount {

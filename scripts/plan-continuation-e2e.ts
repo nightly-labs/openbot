@@ -1607,6 +1607,54 @@ try {
     return { continuations: notes.length, checks: ran.length };
   });
 
+  await check("threads that the agent starts in one turn report to the agent", async () => {
+    const agent = await createAgent("Parallel");
+    const mark = loggedTurns().length;
+    const first = `Check plan one. ${plan(
+      {
+        steps: [
+          ["Fetch", "completed"],
+          ["Compare", "pending"],
+        ],
+        answer: "Fetched.",
+      },
+      {
+        steps: [
+          ["Fetch", "completed"],
+          ["Compare", "completed"],
+        ],
+        answer: "Plan one costs 10.",
+      },
+    )}`;
+    const second = `Check plan two. ${plan({ steps: [], answer: "Plan two costs 12." })}`;
+    const id = await send(
+      agent.id,
+      `Compare the plans in the background. ${plan({
+        steps: [],
+        answer: "Two threads check the plans.",
+        calls: [
+          { tool: "start_task", arguments: { title: "Plan one", brief: first } },
+          { tool: "start_task", arguments: { title: "Plan two", brief: second } },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    await waitFor("both answers to reach the agent", () =>
+      ["Plan one costs 10.", "Plan two costs 12."].every((answer) =>
+        turnsSince(mark).some((turn) => !turn.note && turn.text.includes(answer)),
+      ),
+    );
+    await waitFor("the queue to end", () =>
+      current.service.listQueue(agent.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    const shown = chatMessages(agent.id).filter((message) => message.id.startsWith("task-report:"));
+    assert.equal(shown.length, 0, "No answer shows in the main chat before the agent combines them.");
+    const note = turnsSince(mark).find((turn) => turn.note)?.text ?? "";
+    assert.ok(note.includes("open steps"), "The plan continuation runs in the thread.");
+    assert.ok(note.includes("End with your complete final answer"), "The plan note asks for the full answer.");
+    return { shown: shown.length };
+  });
+
   await check("a user's message in a side thread keeps each finish check continuation", async () => {
     const agent = await createAgent("ThreadUser");
     const task = await runCauseEffect(

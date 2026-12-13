@@ -71,6 +71,10 @@ const TASK_REPORT_RUNNING_LIMIT = 8;
 
 const SHOWN_REPORTS_IN_TURN_NOTE = 3;
 
+const NOTED_REPORTS_KEPT = 200;
+
+const BRIEF_TURNS_KEPT = 200;
+
 const SHOWN_TASK_REPORT_PREFIX = "task-report:";
 
 const OPEN_THREADS_IN_TURN_NOTE = 12;
@@ -153,6 +157,8 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #briefTurns = new Map<string, string>();
+  readonly #notedReports = new Set<string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -312,6 +318,11 @@ export class AgentTasks implements TaskLanes {
       )
       .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
       .slice(0, placesToFree);
+  }
+
+  startedThread(agentId: string, taskId: string): boolean {
+    const task = this.#store.task(taskId);
+    return task?.agentId === agentId && isStartedTask(task) && task.closedAt === null;
   }
 
   isSideThread(agentId: string, taskId: string): boolean {
@@ -706,6 +717,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
+    this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
@@ -783,6 +795,7 @@ export class AgentTasks implements TaskLanes {
       if (archived.length > 0) this.changed(caller.agentId);
       return openBotToolFailure(sourceText("error.backend.taskStartFailed"));
     }
+    this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return this.#startedResult(task);
@@ -1016,8 +1029,9 @@ export class AgentTasks implements TaskLanes {
       );
     const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId)?.trim() ?? "";
     const shownId = shownReportId(task.taskId, event.turnId);
-    if (event.status === "completed" && this.#showsReportDirectly(task, answer, shownId)) {
-      if (this.#showReport(task, event.turnId, shownId, answer))
+    const mainThreadId = this.#hooks.agent(task.agentId)?.threadId ?? null;
+    if (event.status === "completed" && mainThreadId !== null && this.#showsReportDirectly(task, answer, shownId)) {
+      if (this.#showReport(task, mainThreadId, event.turnId, shownId, answer))
         yield* this.#hooks.reportShown(task.agentId, shownId, answer);
       return;
     }
@@ -1052,13 +1066,27 @@ export class AgentTasks implements TaskLanes {
       answer.length > 0 &&
       answer.length <= TASK_REPORT_ANSWER_LIMIT &&
       this.#mailbox.taskRequesterIds(task.taskId).length === 0 &&
-      this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0
+      this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
+      !this.#briefedWithOtherTasks(task.taskId)
     );
   }
 
-  #showReport(task: AgentThreadRecord, turnId: string, id: string, text: string): boolean {
-    const threadId = this.#hooks.agent(task.agentId)?.threadId;
-    if (!threadId) return false;
+  #briefedIn(taskId: string, turnId: string): void {
+    this.#briefTurns.delete(taskId);
+    this.#briefTurns.set(taskId, turnId);
+    const oldest = this.#briefTurns.keys().next().value;
+    if (this.#briefTurns.size > BRIEF_TURNS_KEPT && oldest !== undefined) this.#briefTurns.delete(oldest);
+  }
+
+  #briefedWithOtherTasks(taskId: string): boolean {
+    const turnId = this.#briefTurns.get(taskId);
+    if (turnId === undefined) return false;
+    for (const [otherId, otherTurnId] of this.#briefTurns)
+      if (otherId !== taskId && otherTurnId === turnId) return true;
+    return false;
+  }
+
+  #showReport(task: AgentThreadRecord, threadId: string, turnId: string, id: string, text: string): boolean {
     const chat = this.#conversation.ensureSnapshot(task.agentId, threadId);
     if (chat.messages.some((message) => message.id === id)) return false;
     chat.messages.push({
@@ -1085,10 +1113,18 @@ export class AgentTasks implements TaskLanes {
       if (message.delivery && message.delivery.status !== "queued" && message.delivery.status !== "cancelled") break;
       const taskId = shownReportTaskId(message.id);
       const task = taskId === null ? null : this.#store.task(taskId);
-      if (!task || task.agentId !== agentId) continue;
-      reports.unshift({ taskId: task.taskId, title: task.title, text: message.text });
+      if (!task || task.agentId !== agentId || this.#notedReports.has(message.id)) continue;
+      reports.unshift({ id: message.id, taskId: task.taskId, title: task.title, text: message.text });
     }
     return reports;
+  }
+
+  reportsNoted(reports: readonly ShownReport[]): void {
+    for (const report of reports) this.#notedReports.add(report.id);
+    for (const id of this.#notedReports) {
+      if (this.#notedReports.size <= NOTED_REPORTS_KEPT) break;
+      this.#notedReports.delete(id);
+    }
   }
 
   readonly #showTaskPages = Effect.fn("AgentTasks.showTaskPages")(function* (
@@ -1255,7 +1291,7 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
 
 function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): OpenBotToolResponse {
   const note =
-    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot shows its final answer to the user in your main chat. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
+    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot shows its final answer to the user in your main chat. When you start more than one task in a turn, their answers come back to you as task reports instead. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
