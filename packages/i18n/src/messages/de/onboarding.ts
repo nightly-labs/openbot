@@ -39,6 +39,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "Anbieter auswählen",
   "onboarding.setup.providerList": "{providers} oder {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus oder Pro",
+  "onboarding.provider.claudePlan": "Claude Pro oder Max",
+  "onboarding.provider.installing": "Wird installiert…",
+  "onboarding.provider.waiting": "Warten auf Anmeldung",
+  "onboarding.provider.useCode": "Code verwenden",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Kostenlose Modelle, kein Konto erforderlich",
   "onboarding.provider.googlePlan": "Google AI Pro- oder Ultra-Tarif",
   "onboarding.provider.cursorPlan": "Cursor-Tarif oder API-Schlüssel",
@@ -116,7 +123,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot enthält kein KI-Abonnement. Verbinde deinen eigenen Anbieter mit diesem Server, bevor du einen Agenten erstellst.",
   "onboarding.server.label": "KI-Anbieter dieses Servers auswählen",
-  "onboarding.server.hint":
-    "Die Anmeldung bleibt auf dem Server. Du kannst den Anbieter später für jeden Agenten ändern.",
+  "onboarding.server.hint": "Die Anmeldung bleibt auf diesem Server.",
   "onboarding.server.continue": "Weiter",
 } as const satisfies PartialTranslation<typeof source>;

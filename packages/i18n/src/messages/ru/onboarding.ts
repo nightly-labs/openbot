@@ -40,6 +40,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "Выбор провайдера",
   "onboarding.setup.providerList": "{providers} либо {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "Тариф ChatGPT Plus или Pro",
+  "onboarding.provider.claudePlan": "Тариф Claude Pro или Max",
+  "onboarding.provider.installing": "Установка…",
+  "onboarding.provider.waiting": "Ожидание входа",
+  "onboarding.provider.useCode": "Ввести код",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Бесплатные модели без аккаунта",
   "onboarding.provider.googlePlan": "Подписка Google AI Pro или Ultra",
   "onboarding.provider.cursorPlan": "Тариф Cursor или ключ API",
@@ -115,6 +122,6 @@ export const messages = {
   "onboarding.server.description":
     "В OpenBot нет подписки на ИИ. Подключите своего провайдера к этому серверу, прежде чем создавать агента.",
   "onboarding.server.label": "Выберите ИИ-провайдера для этого сервера",
-  "onboarding.server.hint": "Вход остаётся на сервере. Позже можно сменить провайдера для каждого агента.",
+  "onboarding.server.hint": "Сеанс сохраняется на этом сервере.",
   "onboarding.server.continue": "Далее",
 } as const satisfies PartialTranslation<typeof source>;
