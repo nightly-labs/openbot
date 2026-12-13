@@ -852,7 +852,15 @@ export class ProviderAccounts {
             return this.#keptOrFailedUsage(account, kept());
           }),
         ),
+        Effect.map((limit) => limit ?? this.#unreadIdleAccountUsage(account)),
       );
+  }
+
+  #unreadIdleAccountUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    if (!homeSupport(account.provider)?.usageLeavesSession) return null;
+    const reading = this.#usage.get(account.id)?.limit;
+    if (reading) return usageWindowResetSince(reading, 0) ? null : reading;
+    return { ...readFailedUsageLimit(account.provider, null), accountId: account.id };
   }
 
   #noteUsageFailure(accountId: string, error: { readonly cause: unknown }, forgets: number): void {
