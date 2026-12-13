@@ -9,6 +9,7 @@ import {
   isChatBackgroundColor,
   type SetAppAppearancePreferenceInput,
   sameThemePalettes,
+  selectedThemePalette,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Exit, Result, Scope, Semaphore } from "effect";
@@ -183,3 +184,11 @@ export class AppearanceService {
     };
   }
 }
+
+export const readSavedScheme = Effect.fn("AppearancePreference.readScheme")(function* (
+  path: string,
+  paletteDirectory: string,
+) {
+  const preference = yield* new AppearanceService({ path, paletteDirectory, supportsTransparentWindow: false }).load();
+  return selectedThemePalette(preference)?.scheme ?? preference.appearance;
+});

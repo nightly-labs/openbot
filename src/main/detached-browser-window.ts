@@ -14,7 +14,7 @@ import {
   detachedBrowserWindowBounds,
 } from "./detached-browser-window-bounds";
 import { isTrustedRendererUrl } from "./trusted-renderer";
-import { followAppearance, windowBackgroundColor } from "./window-appearance";
+import { followAppearance, followNativeFrameTheme, windowBackgroundColor } from "./window-appearance";
 
 interface DetachedBrowserWindowOptions {
   mainWindow: BrowserWindow;
@@ -81,6 +81,7 @@ export class DetachedBrowserWindow {
       },
     });
     followAppearance(window, DETACHED_BROWSER_DARK_BACKGROUND);
+    followNativeFrameTheme(window);
     this.#window = window;
     this.#closing = false;
     this.#options.browser.setPictureInPictureWindow(window, { shortcuts: true });

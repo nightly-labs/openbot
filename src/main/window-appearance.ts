@@ -6,6 +6,8 @@ import {
   selectedThemePalette,
 } from "@openbot/contracts/app-appearance";
 import { type BrowserWindow, nativeTheme } from "electron";
+import { usesX11Windows } from "./linux-wayland-output";
+import { setX11ThemeVariant } from "./linux-x11-theme-variant";
 
 const LIGHT_WINDOW_BACKGROUND = "#f5f5f6";
 
@@ -23,10 +25,12 @@ let current: AppAppearancePreference = {
   interfaceFont: null,
   codeFont: null,
 };
+let savedFrameScheme: AppAppearance | null = null;
 const listeners = new Set<() => void>();
 
 export function setWindowAppearance(preference: AppAppearancePreference): void {
   current = { ...preference };
+  savedFrameScheme = null;
   const appearance = selectedThemePalette(preference)?.scheme ?? preference.appearance;
   nativeTheme.themeSource = preference.transparentWindow || NATIVE_FRAME_FOLLOWS_THEME ? appearance : "system";
   for (const listener of listeners) listener();
@@ -48,6 +52,22 @@ export function followAppearance(window: BrowserWindow, darkColor: string): void
 
 export function setInitialNativeFrameTheme(appearance: AppAppearance): void {
   if (NATIVE_FRAME_FOLLOWS_THEME) nativeTheme.themeSource = appearance;
+}
+
+export function setInitialFrameScheme(scheme: AppAppearance): void {
+  savedFrameScheme = scheme;
+}
+
+function frameIsDark(): boolean {
+  const scheme = savedFrameScheme ?? selectedThemePalette(current)?.scheme ?? current.appearance;
+  return scheme === "system" ? nativeTheme.shouldUseDarkColors : scheme === "dark";
+}
+
+export function followNativeFrameTheme(window: BrowserWindow): void {
+  if (!usesX11Windows()) return;
+  const update = () => setX11ThemeVariant(window, frameIsDark());
+  update();
+  follow(window, update);
 }
 
 export function setInitialWindowGlass(transparentWindow: boolean): void {

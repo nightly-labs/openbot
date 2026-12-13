@@ -579,6 +579,7 @@
     "test:computer-activity": "bun scripts/computer-activity-e2e.ts",
     "test:live-update-android": "bun scripts/live-update-android-e2e.ts",
     "test:cua-driver-foreground-input": "bun scripts/cua-driver-foreground-input-e2e.ts",
+    "test:linux-frame-theme": "bun scripts/linux-frame-theme-e2e.ts",
     "test:notification-summary": "bun scripts/notification-summary-e2e.ts",
     "test:thread-notifications": "bun scripts/thread-notifications-e2e.ts",
     "test:browser-element-notes": "bun scripts/browser-element-notes-e2e.ts && bun run test:browser-dock-overlay",
