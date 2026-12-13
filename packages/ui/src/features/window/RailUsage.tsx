@@ -369,7 +369,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
         fallback={
           <Show when={props.first.windows.length} fallback={<UsageUnavailable row={props.first} />}>
             <Show
-              when={props.first.windows.length > 2 || props.first.windows.some((w) => w.group)}
+              when={props.first.windows.some((w) => w.group)}
               fallback={<UsageMeters row={props.first} now={props.now} pace={props.pace} />}
             >
               <AccountUsageWindowList

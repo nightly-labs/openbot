@@ -75,6 +75,7 @@ function seedSql(): string {
     membershipSql("bob", "member"),
     membershipSql("carol", "member"),
     membershipSql("dave", "member"),
+    ...(process.env.HOST_D1_CAPTURE === "on" ? ["UPDATE host_d1_capture SET enabled = 1 WHERE id = 1;"] : []),
   ].join("\n");
 }
 

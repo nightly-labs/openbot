@@ -337,6 +337,12 @@ import {
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import {
+  CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_ROUTES,
+  type ClientComputerCommandEvent,
+  clientComputerEvent,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import {
@@ -770,6 +776,7 @@ import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Deferred, Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
+import { runUserComputerTool } from "../src/backend/agent/client-computer-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
 import {
   type DashboardPageRoutine,
@@ -840,6 +847,7 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "../src/main/claude-user-setup-preference-store";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
+import { ClientComputerHub } from "../src/main/client-computer-hub";
 import {
   contextCompactionSizesControl,
   createContextCompactionSizesPreferenceStore,
@@ -3290,6 +3298,7 @@ class ObservedClientBrowserHub extends ClientBrowserHub {
 }
 
 const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
+const clientComputer = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 });
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -4270,6 +4279,7 @@ try {
     geminiLive,
     voiceTranscription,
     clientBrowser,
+    clientComputer,
     storage: {
       usage: (input) =>
         Effect.sync(() => {
@@ -22496,6 +22506,279 @@ try {
         sharedAgain,
         closed,
       },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [CLIENT_COMPUTER_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises client-computer-v1 to a protocol 10 peer only",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLIENT_COMPUTER_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const computer = {
+      id: "machine-bob-mac",
+      name: "bob-mac",
+      platform: "darwin",
+      home: "/Users/bob",
+      shell: "/bin/zsh",
+      access: "ask",
+    };
+    const sharedComputer = (memberId: string) => clientComputer.computers(memberId)[0] ?? null;
+    const unsupported = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      json: { sharing: true, computer },
+    });
+    const badPlatform = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, platform: "amiga" } },
+    });
+    const badAccess = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, access: "root" } },
+    });
+    const badName = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, name: "   " } },
+    });
+    const noId = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, id: "" } },
+    });
+    check(
+      "a presence without client-computer-v1, or with a bad platform, access, name or id, shares nothing",
+      errorIs(unsupported, 400, sourceText("error.team.clientComputerUnsupported")) &&
+        badPlatform.status === 400 &&
+        badAccess.status === 400 &&
+        badName.status === 400 &&
+        noId.status === 400 &&
+        sharedComputer(bobId) === null,
+      [summary(unsupported), summary(badPlatform), summary(badAccess), summary(badName), summary(noId)],
+    );
+
+    const openComputerSocket = async (token: string, capabilities: string[]) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${token}`,
+      ]);
+      const events: ClientComputerCommandEvent[] = [];
+      const waiters = new Set<() => void>();
+      let declared = false;
+      socket.addEventListener("message", (message) => {
+        const value = JSON.parse(String(message.data));
+        if (isDynamicRecord(value) && value.type === "chat-colors-changed") declared = true;
+        const event = clientComputerEvent(value);
+        if (event && !("cancel" in event)) events.push(event);
+        for (const wake of waiters) wake();
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      const until = (ready: () => boolean) =>
+        new Promise<boolean>((resolveReady) => {
+          if (ready()) return resolveReady(true);
+          const timer = setTimeout(() => {
+            waiters.delete(wake);
+            resolveReady(false);
+          }, 5_000);
+          const wake = () => {
+            if (!ready()) return;
+            clearTimeout(timer);
+            waiters.delete(wake);
+            resolveReady(true);
+          };
+          waiters.add(wake);
+        });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [CHAT_COLORS_CAPABILITY, ...capabilities],
+        }),
+      );
+      const ready = await until(() => declared);
+      return { socket, events, ready, until };
+    };
+    const bobSocket = await openComputerSocket(bobToken, [CLIENT_COMPUTER_CAPABILITY]);
+    const bobOld = await openComputerSocket(bobToken, []);
+    const adaSocket = await openComputerSocket(adaToken, [CLIENT_COMPUTER_CAPABILITY]);
+    const shared = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer },
+    });
+    check(
+      "a member shares a computer; the host knows it for that member only",
+      bobSocket.ready &&
+        bobOld.ready &&
+        adaSocket.ready &&
+        shared.status === 200 &&
+        isDeepStrictEqual(sharedComputer(bobId), computer) &&
+        sharedComputer(adaId) === null,
+      [summary(shared), sharedComputer(bobId)],
+    );
+
+    const agent = { id: "agent-ada", name: "Ada" };
+    const runTool = (requesters: string[], args: unknown) =>
+      Effect.runPromise(runUserComputerTool(clientComputer, requesters, agent, args));
+    const text = (result: { contentItems: { type: string; text?: string }[] }) =>
+      result.contentItems.map((item) => item.text ?? "").join("\n");
+    const ran = runTool([bobId], { action: "run", command: "ls -la", cwd: "~/Code" });
+    const delivered = await bobSocket.until(() => bobSocket.events.length === 1);
+    const command = bobSocket.events[0];
+    check(
+      "a run command reaches only the member's own session that reads client-computer-v1",
+      delivered &&
+        isDeepStrictEqual(command && { ...command, id: "" }, {
+          type: "client-computer-command",
+          id: "",
+          agentId: "agent-ada",
+          agentName: "Ada",
+          command: { kind: "run", command: "ls -la", cwd: "~/Code", timeoutMs: 120_000 },
+        }) &&
+        bobOld.events.length === 0 &&
+        adaSocket.events.length === 0,
+      [bobSocket.events, bobOld.events, adaSocket.events],
+    );
+    assert.ok(command, "The computer command did not arrive.");
+    const answer = { id: command.id, ok: true, result: { text: "Exit code: 0\ntotal 0", image: null } };
+    const foreign = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: adaToken, ...v10, json: answer });
+    const answered = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: bobToken, ...v10, json: answer });
+    const runResult = await ran;
+    const late = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: bobToken, ...v10, json: answer });
+    check(
+      "another member cannot answer a computer command; the member's result ends the tool call, and a late result is refused",
+      errorIs(foreign, 404, sourceText("error.team.clientComputerCommandUnknown")) &&
+        answered.status === 200 &&
+        runResult.success &&
+        text(runResult) === "Exit code: 0\ntotal 0" &&
+        errorIs(late, 404, sourceText("error.team.clientComputerCommandUnknown")),
+      [summary(foreign), summary(answered), runResult, summary(late)],
+    );
+
+    const screenshot = runTool([bobId], { action: "screenshot" });
+    await bobSocket.until(() => bobSocket.events.length === 2);
+    const denied = await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[1]?.id, ok: false, error: "", code: "denied" },
+    });
+    const deniedResult = await screenshot;
+    const missing = runTool([bobId], { action: "read_file", path: "~/nothing.txt" });
+    await bobSocket.until(() => bobSocket.events.length === 3);
+    await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[2]?.id, ok: false, error: "/Users/bob/nothing.txt", code: "not-found" },
+    });
+    const missingResult = await missing;
+    const timedOut = await runTool([bobId], { action: "list_directory", path: "~" });
+    check(
+      "a denied command, a missing file and a command with no answer end the tool call with their own reason",
+      denied.status === 200 &&
+        !deniedResult.success &&
+        text(deniedResult).includes("denied") &&
+        !missingResult.success &&
+        text(missingResult).includes("/Users/bob/nothing.txt") &&
+        !timedOut.success &&
+        isDeepStrictEqual(
+          bobSocket.events.map((event) => event.command.kind),
+          ["run", "screenshot", "read_file", "list_directory"],
+        ),
+      [deniedResult, missingResult, timedOut, bobSocket.events.map((event) => event.command)],
+    );
+
+    const notRequester = await runTool([adaId], { action: "screenshot" });
+    const groupTurn = await runTool([adaId, bobId], { action: "screenshot" });
+    const badArgs = await runTool([bobId], { action: "run" });
+    const unknownAction = await runTool([bobId], { action: "format_disk" });
+    check(
+      "a person who did not request the turn, a turn of many people, a run with no command or an unknown action sends no command",
+      !notRequester.success &&
+        !groupTurn.success &&
+        text(notRequester) === text(groupTurn) &&
+        !badArgs.success &&
+        text(badArgs).startsWith("run needs command") &&
+        !unknownAction.success &&
+        text(unknownAction).startsWith("action must be one of") &&
+        bobSocket.events.length === 4,
+      [notRequester, groupTurn, badArgs, unknownAction],
+    );
+
+    const renameFrom = bobSocket.events.length;
+    const renaming = runTool([bobId], { action: "rename_machine", name: " Work  Mac " });
+    await bobSocket.until(() => bobSocket.events.length === renameFrom + 1);
+    const renameEvent = bobSocket.events[renameFrom];
+    const renameAnswered = await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: {
+        id: renameEvent?.id,
+        ok: true,
+        result: { text: 'Renamed the computer "bob-mac" to "Work Mac".', image: null },
+      },
+    });
+    const renameResult = await renaming;
+    const listed = await runTool([bobId], { action: "list_machines" });
+    check(
+      "rename_machine sends a rename command with the cleaned name, and the host lists the computer with its new name",
+      isDeepStrictEqual(renameEvent?.command, { kind: "rename", name: "Work Mac" }) &&
+        renameAnswered.status === 200 &&
+        renameResult.success &&
+        sharedComputer(bobId)?.name === "Work Mac" &&
+        listed.success &&
+        text(listed).startsWith('"Work Mac" (macOS, home folder /Users/bob') &&
+        bobSocket.events.length === renameFrom + 1,
+      [renameEvent, renameResult, listed],
+    );
+
+    const waitingFrom = bobSocket.events.length;
+    const waiting = runTool([bobId], { action: "open", target: "https://example.com/" });
+    await bobSocket.until(() => bobSocket.events.length === waitingFrom + 1);
+    const stopped = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: false },
+    });
+    const stoppedResult = await waiting;
+    check(
+      "a member who stops sharing ends the waiting command, and the computer goes away",
+      stopped.status === 200 &&
+        !stoppedResult.success &&
+        text(stoppedResult) === text(notRequester) &&
+        sharedComputer(bobId) === null,
+      [summary(stopped), stoppedResult],
+    );
+
+    await call("POST", CLIENT_COMPUTER_ROUTES.presence, { token: bobToken, ...v10, json: { sharing: true, computer } });
+    const sharedAgain = sharedComputer(bobId) !== null;
+    bobSocket.socket.close();
+    bobOld.socket.close();
+    adaSocket.socket.close();
+    const closed = await new Promise<boolean>((resolveClosed) => {
+      const deadline = setTimeout(() => resolveClosed(false), 8_000);
+      const poll = setInterval(() => {
+        if (sharedComputer(bobId) !== null) return;
+        clearTimeout(deadline);
+        clearInterval(poll);
+        resolveClosed(true);
+      }, 20);
+    });
+    check(
+      "the shared computer ends when the last event connection of the member's session closes and does not come back",
+      sharedAgain && closed,
+      { sharedAgain, closed },
     );
   }
 

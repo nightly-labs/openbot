@@ -2679,6 +2679,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowserComputerSharing: async () => {
         throw new Error(sourceText("error.team.agentSettingsUnsupported"));
       },
+      getComputerAccess: async () => null,
+      setComputerAccess: async () => {
+        throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+      },
       saveBrowserProxy: async ({ proxyId, previousAddress, keepPassword, address }) => {
         const parsed = parseBrowserProxyAddress(address);
         if (parsed === null) throw new Error(sourceText("error.backend.browserProxyAddressInvalid"));
