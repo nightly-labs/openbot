@@ -1,13 +1,16 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { getPlatformProxy } from "wrangler";
 import { tickD1Split } from "../src/server/d1-split-copy";
-import { tickHostD1 } from "../src/server/host-d1";
+import { setD1SplitDefer } from "../src/server/d1-split-mode";
+import { type HostD1ModeBindings, hostD1Main, hostD1Mode, tickHostD1 } from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
+import { checkHostD1 } from "./host-d1-check";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -47,6 +50,23 @@ const sameChanges = (actual: readonly ChangeRow[], expected: readonly ChangeRow[
   );
 
 const change = (table: string, ...key: string[]): ChangeRow => ({ table_name: table, row_key: JSON.stringify(key) });
+
+const ProductionVars = Schema.Struct({ vars: Schema.Struct({ TRUTH_ADD_BACK_CUTS: Schema.String }) });
+const productionCuts = Schema.decodeUnknownSync(Schema.fromJsonString(ProductionVars))(
+  await readFile(join(SOURCE, "wrangler.jsonc"), "utf8"),
+).vars.TRUTH_ADD_BACK_CUTS;
+const productionCutsWithoutHost = productionCuts
+  .split(",")
+  .filter((name) => !name.startsWith("host-d1-"))
+  .join(",");
+
+const deferred: Promise<void>[] = [];
+setD1SplitDefer((work) => {
+  deferred.push(work);
+});
+const settleDeferred = async () => {
+  await Promise.all(deferred.splice(0));
+};
 
 function countingD1(database: D1Database, counter: { calls: number }): D1Database {
   const counted = <T>(result: T): T => {
@@ -374,23 +394,58 @@ try {
     return total;
   };
 
-  for (const mode of ["write", "read", "compare", "unknown"]) {
+  const offSettings: { label: string; bindings: HostD1ModeBindings }[] = [
+    ...["write", "read", "unknown"].map((mode) => ({
+      label: `HOST_D1_MODE ${mode}`,
+      bindings: { HOST_D1_MODE: mode },
+    })),
+    ...["host-d1-write", "host-d1-read", "on", "list,host-d1-shadow,host-d1-compare", productionCutsWithoutHost].map(
+      (cuts) => ({ label: `TRUTH_ADD_BACK_CUTS ${cuts}`, bindings: { TRUTH_ADD_BACK_CUTS: cuts } }),
+    ),
+    {
+      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${productionCuts}`,
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: productionCuts },
+    },
+    {
+      label: "HOST_D1_MODE read before TRUTH_ADD_BACK_CUTS host-d1-compare",
+      bindings: { HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: "host-d1-compare" },
+    },
+  ];
+  for (const setting of offSettings) {
     await setCapture(1, 0);
     const calls = { calls: 0 };
-    const result = await Effect.runPromise(
-      tickHostD1({ DB: main, HOST_DB: countingD1(hosts, calls), HOST_D1_MODE: mode }, 2_000),
-    );
+    const bindings = { DB: main, HOST_DB: countingD1(hosts, calls), ...setting.bindings };
+    const result = await Effect.runPromise(tickHostD1(bindings, 2_000));
     const enabled = await captureEnabled();
+    const requestDb = hostD1Main(bindings);
     check(
-      `HOST_D1_MODE ${mode} runs as off: the cron turns capture off and makes 0 calls to HOST_DB`,
-      result === null && enabled === 0 && calls.calls === 0,
-      { result, enabled, hostCalls: calls.calls },
+      `${setting.label} runs as off: the cron turns capture off, the request path keeps the main D1 handle, and nothing calls HOST_DB`,
+      hostD1Mode(bindings) === "off" && result === null && enabled === 0 && requestDb === main && calls.calls === 0,
+      { mode: hostD1Mode(bindings), result, enabled, sameHandle: requestDb === main, hostCalls: calls.calls },
     );
   }
 
-  const unbound = await Effect.runPromise(tickHostD1({ DB: main, HOST_D1_MODE: "shadow" }, 2_500));
+  const productionCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCuts })].sort();
+  const cutSetWithoutHost = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCutsWithoutHost })].sort();
   check(
-    "HOST_D1_MODE shadow with no HOST_DB binding runs as off and keeps capture off",
+    "the host-d1-shadow member of the production TRUTH_ADD_BACK_CUTS adds no add-back cut",
+    productionCuts.split(",").includes("host-d1-shadow") &&
+      productionCutSet.length === 16 &&
+      sameList(productionCutSet, cutSetWithoutHost),
+    { productionCuts, cuts: productionCutSet },
+  );
+  check(
+    "HOST_D1_MODE takes precedence over TRUTH_ADD_BACK_CUTS, and an empty HOST_D1_MODE uses TRUTH_ADD_BACK_CUTS",
+    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "shadow", TRUTH_ADD_BACK_CUTS: "host-d1-compare" }) === "shadow" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "shadow" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: " host-d1-compare , list" }) === "compare" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off",
+  );
+
+  const unbound = await Effect.runPromise(tickHostD1({ DB: main, TRUTH_ADD_BACK_CUTS: productionCuts }, 2_500));
+  check(
+    "the production TRUTH_ADD_BACK_CUTS with no HOST_DB binding runs as off and keeps capture off",
     unbound === null && (await captureEnabled()) === 0,
     { result: unbound },
   );
@@ -400,9 +455,13 @@ try {
   const shadow = {
     DB: main,
     HOST_DB: countingD1(hosts, shadowCalls),
-    HOST_D1_MODE: "shadow",
+    TRUTH_ADD_BACK_CUTS: productionCuts,
     HOST_D1_BACKFILL_ROWS: "3",
   };
+  check(
+    "the production TRUTH_ADD_BACK_CUTS selects shadow, and the request path keeps the main D1 handle",
+    hostD1Mode(shadow) === "shadow" && hostD1Main(shadow) === main,
+  );
   const runs: HostTick[] = [];
   let now = 3_000;
   for (let run = 0; run < 40; run += 1) {
@@ -420,7 +479,7 @@ try {
     .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
     .first<{ truth: string; closed: number }>();
   check(
-    "HOST_D1_MODE shadow turns capture on and backfills each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
+    "the production TRUTH_ADD_BACK_CUTS (shadow) turns capture on and backfills each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
     (await captureEnabled()) === 1 &&
       sourceRows > 3 &&
       runs.length > 1 &&
@@ -429,7 +488,7 @@ try {
     { sourceRows, runs: runs.length, different: backfillDifferent, hostCalls: shadowCalls.calls },
   );
   check(
-    "HOST_D1_MODE shadow keeps the main D1 as the truth and HOST_DB open",
+    "shadow keeps the main D1 as the truth and HOST_DB open",
     shadowState?.truth === "main" && shadowState.closed === 0 && runs.every((result) => result?.truth === "main"),
     shadowState,
   );
@@ -444,9 +503,122 @@ try {
   const drainDifferent = await differentTables();
   const leftAfterDrain = (await changes()).length;
   check(
-    "with HOST_D1_MODE shadow, the next cron drains the captured inserts, updates and cascade deletes to HOST_DB",
+    "in shadow, the next cron drains the captured inserts, updates and cascade deletes to HOST_DB",
     queued > 0 && leftAfterDrain === 0 && drainDifferent.length === 0 && (drain?.drained ?? 0) >= queued,
     { queued, left: leftAfterDrain, drain, different: drainDifferent },
+  );
+
+  const compareCalls = { calls: 0 };
+  const compare = {
+    DB: main,
+    HOST_DB: countingD1(hosts, compareCalls),
+    TRUTH_ADD_BACK_CUTS: "list,host-d1-compare",
+    HOST_D1_COMPARE_SAMPLE: "1",
+    HOST_D1_BACKFILL_ROWS: "3",
+  };
+  const sampled = hostD1Main(compare);
+  check(
+    "TRUTH_ADD_BACK_CUTS host-d1-compare selects compare, and the request path gets one sampled main D1 handle for each isolate",
+    hostD1Mode(compare) === "compare" && sampled !== main && hostD1Main(compare) === sampled,
+  );
+  const hostRead = "SELECT host_id, name FROM remote_hosts WHERE host_id = ?1";
+  const memberRead = "SELECT membership_id, role FROM remote_memberships WHERE host_id = ?1 ORDER BY membership_id";
+  const joinRead = `SELECT m.membership_id, u.email FROM remote_memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.host_id = ?1`;
+  const sampleReads = async () => {
+    const host = await sampled.prepare(hostRead).bind("host-route").first<{ name: string }>();
+    await sampled.prepare(memberRead).bind("host-shadow").all();
+    await sampled.prepare(joinRead).bind("host-shadow").all();
+    await settleDeferred();
+    return host;
+  };
+  const compareCounts = async () =>
+    await hosts
+      .prepare(
+        "SELECT coalesce(sum(same), 0) AS same, coalesce(sum(different), 0) AS different, coalesce(sum(failed), 0) AS failed FROM host_d1_compare_counts",
+      )
+      .first<{ same: number; different: number; failed: number }>();
+  const pendingCompares = async () =>
+    (
+      await hosts
+        .prepare("SELECT tables FROM host_d1_compare_pending ORDER BY created_at, query_key")
+        .all<{ tables: string }>()
+    ).results.map((row) => row.tables);
+
+  await sampleReads();
+  const queuedCompares = await pendingCompares();
+  check(
+    "in compare, the request path queues each sampled read of host tables only, and not a join with a main D1 table",
+    sameList([...queuedCompares].sort(), ['["remote_hosts"]', '["remote_memberships"]']),
+    queuedCompares,
+  );
+  now += 60_000;
+  const firstCompare = await Effect.runPromise(tickHostD1(compare, now));
+  const sameCounts = await compareCounts();
+  const firstDifferences = await hosts
+    .prepare("SELECT count(*) AS n FROM host_d1_compare_differences")
+    .first<{ n: number }>();
+  check(
+    "in compare after the backfill, the cron compares the queued reads on both databases and finds 0 differences",
+    firstCompare?.mode === "compare" &&
+      firstCompare.truth === "main" &&
+      firstCompare.compared === 2 &&
+      sameCounts?.same === 2 &&
+      sameCounts.different === 0 &&
+      sameCounts.failed === 0 &&
+      firstDifferences?.n === 0 &&
+      (await pendingCompares()).length === 0,
+    { tick: firstCompare, counts: sameCounts, differences: firstDifferences?.n },
+  );
+
+  await hosts.prepare("UPDATE remote_hosts SET name = 'Planted' WHERE host_id = 'host-route'").run();
+  const servedHost = await sampleReads();
+  now += 60_000;
+  const secondCompare = await Effect.runPromise(tickHostD1(compare, now));
+  const plantedCounts = await compareCounts();
+  const planted = await hosts
+    .prepare("SELECT table_name, sql, main_rows, host_rows FROM host_d1_compare_differences")
+    .all<{ table_name: string; sql: string; main_rows: number; host_rows: number }>();
+  check(
+    "in compare, the cron finds a difference planted on HOST_DB and keeps it in host_d1_compare_differences",
+    secondCompare?.compared === 2 &&
+      plantedCounts?.different === 1 &&
+      plantedCounts.same === 3 &&
+      planted.results.length === 1 &&
+      planted.results[0]?.table_name === "remote_hosts" &&
+      planted.results[0]?.sql === hostRead,
+    { tick: secondCompare, counts: plantedCounts, differences: planted.results },
+  );
+  const compareState = await hosts
+    .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
+    .first<{ truth: string; closed: number }>();
+  check(
+    "compare keeps the main D1 as the truth, and the request path reads the main D1 rows, not the planted HOST_DB row",
+    servedHost?.name !== "Planted" &&
+      compareState?.truth === "main" &&
+      compareState.closed === 0 &&
+      secondCompare?.truth === "main",
+    { served: servedHost?.name, state: compareState },
+  );
+
+  const report = await checkHostD1({ config, env: null, local: true, persistTo: state }, now);
+  check(
+    "api:host-d1:check reads the host split state: truth main, capture on, all 23 tables backfilled, and same false for the planted difference",
+    report.truth === "main" &&
+      report.capture &&
+      report.backfill.done === HOST_D1_TABLES.length &&
+      report.settled &&
+      report.same === false &&
+      report.compare.totals.different === 1 &&
+      report.differences.length === 1,
+    {
+      truth: report.truth,
+      capture: report.capture,
+      settled: report.settled,
+      same: report.same,
+      backfill: report.backfill.done,
+      totals: report.compare.totals,
+    },
   );
 
   const offCalls = { calls: 0 };
