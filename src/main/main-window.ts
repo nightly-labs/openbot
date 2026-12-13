@@ -293,13 +293,17 @@ export function createMainWindowController({
   }
 
   function hideAfterFullScreen(window: BrowserWindow): void {
-    if (!window.isFullScreen()) {
+    cancelFullScreenHide(window);
+    if (process.platform !== "darwin" || !window.isFullScreen()) {
       window.hide();
       return;
     }
-    window.once("leave-full-screen", () => {
+    const hide = () => {
+      pendingFullScreenHides.delete(window);
       if (!window.isDestroyed() && !window.isFullScreen()) window.hide();
-    });
+    };
+    pendingFullScreenHides.set(window, hide);
+    window.once("leave-full-screen", hide);
     window.setFullScreen(false);
   }
 
@@ -1093,6 +1097,14 @@ export function sendComputerUseHighlightPlacement(
 
 let windowsKeptHidden = false;
 let backgroundWindows = false;
+const pendingFullScreenHides = new WeakMap<BrowserWindow, () => void>();
+
+function cancelFullScreenHide(window: BrowserWindow): void {
+  const hide = pendingFullScreenHides.get(window);
+  if (!hide) return;
+  pendingFullScreenHides.delete(window);
+  window.off("leave-full-screen", hide);
+}
 
 export function openWindowsInBackground(): void {
   backgroundWindows = true;
@@ -1119,6 +1131,7 @@ export function hideWindowsForQuit(): void {
 }
 
 export function showMainWindow(window: BrowserWindow): void {
+  cancelFullScreenHide(window);
   if (windowsKeptHidden) return;
   presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
 }
