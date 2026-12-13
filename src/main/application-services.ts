@@ -1563,6 +1563,10 @@ export async function createApplicationServices({
     },
     (serverId, server) => remoteServers.hostedServerStarting(serverId, server),
     (expiresAt) => serverClaimWatch.add(expiresAt),
+    () => {
+      const state = centralAuth.getState();
+      return state.status === "signed_in" ? state.user.id : null;
+    },
   );
   const serverClaimWatch = watchServerClaims({
     serverIds: () =>
