@@ -362,6 +362,7 @@ function certificateLoadFailure(failure: BrowserOperationError): BrowserOperatio
 }
 
 const PROXY_SIGN_IN_ANSWERS = 8;
+const PAGE_PART_PROXY_NOTE_INTERVAL = 19;
 
 function pagePartProxyNote(cause: string, action: string): string {
   return `A part of this page, such as a script, a picture or a frame, did not load because ${cause}. The page can stay incomplete or stop on a loading screen. OpenBot has no ad blocker, so that is not the cause. ${action}`;
@@ -623,7 +624,7 @@ export class BrowserHost {
   readonly #proxyLock = Semaphore.makeUnsafe(1);
   readonly #proxyFailures = new Map<string, { failure: BrowserProxyFailure; memberId: string | null }>();
   readonly #proxySignInRefused = new WeakSet<BrowserHostTab>();
-  readonly #pagePartProxyNotes = new WeakMap<BrowserHostTab, number>();
+  readonly #pagePartProxyNotes = new WeakMap<BrowserHostTab, { document: number; errorsSinceNote: number }>();
   readonly #quitShortcut: (input: Input) => boolean;
   readonly #siteMemories: (agentId: string, hostname: string) => BrowserSiteMemory[];
   readonly #userBrowsing: BrowserUserBrowsing | null;
@@ -3941,10 +3942,16 @@ export class BrowserHost {
   }
 
   #notePagePartProxyFailure(tab: BrowserHostTab, url: string, error: string): void {
-    if (this.#pagePartProxyNotes.get(tab) === tab.documents) return;
+    const noted = this.#pagePartProxyNotes.get(tab);
+    const errorsSinceNote =
+      noted?.document === tab.documents ? noted.errorsSinceNote + 1 : PAGE_PART_PROXY_NOTE_INTERVAL;
+    if (errorsSinceNote < PAGE_PART_PROXY_NOTE_INTERVAL) {
+      this.#pagePartProxyNotes.set(tab, { document: tab.documents, errorsSinceNote });
+      return;
+    }
     const note = this.#pagePartProxyNote(tab, url);
     if (note === null) return;
-    this.#pagePartProxyNotes.set(tab, tab.documents);
+    this.#pagePartProxyNotes.set(tab, { document: tab.documents, errorsSinceNote: 0 });
     tab.diagnostics.add({ kind: "network", level: "error", message: `${note} (${error})`, ...diagnosticUrlField(url) });
   }
 
