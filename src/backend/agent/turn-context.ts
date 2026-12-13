@@ -31,7 +31,7 @@ export class TurnContext {
   readonly #styleReminders = new Set<string>();
   readonly #memoryOff = new Set<string>();
   readonly #stopNotes = new Map<string, string>();
-  readonly #turnTimezones = new Map<string, string>();
+  readonly #turnTimezones = new Map<string, string | null>();
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
   readonly #restored = new Map<string, InstructionsFileText | null>();
@@ -76,13 +76,14 @@ export class TurnContext {
   noteTurn(threadId: string, params: unknown): void {
     if (!isDynamicRecord(params)) return;
     if (isString(params.openBotStopNote)) this.#stopNotes.set(threadId, params.openBotStopNote);
-    if (isString(params.openBotTimezone)) this.#turnTimezones.set(threadId, params.openBotTimezone);
+    if (isString(params.openBotTimezone) || params.openBotTimezone === null)
+      this.#turnTimezones.set(threadId, params.openBotTimezone);
   }
 
   take(threadId: string, command = false): string[] {
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
-    const timezone = this.#turnTimezones.get(threadId) ?? localTimezone();
+    const timezone = this.#turnTimezones.has(threadId) ? this.#turnTimezones.get(threadId) : localTimezone();
     this.#turnTimezones.delete(threadId);
     this.#restored.delete(threadId);
     const memory = this.#memories.get(threadId);
@@ -90,7 +91,7 @@ export class TurnContext {
     const file = this.#instructionsFiles.get(threadId);
     const logins = this.#savedLogins.get(threadId);
     const context = this.#agentContexts.get(threadId);
-    const clock = command ? null : localClock(new Date(), timezone);
+    const clock = command || !timezone ? null : localClock(new Date(), timezone);
     const blocks = command
       ? []
       : [
