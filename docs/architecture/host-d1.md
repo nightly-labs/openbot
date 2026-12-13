@@ -468,11 +468,11 @@ These statements read one database now. The host part reads `dependencies.hosts`
 
 | File | Function | Host tables | Main tables | Split |
 | --- | --- | --- | --- | --- |
-| `remote-control-plane.ts` | `startSession` | `remote_memberships`, `remote_hosts`, `remote_sessions` | `auth_sessions` | The membership read has no `auth_sessions` `EXISTS`. When the row has an active session, `#authSessionOwners` checks that the caller's account session is live. Else the row has no active session. |
-| `remote-control-plane.ts` | `validateResumeClaims`, `validateResumeClaimsBatch` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read gives `auth_session_hash`. One `#sessionsSignedIn` call checks all claimed sessions. |
+| `remote-control-plane.ts` | `startSession` | `remote_memberships`, `remote_hosts`, `remote_sessions` | `auth_sessions` | The membership read has no `auth_sessions` `EXISTS`. When the row has an active session, an `auth_sessions` read on the main D1, with the read target of the membership read, checks that the caller's account session is live. Else the row has no active session. |
+| `remote-control-plane.ts` | `validateResumeClaims`, `validateResumeClaimsBatch` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read gives `auth_session_hash`. One `sessionsSignedIn` read checks all claimed sessions. |
 | `remote-control-plane.ts` | `findSignedInSession` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions`, `users` | The account read and the session read run in parallel, each on its own database, and join on the user and the account session hash. |
-| `remote-control-plane.ts` | `issueSessionTicket`, `sessionOpen` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read, then `#sessionsSignedIn`. |
-| `remote-control-plane.ts` | `hostCopyRows`, `#hostCopies`, `#objectSessionsLive` | `remote_host_credentials`, `remote_sessions` | `auth_sessions` | `auth_live` is not a column. `#sessionsSignedIn` sets it from the account sessions. |
+| `remote-control-plane.ts` | `issueSessionTicket`, `sessionOpen` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read, then `sessionsSignedIn`. `sessionOpen` checks the replica pair first, then the primary pair. |
+| `remote-control-plane.ts` | `hostCopyRows`, `#hostCopies` | `remote_host_credentials`, `remote_sessions` | `auth_sessions` | `auth_live` is not a column. `hostCopyRows` reads the account session owners on the main D1 with the bookmark or `first-primary` of the session read, and sets `auth_live`. |
 | `d1-auth-repository.ts` | `redeemMobileAuthTicket` | `remote_hosts` | `team_auth_tickets` | The ticket read on the main D1, then `#bindingHost` when the ticket has a host. |
 | `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
 | `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
@@ -482,10 +482,12 @@ These statements read one database now. The host part reads `dependencies.hosts`
 must keep one bookmark for each database there, because a main D1 bookmark means nothing to
 `HOST_DB`.
 
-`#sessionsSignedIn` takes the session rows. A row with no account session hash is signed in. For
-the other rows, it reads all hashes in one `#authSessionOwners` call, which uses the token owner
-reads or the session truth object when they are on, as before. It makes no read when no row has a
-hash.
+`sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
+is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
+handle. It makes no read when no row has a hash. Each caller gives the handle with the read target of
+its session read: the request target, the replica, the primary or the copy bookmark. Thus each check
+reads the same data as the old `EXISTS` in the same statement, also on a POST request, where the
+request target is the primary.
 
 ### Main D1 queries on hot paths
 
@@ -500,15 +502,14 @@ on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
 | Session start, active session | 1 read + 1 write batch | 2 reads + 1 write batch | 1 + 1 read, 1 write batch |
 | Resume claims batch | 2 | 2, + 1 when a session has a hash | 0-1 + 2 |
 | `issueSessionTicket`, `sessionOpen`, `validateResumeClaims` | 1 | 1, + 1 when the session has a hash | 0-1 + 1 |
-| Host list copy (`#hostCopies`) | reads as before | + 1 owners read when a session has a hash | the copy reads move to `HOST_DB` |
+| Host list copy (`#hostCopies`) | reads as before | + 1 owners read for each copy read (bookmark or primary) when a session has a hash | the copy reads move to `HOST_DB` |
 | Membership read (`listMobileAuthDevices` with a host) | 1 | 2 | 1 + 1 |
 | Account sessions list | 1 | 2, in parallel | 1 + 1 |
 | Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
 
 The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
-is the same as before or lower. The owners read for an active session is the same read that the
-token owner reads and the session truth object already serve without a main D1 query when they are
-on.
+is the same as before or lower. The owners read runs on the main D1 also when the token owner reads
+or the session truth object are on, as the old `EXISTS` did.
 
 ### Kept writes
 
