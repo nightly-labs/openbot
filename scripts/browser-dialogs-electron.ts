@@ -58,6 +58,7 @@ const SETTINGS_PAGE = `<!doctype html><meta charset="utf-8"><title>settings</tit
 <label>SMTP password<input id="password" type="password"></label>
 <button id="save-alert" type="button" onclick="window.saved = document.querySelector('#password').value; alert('Saved for ' + window.saved)">Save with alert</button>
 <button id="save-confirm" type="button" onclick="if (confirm('Replace the saved settings?')) navigator.sendBeacon('/question-saved')">Save with question</button>
+<button id="save-late" type="button" onclick="setTimeout(() => { if (confirm('Keep these settings?')) navigator.sendBeacon('/question-saved') }, 300)">Save and ask later</button>
 <button id="save" type="button" onclick="window.saved = document.querySelector('#password').value">Save</button>`;
 
 let questionSaves = 0;
@@ -563,6 +564,19 @@ async function main(): Promise<void> {
       await waitUntil(async () => (await box).aborted);
       assert.equal(questionSaves, 0, "OpenBot answered the question for the person.");
       recordCases("secure-submit-question-stops-at-once", "secure-submit-question-closed-by-reload");
+
+      phase("secure-submit-late-question");
+      const lateBox = nextBox();
+      const late = await secureFill("Save and ask later");
+      assert(late.outcome._tag === "Failure", "The secure fill did not stop on a later question.");
+      assert.equal(secureInputFailure(late.outcome.failure), SECURE_SUBMIT_ASKED);
+      assert(late.elapsedMs < 5_000, `The secure fill waited ${late.elapsedMs} ms on the later question.`);
+      assert.equal((await lateBox).message, "Keep these settings?");
+      await runCauseEffect(host.beginTakeover(late.tabId));
+      host.endTakeover(late.tabId, true);
+      await waitUntil(async () => (await lateBox).aborted);
+      assert.equal(questionSaves, 0, "OpenBot answered the later question for the person.");
+      recordCases("secure-submit-late-question-stops-at-once");
 
       phase("secure-submit-plain");
       const plain = await secureFill("Save");

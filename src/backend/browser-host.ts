@@ -1985,9 +1985,9 @@ export class BrowserHost {
               yield* this.#enqueue(
                 args.tabId,
                 (_tab, keepQueueBlocked) =>
-                  Effect.gen({ self: this }, function* () {
-                    yield* Effect.raceFirst(
-                      boundEngineOperation(
+                  Effect.raceFirst(
+                    Effect.gen({ self: this }, function* () {
+                      yield* boundEngineOperation(
                         tab,
                         entry.enter(values, vault, () => {
                           submitSent = true;
@@ -2002,53 +2002,54 @@ export class BrowserHost {
                             ? Effect.void
                             : Effect.fail(error),
                         ),
-                      ),
-                      dialogs.asked.pipe(Effect.andThen(Effect.fail(browserFailure(new Error(SECURE_SUBMIT_ASKED))))),
-                    );
-                    if (!protection.replaced && !leaked) {
-                      yield* Effect.callback<void>((resume) => {
-                        const contents = tab.contents;
-                        const cleanup = () => {
-                          clearTimeout(timer);
-                          stopWaiting = () => {};
-                          contents.off("did-navigate", finish);
-                          contents.off("destroyed", finish);
-                        };
-                        const finish = () => {
-                          cleanup();
-                          resume(Effect.void);
-                        };
-                        const timer = setTimeout(finish, 5_000);
-                        stopWaiting = finish;
-                        contents.once("did-navigate", finish);
-                        contents.once("destroyed", finish);
-                        return Effect.sync(cleanup);
-                      });
-                    }
-                    if (!protection.replaced) {
-                      const cleared = yield* boundEngineOperation(
-                        tab,
-                        entry.clear(secrets, keepPassword),
-                        10_000,
-                        "Authentication field cleanup timed out.",
-                        keepQueueBlocked,
-                      ).pipe(Effect.catch(() => Effect.succeed(false)));
-                      if (!protection.replaced && (cleared || !leaked)) {
-                        for (const value of secrets) entry.hide(value, !cleared || (keepPassword && value === secret));
-                        kept = true;
-                        shown = !cleared;
-                      }
-                    }
-                    if (!protection.replaced && !kept) {
-                      yield* boundEngineOperation(
-                        tab,
-                        reloadWithGet(tab),
-                        10_000,
-                        "Authentication page reload timed out.",
-                        keepQueueBlocked,
                       );
-                    }
-                  }),
+                      if (!protection.replaced && !leaked) {
+                        yield* Effect.callback<void>((resume) => {
+                          const contents = tab.contents;
+                          const cleanup = () => {
+                            clearTimeout(timer);
+                            stopWaiting = () => {};
+                            contents.off("did-navigate", finish);
+                            contents.off("destroyed", finish);
+                          };
+                          const finish = () => {
+                            cleanup();
+                            resume(Effect.void);
+                          };
+                          const timer = setTimeout(finish, 5_000);
+                          stopWaiting = finish;
+                          contents.once("did-navigate", finish);
+                          contents.once("destroyed", finish);
+                          return Effect.sync(cleanup);
+                        });
+                      }
+                      if (!protection.replaced) {
+                        const cleared = yield* boundEngineOperation(
+                          tab,
+                          entry.clear(secrets, keepPassword),
+                          10_000,
+                          "Authentication field cleanup timed out.",
+                          keepQueueBlocked,
+                        ).pipe(Effect.catch(() => Effect.succeed(false)));
+                        if (!protection.replaced && (cleared || !leaked)) {
+                          for (const value of secrets)
+                            entry.hide(value, !cleared || (keepPassword && value === secret));
+                          kept = true;
+                          shown = !cleared;
+                        }
+                      }
+                      if (!protection.replaced && !kept) {
+                        yield* boundEngineOperation(
+                          tab,
+                          reloadWithGet(tab),
+                          10_000,
+                          "Authentication page reload timed out.",
+                          keepQueueBlocked,
+                        );
+                      }
+                    }),
+                    dialogs.asked.pipe(Effect.andThen(Effect.fail(browserFailure(new Error(SECURE_SUBMIT_ASKED))))),
+                  ),
                 true,
               );
             }).pipe(
