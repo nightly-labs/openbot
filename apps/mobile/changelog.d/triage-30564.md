@@ -1,4 +1,5 @@
 ### Fixed
 
-- When an agent names a Dashboard page in a reply, the chat shows the page as a chip, not as plain
-  text. Tap it to see that the page opens in OpenBot on your computer.
+- When an agent named a Dashboard page in a reply, the phone showed only the page name as plain text,
+  with nothing to tap. Now it shows the page as a chip. Tap it to see where the page opens: in
+  OpenBot on a computer or in the web app.

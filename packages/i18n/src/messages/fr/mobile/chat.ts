@@ -385,7 +385,8 @@ export const messages = {
   "mobile.chat.markdown.openFile": "Ouvrir le fichier {name}",
   "mobile.chat.markdown.openFileFailed": "Impossible d’ouvrir le fichier",
   "mobile.chat.markdown.dashboardPage": "Page du tableau de bord {name}",
-  "mobile.chat.markdown.dashboardPageOnComputer": "Ouvrez cette page dans OpenBot sur votre ordinateur.",
+  "mobile.chat.markdown.dashboardPageOnComputer":
+    "Ouvrez cette page dans OpenBot sur un ordinateur ou dans l’application web.",
   "mobile.chat.markdown.folderLink":
     "Ce lien pointe vers un dossier. Le téléphone ne peut ouvrir que des fichiers. Demandez à l’agent un lien vers un fichier du dossier.",
   "mobile.chat.message.reply": "Répondre",

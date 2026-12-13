@@ -295,7 +295,7 @@ function DashboardPageReference({
   presentation: TextPresentation;
   inRow?: boolean;
 }) {
-  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text));
   return (
     <ReferenceChip
       tone={DASHBOARD_PAGE_TONE}
@@ -306,7 +306,7 @@ function DashboardPageReference({
       )}
       label={label}
       actionLabel={presentation.t("mobile.chat.markdown.dashboardPage", { name: label })}
-      open={() => Alert.alert(label, presentation.t("mobile.chat.markdown.dashboardPageOnComputer"))}
+      open={() => Alert.alert(label, currentText().t("mobile.chat.markdown.dashboardPageOnComputer"))}
       presentation={presentation}
       inRow={inRow}
     />

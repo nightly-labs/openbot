@@ -365,7 +365,7 @@ export const messages = {
   "mobile.chat.markdown.openFile": "เปิดไฟล์ {name}",
   "mobile.chat.markdown.openFileFailed": "เปิดไฟล์ไม่ได้",
   "mobile.chat.markdown.dashboardPage": "หน้าแดชบอร์ด {name}",
-  "mobile.chat.markdown.dashboardPageOnComputer": "เปิดหน้านี้ใน OpenBot บนคอมพิวเตอร์ของคุณ",
+  "mobile.chat.markdown.dashboardPageOnComputer": "เปิดหน้านี้ใน OpenBot บนคอมพิวเตอร์หรือในเว็บแอป",
   "mobile.chat.markdown.folderLink": "ลิงก์นี้ชี้ไปที่โฟลเดอร์ โทรศัพท์เปิดได้เฉพาะไฟล์ ขอให้เอเจนต์ส่งลิงก์ไปยังไฟล์ในโฟลเดอร์",
   "mobile.chat.message.reply": "ตอบกลับ",
   "mobile.chat.message.branch": "แยกจากตรงนี้",

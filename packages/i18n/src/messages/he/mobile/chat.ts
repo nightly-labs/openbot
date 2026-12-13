@@ -378,7 +378,7 @@ export const messages = {
   "mobile.chat.markdown.openFile": "פתיחת הקובץ {name}",
   "mobile.chat.markdown.openFileFailed": "לא ניתן לפתוח את הקובץ",
   "mobile.chat.markdown.dashboardPage": "דף בלוח המחוונים {name}",
-  "mobile.chat.markdown.dashboardPageOnComputer": "את הדף הזה אפשר לפתוח ב-OpenBot במחשב.",
+  "mobile.chat.markdown.dashboardPageOnComputer": "את הדף הזה אפשר לפתוח ב-OpenBot במחשב או באפליקציית האינטרנט.",
   "mobile.chat.markdown.folderLink":
     "הקישור הזה מוביל לתיקייה. הטלפון יכול לפתוח רק קבצים. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "mobile.chat.message.reply": "תשובה",
