@@ -90,6 +90,10 @@ export const messages = {
     "La compattazione di questa chat ha richiesto troppo tempo, quindi OpenBot l’ha interrotta. La chat non è cambiata. I messaggi in attesa vanno ora all’agente.",
   "error.backend.providerModelAtCapacity":
     "Il modello è al limite della capacità. Il provider riproverà tra qualche minuto. Per continuare ora, interrompi il turno e scegli un altro modello.",
+  "error.backend.providerModelRerouted":
+    "OpenAI ha risposto con {toModel} invece di {fromModel}. Le impostazioni del tuo agente non sono cambiate.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI ha risposto con {toModel} invece di {fromModel} perché ha segnalato questo account per una possibile attività informatica ad alto rischio. Per usare di nuovo il modello selezionato, verifica l’account con OpenAI.",
   "error.backend.providerRetrying":
     "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Se l'agente non continua, interrompi il turno.",
   "error.backend.providerRetryingLargeContext":

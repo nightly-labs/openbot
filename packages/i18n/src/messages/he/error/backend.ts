@@ -83,6 +83,9 @@ export const messages = {
     "דחיסת הצ'אט הזה נמשכה יותר מדי זמן, ולכן OpenBot עצר אותה. הצ'אט לא השתנה. הודעות ממתינות נשלחות עכשיו לסוכן.",
   "error.backend.providerModelAtCapacity":
     "המודל בעומס מלא. הספק ינסה שוב בעוד כמה דקות. כדי להמשיך עכשיו, עצור את התור ובחר מודל אחר.",
+  "error.backend.providerModelRerouted": "OpenAI ענה עם {toModel} במקום {fromModel}. הגדרות הסוכן לא השתנו.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI ענה עם {toModel} במקום {fromModel}, כי הוא סימן את החשבון הזה בשל פעילות סייבר אפשרית בסיכון גבוה. כדי להשתמש שוב במודל שנבחר, יש לאמת את החשבון ב-OpenAI.",
   "error.backend.providerRetrying":
     "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. אם הסוכן אינו ממשיך, יש לעצור את התור.",
   "error.backend.providerRetryingLargeContext":

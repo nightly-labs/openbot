@@ -88,6 +88,10 @@ export const messages = {
     "이 채팅의 압축 시간이 너무 오래 걸려 OpenBot이 중지했습니다. 채팅은 변경되지 않았습니다. 대기 중인 메시지가 이제 에이전트로 전송됩니다.",
   "error.backend.providerModelAtCapacity":
     "모델 용량이 가득 찼습니다. 제공업체가 몇 분 후에 다시 시도합니다. 지금 계속하려면 턴을 중지하고 다른 모델을 선택하세요.",
+  "error.backend.providerModelRerouted":
+    "OpenAI가 {fromModel} 대신 {toModel}(으)로 답했어요. 에이전트 설정은 바뀌지 않았어요.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI가 이 계정에서 위험도가 높은 사이버 활동 가능성을 감지해서 {fromModel} 대신 {toModel}(으)로 답했어요. 선택한 모델을 다시 사용하려면 OpenAI에서 계정을 인증하세요.",
   "error.backend.providerRetrying":
     "제공자가 이 요청에 {attempts}번 실패해서 다시 시도하고 있어요. 에이전트가 계속하지 않으면 턴을 중지하세요.",
   "error.backend.providerRetryingLargeContext":

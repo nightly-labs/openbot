@@ -86,6 +86,9 @@ export const messages = {
     "استغرق ضغط هذه الدردشة وقتًا طويلًا، لذلك أوقفه OpenBot. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن.",
   "error.backend.providerModelAtCapacity":
     "النموذج بلغ أقصى سعته. سيحاول المزوّد مرة أخرى خلال بضع دقائق. للمتابعة الآن، أوقف الدور واختر نموذجًا آخر.",
+  "error.backend.providerModelRerouted": "أجاب OpenAI باستخدام {toModel} بدلًا من {fromModel}. لم تتغير إعدادات الوكيل.",
+  "error.backend.providerModelReroutedCyber":
+    "أجاب OpenAI باستخدام {toModel} بدلًا من {fromModel}، لأنه وضع علامة على هذا الحساب بسبب نشاط سيبراني محتمل عالي الخطورة. لاستخدام النموذج المحدد مرة أخرى، تحقّق من الحساب لدى OpenAI.",
   "error.backend.providerRetrying":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. إذا لم يتابع الوكيل، فأوقف الدور.",
   "error.backend.providerRetryingLargeContext":

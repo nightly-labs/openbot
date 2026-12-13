@@ -225,6 +225,8 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 ]);
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
+const CODEX_CYBER_REROUTE = "highRiskCyberActivity";
+const OPENAI_CYBER_ACCESS_URL = "https://chatgpt.com/cyber";
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 
 function failedTurnImages(deliveries: readonly DeliveryContext[]): string[] {
@@ -515,6 +517,7 @@ export class TurnLifecycle {
   readonly #lastTurnItems = new Map<string, string>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
+  readonly #rerouteNotices = new Map<string, string>();
   readonly #gaveUpRetries = new Map<string, number>();
   readonly #runningTurns = new Map<string, RunningTurn>();
   readonly #unreadReports = new Map<string, Map<string, string>>();
@@ -828,6 +831,7 @@ export class TurnLifecycle {
     this.#lastTurnItems.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
+    this.#rerouteNotices.clear();
     this.#limitedTurns.clear();
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
@@ -2476,6 +2480,10 @@ export class TurnLifecycle {
         if (turnId && this.#runningTurns.has(turnId)) this.#limitedTurns.set(turnId, resetsAt);
         return;
       }
+      case "model/rerouted": {
+        if (agentId && threadId && source.provider === "codex") this.#noteReroute(agentId, threadId, params);
+        return;
+      }
       case "error":
       case "warning": {
         const error = getRecord(params, "error");
@@ -2881,6 +2889,27 @@ export class TurnLifecycle {
         severity: "warning",
         ...(atCapacity ? { causeCode: CAPACITY_CAUSE } : {}),
       },
+    );
+  }
+
+  #noteReroute(agentId: string, threadId: string, params: unknown): void {
+    const fromModel = getString(params, "fromModel");
+    const toModel = getString(params, "toModel");
+    if (!fromModel || !toModel || fromModel === toModel) return;
+    const chat = `${agentId}:${threadId}`;
+    const route = `${fromModel}\n${toModel}`;
+    if (this.#rerouteNotices.get(chat) === route) return;
+    this.#rerouteNotices.set(chat, route);
+    const cyber = getString(params, "reason") === CODEX_CYBER_REROUTE;
+    this.#hooks.emitError(
+      "agent_warning",
+      sourceText(cyber ? "error.backend.providerModelReroutedCyber" : "error.backend.providerModelRerouted", {
+        fromModel,
+        toModel,
+      }),
+      agentId,
+      { provider: "codex", model: toModel, turnId: getString(params, "turnId"), severity: "warning" },
+      cyber ? OPENAI_CYBER_ACCESS_URL : undefined,
     );
   }
 

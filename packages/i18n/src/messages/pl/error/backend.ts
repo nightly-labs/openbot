@@ -91,6 +91,10 @@ export const messages = {
     "Kompaktowanie tego czatu trwało zbyt długo, więc OpenBot je zatrzymał. Czat się nie zmienił. Oczekujące wiadomości trafiają teraz do agenta.",
   "error.backend.providerModelAtCapacity":
     "Model jest przeciążony. Dostawca spróbuje ponownie za kilka minut. Aby kontynuować od razu, zatrzymaj turę i wybierz inny model.",
+  "error.backend.providerModelRerouted":
+    "OpenAI odpowiedziało modelem {toModel} zamiast {fromModel}. Ustawienia agenta się nie zmieniły.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI odpowiedziało modelem {toModel} zamiast {fromModel}, ponieważ oznaczyło to konto z powodu możliwej aktywności cybernetycznej wysokiego ryzyka. Aby znów używać wybranego modelu, zweryfikuj konto w OpenAI.",
   "error.backend.providerRetrying":
     "Dostawca nie wykonał tego żądania {attempts} razy i próbuje ponownie. Jeśli agent nie będzie kontynuować, zatrzymaj turę.",
   "error.backend.providerRetryingLargeContext":
