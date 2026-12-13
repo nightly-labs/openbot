@@ -47,7 +47,7 @@ import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
-import { filePreviewPages } from "../file-preview-pages";
+import { filePreviewPages, PAGE_ASSET_EXTENSIONS } from "../file-preview-pages";
 import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
 import {
@@ -470,11 +470,13 @@ function cacheRemotePage(
   cacheKeyInput: string,
   downloaded: { name: string; bytes: Uint8Array },
   pageFiles: PageFileDownload,
+  extensions?: ReadonlySet<string>,
 ): Promise<string> {
   return writeRemotePage(
     remotePageFolder(directory, cacheKeyInput),
     { name: safeFileName(downloaded.name) || "page.html", bytes: downloaded.bytes },
     pageFiles,
+    extensions,
   );
 }
 
@@ -488,7 +490,7 @@ async function remotePreviewFolder(
   const folder = remotePageFolder(directory, cacheKeyInput);
   const pagePath = join(folder, safeFileName(downloaded.name) || "page.html");
   if (await isRemotePageCurrent(pagePath, downloaded.bytes)) return realpath(folder).catch(() => undefined);
-  return cacheRemotePage(directory, cacheKeyInput, downloaded, pageFiles)
+  return cacheRemotePage(directory, cacheKeyInput, downloaded, pageFiles, PAGE_ASSET_EXTENSIONS)
     .then(() => realpath(folder))
     .catch(() => undefined);
 }

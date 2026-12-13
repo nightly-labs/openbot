@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
-const PAGE_FILE_EXTENSIONS = new Set([
+const PAGE_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
   ".aac",
   ".avif",
   ".css",
@@ -48,7 +48,7 @@ export function remoteSiblingPath(pagePath: string, relativePath: string): strin
   return `${pagePath.slice(0, folderEnd + 1)}${relativePath}`;
 }
 
-function pageFilePath(reference: string, from: string): string | undefined {
+function pageFilePath(reference: string, from: string, extensions: ReadonlySet<string>): string | undefined {
   const bare = reference.trim().split(/[?#]/u, 1)[0] ?? "";
   if (!bare || /^[a-z][a-z\d+.-]*:/iu.test(bare) || bare.startsWith("/") || bare.startsWith("\\")) return undefined;
   let decoded: string;
@@ -61,13 +61,13 @@ function pageFilePath(reference: string, from: string): string | undefined {
   const path = posix.normalize(posix.join(from, decoded));
   if (path === ".." || path.startsWith("../") || posix.isAbsolute(path)) return undefined;
   if (path.split("/").some((segment) => !segment || segment.startsWith("."))) return undefined;
-  return PAGE_FILE_EXTENSIONS.has(posix.extname(path).toLowerCase()) ? path : undefined;
+  return extensions.has(posix.extname(path).toLowerCase()) ? path : undefined;
 }
 
-function references(bytes: Uint8Array, pattern: RegExp, from: string): string[] {
+function references(bytes: Uint8Array, pattern: RegExp, from: string, extensions: ReadonlySet<string>): string[] {
   const text = new TextDecoder().decode(bytes);
   return [...text.matchAll(pattern)].flatMap((match) => {
-    const path = pageFilePath(match.slice(1).find((group) => group !== undefined) ?? "", from);
+    const path = pageFilePath(match.slice(1).find((group) => group !== undefined) ?? "", from, extensions);
     return path ? [path] : [];
   });
 }
@@ -91,11 +91,15 @@ export async function writeRemotePage(
   folder: string,
   page: { name: string; bytes: Uint8Array },
   download: PageFileDownload,
+  extensions: ReadonlySet<string> = PAGE_FILE_EXTENSIONS,
 ): Promise<string> {
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const pagePath = join(folder, page.name);
   await writeFile(pagePath, page.bytes, { mode: 0o600 });
-  const queue = [...references(page.bytes, HTML_REFERENCE, "."), ...references(page.bytes, CSS_REFERENCE, ".")];
+  const queue = [
+    ...references(page.bytes, HTML_REFERENCE, ".", extensions),
+    ...references(page.bytes, CSS_REFERENCE, ".", extensions),
+  ];
   const seen = new Set<string>();
   let total = 0;
   const next = (): string | undefined => {
@@ -114,7 +118,8 @@ export async function writeRemotePage(
       if (!bytes || total + bytes.byteLength > PAGE_BYTES_LIMIT) continue;
       total += bytes.byteLength;
       if (!(await writePageFile(join(folder, ...path.split("/")), bytes))) continue;
-      if (path.toLowerCase().endsWith(".css")) queue.push(...references(bytes, CSS_REFERENCE, posix.dirname(path)));
+      if (path.toLowerCase().endsWith(".css"))
+        queue.push(...references(bytes, CSS_REFERENCE, posix.dirname(path), extensions));
     }
   };
   await Promise.all(Array.from({ length: PAGE_DOWNLOAD_SLOTS }, worker));
