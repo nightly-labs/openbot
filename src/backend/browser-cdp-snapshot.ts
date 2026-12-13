@@ -35,6 +35,8 @@ const MAX_FRAME_DOCUMENTS = 12;
 const MAX_SERIALIZED_SNAPSHOT_BYTES = 128 * 1024;
 export const SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE =
   "The page is too large to list all of its elements in time, so this element list is incomplete. To use an element that is not in the list, use a css target, or read the part of the page that you need with evaluate.";
+export const SNAPSHOT_OVERLAY_FIRST_NOTE =
+  "An open menu, list or dialog is listed first. The page has more elements than this list can hold, so some elements of the page behind it are not listed. Close the menu or dialog to see them.";
 type HiddenSubtreeRule = "strict" | "drawn" | "drawn-usable";
 
 const SVG_RESOURCE_TAGS = [
@@ -165,6 +167,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
   let hasRoot = true;
   let truncated = false;
   let controlsIncomplete = false;
+  let overlayFirst = false;
   const documents: Array<{ capture: SnapshotTarget; contextId?: number }> = [];
   let frameBudget = MAX_FRAME_DOCUMENTS;
   for (const capture of captures) {
@@ -202,7 +205,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     const collected = yield* withinControlBudget(
       (capture.sessionId || contextId !== undefined) && deadline === undefined
         ? collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, undefined, contextId).pipe(
-            Effect.catch(() => Effect.succeed([])),
+            Effect.catch(() => Effect.succeed({ nodes: [], overlayFirst: false })),
           )
         : collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, deadline, contextId),
       controlDeadline,
@@ -211,7 +214,8 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
       controlsIncomplete = true;
       break;
     }
-    for (const candidate of collected.value) {
+    overlayFirst ||= collected.value.overlayFirst;
+    for (const candidate of collected.value.nodes) {
       const properties = Array.isArray(candidate.ax.properties) ? candidate.ax.properties.filter(isRecord) : [];
       const states = properties
         .filter((property) =>
@@ -254,6 +258,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     truncated:
       truncated || controlsIncomplete || text.length > MAX_SNAPSHOT_TEXT || elements.length >= MAX_SNAPSHOT_ELEMENTS,
     controlsIncomplete,
+    overlayCut: overlayFirst && elements.length >= MAX_SNAPSHOT_ELEMENTS,
     hasVisualSurface,
     hasFrame,
     hasRoot,
@@ -862,8 +867,9 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
   const exception = recordValue(collection.exceptionDetails);
   if (exception) return yield* browserFailure(new Error(exceptionDescription(exception)));
   const collectionId = stringValue(recordValue(collection.result)?.objectId);
-  if (!collectionId) return results;
+  if (!collectionId) return { nodes: results, overlayFirst: false };
   const objectIds: string[] = [];
+  let overlayFirst = false;
   yield* Effect.gen(function* () {
     const properties = yield* send(
       "Runtime.getProperties",
@@ -871,6 +877,8 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       capture.sessionId,
     );
     const descriptors = Array.isArray(properties.result) ? properties.result.filter(isRecord) : [];
+    const overlayCount = descriptors.find((descriptor) => stringValue(descriptor.name) === "overlayCount");
+    overlayFirst = (numberValue(recordValue(overlayCount?.value)?.value) ?? 0) > 0;
     objectIds.push(
       ...descriptors
         .filter((descriptor) => /^\d+$/.test(stringValue(descriptor.name)))
@@ -937,7 +945,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       }).pipe(Effect.orDie),
     ),
   );
-  return results;
+  return { nodes: results, overlayFirst };
 });
 
 function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): string {
@@ -964,24 +972,68 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
       return node.getClientRects().length > 0;
     };
     const limit = ${Math.max(0, limit)};
-    while (roots.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && inView.length < limit) {
-      const root = roots.shift();
-      if (!root || seenRoots.has(root)) continue;
-      seenRoots.add(root);
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, ${skipHiddenSubtrees(rule)});
-      let node;
-      while ((node = walker.nextNode()) && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && inView.length < limit) {
-        scanned++;
-        if (node.shadowRoot) roots.push(node.shadowRoot);
-        if (node.localName === 'iframe' || node.localName === 'frame') {
-          try { if (node.contentDocument) roots.push(node.contentDocument); } catch {}
+    const overlay = [];
+    const hiddenFilter = ${skipHiddenSubtrees(rule)};
+    const filter = { acceptNode: node => seenRoots.has(node) ? NodeFilter.FILTER_REJECT : hiddenFilter.acceptNode(node) };
+    const listed = () => overlay.length + inView.length;
+    const walk = (queue, add) => {
+      while (queue.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && listed() < limit) {
+        const root = queue.shift();
+        if (!root || seenRoots.has(root)) continue;
+        seenRoots.add(root);
+        if (root.nodeType === 1 && isCandidate(root)) add(root);
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, filter);
+        let node;
+        while ((node = walker.nextNode()) && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && listed() < limit) {
+          scanned++;
+          if (node.shadowRoot) queue.push(node.shadowRoot);
+          if (node.localName === 'iframe' || node.localName === 'frame') {
+            try { if (node.contentDocument) queue.push(node.contentDocument); } catch {}
+          }
+          if (isCandidate(node)) add(node);
         }
-        if (!isCandidate(node)) continue;
-        if (isInView(node)) inView.push(node);
-        else if (outside.length < limit) outside.push(node);
+      }
+    };
+    walk(${openOverlayRootsExpression()}, node => overlay.push(node));
+    walk(roots, node => {
+      if (isInView(node)) inView.push(node);
+      else if (outside.length < limit) outside.push(node);
+    });
+    const listedNodes = [...overlay, ...inView, ...outside].slice(0, limit);
+    listedNodes.overlayCount = Math.min(overlay.length, limit);
+    return listedNodes;
+  })()`;
+}
+
+function openOverlayRootsExpression(): string {
+  return `(() => {
+    const popupRoles = ['menu', 'listbox', 'dialog', 'alertdialog', 'tree', 'grid'];
+    const focusRoles = ['menu', 'dialog', 'alertdialog'];
+    const roleOf = node => (node.getAttribute('role') || '').trim().split(/\\s+/)[0].toLowerCase();
+    const isPopup = (node, roles) => roles.includes(roleOf(node)) || (node.localName === 'dialog' && node.open) ||
+      node.getAttribute('aria-modal') === 'true' || node.hasAttribute('popover');
+    const isShown = node => node.getClientRects().length > 0 &&
+      (typeof node.checkVisibility !== 'function' || node.checkVisibility({ visibilityProperty: true }));
+    const found = [];
+    let focused = document.activeElement;
+    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    for (let node = focused; node && node !== document.body; node = node.parentElement ?? node.getRootNode().host) {
+      if (node.nodeType === 1 && isPopup(node, focusRoles)) { found.push(node); break; }
+    }
+    for (const control of document.querySelectorAll('[aria-expanded="true"][aria-controls], [aria-expanded="true"][aria-owns]')) {
+      const ids = ((control.getAttribute('aria-controls') || '') + ' ' + (control.getAttribute('aria-owns') || '')).trim().split(/\\s+/);
+      for (const id of ids) {
+        const target = id ? control.getRootNode().getElementById?.(id) : null;
+        if (target && isPopup(target, popupRoles)) found.push(target);
       }
     }
-    return [...inView, ...outside].slice(0, limit);
+    let opened = [];
+    try { opened = [...document.querySelectorAll('dialog[open], [aria-modal="true"], :popover-open')]; } catch {
+      opened = [...document.querySelectorAll('dialog[open], [aria-modal="true"]')];
+    }
+    found.push(...opened);
+    const shown = [...new Set(found)].filter(isShown);
+    return shown.filter(node => !shown.some(other => other !== node && other.contains(node)));
   })()`;
 }
 
