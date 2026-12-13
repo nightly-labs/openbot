@@ -1738,7 +1738,7 @@ if (!hasSingleInstanceLock) {
           if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
           app.quit();
         },
-        quitting: () => quitStarted,
+        quitting: () => quitStarted || shutdownStarted,
       });
       services = built;
       if (built.localServers?.cleanupPending)
@@ -1804,23 +1804,23 @@ if (!hasSingleInstanceLock) {
         trace.record({ kind: "ipc", ...call });
         perfTime(`ipc.invoke ${call.name}`, call.durationMs);
       });
-      service.on("event", (event) => trace.observeAgentEvent(event));
-      service.on("event", (event) => forwardAgentEvent("local", event));
       const refreshesProvidersOnAuthError = serverMode !== null || hostedServer !== null;
-      service.on("event", (event) => {
-        if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
-        else if (refreshesProvidersOnAuthError && event.type === "error" && classifyUserError(event.message) === "auth")
-          Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
-      });
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
-      const onRoutineEvent = (event: AgentEvent): void => {
+      const onAgentEvent = (event: AgentEvent): void => {
+        trace.observeAgentEvent(event);
+        forwardAgentEvent("local", event);
         switch (event.type) {
+          case "error":
+            if (refreshesProvidersOnAuthError && classifyUserError(event.message) === "auth")
+              Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
+            return;
           case "routines-changed":
           case "channel-routines-changed":
           case "workflows-changed":
             built.eventsRuntime.syncRoutes({ all: false });
             return;
           case "agents-changed": {
+            Effect.runFork(built.agentTerminals.agentsChanged());
             const previous = webhookAgentIds;
             webhookAgentIds = new Set(event.agents.map((agent) => agent.id));
             if ([...previous].some((id) => !webhookAgentIds.has(id))) built.eventsRuntime.syncRoutes({ all: false });
@@ -1832,6 +1832,7 @@ if (!hasSingleInstanceLock) {
             return;
         }
       };
+      service.on("event", onAgentEvent);
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1841,7 +1842,6 @@ if (!hasSingleInstanceLock) {
         built.eventsRuntime.setAccountPrincipal(principalId);
         if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
       };
-      service.on("event", onRoutineEvent);
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
       const onHostChanged = (status: HostStatus): void => {
@@ -1853,7 +1853,9 @@ if (!hasSingleInstanceLock) {
           built.eventsRuntime.syncRoutes({ all: true });
       };
       teardown.push(0, "event service listeners", () => {
-        service.off("event", onRoutineEvent);
+        service.off("event", onAgentEvent);
+        remoteServers.off("agent", forwardAgentEvent);
+        remoteServers.off("changed", forwardServers);
         built.centralAuth.off("changed", refreshWebhookRoutes);
         host.off("changed", onHostChanged);
       });
@@ -1912,9 +1914,7 @@ if (!hasSingleInstanceLock) {
       remoteServers.on("changed", forwardRemoteChatContentOfOlderServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
       built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
-      remoteServers.on("agent", (serverId, event, bufferedLive) => {
-        forwardAgentEvent(serverId, event, bufferedLive);
-      });
+      remoteServers.on("agent", forwardAgentEvent);
       remoteServers.on("receivedRuntimeSnapshot", withdrawSettledNotifications);
       remoteServers.on("presence", forwardTeamPresence);
       remoteServers.on("syncChanged", forwardSyncChanged);

@@ -59,12 +59,29 @@ async function undoAction(slot: string, choice: ChatBackdropChoice): Promise<() 
   };
 }
 
-export function showNewAgentBackdrop<
+interface BackdropPage<Attachment, Message> {
+  id: string;
+  time: number;
+  message: Message;
+  attachment: Attachment;
+}
+
+export function agentBackdropPages<
   Attachment extends { mimeType: string },
   Message extends BackdropMessage<Attachment>,
->(
+>(messages: readonly Message[]) {
+  const pages: BackdropPage<Attachment, Message>[] = [];
+  for (const message of messages) {
+    const attachment = chatBackdropPage<Attachment>(message);
+    if (!attachment || !message.createdAt) continue;
+    pages.push({ id: message.id, time: Date.parse(message.createdAt), message, attachment });
+  }
+  return pages;
+}
+
+export function showNewAgentBackdrop<Attachment extends { mimeType: string }, Message>(
   agentId: string,
-  messages: readonly Message[],
+  pages: readonly BackdropPage<Attachment, Message>[],
   page: {
     title: (message: Message) => string;
     bytes: (attachment: Attachment) => Promise<Uint8Array>;
@@ -72,18 +89,17 @@ export function showNewAgentBackdrop<
   },
 ): void {
   const mark = readMark();
-  let newest: { message: Message; attachment: Attachment; time: number } | undefined;
-  for (const message of messages) {
-    const attachment = chatBackdropPage<Attachment>(message);
-    const time = message.createdAt ? Date.parse(message.createdAt) : Number.NaN;
-    if (!attachment || !(time > mark) || (newest && newest.time >= time)) continue;
-    if (pending.has(message.id) || failed.has(message.id)) continue;
-    if (requesters.get(message.id)?.some(page.isReader) === false) continue;
-    newest = { message, attachment, time };
+  let newest: BackdropPage<Attachment, Message> | undefined;
+  for (const candidate of pages) {
+    const { id, time } = candidate;
+    if (!(time > mark) || (newest && newest.time >= time)) continue;
+    if (pending.has(id) || failed.has(id)) continue;
+    if (requesters.get(id)?.some(page.isReader) === false) continue;
+    newest = candidate;
   }
   if (!newest) return;
-  const { message, attachment, time } = newest;
-  pending.add(message.id);
+  const { id, message, attachment, time } = newest;
+  pending.add(id);
   queue = queue.then(async () => {
     const { t } = currentText();
     try {
@@ -91,7 +107,7 @@ export function showNewAgentBackdrop<
       const title = page.title(message);
       const bytes = await page.bytes(attachment);
       const askedBy = chatBackdropRequesters(new TextDecoder().decode(bytes));
-      requesters.set(message.id, askedBy);
+      requesters.set(id, askedBy);
       if (!askedBy.some(page.isReader)) return;
       const slot = agentSlot(agentId);
       const choice = customBackdropChoice(slot);
@@ -104,9 +120,9 @@ export function showNewAgentBackdrop<
         action: { label: t("chat.backdrop.undo"), onClick: undo },
       });
     } catch {
-      failed.add(message.id);
+      failed.add(id);
     } finally {
-      pending.delete(message.id);
+      pending.delete(id);
     }
   });
 }

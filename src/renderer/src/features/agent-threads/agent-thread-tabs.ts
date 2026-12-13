@@ -441,7 +441,8 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (!agentId) return null;
       const snapshot = tasks.snapshot(agentId);
       if (!snapshot) return null;
-      const stored = readThreadsSeenThrough(serverId(), agentId);
+      const server = serverId();
+      const stored = readThreadsSeenThrough(server, agentId);
       let newest = stored ?? BEFORE_ANY_THREAD;
       const added: string[] = [];
       for (const entry of snapshot.tasks) {
@@ -449,12 +450,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
         const unseen = entry.createdAt >= sessionStart || (stored !== undefined && entry.createdAt > stored);
         if (unseen && entry.state !== "closed" && !seen.has(entry.id)) added.push(entry.id);
       }
-      return added.length === 0 && newest === stored ? null : [agentId, newest, ...added].join("\n");
+      return added.length === 0 && newest === stored ? null : { server, agentId, newest, added };
     },
-    (key) => {
-      if (!key) return;
-      const [agentId = "", newest = "", ...added] = key.split("\n");
-      writeThreadsSeenThrough(serverId(), agentId, newest);
+    (update) => {
+      if (!update) return;
+      const { server, agentId, newest, added } = update;
+      writeThreadsSeenThrough(server, agentId, newest);
       if (added.length === 0) return;
       for (const id of added) seen.add(id);
       untrack(() => {

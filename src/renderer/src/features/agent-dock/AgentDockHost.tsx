@@ -607,8 +607,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       if (thread)
         return agentTasks.unreadCount(thread) > 0
           ? {
-              agentId: seat.id,
-              taskId: thread.id,
+              read: agentTasks.taskReadHandler(seat.id, thread.id),
               latest: latestVisibleAgentMessageId(threadMessages(seat.id, thread)),
             }
           : null;
@@ -616,8 +615,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     },
     (open) => {
       if (!open?.latest || !readable()) return;
-      if (open.taskId !== undefined) {
-        agentTasks.markTaskRead(open.agentId, open.taskId, open.latest);
+      if ("read" in open) {
+        open.read?.(open.latest);
         return;
       }
       clearRecentReply(open.agentId);

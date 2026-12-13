@@ -1956,12 +1956,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         ),
     },
   };
-  const alertCards = createSidebarAlertCards(server, () => machineCalls);
-  createEffect(
+  const alertCards = createSidebarAlertCards(
+    server,
     () => serverSettings.state.open,
-    (open, wasOpen) => {
-      if (!open && wasOpen) alertCards.refresh();
-    },
+    () => machineCalls,
   );
   const hostedSiteCalls: ServerHostedSitesOptions["api"] = {
     list: async (serverId) =>
@@ -4536,9 +4534,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         await workspace.approve({ requestId: approval.requestId, decision });
                         return true;
                       }}
-                      onRead={(input, messageId) =>
-                        agentThreads()?.tasks.markTaskRead(input.agentId, input.taskId, messageId)
-                      }
+                      taskReadHandler={agentThreads()?.tasks.taskReadHandler}
                       waitsForAnswer={(task) =>
                         workspace.state.prompts.some(
                           (prompt) => prompt.agentId === task.agentId && prompt.threadId === task.threadId,

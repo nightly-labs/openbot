@@ -545,7 +545,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
   createEffect(
     () => ({ scope: env.scopeKey(), supported: supported() }),
     (next, previous) => {
-      if (next.scope !== previous?.scope) {
+      const reset = next.scope !== previous?.scope;
+      if (reset) {
         const selected = next.supported ? env.readSelection(next.scope) : null;
         refreshId += 1;
         readThrough.clear();
@@ -556,37 +557,33 @@ export function createChannelsController(env: ChannelsEnvironment) {
         visitRead = null;
         failedCommand = null;
         pendingCommands = 0;
-        flush(() =>
-          setState((state) => {
-            Object.assign(state, {
-              channels: [],
-              listed: false,
-              selectedId: selected,
-              page: null,
-              loading: selected !== null,
-              pending: false,
-              error: null,
-              errorReference: null,
-              editing: null,
-            });
-          }),
-        );
-        if (next.supported) void untrack(() => refresh(selected));
-        return;
-      }
-      if (!next.supported || previous.supported) return;
-      const saved = state.selectedId === null ? env.readSelection(next.scope) : null;
-      if (saved === null) {
-        void refresh();
-        return;
-      }
-      env.beforeOpen();
-      flush(() =>
         setState((state) => {
-          Object.assign(state, { selectedId: saved, page: null, editing: null, loading: true });
-        }),
-      );
-      void refresh(saved);
+          Object.assign(state, {
+            channels: [],
+            listed: false,
+            selectedId: selected,
+            page: null,
+            loading: selected !== null,
+            pending: false,
+            error: null,
+            errorReference: null,
+            editing: null,
+          });
+        });
+      }
+      if (!next.supported || (!reset && previous?.supported)) return;
+      const request = refreshId;
+      queueMicrotask(() => {
+        if (disposed || request !== refreshId || next.scope !== env.scopeKey() || !supported()) return;
+        const saved = !reset && state.selectedId === null ? env.readSelection(next.scope) : null;
+        if (saved !== null) {
+          env.beforeOpen();
+          setState((state) => {
+            Object.assign(state, { selectedId: saved, page: null, editing: null, loading: true });
+          });
+        }
+        void refresh(reset ? state.selectedId : (saved ?? undefined));
+      });
     },
   );
   createEffect(
