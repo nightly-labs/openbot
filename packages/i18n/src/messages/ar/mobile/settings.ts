@@ -131,7 +131,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "التشبع",
   "mobile.settings.appearance.messageColorLightness": "الإضاءة",
   "mobile.settings.appearance.messageColorFooter":
-    "مع لون الوكيل، تستخدم رسائلك في دردشة وكيل لون ذلك الوكيل. مع اللون المخصص، تستخدم رسائلك في كل الدردشات اللون الذي تختاره. يتغير لون النص ليبقى سهل القراءة.",
+    "مع لون الوكيل، تستخدم رسائلك في دردشة وكيل لون ذلك الوكيل. مع اللون المخصص، تستخدم رسائلك في كل الدردشات اللون الذي تختاره. اللون المخصص هو لون الدردشة في حسابك: تراه أجهزتك الأخرى والأشخاص على خوادمك أيضًا. يتغير لون النص ليبقى سهل القراءة.",
   "mobile.settings.appearance.bubbleStyle": "نمط الفقاعات",
   "mobile.settings.appearance.bubbleStyleSolid": "مصمت",
   "mobile.settings.appearance.bubbleStyleTint": "خفيف",

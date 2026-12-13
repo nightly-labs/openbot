@@ -2,7 +2,7 @@ import { type AvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avat
 import { companySignInErrorKey, MOBILE_COMPANY_SIGN_IN_RETURN } from "@openbot/contracts/company-sign-in";
 import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import { OPENBOT_CONTROL_PLANE_ORIGIN } from "@openbot/contracts/invite-links";
-import type { CentralAuthUser } from "@openbot/contracts/ipc";
+import { type AvatarColor, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import {
   isMobileConnectDevelopmentHost,
   isMobileConnectHostBinding,
@@ -454,7 +454,10 @@ export async function revokeMobileAccountSession(session: MobileSession, target:
 }
 
 type MobileProfileFieldChange = { name: string } | { avatar: { bytes: Uint8Array; mimeType: AvatarMimeType } | null };
-export type MobileProfileChange = MobileProfileFieldChange | { analyticsEnabled: boolean; ageMs: number };
+export type MobileProfileChange =
+  | MobileProfileFieldChange
+  | { analyticsEnabled: boolean; ageMs: number }
+  | { chatColor: AvatarColor | null };
 
 export function updateMobileProfile(
   session: MobileSession,
@@ -465,7 +468,9 @@ export function updateMobileProfile(
     const updated =
       "analyticsEnabled" in change
         ? await writeMobileAnalytics(session, change.analyticsEnabled, change.ageMs)
-        : await writeMobileProfile(session, change);
+        : "chatColor" in change
+          ? await writeMobileChatColor(session, change.chatColor)
+          : await writeMobileProfile(session, change);
     onUpdated?.(updated);
     return updated;
   });
@@ -477,6 +482,24 @@ async function writeMobileAnalytics(session: MobileSession, enabled: boolean, ag
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled, ageMs }),
+      signal,
+    });
+    return { response: request, body: await readResponseBody(request, signal) };
+  });
+  await checkMobileAuthorization(response, session);
+  if (!response.ok) {
+    if (response.status === 429) throw new Error(currentText().t("mobile.auth.error.tooManyChanges"));
+    throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
+  }
+  return saveUpdatedUser(session, body);
+}
+
+async function writeMobileChatColor(session: MobileSession, chatColor: AvatarColor | null): Promise<MobileSession> {
+  const { response, body } = await withMobileAuthRequestTimeout(async (signal) => {
+    const request = await fetchMobileAccount(session, "/v1/me/chat-color", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chatColor }),
       signal,
     });
     return { response: request, body: await readResponseBody(request, signal) };
@@ -812,7 +835,15 @@ function decodeUser(value: unknown): CentralAuthUser {
   if (analyticsEnabled !== null && !isBoolean(analyticsEnabled)) {
     throw new Error("The account service returned an invalid user.");
   }
-  return { id: value.id, email: value.email, name: value.name, avatarUrl: value.avatarUrl, analyticsEnabled };
+  const chatColor = isAvatarColor(value.chatColor) ? value.chatColor : null;
+  return {
+    id: value.id,
+    email: value.email,
+    name: value.name,
+    avatarUrl: value.avatarUrl,
+    analyticsEnabled,
+    chatColor,
+  };
 }
 
 function sameUser(left: CentralAuthUser, right: CentralAuthUser): boolean {
@@ -821,7 +852,8 @@ function sameUser(left: CentralAuthUser, right: CentralAuthUser): boolean {
     left.email === right.email &&
     left.name === right.name &&
     left.avatarUrl === right.avatarUrl &&
-    (left.analyticsEnabled ?? null) === (right.analyticsEnabled ?? null)
+    (left.analyticsEnabled ?? null) === (right.analyticsEnabled ?? null) &&
+    (left.chatColor ?? null) === (right.chatColor ?? null)
   );
 }
 

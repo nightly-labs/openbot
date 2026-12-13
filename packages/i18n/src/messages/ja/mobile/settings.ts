@@ -118,7 +118,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "彩度",
   "mobile.settings.appearance.messageColorLightness": "明度",
   "mobile.settings.appearance.messageColorFooter":
-    "「エージェントの色」では、エージェントとのチャットで自分のメッセージにそのエージェントの色を使います。「カスタムの色」では、すべてのチャットで選んだ色を使います。文字の色は読みやすいように変わります。",
+    "「エージェントの色」では、エージェントとのチャットで自分のメッセージにそのエージェントの色を使います。「カスタムの色」では、すべてのチャットで選んだ色を使います。カスタムの色はアカウントのチャットの色で、ほかのデバイスやサーバーのメンバーにも表示されます。文字の色は読みやすいように変わります。",
   "mobile.settings.appearance.bubbleStyle": "吹き出しのスタイル",
   "mobile.settings.appearance.bubbleStyleSolid": "塗りつぶし",
   "mobile.settings.appearance.bubbleStyleTint": "淡色",

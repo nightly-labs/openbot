@@ -115,7 +115,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "饱和度",
   "mobile.settings.appearance.messageColorLightness": "亮度",
   "mobile.settings.appearance.messageColorFooter":
-    "选择助手颜色时，助手对话中你的消息使用该助手的颜色。选择自定义颜色时，所有对话中你的消息使用你选的颜色。文字颜色会自动调整，保持清晰可读。",
+    "选择助手颜色时，助手对话中你的消息使用该助手的颜色。选择自定义颜色时，所有对话中你的消息使用你选的颜色。自定义颜色就是你账户的聊天颜色，你的其他设备和你服务器上的人也会看到它。文字颜色会自动调整，保持清晰可读。",
   "mobile.settings.appearance.bubbleStyle": "气泡样式",
   "mobile.settings.appearance.bubbleStyleSolid": "纯色",
   "mobile.settings.appearance.bubbleStyleTint": "淡色",

@@ -118,7 +118,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Doygunluk",
   "mobile.settings.appearance.messageColorLightness": "Açıklık",
   "mobile.settings.appearance.messageColorFooter":
-    "Ajan rengi ile bir ajan sohbetindeki mesajlarınız o ajanın rengini kullanır. Özel renk ile tüm sohbetlerdeki mesajlarınız seçtiğiniz rengi kullanır. Metin rengi okunaklı kalması için değişir.",
+    "Ajan rengi ile bir ajan sohbetindeki mesajlarınız o ajanın rengini kullanır. Özel renk ile tüm sohbetlerdeki mesajlarınız seçtiğiniz rengi kullanır. Özel renk, hesabınızın sohbet rengidir: diğer cihazlarınız ve sunucularınızdaki kişiler de onu görür. Metin rengi okunaklı kalması için değişir.",
   "mobile.settings.appearance.bubbleStyle": "Balon stili",
   "mobile.settings.appearance.bubbleStyleSolid": "Dolu",
   "mobile.settings.appearance.bubbleStyleTint": "Ton",

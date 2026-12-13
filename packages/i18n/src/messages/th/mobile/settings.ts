@@ -209,7 +209,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "ความอิ่มตัว",
   "mobile.settings.appearance.messageColorLightness": "ความสว่าง",
   "mobile.settings.appearance.messageColorFooter":
-    "เมื่อใช้ สีของเอเจนต์ ข้อความของคุณในแชทเอเจนต์จะใช้สีของเอเจนต์นั้น เมื่อใช้ สีที่กำหนดเอง ข้อความของคุณในทุกแชทจะใช้สีที่คุณเลือก สีตัวอักษรจะเปลี่ยนเพื่อให้ยังอ่านได้ง่าย",
+    "เมื่อใช้ สีของเอเจนต์ ข้อความของคุณในแชทเอเจนต์จะใช้สีของเอเจนต์นั้น เมื่อใช้ สีที่กำหนดเอง ข้อความของคุณในทุกแชทจะใช้สีที่คุณเลือก สีที่กำหนดเองคือสีแชทของบัญชีคุณ อุปกรณ์อื่นของคุณและผู้คนบนเซิร์ฟเวอร์ของคุณจะเห็นสีนี้ด้วย สีตัวอักษรจะเปลี่ยนเพื่อให้ยังอ่านได้ง่าย",
   "mobile.settings.appearance.bubbleStyle": "สไตล์บับเบิล",
   "mobile.settings.appearance.bubbleStyleSolid": "ทึบ",
   "mobile.settings.appearance.bubbleStyleTint": "โปร่งแสง",

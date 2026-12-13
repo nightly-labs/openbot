@@ -128,7 +128,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Nasycenie",
   "mobile.settings.appearance.messageColorLightness": "Jasność",
   "mobile.settings.appearance.messageColorFooter":
-    "Z kolorem agenta Twoje wiadomości w czacie z agentem mają kolor tego agenta. Z własnym kolorem Twoje wiadomości we wszystkich czatach mają wybrany kolor. Kolor tekstu zmienia się, aby tekst był czytelny.",
+    "Z kolorem agenta Twoje wiadomości w czacie z agentem mają kolor tego agenta. Z własnym kolorem Twoje wiadomości we wszystkich czatach mają wybrany kolor. Własny kolor to kolor czatu Twojego konta: widzą go też Twoje inne urządzenia i osoby na Twoich serwerach. Kolor tekstu zmienia się, aby tekst był czytelny.",
   "mobile.settings.appearance.bubbleStyle": "Styl dymków",
   "mobile.settings.appearance.bubbleStyleSolid": "Pełny",
   "mobile.settings.appearance.bubbleStyleTint": "Odcień",

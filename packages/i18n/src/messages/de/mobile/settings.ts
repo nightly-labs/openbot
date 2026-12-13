@@ -122,7 +122,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Sättigung",
   "mobile.settings.appearance.messageColorLightness": "Helligkeit",
   "mobile.settings.appearance.messageColorFooter":
-    "Mit Agentenfarbe verwenden deine Nachrichten in einem Agentenchat die Farbe dieses Agenten. Mit eigener Farbe verwenden deine Nachrichten in allen Chats die gewählte Farbe. Die Textfarbe passt sich an, damit der Text lesbar bleibt.",
+    "Mit Agentenfarbe verwenden deine Nachrichten in einem Agentenchat die Farbe dieses Agenten. Mit eigener Farbe verwenden deine Nachrichten in allen Chats die gewählte Farbe. Die eigene Farbe ist die Chatfarbe deines Kontos: Deine anderen Geräte und die Personen auf deinen Servern sehen sie auch. Die Textfarbe passt sich an, damit der Text lesbar bleibt.",
   "mobile.settings.appearance.bubbleStyle": "Blasenstil",
   "mobile.settings.appearance.bubbleStyleSolid": "Voll",
   "mobile.settings.appearance.bubbleStyleTint": "Getönt",

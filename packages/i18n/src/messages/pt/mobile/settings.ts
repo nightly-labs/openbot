@@ -119,7 +119,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Saturação",
   "mobile.settings.appearance.messageColorLightness": "Luminosidade",
   "mobile.settings.appearance.messageColorFooter":
-    "Com Cor do agente, suas mensagens no chat de um agente usam a cor dele. Com Cor personalizada, suas mensagens em todos os chats usam a cor que você escolher. A cor do texto muda para continuar legível.",
+    "Com Cor do agente, suas mensagens no chat de um agente usam a cor dele. Com Cor personalizada, suas mensagens em todos os chats usam a cor que você escolher. A cor personalizada é a cor de chat da sua conta: seus outros dispositivos e as pessoas dos seus servidores também a veem. A cor do texto muda para continuar legível.",
   "mobile.settings.appearance.bubbleStyle": "Estilo dos balões",
   "mobile.settings.appearance.bubbleStyleSolid": "Sólido",
   "mobile.settings.appearance.bubbleStyleTint": "Suave",
