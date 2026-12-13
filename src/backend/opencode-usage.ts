@@ -79,6 +79,11 @@ export const readOpenCodeGoUsage = Effect.fn("OpenCode.readGoUsage")(function* (
   return NO_USAGE;
 });
 
+export const openCodeGoCredentials = Effect.fn("OpenCode.goCredentials")(function* (apiKey: string | null) {
+  const own = yield* readOwnCredentials();
+  return distinctCredentials([keyCredential(apiKey ?? undefined), ...own]);
+});
+
 function distinctCredentials(candidates: readonly (GoUsageCredential | undefined)[]): GoUsageCredential[] {
   const credentials: GoUsageCredential[] = [];
   for (const candidate of candidates) {

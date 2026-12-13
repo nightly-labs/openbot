@@ -123,6 +123,7 @@ import { whatsAppDriver } from "../backend/messaging/whatsapp/whatsapp-driver";
 import { WhatsAppRuntime } from "../backend/messaging/whatsapp/whatsapp-runtime";
 import { WhatsAppAgentRuntime, whatsAppAgentDriver } from "../backend/messaging/whatsapp-agent/whatsapp-agent-driver";
 import { OpenBotDatabase } from "../backend/openbot-database";
+import { openCodeGoCredentials } from "../backend/opencode-usage";
 import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
@@ -2132,7 +2133,9 @@ export async function createApplicationServices({
   if (credentialLoadError) {
     logger.warn(`OpenBot could not read the provider key file (${credentialLoadError.name}). It was left unchanged.`);
   }
-  const decisionService = new DecisionService({ apiKey: () => providerCredentials.get("opencode") });
+  const decisionService = new DecisionService({
+    credentials: () => openCodeGoCredentials(providerCredentials.get("opencode")),
+  });
   const providerEnvironmentSetting = providerEnvironmentControl(providerEnvironment, providerCredentials, (provider) =>
     service.providerSpawnSettingsChanged(provider).pipe(
       Effect.catch((failure) =>

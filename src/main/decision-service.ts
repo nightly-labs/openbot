@@ -7,7 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 const DEFAULT_BASE_URL = "https://opencode.ai/inference/go/systemone/v1/systemone";
 
@@ -15,37 +15,73 @@ export class DecisionFailure extends Schema.TaggedError<DecisionFailure>()("Deci
   cause: Schema.Defect(),
 }) {}
 
+export interface DecisionCredential {
+  readonly token: string;
+  readonly workspace?: string;
+}
+
 export interface DecisionServiceOptions {
-  apiKey: () => string | null;
+  credentials: () => Effect.Effect<readonly DecisionCredential[], unknown>;
   baseUrl?: string;
   fetch?: typeof fetch;
 }
 
+class DecisionAuthError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export class DecisionService {
-  readonly #apiKey: () => string | null;
+  readonly #credentials: () => Effect.Effect<readonly DecisionCredential[], unknown>;
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
 
   constructor(options: DecisionServiceOptions) {
-    this.#apiKey = options.apiKey;
+    this.#credentials = options.credentials;
     this.#baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
     this.#fetch = options.fetch ?? fetch;
   }
 
   ask(request: DecisionRequest, timeoutMs = 20_000): Effect.Effect<DecisionResponse, DecisionFailure> {
-    return Effect.tryPromise({
-      try: () => this.#ask(request, timeoutMs),
-      catch: (cause) => new DecisionFailure({ cause }),
+    return Effect.gen({ self: this }, function* () {
+      const credentials = yield* this.#credentials().pipe(Effect.mapError((cause) => new DecisionFailure({ cause })));
+      if (credentials.length === 0) {
+        return yield* new DecisionFailure({ cause: new Error(sourceText("error.decision.noKey")) });
+      }
+      let authFailure: DecisionAuthError | null = null;
+      for (const credential of credentials) {
+        const result = yield* Effect.tryPromise({
+          try: () => this.#request(request, credential, timeoutMs),
+          catch: (cause) => new DecisionFailure({ cause }),
+        }).pipe(Effect.result);
+        if (Result.isSuccess(result)) return result.success;
+        const cause = result.failure.cause;
+        if (cause instanceof DecisionAuthError) {
+          authFailure = cause;
+          continue;
+        }
+        return yield* Effect.fail(result.failure);
+      }
+      return yield* new DecisionFailure({
+        cause: authFailure ?? new Error(sourceText("error.decision.unauthorized")),
+      });
     });
   }
 
-  async #ask(request: DecisionRequest, timeoutMs: number): Promise<DecisionResponse> {
-    const key = this.#apiKey();
-    if (!key) throw new Error(sourceText("error.decision.noKey"));
+  async #request(
+    request: DecisionRequest,
+    credential: DecisionCredential,
+    timeoutMs: number,
+  ): Promise<DecisionResponse> {
     const response = await this.#fetch(this.#baseUrl, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${key}`,
+        authorization: `Bearer ${credential.token}`,
+        ...(credential.workspace ? { "x-opencode-org-id": credential.workspace } : {}),
         "content-type": "application/json",
         accept: "application/json",
         "user-agent": "OpenBot",
@@ -57,8 +93,8 @@ export class DecisionService {
       }),
       signal: AbortSignal.timeout(Math.min(timeoutMs, DECISION_MODEL_LIMITS.timeoutMs)),
     });
-    if (response.status === 401) throw new Error(sourceText("error.decision.unauthorized"));
-    if (response.status === 403) throw new Error(sourceText("error.decision.forbidden"));
+    if (response.status === 401) throw new DecisionAuthError(401, sourceText("error.decision.unauthorized"));
+    if (response.status === 403) throw new DecisionAuthError(403, sourceText("error.decision.forbidden"));
     if (response.status === 429) throw new Error(sourceText("error.decision.rateLimited"));
     if (!response.ok) throw new Error(sourceText("error.decision.failed"));
     const value = await response.json().catch(() => null);

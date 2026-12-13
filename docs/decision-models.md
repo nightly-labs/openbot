@@ -19,8 +19,9 @@ Authorization: Bearer <OpenCode Go key>
 | Gemini Decision 1 | `gemini-decision-1` | Accepts images, audio, video and PDFs |
 | GPT 6 Luna Decision | `gpt-6-luna-decision` | Accepts text and images |
 
-The key is the OpenCode Go key from the OpenCode provider. OpenBot reads it from the secret vault and
-never sends it to the renderer.
+The key is the OpenCode Go key. OpenBot uses the key saved in the provider settings first, and
+otherwise the credential of the OpenCode CLI sign-in in `~/.local/share/opencode`. The key never
+reaches the renderer.
 
 ## Questions
 

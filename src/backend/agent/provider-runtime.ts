@@ -1135,10 +1135,6 @@ export class ProviderRuntime implements ProviderPort {
     return this.#modelCatalog.list().filter((model) => !this.#off.has(model.provider));
   }
 
-  openCodeGoKey(): string | null {
-    return this.#credentials.apiKey("opencode");
-  }
-
   readonly refreshModels = Effect.fn("ProviderRuntime.refreshModels")(function* (this: ProviderRuntime) {
     const fresh = yield* this.#refreshModelCatalog();
     this.#setStatus({});
