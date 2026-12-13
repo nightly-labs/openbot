@@ -389,6 +389,15 @@ export class MessagingStore {
         .run(now, historyCursor, linkId);
   }
 
+  retireLinksOfOtherAgents(connectionId: string, agentId: string): void {
+    this.#database.connection
+      .prepare(
+        `UPDATE projection_messaging_threads SET thread_key = 'retired:' || link_id
+         WHERE connection_id = ? AND agent_id != ? AND thread_key != 'retired:' || link_id`,
+      )
+      .run(connectionId, agentId);
+  }
+
   deleteForAgent(agentId: string): string[] {
     const orchestratorOf = databaseRows(
       this.#database.connection

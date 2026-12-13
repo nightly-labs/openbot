@@ -604,6 +604,7 @@ export class MessagingService {
       ...(offset !== undefined ? { whatsappAgentOffset: String(offset) } : {}),
       ...(earlier?.whatsappAgentOwnerId ? { whatsappAgentOwnerId: earlier.whatsappAgentOwnerId } : {}),
     });
+    yield* messagingStep(() => this.#threads.store.retireLinksOfOtherAgents(record.connectionId, agent.id));
     this.#threads.store.updateConnection(record.connectionId, {
       workspaceName: name,
       enabled: true,
