@@ -56,6 +56,7 @@ function tableDatabases(): Map<string, Database> {
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
     const path = join(directory, entry);
+    if (entry === "vendor") return [];
     if (statSync(path).isDirectory()) return sourceFiles(path);
     return /\.tsx?$/u.test(entry) && !/\.test\.tsx?$/u.test(entry) ? [path] : [];
   });
