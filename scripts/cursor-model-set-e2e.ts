@@ -144,6 +144,11 @@ try {
   await setsOnlyInNewProcess("turn on thread 2 after the overlap", second, LOW);
   await setsOnlyInNewProcess("turn on thread 1 after the overlap", first, HIGH);
 
+  const again = await step("next turn on thread 1", () => runTurn(client, first, { model: HIGH, text: "ping" }));
+  assert.equal(reopened(again), false, "The session of the thread that ran last keeps its process.");
+  assert.deepEqual(values(again), [], "A turn on the model its process runs on sends no model set.");
+  assert.equal(again.turn?.reply, `Model: ${HIGH}`, "The turn runs on its own model.");
+
   report.passed = true;
 } finally {
   await stopClients(clients);
