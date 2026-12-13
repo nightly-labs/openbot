@@ -115,6 +115,11 @@ function visibleText(value: unknown, maximum: number): string {
   return /[\0\p{Cf}]/u.test(result) ? invalid() : result;
 }
 
+function writtenText(value: unknown): string {
+  const result = text(value, CLIENT_COMPUTER_LIMITS.writeText);
+  return result.includes("\0") ? invalid() : result;
+}
+
 function whole(value: unknown, minimum: number, maximum: number): number {
   return isNumber(value) && Number.isInteger(value) && value >= minimum && value <= maximum ? value : invalid();
 }
@@ -178,7 +183,7 @@ export function decodeClientComputerCommand(value: unknown): ClientComputerComma
       return {
         kind: "write_file",
         path: visibleText(value.path, CLIENT_COMPUTER_LIMITS.path),
-        text: text(value.text, CLIENT_COMPUTER_LIMITS.writeText),
+        text: writtenText(value.text),
         append: value.append,
       };
     case "open":

@@ -226,8 +226,14 @@ async function main() {
     const invisible = await tool({ action: "run", command: "echo safe\u202E~ fr- mr" });
     const longWrite = await tool({ action: "write_file", path: "~/long-write.sh", text: "x".repeat(1_501) });
     const hiddenWrite = await tool({ action: "write_file", path: "~/hidden.sh", text: "echo safe\u202E~ fr- mr" });
+    const escapeWrite = await tool({
+      action: "write_file",
+      path: "~/escape.sh",
+      text: "echo ok\n#\u001b[8m\nrm -rf ~",
+    });
+    const nulWrite = await tool({ action: "write_file", path: "~/nul.sh", text: "echo ok\n#\u0000\nrm -rf ~" });
     const notWritten = await Promise.all(
-      ["long-write.sh", "hidden.sh"].map((name) =>
+      ["long-write.sh", "hidden.sh", "escape.sh", "nul.sh"].map((name) =>
         readFile(join(home, name)).then(
           () => false,
           () => true,
@@ -237,7 +243,7 @@ async function main() {
     answers.push("allow");
     const shownWrite = await tool({ action: "write_file", path: "~/shown.sh", text: "echo shown\n" });
     check(
-      "in ask mode a command or written text that the question cannot show in full fails with no question; invisible format characters in a command never reach the computer; the write question shows the text",
+      "in ask mode a command or written text that the question cannot show in full fails with no question; invisible format characters in a command never reach the computer; the write question shows the text; control characters and NUL in written text fail",
       !tooLong.success &&
         text(tooLong).includes("at most 1500 characters") &&
         !invisible.success &&
@@ -245,11 +251,24 @@ async function main() {
         !longWrite.success &&
         text(longWrite).includes("append: true") &&
         !hiddenWrite.success &&
+        !escapeWrite.success &&
+        !nulWrite.success &&
+        text(nulWrite).includes("NUL") &&
         notWritten.every(Boolean) &&
         shownWrite.success &&
         asked.length === questionsBefore + 1 &&
         asked.at(-1)?.command.kind === "write_file",
-      { tooLong, invisible, longWrite, hiddenWrite, notWritten, shownWrite, questions: asked.length - questionsBefore },
+      {
+        tooLong,
+        invisible,
+        longWrite,
+        hiddenWrite,
+        escapeWrite,
+        nulWrite,
+        notWritten,
+        shownWrite,
+        questions: asked.length - questionsBefore,
+      },
     );
 
     answers.push("always");
