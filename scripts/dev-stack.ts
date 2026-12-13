@@ -39,7 +39,9 @@ export interface DevStackInvocation {
 }
 
 export function parseDevStackInvocation(args: string[]): DevStackInvocation {
-  const command = args.find((argument) => !argument.startsWith("--"));
+  const positional = args.filter((argument) => !argument.startsWith("--"));
+  if (positional.length !== 1) throw new Error(USAGE);
+  const [command] = positional;
   if (command !== "status" && command !== "stop" && command !== "forget" && command !== "restart-client")
     throw new Error(USAGE);
   const raw = args.find((argument) => argument.startsWith("--pid="))?.slice("--pid=".length);
