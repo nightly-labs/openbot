@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "catalog:",
     "@openbot/brand": "workspace:*",
+    "@openbot/charts": "workspace:*",
     "@openbot/contracts": "workspace:*",
     "@openbot/i18n": "workspace:*",
     "@openbot/telemetry": "workspace:*",

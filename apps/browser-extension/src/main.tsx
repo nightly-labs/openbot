@@ -3,6 +3,7 @@ import { formatLocale, loadLocale, localeDirection, resolveLocale } from "@openb
 import { TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { App } from "./App";
+import { ChatChartProvider } from "./chat-chart";
 import { MicrophonePage } from "./MicrophonePage";
 
 const root = document.getElementById("root");
@@ -24,7 +25,13 @@ await loadLocale(locale).catch(() => undefined);
 render(
   () => (
     <TextProvider locale={locale} formatLocale={formatLocale("system", navigator.language)}>
-      {microphonePage ? <MicrophonePage /> : <App />}
+      {microphonePage ? (
+        <MicrophonePage />
+      ) : (
+        <ChatChartProvider>
+          <App />
+        </ChatChartProvider>
+      )}
     </TextProvider>
   ),
   root,
