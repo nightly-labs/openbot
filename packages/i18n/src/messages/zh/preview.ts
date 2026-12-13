@@ -25,6 +25,8 @@ export const messages = {
   "preview.unsupported.openExternally": "在外部打开",
   "preview.tooLarge.title": "文件太大，无法预览",
   "preview.tooLarge.description": "预览上限为 100 MB。你可以用默认应用打开此文件。",
+  "preview.tooLarge.pageDescription": "HTML 页面在这里最多显示 {megabytes} MB。在 OpenBot 外打开该文件即可查看。",
+  "preview.opening": "正在打开 {name}…",
   "preview.spreadsheet.readFailed": "无法读取此电子表格。",
   "preview.spreadsheet.tooLarge": "该表格太大，无法预览。请打开或下载文件以查看全部内容。",
   "preview.spreadsheet.truncated": "预览仅限前 {rows} 行和前 {columns} 列。",

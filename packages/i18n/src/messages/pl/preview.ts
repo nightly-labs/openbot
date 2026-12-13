@@ -25,6 +25,9 @@ export const messages = {
   "preview.unsupported.openExternally": "Otwórz zewnętrznie",
   "preview.tooLarge.title": "Plik jest za duży na podgląd",
   "preview.tooLarge.description": "Podgląd działa do 100 MB. Możesz otworzyć ten plik w domyślnej aplikacji.",
+  "preview.tooLarge.pageDescription":
+    "Strony HTML są tu widoczne do {megabytes} MB. Otwórz plik poza OpenBot, aby go zobaczyć.",
+  "preview.opening": "Otwieranie {name}…",
   "preview.spreadsheet.readFailed": "Nie udało się odczytać tego arkusza kalkulacyjnego.",
   "preview.spreadsheet.tooLarge":
     "Ten arkusz kalkulacyjny jest za duży na podgląd. Otwórz lub pobierz plik, aby zobaczyć całość.",

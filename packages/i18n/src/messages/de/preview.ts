@@ -26,6 +26,9 @@ export const messages = {
   "preview.tooLarge.title": "Datei zu groß für die Vorschau",
   "preview.tooLarge.description":
     "Die Vorschau endet bei 100 MB. Du kannst diese Datei in ihrer Standardanwendung öffnen.",
+  "preview.tooLarge.pageDescription":
+    "HTML-Seiten werden hier bis {megabytes} MB angezeigt. Öffne die Datei außerhalb von OpenBot, um sie zu sehen.",
+  "preview.opening": "{name} wird geöffnet…",
   "preview.spreadsheet.readFailed": "Diese Tabelle konnte nicht gelesen werden.",
   "preview.spreadsheet.tooLarge":
     "Diese Tabelle ist zu groß für die Vorschau. Öffne die Datei oder lade sie herunter, um alles zu sehen.",

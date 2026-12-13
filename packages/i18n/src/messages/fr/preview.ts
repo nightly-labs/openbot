@@ -26,6 +26,9 @@ export const messages = {
   "preview.tooLarge.title": "Fichier trop volumineux pour l'aperçu",
   "preview.tooLarge.description":
     "L'aperçu s'arrête à 100 Mo. Vous pouvez ouvrir ce fichier dans son application par défaut.",
+  "preview.tooLarge.pageDescription":
+    "Les pages HTML s'affichent ici jusqu'à {megabytes} Mo. Ouvrez le fichier en dehors d'OpenBot pour le voir.",
+  "preview.opening": "Ouverture de {name}…",
   "preview.spreadsheet.readFailed": "Impossible de lire cette feuille de calcul.",
   "preview.spreadsheet.tooLarge":
     "Cette feuille de calcul est trop volumineuse pour l’aperçu. Ouvrez ou téléchargez le fichier pour tout voir.",

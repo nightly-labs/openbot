@@ -25,6 +25,8 @@ export const messages = {
   "preview.unsupported.openExternally": "فتح خارجيًا",
   "preview.tooLarge.title": "الملف كبير جدًا للمعاينة",
   "preview.tooLarge.description": "تتوقف المعاينة عند 100 ميغابايت. يمكنك فتح هذا الملف في تطبيقه الافتراضي.",
+  "preview.tooLarge.pageDescription": "تظهر صفحات HTML هنا حتى {megabytes} ميغابايت. افتح الملف خارج OpenBot لرؤيته.",
+  "preview.opening": "جارٍ فتح {name}…",
   "preview.spreadsheet.readFailed": "تعذّرت قراءة جدول البيانات هذا.",
   "preview.spreadsheet.tooLarge": "جدول البيانات هذا كبير جدًا للمعاينة. افتح الملف أو نزّله لرؤيته كاملًا.",
   "preview.spreadsheet.truncated": "المعاينة مقتصرة على أول {rows} صفوف و{columns} أعمدة.",
