@@ -9,6 +9,7 @@ export interface MachineJob {
   provider: Provider;
   agent: string;
   task: string;
+  status: string;
 }
 
 export type Point = [number, number];
@@ -44,10 +45,11 @@ export function machineJob(copy: MachineCopy, cable: Cable): MachineJob {
   const target = cable.bottom;
   const agent = LANDING_TEAM[target];
   if (!agent) throw new RangeError("Invalid agent connection");
-  return { provider, agent: agent.name, task: target === 0 ? copy.write : target === 1 ? copy.build : copy.test };
+  const action = target === 0 ? "write" : target === 1 ? "build" : "test";
+  return { provider, agent: agent.name, task: copy[action], status: copy.status[action] };
 }
 
-export interface ReceiptTask extends MachineJob {
+interface ReceiptTask extends MachineJob {
   checked: boolean;
   changedAt: number;
 }

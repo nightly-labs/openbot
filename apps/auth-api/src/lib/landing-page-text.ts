@@ -105,6 +105,7 @@ export function landingPageText(t: AppTranslate) {
   const [titleBefore = "", titleAfter = ""] = t("sitePage.landing.hero.title", { name: slot("name") })
     .split(slot("name"))
     .map((part) => part.trim());
+  const taskSlots = { agent: slot("agent"), provider: slot("provider") };
   const morning = t("sitePage.landing.machine.morning");
   const channel = t("sitePage.landing.picture.channel");
   const downloadFor = (platform: DownloadPlatform) =>
@@ -191,6 +192,11 @@ export function landingPageText(t: AppTranslate) {
       build: t("sitePage.landing.machine.build"),
       test: t("sitePage.landing.machine.test"),
       write: t("sitePage.landing.machine.write"),
+      status: {
+        write: t("sitePage.landing.machine.status.write", taskSlots),
+        build: t("sitePage.landing.machine.status.build", taskSlots),
+        test: t("sitePage.landing.machine.status.test", taskSlots),
+      },
       channels: t("sitePage.landing.machine.channels"),
       routines: t("sitePage.landing.machine.routines"),
       morning,

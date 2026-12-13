@@ -1,4 +1,5 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { slotted } from "../../lib/text-slots";
 import {
   type Box,
   type Cable,
@@ -13,7 +14,6 @@ import {
   wideMachine,
 } from "./agent-machine";
 import { machineControls } from "./agent-machine-controls";
-import { LandingIcon } from "./LandingIcon";
 import { useLandingText } from "./LandingText";
 
 function position(layout: MachineLayout, box: Box, x = 0, y = 0, w = 1, h = 1) {
@@ -488,13 +488,11 @@ function Machine(props: { text: MachineCopy }) {
           </div>
           <Show when={ready()}>
             <div class="machine-toolbar">
-              <div class="machine-status" dir="ltr" aria-live={playing() ? "off" : "polite"}>
-                <span class="machine-led" />
-                <span>Atlas · {job().provider}</span>
-                <LandingIcon name="arrow-right" class="machine-icon" />
-                <span>
-                  {job().agent} · <bdi>{job().task}</bdi>
-                </span>
+              <div class="machine-status" aria-live={playing() ? "off" : "polite"} aria-atomic="true">
+                {slotted(job().status, {
+                  agent: <bdi class="machine-agent">{job().agent}</bdi>,
+                  provider: <bdi>{job().provider}</bdi>,
+                })}
               </div>
               <div class="machine-controls">
                 <button
