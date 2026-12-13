@@ -43,6 +43,7 @@ interface Report {
   answerAfterSteer?: { status: string | null; replies: ShownReply[] };
   workAfterSteer?: { status: string | null; replies: ShownReply[] };
   steerDuringToolStep?: { status: string | null; replies: ShownReply[] };
+  twoSteersDuringToolStep?: { status: string | null; replies: ShownReply[] };
   twoSteers?: { status: string | null; replies: ShownReply[] };
   heldReplyAtSteer?: { status: string | null; replies: ShownReply[] };
   catalog?: { withMethod: CatalogSteering; withoutMethod: CatalogSteering };
@@ -231,6 +232,7 @@ async function steerDuringReply(
   const steerTimes: number[] = [];
   for (const [index, message] of messages.entries()) {
     if (prompt === "ask") await replyStarted(index + 1);
+    else if (index > 0) await replyStarted(index);
     steerTimes.push(events);
     await steer(client, thread, turnId, [{ type: "text", text: message, text_elements: [] }]);
   }
@@ -339,6 +341,31 @@ try {
     "A steer during a tool step gets its answer as a reply, and only the first text after the steer is that answer.",
   );
   report.steerDuringToolStep = steerDuringToolStep;
+
+  const twiceDuringTool = await open("two-steers-during-tool-step", {
+    FAKE_ANSWER_DURING_TOOL: "1",
+    FAKE_STEERS_PER_TURN: "2",
+  });
+  const twiceDuringToolThread = await startThread(twiceDuringTool.client, { cwd: root });
+  const twoSteersDuringToolStep = await steerDuringReply(
+    twiceDuringTool.client,
+    twiceDuringToolThread,
+    twiceDuringTool.log,
+    ["which branch", "which build"],
+    { prompt: "work" },
+  );
+  assert.equal(twoSteersDuringToolStep.status, "completed");
+  assert.deepEqual(
+    twoSteersDuringToolStep.replies.map(({ text, phase }) => ({ text, phase })),
+    [
+      { text: "answer: which branch", phase: "final_answer" },
+      { text: "answer: which build", phase: "final_answer" },
+      { text: "Checking the build.", phase: "commentary" },
+      { text: "done", phase: "final_answer" },
+    ],
+    "A second steer while the first answer is still open keeps that answer as a reply, and the second steer gets its own reply.",
+  );
+  report.twoSteersDuringToolStep = twoSteersDuringToolStep;
 
   const twice = await open("two-steers", { FAKE_REPLY_IDS: "1", FAKE_STEERS_PER_TURN: "2" });
   const twiceThread = await startThread(twice.client, { cwd: root });

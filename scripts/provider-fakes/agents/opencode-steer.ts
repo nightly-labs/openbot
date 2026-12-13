@@ -53,11 +53,15 @@ function answerSteer(peer: AcpPeer, sessionId: string, steer: string): void {
 }
 
 function answerDuringToolStep(peer: AcpPeer, sessionId: string, steer: string): void {
+  const index = (steered.get(sessionId) ?? 0) + 1;
+  steered.set(sessionId, index);
   setTimeout(() => {
+    if (index === 1)
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
+    sayInMessage(peer, sessionId, `msg-answer-${index}`, `answer: ${steer}`);
+    if (index < steersPerTurn) return;
     const prompt = open.get(sessionId);
     open.delete(sessionId);
-    peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
-    sayInMessage(peer, sessionId, "msg-answer", `answer: ${steer}`);
     peer.update(sessionId, {
       sessionUpdate: "tool_call",
       toolCallId: "tool-2",

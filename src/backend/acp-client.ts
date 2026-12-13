@@ -394,7 +394,8 @@ interface AcpTurn {
   textMessageStart: number;
   leadingThought: LeadingThoughtSplitter;
   steeredReplyId: string | null;
-  unansweredSteer: { readonly openItemId: string | null } | null;
+  unansweredSteer: { readonly openText: number | null; readonly count: number } | null;
+  textItems: number;
   readonly heldReplies: ThreadItem[];
   messageChunks: number;
   lastChunkAt: number | null;
@@ -2982,6 +2983,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       leadingThought: new LeadingThoughtSplitter(),
       steeredReplyId: null,
       unansweredSteer: null,
+      textItems: 0,
       heldReplies: [],
       messageChunks: 0,
       lastChunkAt: null,
@@ -3411,7 +3413,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (thread.activeTurn !== turn || turn.completing)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     if (openReplyId !== null && openReplyId === openReplyMessageId(turn)) turn.steeredReplyId = openReplyId;
-    turn.unansweredSteer = { openItemId: openReplyMessageId(turn) !== null || turn.text !== "" ? turn.itemId : null };
+    const earlier = turn.unansweredSteer;
+    const openText = openReplyMessageId(turn) !== null || turn.text !== "" ? turn.textItems : null;
+    turn.unansweredSteer = earlier ? { openText: earlier.openText, count: earlier.count + 1 } : { openText, count: 1 };
     if (messageId !== null) turn.unreadSteers.set(messageId, true);
   });
 
@@ -3650,6 +3654,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.textMessageStart = 0;
     turn.leadingThought = new LeadingThoughtSplitter();
     turn.steeredReplyId = null;
+    turn.unansweredSteer = null;
+    turn.textItems += 1;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     return true;
@@ -4099,7 +4105,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         messageId !== turn.textMessageId &&
         turn.text
       ) {
-        if (answersSteer(turn)) this.#holdReply(turn);
+        if (answersSteer(turn)) this.#holdReply(turn, heldSteerAnswerPhase(turn));
         else {
           text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
           turn.textMessageStart = turn.text.length + text.length - chunk.length;
@@ -4338,6 +4344,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const itemId = turn.itemId;
     const counted = turn.repeatedTexts.get("commentary");
     turn.repeatedTexts.delete("commentary");
+    if (answersUnansweredSteer(turn)) takeSteerAnswer(turn);
     this.#completeMessage(thread, turn, "commentary");
     if (counted) turn.repeatedTexts.set("commentary", counted);
     else turn.repeatedTexts.delete("commentary");
@@ -4426,18 +4433,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
     }
     if (!turn.text) return;
-    const shownPhase = mayAnswerSteer && answersUnansweredSteer(turn) ? "final_answer" : phase;
-    if (shownPhase !== phase) turn.unansweredSteer = null;
+    const answersSteer = mayAnswerSteer && answersUnansweredSteer(turn);
+    if (answersSteer) takeSteerAnswer(turn);
     const item = {
       id: turn.itemId,
       type: "agentMessage",
-      phase: shownPhase,
+      phase: answersSteer ? "final_answer" : phase,
       text: turn.text,
       ...(failureReport ? { failureReport: true } : {}),
     } satisfies ThreadItem;
     turn.messages.push(item);
     this.emit("notification", { method: "item/completed", params: { threadId: thread.id, turnId: turn.id, item } });
-    if (shownPhase === "commentary") this.#countRepeatedText(thread, turn, "commentary", turn.text);
+    if (phase === "commentary") this.#countRepeatedText(thread, turn, "commentary", turn.text);
     this.#endMessage(turn);
   }
 
@@ -4450,6 +4457,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.textMessageStart = 0;
     turn.leadingThought = new LeadingThoughtSplitter();
     turn.steeredReplyId = null;
+    turn.textItems += 1;
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     turn.itemId = `${turn.id}:assistant:${turn.messages.length}`;
@@ -6097,11 +6105,22 @@ function answersUnansweredSteer(turn: AcpTurn): boolean {
   const steer = turn.unansweredSteer;
   return (
     steer !== null &&
-    steer.openItemId !== turn.itemId &&
+    steer.openText !== turn.textItems &&
     turn.text.trim() !== "" &&
     turn.sdkFailureAt === null &&
     turn.textToolCallAt === null
   );
+}
+
+function heldSteerAnswerPhase(turn: AcpTurn): "final_answer" | undefined {
+  if (!answersUnansweredSteer(turn)) return undefined;
+  takeSteerAnswer(turn);
+  return "final_answer";
+}
+
+function takeSteerAnswer(turn: AcpTurn): void {
+  const steer = turn.unansweredSteer;
+  turn.unansweredSteer = steer && steer.count > 1 ? { openText: null, count: steer.count - 1 } : null;
 }
 
 function answersSteer(turn: AcpTurn): boolean {
