@@ -219,10 +219,12 @@ export function startOnlySkips(
   const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
   const latest = new Map([...answered].filter(([id]) => scope.reused.has(id)));
   let sequence = Math.max(0, ...[...latest.values()].map((step) => step.sequence));
+  let skippedFrom = false;
   for (let round = 0; round <= scope.nodes.size; round += 1) {
     const actions = nextActions(graph, scope.nodes, latest);
-    if (actions.length === 0 || actions.some((action) => action.action === "run")) return false;
-    if (actions.some((action) => action.nodeId === fromNodeId)) return true;
+    if (actions.some((action) => action.action === "run")) return false;
+    if (actions.length === 0) return skippedFrom;
+    if (actions.some((action) => action.nodeId === fromNodeId)) skippedFrom = true;
     for (const { nodeId } of actions) {
       const kind = kinds.get(nodeId);
       sequence += 1;

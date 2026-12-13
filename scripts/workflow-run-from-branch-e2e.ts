@@ -86,6 +86,24 @@ const TWO_STEP_BRANCH: WorkflowGraph = {
   strokes: [],
 };
 
+const SKIP_WITH_LATER_STEP: WorkflowGraph = {
+  nodes: [
+    node("start", "trigger", 0, 0, { trigger: "manual" }),
+    node("draft", "approval", 300, 0, { question: "Draft?" }),
+    node("gate", "condition", 600, 0, { rule: "The draft needs a fix." }),
+    node("fix", "approval", 900, 300, { question: "Fix?" }),
+    node("publish", "approval", 1200, 0, { question: "Publish?" }),
+  ],
+  edges: [
+    edge("start", "draft"),
+    edge("draft", "gate"),
+    edge("gate", "fix", "yes"),
+    edge("fix", "publish"),
+    edge("draft", "publish"),
+  ],
+  strokes: [],
+};
+
 let conditionAnswer = "no";
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-run-from-branch-"));
 const database = new OpenBotDatabase(directory);
@@ -251,6 +269,30 @@ try {
     secondStep?.includes(REFUSAL) === true && (await runCount(workflows, chainId)) === chainBefore,
     secondStep,
   );
+
+  const later = await runCauseEffect(workflows.create({ title: "Skip with a later step" }));
+  const laterId = later.summary.id;
+  const laterSaved = await runCauseEffect(
+    workflows.saveGraph({ workflowId: laterId, baseRevision: later.revision, graph: SKIP_WITH_LATER_STEP }),
+  );
+  check("the graph with a later step saves", laterSaved.ok, laterSaved);
+  const laterFull = (await runCauseEffect(workflows.startRun({ workflowId: laterId, requestId: "later-1" }))).run;
+  const laterApproved = await approveUntilEnd(workflows, laterFull.id);
+  check(
+    "a full run skips the fix step and still runs the later step that also reads the draft",
+    laterApproved.join() === "draft,publish" && (await stepsOf(workflows, laterFull.id)).includes("fix:skipped"),
+    { laterApproved, steps: await stepsOf(workflows, laterFull.id) },
+  );
+  const fromFix = (
+    await runCauseEffect(workflows.startRun({ workflowId: laterId, requestId: "from-fix-1", fromNodeId: "fix" }))
+  ).run;
+  const laterWaits = await waitingOrEnded(workflows, fromFix.id);
+  check(
+    "a run from the skipped fix step is not refused when a later step still runs",
+    laterWaits?.nodeId === "publish",
+    { step: laterWaits, steps: await stepsOf(workflows, fromFix.id) },
+  );
+  await runCauseEffect(workflows.stopRun(fromFix.id));
 
   report.passed = true;
 } catch (error) {
