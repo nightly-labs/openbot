@@ -101,7 +101,7 @@ import {
 import {
   type EmailOutputPlan,
   emailOutputPlan,
-  emailTriggerMatches,
+  emailTriggerAccepts,
   emailTriggerMessage,
   type WorkflowEmailArrival,
   type WorkflowEmailMail,
@@ -1875,7 +1875,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         });
 
         const receiveMention = (chat: {
-          matches: (node: WorkflowNode) => boolean;
+          matches: (node: WorkflowNode, graph: WorkflowGraph) => boolean;
           sameMessage: (run: StoredWorkflowRun) => boolean;
           origin: (node: WorkflowNode) => Omit<RunOrigin, "scheduledFor">;
           failure: string;
@@ -1886,7 +1886,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 ({ summary, graph, needsNewerApp }) =>
                   summary.paused || needsNewerApp
                     ? []
-                    : graph.nodes.filter(chat.matches).map((node) => ({ workflowId: summary.id, node })),
+                    : graph.nodes
+                        .filter((node) => chat.matches(node, graph))
+                        .map((node) => ({ workflowId: summary.id, node })),
               );
               if (triggers.length === 0) return "none";
               let started = false;
@@ -1959,14 +1961,16 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           });
         });
 
-        const emailTriggers = (): WorkflowNode[] => {
+        const emailTriggers = (): { node: WorkflowNode; graph: WorkflowGraph }[] => {
           try {
             return store
               .listWithGraphs()
               .flatMap(({ summary, graph, needsNewerApp }) =>
                 summary.paused || needsNewerApp
                   ? []
-                  : graph.nodes.filter((node) => node.kind === "trigger" && node.fields.trigger === "email"),
+                  : graph.nodes
+                      .filter((node) => node.kind === "trigger" && node.fields.trigger === "email")
+                      .map((node) => ({ node, graph })),
               );
           } catch (cause) {
             logger.warn("OpenBot could not read the email triggers.", { cause: String(cause) });
@@ -1975,10 +1979,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         };
 
         const wantsEmail = (accountId: string) =>
-          emailTriggers().some((node) => fieldText(node, "connectionId") === accountId);
+          emailTriggers().some(({ node }) => fieldText(node, "connectionId") === accountId);
 
         const matchesEmail = (arrival: WorkflowEmailArrival) =>
-          emailTriggers().some((node) => emailTriggerMatches(node, arrival));
+          emailTriggers().some(({ node, graph }) => emailTriggerAccepts(node, graph, arrival));
 
         const receiveEmail = Effect.fn("Workflows.receiveEmail")(function* (
           arrival: WorkflowEmailArrival,
@@ -1986,7 +1990,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         ) {
           const key = arrival.messageId ?? `${mail.ref.folderPath}:${mail.ref.uid}`;
           return yield* receiveMention({
-            matches: (node) => emailTriggerMatches(node, arrival),
+            matches: (node, graph) => emailTriggerAccepts(node, graph, arrival),
             sameMessage: (run) => {
               const message = run.source === "email" ? emailTriggerMessage(run.payload) : null;
               return (

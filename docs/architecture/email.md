@@ -572,10 +572,14 @@ asks `wantsArrivals(accountId)` before each inbox pass. Only then does it fetch 
 body structure and the date of the new UIDs, and it gives the arrivals of the last 24 hours to
 `onArrived`, also when a sender rule moved them, with the `Auto-Submitted` and `Precedence` headers.
 The service skips mail from the account's own addresses, automatic replies, and other automatic mail
-from a mailbox of the same server. `application-services.ts` reads only an arrival that a trigger matches
-(`readArrival`) and gives it to `Workflows.receiveEmail`. `sendFromWorkflow`
-sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply subject, and with
-draft mode calls `saveDraft` in place of a send. A sent workflow email has an `Auto-Submitted` header
+from a mailbox of the same server. A workflow with an email output also skips all other automatic
+mail (`emailTriggerAccepts`), so workflows on two servers cannot send mail to each other without
+end. The watcher keeps the last seen UID of each account across restarts in one process, and a
+failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
+arrival that a trigger matches (`readArrival`) and gives it to `Workflows.receiveEmail`.
+`sendFromWorkflow` sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply
+subject, and with draft mode calls `saveDraft` in place of a send. When the trigger email was moved
+or deleted, the reply goes out without thread headers. A sent workflow email has an `Auto-Submitted` header
 (`auto-replied` for a reply, `auto-generated` for a new email). The board offers as trigger folders
 only the inbox and the folders of the account's sender rules (`workflowEmailMailboxes`). A joined
 client needs `workflows-email-v1`.

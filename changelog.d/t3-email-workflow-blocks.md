@@ -11,8 +11,8 @@
   later answer: it marks a missing answer with [...] for you to fill in.
 - In "Add node", a search for a trigger or output type, such as "email" or "GitHub", finds the
   Trigger or Output step.
-- An email workflow does not start on an automatic reply, so two workflows cannot answer each other
-  without end.
+- An email workflow does not start on an automatic reply. A workflow that sends email also does
+  not start on other automatic mail, so two workflows cannot answer each other without end.
 - An owner or admin of a joined server can add email triggers and outputs from the desktop app and
   the web client. The server must also be on the new version.
 

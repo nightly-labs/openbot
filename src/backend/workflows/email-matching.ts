@@ -3,6 +3,7 @@ import {
   WORKFLOW_EMAIL_BODY_LIMIT,
   WORKFLOW_EMAIL_TRIGGER_MAILBOX,
   type WorkflowEmailAction,
+  type WorkflowGraph,
   type WorkflowNode,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -19,6 +20,7 @@ export interface WorkflowEmailArrival {
   subject: string;
   at: string;
   files: boolean;
+  automatic: "auto-replied" | "auto-generated" | null;
 }
 
 export interface WorkflowEmailMail {
@@ -61,7 +63,7 @@ export function workflowEmailAddresses(value: string): string[] {
       return named ? [named] : part.split(/\s+/);
     })
     .map((part) => part.trim().toLocaleLowerCase())
-    .filter(Boolean);
+    .filter((part) => part.includes("@"));
 }
 
 function senderMatches(filter: string, address: string): boolean {
@@ -80,6 +82,15 @@ export function emailTriggerMatches(node: WorkflowNode, arrival: WorkflowEmailAr
   if (node.fields.files === "only" && !arrival.files) return false;
   const contains = text(node, "text").toLocaleLowerCase();
   return !contains || arrival.subject.toLocaleLowerCase().includes(contains);
+}
+
+function sendsEmail(graph: WorkflowGraph): boolean {
+  return graph.nodes.some((node) => node.kind === "output" && node.fields.target === "email");
+}
+
+export function emailTriggerAccepts(node: WorkflowNode, graph: WorkflowGraph, arrival: WorkflowEmailArrival): boolean {
+  if (arrival.automatic !== null && sendsEmail(graph)) return false;
+  return emailTriggerMatches(node, arrival);
 }
 
 export function workflowEmailPayload(nodeId: string, arrival: WorkflowEmailArrival, mail: WorkflowEmailMail): string {
@@ -148,7 +159,7 @@ export function emailOutputPlan(
   if (!body && input.trim()) return { error: sourceText("error.workflow.githubEventText") };
   const draft = node.fields.mode === "draft";
   if (action === "send") {
-    const to = workflowEmailAddresses(recipients);
+    const to = workflowEmailAddresses(recipients).filter((address) => !address.startsWith("@"));
     if (to.length === 0) return { error: sourceText("error.workflow.emailNoRecipient") };
     const title = subject.trim();
     if (!title) return { error: sourceText("error.workflow.emailNoSubject") };

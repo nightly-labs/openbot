@@ -203,13 +203,15 @@ const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
           const destination = destinationOf(message.envelope?.from?.[0]?.address);
           return destination && destination !== INBOX ? [{ folderPath: destination, uid: message.uid }] : [];
         });
-        const movedTo = new Map(moves.map((move) => [move.uid, move.folderPath]));
+        const movedTo = new Map<number, string>();
         const newUid = new Map<number, number>();
         for (const [destination, moved] of refsByFolder(moves)) {
           const result = yield* session
             .call((client) => client.messageMove(moved, destination, { uid: true }))
             .pipe(Effect.catch(() => Effect.succeed(false as const)));
-          if (result && result.uidMap) for (const [from, to] of result.uidMap) newUid.set(from, to);
+          if (!result) continue;
+          for (const uid of moved) movedTo.set(uid, destination);
+          if (result.uidMap) for (const [from, to] of result.uidMap) newUid.set(from, to);
         }
         if (!reports) continue;
         for (const message of fetched) {
@@ -276,10 +278,13 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
   );
 });
 
-function watchAccount(access: MailAccess, options: EmailWatcherOptions): Effect.Effect<never> {
+function watchAccount(
+  access: MailAccess,
+  options: EmailWatcherOptions,
+  inbox: { seen: SeenInbox | null },
+): Effect.Effect<never> {
   return Effect.suspend(() => {
     let backoff = FIRST_BACKOFF_MS;
-    const inbox: { seen: SeenInbox | null } = { seen: null };
     return Effect.forever(
       Effect.gen(function* () {
         const started = Date.now();
@@ -295,6 +300,7 @@ function watchAccount(access: MailAccess, options: EmailWatcherOptions): Effect.
 
 export class EmailWatcher {
   readonly #options: EmailWatcherOptions;
+  readonly #inboxes = new Map<string, { seen: SeenInbox | null }>();
   #scope: Scope.Closeable | null = null;
 
   constructor(options: EmailWatcherOptions) {
@@ -306,7 +312,14 @@ export class EmailWatcher {
       yield* this.stop();
       const scope = Scope.makeUnsafe();
       this.#scope = scope;
-      for (const access of accesses) yield* Effect.forkIn(watchAccount(access, this.#options), scope);
+      const inboxes = this.#inboxes;
+      for (const accountId of inboxes.keys())
+        if (!accesses.some((access) => access.account.id === accountId)) inboxes.delete(accountId);
+      for (const access of accesses) {
+        const inbox = inboxes.get(access.account.id) ?? { seen: null };
+        inboxes.set(access.account.id, inbox);
+        yield* Effect.forkIn(watchAccount(access, this.#options, inbox), scope);
+      }
     });
   }
 

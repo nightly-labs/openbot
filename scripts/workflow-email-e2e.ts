@@ -9,10 +9,11 @@ import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { EXTERNAL_EVENT_START } from "../src/backend/webhook-trigger";
-import type {
-  WorkflowEmailArrival,
-  WorkflowEmailMail,
-  WorkflowEmailSend,
+import {
+  type WorkflowEmailArrival,
+  type WorkflowEmailMail,
+  type WorkflowEmailSend,
+  workflowEmailAddresses,
 } from "../src/backend/workflows/email-matching";
 import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
 import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
@@ -90,7 +91,13 @@ const webhookTrigger = node("trigger", "trigger", { trigger: "webhook" }, 0);
 let nextUid = 100;
 const arrivalOf = (
   subject: string,
-  options: { accountId?: string; folderPath?: string; from?: string; messageId?: string | null } = {},
+  options: {
+    accountId?: string;
+    folderPath?: string;
+    from?: string;
+    messageId?: string | null;
+    automatic?: WorkflowEmailArrival["automatic"];
+  } = {},
 ): [WorkflowEmailArrival, WorkflowEmailMail] => {
   nextUid += 1;
   const folderPath = options.folderPath ?? "INBOX";
@@ -104,6 +111,7 @@ const arrivalOf = (
       subject,
       at: new Date().toISOString(),
       files: false,
+      automatic: options.automatic ?? null,
     },
     { ref: { folderPath, uid: nextUid }, text: `Hello, where is my ${subject}?`, truncated: false },
   ];
@@ -312,6 +320,31 @@ try {
     stepOf(hookRun, "reply")?.error === sourceText("error.workflow.emailNoMessage") &&
       stepOf(hookRun, "brief")?.status === "done",
     hookRun.steps,
+  );
+
+  const automatic = arrivalOf("order 60", { automatic: "auto-generated" });
+  check(
+    "an automatic email does not start a workflow that sends email",
+    !workflows.matchesEmail(automatic[0]) && (await receive(workflows, automatic)) === "none",
+  );
+  const notes = await workflowWith(workflows, "Notes", {
+    nodes: [{ ...emailTrigger, fields: { ...emailTrigger.fields, text: "alert" } }],
+    edges: [],
+    strokes: [],
+  });
+  const alert = arrivalOf("alert 1", { automatic: "auto-generated" });
+  check(
+    "an automatic email starts a workflow that sends no email",
+    workflows.matchesEmail(alert[0]) && (await receive(workflows, alert)) === "started",
+  );
+  check(
+    "the automatic email run is in that workflow",
+    (await newestRun(workflows, notes, ended)).run.source === "email",
+  );
+  check(
+    "an address list keeps only addresses and domains",
+    JSON.stringify(workflowEmailAddresses("Jane Smith jane@corp.com; Boss <boss@example.com>, @team.test")) ===
+      JSON.stringify(["jane@corp.com", "boss@example.com", "@team.test"]),
   );
 
   report.passed = true;

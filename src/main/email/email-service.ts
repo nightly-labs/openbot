@@ -1480,18 +1480,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const access = yield* requireAccess(input.accountId);
     const { reply } = input;
     const subject = reply ? replySubject(reply.subject) : input.subject;
-    const letter = {
-      accountId: input.accountId,
-      from: access.account.address,
-      to: reply ? [reply.from] : input.to,
-      cc: [],
-      subject: subject.slice(0, EMAIL_LIMITS.subject),
-      text: input.text,
-      replyTo: reply?.ref ?? null,
-    };
-    if (!input.draft) return yield* sendLetter(letter, reply ? "auto-replied" : "auto-generated");
-    const saved = yield* saveDraft({ ...letter, replaces: null });
-    return saved.ok ? ({ ok: true } satisfies EmailSendResult) : saved;
+    const write = Effect.fn("EmailService.writeFromWorkflow")(function* (replyTo: EmailMessageRef | null) {
+      const letter = {
+        accountId: input.accountId,
+        from: access.account.address,
+        to: reply ? [reply.from] : input.to,
+        cc: [],
+        subject: subject.slice(0, EMAIL_LIMITS.subject),
+        text: input.text,
+        replyTo,
+      };
+      if (!input.draft) return yield* sendLetter(letter, reply ? "auto-replied" : "auto-generated");
+      const saved = yield* saveDraft({ ...letter, replaces: null });
+      return saved.ok ? ({ ok: true } satisfies EmailSendResult) : saved;
+    });
+    const written = yield* write(reply?.ref ?? null);
+    if (!reply || written.ok || written.error !== "missing") return written;
+    return yield* write(null);
   });
 
   const whileEnabled = Effect.andThen(load, () =>

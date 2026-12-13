@@ -349,6 +349,7 @@ try {
         subject: "Invoice 12",
         at: RECEIVED_AT,
         files: true,
+        automatic: null,
       },
       { ref: { folderPath: "INBOX", uid: 7 }, text: "see the file", truncated: false },
     ),
