@@ -664,13 +664,13 @@ export class AgentTasks implements TaskLanes {
     if (params.tool === MESSAGE_TASK_TOOL) {
       const parsed = messageTaskToolSchema.safeParse(params.arguments);
       if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskControlInvalid"));
-      if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskOwnChatOnly"));
+      if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskControlOwnChatOnly"));
       return yield* this.#starts.withPermit(this.#message(params, caller, parsed.data));
     }
     if (params.tool === CLOSE_TASK_TOOL) {
       const parsed = closeTaskToolSchema.safeParse(params.arguments);
       if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskControlInvalid"));
-      if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskOwnChatOnly"));
+      if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskControlOwnChatOnly"));
       return yield* this.#close(caller, parsed.data.taskId);
     }
     const parsed = startTaskToolSchema.safeParse(params.arguments);
