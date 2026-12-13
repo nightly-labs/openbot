@@ -119,17 +119,23 @@ import { billingWalletChanged } from "./billing-copy-notice";
 import { billingD1 } from "./billing-d1";
 import {
   type BillingEntitlement,
+  type EntitlementDatabases,
   getServerEntitlement,
   type OwnerLicense,
   type OwnerLicenseJsonRow,
   ownerLicenseForHost,
   ownerLicenseFromRows,
-  ownerLicensesJsonSql,
+  ownerLicenseRows,
   SERVER_MEMBER_LIMIT_SQL,
+  SERVER_PAYMENTS_SQL,
   type ServerEntitlementJsonRow,
+  type ServerPayersColumns,
+  type ServerPaymentRow,
   serverEntitlementFromRows,
-  serverEntitlementsJsonSql,
+  serverEntitlementRows,
   serverMemberLimitValueSql,
+  serverPayersColumnsSql,
+  serverPaymentsBinds,
 } from "./billing-entitlement";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
 import { decodeBase64Url, randomToken, sha256, sharedHmacSha256Key } from "./crypto";
@@ -243,15 +249,16 @@ const MAX_OUTSTANDING_INVITES_PER_HOST = 50;
 const MAX_PERMANENT_INVITES_PER_HOST = 5;
 const MAX_TELEGRAM_LINK_CODES_PER_HOST = 10;
 const OWNER_TRANSFER_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
-const OWNER_TRANSFER_COLUMNS = `t.transfer_id, t.host_id, h.name AS host_name, t.from_user_id, u.email AS from_email,
-  u.name AS from_name, t.to_email, t.created_at, t.expires_at`;
+const OWNER_TRANSFER_COLUMNS = `t.transfer_id, t.host_id, h.name AS host_name, t.from_user_id, t.to_email,
+  t.created_at, t.expires_at`;
 const CUSTOM_SERVER_PAID_SQL = CUSTOM_SERVER_PAID_STATUSES.map((status) => `'${status}'`).join(", ");
 const BILLED_SERVER_SQL = `(EXISTS(SELECT 1 FROM hosted_servers WHERE server_id = ?)
   OR EXISTS(SELECT 1 FROM custom_server_offers WHERE host_id = ?
     AND (subscription_status IN (${CUSTOM_SERVER_PAID_SQL}) OR (checkout_session_id IS NOT NULL AND updated_at > ?))))`;
 const OWNER_TRANSFER_FROM = `FROM remote_owner_transfers t
-  JOIN remote_hosts h ON h.host_id = t.host_id
-  JOIN users u ON u.id = t.from_user_id`;
+  JOIN remote_hosts h ON h.host_id = t.host_id`;
+
+const OWNER_TRANSFER_SENDERS_SQL = "SELECT id, email, name FROM users WHERE id IN (SELECT value FROM json_each(?))";
 
 const INCOMING_OWNER_TRANSFERS_SQL = `SELECT ${OWNER_TRANSFER_COLUMNS} ${OWNER_TRANSFER_FROM}
   WHERE t.to_email = ? AND t.status = 'pending' AND t.expires_at > ? AND h.owner_user_id = t.from_user_id
@@ -294,6 +301,29 @@ function ownerTransferRecipientEventsStatement(
         WHERE t.host_id = ? AND t.status = 'pending' AND (? IS NULL OR t.to_email <> ?)`,
     )
     .bind(now, now, hostId, keptEmail, keptEmail);
+}
+
+type OwnerTransferHostRow = Omit<OwnerTransferRow, "from_email" | "from_name">;
+
+function ownerTransferRows(
+  database: D1Database,
+  rows: readonly OwnerTransferHostRow[],
+): Effect.Effect<OwnerTransferRow[], RemoteFailure> {
+  if (rows.length === 0) return Effect.succeed([]);
+  return remoteCall(() =>
+    database
+      .prepare(OWNER_TRANSFER_SENDERS_SQL)
+      .bind(JSON.stringify([...new Set(rows.map((row) => row.from_user_id))]))
+      .all<{ id: string; email: string; name: string | null }>(),
+  ).pipe(
+    Effect.map((result) => {
+      const senders = new Map((result.results ?? []).map((sender) => [sender.id, sender]));
+      return rows.flatMap((row) => {
+        const sender = senders.get(row.from_user_id);
+        return sender ? [{ ...row, from_email: sender.email, from_name: sender.name }] : [];
+      });
+    }),
+  );
 }
 
 function ownerTransferRecord(row: OwnerTransferRow): OwnerTransferRecord {
@@ -386,7 +416,7 @@ interface IncomingOwnerTransfersColumn {
 function withIncomingOwnerTransfers(hostsSql: string): string {
   return `SELECT incoming.transfers AS incoming_owner_transfers, listed.*
     FROM (SELECT json_group_array(json_object('transfer_id', transfer_id, 'host_id', host_id, 'host_name', host_name,
-            'from_user_id', from_user_id, 'from_email', from_email, 'from_name', from_name, 'to_email', to_email,
+            'from_user_id', from_user_id, 'to_email', to_email,
             'created_at', created_at, 'expires_at', expires_at)) AS transfers
           FROM (${INCOMING_OWNER_TRANSFERS_SQL})) incoming
     LEFT JOIN (${hostsSql}) listed ON 1
@@ -394,25 +424,28 @@ function withIncomingOwnerTransfers(hostsSql: string): string {
 }
 
 function hostsWithIncomingTransfers<Row extends { host_id: string }>(
-  database: D1Database,
+  databases: EntitlementDatabases,
   hostsSql: string,
   user: AuthUser,
   now: number,
 ) {
   return remoteCall(() =>
-    database
+    databases.hosts
       .prepare(withIncomingOwnerTransfers(hostsSql))
       .bind(user.email.trim().toLowerCase(), now, user.id)
       .all<(Row | { host_id: null }) & IncomingOwnerTransfersColumn>(),
   ).pipe(
-    Effect.map((result) => {
+    Effect.flatMap((result) => {
       const rows = result.results ?? [];
-      return {
-        hosts: rows.filter((row): row is Row & IncomingOwnerTransfersColumn => row.host_id !== null),
-        transfers: jsonRows<OwnerTransferRow>(rows[0]?.incoming_owner_transfers ?? "[]")
-          .sort((left, right) => right.created_at - left.created_at)
-          .map(ownerTransferRecord),
-      };
+      const transfers = jsonRows<OwnerTransferHostRow>(rows[0]?.incoming_owner_transfers ?? "[]").sort(
+        (left, right) => right.created_at - left.created_at,
+      );
+      return ownerTransferRows(databases.database, transfers).pipe(
+        Effect.map((senders) => ({
+          hosts: rows.filter((row): row is Row & IncomingOwnerTransfersColumn => row.host_id !== null),
+          transfers: senders.map(ownerTransferRecord),
+        })),
+      );
     }),
   );
 }
@@ -530,10 +563,10 @@ function startSessionTruth(userId: string, row: StartSessionMembershipRow | null
   };
 }
 
-function memberHostRows(database: D1Database, userId: string) {
-  return remoteCall(() => database.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostRow>()).pipe(
-    Effect.map((result) => result.results ?? []),
-  );
+function memberHostRows(databases: EntitlementDatabases, reads: "replica" | "primary", userId: string) {
+  return remoteCall(() =>
+    readsFrom(databases.hosts, reads).prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostSourceRow>(),
+  ).pipe(Effect.flatMap((result) => withHostListings(readsFrom(databases.database, reads), result.results ?? [])));
 }
 
 function readsFrom(database: D1Database, reads: RemoteReads): D1Database {
@@ -858,9 +891,56 @@ const LISTED_HOST_COLUMNS = `h.host_id, h.name, h.logo_key, h.appearance_shape, 
              AND s.desired_state NOT IN ('deleted', 'stopped')) AS hosted_storage_tier`;
 
 const HOST_LISTING_COLUMNS = `${keyHandoversJsonSql("h.host_id")} AS key_handovers,
-           ${ownerLicensesJsonSql("h.owner_user_id")} AS owner_licenses,
+           h.owner_user_id AS listing_owner_user_id,
            ${serverMemberLimitValueSql("h.host_id")} AS custom_member_limit,
-           ${serverEntitlementsJsonSql("h.host_id")} AS server_entitlements`;
+           ${serverPayersColumnsSql("h.host_id")}`;
+
+type HostListingSource = {
+  host_id: string;
+  key_handovers: string;
+  listing_owner_user_id: string;
+  custom_member_limit: number | null;
+} & ServerPayersColumns;
+
+function hostStateListing(source: HostListingSource, payments: readonly ServerPaymentRow[]): HostStateListing {
+  return {
+    key_handovers: source.key_handovers,
+    owner_licenses: JSON.stringify(ownerLicenseRows(source.listing_owner_user_id, payments)),
+    custom_member_limit: source.custom_member_limit,
+    server_entitlements: JSON.stringify(serverEntitlementRows(source.host_id, source, payments)),
+  };
+}
+
+function hostPaymentsBinds(sources: readonly HostListingSource[]): string[] {
+  return sources.length === 0
+    ? []
+    : serverPaymentsBinds(
+        sources.map((source) => source.listing_owner_user_id),
+        sources.map((source) => source.host_id),
+      );
+}
+
+function hostPaymentRows(
+  database: D1Database,
+  sources: readonly HostListingSource[],
+): Effect.Effect<ServerPaymentRow[], RemoteFailure> {
+  if (sources.length === 0) return Effect.succeed([]);
+  return remoteCall(() =>
+    database
+      .prepare(SERVER_PAYMENTS_SQL)
+      .bind(...hostPaymentsBinds(sources))
+      .all<ServerPaymentRow>(),
+  ).pipe(Effect.map((result) => result.results ?? []));
+}
+
+function withHostListings<Row extends HostListingSource>(
+  database: D1Database,
+  rows: readonly Row[],
+): Effect.Effect<(Row & HostStateListing)[], RemoteFailure> {
+  return hostPaymentRows(database, rows).pipe(
+    Effect.map((payments) => rows.map((row) => ({ ...row, ...hostStateListing(row, payments) }))),
+  );
+}
 
 const HOST_COPY_CREDENTIALS_SQL = `SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))`;
 
@@ -884,9 +964,11 @@ const COPIED_HOSTS_SQL = `SELECT ${LISTED_HOST_COLUMNS},
          ${CUSTOM_SERVER_OFFER_COLUMNS}
        ${LISTED_HOST_SOURCE}`;
 
-type CopiedHostRow = Omit<ListedHostRow, keyof HostStateListing>;
+type ListedHostRow = CopiedHostRow & HostStateListing;
 
-type ListedHostRow = {
+type ListedHostSourceRow = CopiedHostRow & HostListingSource;
+
+type CopiedHostRow = {
   host_id: string;
   name: string;
   logo_key: string | null;
@@ -900,8 +982,7 @@ type ListedHostRow = {
   hosted_plan: string | null;
   operator_host: string | null;
   hosted_storage_tier: number | null;
-} & HostStateListing &
-  CustomServerOfferRow;
+} & CustomServerOfferRow;
 
 function listedHosts(rows: readonly ListedHostRow[], now: number) {
   return rows.map((row) => listedHost(row, now));
@@ -1060,7 +1141,7 @@ function hostCopyRows(
     [
       sessionRows<RemoteHostRow>(databases.hosts, read, HOST_COPY_CREDENTIALS_SQL, idsBind(misses.hosts)),
       sessionRows<HostCopySessionRow>(databases.hosts, read, HOST_COPY_SESSIONS_SQL, idsBind(misses.sessions)),
-      sessionRows<HostListingRow>(databases.database, read, HOST_COPY_LISTINGS_SQL, idsBind(misses.listings)),
+      hostListingRows(databases, read, misses.listings),
     ],
     { concurrency: "unbounded" },
   ).pipe(
@@ -1086,6 +1167,28 @@ function hostCopyRows(
             ),
           };
         }),
+      ),
+    ),
+  );
+}
+
+function hostListingRows(
+  databases: EntitlementDatabases,
+  read: HostCopyRead,
+  hostIds: readonly string[],
+): Effect.Effect<SessionRows<HostListingRow>, RemoteFailure> {
+  return sessionRows<HostListingSource>(databases.hosts, read, HOST_COPY_LISTINGS_SQL, idsBind(hostIds)).pipe(
+    Effect.flatMap((sources) =>
+      sessionRows<ServerPaymentRow>(
+        databases.database,
+        read,
+        SERVER_PAYMENTS_SQL,
+        hostPaymentsBinds(sources.rows),
+      ).pipe(
+        Effect.map((payments) => ({
+          rows: sources.rows.map((source) => ({ host_id: source.host_id, ...hostStateListing(source, payments.rows) })),
+          bookmark: newerAccountBookmark(sources.bookmark, payments.bookmark),
+        })),
       ),
     ),
   );
@@ -2325,11 +2428,11 @@ export class RemoteControlPlane {
       if (dependencies.hostState?.mode === "read") {
         return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
       }
-      const replica = yield* memberHostRows(replicaD1(dependencies.database), userId);
+      const replica = yield* memberHostRows(dependencies, "replica", userId);
       const rows =
         replica.length > 0 || replicaShowsClientWrites(dependencies.database)
           ? replica
-          : yield* memberHostRows(primaryD1(dependencies.database), userId);
+          : yield* memberHostRows(dependencies, "primary", userId);
       return listedHosts(rows, dependencies.now());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -2340,27 +2443,22 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       if (dependencies.hostState?.mode === "read") {
-        const copied = yield* hostsWithIncomingTransfers<CopiedHostRow>(
-          dependencies.database,
-          COPIED_HOSTS_SQL,
-          user,
-          now,
-        );
+        const copied = yield* hostsWithIncomingTransfers<CopiedHostRow>(dependencies, COPIED_HOSTS_SQL, user, now);
         return {
           hosts: listedHosts(yield* this.#withCopiedListings(copied.hosts), now),
           pendingIncomingTransfers: copied.transfers,
         };
       }
-      const replica = yield* hostsWithIncomingTransfers<ListedHostRow>(
-        replicaD1(dependencies.database),
+      const replica = yield* hostsWithIncomingTransfers<ListedHostSourceRow>(
+        { database: replicaD1(dependencies.database), hosts: replicaD1(dependencies.hosts) },
         LISTED_HOSTS_SQL,
         user,
         now,
       );
       const hosts =
         replica.hosts.length > 0 || replicaShowsClientWrites(dependencies.database)
-          ? replica.hosts
-          : yield* memberHostRows(primaryD1(dependencies.database), user.id);
+          ? yield* withHostListings(replicaD1(dependencies.database), replica.hosts)
+          : yield* memberHostRows(dependencies, "primary", user.id);
       return {
         hosts: listedHosts(hosts, now),
         pendingIncomingTransfers: replica.transfers,
@@ -2443,12 +2541,14 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<HostListingRow[], RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const result = yield* remoteCall(() =>
-      readsFrom(dependencies.database, "primary")
+      readsFrom(dependencies.hosts, "primary")
         .prepare(HOST_COPY_LISTINGS_SQL)
         .bind(JSON.stringify(hostIds))
-        .all<HostListingRow>(),
+        .all<HostListingSource>(),
     );
-    return result.results ?? [];
+    const sources = result.results ?? [];
+    const payments = yield* hostPaymentRows(readsFrom(dependencies.database, "primary"), sources);
+    return sources.map((source) => ({ host_id: source.host_id, ...hostStateListing(source, payments) }));
   });
 
   readonly createInvite = Effect.fn("RemoteControlPlane.createInvite")(
@@ -2602,29 +2702,47 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, userId: string, hostId: string) {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, userId, ["owner", "admin", "member"], "replica");
-      const result = yield* remoteCall(() =>
-        dependencies.database
+      const memberships = yield* remoteCall(() =>
+        dependencies.hosts
           .prepare(
-            `SELECT m.membership_id, m.role, m.status, m.created_at,
-                u.email, u.name, u.avatar_url, u.chat_color
+            `SELECT m.membership_id, m.user_id, m.role, m.status, m.created_at
          FROM remote_memberships m
-         JOIN users u ON u.id = m.user_id
          WHERE m.host_id = ?
          ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.created_at`,
           )
           .bind(hostId)
           .all<{
             membership_id: string;
+            user_id: string;
             role: RemoteMemberRole;
             status: "active" | "revoked";
             created_at: number;
-            email: string;
-            name: string | null;
-            avatar_url: string | null;
-            chat_color: string | null;
           }>(),
       );
-      return (result.results ?? []).map((member) => ({
+      const rows = memberships.results ?? [];
+      const accounts =
+        rows.length === 0
+          ? []
+          : ((yield* remoteCall(() =>
+              dependencies.database
+                .prepare(
+                  "SELECT id, email, name, avatar_url, chat_color FROM users WHERE id IN (SELECT value FROM json_each(?))",
+                )
+                .bind(JSON.stringify([...new Set(rows.map((row) => row.user_id))]))
+                .all<{
+                  id: string;
+                  email: string;
+                  name: string | null;
+                  avatar_url: string | null;
+                  chat_color: string | null;
+                }>(),
+            )).results ?? []);
+      const byId = new Map(accounts.map((account) => [account.id, account]));
+      const members = rows.flatMap((membership) => {
+        const account = byId.get(membership.user_id);
+        return account ? [{ ...membership, ...account }] : [];
+      });
+      return members.map((member) => ({
         membershipId: member.membership_id,
         role: member.role,
         status: member.status,
@@ -3305,12 +3423,12 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser) {
       const dependencies = yield* RemoteDependencies;
       const rows = yield* remoteCall(() =>
-        replicaD1(dependencies.database)
+        replicaD1(dependencies.hosts)
           .prepare(INCOMING_OWNER_TRANSFERS_SQL)
           .bind(user.email.trim().toLowerCase(), dependencies.now())
-          .all<OwnerTransferRow>(),
+          .all<OwnerTransferHostRow>(),
       );
-      return (rows.results ?? []).map(ownerTransferRecord);
+      return (yield* ownerTransferRows(replicaD1(dependencies.database), rows.results ?? [])).map(ownerTransferRecord);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3344,8 +3462,8 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser, transferId: string) {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      const transfer = yield* remoteCall(() =>
-        dependencies.database
+      const pending = yield* remoteCall(() =>
+        dependencies.hosts
           .prepare(
             `SELECT ${OWNER_TRANSFER_COLUMNS} ${OWNER_TRANSFER_FROM}
            WHERE t.transfer_id = ? AND t.to_email = ? AND t.status = 'pending' AND t.expires_at > ?
@@ -3353,8 +3471,9 @@ export class RemoteControlPlane {
            LIMIT 1`,
           )
           .bind(transferId, user.email.trim().toLowerCase(), now)
-          .first<OwnerTransferRow>(),
+          .first<OwnerTransferHostRow>(),
       );
+      const [transfer] = yield* ownerTransferRows(dependencies.database, pending ? [pending] : []);
       if (!transfer || transfer.from_user_id === user.id) return yield* ownerTransferInvalid();
       if (yield* this.#isBilled(transfer.host_id)) return yield* ownerTransferHosted();
       const hostId = transfer.host_id;
@@ -3602,12 +3721,13 @@ export class RemoteControlPlane {
     transferId: string,
   ): Effect.fn.Return<OwnerTransferRecord | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    const row = yield* remoteCall(() =>
-      dependencies.database
+    const found = yield* remoteCall(() =>
+      dependencies.hosts
         .prepare(`SELECT ${OWNER_TRANSFER_COLUMNS} ${OWNER_TRANSFER_FROM} WHERE t.transfer_id = ? LIMIT 1`)
         .bind(transferId)
-        .first<OwnerTransferRow>(),
+        .first<OwnerTransferHostRow>(),
     );
+    const [row] = yield* ownerTransferRows(dependencies.database, found ? [found] : []);
     return row ? ownerTransferRecord(row) : null;
   });
 
@@ -5721,7 +5841,7 @@ export class RemoteControlPlane {
     hostId: string,
   ): Effect.fn.Return<OwnerLicense | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    return yield* ownerLicenseForHost(dependencies.database, hostId, dependencies.now()).pipe(
+    return yield* ownerLicenseForHost(dependencies, hostId, dependencies.now()).pipe(
       Effect.mapError(() => new RemoteOperationError({})),
     );
   });
@@ -5736,7 +5856,7 @@ export class RemoteControlPlane {
       dependencies.database.prepare(SERVER_MEMBER_LIMIT_SQL).bind(hostId).first<{ member_limit: number }>(),
     );
     if (custom) return memberLimitFrom(custom, null, license);
-    const plan = yield* getServerEntitlement(dependencies.database, hostId, dependencies.now()).pipe(
+    const plan = yield* getServerEntitlement(dependencies, hostId, dependencies.now()).pipe(
       Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
     );
     return memberLimitFrom(null, plan, license);
@@ -5747,7 +5867,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<number | null, never, RemoteDependencies> {
     if (!GOOGLE_MCP_PLANS_RAISE_LIMIT) return null;
     const dependencies = yield* RemoteDependencies;
-    const plan = yield* getServerEntitlement(dependencies.database, hostId, dependencies.now()).pipe(
+    const plan = yield* getServerEntitlement(dependencies, hostId, dependencies.now()).pipe(
       Effect.catch(() => Effect.succeed(null)),
     );
     const units = googleMcpDailyUnits(plan?.plan ?? null);

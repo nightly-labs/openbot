@@ -477,10 +477,23 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
 | `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
 | `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
+| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `hostCopyRows`, `#hostListings`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
+| `remote-control-plane.ts` | `incomingOwnerTransfers`, `acceptOwnerTransfer`, `#ownerTransfer`, the transfers of `listHostsWithTransfers` | `remote_owner_transfers`, `remote_hosts` | `users` | The transfer read has no sender columns. `ownerTransferRows` reads the senders in one `users` read and drops a transfer whose sender is gone. No read when there are no transfers. |
+| `remote-control-plane.ts` | `listMembers` | `remote_memberships` | `users` | The memberships, then one `users` read. A membership whose user is gone is dropped, as the inner join did. |
+| `billing-entitlement.ts` | `getServerEntitlement` | `remote_hosts`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The payers read and the payments read run in parallel. `serverEntitlementRows` keeps a subscription when the host exists and the payer is the owner or an accepted transfer sender, or when the payer is the hosted owner. |
+| `billing-entitlement.ts` | `accountHasServerPlan`, `ownerLicenseForHost` | `hosted_servers`, `remote_hosts` | `billing_subscriptions`, `licenses` | `accountHasServerPlan`: two reads in parallel. `ownerLicenseForHost`: the host owner, then the owner licenses. |
+| `credit-spending.ts` | `spenderAllowed` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. A server wallet makes only the host check. |
+| `credit-codes.ts`, `credit-service.ts` | `redeemCreditCode`, `#fulfil` | `remote_memberships` | `users` | The account read and the membership read run in parallel. No membership read without a server. |
+| `license-service.ts` | `getState` (`licenseUserRows`, `licenseCoverageRows`) | `remote_memberships`, `remote_hosts` | `users`, `licenses` | The members (or the owners), then one `users` read with `json_each`. Users that are gone are dropped. No coverage read when the user is a member of no other owner's server. |
+| `server-usage.ts` | `recordServerUsage` | `remote_hosts` | `users` | The host read and the owner read run in parallel. No usage is recorded when one row is missing or analytics is off. |
 
-`hostCopyRows` keeps one bookmark for its reads. This is correct while `hostD1` gives `DB`. Step 6
-must keep one bookmark for each database there, because a main D1 bookmark means nothing to
-`HOST_DB`.
+`hostCopyRows` keeps one bookmark for its reads. Its listings (`hostListingRows`) read the hosts in
+one session and the payments in a second session, and keep the newer bookmark of the two. This is
+correct while `hostD1` gives `DB`. Step 6 must keep one bookmark for each database there, because a
+main D1 bookmark means nothing to `HOST_DB`.
+
+`hosted-server-service.ts` and `hosted-site-server.ts` give the main D1 handle as `hosts` to
+`getServerEntitlement` until the third PR of this step.
 
 `sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
 is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
@@ -506,10 +519,20 @@ on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
 | Membership read (`listMobileAuthDevices` with a host) | 1 | 2 | 1 + 1 |
 | Account sessions list | 1 | 2, in parallel | 1 + 1 |
 | Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
+| Host list (`listHosts`, `listHostsWithTransfers`) with servers | 1 | 2, + 1 with a pending incoming transfer | 1-2 + 1 |
+| Host list of an account with no server | 1 | 1, + 1 with a pending incoming transfer | 0-1 + 1 |
+| Host list copy listings (`hostCopyRows`, `#hostListings`) | 1 | 2 | 1 + 1 |
+| `getServerEntitlement` (member limits, registration) | 1 | 2, in parallel | 1 + 1 |
+| Credit spend from a user wallet (`spenderAllowed`) | 1 | 2, in parallel | 1 + 1 |
+| Credit spend from a server wallet | 1 | 1 | 0 + 1 |
+| Server usage report | 1 | 2, in parallel | 1 + 1 |
+| License state (`getState`) | 2 | 3-4 | 2 + 1-2 |
 
 The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
-is the same as before or lower. The owners read runs on the main D1 also when the token owner reads
-or the session truth object are on, as the old `EXISTS` did.
+is the same as before or lower, with one exception: a host list with a pending incoming owner
+transfer makes 2 main D1 reads (payments and senders) instead of 1. A pending transfer is rare and
+ends when the receiver accepts or declines it. The owners read runs on the main D1 also when the
+token owner reads or the session truth object are on, as the old `EXISTS` did.
 
 ### Kept writes
 
@@ -527,13 +550,12 @@ mode. The scan blocks a `write` mode while one remains.
 
 ### Pending reads
 
-Two later PRs of this step move these reads. Each PR removes its entries from
+The third PR of this step moves these reads. Each PR removes its entries from
 `HOST_D1_PENDING_STATEMENTS`.
 
 | Area | Files |
 | --- | --- |
-| Host list, membership, owner transfers and entitlement | `remote-control-plane.ts` (`registerRead`, `listMembers`, owner transfer reads, the host list listings), `billing-entitlement.ts`, `credit-codes.ts`, `credit-service.ts`, `credit-spending.ts`, `license-service.ts`, `server-usage.ts` |
-| Hosted servers, billing and company sign-in | `hosted-server-service.ts` (`create`, `tick`, `reportActivity`), `billing-service.ts` (`getState`, `buyStorage`, `#planChangeTarget`, `#firstPlanStarted`), `company-sign-in.ts` (`scimUser`), `account-deletion.ts`, `hosted-site-server.ts`, `hosted-pool-snapshot.ts` |
+| Hosted servers, billing and company sign-in | `hosted-server-service.ts` (`create`, `tick`, `reportActivity`), `billing-service.ts` (`getState`, `buyStorage`, `#planChangeTarget`, `#firstPlanStarted`), `company-sign-in.ts` (`scimUser`), `account-deletion.ts`, `hosted-site-server.ts` (with `serverPlanEntitledSql` of `billing-entitlement.ts`), `hosted-pool-snapshot.ts` |
 
 ## Later steps
 
@@ -549,8 +571,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
 5. Statement moves: in progress, see [Statement moves](#statement-moves). The session and ticket
-   reads are moved. The host list, membership and entitlement reads, and the hosted server, billing
-   and company sign-in reads, are pending.
+   reads, and the host list, membership, owner transfer and entitlement reads, are moved. The hosted
+   server, billing and company sign-in reads are pending.
 6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
    day with 0 compare differences (developer decision, 2026-12-12).
 

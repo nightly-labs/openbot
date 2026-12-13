@@ -80,6 +80,7 @@ export interface CreditMediaSubmission {
 
 export interface CreditMediaServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   gateway: MediaGateway | null;
   now: () => number;
@@ -330,6 +331,7 @@ export class CreditMediaService {
     this.#gateway = options.gateway;
     this.#spending = new CreditSpending({
       database: options.database,
+      ...(options.hosts ? { hosts: options.hosts } : {}),
       billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),

@@ -72,26 +72,33 @@ const serverUsageReportId = Effect.fn("ServerUsage.reportId")(function* (report:
   return digest.slice(0, SERVER_USAGE_REPORT_ID_LENGTH);
 });
 
+const SERVER_USAGE_HOST_SQL = `SELECT EXISTS(SELECT 1 FROM hosted_servers s WHERE s.server_id = h.host_id) AS hosted
+   FROM remote_hosts h
+  WHERE h.host_id = ? AND h.owner_user_id = ?`;
+
+const SERVER_USAGE_OWNER_SQL = "SELECT analytics_enabled FROM users WHERE id = ?";
+
+const serverUsageRead = <Row>(statement: D1PreparedStatement) =>
+  Effect.tryPromise({ try: () => statement.first<Row>(), catch: () => new ServerUsageError({}) });
+
 export const recordServerUsage = Effect.fn("ServerUsage.record")(function* (
-  database: D1Database,
+  databases: { readonly database: D1Database; readonly hosts: D1Database },
   analytics: AccountAnalytics,
   ownerId: string,
   report: ServerUsageReport,
 ) {
-  const server = yield* Effect.tryPromise({
-    try: () =>
-      database
-        .prepare(
-          `SELECT EXISTS(SELECT 1 FROM hosted_servers s WHERE s.server_id = h.host_id) AS hosted,
-                  u.analytics_enabled AS analytics_enabled
-           FROM remote_hosts h JOIN users u ON u.id = h.owner_user_id
-           WHERE h.host_id = ? AND h.owner_user_id = ?`,
-        )
-        .bind(report.serverId, ownerId)
-        .first<{ hosted: number; analytics_enabled: number | null }>(),
-    catch: () => new ServerUsageError({}),
-  });
-  if (!server || server.analytics_enabled === 0) return { recorded: false };
+  const [server, owner] = yield* Effect.all(
+    [
+      serverUsageRead<{ hosted: number }>(
+        databases.hosts.prepare(SERVER_USAGE_HOST_SQL).bind(report.serverId, ownerId),
+      ),
+      serverUsageRead<{ analytics_enabled: number | null }>(
+        databases.database.prepare(SERVER_USAGE_OWNER_SQL).bind(ownerId),
+      ),
+    ],
+    { concurrency: "unbounded" },
+  );
+  if (!server || !owner || owner.analytics_enabled === 0) return { recorded: false };
   const kind: ServerUsageKind = server.hosted ? "hosted" : "self";
   const reportId = yield* serverUsageReportId(report);
   analytics.track(ownerId, {

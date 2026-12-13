@@ -133,7 +133,11 @@ export const resolveHostedSiteBucket = Effect.fn("HostedSites.resolveBucket")(fu
     ? yield* splitServerSiteLimit(database, main, serverId)
     : yield* siteCall(() => database.prepare(SERVER_SITE_LIMIT_SQL).bind(serverId).first<{ site_limit: number }>());
   if (custom) return { kind: "server", serverId, limit: custom.site_limit, custom: true };
-  const entitlement = yield* getServerEntitlement(main ?? database, serverId, now).pipe(Effect.mapError(siteFailure));
+  const entitlement = yield* getServerEntitlement(
+    { database: main ?? database, hosts: main ?? database },
+    serverId,
+    now,
+  ).pipe(Effect.mapError(siteFailure));
   if (entitlement) return { kind: "server", serverId, limit: siteLimitForPlan(entitlement.plan), custom: false };
   const license = yield* accountLicense(main ?? database, userId, now).pipe(Effect.mapError(siteFailure));
   const limit = license?.entitled ? license.users * LICENSE_SITES_PER_USER : HOSTED_SITE_SHARED_FREE_LIMIT;
