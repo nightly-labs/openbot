@@ -13,9 +13,32 @@ import { SunshineMoonlightRuntime } from "../src/main/sunshine-moonlight-runtime
 
 const logger = createOpenBotLogger("remote-desktop-stale-slot-e2e");
 const OUT = resolve(import.meta.dirname, "../.openbot-build/remote-desktop-stale-slot-e2e");
-const CURRENT_PORT = 51_000;
-const FALLBACK_PORT = 51_192;
-const MOONLIGHT_PORT = 51_900;
+const PORT_SEARCH_ATTEMPTS = 50;
+
+function listenOnce(port: number): Promise<number | null> {
+  return new Promise((resolvePort) => {
+    const server = createTcpServer();
+    server.once("error", () => resolvePort(null));
+    server.listen(port, "127.0.0.1", () => {
+      const address = server.address();
+      const bound = typeof address === "object" && address !== null ? address.port : null;
+      server.close(() => resolvePort(bound));
+    });
+  });
+}
+
+async function freePortPair(excluded: number[]): Promise<number> {
+  for (let attempt = 0; attempt < PORT_SEARCH_ATTEMPTS; attempt += 1) {
+    const port = await listenOnce(0);
+    if (port === null || port >= 65_535 || excluded.some((taken) => Math.abs(taken - port) <= 1)) continue;
+    if ((await listenOnce(port + 1)) !== null) return port;
+  }
+  throw new Error("The E2E test found no two free local ports next to each other.");
+}
+
+const CURRENT_PORT = await freePortPair([]);
+const FALLBACK_PORT = await freePortPair([CURRENT_PORT]);
+const MOONLIGHT_PORT = await freePortPair([CURRENT_PORT, FALLBACK_PORT]);
 const SLOT_USER_PREFIX = "openbot-remote-slot-";
 
 type PairStatus = "Paired" | "NotPaired";
