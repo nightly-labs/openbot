@@ -54,6 +54,7 @@ import {
   insertAtSelection,
   insertPastedText,
 } from "../conversation/ComposerEditor";
+import type { ChatBubbleStyle } from "../conversation/own-bubble";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "../sidebar/SidebarAgentIndicator";
 import type { SidebarAgentState } from "../sidebar/sidebar-types";
@@ -211,6 +212,7 @@ export interface AgentDockProps {
   onSelectAgent?: ((agentId: string) => void) | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
   answers?: AgentDockChatAnswers | undefined;
+  bubbleStyle?: ChatBubbleStyle | undefined;
   onOpenSettings?: (() => void) | undefined;
   onHide?: (() => void) | undefined;
   onMove?: ((seat: AgentDockSeatRef, before: AgentDockSeatRef | null) => Promise<void> | void) | undefined;
@@ -1645,6 +1647,7 @@ export function AgentDock(props: AgentDockProps) {
                     }}
                     onOpenLink={(url) => props.onOpenLink?.(url)}
                     answers={props.answers}
+                    bubbleStyle={props.bubbleStyle}
                   />
                 )}
               </Show>

@@ -55,6 +55,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Match, onCleanup, onSettled, Show, Switch, untrack } from "solid-js";
 import { toAgentMessages } from "../../app-message-projection";
 import { appPort } from "../../app-port";
+import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
@@ -892,6 +893,7 @@ function WindowAgentDock(props: { serverId: string }) {
   const media = useDesktopMediaApproval();
   const voice = createAgentDockVoice(() => props.serverId);
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
+  const bubbleStyle = useChatBubbleStyle();
   const answers: AgentDockChatAnswers = {
     approval: (approval, decision) => dock.respondToApproval(approval.agentId, approval.requestId, decision),
     prompt: (prompt, values) => dock.answerPrompt(prompt.agentId, prompt.threadId, prompt.requestId, values),
@@ -932,6 +934,7 @@ function WindowAgentDock(props: { serverId: string }) {
         if (seat.kind === "agent") dock.newThread(seat.id);
       }}
       answers={answers}
+      bubbleStyle={bubbleStyle()}
       voice={voice}
       agents={dock.agents()}
       onSelectAgent={(agentId) => selectAgent(agentId)}

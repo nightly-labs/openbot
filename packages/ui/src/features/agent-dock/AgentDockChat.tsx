@@ -41,6 +41,7 @@ import { ApprovalCard, BrowserTakeoverCard } from "../conversation/ConversationP
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
 import { MarkdownMessageText } from "../conversation/MarkdownMessageText";
 import type { MediaApprovalControls } from "../conversation/MediaApprovalCard";
+import { type ChatBubbleStyle, ownBubbleColor, solidBubbleTakesDarkText } from "../conversation/own-bubble";
 import { DRAFT_THREAD_ID } from "../conversation/threads/thread-types";
 import { ComposerVoiceControls, type VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarWaitIcon } from "../sidebar/SidebarAgentIndicator";
@@ -188,6 +189,7 @@ export function AgentDockChat(props: {
   onSelectAgent?: ((agentId: string) => void) | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
   answers?: AgentDockChatAnswers | undefined;
+  bubbleStyle?: ChatBubbleStyle | undefined;
 }) {
   const { t } = useText();
   let log: HTMLDivElement | undefined;
@@ -232,6 +234,21 @@ export function AgentDockChat(props: {
         ? seated
         : props.agents.find((candidate) => candidate.id === senderId);
     return chatBubbleColor(null, { kind: "agent", agent });
+  };
+  const bubbleStyle = () => props.bubbleStyle ?? "classic";
+  const ownColor = createMemo(() => ownBubbleColor(bubbleStyle(), agentSeat()?.agent));
+  const ownBubbleClass = () => {
+    const color = ownColor();
+    const solid = color !== undefined && bubbleStyle() === "solid";
+    return {
+      "message-bubble-colored": color !== undefined,
+      "message-bubble-solid": solid,
+      "message-bubble-solid-dark-text": solid && solidBubbleTakesDarkText(color),
+    };
+  };
+  const ownBubbleStyle = () => {
+    const color = ownColor();
+    return color === undefined ? undefined : `--message-chat-color: ${color}`;
   };
   const approval = () => (props.answers ? (props.chat.approval ?? undefined) : undefined);
   const approvalKey = () => {
@@ -491,12 +508,15 @@ export function AgentDockChat(props: {
             >
               <For each={messages()}>
                 {(message) => {
-                  const tint = createMemo(() => agentTint(message));
+                  const tint = createMemo(() => (isOwn(message) ? ownColor() : agentTint(message)));
                   return (
                     <Bubble
                       align={isOwn(message) ? "end" : "start"}
                       variant={isOwn(message) ? "secondary" : "muted"}
-                      class={["agent-dock-bubble", { "message-bubble-colored": tint() !== undefined }]}
+                      class={[
+                        "agent-dock-bubble",
+                        isOwn(message) ? ownBubbleClass() : { "message-bubble-colored": tint() !== undefined },
+                      ]}
                       style={tint() === undefined ? undefined : `--message-chat-color: ${tint()}`}
                       data-error={message.kind === "error" ? "" : undefined}
                     >
@@ -548,7 +568,13 @@ export function AgentDockChat(props: {
               </For>
               <For each={pending()}>
                 {(message) => (
-                  <Bubble align="end" variant="secondary" class="agent-dock-bubble" data-pending="">
+                  <Bubble
+                    align="end"
+                    variant="secondary"
+                    class={["agent-dock-bubble", ownBubbleClass()]}
+                    style={ownBubbleStyle()}
+                    data-pending=""
+                  >
                     <BubbleContent>
                       <p class="agent-dock-text">{expandAttachmentReferences(message.text)}</p>
                     </BubbleContent>
