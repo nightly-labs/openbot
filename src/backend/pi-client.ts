@@ -485,6 +485,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       case "turn/steer": {
         const id = yield* providerSync(() => requiredString(params, "threadId"));
         const thread = yield* this.#thread(id, params);
+        if (method === "turn/steer") this.#turnContext.noteTeammateRequests(thread.id, params);
         response = yield* thread.gate.withPermit(
           method === "turn/steer" ? this.#steer(thread, params) : this.#prompt(thread, params),
         );
@@ -890,6 +891,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       return yield* providerFailure(new Error(sourceText("error.workflow.modelImageUnsupported")));
     if (thread.turn) return yield* providerFailure(this.#turnActiveError(thread.turn));
     this.#turnContext.noteStop(thread.id, params);
+    this.#turnContext.noteTeammateRequests(thread.id, params);
     const context = this.#turnContext.take(thread.id, prompt.message.startsWith("/"));
     const message = context.length > 0 ? [...context, prompt.message].join("\n\n") : prompt.message;
     const turn = this.#openTurn(
