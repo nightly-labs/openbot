@@ -1432,12 +1432,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             yield* this.#cancelQueuedSteers(runtime, stopped);
         }
         const cancelQueued = dropsQueued && runtime.cancelsQueuedOnStop && stopped?.promptStarted === true;
-        yield* providerCall(() => runtime.query.interrupt(cancelQueued ? { cancelQueued } : undefined)).pipe(
+        const stoppedTurnEnded = () =>
+          stopped !== null && (this.#threads.get(runtime.id) !== runtime || runtime.activeTurn !== stopped);
+        yield* providerCall(() => {
+          if (stoppedTurnEnded()) return;
+          return runtime.query.interrupt(cancelQueued ? { cancelQueued } : undefined);
+        }).pipe(
           Effect.catch((failure) =>
-            (stopped && (this.#threads.get(runtime.id) !== runtime || runtime.activeTurn !== stopped)) ||
-            (!stopped && turnId !== null)
-              ? Effect.void
-              : Effect.fail(failure),
+            stoppedTurnEnded() || (!stopped && turnId !== null) ? Effect.void : Effect.fail(failure),
           ),
         );
         return yield* providerSync(() => decoder(stopped ? {} : notRunning));

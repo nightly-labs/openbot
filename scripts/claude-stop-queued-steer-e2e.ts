@@ -95,6 +95,7 @@ const finish = (message, text) => {
 };
 let held = null;
 let queued = [];
+let pendingCancel = null;
 const runQueued = (message) => {
   log({ event: "ran", uuid: message.uuid });
   begin(message);
@@ -125,6 +126,11 @@ const turn = (message) => {
     return;
   }
   begin(message);
+  if (pendingCancel) {
+    log({ event: "reply-on-next-turn", uuid: message.uuid });
+    write(pendingCancel);
+    pendingCancel = null;
+  }
   if (JSON.stringify(message.message).includes("stop-steer")) {
     toolStep(message);
     held = message;
@@ -159,6 +165,12 @@ process.stdin.on("data", (chunk) => {
         queued = queued.filter((entry) => entry.uuid !== request.message_uuid);
         log({ event: "cancel_async_message", uuid: request.message_uuid, cancelled: queued.length < before });
         response = { cancelled: queued.length < before };
+        if (held && JSON.stringify(held.message).includes("finish-before-cancel")) {
+          pendingCancel = { type: "control_response", response: { subtype: "success", request_id: message.request_id, response } };
+          finish(held, "Finished before cancellation.");
+          held = null;
+          continue;
+        }
       }
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response } });
       if (after) after();
@@ -376,6 +388,27 @@ try {
       shownTexts(agent.id, threadId).includes(AFTER_STOP_ANSWER),
     );
     report.afterStopAnswered = true;
+    if (OLD_CLI) {
+      await waitFor("the next message to finish", () => idle(agent.id));
+      const before = cliEvents().length;
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "stop-steer finish-before-cancel" }));
+      const finishingId = await waitFor("the second tool step", () => {
+        const id = readFileSync(holdMarker, "utf8");
+        return id !== heldTurnId && id;
+      });
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
+      const events = () => cliEvents().slice(before);
+      await waitFor("a second queued message", () => events().some((entry) => entry.event === "queued"));
+      const stopping = runCauseEffect(agents.interrupt(agent.id, finishingId, undefined, { dropsQueued: true }));
+      await waitFor("the first turn to finish before the cancel reply", () => idle(agent.id));
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: AFTER_STOP_MESSAGE }));
+      await stopping;
+      await waitFor("the new turn to finish", () => idle(agent.id));
+      report.cliEvents = cliEvents();
+      assert.ok(events().some((entry) => entry.event === "reply-on-next-turn"));
+      assert.ok(!events().some((entry) => entry.event === "interrupt"), "Stop must not interrupt the next turn.");
+      assert.equal(shownTexts(agent.id, threadId).filter((text) => text === AFTER_STOP_ANSWER).length, 2);
+    }
     report.passed = true;
   }
 } catch (error) {
