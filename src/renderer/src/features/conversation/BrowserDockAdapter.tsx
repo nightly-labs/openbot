@@ -11,6 +11,7 @@ import {
   type BrowserDockSkill,
   type BrowserTab,
   isBrowserDockIsland,
+  LOCAL_SERVER_ID,
   queueHoldWorker,
   routineRunsTurn,
 } from "@openbot/contracts/ipc";
@@ -23,6 +24,7 @@ import { createEffect, createMemo, createSignal, Show, snapshot, untrack } from 
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { browserElementNotesMessage } from "./browser-element-notes-message";
+import { answerBrowserSecret } from "./browser-secret-answer";
 import { browserSecretVault } from "./browser-secret-vault";
 import { conversationPort } from "./conversation-port";
 import { conversationRuntime } from "./conversation-runtime";
@@ -462,7 +464,14 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
             onReorder={reorderPresentedQueue}
             onHandoff={onHandoff()}
             vault={browserSecretVault(props.server)}
-            onRespondSecret={(input) => conversationRuntime(props).agent.respondToBrowserSecret(input)}
+            onRespondSecret={(input) =>
+              answerBrowserSecret(
+                props.server?.id ?? LOCAL_SERVER_ID,
+                takeover(),
+                input,
+                conversationRuntime(props).agent.respondToBrowserSecret,
+              )
+            }
             onAnswerPrompt={answerPrompt}
             onRespondApproval={respondApproval}
             media={props.mediaApproval}

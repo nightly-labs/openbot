@@ -1,8 +1,10 @@
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { BrowserTakeoverCard } from "@openbot/ui/features/conversation/ConversationPrompts";
 import { useText } from "@openbot/ui/text";
 import { Loading, Show } from "solid-js";
 import { usePlatform } from "../../platform";
 import { serverSupportsCapability } from "../servers/server-capabilities";
+import { answerBrowserSecret } from "./browser-secret-answer";
 import { browserSecretVault } from "./browser-secret-vault";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
@@ -67,7 +69,13 @@ export function ConversationBrowserTakeover() {
             browserSecret={{
               loadPreview: runtime.browser.capturePreview,
               vault: browserSecretVault(props.server),
-              onRespond: runtime.agent.respondToBrowserSecret,
+              onRespond: (input) =>
+                answerBrowserSecret(
+                  props.server?.id ?? LOCAL_SERVER_ID,
+                  props.browserTakeover,
+                  input,
+                  runtime.agent.respondToBrowserSecret,
+                ),
             }}
           />
         </Loading>
