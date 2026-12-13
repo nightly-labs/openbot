@@ -1649,8 +1649,10 @@ try {
     );
     const shown = chatMessages(agent.id).filter((message) => message.id.startsWith("task-report:"));
     assert.equal(shown.length, 0, "No answer shows in the main chat before the agent combines them.");
-    const note = turnsSince(mark).find((turn) => turn.note)?.text ?? "";
-    assert.ok(note.includes("open steps"), "The plan continuation runs in the thread.");
+    const note = await waitFor(
+      "the plan continuation note in the thread",
+      () => turnsSince(mark).find((turn) => turn.note && turn.text.includes("open steps"))?.text,
+    );
     assert.ok(note.includes("End with your complete final answer"), "The plan note asks for the full answer.");
     return { shown: shown.length };
   });
