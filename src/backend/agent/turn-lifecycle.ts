@@ -4445,18 +4445,20 @@ export class TurnLifecycle {
     const receivedMessages = received.map((context) =>
       receivedMessageText(context, agentNames, this.#mailbox.senderMember(context.delivery.messageId)),
     );
-    yield* this.#closeAnswered(snapshot, received);
-    for (const context of deliveries.filter((item) => !received.includes(item))) {
+    for (const [index, context] of deliveries.filter((item) => !received.includes(item)).entries()) {
       const { delivery } = context;
       const finishedWork = finished?.get(delivery.id);
-      const earlierReceived = context.resumeAfterUsageLimit?.receivedMessages ?? [];
+      const carried = [
+        ...(context.resumeAfterUsageLimit?.receivedMessages ?? []),
+        ...(index === 0 ? receivedMessages : []),
+      ];
       const continuation = finishedWork
         ? {
             ...finishedWork,
             previousTurnIds: [
               ...new Set([...(context.resumeAfterUsageLimit?.previousTurnIds ?? []), ...finishedWork.previousTurnIds]),
             ],
-            ...(earlierReceived.length > 0 ? { receivedMessages: earlierReceived } : {}),
+            ...(carried.length > 0 ? { receivedMessages: carried } : {}),
           }
         : resumeAfterUsageLimit
           ? {
@@ -4471,9 +4473,7 @@ export class TurnLifecycle {
                 .filter(Boolean)
                 .join("\n\n")
                 .slice(-6000),
-              ...(earlierReceived.length + receivedMessages.length > 0
-                ? { receivedMessages: [...earlierReceived, ...receivedMessages] }
-                : {}),
+              ...(carried.length > 0 ? { receivedMessages: carried } : {}),
             }
           : undefined;
       yield* this.#mailbox
@@ -4482,6 +4482,7 @@ export class TurnLifecycle {
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
       if (stoppedTask) keepBounded(this.#stoppedTaskDeliveries, delivery.id, { agentId, threadId: stoppedTask });
     }
+    yield* this.#closeAnswered(snapshot, received);
     this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: "interrupted" });
     try {
       this.#mailboxSync.emitQueue(agentId);
@@ -4505,6 +4506,7 @@ export class TurnLifecycle {
       ({ delivery, channelId }) =>
         channelId === undefined &&
         delivery.status === "running" &&
+        !teammateRequest(delivery) &&
         this.#mailbox.steeredIntoOtherWork(delivery.id) &&
         this.#mailbox.messagingOrigin(delivery.id) === null,
     );
