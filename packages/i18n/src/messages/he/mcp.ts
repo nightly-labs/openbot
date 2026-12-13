@@ -26,6 +26,7 @@ export const messages = {
     "יש להתחבר לחשבון {name} שלך. OpenBot מקבל את הכלים שהחשבון הזה יכול להגיע אליהם, ולא סיסמה.",
   "mcp.signIn.waiting": "ממתין לדפדפן…",
   "mcp.signIn.continue": "המשך אל {name}",
+  "mcp.signIn.connectAgain": "חיבור מחדש",
   "mcp.signIn.pageDescription": "הדף הזה פתוח בדפדפן ב-{host}. יש להתחבר כאן.",
   "mcp.signIn.copyHint": "אם הדף לא נטען, יש להעתיק את הקישור ולפתוח אותו בדפדפן אחר.",
   "mcp.signIn.copyLink": "העתקת קישור",

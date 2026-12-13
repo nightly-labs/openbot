@@ -27,6 +27,7 @@ export const messages = {
     "Entre na sua conta do {name}. O OpenBot recebe as ferramentas que essa conta alcança, e nenhuma senha.",
   "mcp.signIn.waiting": "Esperando o navegador…",
   "mcp.signIn.continue": "Continuar para o {name}",
+  "mcp.signIn.connectAgain": "Conectar de novo",
   "mcp.signIn.pageDescription": "Esta página está aberta no navegador de {host}. Entre aqui.",
   "mcp.signIn.copyHint": "Se a página não carregar, copie o link e abra-o em outro navegador.",
   "mcp.signIn.copyLink": "Copiar link",

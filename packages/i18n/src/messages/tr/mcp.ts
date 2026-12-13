@@ -27,6 +27,7 @@ export const messages = {
     "{name} hesabınızda oturum açın. OpenBot, o hesabın erişebildiği araçları alır; parola almaz.",
   "mcp.signIn.waiting": "Tarayıcıdan yanıt bekleniyor…",
   "mcp.signIn.continue": "{name} hesabıyla sürdür",
+  "mcp.signIn.connectAgain": "Yeniden bağla",
   "mcp.signIn.pageDescription": "Bu sayfa {host} üzerindeki tarayıcıda açık. Burada oturum açın.",
   "mcp.signIn.copyHint": "Sayfa yüklenmezse bağlantıyı kopyalayıp başka bir tarayıcıda aç.",
   "mcp.signIn.copyLink": "Bağlantıyı kopyala",
