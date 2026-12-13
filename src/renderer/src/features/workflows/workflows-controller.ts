@@ -39,6 +39,7 @@ import { mergeWorkflowGraphs } from "@openbot/ui/features/workflows/workflow-mer
 import type {
   WorkflowChannel,
   WorkflowDiscordServer,
+  WorkflowEmailMailbox,
   WorkflowPlace,
   WorkflowSlackWorkspace,
   WorkflowTelegramChat,
@@ -231,6 +232,7 @@ export function createWorkflowsController(
   const [discord, setDiscord] = createSignal<readonly WorkflowDiscordServer[]>([]);
   const [telegram, setTelegram] = createSignal<readonly WorkflowTelegramChat[]>([]);
   const [slack, setSlack] = createSignal<readonly WorkflowSlackWorkspace[]>([]);
+  const [email, setEmail] = createSignal<readonly WorkflowEmailMailbox[]>([]);
   const [libraryPictures, setPictures] = createSignal<readonly StoredFileRow[]>([]);
   let picturesWanted = false;
   const [levels, setLevels] = createSignal<AgentAccessLevels | null>(hostCache?.levels ?? null);
@@ -725,6 +727,9 @@ export function createWorkflowsController(
     host.slackWorkspaces().then((next) => {
       if (!disposed) setSlack(next);
     }, report);
+    host.emailMailboxes().then((next) => {
+      if (!disposed) setEmail(next);
+    }, report);
     if (picturesWanted) readPictures();
   };
   const readPictures = () => {
@@ -1207,6 +1212,7 @@ export function createWorkflowsController(
     discord,
     telegram,
     slack,
+    email,
     pictures,
     uploadPicture,
     downloadMedia,

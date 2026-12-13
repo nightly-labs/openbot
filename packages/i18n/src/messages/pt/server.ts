@@ -372,13 +372,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra a página do CRM a proprietários e administradores, permite que os agentes leiam o CRM e sincroniza o Stripe. Ao desativar, os dados ficam.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",
-  "server.settings.experimentalEmailDefault": "Caixa de correio predefinida",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Caixa de correio predefinida",
+  "server.settings.emailDefaultDescription":
     "A página de e-mail abre nesta caixa. Apps de uma versão anterior mostram apenas esta caixa.",
-  "server.settings.experimentalMailboxEmpty": "Liga primeiro uma caixa de correio.",
+  "server.settings.emailMailboxEmpty": "Liga primeiro uma caixa de correio.",
   "server.settings.agentDefaultsTitle": "Padrões dos agentes",
   "server.settings.threadsCard": "Tópicos e fuso horário",
   "server.settings.creditsCard": "Créditos",

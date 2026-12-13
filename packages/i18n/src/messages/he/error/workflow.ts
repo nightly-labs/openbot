@@ -74,6 +74,15 @@ export const messages = {
     "הפלט הזה פועל על הודעת Slack שהפעילה את ההרצה. יש להפעיל את ההרצה מאזכור ב-Slack, או לבחור ״פרסום בערוץ״.",
   "error.workflow.telegramNoMessage":
     "הפלט הזה פועל על הודעת Telegram שהפעילה את ההרצה. יש להפעיל את ההרצה מאזכור ב-Telegram, או לבחור ״פרסום בצ'אט״.",
+  "error.workflow.emailNoMessage":
+    "הפלט הזה משיב לאימייל שהפעיל את ההרצה. יש להפעיל את ההרצה מאימייל חדש בתיבת הדואר הזו, או לבחור ״אימייל חדש״.",
+  "error.workflow.emailNoRecipient": "יש להוסיף כתובת בשדה ״אל״.",
+  "error.workflow.emailNoSubject": "יש להוסיף נושא לאימייל.",
+  "error.workflow.emailMailboxGone": "תיבת הדואר של הפלט הזה הוסרה. יש לבחור תיבת דואר מחדש.",
+  "error.workflow.emailOff": "OpenBot לא יכול להתחבר לתיבת הדואר כעת. יש לבדוק את תיבת הדואר ב״דואר״, ואז לנסות שוב.",
+  "error.workflow.emailRefused": "שרת הדואר דחה את האימייל. יש לבדוק את הכתובות ואת גודל האימייל.",
+  "error.workflow.emailUncertain": "האימייל נעצר בדרך. ייתכן שהוא נשלח. יש לבדוק בתיקייה ״נשלחו״ לפני שמנסים שוב.",
+  "error.workflow.emailDisabled": "האימייל כבוי בשרת הזה. בעלים או מנהל יכולים להפעיל אותו בהגדרות השרת.",
   "error.workflow.outputConnectionOff": "חיבור ההודעות של הפלט הזה כבוי או הוסר. יש לבחור מקום מחדש.",
   "error.workflow.outputNotRunning": "חיבור ההודעות אינו פועל כעת. יש לנסות שוב כשיפעל.",
   "error.workflow.outputRefused": "המקום דחה את הפרסום. יש לוודא ש-OpenBot יכול לפרסם שם.",

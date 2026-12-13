@@ -96,6 +96,19 @@ export const messages = {
     "Diese Ausgabe wirkt auf die Slack-Nachricht, die den Lauf gestartet hat. Starte den Lauf über eine Slack-Erwähnung oder wähle „Im Kanal posten“.",
   "error.workflow.telegramNoMessage":
     "Diese Ausgabe wirkt auf die Telegram-Nachricht, die den Lauf gestartet hat. Starte den Lauf über eine Telegram-Erwähnung oder wähle „Im Chat posten“.",
+  "error.workflow.emailNoMessage":
+    "Diese Ausgabe antwortet auf die E-Mail, die den Lauf gestartet hat. Starte den Lauf über eine neue E-Mail in diesem Postfach oder wähle „Neue E-Mail“.",
+  "error.workflow.emailNoRecipient": "Füge eine Adresse in „An“ hinzu.",
+  "error.workflow.emailNoSubject": "Füge einen Betreff für die E-Mail hinzu.",
+  "error.workflow.emailMailboxGone": "Das Postfach dieser Ausgabe wurde entfernt. Wähle erneut ein Postfach.",
+  "error.workflow.emailOff":
+    "OpenBot kann sich gerade nicht mit dem Postfach verbinden. Prüfe das Postfach unter „E-Mail“ und versuche es dann erneut.",
+  "error.workflow.emailRefused":
+    "Der Mailserver hat die E-Mail abgelehnt. Prüfe die Adressen und die Größe der E-Mail.",
+  "error.workflow.emailUncertain":
+    "Die E-Mail wurde unterwegs unterbrochen. Sie wurde eventuell gesendet. Sieh im Ordner „Gesendet“ nach, bevor du es erneut versuchst.",
+  "error.workflow.emailDisabled":
+    "E-Mail ist auf diesem Server aus. Ein Eigentümer oder Admin kann sie in den Servereinstellungen einschalten.",
   "error.workflow.outputConnectionOff":
     "Die Messaging-Verbindung dieser Ausgabe ist aus oder entfernt. Wähle erneut einen Ort.",
   "error.workflow.outputNotRunning": "Die Messaging-Verbindung läuft gerade nicht. Versuche es erneut, wenn sie läuft.",

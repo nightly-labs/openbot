@@ -379,13 +379,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Die CRM-Seite für Eigentümer und Admins zeigen, Agenten das CRM lesen lassen und Stripe synchronisieren. Beim Ausschalten bleiben die Daten erhalten.",
-  "server.settings.experimentalEmail": "E-Mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-Mail",
+  "server.settings.emailDescription":
     "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",
-  "server.settings.experimentalEmailDefault": "Standardpostfach",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Standardpostfach",
+  "server.settings.emailDefaultDescription":
     "Die E-Mail-Seite öffnet sich mit diesem Postfach. Apps einer früheren Version zeigen nur dieses Postfach.",
-  "server.settings.experimentalMailboxEmpty": "Verbinde zuerst ein Postfach.",
+  "server.settings.emailMailboxEmpty": "Verbinde zuerst ein Postfach.",
   "server.settings.agentDefaultsTitle": "Standardwerte für Agenten",
   "server.settings.threadsCard": "Threads und Zeitzone",
   "server.settings.creditsCard": "Credits",

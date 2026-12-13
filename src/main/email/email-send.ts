@@ -53,8 +53,11 @@ export interface ComposedMessage {
   envelope: { from: string; to: string[] };
 }
 
+export type EmailAutoSubmitted = "auto-replied" | "auto-generated";
+
 export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template"> & {
   card?: EmailSignatureCard | null;
+  automatic?: EmailAutoSubmitted | null;
 };
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
@@ -213,6 +216,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
     messageId,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
     ...(attachments.length > 0 ? { attachments } : {}),
+    ...(input.automatic ? { headers: { "Auto-Submitted": input.automatic } } : {}),
     xMailer: false,
     disableFileAccess: true,
     disableUrlAccess: true,
