@@ -5,6 +5,7 @@ import { For } from "solid-js";
 import { useText } from "../../text";
 import type { WfnFields } from "./workflow-board";
 import type { Clip } from "./workflow-clipboard";
+import { emailOutputDefaults, emailTriggerDefaults } from "./workflow-email-parts";
 import { defaultWorkflowModel, type WorkflowCatalogs, type WorkflowFeatures } from "./workflow-model";
 
 type TextKey = Extract<keyof AppMessages, `workflow.template.${string}`>;
@@ -83,6 +84,23 @@ const ANSWER_ISSUES: WorkflowTemplate = {
   }),
 };
 
+const ANSWER_EMAIL: WorkflowTemplate = {
+  id: "answerEmail",
+  title: "workflow.template.answerEmail.title",
+  brief: "workflow.template.answerEmail.brief",
+  steps: [
+    { id: "mail", kind: "trigger", at: { x: 0, y: 40 } },
+    { id: "write", kind: "agent", at: { x: 440, y: 0 } },
+    { id: "reply", kind: "output", at: { x: 920, y: 40 } },
+  ],
+  edges: [link("mail", "write"), link("write", "reply")],
+  fields: ({ t, catalogs }) => ({
+    mail: { trigger: "email", ...emailTriggerDefaults(catalogs.email ?? []) },
+    write: { task: t("workflow.template.answerEmail.task") },
+    reply: { target: "email", ...emailOutputDefaults(catalogs.email ?? [], true), mode: "draft" },
+  }),
+};
+
 const WEEKLY_REPORT: WorkflowTemplate = {
   id: "weeklyReport",
   title: "workflow.template.weeklyReport.title",
@@ -148,6 +166,7 @@ const SOCIAL_POST: WorkflowTemplate = {
 export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
   MORNING_BRIEF,
   ANSWER_ISSUES,
+  ANSWER_EMAIL,
   WEEKLY_REPORT,
   PRICE_WATCH,
   SOCIAL_POST,

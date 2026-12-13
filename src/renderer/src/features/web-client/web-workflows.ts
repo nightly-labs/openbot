@@ -15,6 +15,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
 import { decodeTeamProtocolV2Json, TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
 import {
@@ -42,6 +43,7 @@ import {
   WORKFLOWS_CREDIT_MEDIA_CAPABILITY,
   WORKFLOWS_CREDIT_MEDIA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-v1";
+import { WORKFLOWS_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-email-v1";
 import {
   WORKFLOWS_GITHUB_CAPABILITY,
   WORKFLOWS_GITHUB_ROUTES,
@@ -89,6 +91,7 @@ import {
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
+import { decodeRemoteEmailOverview, decodeRemoteEmailSettings } from "@openbot/team-client/email-decoding";
 import {
   getHostAgentAccess,
   getStorageUsage,
@@ -139,7 +142,13 @@ import { Effect } from "effect";
 import { createSignal } from "solid-js";
 import type { GitHubConnectorPort } from "../connectors/github-connector-port";
 import { isTaskEvent } from "../tasks/tasks-port";
-import { checkPicture, keptPicture, libraryPictures, type WorkflowHost } from "../workflows/workflows-port";
+import {
+  checkPicture,
+  keptPicture,
+  libraryPictures,
+  type WorkflowHost,
+  workflowEmailMailboxes,
+} from "../workflows/workflows-port";
 import { withoutPreviewUrls } from "./web-agent-threads";
 import { openWebLink } from "./web-attachments";
 
@@ -492,6 +501,14 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
           name: option.connectionName,
           channels: option.places.map((place) => ({ id: place.id, name: place.name.replace(/^#/u, "") })),
         }));
+    },
+    async emailMailboxes() {
+      if (!options.admin() || !has(WORKFLOWS_EMAIL_CAPABILITY)) return [];
+      const request = options.request();
+      return workflowEmailMailboxes(
+        () => request("POST", EMAIL_ROUTES.settings, decodeRemoteEmailSettings, decodeTeamProtocolV2Json({})),
+        () => request("POST", EMAIL_ROUTES.overview, decodeRemoteEmailOverview, decodeTeamProtocolV2Json({})),
+      ).catch(() => []);
     },
     async agentLevels() {
       if (options.admin() || !has(AGENT_ACCESS_CAPABILITY)) return null;

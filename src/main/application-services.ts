@@ -21,6 +21,7 @@ import type {
   CentralAuthState,
   CentralAuthUser,
   ComputerUseState,
+  EmailErrorCode,
   HostVoiceModelChange,
   ProviderRuntimeSnapshot,
   SpeechModelStatus,
@@ -116,6 +117,7 @@ import { McpOAuth } from "../backend/mcp-oauth-provider";
 import { DiscordConnectFailed, toDiscordConnectFailed } from "../backend/messaging/discord/discord-connect";
 import { discordDriver, downloadDiscordAttachment } from "../backend/messaging/discord/discord-driver";
 import { MessagingOperationFailed, MessagingService } from "../backend/messaging/messaging-service";
+import type { MessagingPostFailure } from "../backend/messaging/messaging-threads";
 import { SlackConnectFailed, toSlackConnectFailed } from "../backend/messaging/slack/slack-connect";
 import { slackDriver } from "../backend/messaging/slack/slack-driver";
 import { telegramDriver } from "../backend/messaging/telegram/telegram-driver";
@@ -151,6 +153,7 @@ import { WorkflowStore } from "../backend/workflows/workflow-store";
 import { WorkflowTriggers, workflowScheduleDueAt } from "../backend/workflows/workflow-triggers";
 import {
   createWorkflows,
+  type WorkflowEmailResult,
   type WorkflowNotice,
   type WorkflowsHandle,
   workflowNoticeEvent,
@@ -236,6 +239,9 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
+import { ClientComputerClient } from "./client-computer-client";
+import { electronComputerDevice } from "./client-computer-device";
+import { ClientComputerHub } from "./client-computer-hub";
 import { createComputerIdle } from "./computer-idle";
 import { ComputerUseDisplayAwake, caffeinateDisplayHold } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
@@ -290,8 +296,9 @@ import {
 import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
-import type { EmailService } from "./email/email-operations";
+import type { EmailError, EmailService } from "./email/email-operations";
 import { createEmailService } from "./email/email-service";
+import type { EmailArrival } from "./email/email-watcher";
 import {
   createExternalLinkPreferenceStore,
   ExternalLinkOpener,
@@ -731,7 +738,9 @@ const TEARDOWN_ORDER = {
   hostLive: 89,
   host: 90,
   clientBrowser: 98,
+  clientComputer: 98.5,
   browserEgress: 99,
+  computerSharing: 99.5,
   teamWebRtcBridge: 100,
   routineFlows: 103,
   workflows: 103.5,
@@ -947,6 +956,23 @@ export interface ApplicationServices {
   teamStore: TeamStore;
   appliedAccount: CentralAuthState;
   centralAuthInitialization: Effect.Effect<CentralAuthState, RemoteWorkflowError>;
+}
+
+function emailPostFailure(code: EmailErrorCode): MessagingPostFailure {
+  switch (code) {
+    case "missing":
+      return "gone";
+    case "auth":
+    case "app-password":
+    case "oauth-only":
+    case "network":
+    case "tls":
+      return "not-running";
+    case "timeout":
+      return "unknown";
+    default:
+      return "refused";
+  }
 }
 
 function computerUseCapability(state: ComputerUseState): CapabilityState {
@@ -1677,6 +1703,8 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browserEgress, "the computer proxies of members", () => browserEgress.dispose());
   const clientBrowser = new ClientBrowserHub();
   teardown.push(TEARDOWN_ORDER.clientBrowser, "the shared Chrome tabs of members", () => clientBrowser.dispose());
+  const clientComputer = new ClientComputerHub();
+  teardown.push(TEARDOWN_ORDER.clientComputer, "the shared computers of members", () => clientComputer.dispose());
   const hostMemory =
     hostedServer || serverModeEnvironment
       ? new ServerMemory({
@@ -2768,6 +2796,7 @@ export async function createApplicationServices({
     browserProfiles: () => agentBrowserProfiles,
     agentFolders: () => agentFolders,
     clientBrowser,
+    clientComputer,
     crm: () => crmHandle,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),
@@ -3006,6 +3035,23 @@ export async function createApplicationServices({
       discordSend: (connectionId, send) => service.messaging.discordSend(connectionId, send),
       telegramSend: (connectionId, send) => service.messaging.telegramSend(connectionId, send),
       slackSend: (connectionId, send) => service.messaging.slackSend(connectionId, send),
+      emailSend: (accountId, send) =>
+        email.settings().pipe(
+          Effect.flatMap(
+            ({ enabled }): Effect.Effect<WorkflowEmailResult, EmailError> =>
+              enabled
+                ? email
+                    .sendFromWorkflow({ accountId, ...send })
+                    .pipe(
+                      Effect.map(
+                        (result): WorkflowEmailResult =>
+                          result.ok ? { posted: true } : { failure: emailPostFailure(result.error) },
+                      ),
+                    )
+                : Effect.succeed({ failure: "email-off" }),
+          ),
+          Effect.catch((failure) => Effect.succeed<WorkflowEmailResult>({ failure: emailPostFailure(failure.code) })),
+        ),
       changed: (workflowId, agentId) => service.notifyWorkflowsChanged(workflowId, agentId),
       rearm: () => service.armRoutines(),
       timezone: () => serverTimezone.effective(),
@@ -3067,7 +3113,9 @@ export async function createApplicationServices({
       ),
     ),
   );
+  let workflowsOpen = true;
   teardown.push(TEARDOWN_ORDER.workflows, "the workflows", () => {
+    workflowsOpen = false;
     service.messaging.setMentionHandler(null);
     service.messaging.setTelegramMentionHandler(null);
     service.messaging.setSlackMentionHandler(null);
@@ -3134,7 +3182,37 @@ export async function createApplicationServices({
       discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
     },
   });
-  teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
+  const receiveEmailArrival = Effect.fn("receiveEmailArrival")(function* (arrival: EmailArrival) {
+    if (!workflowsOpen || !workflowRuntime.matchesEmail(arrival)) return;
+    const mail = yield* email.readArrival(arrival).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("OpenBot could not read a new email for the workflows.", { code: failure.code });
+          return null;
+        }),
+      ),
+    );
+    if (!mail || !workflowsOpen) return;
+    yield* workflowRuntime
+      .receiveEmail(arrival, mail)
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("A new email could not reach the workflows.", { cause: String(failure.cause) }),
+          ),
+        ),
+      );
+  });
+  email.setArrivalListener({
+    wants: (accountId) => workflowsOpen && workflowRuntime.wantsEmail(accountId),
+    arrived: (arrivals) => {
+      Effect.runFork(Effect.forEach(arrivals, receiveEmailArrival, { discard: true }));
+    },
+  });
+  teardown.push(TEARDOWN_ORDER.email, "the email service", () => {
+    email.setArrivalListener(null);
+    return email.dispose();
+  });
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
       store: new RoutineResultStore(store.database),
@@ -3998,6 +4076,7 @@ export async function createApplicationServices({
     },
     geminiLive,
     clientBrowser,
+    clientComputer,
     voiceTranscription: {
       transcribe: (audio) => {
         if (voiceServer.dictates()) return voiceServer.transcribe(audio, voice.getSettings().language);
@@ -4712,6 +4791,41 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browserEgress, "the computer proxy of this computer", () => {
     remoteServers.off("changed", browserEgressClient.reconcile);
     browserEgressClient.dispose();
+  });
+  const clientComputerClient = new ClientComputerClient(
+    {
+      computerId: () => remoteServers.computerId(),
+      computerName: () => remoteServers.computerName(),
+      renameComputer: (name) => remoteServers.renameComputer(name),
+      sharedServerIds: () => remoteServers.sharedComputerServerIds(),
+      access: (serverId) => remoteServers.computerSharingAccess(serverId),
+      serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,
+      post: (serverId, route, body) => remoteServers.postClientComputer(serverId, route, body),
+    },
+    electronComputerDevice({
+      dialog,
+      shell,
+      captureScreen: () => screenCapturer.capture({ target: "screen" }),
+      translate: () => language.translate,
+      attention: () => {
+        if (process.platform === "darwin") app.dock?.bounce("informational");
+        else windows.getMainWindow()?.flashFrame(true);
+      },
+    }),
+    {
+      platform: process.platform,
+      home: homedir(),
+      shell: process.env.SHELL,
+      environment: process.env,
+    },
+  );
+  remoteServers.on("changed", clientComputerClient.reconcile);
+  remoteServers.on("clientComputerCommand", clientComputerClient.receive);
+  clientComputerClient.reconcile();
+  teardown.push(TEARDOWN_ORDER.computerSharing, "the shared computer of this member", () => {
+    remoteServers.off("changed", clientComputerClient.reconcile);
+    remoteServers.off("clientComputerCommand", clientComputerClient.receive);
+    clientComputerClient.dispose();
   });
   performance.mark("openbot:services.plugin-catalog");
   const localServers =

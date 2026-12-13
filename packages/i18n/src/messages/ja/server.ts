@@ -366,13 +366,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "オーナーと管理者に CRM ページを表示し、エージェントが CRM を読めるようにして、Stripe と同期します。オフにしてもデータは残ります。",
-  "server.settings.experimentalEmail": "メール",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "メール",
+  "server.settings.emailDescription":
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
-  "server.settings.experimentalEmailDefault": "既定のメールボックス",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "既定のメールボックス",
+  "server.settings.emailDefaultDescription":
     "メールページはこのメールボックスで開きます。以前のリリースのアプリにはこのメールボックスだけが表示されます。",
-  "server.settings.experimentalMailboxEmpty": "先にメールボックスを接続してください。",
+  "server.settings.emailMailboxEmpty": "先にメールボックスを接続してください。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
   "server.settings.creditsCard": "クレジット",
@@ -847,4 +847,32 @@ export const messages = {
   "server.settings.remoteChatContent": "チャットでリモートコンテンツを読み込む",
   "server.settings.remoteChatContentDescription":
     "チャットで、別のサイトからコンテンツを読み込む画像、サイトアイコン、図、ページを表示します。オフのときは、クリックした後にだけ読み込むため、ほかのサイトはチャットが開かれたことを知りません。このサーバーの全員に適用されます。",
+  "server.settings.computerAccessTitle": "このコンピューター",
+  "server.settings.computerAccess": "このコンピューターをエージェントと共有",
+  "server.settings.computerAccessDescription":
+    "このサーバーのエージェントが、依頼に応じてこのコンピューターでコマンドの実行、ファイルの読み書き、ページを開く操作、スクリーンショットの撮影を行えるようになります。使えるのはあなた自身のメッセージだけで、このコンピューターで OpenBot が開いている間だけです。",
+  "server.settings.computerAccessMode": "承認",
+  "server.settings.computerAccessAsk": "毎回確認",
+  "server.settings.computerAccessFull": "フルアクセス",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot は操作のたびに確認します。共有をオフにするか OpenBot を終了するまで、エージェントを常に許可することもできます。",
+  "server.settings.computerAccessFullDescription":
+    "エージェントは確認なしで操作を行います。信頼できるサーバーでのみ使ってください。そのサーバーを管理する人が、このコンピューターも操作できるようになります。",
+  "server.settings.computerAccessLoadFailed": "コンピューター共有の設定を読み込めませんでした。",
+  "server.computer.approve.title": "エージェントがこのコンピューターを使おうとしています",
+  "server.computer.approve.message": "{server} の {agent} が、このコンピューターで次の操作を求めています:",
+  "server.computer.approve.run": "{folder} でコマンドを実行する:\n\n{command}",
+  "server.computer.approve.readFile": "ファイル {path} を読み取る",
+  "server.computer.approve.writeFile": "ファイル {path} に書き込む:\n\n{text}",
+  "server.computer.approve.appendFile": "ファイル {path} にテキストを追加する:\n\n{text}",
+  "server.computer.approve.listDirectory": "フォルダー {path} の内容を表示する",
+  "server.computer.approve.open": "{target} を開く",
+  "server.computer.approve.screenshot": "メインディスプレイのスクリーンショットを撮る",
+  "server.computer.approve.rename": "このコンピューターの名前を {name} に変更する",
+  "server.computer.approve.deny": "拒否",
+  "server.computer.approve.allow": "許可",
+  "server.computer.approve.always": "このエージェントを常に許可",
+  "server.settings.computerName": "コンピュータ名",
+  "server.settings.computerNameDescription":
+    "エージェントはこのコンピュータをこの名前で呼びます。共有しているすべてのサーバーで同じ名前が表示されます。空にするとシステム名を使います。",
 } as const satisfies PartialTranslation<typeof source>;

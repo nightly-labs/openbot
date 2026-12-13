@@ -16,7 +16,7 @@ export const CHANNEL_TASK_CONTEXT_SCHEMA_SQL = `
 `;
 
 export const migration: OpenBotMigration = {
-  version: 79,
+  version: 80,
   name: "channel-task-contexts",
   up: (db) => db.exec(CHANNEL_TASK_CONTEXT_SCHEMA_SQL),
 };

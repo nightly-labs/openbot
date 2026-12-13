@@ -356,13 +356,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "แสดงหน้า CRM ให้เจ้าของและผู้ดูแล ให้เอเจนต์อ่าน CRM และซิงค์ Stripe เมื่อปิด ข้อมูลจะยังคงอยู่",
-  "server.settings.experimentalEmail": "อีเมล",
-  "server.settings.experimentalEmailDescription":
-    "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
-  "server.settings.experimentalEmailDefault": "กล่องจดหมายเริ่มต้น",
-  "server.settings.experimentalEmailDefaultDescription":
-    "หน้าอีเมลจะเปิดที่กล่องจดหมายนี้ แอปจากรุ่นก่อนหน้าจะแสดงเฉพาะกล่องจดหมายนี้",
-  "server.settings.experimentalMailboxEmpty": "เชื่อมต่อกล่องจดหมายก่อน",
+  "server.settings.email": "อีเมล",
+  "server.settings.emailDescription": "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
+  "server.settings.emailDefault": "กล่องจดหมายเริ่มต้น",
+  "server.settings.emailDefaultDescription": "หน้าอีเมลจะเปิดที่กล่องจดหมายนี้ แอปจากรุ่นก่อนหน้าจะแสดงเฉพาะกล่องจดหมายนี้",
+  "server.settings.emailMailboxEmpty": "เชื่อมต่อกล่องจดหมายก่อน",
   "server.settings.agentDefaultsTitle": "ค่าเริ่มต้นของเอเจนต์",
   "server.settings.threadsCard": "เธรดและเขตเวลา",
   "server.settings.creditsCard": "เครดิต",
@@ -885,4 +883,32 @@ export const messages = {
   "server.settings.remoteChatContent": "โหลดเนื้อหาระยะไกลในแชท",
   "server.settings.remoteChatContentDescription":
     "แสดงรูปภาพ ไอคอนเว็บไซต์ ไดอะแกรม และหน้าที่โหลดเนื้อหาจากเว็บไซต์อื่นในแชท เมื่อปิด เนื้อหานี้จะโหลดหลังจากคลิกเท่านั้น เว็บไซต์อื่นจึงไม่รู้ว่าแชทเปิดเมื่อใด การตั้งค่านี้มีผลกับทุกคนบนเซิร์ฟเวอร์นี้",
+  "server.settings.computerAccessTitle": "คอมพิวเตอร์ของคุณ",
+  "server.settings.computerAccess": "แชร์คอมพิวเตอร์เครื่องนี้กับเอเจนต์",
+  "server.settings.computerAccessDescription":
+    "จากนั้นเอเจนต์บนเซิร์ฟเวอร์นี้จะเรียกใช้คำสั่ง อ่านและเขียนไฟล์ เปิดหน้าเว็บ และจับภาพหน้าจอบนคอมพิวเตอร์เครื่องนี้ได้เมื่อคุณขอ ใช้ได้เฉพาะข้อความของคุณเอง และเฉพาะขณะที่ OpenBot เปิดอยู่ที่นี่",
+  "server.settings.computerAccessMode": "การอนุมัติ",
+  "server.settings.computerAccessAsk": "ถามทุกครั้ง",
+  "server.settings.computerAccessFull": "เข้าถึงเต็มรูปแบบ",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot จะถามคุณก่อนทุกการกระทำ คุณอนุญาตเอเจนต์เสมอได้จนกว่าจะปิดการแชร์หรือออกจาก OpenBot",
+  "server.settings.computerAccessFullDescription":
+    "เอเจนต์จะทำการกระทำโดยไม่ถาม ใช้ตัวเลือกนี้เฉพาะบนเซิร์ฟเวอร์ที่คุณไว้ใจ เพราะผู้ที่ควบคุมเซิร์ฟเวอร์จะควบคุมคอมพิวเตอร์เครื่องนี้ได้ด้วย",
+  "server.settings.computerAccessLoadFailed": "โหลดการตั้งค่าการแชร์คอมพิวเตอร์ไม่ได้",
+  "server.computer.approve.title": "เอเจนต์ต้องการใช้คอมพิวเตอร์เครื่องนี้",
+  "server.computer.approve.message": "{agent} บน {server} ต้องการทำสิ่งนี้บนคอมพิวเตอร์ของคุณ:",
+  "server.computer.approve.run": "เรียกใช้คำสั่งใน {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "อ่านไฟล์ {path}",
+  "server.computer.approve.writeFile": "เขียนไฟล์ {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "เพิ่มข้อความลงในไฟล์ {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "แสดงเนื้อหาของโฟลเดอร์ {path}",
+  "server.computer.approve.open": "เปิด {target}",
+  "server.computer.approve.screenshot": "จับภาพหน้าจอของจอแสดงผลหลัก",
+  "server.computer.approve.rename": "เปลี่ยนชื่อคอมพิวเตอร์เครื่องนี้เป็น {name}",
+  "server.computer.approve.deny": "ปฏิเสธ",
+  "server.computer.approve.allow": "อนุญาต",
+  "server.computer.approve.always": "อนุญาตเอเจนต์นี้เสมอ",
+  "server.settings.computerName": "ชื่อคอมพิวเตอร์",
+  "server.settings.computerNameDescription":
+    "เอเจนต์ใช้ชื่อนี้เรียกคอมพิวเตอร์เครื่องนี้ เซิร์ฟเวอร์ทุกเครื่องที่คุณแชร์ด้วยจะเห็นชื่อเดียวกัน เว้นว่างไว้เพื่อใช้ชื่อของระบบ",
 } as const satisfies PartialTranslation<typeof source>;

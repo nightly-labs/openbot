@@ -75,6 +75,17 @@ export const messages = {
     "يعمل هذا المُخرَج على رسالة Slack التي بدأت التشغيل. ابدأ التشغيل من إشارة في Slack، أو اختر «النشر في القناة».",
   "error.workflow.telegramNoMessage":
     "يعمل هذا المُخرَج على رسالة Telegram التي بدأت التشغيل. ابدأ التشغيل من إشارة في Telegram، أو اختر «نشر في الدردشة».",
+  "error.workflow.emailNoMessage":
+    "يرد هذا المُخرَج على الرسالة التي بدأت التشغيل. ابدأ التشغيل من رسالة جديدة في صندوق البريد هذا، أو اختر «بريد جديد».",
+  "error.workflow.emailNoRecipient": "أضف عنوانًا في «إلى».",
+  "error.workflow.emailNoSubject": "أضف موضوعًا للرسالة.",
+  "error.workflow.emailMailboxGone": "صندوق البريد لهذا المُخرَج محذوف. اختر صندوق بريد مرة أخرى.",
+  "error.workflow.emailOff":
+    "لا يستطيع OpenBot الاتصال بصندوق البريد الآن. تحقّق من صندوق البريد في «البريد»، ثم أعد المحاولة.",
+  "error.workflow.emailRefused": "رفض خادم البريد الرسالة. تحقّق من العناوين وحجم الرسالة.",
+  "error.workflow.emailUncertain": "توقفت الرسالة في الطريق. ربما أُرسلت. تحقّق من مجلد «المرسلة» قبل أن تعيد المحاولة.",
+  "error.workflow.emailDisabled":
+    "البريد الإلكتروني متوقف على هذا الخادم. يمكن للمالك أو المسؤول تشغيله في إعدادات الخادم.",
   "error.workflow.outputConnectionOff": "اتصال المراسلة لهذا المُخرَج متوقف أو محذوف. اختر مكانًا مرة أخرى.",
   "error.workflow.outputNotRunning": "اتصال المراسلة لا يعمل الآن. أعد المحاولة عندما يعمل.",
   "error.workflow.outputRefused": "رفض المكان المنشور. تأكد من أن OpenBot يستطيع النشر هناك.",

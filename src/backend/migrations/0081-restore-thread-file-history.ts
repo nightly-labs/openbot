@@ -12,7 +12,7 @@ export const RESTORE_THREAD_FILE_HISTORY_SQL = `
 `;
 
 export const migration: OpenBotMigration = {
-  version: 80,
+  version: 81,
   name: "restore-thread-file-history",
   up: (db) => db.exec(RESTORE_THREAD_FILE_HISTORY_SQL),
 };
