@@ -467,6 +467,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #heldListTimeouts = new Map<AgentProvider, unknown>();
   #modelsReadAt = 0;
   readonly #stoppedModelsReadAt = new Map<AgentProvider, number>();
+  readonly #stoppedModelReads = new Map<AgentProvider, Fiber.Fiber<void>>();
   readonly #relistedAfterFailure = new WeakSet<AgentClient>();
   readonly #reportedMcpFailures = new Set<string>();
   readonly #lastUsage = new Map<AgentProvider, AccountUsage["limits"][number]>();
@@ -1856,6 +1857,8 @@ export class ProviderRuntime implements ProviderPort {
     const completion = Deferred.makeUnsafe<void, ProviderOperationFailed>();
     this.#providerStarts.set(provider, completion);
     recordRestartActivity();
+    const stoppedRead = this.#stoppedModelReads.get(provider);
+    if (stoppedRead) yield* Fiber.interrupt(stoppedRead);
     const exit = yield* Effect.exit(this.#connect(phase, [provider], options));
     yield* Deferred.done(completion, exit);
     if (this.#providerStarts.get(provider) === completion) this.#providerStarts.delete(provider);
@@ -4894,10 +4897,16 @@ export class ProviderRuntime implements ProviderPort {
         continue;
       this.#stoppedModelsReadAt.set(provider, now);
       this.#relisting.add(provider);
-      yield* this.#readStoppedModels(provider, cli).pipe(
-        Effect.ensuring(Effect.sync(() => this.#releaseRelisting(provider))),
+      const read = yield* this.#readStoppedModels(provider, cli).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#stoppedModelReads.delete(provider);
+            this.#releaseRelisting(provider);
+          }),
+        ),
         Effect.forkIn(this.#scope),
       );
+      this.#stoppedModelReads.set(provider, read);
     }
   });
 
@@ -4906,7 +4915,12 @@ export class ProviderRuntime implements ProviderPort {
     provider: AgentProvider,
     cli: AgentCliInfo,
   ) {
-    const listOf = () => JSON.stringify(this.#modelCatalog.list().filter((model) => model.provider === provider));
+    const errorSerialAtStart = this.#errorSerial;
+    const listOf = () =>
+      JSON.stringify([
+        this.#modelCatalog.list().filter((model) => model.provider === provider),
+        this.#modelCatalog.source(provider) ?? null,
+      ]);
     const before = listOf();
     const listed = yield* Effect.acquireUseRelease(
       this.#authenticateClient(provider, cli, { interruptibleStart: true }),
@@ -4922,7 +4936,11 @@ export class ProviderRuntime implements ProviderPort {
         }),
       ),
     );
-    if (listed && listOf() !== before) this.#setStatus({});
+    if (!listed) return;
+    const lastError = this.#lastErrors.get(provider);
+    const errorCleared = lastError !== undefined && lastError.serial <= errorSerialAtStart;
+    if (errorCleared) this.#lastErrors.delete(provider);
+    if (errorCleared || listOf() !== before) this.#setStatus({});
   });
 
   #relistLateModels(client: AgentClient): void {

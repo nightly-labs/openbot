@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,7 +33,19 @@ if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 99.0.0\\n");
   process.exit(0);
 }
-fs.appendFileSync(path.join(process.env.CODEX_HOME, "fake-starts.log"), process.pid + "\\n");
+const startsLog = path.join(process.env.CODEX_HOME, "fake-starts.log");
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const earlier = fs.existsSync(startsLog) ? fs.readFileSync(startsLog, "utf8").split("\\n").filter(Boolean).map(Number) : [];
+for (const pid of earlier.filter(alive)) fs.appendFileSync(path.join(process.env.CODEX_HOME, "fake-overlaps.log"), process.pid + " " + pid + "\\n");
+fs.appendFileSync(startsLog, process.pid + "\\n");
+const slowList = () => fs.existsSync(path.join(process.env.CODEX_HOME, "fake-slow-list"));
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -45,7 +57,10 @@ const answer = (message) => {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" }, requiresOpenaiAuth: true } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: models().map((model) => ({ model, displayName: model })) } });
+    case "model/list": {
+      const list = () => write({ id: message.id, result: { data: models().map((model) => ({ model, displayName: model })) } });
+      return slowList() ? setTimeout(list, 3000) : list();
+    }
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: { config: { mcp_servers: {} }, layers: [] } });
     case "config/batchWrite": return write({ id: message.id, result: {} });
@@ -80,6 +95,7 @@ interface Report {
   statusEventsAfterRead?: number;
   processStarts?: number;
   shortProcessExited?: boolean;
+  wakeDuringRead?: { readPid: number; wakePid: number; woke: boolean; overlaps: string[] };
   error?: string;
 }
 
@@ -176,7 +192,25 @@ try {
   report.processStarts = starts().length;
   report.shortProcessExited = shortPid !== undefined && !running(shortPid);
 
+  writeFileSync(join(codexHome, "fake-slow-list"), "");
+  const startsBeforeRead = starts().length;
+  await waitFor(() => starts().length > startsBeforeRead, "a slow stopped read");
+  const readPid = starts()[startsBeforeRead] ?? 0;
+  await runCauseEffect(providers.ensureProvider("codex"));
+  const wakePid = starts().at(-1) ?? 0;
+  const overlapsPath = join(codexHome, "fake-overlaps.log");
+  const overlaps = existsSync(overlapsPath) ? readFileSync(overlapsPath, "utf8").split("\n").filter(Boolean) : [];
+  report.wakeDuringRead = {
+    readPid,
+    wakePid,
+    woke: providers.currentClient("codex") !== null,
+    overlaps: overlaps.filter((line) => line.startsWith(`${wakePid} `)),
+  };
+
   report.passed =
+    report.wakeDuringRead.woke &&
+    report.wakeDuringRead.readPid !== report.wakeDuringRead.wakePid &&
+    report.wakeDuringRead.overlaps.length === 0 &&
     report.stoppedForIdleness === true &&
     report.afterStoppedRead.includes(FIRST_MODEL) &&
     report.stayedStopped === true &&
