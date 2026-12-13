@@ -190,6 +190,7 @@ const PROVIDER_IDLE_CHECK_MS = 60_000;
 export interface ProviderIdleRelease {
   afterMs: number;
   checkMs: number;
+  stoppedModelsReadMs?: number;
 }
 
 function assignedProviderIdleReleaseMs(provider: AgentProvider, idleRelease: ProviderIdleRelease | null): number {
@@ -287,6 +288,8 @@ const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
 export const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
+const STOPPED_MODEL_LIST_REREAD_MS = 60 * 60_000;
+const STOPPED_MODEL_LIST_READ_TIMEOUT_MS = 2 * 60_000;
 const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;
 const CODEX_STATE_BUSY = /\btimed out waiting for state db backfill\b/u;
 const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
@@ -463,6 +466,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #lateRelists = new Set<AgentProvider>();
   readonly #heldListTimeouts = new Map<AgentProvider, unknown>();
   #modelsReadAt = 0;
+  readonly #stoppedModelsReadAt = new Map<AgentProvider, number>();
   readonly #relistedAfterFailure = new WeakSet<AgentClient>();
   readonly #reportedMcpFailures = new Set<string>();
   readonly #lastUsage = new Map<AgentProvider, AccountUsage["limits"][number]>();
@@ -1645,6 +1649,7 @@ export class ProviderRuntime implements ProviderPort {
           Effect.exit(this.#releaseIdleProviders()).pipe(
             Effect.andThen(Effect.exit(this.#hooks.afterIdleCheck?.() ?? Effect.void)),
             Effect.andThen(this.#rereadModels()),
+            Effect.andThen(this.#rereadStoppedModels()),
             Effect.forkIn(this.#scope),
           ),
         ),
@@ -4862,6 +4867,62 @@ export class ProviderRuntime implements ProviderPort {
       { concurrency: "unbounded", discard: true },
     );
     if (changed) this.#setStatus({});
+  });
+
+  readonly #rereadStoppedModels = Effect.fn("ProviderRuntime.rereadStoppedModels")(function* (this: ProviderRuntime) {
+    const now = Date.now();
+    const readAfterMs = this.#idleRelease?.stoppedModelsReadMs ?? STOPPED_MODEL_LIST_REREAD_MS;
+    for (const { id: provider, catalog } of BUILT_IN_PROVIDER_DRIVERS) {
+      if (!catalog?.relistWhileStopped) continue;
+      if (!this.wakesAfterIdleStop(provider)) {
+        this.#stoppedModelsReadAt.delete(provider);
+        continue;
+      }
+      const readAt = this.#stoppedModelsReadAt.get(provider);
+      if (readAt === undefined) {
+        this.#stoppedModelsReadAt.set(provider, now);
+        continue;
+      }
+      const cli = this.#cli.get(provider);
+      if (
+        now - readAt < readAfterMs ||
+        !cli ||
+        !this.#hooks.isProviderAssigned(provider) ||
+        this.#providerInUse(provider) ||
+        this.#relisting.has(provider)
+      )
+        continue;
+      this.#stoppedModelsReadAt.set(provider, now);
+      this.#relisting.add(provider);
+      yield* this.#readStoppedModels(provider, cli).pipe(
+        Effect.ensuring(Effect.sync(() => this.#releaseRelisting(provider))),
+        Effect.forkIn(this.#scope),
+      );
+    }
+  });
+
+  readonly #readStoppedModels = Effect.fn("ProviderRuntime.readStoppedModels")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    cli: AgentCliInfo,
+  ) {
+    const listOf = () => JSON.stringify(this.#modelCatalog.list().filter((model) => model.provider === provider));
+    const before = listOf();
+    const listed = yield* Effect.acquireUseRelease(
+      this.#authenticateClient(provider, cli, { interruptibleStart: true }),
+      ({ client }) => this.#modelCatalog.relist(provider, { quiet: true, client }),
+      ({ client }) =>
+        client.stop().pipe(Effect.ignore, Effect.andThen(this.#hooks.onClientStopped(client)), Effect.ignore),
+    ).pipe(
+      Effect.timeout(STOPPED_MODEL_LIST_READ_TIMEOUT_MS),
+      Effect.catch(() =>
+        Effect.sync(() => {
+          logger.warn("A stopped provider did not list its models.", { provider });
+          return false;
+        }),
+      ),
+    );
+    if (listed && listOf() !== before) this.#setStatus({});
   });
 
   #relistLateModels(client: AgentClient): void {
