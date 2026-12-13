@@ -634,11 +634,9 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Gezi planlasın, seçenekleri karşılaştırsın veya günlük işlerde yardım etsin.",
   "mobile.agent.add.nameRequired": "Ajana bir isim verin.",
-  "mobile.agent.add.providerSetupTitle": "Önce bir sağlayıcı bağlayın",
-  "mobile.agent.add.providerSetupManage":
-    "Bu sunucuda ajanı çalıştırabilecek bir yapay zekâ sağlayıcısı yok. Sağlayıcılar’ı açın, bir tane bağlayın ve ajanı yeniden oluşturun.",
-  "mobile.agent.add.providerSetupAsk":
-    "Bu sunucuda ajanı çalıştırabilecek bir yapay zekâ sağlayıcısı yok. Sunucu sahibinden bir tane bağlamasını isteyin ve yeniden deneyin.",
+  "mobile.agent.add.providerSetupTitle": "Önce bir sağlayıcı ayarlayın",
+  "mobile.agent.add.providerSetupManage": "Ayarlamak için Sağlayıcılar’ı açın ve ajanı yeniden oluşturun.",
+  "mobile.agent.add.providerSetupAsk": "Sunucu sahibinden ayarlamasını isteyin ve yeniden deneyin.",
   "mobile.agent.add.openProviders": "Sağlayıcılar’ı aç",
   "mobile.agent.edit.loading": "Ajan getiriliyor…",
   "mobile.agent.edit.gone": "Bu ajan artık bu ana makinede kullanılamıyor.",

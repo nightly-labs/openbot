@@ -25,12 +25,13 @@ function needsProviderSetup(error: unknown): boolean {
 
 export function showProviderSetupFailure(error: unknown, serverId: string, canManageProviders: boolean): boolean {
   if (!needsProviderSetup(error)) return false;
-  const { t } = currentText();
+  const { t, errorMessage } = currentText();
+  const next = t(canManageProviders ? "mobile.agent.add.providerSetupManage" : "mobile.agent.add.providerSetupAsk");
   showFailureAlert(
     error,
     "provider",
     t("mobile.agent.add.providerSetupTitle"),
-    t(canManageProviders ? "mobile.agent.add.providerSetupManage" : "mobile.agent.add.providerSetupAsk"),
+    `${errorMessage(error, t("mobile.agent.add.failed"))}\n\n${next}`,
     canManageProviders
       ? [
           {

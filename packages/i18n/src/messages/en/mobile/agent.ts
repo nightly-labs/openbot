@@ -606,11 +606,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.add.descriptionLabel": "What should this agent help with?",
   "mobile.agent.add.descriptionPlaceholder": "Plan trips, compare options, or help with everyday work.",
   "mobile.agent.add.nameRequired": "Enter a name for this agent.",
-  "mobile.agent.add.providerSetupTitle": "Connect a provider first",
-  "mobile.agent.add.providerSetupManage":
-    "This server has no AI provider that can run the agent. Open Providers, connect one, then create the agent again.",
-  "mobile.agent.add.providerSetupAsk":
-    "This server has no AI provider that can run the agent. Ask the server owner to connect one, then try again.",
+  "mobile.agent.add.providerSetupTitle": "Set up a provider first",
+  "mobile.agent.add.providerSetupManage": "Open Providers to set it up, then create the agent again.",
+  "mobile.agent.add.providerSetupAsk": "Ask the server owner to set it up, then try again.",
   "mobile.agent.add.openProviders": "Open Providers",
   "mobile.agent.edit.loading": "Loading agent…",
   "mobile.agent.edit.gone": "This agent is no longer available on this host.",

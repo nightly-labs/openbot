@@ -676,11 +676,9 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Планировать поездки, сравнивать варианты или помогать в повседневных делах.",
   "mobile.agent.add.nameRequired": "Введите имя агента.",
-  "mobile.agent.add.providerSetupTitle": "Сначала подключите провайдера",
-  "mobile.agent.add.providerSetupManage":
-    "На этом сервере нет ИИ-провайдера, который может запустить агента. Откройте «Провайдеры», подключите одного и создайте агента снова.",
-  "mobile.agent.add.providerSetupAsk":
-    "На этом сервере нет ИИ-провайдера, который может запустить агента. Попросите владельца сервера подключить его и повторите попытку.",
+  "mobile.agent.add.providerSetupTitle": "Сначала настройте провайдера",
+  "mobile.agent.add.providerSetupManage": "Откройте «Провайдеры», чтобы настроить его, и создайте агента снова.",
+  "mobile.agent.add.providerSetupAsk": "Попросите владельца сервера настроить его и повторите попытку.",
   "mobile.agent.add.openProviders": "Открыть «Провайдеры»",
   "mobile.agent.edit.loading": "Агент загружается…",
   "mobile.agent.edit.gone": "Этот агент больше не доступен на этом хосте.",

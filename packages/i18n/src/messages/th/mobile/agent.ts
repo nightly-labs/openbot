@@ -588,11 +588,9 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "เอเจนต์นี้ควรช่วยเรื่องอะไร",
   "mobile.agent.add.descriptionPlaceholder": "วางแผนการเดินทาง เปรียบเทียบตัวเลือก หรือช่วยงานประจำวัน",
   "mobile.agent.add.nameRequired": "ป้อนชื่อสำหรับเอเจนต์นี้",
-  "mobile.agent.add.providerSetupTitle": "เชื่อมต่อผู้ให้บริการก่อน",
-  "mobile.agent.add.providerSetupManage":
-    "เซิร์ฟเวอร์นี้ไม่มีผู้ให้บริการ AI ที่เรียกใช้เอเจนต์ได้ เปิดผู้ให้บริการ เชื่อมต่อหนึ่งราย แล้วสร้างเอเจนต์อีกครั้ง",
-  "mobile.agent.add.providerSetupAsk":
-    "เซิร์ฟเวอร์นี้ไม่มีผู้ให้บริการ AI ที่เรียกใช้เอเจนต์ได้ ขอให้เจ้าของเซิร์ฟเวอร์เชื่อมต่อหนึ่งราย แล้วลองอีกครั้ง",
+  "mobile.agent.add.providerSetupTitle": "ตั้งค่าผู้ให้บริการก่อน",
+  "mobile.agent.add.providerSetupManage": "เปิดผู้ให้บริการเพื่อตั้งค่า แล้วสร้างเอเจนต์อีกครั้ง",
+  "mobile.agent.add.providerSetupAsk": "ขอให้เจ้าของเซิร์ฟเวอร์ตั้งค่า แล้วลองอีกครั้ง",
   "mobile.agent.add.openProviders": "เปิดผู้ให้บริการ",
   "mobile.agent.edit.loading": "กำลังโหลดเอเจนต์…",
   "mobile.agent.edit.gone": "เอเจนต์นี้ไม่พร้อมใช้งานบนโฮสต์นี้แล้ว",

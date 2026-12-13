@@ -627,11 +627,9 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Reisen planen, Optionen vergleichen oder bei der täglichen Arbeit helfen.",
   "mobile.agent.add.nameRequired": "Gib einen Namen für diesen Agenten ein.",
-  "mobile.agent.add.providerSetupTitle": "Zuerst einen Anbieter verbinden",
-  "mobile.agent.add.providerSetupManage":
-    "Auf diesem Server gibt es keinen KI-Anbieter, der den Agenten ausführen kann. Öffne Anbieter, verbinde einen und erstelle den Agenten dann erneut.",
-  "mobile.agent.add.providerSetupAsk":
-    "Auf diesem Server gibt es keinen KI-Anbieter, der den Agenten ausführen kann. Bitte den Serverinhaber, einen zu verbinden, und versuche es dann erneut.",
+  "mobile.agent.add.providerSetupTitle": "Zuerst einen Anbieter einrichten",
+  "mobile.agent.add.providerSetupManage": "Öffne Anbieter, um ihn einzurichten, und erstelle den Agenten dann erneut.",
+  "mobile.agent.add.providerSetupAsk": "Bitte den Serverinhaber, ihn einzurichten, und versuche es dann erneut.",
   "mobile.agent.add.openProviders": "Anbieter öffnen",
   "mobile.agent.edit.loading": "Agent wird geladen…",
   "mobile.agent.edit.gone": "Dieser Agent ist auf diesem Host nicht mehr verfügbar.",

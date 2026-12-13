@@ -616,11 +616,9 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "¿En qué debe ayudar este agente?",
   "mobile.agent.add.descriptionPlaceholder": "Planificar viajes, comparar opciones o ayudar con el trabajo diario.",
   "mobile.agent.add.nameRequired": "Introduce un nombre para este agente.",
-  "mobile.agent.add.providerSetupTitle": "Conecta primero un proveedor",
-  "mobile.agent.add.providerSetupManage":
-    "Este servidor no tiene ningún proveedor de IA que pueda ejecutar el agente. Abre Proveedores, conecta uno y vuelve a crear el agente.",
-  "mobile.agent.add.providerSetupAsk":
-    "Este servidor no tiene ningún proveedor de IA que pueda ejecutar el agente. Pide al propietario del servidor que conecte uno y vuelve a intentarlo.",
+  "mobile.agent.add.providerSetupTitle": "Configura primero un proveedor",
+  "mobile.agent.add.providerSetupManage": "Abre Proveedores para configurarlo y vuelve a crear el agente.",
+  "mobile.agent.add.providerSetupAsk": "Pide al propietario del servidor que lo configure y vuelve a intentarlo.",
   "mobile.agent.add.openProviders": "Abrir Proveedores",
   "mobile.agent.edit.loading": "Cargando agente…",
   "mobile.agent.edit.gone": "Este agente ya no está disponible en este host.",
