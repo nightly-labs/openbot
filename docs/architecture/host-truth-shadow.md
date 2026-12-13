@@ -720,8 +720,8 @@ is not `off` and `HOST_STATE` is bound.
 | Mode | Behavior |
 | --- | --- |
 | `off` | `env.test` and `env.preview`. The role checks read D1 as before, with the same queries. |
-| `compare` | Production. The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
-| `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
+| `compare` | Production until 2026-12-13. The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `read` | Production (from 2026-12-13). The role check reads the object. It does not read D1 and never falls back to D1. |
 
 ### Reads that move
 
@@ -793,7 +793,8 @@ prefix `membership.`:
     writer syncs the object in `waitUntil`. In `read`, a membership change syncs the object before
     the response (`hostChanged` gives `revoking`), so this race does not occur.
   - `missing`: all other cases, and also a failed primary read. In `read`, this member gets 403.
-  - The gate to `read` is 2 days with `extra` 0, `missing` 0 and no `diff.*`.
+  - The gate to `read` is 2 days with `extra` 0, `missing` 0 and no `diff.*`. The developer
+    reduced it to 1 day on 2026-12-12.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
 - `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 
