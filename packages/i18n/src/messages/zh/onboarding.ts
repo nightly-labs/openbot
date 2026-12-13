@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.installing": "正在安装…",
   "onboarding.provider.waiting": "等待登录",
   "onboarding.provider.useCode": "使用验证码",
+  "onboarding.provider.rowAction": "{name}，{action}",
   "onboarding.provider.freeModels": "免费模型，无需账户",
   "onboarding.provider.googlePlan": "Google AI Pro 或 Ultra 订阅",
   "onboarding.provider.cursorPlan": "Cursor 订阅或 API 密钥",

@@ -45,6 +45,7 @@ export const messages = {
   "onboarding.provider.installing": "Wird installiert…",
   "onboarding.provider.waiting": "Warten auf Anmeldung",
   "onboarding.provider.useCode": "Code verwenden",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Kostenlose Modelle, kein Konto erforderlich",
   "onboarding.provider.googlePlan": "Google AI Pro- oder Ultra-Tarif",
   "onboarding.provider.cursorPlan": "Cursor-Tarif oder API-Schlüssel",

@@ -45,6 +45,7 @@ export const messages = {
   "onboarding.provider.installing": "インストール中…",
   "onboarding.provider.waiting": "ログイン待ち",
   "onboarding.provider.useCode": "コードを使う",
+  "onboarding.provider.rowAction": "{name}、{action}",
   "onboarding.provider.freeModels": "無料のモデル、アカウント不要",
   "onboarding.provider.googlePlan": "Google AI Pro または Ultra プラン",
   "onboarding.provider.cursorPlan": "Cursor プランまたは API キー",

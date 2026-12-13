@@ -42,6 +42,7 @@ export const messages = {
   "onboarding.provider.installing": "מתקין…",
   "onboarding.provider.waiting": "ממתין לכניסה",
   "onboarding.provider.useCode": "שימוש בקוד",
+  "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "מודלים חינמיים, בלי צורך בחשבון",
   "onboarding.provider.googlePlan": "תוכנית Google AI Pro או Ultra",
   "onboarding.provider.cursorPlan": "תוכנית Cursor או מפתח API",

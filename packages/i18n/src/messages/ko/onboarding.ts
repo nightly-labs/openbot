@@ -42,6 +42,7 @@ export const messages = {
   "onboarding.provider.installing": "설치 중…",
   "onboarding.provider.waiting": "로그인 대기 중",
   "onboarding.provider.useCode": "코드 사용",
+  "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "계정 없이 쓰는 무료 모델",
   "onboarding.provider.googlePlan": "Google AI Pro 또는 Ultra 요금제",
   "onboarding.provider.cursorPlan": "Cursor 요금제 또는 API 키",

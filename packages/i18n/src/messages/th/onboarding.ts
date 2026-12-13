@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.installing": "กำลังติดตั้ง…",
   "onboarding.provider.waiting": "กำลังรอการเข้าสู่ระบบ",
   "onboarding.provider.useCode": "ใช้รหัส",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "โมเดลฟรี ไม่ต้องมีบัญชี",
   "onboarding.provider.googlePlan": "แพ็กเกจ Google AI Pro หรือ Ultra",
   "onboarding.provider.cursorPlan": "แพ็กเกจ Cursor หรือคีย์ API",

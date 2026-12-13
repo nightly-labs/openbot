@@ -42,6 +42,7 @@ export const messages = {
   "onboarding.provider.installing": "正在安裝…",
   "onboarding.provider.waiting": "等待登入",
   "onboarding.provider.useCode": "使用驗證碼",
+  "onboarding.provider.rowAction": "{name}，{action}",
   "onboarding.provider.freeModels": "免費模型，無需帳戶",
   "onboarding.provider.googlePlan": "Google AI Pro 或 Ultra 訂閱",
   "onboarding.provider.cursorPlan": "Cursor 訂閱或 API 金鑰",

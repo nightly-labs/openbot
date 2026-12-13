@@ -45,6 +45,7 @@ export const messages = {
   "onboarding.provider.installing": "Yükleniyor…",
   "onboarding.provider.waiting": "Oturum açılması bekleniyor",
   "onboarding.provider.useCode": "Kod kullan",
+  "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "Ücretsiz modeller, hesap açmanıza gerek yok",
   "onboarding.provider.googlePlan": "Google AI Pro ya da Ultra aboneliği",
   "onboarding.provider.cursorPlan": "Cursor planı veya API anahtarı",

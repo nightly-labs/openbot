@@ -425,11 +425,12 @@ export function ProviderPicker(props: ProviderPickerProps) {
                   return t("onboarding.provider.useCode");
                 return providerCodeSignInText(t, option().id);
               };
+              const onboardingActionLabel = (action: string) =>
+                t("onboarding.provider.rowAction", { action, name: option().name });
               const fallbackLabel = () => {
-                const name = option().name;
-                if (props.onboarding) return `${fallbackText()} — ${name}`;
+                if (props.onboarding) return onboardingActionLabel(fallbackText());
                 return t(alternative() === "address" ? "provider.aria.addressFallback" : "provider.aria.codeFallback", {
-                  name,
+                  name: option().name,
                 });
               };
               const menuAlternative = () => (props.onboarding && fallback() ? null : alternative());
@@ -633,7 +634,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
                             ]}
                             aria-label={
                               retry()
-                                ? `${t("common.tryAgain")} — ${option().name}`
+                                ? onboardingActionLabel(t("common.tryAgain"))
                                 : t(PROVIDER_ACTION_LABEL[current()], { name: option().name })
                             }
                             aria-busy={!runtimeStatus() && connecting() ? "true" : undefined}
@@ -995,7 +996,7 @@ function SetupProgress(props: { option: ProviderPickerOption }) {
       : t("provider.picker.download", { name: props.option.name });
   return (
     <div class="provider-setup-progress" data-installing={props.option.runtimeStatus?.phase === "finishing"}>
-      <Progress value={progress()} indeterminate={progress() === undefined} aria-label={label()} />
+      <Progress value={progress() ?? 0} indeterminate={progress() === undefined} aria-label={label()} />
       <span class="provider-setup-percent" aria-hidden="true">
         <Show when={progress() !== undefined}>
           <SwapLabel text={format.percent((progress() ?? 0) / 100)} />

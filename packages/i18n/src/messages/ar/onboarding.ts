@@ -42,6 +42,7 @@ export const messages = {
   "onboarding.provider.installing": "جارٍ التثبيت…",
   "onboarding.provider.waiting": "في انتظار تسجيل الدخول",
   "onboarding.provider.useCode": "استخدام رمز",
+  "onboarding.provider.rowAction": "{name}، {action}",
   "onboarding.provider.freeModels": "نماذج مجانية، دون الحاجة إلى حساب",
   "onboarding.provider.googlePlan": "خطة Google AI Pro أو Ultra",
   "onboarding.provider.cursorPlan": "خطة Cursor أو مفتاح API",

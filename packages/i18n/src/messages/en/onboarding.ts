@@ -42,6 +42,7 @@ export const messages = defineMessages("onboarding", {
   "onboarding.provider.installing": "Installing…",
   "onboarding.provider.waiting": "Waiting for sign-in",
   "onboarding.provider.useCode": "Use code",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Free models, no account needed",
   "onboarding.provider.googlePlan": "Google AI Pro or Ultra plan",
   "onboarding.provider.cursorPlan": "Cursor plan or API key",
