@@ -175,6 +175,12 @@
       "migrations_dir": "migrations-apps"
     },
     {
+      "binding": "HOST_DB",
+      "database_name": "openbot-hosts",
+      "database_id": "2745d9c3-f2cd-4bea-bd42-14bd87b3c330",
+      "migrations_dir": "migrations-hosts"
+    },
+    {
       "binding": "SIGNIN_DB",
       "database_name": "openbot-signin",
       "database_id": "734f8ec4-0ef5-40cb-878a-ec5e031638fb",
@@ -352,6 +358,12 @@
           "database_name": "openbot-apps-test",
           "database_id": "540d5a0c-c609-420c-93ef-cdeabbe4ec9b",
           "migrations_dir": "migrations-apps"
+        },
+        {
+          "binding": "HOST_DB",
+          "database_name": "openbot-hosts-test",
+          "database_id": "adfa8e68-8b15-4790-af03-c49ac5a01f5a",
+          "migrations_dir": "migrations-hosts"
         },
         {
           "binding": "SIGNIN_DB",
@@ -555,6 +567,12 @@
           "database_name": "openbot-apps-test",
           "database_id": "540d5a0c-c609-420c-93ef-cdeabbe4ec9b",
           "migrations_dir": "migrations-apps"
+        },
+        {
+          "binding": "HOST_DB",
+          "database_name": "openbot-hosts-test",
+          "database_id": "adfa8e68-8b15-4790-af03-c49ac5a01f5a",
+          "migrations_dir": "migrations-hosts"
         },
         {
           "binding": "SIGNIN_DB",
