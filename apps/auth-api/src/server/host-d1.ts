@@ -6,7 +6,7 @@ import type { WorkerBindings } from "./types";
 
 export type HostD1Mode = "off" | "shadow";
 
-export type HostD1ModeBindings = Partial<Pick<WorkerBindings, "HOST_DB" | "HOST_D1_MODE">>;
+type HostD1ModeBindings = Partial<Pick<WorkerBindings, "HOST_DB" | "HOST_D1_MODE">>;
 
 export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
   HostD1ModeBindings &
@@ -14,7 +14,7 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
 
 const DEFAULT_BACKFILL_ROWS = 400;
 
-export function hostD1Mode(bindings: HostD1ModeBindings): HostD1Mode {
+function hostD1Mode(bindings: HostD1ModeBindings): HostD1Mode {
   return d1SplitMode(bindings.HOST_DB, bindings.HOST_D1_MODE) === "shadow" ? "shadow" : "off";
 }
 
