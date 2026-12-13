@@ -604,6 +604,18 @@ cut names separated by commas:
   change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
   settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is on in
   production (from 2026-12-12) and in env.test.
+- **`register`.** This cut lowers the primary statements of a host register (`registerHost` in
+  `remote-control-plane.ts`). One primary statement reads the host, the membership of the caller and
+  the hosted server reservation. Before the cut, these were three statements. The reservation is
+  always read from the primary. The hosted absence cache is used as before when there is no
+  reservation row. When the read shows that the caller is the active owner of the host, the register
+  does not write the owner membership again. Then the host write has a condition: the caller must
+  still be the active owner. When an owner transfer or a host removal occurs between the read and the
+  write, the host write changes no row, and the register is refused with `host_owner_mismatch`. The
+  credential does not change and the owner membership does not come back. One statement reads back
+  the host and the active membership of the caller. The ownership checks, the reservation rule, the
+  credential rotation, the `DELETE` of the key handovers and the `remote-auth-changed` row do not
+  change. The cut is off in production, in env.test and in env.preview.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -631,6 +643,14 @@ retry. For the other cuts, the script checks:
 - `credits`: with a settled `billing` truth, a credit change reads no main D1 bookmark, and
   AccountLive gets the `credits` change. With the truth `main` or with a hold, the change keeps the
   `first-primary` bookmark read. With the cut off, each credit change reads the bookmark.
+- `register`: a repeat register of an owned host with its stored credential makes 1 statement
+  (3 with the cut off). A repeat register with a new credential makes 8 statements (11 with the cut
+  off), writes no owner membership, rotates the credential and increases the auth epoch. A first
+  register makes the host and the owner membership. A member that is not the owner and a host that
+  another account reserved, or that has a deleted reservation, are refused on both sides. An owner
+  transfer between the read and the write is refused on both sides and does not give the owner role
+  back. A host removal between the read and the write is refused with the cut on and gives no owner
+  membership. With the cut off, the register gives the owner membership back.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.

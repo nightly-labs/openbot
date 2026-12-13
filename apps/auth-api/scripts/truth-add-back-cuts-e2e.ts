@@ -15,6 +15,7 @@ import type {
   ProbeNotice,
   ProbeObjectState,
   ProbeOptions,
+  ProbeRaceStep,
   ProbeRequest,
   SignalCall,
 } from "./host-truth-source-worker";
@@ -45,6 +46,16 @@ const COPY_FAIL_TRIGGER = "probe_copy_fail";
 const ACTIVITY_FAIL_TRIGGER = "probe_activity_fail";
 
 const USERS = ["owner", "a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+const REGISTER_REPEAT = "h-register-repeat";
+const REGISTER_ROTATE = "h-register-rotate";
+const REGISTER_OTHER = "h-register-other";
+const REGISTER_TRANSFER = "h-register-transfer";
+const REGISTER_REMOVED = "h-register-removed";
+const REGISTER_RENAMED = "h-register-renamed";
+const REGISTER_NEW = "h-register-new";
+const REGISTER_RESERVED = "h-register-reserved";
+const REGISTER_RESERVED_OWN = "h-register-reserved-own";
+const REGISTER_RESERVED_DELETED = "h-register-reserved-deleted";
 const HOSTS = [
   "h-ticket",
   "h-remove",
@@ -56,12 +67,24 @@ const HOSTS = [
   "h-members-down",
   BATCH_REVOKE,
   BATCH_MEMBER,
+  REGISTER_REPEAT,
+  REGISTER_ROTATE,
+  REGISTER_OTHER,
+  REGISTER_TRANSFER,
+  REGISTER_REMOVED,
+  REGISTER_RENAMED,
   ...BATCH_CANDIDATES,
 ];
 
+const RESERVATIONS = [
+  { hostId: REGISTER_RESERVED, owner: "a", state: "running" },
+  { hostId: REGISTER_RESERVED_OWN, owner: "owner", state: "running" },
+  { hostId: REGISTER_RESERVED_DELETED, owner: "owner", state: "deleted" },
+] as const;
+
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits,register";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
@@ -136,6 +159,11 @@ function seedSql(usedAt: number): string {
     rows.push(
       `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
       `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(signInHash(userId))}, ${FAR_FUTURE}, 1, ${OLD_USE_AT}, ${revokedAt});`,
+    );
+  }
+  for (const reservation of RESERVATIONS) {
+    rows.push(
+      `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state, idempotency_key, created_at, updated_at) VALUES (${quote(reservation.hostId)}, ${quote(reservation.owner)}, ${quote(reservation.hostId)}, 'default', 'standard', 'month', 'eur', ${quote(reservation.state)}, 'running', ${quote(`${reservation.hostId}-key`)}, 1, 1);`,
     );
   }
   rows.push(
@@ -303,6 +331,26 @@ async function sameShard(
   }
   throw new Error("No sink shard holds 6 candidates.");
 }
+
+const OWNER_MEMBERSHIP_WRITE = /^INSERT INTO remote_memberships\b/u;
+
+function registerStatements(result: ProbeResult): string[] {
+  return [...result.d1, ...result.backgroundD1].map((call) => call.sql);
+}
+
+function registerCount(result: ProbeResult) {
+  const sql = registerStatements(result);
+  return {
+    ok: result.ok,
+    code: result.code,
+    statements: sql.length,
+    ownerMembershipWrites: sql.filter((statement) => OWNER_MEMBERSHIP_WRITE.test(statement)).length,
+    sql,
+  };
+}
+
+const REGISTER_REPEAT_STATEMENTS = { cuts: 1, old: 3 };
+const REGISTER_ROTATE_STATEMENTS = { cuts: 8, old: 11 };
 
 const CREDIT_BOOKMARK_READ = /^SELECT 1$/u;
 
@@ -810,6 +858,182 @@ async function runSide(side: SideName): Promise<SideResult> {
       false,
       ownerRevoke.ok && !ownerRevoked.ok,
       { revoke: ownerRevoke.ok, start: { ok: ownerRevoked.ok, code: ownerRevoked.code } },
+    );
+
+    const register = (
+      hostId: string,
+      extra: { userId?: string; rotate?: boolean; name?: string; race?: ProbeRaceStep[] } = {},
+    ) => call(OBJECT, { op: "register", hostId, name: extra.name ?? hostId, ...extra });
+    const hostRow = async (hostId: string) =>
+      (await d1("SELECT owner_user_id, machine_token_hash, auth_epoch FROM remote_hosts WHERE host_id = ?", [hostId]))
+        .rows?.[0] ?? null;
+    const memberRow = async (hostId: string, userId: string) =>
+      (
+        await d1("SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ?", [
+          hostId,
+          userId,
+        ])
+      ).rows?.[0] ?? null;
+    const activeOwner = (row: Awaited<ReturnType<typeof memberRow>>) =>
+      row?.role === "owner" && row.status === "active";
+
+    const repeat = registerCount(await register(REGISTER_REPEAT));
+    check(
+      `register cut: a repeat register of an owned host with its stored credential makes ${REGISTER_REPEAT_STATEMENTS.cuts} D1 statement`,
+      true,
+      repeat.ok && repeat.statements === REGISTER_REPEAT_STATEMENTS.cuts && repeat.ownerMembershipWrites === 0,
+      { ...repeat, expected: REGISTER_REPEAT_STATEMENTS },
+    );
+    check(
+      side === "cuts"
+        ? "register cut: the repeat register makes fewer D1 statements than the old code"
+        : "register cut off: the repeat register makes the old number of D1 statements",
+      false,
+      repeat.ok && repeat.statements === REGISTER_REPEAT_STATEMENTS[side],
+      { statements: repeat.statements, expected: REGISTER_REPEAT_STATEMENTS },
+    );
+
+    const rotateBefore = await hostRow(REGISTER_ROTATE);
+    const rotate = registerCount(await register(REGISTER_ROTATE, { rotate: true }));
+    const rotateAfter = await hostRow(REGISTER_ROTATE);
+    check(
+      `register cut: a repeat register of an owned host with a new credential makes ${REGISTER_ROTATE_STATEMENTS.cuts} D1 statements and no owner membership write`,
+      true,
+      rotate.ok && rotate.statements === REGISTER_ROTATE_STATEMENTS.cuts && rotate.ownerMembershipWrites === 0,
+      { ...rotate, expected: REGISTER_ROTATE_STATEMENTS },
+    );
+    check(
+      "register cut: a register with a new credential rotates the credential, increases the auth epoch and keeps the owner",
+      false,
+      rotate.ok &&
+        rotate.statements === REGISTER_ROTATE_STATEMENTS[side] &&
+        rotateAfter?.owner_user_id === "owner" &&
+        rotateAfter.machine_token_hash !== rotateBefore?.machine_token_hash &&
+        rotateAfter.auth_epoch === Number(rotateBefore?.auth_epoch) + 1 &&
+        activeOwner(await memberRow(REGISTER_ROTATE, "owner")),
+      { statements: rotate.statements, expected: REGISTER_ROTATE_STATEMENTS, before: rotateBefore, after: rotateAfter },
+    );
+
+    const created = registerCount(await register(REGISTER_NEW));
+    const createdHost = await hostRow(REGISTER_NEW);
+    const createdOwner = await memberRow(REGISTER_NEW, "owner");
+    check(
+      "register cut: a first register creates the host and the owner membership",
+      false,
+      created.ok &&
+        created.ownerMembershipWrites === 1 &&
+        createdHost?.owner_user_id === "owner" &&
+        createdHost.auth_epoch === 1 &&
+        activeOwner(createdOwner),
+      { ...created, host: createdHost, owner: createdOwner },
+    );
+
+    const otherBefore = await hostRow(REGISTER_OTHER);
+    const other = registerCount(await register(REGISTER_OTHER, { userId: "a", rotate: true }));
+    const otherAfter = await hostRow(REGISTER_OTHER);
+    check(
+      "register cut: a register by a member that is not the owner is refused and changes nothing",
+      false,
+      !other.ok &&
+        other.code === "host_owner_mismatch" &&
+        other.statements === 1 &&
+        JSON.stringify(otherAfter) === JSON.stringify(otherBefore) &&
+        (await memberRow(REGISTER_OTHER, "a"))?.role === "member",
+      { ...other, before: otherBefore, after: otherAfter },
+    );
+
+    const reserved = registerCount(await register(REGISTER_RESERVED));
+    const reservedDeleted = registerCount(await register(REGISTER_RESERVED_DELETED));
+    const reservedOwn = registerCount(await register(REGISTER_RESERVED_OWN));
+    check(
+      "register cut: a register of a host that another account reserved, or of a deleted reservation, is refused, and the owner of a reservation can register it",
+      false,
+      !reserved.ok &&
+        reserved.code === "host_owner_mismatch" &&
+        (await hostRow(REGISTER_RESERVED)) === null &&
+        !reservedDeleted.ok &&
+        reservedDeleted.code === "host_owner_mismatch" &&
+        (await hostRow(REGISTER_RESERVED_DELETED)) === null &&
+        reservedOwn.ok &&
+        (await hostRow(REGISTER_RESERVED_OWN))?.owner_user_id === "owner" &&
+        activeOwner(await memberRow(REGISTER_RESERVED_OWN, "owner")),
+      { reserved, reservedDeleted, reservedOwn },
+    );
+
+    const transferBefore = await hostRow(REGISTER_TRANSFER);
+    const transfer = registerCount(
+      await register(REGISTER_TRANSFER, {
+        rotate: true,
+        race: [
+          { sql: "UPDATE remote_hosts SET owner_user_id = 'a' WHERE host_id = ?", binds: [REGISTER_TRANSFER] },
+          {
+            sql: "UPDATE remote_memberships SET role = CASE user_id WHEN 'a' THEN 'owner' ELSE 'member' END, status = CASE user_id WHEN 'a' THEN 'active' ELSE 'revoked' END WHERE host_id = ? AND user_id IN ('owner', 'a')",
+            binds: [REGISTER_TRANSFER],
+          },
+        ],
+      }),
+    );
+    const transferAfter = await hostRow(REGISTER_TRANSFER);
+    const transferOwner = await memberRow(REGISTER_TRANSFER, "owner");
+    check(
+      "register cut: an owner transfer between the read and the write refuses the register and does not give the owner role back",
+      false,
+      !transfer.ok &&
+        transfer.code === "host_owner_mismatch" &&
+        transferAfter?.owner_user_id === "a" &&
+        transferAfter.machine_token_hash === transferBefore?.machine_token_hash &&
+        transferOwner?.role === "member" &&
+        transferOwner.status === "revoked",
+      { ...transfer, before: transferBefore, after: transferAfter, owner: transferOwner },
+    );
+
+    const renamed = registerCount(
+      await register(REGISTER_RENAMED, {
+        name: `${REGISTER_RENAMED} 2`,
+        race: [
+          {
+            sql: "DELETE FROM remote_memberships WHERE host_id = ? AND user_id = 'owner'",
+            binds: [REGISTER_RENAMED],
+          },
+        ],
+      }),
+    );
+    check(
+      "register cut: an owner membership removed before a rename with the stored credential refuses the register",
+      false,
+      !renamed.ok &&
+        renamed.code === "remote_permission_denied" &&
+        (await memberRow(REGISTER_RENAMED, "owner")) === null,
+      renamed,
+    );
+
+    const dropBefore = await hostRow(REGISTER_REMOVED);
+    const dropRegister = registerCount(
+      await register(REGISTER_REMOVED, {
+        rotate: true,
+        race: [
+          {
+            sql: "UPDATE remote_hosts SET machine_token_hash = NULL, device_public_key = NULL WHERE host_id = ?",
+            binds: [REGISTER_REMOVED],
+          },
+          { sql: "DELETE FROM remote_memberships WHERE host_id = ?", binds: [REGISTER_REMOVED] },
+        ],
+      }),
+    );
+    const dropAfter = await hostRow(REGISTER_REMOVED);
+    const dropOwner = await memberRow(REGISTER_REMOVED, "owner");
+    check(
+      side === "cuts"
+        ? "register cut: a host removal between the read and the write refuses the register, sets no credential and gives no owner membership"
+        : "register cut off: a host removal between the read and the write gives the owner membership back",
+      false,
+      side === "cuts"
+        ? !dropRegister.ok &&
+            dropRegister.code === "host_owner_mismatch" &&
+            dropAfter?.machine_token_hash === null &&
+            dropOwner === null
+        : dropRegister.ok && activeOwner(dropOwner),
+      { ...dropRegister, before: dropBefore, after: dropAfter, owner: dropOwner },
     );
 
     const creditChange = async (billing: ProbeBillingTruth) => {
