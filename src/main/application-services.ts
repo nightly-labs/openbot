@@ -29,6 +29,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   agentBrowserProfile,
+  agentComputerUseEnabled,
   agentOpenBotMemoryActive,
   type ChannelCommand,
   DEFAULT_APP_LANGUAGE,
@@ -3156,6 +3157,15 @@ export async function createApplicationServices({
       void Effect.runPromise(computerUseReads.close());
     }
   });
+  if (process.platform === "darwin") {
+    const recheckComputerUseOnFocus = () => {
+      if (service.listAgents().some(agentComputerUseEnabled)) Effect.runFork(cuaDriver.recheckMissingPermissions());
+    };
+    app.on("browser-window-focus", recheckComputerUseOnFocus);
+    teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use permission check on focus", () => {
+      app.removeListener("browser-window-focus", recheckComputerUseOnFocus);
+    });
+  }
   const computerUseWarmUp = Effect.runFork(
     cuaDriver.warmUp().pipe(
       Effect.tap(() => Effect.sync(startComputerUseHighlight)),
