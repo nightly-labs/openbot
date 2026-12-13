@@ -183,7 +183,7 @@ const BEDROCK_MANTLE_HOST = /^bedrock-mantle\.[a-z0-9-]+\.api\.aws$/u;
 
 const BEDROCK_MANTLE_RESPONSES_PATHS = new Set(["/v1", "/v1/", "/openai/v1", "/openai/v1/"]);
 
-const OPENAI_GPT_MODEL = /(?:^|[./])gpt-(?!oss)/iu;
+const OPENAI_REASONING_GPT_MODEL = /^gpt-(?:[5-9]|[1-9]\d+)(?:[.-]|$)/u;
 
 function onBedrockMantle(provider: CustomProviderConfig): boolean {
   const url = URL.parse(provider.baseUrl);
@@ -196,7 +196,7 @@ function onBedrockMantle(provider: CustomProviderConfig): boolean {
 }
 
 function modelNpm(provider: CustomProviderConfig, model: CustomProviderModel, npm: string): string {
-  return npm === OPENCODE_COMPATIBLE_NPM && OPENAI_GPT_MODEL.test(model.id) && onBedrockMantle(provider)
+  return npm === OPENCODE_COMPATIBLE_NPM && OPENAI_REASONING_GPT_MODEL.test(model.id) && onBedrockMantle(provider)
     ? OPENCODE_OPENAI_NPM
     : npm;
 }

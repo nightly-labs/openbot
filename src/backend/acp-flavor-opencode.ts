@@ -387,7 +387,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       return sourceText("error.provider.opencodeStorageFailure");
     }
     if (endpoint && isResponsesApiRequired(error)) {
-      logger.warn("A custom endpoint needs the Responses API for tools.", { detail });
+      logger.warn("A custom endpoint needs the Responses API for tools.", { detail: redact(detail) });
       return sourceText("error.provider.customEndpointNeedsResponsesApi", { provider: endpoint.name });
     }
     if (endpoint && isReasoningEffortRefusal(error)) {
