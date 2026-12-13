@@ -15,7 +15,9 @@ export const FINISH_CHECK_ABORT_POLL = "250 millis";
 
 export const FINISH_CHECK_CONTEXT_MESSAGES = 6;
 
-const REQUEST_CHARACTERS = 2_000;
+const REQUEST_CHARACTERS = 12_000;
+const REQUEST_MESSAGE_MIN_CHARACTERS = 2_000;
+const REPLY_CHARACTERS = 2_000;
 const CONTEXT_CHARACTERS = 600;
 const ANSWER_CHARACTERS = 4_000;
 const STEP_LINES = 40;
@@ -127,12 +129,20 @@ const clip = (text: string, limit: number) =>
 const clipEnd = (text: string, limit: number) => (text.length <= limit ? text : `…${text.slice(1 - limit)}`);
 
 const MIDDLE_LEFT_OUT = "\n[… the middle of this answer is left out …]\n";
+const REQUEST_MIDDLE_LEFT_OUT = "\n[… the middle of this request message is left out …]\n";
 
-function answerPart(text: string, limit: number): string {
+function startAndEnd(text: string, limit: number, marker: string): string {
   if (text.length <= limit) return text;
-  const room = limit - MIDDLE_LEFT_OUT.length;
+  const room = limit - marker.length;
   const end = Math.floor((room * 2) / 5);
-  return `${text.slice(0, room - end)}${MIDDLE_LEFT_OUT}${text.slice(-end)}`;
+  return `${text.slice(0, room - end)}${marker}${text.slice(-end)}`;
+}
+
+const answerPart = (text: string, limit: number) => startAndEnd(text, limit, MIDDLE_LEFT_OUT);
+
+function requestParts(messages: readonly string[]): string[] {
+  const limit = Math.max(REQUEST_MESSAGE_MIN_CHARACTERS, Math.floor(REQUEST_CHARACTERS / Math.max(messages.length, 1)));
+  return messages.map((text) => startAndEnd(text.trim(), limit, REQUEST_MIDDLE_LEFT_OUT));
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -260,6 +270,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
   const files = shownFileLines(input.shownFiles ?? []);
+  const request = requestParts(input.request);
+  const requestPartShown = request.some((text) => text.includes(REQUEST_MIDDLE_LEFT_OUT));
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   const resultsShortened = shownTools.some(
@@ -275,14 +287,19 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "",
     "The user's request, oldest message first:",
     "<request>",
-    ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+    ...request,
     "</request>",
+    ...(requestPartShown
+      ? [
+          "A long request message shows only its start and its end. The middle part that is left out is part of the request. It does not show that work is done or missing: judge the request from the parts that you see.",
+        ]
+      : []),
     ...(input.replies && input.replies.length > 0
       ? [
           "",
           "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
           "<teammate-replies>",
-          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REPLY_CHARACTERS)),
           "</teammate-replies>",
         ]
       : []),
