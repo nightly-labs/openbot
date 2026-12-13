@@ -137,6 +137,9 @@ export const messages = {
     "Ce serveur ne prend pas en charge la voix en direct Codex. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.geminiLiveVoiceUnsupported":
     "Ce serveur ne prend pas en charge la voix en direct Gemini. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.clientComputerUnsupported":
+    "Ce serveur ne prend pas en charge les ordinateurs partagés. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.clientComputerCommandUnknown": "L’agent n’attend plus cette action sur votre ordinateur.",
   "error.team.routineFlowsUnsupported":
     "Ce serveur ne prend pas en charge les flux de routines. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.routineCanvasTooLarge":

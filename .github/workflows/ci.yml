@@ -646,6 +646,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:analytics-region-default
 
+      - name: Run the client computer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-computer
+
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
@@ -1214,6 +1218,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-slack
 
+      - name: Run the workflow email E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:workflow-email
+
       - name: Run the workflow channel output E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-channel-output
@@ -1472,6 +1480,7 @@ jobs:
             .openbot-build/workflow-discord-e2e/
             .openbot-build/workflow-telegram-e2e/
             .openbot-build/workflow-slack-e2e/
+            .openbot-build/workflow-email-e2e/
             .openbot-build/workflow-channel-output-e2e/
             .openbot-build/workflow-agent-tools-e2e/
             .openbot-build/workflow-join-e2e/
@@ -2206,6 +2215,17 @@ jobs:
         with:
           name: host-d1-capture-writes-report
           path: .openbot-build/host-d1-capture-writes/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 bookmarks E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-bookmarks
+      - name: Upload the host D1 bookmarks report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-bookmarks-report
+          path: .openbot-build/host-d1-bookmarks/report.json
           if-no-files-found: ignore
           retention-days: 7
 

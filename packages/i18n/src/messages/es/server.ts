@@ -375,13 +375,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
-  "server.settings.experimentalEmail": "Correo",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Correo",
+  "server.settings.emailDescription":
     "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
-  "server.settings.experimentalEmailDefault": "Buzón predeterminado",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Buzón predeterminado",
+  "server.settings.emailDefaultDescription":
     "La página de correo se abre en este buzón. Las apps de una versión anterior solo muestran este buzón.",
-  "server.settings.experimentalMailboxEmpty": "Conecta primero un buzón.",
+  "server.settings.emailMailboxEmpty": "Conecta primero un buzón.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",
   "server.settings.creditsCard": "Créditos",
@@ -870,4 +870,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Cargar contenido remoto en los chats",
   "server.settings.remoteChatContentDescription":
     "Muestra en los chats imágenes, iconos de sitios, diagramas y páginas que cargan contenido de otros sitios web. Si está desactivado, este contenido solo se carga tras un clic, así otros sitios web no saben cuándo se abre un chat. Se aplica a todos en este servidor.",
+  "server.settings.computerAccessTitle": "Tu equipo",
+  "server.settings.computerAccess": "Compartir este equipo con los agentes",
+  "server.settings.computerAccessDescription":
+    "Así, los agentes de este servidor pueden ejecutar comandos, leer y escribir archivos, abrir páginas y hacer capturas de pantalla en este equipo cuando se lo pidas. Solo tus propios mensajes pueden usarlo, y solo mientras OpenBot esté abierto aquí.",
+  "server.settings.computerAccessMode": "Aprobación",
+  "server.settings.computerAccessAsk": "Preguntar cada vez",
+  "server.settings.computerAccessFull": "Acceso total",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot te pregunta antes de cada acción. Puedes permitir siempre a un agente hasta que desactives el uso compartido o cierres OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Los agentes realizan acciones sin preguntar. Úsalo solo en un servidor en el que confíes: quienes lo controlan podrán controlar también este equipo.",
+  "server.settings.computerAccessLoadFailed": "No se pudo cargar el ajuste para compartir el equipo.",
+  "server.computer.approve.title": "Un agente quiere usar este equipo",
+  "server.computer.approve.message": "{agent} en {server} quiere hacer esto en tu equipo:",
+  "server.computer.approve.run": "Ejecutar un comando en {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Leer el archivo {path}",
+  "server.computer.approve.writeFile": "Escribir el archivo {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Añadir texto al archivo {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Mostrar el contenido de la carpeta {path}",
+  "server.computer.approve.open": "Abrir {target}",
+  "server.computer.approve.screenshot": "Hacer una captura de la pantalla principal",
+  "server.computer.approve.rename": "Cambiar el nombre de este ordenador a {name}",
+  "server.computer.approve.deny": "Rechazar",
+  "server.computer.approve.allow": "Permitir",
+  "server.computer.approve.always": "Permitir siempre a este agente",
+  "server.settings.computerName": "Nombre del ordenador",
+  "server.settings.computerNameDescription":
+    "Los agentes usan este nombre para este ordenador. Todos los servidores con los que lo compartes ven el mismo nombre. Déjalo vacío para usar el nombre del sistema.",
 } as const satisfies PartialTranslation<typeof source>;

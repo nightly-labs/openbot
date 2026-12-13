@@ -129,6 +129,9 @@ export const messages = {
     "Dieser Server unterstützt keine Codex-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.geminiLiveVoiceUnsupported":
     "Dieser Server unterstützt keine Gemini-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.clientComputerUnsupported":
+    "Dieser Server unterstützt keine geteilten Computer. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.clientComputerCommandUnknown": "Der Agent wartet nicht mehr auf diese Aktion auf deinem Computer.",
   "error.team.routineFlowsUnsupported":
     "Dieser Server unterstützt keine Routinenabläufe. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineCanvasTooLarge":

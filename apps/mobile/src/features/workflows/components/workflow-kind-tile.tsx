@@ -13,6 +13,7 @@ import Film from "lucide-react-native/icons/film";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Image from "lucide-react-native/icons/image";
+import Mail from "lucide-react-native/icons/mail";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import Send from "lucide-react-native/icons/send";
@@ -63,6 +64,7 @@ const TRIGGER_ICON: Record<WorkflowTriggerType, LucideIcon> = {
   discord: AtSign,
   telegram: Send,
   slack: AtSign,
+  email: Mail,
 };
 
 export function WorkflowKindTile({

@@ -2,7 +2,9 @@
 
 Status: the database exists and is empty. The Worker has the copy setting `HOST_D1_MODE` (see
 [Dual write](#dual-write)). It is `off` in every environment, so the capture on the main D1 stays off
-and nothing reads or writes `HOST_DB`. The main D1 (`openbot-auth`, binding `DB`) stays the only
+and nothing reads or writes `HOST_DB`. Each request has a D1 session for `HOST_DB` with its own
+bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)), but no request statement
+uses it yet. The main D1 (`openbot-auth`, binding `DB`) stays the only
 source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
@@ -249,6 +251,77 @@ shared engine (`tickD1Split` in `d1-split-copy.ts`) with `HOST_D1`:
   batches in each run. It writes `HOST_DB` with `bypass` 1, so the cascade triggers do not fire. A
   failure goes to `copy_failures`, `last_failure_at` and `last_failure` of the gate, as for Apps D1.
 
+## Bookmarks for each database
+
+A D1 bookmark is a position in one database. A bookmark of the main D1 means nothing to
+`openbot-hosts`, and the reverse. Thus each database has its own bookmark and its own header:
+
+| Database | Header | Contract |
+| --- | --- | --- |
+| Main D1 (`DB`) | `X-OpenBot-D1-Bookmark` | `ACCOUNT_BOOKMARK_HEADER` |
+| `openbot-hosts` (`HOST_DB`) | `X-OpenBot-Host-D1-Bookmark` | `ACCOUNT_HOST_BOOKMARK_HEADER` |
+
+Both are in `packages/contracts/src/account-bookmark.ts`. The host header uses the same format and
+the same check (`isAccountBookmark`). The main header did not change: its name, format and meaning
+are the same, so released clients keep read-after-write on the main D1.
+
+### Worker
+
+`withD1RequestSession` (`apps/auth-api/src/server/d1-request-session.ts`) keeps one request session
+for each database. The Worker passes `DB` and `HOST_DB` (`worker-handler.ts`). Each session takes
+its bookmark only from its own header and has the same rules as before:
+
+- A write request (not `GET` or `HEAD`) uses `first-primary`.
+- A read request starts the session at the bookmark of its header. A read without a bookmark uses
+  `first-unconstrained` (a replica).
+- When a replica read misses a row and the answer is 403 or 404, the request runs again with
+  `first-primary` on each database.
+
+One rule is only for `HOST_DB`: a read request with a main bookmark and no host bookmark starts the
+`HOST_DB` session with `first-primary`. A client released before this step sends only the main
+bookmark. It can have written a host row, and a `HOST_DB` replica can be older than that write. This
+rule costs `HOST_DB` primary reads, not main D1 primary reads. It can go when the minimum app version
+is at or after the release with this step.
+
+A session opens only when a statement uses it. Code reaches the `HOST_DB` session through
+`observedD1(HOST_DB)`, and the helpers in `observed-d1.ts` (`requestBookmarkD1`, `clientBookmarkD1`,
+`clientReplicaD1`, `replicaShowsClientWrites`, `requestRechecksOnPrimary`) find the session of the
+database that they get. The response gets each header only for a database that the request used,
+with the newest bookmark of that session. A request that does not use `HOST_DB` makes no `HOST_DB`
+call and gets no host header. This is the case for all requests after this step.
+
+### Clients
+
+`packages/team-client/src/account-bookmark.ts` keeps the newest bookmark of each header for each
+account origin. `accountBookmarkHeaders` sends both, and `rememberAccountBookmark` keeps both. A
+server failure (5xx) deletes both. The desktop main process, the web client and mobile use these
+functions, so they send the host header from this release.
+
+`adoptAccountBookmark` (the bookmark from AccountLive) changes only the main bookmark. AccountLive,
+`withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
+main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
+
+### Test
+
+`bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
+Worker handler with a local main D1 and a local `openbot-hosts`, each with a primary and a replica
+that lags. The two databases give bookmarks in different ranges. It writes
+`.openbot-build/host-d1-bookmarks/report.json` and checks that:
+
+- A write on the main D1 returns only the main header. A client that sends only the main bookmark
+  reads its write while the main replica lags, and makes no `HOST_DB` call.
+- A write on `HOST_DB` returns only the host header. A read with that bookmark reads the write while
+  the `HOST_DB` replica lags.
+- A request that reads both databases opens each session with the bookmark of its own header and
+  returns each bookmark in its own header. Each database takes a bookmark only from its own header.
+  Each database opens sessions only with bookmarks that it gave.
+- A read with only the main bookmark reads `HOST_DB` from its primary. A read with no bookmark reads
+  the `HOST_DB` replica.
+- A `HOST_DB` row that the replica does not have is read again on the `HOST_DB` primary before a 404.
+- A request that does not read `HOST_DB` makes no `HOST_DB` call and returns no host header.
+- The desktop transport keeps one bookmark for each database and sends each in its own header. An
+  AccountLive bookmark changes only the main bookmark, and a 5xx deletes both.
+
 ## Later steps
 
 Each step is a separate PR. Each production switch needs the developer's approval.
@@ -258,14 +331,18 @@ Each step is a separate PR. Each production switch needs the developer's approva
 2. Dual write: done, see [Dual write](#dual-write) and
    [`meta.changes` with the capture on](#metachanges-with-the-capture-on). The mode is `off` in every
    environment.
-3. Bookmarks for each database: D1 session bookmarks kept per database, so a read after a write
-   sees the write on the database that took it.
+3. Bookmarks for each database: done, see
+   [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
+   session yet.
 4. Statement moves: change the statements that join host tables with tables that stay on the main
    D1 (sessions, users, billing), so each statement reads one database.
 5. Modes `shadow`, `compare`, `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode
    starts only after 7 days with 0 compare differences.
 
 ## Not confirmed
+
+- The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
+  D1 replica of `openbot-hosts`. Nothing reads `HOST_DB` in production after step 3.
 
 - The 70% read share and its parts (51% and 19%) come from the brief of this step. This step did
   not query a production D1.

@@ -70,9 +70,54 @@ export async function readyProvider(browser: Browser): Promise<{ provider: LiveP
   const model = models.find((id) => id === LIVE_MODELS[provider]) ?? models[0];
   if (!model) throw new Error(`No ${provider} model.`);
 
-  await browser.evaluate(async () => {
-    for (const left of await window.openbot.agent.listAgents()) await window.openbot.agent.deleteAgent(left.id);
-    return null;
-  });
+  await removeLeftAgents(browser);
   return { provider, model };
+}
+
+const UNFINISHED_DELIVERIES = ["queued", "starting", "running"];
+
+async function removeLeftAgents(browser: Browser): Promise<void> {
+  const agentIds = await browser.evaluate(async () =>
+    (await window.openbot.agent.listAgents()).map((agent) => agent.id),
+  );
+  for (const agentId of agentIds) {
+    await waitFor(
+      `the left agent ${agentId} is deleted`,
+      60_000,
+      () =>
+        browser.evaluate(
+          async ({ id, unfinished }) => {
+            const agent = window.openbot.agent;
+            const open = (await agent.listQueue(id)).deliveries.filter((delivery) =>
+              unfinished.includes(delivery.status),
+            );
+            const mainTurnId = (await agent.readConversation(id)).activeTurnId;
+            const busyTasks = (await agent.listTasks(id)).tasks.filter((task) => task.activeTurnId !== null);
+            const stops = [
+              ...open.map((delivery) =>
+                delivery.status === "queued" || delivery.turnId === null
+                  ? agent.cancelQueuedMessage({ agentId: id, deliveryId: delivery.id })
+                  : agent.interrupt({ agentId: id, turnId: delivery.turnId }),
+              ),
+              ...(mainTurnId ? [agent.interrupt({ agentId: id, turnId: mainTurnId })] : []),
+              ...busyTasks.map((task) => agent.stopTask({ agentId: id, taskId: task.id })),
+            ];
+            await Promise.all(stops.map((stop) => stop.catch(() => undefined)));
+            const refused = await agent.deleteAgent(id).then(
+              () => null,
+              (error: unknown) => String(error),
+            );
+            return {
+              deleted: refused === null,
+              refused,
+              openDeliveries: open.map((delivery) => delivery.status),
+              mainTurnId,
+              busyTasks: busyTasks.map((task) => task.state),
+            };
+          },
+          { id: agentId, unfinished: UNFINISHED_DELIVERIES },
+        ),
+      (attempt) => attempt.deleted,
+    );
+  }
 }

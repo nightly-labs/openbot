@@ -66,8 +66,8 @@ export function ServerEmailSetting(props: {
     <>
       <Item>
         <ItemContent>
-          <ItemTitle id="server-settings-email-label">{t("server.settings.experimentalEmail")}</ItemTitle>
-          <ItemDescription>{t("server.settings.experimentalEmailDescription")}</ItemDescription>
+          <ItemTitle id="server-settings-email-label">{t("server.settings.email")}</ItemTitle>
+          <ItemDescription>{t("server.settings.emailDescription")}</ItemDescription>
         </ItemContent>
         <Show when={email.enabled() !== undefined}>
           <ItemActions>
@@ -83,13 +83,11 @@ export function ServerEmailSetting(props: {
       <Show when={email.enabled() === true && props.defaultMailbox}>
         <Item class="server-email-default-item">
           <ItemContent>
-            <ItemTitle id="server-settings-email-default-label">
-              {t("server.settings.experimentalEmailDefault")}
-            </ItemTitle>
+            <ItemTitle id="server-settings-email-default-label">{t("server.settings.emailDefault")}</ItemTitle>
             <ItemDescription>
               {accounts().length === 0
-                ? t("server.settings.experimentalMailboxEmpty")
-                : t("server.settings.experimentalEmailDefaultDescription")}
+                ? t("server.settings.emailMailboxEmpty")
+                : t("server.settings.emailDefaultDescription")}
             </ItemDescription>
           </ItemContent>
           <Show when={accounts().length > 0}>
@@ -102,7 +100,7 @@ export function ServerEmailSetting(props: {
                 disabled={props.disabled}
                 itemComponent={(item) => <SelectItem item={item.item}>{labelOf(item.item.rawValue)}</SelectItem>}
               >
-                <SelectTrigger aria-label={t("server.settings.experimentalEmailDefault")}>
+                <SelectTrigger aria-label={t("server.settings.emailDefault")}>
                   <SelectValue<string>>{(state) => labelOf(state.selectedOption())}</SelectValue>
                 </SelectTrigger>
                 <SelectContent />
