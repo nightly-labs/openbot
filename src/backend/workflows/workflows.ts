@@ -203,6 +203,7 @@ import {
   nextActions,
   runScope,
   soloInputs,
+  startOnlySkips,
   stepRecord,
   unsupportedNode,
   usedMediaSettings,
@@ -1726,6 +1727,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           const scope = runScope(detail.graph, start, new Set(answered.keys()));
           if (detail.graph.nodes.some((node) => scope.nodes.has(node.id) && unsupportedNode(node)))
             return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
+          if (start.fromNodeId !== null && startOnlySkips(detail.graph, scope, answered, start.fromNodeId))
+            return yield* refuse("refused", sourceText("error.workflow.branchNotTaken"));
           const started = yield* attempt(() =>
             runs.startRun(
               { workflowId, ...start, ...origin, revision: detail.revision, graph: detail.graph },

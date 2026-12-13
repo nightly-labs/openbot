@@ -2757,6 +2757,17 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       )
     );
   };
+  const branchNotTaken = (id: string) => {
+    if (!historyLoaded()) return false;
+    const inputs = canvas.edges().filter((edge) => edge.to === id && !board.isRemoved(edge.from));
+    return (
+      inputs.length > 0 &&
+      inputs.every((edge) => {
+        const answer = kindOf(edge.from) === "condition" ? latestDone().get(edge.from) : undefined;
+        return answer !== undefined && answer.branch !== edge.branch;
+      })
+    );
+  };
   const runNode = (id: string) => {
     if (board.creditsShort(id) || waitsForEarlier(id)) return;
     if (kindOf(id) === "trigger") props.onRun({ fromNodeId: id });
@@ -4050,7 +4061,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                         </span>
                       </ContextMenu.Item>
                       <Show when={kindOf(id()) !== "trigger"}>
-                        <ContextMenu.Item onSelect={() => props.onRun({ fromNodeId: id() })}>
+                        <ContextMenu.Item
+                          disabled={branchNotTaken(id())}
+                          onSelect={() => props.onRun({ fromNodeId: id() })}
+                        >
                           <Play aria-hidden="true" />
                           <span class="wfn-menu-text">{t("workflow.canvas.action.runFromStep")}</span>
                         </ContextMenu.Item>

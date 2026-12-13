@@ -210,6 +210,17 @@ export function nextActions(
   return actions;
 }
 
+export function startOnlySkips(
+  graph: WorkflowGraph,
+  scope: { nodes: ReadonlySet<string>; reused: ReadonlySet<string> },
+  answered: ReadonlyMap<string, StoredWorkflowStep>,
+  fromNodeId: string,
+): boolean {
+  const reused = new Map([...answered].filter(([id]) => scope.reused.has(id)));
+  const actions = nextActions(graph, scope.nodes, reused);
+  return actions.some((action) => action.nodeId === fromNodeId) && actions.every((action) => action.action === "skip");
+}
+
 export function soloInputs(
   graph: WorkflowGraph,
   nodeId: string,

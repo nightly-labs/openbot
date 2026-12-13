@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type {
+  WorkflowBranch,
+  WorkflowEdge,
+  WorkflowFields,
+  WorkflowGraph,
+  WorkflowNode,
+  WorkflowStep,
+} from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
+import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
+import { WorkflowStore } from "../src/backend/workflows/workflow-store";
+import { handleWorkflowTool } from "../src/backend/workflows/workflow-tools";
+import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
+import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/workflows";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-run-from-branch-e2e");
+const WAIT_MS = 5_000;
+const REFUSAL = sourceText("error.workflow.branchNotTaken");
+
+interface Report {
+  checks: string[];
+  passed: boolean;
+  failure?: string;
+}
+
+const report: Report = { checks: [], passed: false };
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  assert.ok(ok, `${name}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
+  report.checks.push(name);
+};
+
+const node = (id: string, kind: WorkflowNode["kind"], x: number, y: number, fields: WorkflowFields): WorkflowNode => ({
+  id,
+  kind,
+  at: { x, y },
+  fields,
+});
+const edge = (from: string, to: string, branch?: WorkflowBranch): WorkflowEdge => ({
+  id: `${from}>${to}`,
+  from,
+  to,
+  type: "text",
+  ...(branch ? { branch } : {}),
+});
+
+const REPAIR_LOOP: WorkflowGraph = {
+  nodes: [
+    node("start", "trigger", 0, 0, { trigger: "manual" }),
+    node("qa", "approval", 300, 0, { question: "QA?" }),
+    node("build", "approval", 600, 0, { question: "Build?" }),
+    node("audit", "approval", 900, 0, { question: "Audit?" }),
+    node("gate", "condition", 1200, 0, { rule: "The audit found a problem." }),
+    node("done", "output", 1500, 0, { target: "notify" }),
+    node("repair", "approval", 1500, 300, { question: "Repair?" }),
+  ],
+  edges: [
+    edge("start", "qa"),
+    edge("qa", "build"),
+    edge("build", "audit"),
+    edge("audit", "gate"),
+    edge("gate", "done", "no"),
+    edge("gate", "repair", "yes"),
+    edge("repair", "qa"),
+  ],
+  strokes: [],
+};
+
+let conditionAnswer = "no";
+const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-run-from-branch-"));
+const database = new OpenBotDatabase(directory);
+let service: WorkflowsHandle | null = null;
+
+async function open() {
+  await Effect.runPromise(database.initialize());
+  const workflows = await Effect.runPromise(
+    createWorkflows({
+      store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
+      runs: new WorkflowRunStore({ database }),
+      github: new WorkflowGitHubStore({ database }),
+      githubApp: () => null,
+      delivery: () => null,
+      turnAnswer: () => null,
+      sendHandoff: () => Effect.fail({ cause: new Error("No agent step runs in this test.") }),
+      stopDelivery: () => Effect.void,
+      generateText: () => Effect.succeed(conditionAnswer),
+      notify: () => {},
+      connectionOn: () => false,
+      post: () => Effect.die(new Error("No post runs in this test.")),
+      changed: () => {},
+      rearm: () => {},
+      timezone: () => "UTC",
+    }),
+  );
+  service = workflows;
+  return workflows;
+}
+
+async function close() {
+  if (service) await Effect.runPromise(service.close()).catch(() => {});
+  service = null;
+  database.close();
+}
+
+async function waitingOrEnded(workflows: WorkflowsHandle, runId: string): Promise<WorkflowStep | null> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const detail = await runCauseEffect(workflows.run(runId));
+    const step = detail.steps.find((each) => each.status === "approval");
+    if (step) return step;
+    if (detail.run.status !== "running") return null;
+    if (Date.now() > deadline) throw new Error("The run neither waits for a decision nor ends.");
+    await new Promise((done) => setImmediate(done));
+  }
+}
+
+async function approveUntilEnd(workflows: WorkflowsHandle, runId: string): Promise<string[]> {
+  const approved: string[] = [];
+  for (let step = await waitingOrEnded(workflows, runId); step; step = await waitingOrEnded(workflows, runId)) {
+    approved.push(step.nodeId);
+    await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  }
+  return approved;
+}
+
+const stepsOf = async (workflows: WorkflowsHandle, runId: string) =>
+  (await runCauseEffect(workflows.run(runId))).steps.map((each) => `${each.nodeId}:${each.status}`);
+const runCount = async (workflows: WorkflowsHandle, workflowId: string) =>
+  (await runCauseEffect(workflows.runs({ workflowId, limit: 50 }))).runs.length;
+const failureText = (error: unknown) => (error instanceof Error ? error.message : JSON.stringify(error));
+
+async function runTool(workflows: WorkflowsHandle, args: unknown, callKey: string) {
+  const response = await runCauseEffect(
+    handleWorkflowTool("run_workflow", args, workflows, "agent-builder", callKey, new Set<string>(), "UTC", () =>
+      Effect.succeed(false),
+    ),
+  );
+  assert.ok(response);
+  const item = response.contentItems[0];
+  assert.ok(item && item.type === "inputText");
+  return { ok: response.success, text: item.text };
+}
+
+try {
+  const workflows = await open();
+  const created = await runCauseEffect(workflows.create({ title: "Repair loop" }));
+  const workflowId = created.summary.id;
+  const saved = await runCauseEffect(
+    workflows.saveGraph({ workflowId, baseRevision: created.revision, graph: REPAIR_LOOP }),
+  );
+  check("the repair loop saves", saved.ok, saved);
+
+  const full = (await runCauseEffect(workflows.startRun({ workflowId, requestId: "full-1" }))).run;
+  const fullApproved = await approveUntilEnd(workflows, full.id);
+  const fullSteps = await stepsOf(workflows, full.id);
+  check(
+    "a full run ends with the repair step skipped when the condition says no",
+    fullApproved.join() === "qa,build,audit" && fullSteps.includes("repair:skipped"),
+    { fullApproved, fullSteps },
+  );
+
+  const before = await runCount(workflows, workflowId);
+  const refused = await runCauseEffect(
+    workflows.startRun({ workflowId, requestId: "from-repair-1", fromNodeId: "repair" }),
+  ).then(
+    () => null,
+    (error: unknown) => failureText(error),
+  );
+  check(
+    "a run from the skipped repair step is refused with the reason and what to do",
+    refused?.includes(REFUSAL) === true,
+    refused,
+  );
+  check("the refused run is not stored", (await runCount(workflows, workflowId)) === before);
+
+  const tool = await runTool(workflows, { workflowId, fromNodeId: "repair" }, "tool-from-repair");
+  check(
+    "run_workflow with fromNodeId of the skipped step gives the same refusal",
+    !tool.ok && tool.text.includes(REFUSAL),
+    tool,
+  );
+  check("the refused tool call stores no run", (await runCount(workflows, workflowId)) === before);
+
+  conditionAnswer = "yes";
+  const fromGate = (
+    await runCauseEffect(workflows.startRun({ workflowId, requestId: "from-gate-1", fromNodeId: "gate" }))
+  ).run;
+  const repairWaits = await waitingOrEnded(workflows, fromGate.id);
+  check(
+    "a run from the condition asks the condition again and starts the repair step on its new answer",
+    repairWaits?.nodeId === "repair",
+    { step: repairWaits, steps: await stepsOf(workflows, fromGate.id) },
+  );
+  await runCauseEffect(workflows.stopRun(fromGate.id));
+
+  const fromRepair = (
+    await runCauseEffect(workflows.startRun({ workflowId, requestId: "from-repair-2", fromNodeId: "repair" }))
+  ).run;
+  const repairAgain = await waitingOrEnded(workflows, fromRepair.id);
+  check(
+    "a run from the repair step starts it at once when the last condition answer chose its branch",
+    repairAgain?.nodeId === "repair" && !(await stepsOf(workflows, fromRepair.id)).includes("qa:approval"),
+    { step: repairAgain, steps: await stepsOf(workflows, fromRepair.id) },
+  );
+  await runCauseEffect(workflows.stopRun(fromRepair.id));
+
+  report.passed = true;
+} catch (error) {
+  report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);
+} finally {
+  await close();
+  await rm(directory, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write(`${report.passed ? "passed" : "FAILED"}: ${report.checks.length} checks; ${OUT}/report.json\n`);
+  if (report.failure) process.stderr.write(`${report.failure}\n`);
+  process.exitCode = report.passed ? 0 : 1;
+}
