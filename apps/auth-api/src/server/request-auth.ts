@@ -276,6 +276,7 @@ export function requestCreditMedia(): CreditMediaService {
   const bindings = requireWorkerBindings(env);
   return new CreditMediaService({
     database: bindings.DB,
+    hosts: hostD1(bindings),
     billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => Date.now(),
@@ -291,6 +292,7 @@ export function requestGoogleAppsCredits(): GoogleAppsCreditsRoute {
     authenticateHost: (hostId, machineToken) => plane.authenticateHost(hostId, machineToken),
     credits: new GoogleAppsCreditsService({
       database: bindings.DB,
+      hosts: hostD1(bindings),
       billing: billingD1(bindings),
       now: () => Date.now(),
       receipt: (input) => plane.issueGoogleAppsReceipt(input),

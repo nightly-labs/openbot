@@ -34,6 +34,7 @@ interface GoogleAppsReceiptInput {
 
 export interface GoogleAppsCreditsOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   now: () => number;
   receipt: (input: GoogleAppsReceiptInput) => Effect.Effect<string, RemoteFailure>;

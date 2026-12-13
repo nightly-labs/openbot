@@ -2058,9 +2058,11 @@ export class HostedServerService {
   ): Effect.fn.Return<"provisioned" | "renewed" | "stopped" | null, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
     if (row.desired_state === "deleted") return null;
-    const entitlement = yield* getServerEntitlement(dependencies.database, row.server_id, dependencies.now()).pipe(
-      Effect.mapError(hostedFailure),
-    );
+    const entitlement = yield* getServerEntitlement(
+      { database: dependencies.database, hosts: dependencies.database },
+      row.server_id,
+      dependencies.now(),
+    ).pipe(Effect.mapError(hostedFailure));
     if (entitlement) {
       if (row.observed_state === "awaiting_payment") {
         yield* this.#provision(row);
@@ -2598,9 +2600,11 @@ export class HostedServerService {
     if (row.desired_state !== "running" || row.observed_state !== "error" || row.provider_sandbox_id) return false;
     if (row.operator_host) return false;
     if (
-      !(yield* getServerEntitlement(dependencies.database, row.server_id, dependencies.now()).pipe(
-        Effect.mapError(hostedFailure),
-      ))
+      !(yield* getServerEntitlement(
+        { database: dependencies.database, hosts: dependencies.database },
+        row.server_id,
+        dependencies.now(),
+      ).pipe(Effect.mapError(hostedFailure)))
     )
       return false;
     const reset = yield* hostedCall(() =>

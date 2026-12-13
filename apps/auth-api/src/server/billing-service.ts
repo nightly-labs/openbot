@@ -213,6 +213,7 @@ export interface SubscriptionSync {
 
 export interface BillingServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -368,6 +369,7 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
+      hosts: options.hosts ?? database,
       billing: options.billing,
       billingReads: options.billingReads ?? null,
       walletCopy: options.walletCopy ?? null,
@@ -382,6 +384,7 @@ export class BillingService {
     });
     this.license = new LicenseService({
       database,
+      hosts: options.hosts ?? database,
       stripe,
       secretKey: options.secretKey,
       trialEnd: options.licenseTrialEnd ?? null,

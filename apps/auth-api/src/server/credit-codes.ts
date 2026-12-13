@@ -150,10 +150,11 @@ function codeSql(match: "code_hash" | "code_id"): string {
     FROM credit_codes c WHERE c.${match} = ?1`;
 }
 
-const REDEEMER_SQL = `SELECT EXISTS (SELECT 1 FROM users WHERE id = ?2) AS known,
-  (?1 IS NULL OR EXISTS (
-    SELECT 1 FROM remote_memberships WHERE host_id = ?1 AND user_id = ?2 AND status = 'active'
-  )) AS member`;
+const REDEEMER_ACCOUNT_SQL = "SELECT EXISTS (SELECT 1 FROM users WHERE id = ?) AS known";
+
+const REDEEMER_MEMBER_SQL = `SELECT EXISTS (
+    SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active'
+  ) AS member`;
 
 const REDEEM_SQL = `INSERT INTO credit_code_redemptions(code_id, user_id, server_id, grant_id, redeemed_at)
   SELECT c.code_id, ?2, ?3, ?4, ?5 FROM credit_codes c
@@ -186,7 +187,7 @@ function codeFacts(row: CodeRow): { campaign: string; multiUse: boolean } {
 }
 
 export const redeemCreditCode = Effect.fn("CreditCodes.redeem")(function* (
-  main: D1Database,
+  accounts: { readonly main: D1Database; readonly hosts: D1Database },
   database: D1Database,
   now: number,
   input: CreditCodeRedeemInput,
@@ -245,11 +246,20 @@ export const redeemCreditCode = Effect.fn("CreditCodes.redeem")(function* (
     report({ outcome: failed.outcome, serverId, ...(row ? codeFacts(row) : {}) });
     return yield* failed.error;
   }
-  const redeemer = yield* billingCall(() =>
-    main.prepare(REDEEMER_SQL).bind(serverId, userId).first<{ known: number; member: number }>(),
+  const [account, member] = yield* Effect.all(
+    [
+      billingCall(() => accounts.main.prepare(REDEEMER_ACCOUNT_SQL).bind(userId).first<{ known: number }>()),
+      serverId === null
+        ? Effect.succeed({ member: 1 })
+        : billingCall(() =>
+            accounts.hosts.prepare(REDEEMER_MEMBER_SQL).bind(serverId, userId).first<{ member: number }>(),
+          ),
+    ],
+    { concurrency: "unbounded" },
   );
+  const redeemer = { known: account?.known ?? 0, member: member?.member ?? 0 };
   if (serverId !== null) {
-    if (redeemer?.member !== 1) {
+    if (redeemer.member !== 1) {
       report({ outcome: "not_member", serverId, ...codeFacts(row) });
       return yield* new BillingError(403, "credits_server_member", sourceText("error.billing.creditCodeServerMember"));
     }
@@ -263,7 +273,7 @@ export const redeemCreditCode = Effect.fn("CreditCodes.redeem")(function* (
     database.batch([
       database
         .prepare(REDEEM_SQL)
-        .bind(row.code_id, userId, serverId, grantId, now, redeemer?.known === 1 && redeemer.member === 1 ? 1 : 0),
+        .bind(row.code_id, userId, serverId, grantId, now, redeemer.known === 1 && redeemer.member === 1 ? 1 : 0),
       database.prepare(REDEMPTIONS_SQL).bind(row.code_id, grantId),
       database.prepare(GRANT_SQL).bind(grantId, DAY_MS),
       database.prepare(LEDGER_SQL).bind(grantId, userId),

@@ -20,7 +20,6 @@ const TRUTH_COPY =
   "Copies host truth with the auth state of each session. Before write mode, read the auth state first, then write the copy with the read values.";
 const APPS_ROWS =
   "Writes Apps D1 rows from host rows. Before write mode, read the host rows first, then write the ids to Apps D1.";
-const PR2_AREA = "host list, membership, owner transfers and entitlement";
 const PR3_AREA = "hosted servers, billing and company sign-in";
 
 export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
@@ -89,21 +88,12 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
 
 export const HOST_D1_PENDING_STATEMENTS: readonly HostD1PendingStatement[] = [
   { key: "src/server/account-deletion.ts#statement:329045c4beac", area: PR3_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:5e5544cc6335", area: PR2_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:84ed2b2e268f", area: PR2_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:873851a7fe85", area: PR2_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:b19692c643f3", area: PR2_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:cfe7705f7d8d", area: PR2_AREA },
-  { key: "src/server/billing-entitlement.ts#statement:e0145d2e553e", area: PR2_AREA },
+  { key: "src/server/billing-entitlement.ts#statement:b19692c643f3", area: PR3_AREA },
   { key: "src/server/billing-service.ts#statement:05098a8e9d51", area: PR3_AREA },
   { key: "src/server/billing-service.ts#statement:2bfd79f495af", area: PR3_AREA },
   { key: "src/server/billing-service.ts#statement:7f4a5d1bebc4", area: PR3_AREA },
   { key: "src/server/billing-service.ts#statement:daba8efe20d0", area: PR3_AREA },
   { key: "src/server/company-sign-in.ts#statement:4fa199af7f75", area: PR3_AREA },
-  { key: "src/server/credit-codes.ts#statement:6cb7815a2224", area: PR2_AREA },
-  { key: "src/server/credit-service.ts#statement:9aeeacdc8267", area: PR2_AREA },
-  { key: "src/server/credit-spending.ts#statement:561d62d2f85d", area: PR2_AREA },
-  { key: "src/server/credit-spending.ts#statement:fb501d69840e", area: PR2_AREA },
   { key: "src/server/hosted-pool-snapshot.ts#statement:0ac9ea0b23b3", area: PR3_AREA },
   { key: "src/server/hosted-server-service.ts#statement:2c3975f2fed2", area: PR3_AREA },
   { key: "src/server/hosted-server-service.ts#statement:6d5645c326c2", area: PR3_AREA },
@@ -113,15 +103,4 @@ export const HOST_D1_PENDING_STATEMENTS: readonly HostD1PendingStatement[] = [
   { key: "src/server/hosted-site-server.ts#statement:2bc0a2c6e34a", area: PR3_AREA },
   { key: "src/server/hosted-site-server.ts#statement:b1dbe11e0f52", area: PR3_AREA },
   { key: "src/server/hosted-site-server.ts#statement:e34e0c3de1c7", area: PR3_AREA },
-  { key: "src/server/license-service.ts#statement:2e609785490e", area: PR2_AREA },
-  { key: "src/server/license-service.ts#statement:bccb40fdd816", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:24f93531cc91", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:50ba65d55594", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:5ff9ad7bcd31", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:6a2e364555d6", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:9fc3efd6f767", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:c0727f8ecb5c", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:c0d44b3a17d9", area: PR2_AREA },
-  { key: "src/server/remote-control-plane.ts#statement:dfe6ec41a71c", area: PR2_AREA },
-  { key: "src/server/server-usage.ts#statement:9dff5b4324a1", area: PR2_AREA },
 ];
