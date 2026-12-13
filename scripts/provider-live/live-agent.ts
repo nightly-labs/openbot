@@ -70,9 +70,39 @@ export async function readyProvider(browser: Browser): Promise<{ provider: LiveP
   const model = models.find((id) => id === LIVE_MODELS[provider]) ?? models[0];
   if (!model) throw new Error(`No ${provider} model.`);
 
-  await browser.evaluate(async () => {
-    for (const left of await window.openbot.agent.listAgents()) await window.openbot.agent.deleteAgent(left.id);
-    return null;
-  });
+  await removeLeftAgents(browser);
   return { provider, model };
+}
+
+const UNFINISHED_DELIVERIES = ["queued", "starting", "running"];
+
+async function removeLeftAgents(browser: Browser): Promise<void> {
+  const agentIds = await browser.evaluate(async () =>
+    (await window.openbot.agent.listAgents()).map((agent) => agent.id),
+  );
+  for (const agentId of agentIds) {
+    await waitFor(
+      `the left agent ${agentId} stops its work`,
+      60_000,
+      () =>
+        browser.evaluate(
+          async ({ id, unfinished }) => {
+            const open = (await window.openbot.agent.listQueue(id)).deliveries.filter((delivery) =>
+              unfinished.includes(delivery.status),
+            );
+            for (const delivery of open) {
+              const stop =
+                delivery.status === "queued" || delivery.turnId === null
+                  ? window.openbot.agent.cancelQueuedMessage({ agentId: id, deliveryId: delivery.id })
+                  : window.openbot.agent.interrupt({ agentId: id, turnId: delivery.turnId });
+              await stop.catch(() => undefined);
+            }
+            return open.length;
+          },
+          { id: agentId, unfinished: UNFINISHED_DELIVERIES },
+        ),
+      (open) => open === 0,
+    );
+    await browser.evaluate((id) => window.openbot.agent.deleteAgent(id).then(() => null), agentId);
+  }
 }
