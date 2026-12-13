@@ -7,7 +7,8 @@
   open again.
 - When a thread that the agent started finishes, its answer now shows in the main chat at once, as a
   reply from the agent. Before, the agent first read the answer and then wrote a summary, which took
-  more time and used one more model turn.
+  more time and used one more model turn. When the agent starts more than one thread for the same
+  request, it still combines their answers into one reply.
 - When a thread fails or stops, the update that it sends to the main chat now shows the name of the
   thread. Click the name to open the thread.
 - A thread that the agent started now goes back for more work at most once, and only for work that
