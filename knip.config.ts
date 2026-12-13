@@ -103,8 +103,7 @@ const config: KnipConfig = {
       entry: ["src/x-content.ts"],
     },
     "apps/obsidian-plugin": {
-      entry: ["build.ts", "src/main.ts", "adapters/**/*.ts"],
-      project: ["src/**/*.ts", "adapters/**/*.ts", "build.ts"],
+      entry: ["src/main.ts", "styles.css", "adapters/**/*.ts"],
     },
     "apps/site-router": {
       project: ["src/**/*.ts"],

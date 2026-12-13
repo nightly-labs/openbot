@@ -27,7 +27,7 @@ const catalogs = Object.fromEntries(
 writeFileSync(join(directory, "..", "catalogs.json"), `${JSON.stringify(catalogs, null, 2)}\n`);
 
 const reactionPattern = readFileSync(
-  join(root, "node_modules/emoji-test-regex-pattern/dist/emoji-17.0/javascript.txt"),
+  new URL(import.meta.resolve("emoji-test-regex-pattern/dist/emoji-17.0/javascript.txt")),
   "utf8",
 ).trim();
 const licenses = [
