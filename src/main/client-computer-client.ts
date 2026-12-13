@@ -519,7 +519,12 @@ export class ClientComputerClient {
         ),
       );
     }
-    for (const serverId of [...this.#sent.keys()]) {
+    const known = [
+      ...this.#sent.keys(),
+      ...this.#allowed.keys(),
+      ...[...this.#running.values()].map((run) => run.serverId),
+    ];
+    for (const serverId of new Set(known)) {
       if (shared.has(serverId)) continue;
       this.#sent.delete(serverId);
       this.#stopSharing(serverId);

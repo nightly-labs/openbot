@@ -78,6 +78,8 @@ async function main() {
   const answers: Answer[] = [];
   const opened: string[] = [];
   let openDialogs = 0;
+  let presenceDown = false;
+  let presenceFailures = 0;
   const machine = { id: "machine-bob-mac", name: "bob-mac" };
 
   const client: ClientComputerClient = new ClientComputerClient(
@@ -96,6 +98,10 @@ async function main() {
         Effect.try({
           try: () => {
             const wire = JSON.parse(JSON.stringify(body));
+            if (route === CLIENT_COMPUTER_ROUTES.presence && presenceDown) {
+              presenceFailures += 1;
+              throw new Error("503 host restarting");
+            }
             if (route === CLIENT_COMPUTER_ROUTES.presence) {
               hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
               posts.push({ route, body: wire, accepted: true });
@@ -463,14 +469,19 @@ async function main() {
 
     const longRun = tool({ action: "run", command: `sleep 30 & echo $! > "${join(home, "share.pid")}"; wait` });
     const sharePid = await pidFile("share.pid");
+    presenceDown = true;
+    machine.name = "bob-mac-blip";
+    client.reconcile();
+    const blipped = await until(() => presenceFailures === 1);
+    presenceDown = false;
     settings.sharing = false;
     client.reconcile();
     const sharingStopped = await longRun;
     const shareEnded = sharePid !== null && (await until(() => !alive(sharePid)));
     check(
-      "turning sharing off stops a running command and its process, and the agent gets not-shared",
-      !sharingStopped.success && text(sharingStopped).includes("does not share a computer") && shareEnded,
-      { sharingStopped, sharePid, shareEnded },
+      "turning sharing off after a failed presence post still stops a running command and its process, and the agent gets not-shared",
+      blipped && !sharingStopped.success && text(sharingStopped).includes("does not share a computer") && shareEnded,
+      { sharingStopped, sharePid, shareEnded, blipped },
     );
 
     settings.sharing = true;
