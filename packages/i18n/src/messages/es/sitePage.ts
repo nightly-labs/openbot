@@ -452,6 +452,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Todos los planes y funciones",
   "sitePage.site.download": "Descargar",
   "sitePage.site.app": "App",
+  "sitePage.site.github": "OpenBot en GitHub",
   "sitePage.site.primaryNavigation": "Navegación principal",
   "sitePage.site.siteMenu": "Menú del sitio",
   "sitePage.site.openMenu": "Abrir menú",

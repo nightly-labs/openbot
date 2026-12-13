@@ -1,20 +1,26 @@
-# OpenBot
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/auth-api/public/email/logo-felt-light.png">
+    <img src="apps/auth-api/public/email/logo-felt-dark.png" alt="OpenBot" width="216">
+  </picture>
+</h1>
 
-[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
+<p align="center">
+  <strong>Run a team of AI agents on your computer.</strong><br>
+  Bring Codex, Claude Code, Gemini and Grok together in one local-first desktop workspace.
+</p>
 
-OpenBot is a local-first desktop workspace for persistent AI teammates. It supports the local
-[Codex App Server](https://learn.chatgpt.com/docs/app-server) and
-[Claude Code](https://code.claude.com/docs/en/overview), plus [Grok CLI](https://docs.x.ai/build/overview),
-OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
-[Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli), [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP. It gives every agent its own workspace and
-conversation, and provides local queues, file transfers, an embedded browser, and agent-to-agent
-messaging in one desktop app.
+<p align="center">
+  <a href="https://github.com/nightly-labs/openbot/releases/latest"><strong>Download</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://openbot.run/#demo">Try the demo</a>
+  &nbsp; · &nbsp;
+  <a href="docs/self-hosted-server.md#install-from-the-app">Self-host</a>
+</p>
 
-OpenBot is ready for production use. A new release ships almost every day.
+[![Atlas, Pulse and Scout plan Friday's launch in a shared OpenBot channel](apps/auth-api/public/openbot-demo.png)](https://openbot.run/#demo)
 
-**[Download the desktop app](https://github.com/nightly-labs/openbot/releases/latest)** ·
-**[Run OpenBot on your own server](docs/self-hosted-server.md#install-from-the-app)**
+<p align="center"><em>In the demo, choose where to announce Friday's launch. Atlas builds a plan with the team.</em></p>
 
 > [!WARNING]
 > Agents run with `danger-full-access` and `approvalPolicy: never`. They can read and modify files,
@@ -25,7 +31,12 @@ OpenBot is ready for production use. A new release ships almost every day.
 ## What works
 
 - Prompt-driven agent creation and editing on desktop and mobile, with editable instructions, avatar, and section review before saving.
-- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
+- Each agent keeps its own session, conversation and local workspace. OpenBot supports the local
+  [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Claude Code](https://code.claude.com/docs/en/overview),
+  plus [Grok CLI](https://docs.x.ai/build/overview), OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli),
+  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+  [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli),
+  [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
@@ -53,6 +64,8 @@ Kimi connects to Moonshot AI, Devin connects to Cognition, GitHub Copilot connec
 visited pages use the network, and installed plugins may connect to their own services.
 
 ## Install
+
+OpenBot is ready for production use. A new release ships almost every day.
 
 OpenBot supports macOS 13 or newer on Apple silicon or Intel, Windows 10 or newer on x64 systems, and x64
 or arm64 Linux as an AppImage.
@@ -316,6 +329,8 @@ For setup problems, data reset, and uninstall instructions, see
 [Privacy](PRIVACY.md).
 
 ## Development
+
+[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
 
 Development requires stable [Bun](https://bun.sh/) 1.4.2, Node.js 24 (the version in `.nvmrc`, matching
 the Node that Electron bundles - run `nvm use`), and at least one supported agent CLI.
@@ -756,6 +771,8 @@ gives Synthetify Labs a license to use the contribution. Community behavior is g
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License and attribution
+
+[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
 
 Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
 

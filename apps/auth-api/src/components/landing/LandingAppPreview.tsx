@@ -113,6 +113,7 @@ export function LandingAppPreview(props: LandingAppPreviewProps) {
 
   return (
     <section
+      id="demo"
       ref={(element) => {
         root = element;
         props.ref?.(element);

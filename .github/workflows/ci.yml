@@ -2393,6 +2393,8 @@ jobs:
 
       - name: Build the public site
         if: steps.order.outputs.landing == 'true'
+        env:
+          VITE_OPENBOT_GITHUB_STARS: ${{ github.event.repository.stargazers_count }}
         run: |
           bun run --cwd apps/auth-api build:landing
           bun apps/auth-api/scripts/keep-previous-assets.ts --client=apps/landing/dist/client

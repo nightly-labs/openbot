@@ -439,6 +439,7 @@ export const messages = {
   "sitePage.referral.prices.all": "כל התוכניות והתכונות",
   "sitePage.site.download": "הורדה",
   "sitePage.site.app": "אפליקציה",
+  "sitePage.site.github": "OpenBot ב-GitHub",
   "sitePage.site.primaryNavigation": "ניווט ראשי",
   "sitePage.site.siteMenu": "תפריט האתר",
   "sitePage.site.openMenu": "פתיחת התפריט",

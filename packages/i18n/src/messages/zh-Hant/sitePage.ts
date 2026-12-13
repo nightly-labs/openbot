@@ -428,6 +428,7 @@ export const messages = {
   "sitePage.referral.prices.all": "所有方案和功能",
   "sitePage.site.download": "下載",
   "sitePage.site.app": "應用",
+  "sitePage.site.github": "OpenBot 的 GitHub",
   "sitePage.site.primaryNavigation": "主導航",
   "sitePage.site.siteMenu": "網站選單",
   "sitePage.site.openMenu": "開啟選單",

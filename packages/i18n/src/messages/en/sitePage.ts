@@ -465,6 +465,7 @@ export const messages = defineMessages("sitePage", {
   "sitePage.referral.prices.all": "All plans and features",
   "sitePage.site.download": "Download",
   "sitePage.site.app": "App",
+  "sitePage.site.github": "OpenBot on GitHub",
   "sitePage.site.primaryNavigation": "Primary navigation",
   "sitePage.site.siteMenu": "Site menu",
   "sitePage.site.openMenu": "Open menu",
