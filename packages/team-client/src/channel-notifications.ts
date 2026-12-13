@@ -5,7 +5,7 @@ import type {
   ServerNotificationLevel,
 } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
-import { type AgentNotificationChannel, agentNotificationLevel, replyPreview } from "./agent-notifications";
+import { type AgentNotificationChannel, agentNotificationLevel, plainPreview } from "./agent-notifications";
 
 export interface ChannelNotificationContent {
   title: string;
@@ -61,7 +61,7 @@ export function channelReplyNotifications(
     const body =
       reply.status === "failed"
         ? options.translate("notification.failed")
-        : (options.redact && replyPreview(reply.text, options.redact)) ||
+        : (options.redact && plainPreview(options.redact(reply.text))) ||
           options.translate("notification.channelMessage");
     const title = options.translate("notification.channelTitle", { agent: agent.name, channel: channel.name });
     return [{ title, body, channelId: channel.id, agentId }];

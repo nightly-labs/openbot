@@ -280,7 +280,7 @@ export function plainPreview(text: string): string | null {
   return previewText(markdownPreviewText(messageSummary(text, SUMMARY_LIMIT)));
 }
 
-export function replyPreview(reply: string, redact: (text: string) => string, readLimit?: number): string | null {
+function replyPreview(reply: string, redact: (text: string) => string, readLimit?: number): string | null {
   const html = htmlReplyText(reply);
   if (html !== null) return previewText(hideRedactionMarks(redact(html)));
   const text = redact(reply);
