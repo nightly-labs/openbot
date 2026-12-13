@@ -10,7 +10,7 @@ import {
 } from "./ipc-agent-dock";
 import type { ChatWindowTarget } from "./ipc-app-auth";
 import { integerInRange, isBoundedString, isIdentifier } from "./ipc-bounded-values";
-import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
+import { isBoolean, isDynamicRecord, isOneOf, isValueArray } from "./runtime-values";
 
 export const SCREEN_ASK_FILE = "screen-selection.png";
 export const SCREEN_ASK_MAX_BYTES = 20 * 1024 * 1024;
@@ -123,10 +123,10 @@ export function isScreenAskWorkspace(value: unknown): value is ScreenAskWorkspac
     isBoundedString(value.serverName, AGENT_DOCK_LIMITS.displayLabel) &&
     isIdentifier(value.agentId) &&
     (value.shortcut === null || isScreenAskShortcut(value.shortcut)) &&
-    Array.isArray(value.agents) &&
+    isValueArray(value.agents) &&
     value.agents.length <= INPUT_LIMITS.hostAgents &&
     value.agents.every(
-      (agent) =>
+      (agent): agent is ScreenAskWorkspace["agents"][number] =>
         isDynamicRecord(agent) &&
         (agent.mainChat === undefined || isBoolean(agent.mainChat)) &&
         isAgentDockAgent(agent),
