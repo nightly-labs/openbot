@@ -1,0 +1,396 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { ClientComputerAccess } from "@openbot/contracts/team-protocol/client-computer-v1";
+import {
+  CLIENT_COMPUTER_ROUTES,
+  decodeClientComputerAnswer,
+  decodeClientComputerPresence,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
+import { Effect } from "effect";
+import { runUserComputerTool, userComputerTurnNote } from "../src/backend/agent/client-computer-tools";
+import {
+  type ClientComputerApproval,
+  type ClientComputerApprovalRequest,
+  ClientComputerClient,
+} from "../src/main/client-computer-client";
+import { ClientComputerHub } from "../src/main/client-computer-hub";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const OUT = join(ROOT, ".openbot-build", "client-computer-e2e");
+const SERVER_ID = "server-vps";
+const MEMBER_ID = "member-bob";
+const SESSION_ID = "session-bob-desktop";
+const SECOND_SESSION_ID = "session-bob-linux";
+const AGENT = { id: "agent-ada", name: "Ada" };
+const OTHER_AGENT = { id: "agent-max", name: "Max" };
+const PIXEL = Buffer.from("e2e-picture").toString("base64");
+
+type Answer = ClientComputerApproval | "never";
+
+interface Check {
+  name: string;
+  passed: boolean;
+  evidence: unknown;
+}
+
+interface ToolResult {
+  success: boolean;
+  contentItems: { type: string; text?: string; imageUrl?: string }[];
+}
+
+const checks: Check[] = [];
+
+function check(name: string, passed: boolean, evidence: unknown): void {
+  checks.push({ name, passed, evidence });
+  process.stdout.write(`${passed ? "ok" : "FAIL"} ${name}\n`);
+}
+
+function text(result: ToolResult): string {
+  return result.contentItems.flatMap((item) => (item.text === undefined ? [] : [item.text])).join("\n");
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function until(ready: () => boolean | Promise<boolean>, ms = 5_000): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await ready()) return true;
+    await new Promise((wake) => setTimeout(wake, 25));
+  }
+  return ready();
+}
+
+async function main() {
+  const home = await mkdtemp(join(tmpdir(), "openbot-client-computer-"));
+  const settings: { sharing: boolean; access: ClientComputerAccess } = { sharing: true, access: "ask" };
+  const hub = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 15_000 });
+  const posts: { route: string; body: unknown; accepted: boolean }[] = [];
+  const asked: ClientComputerApprovalRequest[] = [];
+  const answers: Answer[] = [];
+  const opened: string[] = [];
+  let openDialogs = 0;
+  const machine = { id: "machine-bob-mac", name: "bob-mac" };
+
+  const client: ClientComputerClient = new ClientComputerClient(
+    {
+      computerId: () => machine.id,
+      computerName: () => machine.name,
+      renameComputer: async (name) => {
+        machine.name = name;
+        client.reconcile();
+      },
+      sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
+      access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
+      serverName: () => "Team VPS",
+      post: async (_serverId, route, body) => {
+        const wire = JSON.parse(JSON.stringify(body));
+        if (route === CLIENT_COMPUTER_ROUTES.presence) {
+          hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
+          posts.push({ route, body: wire, accepted: true });
+          return;
+        }
+        const accepted = hub.resolve(MEMBER_ID, SESSION_ID, decodeClientComputerAnswer(wire));
+        posts.push({ route, body: wire, accepted });
+        if (!accepted) throw new Error("404 clientComputerCommandUnknown");
+      },
+    },
+    {
+      approve: (request, signal) => {
+        asked.push(request);
+        const answer = answers.shift() ?? "never";
+        if (answer !== "never") return Promise.resolve(answer);
+        openDialogs += 1;
+        return new Promise((resolveAnswer) =>
+          signal.addEventListener(
+            "abort",
+            () => {
+              openDialogs -= 1;
+              resolveAnswer("deny");
+            },
+            { once: true },
+          ),
+        );
+      },
+      screenshot: async () => ({ base64: PIXEL, width: 1440, height: 900 }),
+      imageFile: async () => ({ base64: PIXEL, width: 16, height: 16 }),
+      open: async (target) => {
+        opened.push(target);
+      },
+    },
+    { platform: process.platform, home, shell: process.env.SHELL, environment: process.env },
+  );
+  const secondHome = await mkdtemp(join(tmpdir(), "openbot-client-computer-linux-"));
+  const second = new ClientComputerClient(
+    {
+      computerId: () => "machine-bob-linux",
+      computerName: () => "Build box",
+      renameComputer: async () => undefined,
+      sharedServerIds: () => [SERVER_ID],
+      access: () => "full",
+      serverName: () => "Team VPS",
+      post: async (_serverId, route, body) => {
+        const wire = JSON.parse(JSON.stringify(body));
+        if (route === CLIENT_COMPUTER_ROUTES.presence)
+          hub.setPresence(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerPresence(wire));
+        else if (!hub.resolve(MEMBER_ID, SECOND_SESSION_ID, decodeClientComputerAnswer(wire)))
+          throw new Error("404 clientComputerCommandUnknown");
+      },
+    },
+    {
+      approve: async () => "deny",
+      screenshot: async () => ({ base64: PIXEL, width: 1, height: 1 }),
+      imageFile: async () => null,
+      open: async () => undefined,
+    },
+    { platform: process.platform, home: secondHome, shell: process.env.SHELL, environment: process.env },
+  );
+  hub.subscribe((memberId, sessionId, event) => {
+    if (memberId !== MEMBER_ID) return false;
+    if (sessionId === SESSION_ID) client.receive(SERVER_ID, event);
+    else if (sessionId === SECOND_SESSION_ID) second.receive(SERVER_ID, event);
+    else return false;
+    return true;
+  });
+  const tool = (args: unknown, agent = AGENT) => Effect.runPromise(runUserComputerTool(hub, [MEMBER_ID], agent, args));
+  const shared = () => hub.computers(MEMBER_ID)[0] ?? null;
+
+  try {
+    client.reconcile();
+    const announced = await until(() => shared() !== null);
+    check(
+      "the client announces the shared computer with its id and name to the host",
+      announced && shared()?.home === home && shared()?.id === machine.id && shared()?.name === "bob-mac",
+      { computer: shared() },
+    );
+
+    answers.push("allow");
+    const ran = await tool({ action: "run", command: "printf 'hello\\n'; pwd; exit 3", cwd: "~" });
+    check(
+      "a run command asks once, runs in the real shell in the home folder and returns the exit code and output",
+      ran.success &&
+        text(ran).startsWith("Exit code: 3") &&
+        text(ran).includes("hello") &&
+        text(ran).includes(home.split("/").at(-1) ?? home) &&
+        asked.length === 1 &&
+        asked[0]?.agentName === "Ada" &&
+        asked[0]?.serverName === "Team VPS",
+      { ran, asked },
+    );
+
+    answers.push("deny");
+    const denied = await tool({ action: "write_file", path: "~/denied.txt", text: "no" });
+    const deniedFileExists = await readFile(join(home, "denied.txt")).then(
+      () => true,
+      () => false,
+    );
+    check(
+      "a denied action does nothing and tells the agent that the person denied it",
+      !denied.success && text(denied).startsWith("The person denied this action") && !deniedFileExists,
+      { denied, deniedFileExists },
+    );
+
+    answers.push("always");
+    const wrote = await tool({ action: "write_file", path: "notes/today.md", text: "first line\n" });
+    const appended = await tool({
+      action: "write_file",
+      path: "~/notes/today.md",
+      text: "second line\n",
+      append: true,
+    });
+    const read = await tool({ action: "read_file", path: "~/notes/today.md" });
+    const onDisk = await readFile(join(home, "notes", "today.md"), "utf8");
+    await writeFile(join(home, "blob.bin"), Buffer.from([1, 0, 2, 0, 3]));
+    const binary = await tool({ action: "read_file", path: "~/blob.bin" });
+    const listed = await tool({ action: "list_directory", path: "~" });
+    const missing = await tool({ action: "read_file", path: "~/nothing.txt" });
+    check(
+      "always allow skips the next questions; write, append, read, binary detection, list and a missing file work on the real disk",
+      wrote.success &&
+        appended.success &&
+        read.success &&
+        text(read) === "first line\nsecond line\n" &&
+        onDisk === "first line\nsecond line\n" &&
+        binary.success &&
+        text(binary).includes("is a binary file") &&
+        listed.success &&
+        /^notes\/$/mu.test(text(listed)) &&
+        /^blob\.bin {2}5 B$/mu.test(text(listed)) &&
+        !missing.success &&
+        text(missing).startsWith("The file or folder does not exist") &&
+        asked.length === 3,
+      { wrote, appended, read, binary, listed, missing, questions: asked.length },
+    );
+
+    const started = Date.now();
+    const slow = await tool({
+      action: "run",
+      command: `echo $$ > "${join(home, "shell.pid")}"; sleep 30 & echo $! > "${join(home, "sleep.pid")}"; wait`,
+      timeoutMs: 1_000,
+    });
+    const elapsed = Date.now() - started;
+    const pids = await Promise.all(
+      ["shell.pid", "sleep.pid"].map(async (name) => Number((await readFile(join(home, name), "utf8")).trim())),
+    );
+    const ended = await until(() => pids.every((pid) => !alive(pid)));
+    check(
+      "a command past its time limit is stopped with its whole process group, and the agent is told",
+      slow.success && text(slow).startsWith("The command did not finish in 1 seconds") && elapsed < 8_000 && ended,
+      { slow, elapsed, pids, ended },
+    );
+
+    const picture = await tool({ action: "screenshot" });
+    const opening = await tool({ action: "open", target: "https://example.com/" });
+    check(
+      "a screenshot comes back as a picture, and open passes a web link to the person's apps",
+      picture.success &&
+        picture.contentItems.some(
+          (item) => "imageUrl" in item && item.imageUrl === `data:image/jpeg;base64,${PIXEL}`,
+        ) &&
+        text(picture) === "Screenshot of the main display (1440x900)" &&
+        opening.success &&
+        opened.includes("https://example.com/"),
+      { picture: text(picture), opening, opened },
+    );
+
+    const questionsBeforeRename = asked.length;
+    const renamed = await tool({ action: "rename_machine", name: "  Work   Mac " }, OTHER_AGENT);
+    const renamedOnHost = await until(() => shared()?.name === "Work Mac");
+    check(
+      "rename_machine renames the computer without a question, and the host and the next turn note use the new name",
+      renamed.success &&
+        text(renamed).includes('"bob-mac" to "Work Mac"') &&
+        machine.name === "Work Mac" &&
+        renamedOnHost &&
+        asked.length === questionsBeforeRename &&
+        userComputerTurnNote(hub.computers(MEMBER_ID)).includes('"Work Mac"'),
+      { renamed, machine, questions: asked.length - questionsBeforeRename },
+    );
+
+    second.reconcile();
+    const both = await until(() => hub.computers(MEMBER_ID).length === 2);
+    const machines = await tool({ action: "list_machines" });
+    const unnamed = await tool({ action: "run", command: "pwd" });
+    const onSecond = await tool({ action: "run", command: "pwd", machine: "build BOX" });
+    const onFirst = await tool({ action: "list_directory", path: "~", machine: "machine-bob-mac" });
+    const unknown = await tool({ action: "screenshot", machine: "Laptop" });
+    const note = userComputerTurnNote(hub.computers(MEMBER_ID));
+    check(
+      "with two computers the agent lists them, must name one, reaches each by name or id, and an unknown name fails",
+      both &&
+        machines.success &&
+        text(machines).includes('"Build box" (') &&
+        text(machines).includes("id machine-bob-mac") &&
+        !unnamed.success &&
+        text(unnamed).includes('2 computers: "Build box", "Work Mac"') &&
+        onSecond.success &&
+        text(onSecond).includes(secondHome.split("/").at(-1) ?? secondHome) &&
+        onFirst.success &&
+        text(onFirst).startsWith(home) &&
+        !unknown.success &&
+        text(unknown).startsWith('No shared computer has the name "Laptop"') &&
+        note.includes("shares 2 of their own computers") &&
+        note.includes('"Build box"'),
+      { machines, unnamed, onSecond, onFirst, unknown, note },
+    );
+    const commandsBefore = posts.filter((post) => post.route !== CLIENT_COMPUTER_ROUTES.presence).length;
+    const duplicate = await tool({ action: "rename_machine", name: "build  BOX", machine: "Work Mac" });
+    const unchanged = await tool({ action: "rename_machine", name: "Work Mac", machine: "work   mac" });
+    const commandsAfter = posts.filter((post) => post.route !== CLIENT_COMPUTER_ROUTES.presence).length;
+    check(
+      "rename_machine refuses the name of another shared computer and answers a same-name rename on the host, with no command sent",
+      !duplicate.success &&
+        text(duplicate).startsWith('Another shared computer already has the name "Build box"') &&
+        unchanged.success &&
+        text(unchanged) === 'The computer already has the name "Work Mac".' &&
+        machine.name === "Work Mac" &&
+        commandsAfter === commandsBefore,
+      { duplicate, unchanged, commands: commandsAfter - commandsBefore },
+    );
+
+    const hidden = await tool({
+      action: "rename_machine",
+      name: "Desk\u200b\u202etop\u0007Mac\n",
+      machine: "machine-bob-mac",
+    });
+    const hiddenOnHost = await until(() =>
+      hub.computers(MEMBER_ID).some((computer) => computer.name === "Desktop Mac"),
+    );
+    const restored = await tool({ action: "rename_machine", name: "Work Mac", machine: "Desktop Mac" });
+    const restoredOnHost = await until(() => hub.computers(MEMBER_ID).some((computer) => computer.name === "Work Mac"));
+    check(
+      "rename_machine removes control and format characters from the name before other agents see it",
+      hidden.success && machine.name === "Work Mac" && hiddenOnHost && restored.success && restoredOnHost,
+      { hidden, restored, machine },
+    );
+
+    second.dispose();
+    await until(() => hub.computers(MEMBER_ID).length === 1);
+
+    settings.access = "full";
+    client.reconcile();
+    await until(() => shared()?.access === "full");
+    const before = asked.length;
+    const fullRun = await tool({ action: "run", command: "echo full" });
+    check(
+      "with full access the host sees the mode and no question is shown",
+      fullRun.success && text(fullRun).includes("full") && asked.length === before,
+      { fullRun, questions: asked.length - before },
+    );
+
+    settings.access = "ask";
+    client.reconcile();
+    await until(() => shared()?.access === "ask");
+    const pending = tool({ action: "run", command: "echo should-not-run > never.txt", cwd: "~" });
+    const dialogOpen = await until(() => openDialogs === 1);
+    settings.sharing = false;
+    client.reconcile();
+    const stopped = await pending;
+    const dialogClosed = await until(() => openDialogs === 0);
+    const neverRan = await readFile(join(home, "never.txt")).then(
+      () => false,
+      () => true,
+    );
+    check(
+      "after full access, ask mode asks again; turning sharing off closes the open question, ends the call and runs nothing",
+      dialogOpen &&
+        dialogClosed &&
+        neverRan &&
+        !stopped.success &&
+        text(stopped).includes("does not share a computer") &&
+        shared() === null,
+      { stopped, dialogOpen, dialogClosed, neverRan },
+    );
+
+    const afterStop = await tool({ action: "screenshot" });
+    check(
+      "while sharing is off the agent gets not-shared and no command reaches the computer",
+      !afterStop.success && text(afterStop) === text(stopped),
+      { afterStop },
+    );
+  } finally {
+    client.dispose();
+    second.dispose();
+    hub.dispose();
+    await rm(home, { recursive: true, force: true });
+    await rm(secondHome, { recursive: true, force: true });
+  }
+
+  await mkdir(OUT, { recursive: true });
+  const passed = checks.every((entry) => entry.passed);
+  await writeFile(
+    join(OUT, "report.json"),
+    `${JSON.stringify({ passed, platform: process.platform, shell: process.env.SHELL ?? null, checks, posts }, null, 2)}\n`,
+  );
+  process.stdout.write(`report: ${join(OUT, "report.json")}\n`);
+  if (!passed) process.exit(1);
+}
+
+await main();
