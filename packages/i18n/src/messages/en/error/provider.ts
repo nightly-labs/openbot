@@ -523,6 +523,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSignInStopped": "The sign-in stopped before it was complete.",
   "error.provider.geminiNoBrowserUseCode":
     "This computer has no browser for the Google sign-in. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Add account with code, open the link on any device, then paste the code.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini could not open the sign-in page. Install a browser and xdg-utils, then connect from a desktop session on this host. A server with no desktop cannot complete this sign-in.",
   "error.provider.geminiBrowserOpenFailed":
@@ -605,6 +609,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.accountLimit": "{provider} can hold at most {limit} accounts.",
   "error.provider.accountNotFound": "This {provider} account is not on this computer. Refresh and try again.",
   "error.provider.accountAlreadyAdded": "This {provider} account is already connected.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google signed in with a {provider} account that is already connected. Google uses the account that is signed in to your web browser. To add another account, select Add account with code, then choose the account on the Google page.",
   "error.provider.accountDefault": "The first {provider} account cannot be removed.",
   "error.provider.accountUsesKey":
     "This {provider} account uses the saved API key and has no sign-in. Change the key in Server settings → Providers.",
@@ -662,6 +668,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museRequestUnsupported": "Unsupported Muse server request.",
   "error.provider.museConnectionFailed":
     "Muse connection failed. Resume the conversation to recover its saved history.",
+  "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
   "error.provider.museUnknownSession": "Unknown Muse session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse must support session MCP servers.",

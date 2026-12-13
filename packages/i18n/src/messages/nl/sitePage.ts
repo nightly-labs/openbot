@@ -454,6 +454,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Alle abonnementen en functies",
   "sitePage.site.download": "Downloaden",
   "sitePage.site.app": "App",
+  "sitePage.site.github": "OpenBot op GitHub",
   "sitePage.site.primaryNavigation": "Hoofdnavigatie",
   "sitePage.site.siteMenu": "Sitemenu",
   "sitePage.site.openMenu": "Menu openen",

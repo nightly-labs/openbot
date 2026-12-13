@@ -1,4 +1,5 @@
 import { Deferred, Effect } from "effect";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { runTeamEffect } from "./effect-boundary";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "./remote-directory";
 
@@ -22,10 +23,10 @@ export function createRemoteAccountRefresh<E>(
   let checkedAt = Number.NEGATIVE_INFINITY;
   let revision = 0;
   let consecutiveFailures = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ClientTimer | null = null;
 
   function cancelTimer() {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) clientRuntime.clearTimeout(timer);
     timer = null;
   }
 
@@ -36,7 +37,10 @@ export function createRemoteAccountRefresh<E>(
   function schedule() {
     cancelTimer();
     if (!active || disposed || pending) return;
-    timer = setTimeout(() => void runTeamEffect(refresh()).catch(() => undefined), Math.max(0, due() - now()));
+    timer = clientRuntime.setTimeout(
+      () => void runTeamEffect(refresh()).catch(() => undefined),
+      Math.max(0, due() - now()),
+    );
   }
 
   const refresh = Effect.fn("RemoteAccountRefresh.refresh")(function* (force = false) {

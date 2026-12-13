@@ -484,7 +484,7 @@ export function createServerConversationState(keepSidePanelFiles = false) {
   const [sidePanelShown, setSidePanelShown] = createSignal(storedSidePanels.shown);
   if (keepSidePanelFiles) writeSidePanelsOnChange(sidePanels, rightPanels);
   const [settingsProvider, setSettingsProvider] = createSignal<AgentProviderId>("codex");
-  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6-luna");
+  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6.3-astra");
   const [settingsReasoning, setSettingsReasoning] = createSignal<AgentReasoningEffort>("medium");
   const [browserAddress, setBrowserAddress] = createSignal("https://www.google.com");
   const [sidebarFilePreview, writeSidebarFilePreview] = createSignal<SidebarFilePreview | null>(null);

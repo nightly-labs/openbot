@@ -448,6 +448,7 @@ export const messages = {
   "sitePage.referral.prices.all": "すべてのプランと機能",
   "sitePage.site.download": "ダウンロード",
   "sitePage.site.app": "アプリ",
+  "sitePage.site.github": "OpenBot の GitHub",
   "sitePage.site.primaryNavigation": "メインナビゲーション",
   "sitePage.site.siteMenu": "サイトメニュー",
   "sitePage.site.openMenu": "メニューを開く",

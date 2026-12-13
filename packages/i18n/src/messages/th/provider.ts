@@ -173,6 +173,7 @@ export const messages = {
   "provider.effort.xhigh": "สูงพิเศษ",
   "provider.effort.max": "สูงสุด",
   "provider.effort.ultra": "อัลตรา",
+  "provider.effort.persistent": "ต่อเนื่อง",
   "provider.museKey.title": "คีย์ API ของ Meta สำหรับ Muse",
   "provider.museKey.description": "บันทึกคีย์ API ของ Meta บนโฮสต์ หรือใช้ Muse CLI เพื่อลงชื่อเข้าใช้",
   "provider.museKey.label": "คีย์ API ของ Meta",

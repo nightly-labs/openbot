@@ -183,6 +183,7 @@ export const messages = {
   "provider.effort.xhigh": "超高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "持續",
   "provider.museKey.title": "用於 Muse 的 Meta API 金鑰",
   "provider.museKey.description": "可以在主機上儲存 Meta API 金鑰，也可以用 Muse CLI 登入。",
   "provider.museKey.label": "Meta API 金鑰",

@@ -246,6 +246,7 @@ export function MobileChatView({
   const focusEnded = useRef(false);
   const clearFocus = useCallback(() => {
     focusEnded.current = true;
+    focusRef.current = null;
     setFocus(null);
   }, []);
   const request = useRef(0);
@@ -257,6 +258,8 @@ export function MobileChatView({
     const messageId = pending?.messageId ?? null;
     const stored = () =>
       Boolean(messageId && conversationStore.get(agent.id)?.messages.some((message) => message.id === messageId));
+    const stillFocused = () => request.current === id && focusRef.current?.messageId === messageId;
+    const readAround = (target: string) => loadConversationAround(agent.id, target, agent.serverId, stillFocused);
     const readLatest = async () => {
       if (conversationStore.isUpToDate(agent.id)) return;
       const kept = Boolean(conversationStore.get(agent.id));
@@ -271,19 +274,14 @@ export function MobileChatView({
       if (pending?.unread && stored()) {
         setFocus((current) => (current?.messageId === pending.messageId ? { ...current, loaded: true } : current));
         await readLatest();
-        if (
-          request.current === id &&
-          !stored() &&
-          !(await loadConversationAround(agent.id, pending.messageId, agent.serverId)) &&
-          request.current === id
-        )
-          setFocus(null);
+        if (stillFocused() && !stored() && !(await readAround(pending.messageId)) && stillFocused()) setFocus(null);
         return;
       }
       if (pending?.unread) {
         await readLatest();
-        if (!stored() && !(await loadConversationAround(agent.id, pending.messageId, agent.serverId))) {
-          if (request.current === id) setFocus(null);
+        if (!stillFocused()) return;
+        if (!stored() && !(await readAround(pending.messageId))) {
+          if (stillFocused()) setFocus(null);
           return;
         }
         if (request.current === id)
@@ -291,8 +289,9 @@ export function MobileChatView({
         return;
       }
       if (messageId && !stored()) {
-        if (!(await loadConversationAround(agent.id, messageId, agent.serverId))) {
-          if (request.current === id) setFocus(null);
+        if (!(await readAround(messageId))) {
+          if (!stillFocused()) return;
+          setFocus(null);
           await loadLatestMessages(agent.id, agent.serverId);
           return;
         }
@@ -515,6 +514,8 @@ export function MobileChatView({
       ) : null,
     [workChannel, workActivity, agent.id, agent.serverId, signInProvider],
   );
+  const canPlaceFocus =
+    focus && (focus.loaded || conversation?.messages.some((message) => message.id === focus.messageId));
   return (
     <ChatView
       target={target}
@@ -553,7 +554,7 @@ export function MobileChatView({
       onPromptSuggestionUsed={clearPromptSuggestion}
       threadId={threadId}
       approvals={approvals}
-      readBoundary={latest ? `${latest.id}:${latest.status}` : null}
+      readBoundary={latest && !focus ? `${latest.id}:${latest.status}` : null}
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={conversation?.pageInfo.hasOlder ?? false}
@@ -563,7 +564,7 @@ export function MobileChatView({
       loadOlder={loadOlder}
       focusMessageId={focus && (!focus.unread || focus.loaded) ? focus.messageId : null}
       focusUnread={focus?.unread ?? false}
-      holdOpening={focus !== null && online}
+      holdOpening={online && Boolean(canPlaceFocus)}
       catchingUp={catchingUp}
       onFocusPlaced={clearFocus}
       detached={detached}

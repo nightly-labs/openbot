@@ -1,3 +1,4 @@
+import { parseJsonValue } from "../json-value";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
 import { decodeSyncClientMessage, type SyncClientMessage } from "./sync-v1";
@@ -114,7 +115,7 @@ export interface TeamProtocolV2FileChunk {
   bytes: Uint8Array;
 }
 
-export function decodeTeamProtocolV2RpcFrame(value: string | unknown): TeamProtocolV2RpcFrame {
+export function decodeTeamProtocolV2RpcFrame(value: unknown): TeamProtocolV2RpcFrame {
   const frame = decodeJsonFrame(value);
   if (!isDynamicRecord(frame) || frame.version !== 2 || !isString(frame.type) || !identifier(frame.requestId)) {
     throw invalid("RPC frame");
@@ -140,7 +141,7 @@ export function decodeTeamProtocolV2RpcFrame(value: string | unknown): TeamProto
   throw invalid("RPC frame");
 }
 
-export function decodeTeamProtocolV2AuthFrame(value: string | unknown): TeamProtocolV2AuthFrame {
+export function decodeTeamProtocolV2AuthFrame(value: unknown): TeamProtocolV2AuthFrame {
   const frame = decodeJsonFrame(value);
   if (!isDynamicRecord(frame) || frame.version !== 2 || !isString(frame.type)) throw invalid("auth frame");
   if (
@@ -256,7 +257,7 @@ function stringList(value: unknown, maximum: number): value is string[] {
   return Array.isArray(value) && value.length <= maximum && value.every((item) => text(item, 128));
 }
 
-export function decodeTeamProtocolV2EventFrame(value: string | unknown): TeamProtocolV2EventFrame {
+export function decodeTeamProtocolV2EventFrame(value: unknown): TeamProtocolV2EventFrame {
   const frame = decodeJsonFrame(value);
   if (!isDynamicRecord(frame) || frame.version !== 2 || !isString(frame.type)) throw invalid("event frame");
   if (frame.type === "event" && sequence(frame.sequence) && isJson(frame.payload)) {
@@ -315,7 +316,7 @@ function syncControl(control: DynamicRecord): SyncClientMessage | null {
 }
 
 export function decodeTeamProtocolV2FileControlFrame(
-  value: string | unknown,
+  value: unknown,
   fileRequestId = false,
 ): TeamProtocolV2FileControlFrame {
   const frame = decodeJsonFrame(value);
@@ -496,7 +497,7 @@ function isJson(value: unknown, depth = 0): value is TeamProtocolV2Json {
 function decodeJsonFrame(value: unknown): DynamicRecord | null {
   if (!isString(value)) return isDynamicRecord(value) ? value : null;
   if (byteLength(value) > TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES) throw invalid("JSON frame size");
-  const parsed = JSON.parse(value);
+  const parsed = parseJsonValue(value);
   return isDynamicRecord(parsed) ? parsed : null;
 }
 

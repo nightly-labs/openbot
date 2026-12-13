@@ -31,7 +31,6 @@ import {
   decodeStorageDisk,
   decodeStorageUsage,
   type HiddenAgent,
-  INSTANCE_TRANSFER_LIMITS,
   isAgentMemory,
   isClientAgentModelOption,
   isKnownAgentProvider,
@@ -182,6 +181,7 @@ import { HOST_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-up
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
+import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_REMOTE_BYTES,
@@ -254,6 +254,7 @@ import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
@@ -453,6 +454,7 @@ import {
   discardAgentImport,
   discardInstanceTransfer,
   downloadInstanceTransfer,
+  instanceTransferSizeRefusal,
   listAgentTasks,
   listAgentThreadBranches,
   listAgentThreadReads,
@@ -461,6 +463,7 @@ import {
   listMessagePins,
   loadInstanceTransferSummary,
   markAgentThreadRead,
+  prepareVoiceAgent,
   readAgentMemories,
   readAgentMemorySelection,
   readAgentTask,
@@ -622,6 +625,7 @@ type HostRequestActions = Pick<
   | "loadAgentVoices"
   | "setAgentLiveVoice"
   | "startLiveVoice"
+  | "prepareVoiceAgent"
   | "stopLiveVoice"
   | "compactContext"
   | "deleteAgentHistory"
@@ -1213,8 +1217,9 @@ export function createHostRequestActions({
       runTeamRequest(stageInstanceTransfer(transferAdmin(serverId, onProgress), upload)),
     stageInstanceTransferFile: async (file, serverId, onProgress) => {
       if (has(serverId, INSTANCE_TRANSFER_CHUNKS_CAPABILITY)) {
-        if (file.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
-          throw new Error(sourceText("error.import.transferTooLarge"));
+        const large = has(serverId, INSTANCE_TRANSFER_LARGE_CAPABILITY);
+        const refusal = instanceTransferSizeRefusal(file.size, large);
+        if (refusal) throw new Error(sourceText(refusal));
         let part = { offset: 0, length: 0 };
         const request = transferAdmin(serverId, (fraction) =>
           onProgress?.((part.offset + fraction * part.length) / file.size),
@@ -1223,7 +1228,9 @@ export function createHostRequestActions({
           part = { offset, length };
           return file.readBytes(offset, length);
         };
-        return runTeamRequest(stageInstanceTransferInParts(request, { name: file.name, size: file.size, readBytes }));
+        return runTeamRequest(
+          stageInstanceTransferInParts(request, { name: file.name, size: file.size, readBytes }, undefined, large),
+        );
       }
       if (file.size > INSTANCE_TRANSFER_REMOTE_BYTES)
         throw new Error(sourceText("error.import.transferRemoteTooLarge"));
@@ -1995,6 +2002,10 @@ export function createHostRequestActions({
           }),
         )
       ).agents,
+    prepareVoiceAgent: async (agentId, serverId) => {
+      if (has(serverId, VOICE_AGENT_PREPARE_CAPABILITY))
+        await runTeamRequest(prepareVoiceAgent(teamApi(serverId), agentId));
+    },
     startLiveVoice: async (input, serverId) =>
       runTeamRequest(
         startLiveVoice(capabilityApi(serverId, LIVE_VOICE_CAPABILITY, "mobile.chat.liveVoice.gptUnsupported"), input),

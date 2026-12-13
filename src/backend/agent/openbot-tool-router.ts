@@ -216,6 +216,7 @@ import {
 } from "./channel-agent-tools";
 import type { ChatVisualPreviewHost } from "./chat-visual-preview";
 import { type ClientBrowser, isClientBrowserCall, runClientBrowserTool, withClientTabs } from "./client-browser-tools";
+import { type ClientComputer, runUserComputerTool, USER_COMPUTER_TOOL } from "./client-computer-tools";
 import { handleSetCommitCoAuthorTool, type SetCommitCoAuthor } from "./commit-co-author-tool";
 import type { ConversationRuntime } from "./conversation-runtime";
 import {
@@ -395,6 +396,10 @@ const AGENT_MEMORY_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const LISTED_DESCRIPTION_LENGTH = 300;
+
+const MARKETPLACE_APP_PLATFORMS: Readonly<Record<string, readonly string[]>> = {
+  whatsapp: ["whatsapp", "whatsapp-agent"],
+};
 
 const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
   "not-found": "That message cannot be pinned: it is still streaming, it is a status line, or it was deleted.",
@@ -624,6 +629,7 @@ export interface OpenBotToolRouterOptions {
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
+  clientComputer?: ClientComputer | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
   hooks: OpenBotToolRouterHooks;
 }
@@ -692,6 +698,7 @@ export class OpenBotToolRouter {
   readonly #browser: AgentBrowserHost;
   readonly #browserUploads: BrowserUploads;
   readonly #clientBrowser: ClientBrowser | null;
+  readonly #clientComputer: ClientComputer | null;
   readonly #fromChrome: (deliveryId: string) => boolean;
   readonly #attachments: AttachmentGateway;
   readonly #channels: ChannelService;
@@ -776,6 +783,7 @@ export class OpenBotToolRouter {
     this.#browser = options.browser;
     this.#browserUploads = options.browserUploads;
     this.#clientBrowser = options.clientBrowser ?? null;
+    this.#clientComputer = options.clientComputer ?? null;
     this.#fromChrome = options.fromChrome ?? (() => false);
     this.#attachments = options.attachments;
     this.#channels = options.channels;
@@ -1180,6 +1188,22 @@ export class OpenBotToolRouter {
                 toolRequest.params,
                 toolRequest.params.tool,
               );
+              return;
+            }
+            if (toolRequest.params.tool === USER_COMPUTER_TOOL) {
+              const signal = toolRequest.signal;
+              if (signal?.aborted) return;
+              const agentId = this.#conversation.agentForThread(toolRequest.params.threadId);
+              if (!agentId) throw new Error("The OpenBot agent is unknown.");
+              const agent = this.#conversation.requireKnownAgent(agentId);
+              const result = yield* runUserComputerTool(
+                this.#clientComputer,
+                this.#computerRequesters(agentId, toolRequest.params.turnId),
+                { id: agentId, name: agent.name },
+                toolRequest.params.arguments,
+              ).pipe(Effect.raceFirst(requestAborted(signal)));
+              if (!signal?.aborted && client.running)
+                client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));
               return;
             }
             if (toolRequest.params.tool === "capture_screen" || toolRequest.params.tool === "list_capture_sources") {
@@ -3142,9 +3166,10 @@ export class OpenBotToolRouter {
           detail: { appId },
         });
       };
+      const appPlatforms = MARKETPLACE_APP_PLATFORMS[args.app] ?? [args.app];
       const enabled = this.#messaging.store
         .connections()
-        .filter((record) => record.enabled && record.lastErrorCode === null && record.platform === args.app);
+        .filter((record) => record.enabled && record.lastErrorCode === null && appPlatforms.includes(record.platform));
       const connected = enabled.filter((record) => !this.#messaging.keysUnreadable(record.connectionId));
       const connection = connected[0];
       if (connection) {
@@ -3998,6 +4023,14 @@ export class OpenBotToolRouter {
       ids.add(this.#mailbox.senderMember(delivery.messageId)?.id ?? SIGNED_OUT_CHANNEL_MEMBER_ID);
     }
     return [...ids];
+  }
+
+  #computerRequesters(agentId: string, turnId: string): string[] {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    if (!deliveries.length || deliveries.some(({ delivery }) => delivery.sender.kind !== "user")) return [];
+    const members = new Set(deliveries.map(({ delivery }) => this.#mailbox.senderMember(delivery.messageId)?.id));
+    const [memberId, ...others] = [...members];
+    return memberId === undefined || others.length ? [] : [memberId];
   }
 
   #chromeRequesters(agentId: string, turnId: string): string[] {

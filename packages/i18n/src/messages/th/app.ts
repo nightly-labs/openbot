@@ -32,7 +32,6 @@ export const messages = {
   "app.provider.restartFailed": "รีสตาร์ต {name} ไม่สำเร็จ",
   "app.provider.included": "{name} รวมอยู่ใน OpenBot แล้ว",
   "app.clipboard.copyFailed": "คัดลอกข้อความไม่สำเร็จ",
-  "app.voice.tooLong": "การบันทึกเสียงจำกัดไว้ที่ 10 นาที",
   "app.avatar.type": "เลือกรูปภาพ PNG, JPEG, GIF หรือ WebP",
   "app.avatar.size": "เลือกรูปภาพที่เล็กกว่า 10 MB",
   "app.avatar.processingUnavailable": "ไม่สามารถประมวลผลรูปภาพได้ในขณะนี้",

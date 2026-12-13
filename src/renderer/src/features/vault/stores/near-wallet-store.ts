@@ -40,12 +40,12 @@ export function createNearWalletStore(api: () => NearWalletDesktopApi = () => se
   return {
     state,
     actions,
-    refresh: async () => {
+    refresh: async (wallet = api()) => {
       const current = ++request;
-      const status = await api().status();
+      const status = await wallet.status();
       if (current === request) show(status);
     },
-    subscribe: () => api().onChanged(show),
+    subscribe: (wallet = api()) => wallet.onChanged(show),
     reset: () => show(structuredClone(NO_NEAR_WALLET)),
   };
 }

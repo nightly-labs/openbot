@@ -7,6 +7,7 @@ import {
   MessageCircleQuestionMark,
   Plus,
   Puzzle,
+  Scan,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, Show } from "solid-js";
@@ -19,6 +20,7 @@ export interface ComposerAddMenuProps {
   disabled: boolean;
   attachDisabled?: boolean | undefined;
   onAttach?: (() => void) | undefined;
+  onAskScreen?: (() => void) | undefined;
   onPickSkill?: (() => void) | undefined;
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
@@ -74,6 +76,14 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
                 <File aria-hidden="true" />
                 <span>{t("composer.add.files")}</span>
               </DropdownMenu.Item>
+            </Show>
+            <Show when={props.onAskScreen}>
+              {(ask) => (
+                <DropdownMenu.Item onSelectAfterClose={() => ask()()}>
+                  <Scan aria-hidden="true" />
+                  <span>{t("agent.screenAsk.title")}</span>
+                </DropdownMenu.Item>
+              )}
             </Show>
             <Show when={props.onPickSkill}>
               <DropdownMenu.Item

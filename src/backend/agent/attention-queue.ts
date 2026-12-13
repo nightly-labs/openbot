@@ -6,7 +6,7 @@ import type {
   BrowserTakeoverRequest,
   ConversationMessage,
 } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
   ATTENTION_QUEUE_ITEM_LIMIT,
   ATTENTION_QUEUE_PICTURE_LIMIT,
@@ -49,7 +49,7 @@ function clip(text: string, limit: number): string {
   return `${kept}…`;
 }
 
-const plain = (text: string, limit: number) => clip(markdownPreviewText(text), limit);
+const plain = (text: string, limit: number) => clip(markdownPreviewText(markdownPreviewSource(text)), limit);
 
 const finishedThread = (task: AgentTask) => task.state === "idle" && task.outcome !== null;
 

@@ -13,6 +13,7 @@ import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import type {
+  AgentEvent,
   AgentStatus,
   AppVariant,
   BrowserDisplayState,
@@ -69,6 +70,8 @@ import {
   BrowserWindow,
   clipboard,
   desktopCapturer,
+  dialog,
+  globalShortcut,
   Menu,
   Notification,
   nativeImage,
@@ -233,6 +236,9 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
+import { ClientComputerClient } from "./client-computer-client";
+import { electronComputerDevice } from "./client-computer-device";
+import { ClientComputerHub } from "./client-computer-hub";
 import { createComputerIdle } from "./computer-idle";
 import { ComputerUseDisplayAwake, caffeinateDisplayHold } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
@@ -396,11 +402,13 @@ import {
   createComputerUseHighlightWindow,
   createComputerUsePermissionHelpWindow,
   createDynamicIslandWindow,
+  createScreenAskWindow,
   loadAgentDockRenderer,
   loadBrowserDockRenderer,
   loadComputerUseHighlightRenderer,
   loadComputerUsePermissionHelpRenderer,
   loadDynamicIslandRenderer,
+  loadScreenAskRenderer,
   type MainWindowController,
   sendComputerUseHighlightPlacement,
   showMainWindow,
@@ -507,6 +515,7 @@ import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import type { UncleanExitProperties } from "./run-marker";
+import { ScreenAskWindowController } from "./screen-ask-window";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
 import { SERVER_AUDIT_FILE, ServerAuditStore, serverAuditNames } from "./server-audit-store";
@@ -522,6 +531,7 @@ import {
   configureAttachmentProtocol,
   configureServerLogoProtocols,
 } from "./session-configuration";
+import { sessionFetch } from "./session-fetch";
 import { readSetupState, startupDatabaseState, writeSetupState } from "./setup-store";
 import { OWNER_PIN_KEY, SidebarPinStore } from "./sidebar-pin-store";
 import { SignInRelayClient } from "./sign-in-relay-client";
@@ -694,6 +704,7 @@ const TEARDOWN_ORDER = {
   computerUsePermissionHelp: 19,
   dynamicIsland: 20,
   agentDock: 20.5,
+  screenAsk: 20.6,
   agentTerminals: 20.75,
   machineAlerts: 21,
   themePalettes: 22,
@@ -723,7 +734,9 @@ const TEARDOWN_ORDER = {
   hostLive: 89,
   host: 90,
   clientBrowser: 98,
+  clientComputer: 98.5,
   browserEgress: 99,
+  computerSharing: 99.5,
   teamWebRtcBridge: 100,
   routineFlows: 103,
   workflows: 103.5,
@@ -924,6 +937,7 @@ export interface ApplicationServices {
   geminiLive: TeamApiGeminiLiveVoice;
   dynamicIsland: DynamicIslandWindowController;
   agentDock: AgentDockWindowController;
+  screenAsk: ScreenAskWindowController;
   hyprlandWorkAreas: HyprlandWorkAreas | null;
   agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
@@ -1380,6 +1394,48 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.agentDock, "the agent dock", () => agentDock.destroy());
+  const screenCapturer = new ScreenCapturer({
+    platform: process.platform,
+    screenAccess: () => systemPreferences.getMediaAccessStatus("screen"),
+    displays: () => screen.getAllDisplays(),
+    primaryDisplayId: () => screen.getPrimaryDisplay().id,
+    getSources: (options) => desktopCapturer.getSources(options),
+  });
+  const screenAsk = new ScreenAskWindowController({
+    available: windowKind !== null && !hasSeparateAgentDisplay(process.platform),
+    screen,
+    shortcuts: globalShortcut,
+    captureDisplay: (displayId) => screenCapturer.capture({ target: "screen", displayId }, "selection"),
+    getMainWindow: windows.getMainWindow,
+    presentMainWindow: showMainWindow,
+    createWindow: createScreenAskWindow,
+    loadWindow: loadScreenAskRenderer,
+    showInDock: (target, displayId) => agentDock.showScreenChat(target, displayId),
+    reportFailure(reason) {
+      const t = language.translate;
+      const permission = reason === "permission";
+      void dialog
+        .showMessageBox({
+          type: "warning",
+          message: t(
+            permission
+              ? "agent.screenAsk.permission"
+              : reason === "send"
+                ? "chat.errorStatus.send"
+                : "error.agent.screenCaptureFailed",
+          ),
+          ...(permission && {
+            buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],
+            cancelId: 1,
+          }),
+        })
+        .then(({ response }) => {
+          if (permission && response === 0) return shell.openExternal(MAC_PERMISSION_URLS["screen-recording"]);
+        })
+        .catch(() => logger.warn("Could not show the screen capture help."));
+    },
+  });
+  teardown.push(TEARDOWN_ORDER.screenAsk, "screen selection", () => screenAsk.destroy());
   const centralAuth = createCentralAuthManager({
     companySignInBrowser: { open: (url) => shell.openExternal(url), language: () => language },
     confirmSessionAtStart: hostedServer !== null && hostedServer !== undefined,
@@ -1562,6 +1618,10 @@ export async function createApplicationServices({
     },
     (serverId, server) => remoteServers.hostedServerStarting(serverId, server),
     (expiresAt) => serverClaimWatch.add(expiresAt),
+    () => {
+      const state = centralAuth.getState();
+      return state.status === "signed_in" ? state.user.id : null;
+    },
   );
   const serverClaimWatch = watchServerClaims({
     serverIds: () =>
@@ -1622,6 +1682,8 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browserEgress, "the computer proxies of members", () => browserEgress.dispose());
   const clientBrowser = new ClientBrowserHub();
   teardown.push(TEARDOWN_ORDER.clientBrowser, "the shared Chrome tabs of members", () => clientBrowser.dispose());
+  const clientComputer = new ClientComputerHub();
+  teardown.push(TEARDOWN_ORDER.clientComputer, "the shared computers of members", () => clientComputer.dispose());
   const hostMemory =
     hostedServer || serverModeEnvironment
       ? new ServerMemory({
@@ -2179,6 +2241,7 @@ export async function createApplicationServices({
     toolDirectory: join(app.getPath("userData"), "provider-state", "github"),
     apiUrl: centralAuthApiUrl(),
     openExternal: openLink,
+    fetch: sessionFetch,
   });
   await runCauseEffect(githubConnector.load());
   teardown.push(TEARDOWN_ORDER.githubConnector, "the GitHub connection", () =>
@@ -2618,15 +2681,7 @@ export async function createApplicationServices({
         ensureToolRuntimesReady: () => providerRuntimes.ensureToolRuntimesReady(),
         toolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
       }),
-    screenCapture: hasSeparateAgentDisplay(process.platform)
-      ? null
-      : new ScreenCapturer({
-          platform: process.platform,
-          screenAccess: () => systemPreferences.getMediaAccessStatus("screen"),
-          displays: () => screen.getAllDisplays(),
-          primaryDisplayId: () => screen.getPrimaryDisplay().id,
-          getSources: (options) => desktopCapturer.getSources(options),
-        }),
+    screenCapture: hasSeparateAgentDisplay(process.platform) ? null : screenCapturer,
     hostMemory,
     hostTurnLimits,
     hostedStorageGb: () => hostedStorageGb,
@@ -2720,6 +2775,7 @@ export async function createApplicationServices({
     browserProfiles: () => agentBrowserProfiles,
     agentFolders: () => agentFolders,
     clientBrowser,
+    clientComputer,
     crm: () => crmHandle,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),
@@ -2772,6 +2828,14 @@ export async function createApplicationServices({
     tables,
   });
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
+  const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
+  const dispatchAgentEvent = (event: AgentEvent) => {
+    for (const handle of agentEventHandlers) handle(event);
+  };
+  service.on("event", dispatchAgentEvent);
+  teardown.push(TEARDOWN_ORDER.service, "the application event handlers", () => {
+    service.off("event", dispatchAgentEvent);
+  });
   const agentTerminals = new AgentTerminals({
     agents: () => service.listAgents(),
     platform: process.platform,
@@ -2833,7 +2897,7 @@ export async function createApplicationServices({
     clearAgentContext: (agentId) => service.clearAgentContext(agentId),
   });
   await Effect.runPromise(automation.removeStaleFiles());
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (event.type === "agents-changed") Effect.runFork(automation.requestSync());
   });
   teardown.push(TEARDOWN_ORDER.automation, "the automation server", () => Effect.runPromise(automation.stop()));
@@ -2871,7 +2935,7 @@ export async function createApplicationServices({
   );
   teardown.push(TEARDOWN_ORDER.routineFlows, "the routine flows", () => Effect.runPromise(routineFlowRuntime.close()));
   const githubRest = createGitHubRest({
-    fetch: (url, init) => fetch(url, init),
+    fetch: sessionFetch,
     tokens: (repository) => githubConnector.repositoryTokens(repository),
     download: (url, maxBytes) => downloadDiscordAttachment(url, maxBytes),
   });
@@ -3095,7 +3159,7 @@ export async function createApplicationServices({
       },
     }),
   );
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (routineFlowNoticeEvent(event)) Effect.runFork(routineFlowRuntime.notice(event));
     if (routineResultNoticeEvent(event)) Effect.runFork(routineResultRuntime.notice(event));
     if (workflowNoticeEvent(event)) Effect.runFork(workflowRuntime.notice(event));
@@ -3162,7 +3226,7 @@ export async function createApplicationServices({
       Effect.exit,
     ),
   );
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (event.type === "turn-started") {
       cuaDriver.agentTurnStarted(event.agentId, event.threadId);
       startComputerUseHighlight();
@@ -3208,7 +3272,7 @@ export async function createApplicationServices({
     Effect.runFork(providerRuntimes.repairDamagedCopies());
   };
   trackSystemCliVersions(service.getStatus());
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (event.type === "status") trackSystemCliVersions(event.status);
     else if (event.type === "agents-changed" && runsAsServer) trackSystemCliVersionsOnly(service.getStatus());
     else if (event.type === "turn-started") Effect.runFork(providerRuntimes.repairDamagedCopies());
@@ -3224,7 +3288,7 @@ export async function createApplicationServices({
   providerRuntimes.on("ready", (runtime) => {
     if (isManagedToolRuntime(runtime)) Effect.runFork(service.refreshAllAgentRuntimes("after-background-work"));
   });
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (event.type === "agents-changed") storageUsage.invalidate();
   });
   approvalAutomation.subscribe(() => service.notifyAgentsChanged());
@@ -3530,6 +3594,7 @@ export async function createApplicationServices({
   );
   const instanceTransfer = new InstanceTransferService({
     agents: service,
+    userDataPath: workspaceData,
     skills: { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
     sharedRoot: store.sharedRoot,
     channelActor: () => host.channelActor(),
@@ -3860,7 +3925,7 @@ export async function createApplicationServices({
     );
     teardown.push(TEARDOWN_ORDER.serverUsage, "server usage counts", () => Effect.runPromise(serverUsage.stop()));
   }
-  service.on("event", (event) => {
+  agentEventHandlers.push((event) => {
     if (event.type !== "turn-started") return;
     accountActivity.turnStarted();
     serverUsage?.aiTask();
@@ -3931,6 +3996,7 @@ export async function createApplicationServices({
       stop: (id) => stopBackgroundProcess(process.platform, id),
     },
     liveVoice: {
+      prepareVoiceAgent: (agentId) => service.prepareVoiceAgent(agentId),
       startLiveVoice: (input, voice, owner) => service.startLiveVoice(input, voice, owner),
       stopLiveVoice: (sessionId, memberId) => service.stopLiveVoice(sessionId, memberId),
       subscribe: (listener) => {
@@ -3940,6 +4006,7 @@ export async function createApplicationServices({
     },
     geminiLive,
     clientBrowser,
+    clientComputer,
     voiceTranscription: {
       transcribe: (audio) => {
         if (voiceServer.dictates()) return voiceServer.transcribe(audio, voice.getSettings().language);
@@ -4417,7 +4484,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.resourceMonitor, "the resource monitor", () =>
     Effect.runPromise(resourceMonitor.close()),
   );
-  service.on("event", (event) => resourceMonitor.observeAgentEvent(event));
+  agentEventHandlers.push((event) => resourceMonitor.observeAgentEvent(event));
   const analytics = new HostAnalytics({
     ...(failureReports ? { reports: failureReports } : {}),
     enabled: analyticsEnabled,
@@ -4654,6 +4721,41 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browserEgress, "the computer proxy of this computer", () => {
     remoteServers.off("changed", browserEgressClient.reconcile);
     browserEgressClient.dispose();
+  });
+  const clientComputerClient = new ClientComputerClient(
+    {
+      computerId: () => remoteServers.computerId(),
+      computerName: () => remoteServers.computerName(),
+      renameComputer: (name) => remoteServers.renameComputer(name),
+      sharedServerIds: () => remoteServers.sharedComputerServerIds(),
+      access: (serverId) => remoteServers.computerSharingAccess(serverId),
+      serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,
+      post: (serverId, route, body) => remoteServers.postClientComputer(serverId, route, body),
+    },
+    electronComputerDevice({
+      dialog,
+      shell,
+      captureScreen: () => screenCapturer.capture({ target: "screen" }),
+      translate: () => language.translate,
+      attention: () => {
+        if (process.platform === "darwin") app.dock?.bounce("informational");
+        else windows.getMainWindow()?.flashFrame(true);
+      },
+    }),
+    {
+      platform: process.platform,
+      home: homedir(),
+      shell: process.env.SHELL,
+      environment: process.env,
+    },
+  );
+  remoteServers.on("changed", clientComputerClient.reconcile);
+  remoteServers.on("clientComputerCommand", clientComputerClient.receive);
+  clientComputerClient.reconcile();
+  teardown.push(TEARDOWN_ORDER.computerSharing, "the shared computer of this member", () => {
+    remoteServers.off("changed", clientComputerClient.reconcile);
+    remoteServers.off("clientComputerCommand", clientComputerClient.receive);
+    clientComputerClient.dispose();
   });
   performance.mark("openbot:services.plugin-catalog");
   const localServers =
@@ -5040,6 +5142,7 @@ export async function createApplicationServices({
         rosterLoaded: rosterLoaded.pipe(Effect.andThen(host.limitEarlierMemberMcpServers())),
         beforeProviderStart: Fiber.join(computerUseWarmUp).pipe(Effect.asVoid),
       });
+      if (quitting()) return;
       yield* eventsRuntime.start();
       yield* automation.sync();
       yield* routineFlowRuntime.sweep();
@@ -5403,6 +5506,7 @@ export async function createApplicationServices({
     geminiLive,
     dynamicIsland,
     agentDock,
+    screenAsk,
     hyprlandWorkAreas,
     agentTerminals,
     cuaDriver,

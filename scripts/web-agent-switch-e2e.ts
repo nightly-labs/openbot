@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
 import { chromium, type Page } from "playwright-core";
-import { argument } from "./channel-e2e-support";
+import { argument, connectChannelE2e } from "./channel-e2e-support";
 import {
   instrumentRemotePeer,
   literal,
@@ -49,6 +50,37 @@ async function openAgent(page: Page, name: string): Promise<number> {
   return Math.round(performance.now() - start);
 }
 
+async function checkHostDeletion(page: Page) {
+  const host = await connectChannelE2e("web-agent-switch-e2e");
+  try {
+    const text = "Prepare the final release message and asset review.";
+    const message = { agentId: "launch", messageId: "launch-user" };
+    await openAgent(page, "Launch");
+    const removed = page.getByRole("article").filter({ hasText: text });
+    await removed.waitFor({ state: "visible", timeout: 15_000 });
+    await openAgent(page, "Chief");
+    await host.page.evaluate(
+      async ({ server, message, text }) => {
+        const read = () => window.openbot.agent.readConversation(message.agentId, server);
+        const before = await read();
+        if (!before.messages.some((item) => item.id === message.messageId && item.text === text))
+          throw new Error("The test message is missing. Use a fresh development profile.");
+        await window.openbot.agent.deleteConversationMessage(message, server);
+        const after = await read();
+        if (after.messages.some((item) => item.id === message.messageId)) throw new Error("The host kept the message.");
+      },
+      { server: LOCAL_SERVER_ID, message, text },
+    );
+    await openAgent(page, "Launch");
+    await page.getByRole("article").filter({ hasText: "The release package is ready." }).waitFor({ timeout: 15_000 });
+    await settleNetwork(page, await pageNow(page));
+    check("a reopened chat reflects the deletion of its first message on the host", !(await removed.isVisible()));
+    await openAgent(page, "Chief");
+  } finally {
+    await host.close();
+  }
+}
+
 const browser = await chromium.launch(
   browserExecutable ? { executablePath: browserExecutable } : { channel: "chrome" },
 );
@@ -78,7 +110,13 @@ try {
     { timeout: 60_000 },
   );
   signedIn = true;
-  await settleNetwork(page, 0);
+  const startup = await settleNetwork(page, 0);
+  const pages = startup.filter((record) => record.route.includes("/conversation-page"));
+  check(
+    "a new browser reads only the selected chat",
+    pages.length <= 1,
+    pages.map((record) => record.route),
+  );
 
   const firstVisit: Record<string, number> = {};
   for (const name of ["Research", "Launch", "Builder", "Chief"]) {
@@ -99,7 +137,7 @@ try {
   report.revisitRoutes = revisitRoutes;
 
   for (const [name, routes] of Object.entries(revisitRoutes)) {
-    const repeatedConversation = routes.filter((route) => route.includes("/conversation/page"));
+    const repeatedConversation = routes.filter((route) => route.includes("/conversation-page"));
     const repeatedCachedAdmin = routes.filter(
       (route) =>
         route.includes("agent-backup-models") ||
@@ -114,6 +152,8 @@ try {
     check(`${name} revisit skips routine fetches`, repeatedRoutines.length === 0, repeatedRoutines);
     check(`${name} revisit skips skills fetches`, repeatedSkills.length === 0, repeatedSkills);
   }
+
+  if (process.argv.includes("--delete-seed-message")) await checkHostDeletion(page);
 
   await page.getByRole("button", { name: "View agent settings" }).click({ timeout: 10_000 });
   await page

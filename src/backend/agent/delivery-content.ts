@@ -15,12 +15,14 @@ import type {
   WorkflowRunSource,
 } from "@openbot/contracts/ipc";
 import { isEmailAddress, ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
+import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
+import { userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
 import {
@@ -132,6 +134,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
   steerFramedAsUser?: boolean;
@@ -711,6 +714,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     }
   }
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
+    text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   return [
@@ -728,6 +733,13 @@ const LIVE_VOICE_CALL_LIMIT = 4000;
 const LIVE_VOICE_LINE_LIMIT = 1000;
 
 function liveVoicePrompt({ request, heard }: LiveVoiceRelayed): string {
+  if (heard.length === 1 && heard[0]?.role === "user" && heard[0].text === request)
+    return [
+      "This message comes from a live voice call. Do the work as usual and follow your instructions.",
+      "The voice reads your short answer aloud and summarizes long answers. Unless the user asks for detail, answer directly in one or two short spoken sentences without lists, links or code.",
+      "--- user's words ---",
+      request,
+    ].join("\n");
   const call: string[] = [];
   let length = 0;
   for (const line of heard.toReversed()) {
@@ -872,6 +884,17 @@ export function combinedPromptInput(
     .filter(Boolean)
     .join("\n\n");
   return [{ type: "text", text }, ...inputs.flatMap((items) => items.filter((item) => item.type !== "text"))];
+}
+
+export function requestPreview(
+  text: string,
+  attachments: Array<{ id: string; name: string }>,
+  agents: AgentSummary[],
+): string {
+  return (
+    displayMessageReferences(text, attachments, agentNamesById(agents), { fileHeadings: false }) ||
+    attachments.map((item) => item.name).join(", ")
+  );
 }
 
 export function displayMessageReferences(

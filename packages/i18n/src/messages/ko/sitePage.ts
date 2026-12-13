@@ -440,6 +440,7 @@ export const messages = {
   "sitePage.referral.prices.all": "모든 요금제와 기능",
   "sitePage.site.download": "다운로드",
   "sitePage.site.app": "앱",
+  "sitePage.site.github": "OpenBot의 GitHub",
   "sitePage.site.primaryNavigation": "주 메뉴",
   "sitePage.site.siteMenu": "사이트 메뉴",
   "sitePage.site.openMenu": "메뉴 열기",

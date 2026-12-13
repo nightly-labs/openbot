@@ -22,6 +22,11 @@ export const SIGNAL_NO_READY_CLOSE_CODE = "no-ready";
 export const SIGNAL_GO_AWAY_CAPABILITY = "go-away";
 export const SIGNAL_RESUME_FROM_CAPABILITY = "resume-from";
 export const SIGNAL_HOME_WATCH_CAPABILITY = "home-watch";
+export const SIGNAL_TEAM_RELAY_CAPABILITY = "team-relay-v1";
+export const SIGNAL_TEAM_RELAY_PATH = "/v1/team-relay";
+export const SIGNAL_TEAM_RELAY_READY = "ready";
+export const SIGNAL_TEAM_RELAY_FRAME_LIMIT = 32 * 1024;
+export const SIGNAL_TEAM_RELAY_GRANT_PATTERN = /^r_[A-Za-z0-9_-]{43}$/u;
 export const SIGNAL_GO_AWAY_WITHIN_MS_LIMIT = 10 * 60_000;
 
 export const SIGNAL_SESSIONS_ENDED_LIMIT = 256;
@@ -101,6 +106,7 @@ export type SignalClientMessage =
       peer: SignalPeer;
       token: string;
       multiplex?: boolean;
+      teamRelay?: boolean;
       waitForHost?: boolean;
       slackRoute?: string;
       discordRoute?: string;
@@ -160,9 +166,12 @@ export type SignalClientMessage =
       status: WatchRelayHostStatus;
       sealed?: string;
     }
+  | { type: "team-relay-request"; version: SignalProtocolVersion; connectionId: string }
   | SignalRelayMessage;
 
 export type SignalServerMessage =
+  | { type: "team-relay-unavailable"; version: SignalProtocolVersion; connectionId: string }
+  | { type: "team-relay-grant"; version: SignalProtocolVersion; connectionId: string; grant: string }
   | { type: "account-profile-changed"; version: SignalProtocolVersion }
   | { type: "account-servers-changed"; version: SignalProtocolVersion }
   | {
@@ -179,6 +188,7 @@ export type SignalServerMessage =
   | { type: "sessions-ended"; version: SignalProtocolVersion; sessionIds: string[] }
   | {
       type: "peer-ready";
+      teamRelay?: boolean;
       version: SignalProtocolVersion;
       connectionId: string;
       sessionId: string;

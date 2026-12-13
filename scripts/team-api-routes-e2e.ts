@@ -60,6 +60,7 @@ import {
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
   decodeHostProviderAccounts,
+  decodeHostProviderAccountUsage,
   decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
@@ -243,6 +244,7 @@ import {
   AGENT_WAITS_REQUEST_TEXT_LIMIT,
   AGENT_WAITS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
@@ -335,6 +337,12 @@ import {
   type ClientBrowserCommandEvent,
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import {
+  CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_ROUTES,
+  type ClientComputerCommandEvent,
+  clientComputerEvent,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import {
@@ -471,11 +479,16 @@ import {
   INSTANCE_TRANSFER_CHUNK_BYTES,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
+  INSTANCE_TRANSFER_CHUNKS_V1_LIMITS,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import {
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import {
+  INSTANCE_TRANSFER_LARGE_CAPABILITY,
+  INSTANCE_TRANSFER_LARGE_ROUTES,
+} from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_ROUTES,
@@ -710,6 +723,10 @@ import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-pr
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import {
+  VOICE_AGENT_PREPARE_CAPABILITY,
+  VOICE_AGENT_PREPARE_ROUTE,
+} from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import {
   VOICE_TRANSCRIPTION_CAPABILITY,
   VOICE_TRANSCRIPTION_ROUTES,
 } from "@openbot/contracts/team-protocol/voice-transcription-v1";
@@ -759,6 +776,7 @@ import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Deferred, Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
+import { runUserComputerTool } from "../src/backend/agent/client-computer-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
 import {
   type DashboardPageRoutine,
@@ -829,6 +847,7 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "../src/main/claude-user-setup-preference-store";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
+import { ClientComputerHub } from "../src/main/client-computer-hub";
 import {
   contextCompactionSizesControl,
   createContextCompactionSizesPreferenceStore,
@@ -3279,11 +3298,13 @@ class ObservedClientBrowserHub extends ClientBrowserHub {
 }
 
 const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
+const clientComputer = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 });
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
 let liveVoiceStopped: (() => void) | null = null;
 const liveVoice: TeamApiLiveVoice = {
+  prepareVoiceAgent: (agentId) => Effect.sync(() => record("prepareVoiceAgent", agentId)),
   startLiveVoice: (input, voice, owner) => {
     record("startLiveVoice", input, voice, owner?.memberId ?? null, owner?.sender?.id ?? null);
     if (input.sdp === "offer-without-sign-in")
@@ -4258,6 +4279,7 @@ try {
     geminiLive,
     voiceTranscription,
     clientBrowser,
+    clientComputer,
     storage: {
       usage: (input) =>
         Effect.sync(() => {
@@ -4322,7 +4344,18 @@ try {
             codexLiveVoiceAccount = accountId;
             return accountModelsStatus();
           }),
-        getProviderAccountUsage: unused("providerAccounts.getProviderAccountUsage"),
+        getProviderAccountUsage: () =>
+          Effect.succeed({
+            limits: [
+              {
+                id: "antigravity",
+                accountId: ULTRA_ACCOUNT,
+                primary: null,
+                secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_000_000_000 },
+              },
+              { id: "antigravity", accountId: FREE_ACCOUNT, primary: null, secondary: null, readFailed: true },
+            ],
+          }),
         listAgents: () => [],
         updateAgent: unused("providerAccounts.updateAgent"),
         signInProviderAccountOnHost: unused("providerAccounts.signInProviderAccountOnHost"),
@@ -4339,13 +4372,13 @@ try {
         },
         startProviderAccountCodeLogin: (provider, accountId) => {
           record("startProviderAccountCodeLogin", { provider, accountId });
-          if (provider === "claude") {
+          if (provider === "claude" || provider === "antigravity") {
             codeSignInAccount = accountId ?? CODE_ACCOUNT;
             return Effect.succeed({
               accountId: codeSignInAccount,
               start: {
                 kind: "paste" as const,
-                verificationUrl: "https://claude.ai/oauth/authorize",
+                verificationUrl: provider === "claude" ? "https://claude.ai/oauth/authorize" : GOOGLE_SIGN_IN_PAGE,
                 expiresAt: clock + 900_000,
               },
             });
@@ -7308,6 +7341,39 @@ try {
   }
 
   {
+    const read = (capabilities: string[]) =>
+      call("POST", PROVIDER_ACCOUNTS_ROUTES.usage, {
+        token: adaToken,
+        json: {},
+        capabilities,
+        protocol: TEAM_PROTOCOL_V9,
+      });
+    const decode = (response: { status: number; body: unknown }) =>
+      decodeHostProviderAccountUsage(
+        PROVIDER_ACCOUNTS_CODECS.get(PROVIDER_ACCOUNTS_ROUTES.usage)?.response(response.status, response.body),
+      );
+    const plain = await read([PROVIDER_ACCOUNTS_CAPABILITY]);
+    const withFlag = await read([PROVIDER_ACCOUNTS_CAPABILITY, TEAM_USAGE_READ_FAILED_CAPABILITY]);
+    const expected = [
+      {
+        id: "antigravity",
+        accountId: ULTRA_ACCOUNT,
+        primary: null,
+        secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_000_000_000 },
+      },
+      { id: "antigravity", accountId: FREE_ACCOUNT, primary: null, secondary: null },
+    ];
+    check(
+      "the account usage route answers with its frozen fields when an added account has no usage reading, with and without usage-read-failed-v1",
+      plain.status === 200 &&
+        withFlag.status === 200 &&
+        isDeepStrictEqual(decode(plain).limits, expected) &&
+        isDeepStrictEqual(decode(withFlag).limits, expected),
+      [summary(plain), summary(withFlag)],
+    );
+  }
+
+  {
     const v9 = { capabilities: [PROVIDER_ACCOUNT_POOL_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -7797,6 +7863,37 @@ try {
         isDeepStrictEqual(submitted.body, {}) &&
         isDeepStrictEqual(callsOf("submitProviderAccountCodeLogin").at(-1), [{ ...claude, code: pasteCode }]),
       [summary(pasteStarted), summary(submitted)],
+    );
+    const gemini = { provider: "antigravity", accountId: CODE_ACCOUNT };
+    const geminiPeer = {
+      capabilities: [PROVIDER_ACCOUNT_CODE_CAPABILITY, ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const geminiStarted = await call("POST", start, {
+      token: adaToken,
+      json: { provider: "antigravity", accountId: null },
+      ...geminiPeer,
+    });
+    const geminiSubmitted = await call("POST", submit, {
+      token: adaToken,
+      json: { ...gemini, code: pasteCode },
+      ...geminiPeer,
+    });
+    const geminiCancelled = await call("POST", cancel, { token: adaToken, json: gemini, ...geminiPeer });
+    check(
+      "an admin adds a Gemini account with a code: the host gets the Google link, the code and the cancel",
+      isDeepStrictEqual(geminiStarted.body, {
+        accountId: CODE_ACCOUNT,
+        start: { kind: "paste", verificationUrl: GOOGLE_SIGN_IN_PAGE, expiresAt: clock + 900_000 },
+      }) &&
+        isDeepStrictEqual(callsOf("startProviderAccountCodeLogin").at(-1), [
+          { provider: "antigravity", accountId: null },
+        ]) &&
+        geminiSubmitted.status === 200 &&
+        isDeepStrictEqual(callsOf("submitProviderAccountCodeLogin").at(-1), [{ ...gemini, code: pasteCode }]) &&
+        geminiCancelled.status === 200 &&
+        isDeepStrictEqual(callsOf("cancelProviderAccountSignIn").at(-1), [gemini]),
+      [summary(geminiStarted), summary(geminiSubmitted), summary(geminiCancelled)],
     );
   }
 
@@ -13515,6 +13612,12 @@ try {
         !list(field(older.body, "capabilities")).includes(ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY),
       [summary(newest), summary(older)],
     );
+    check(
+      "the host advertises antigravity-account-code-sign-in-v1 to a protocol 10 peer only",
+      list(field(newest.body, "capabilities")).includes(ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY),
+      [summary(newest), summary(older)],
+    );
     const v10 = {
       token: adaToken,
       protocol: TEAM_PROTOCOL_V10,
@@ -17298,7 +17401,7 @@ try {
     });
     const member = await partsCall(bobToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, begin);
     const tooLarge = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, {
-      size: INSTANCE_TRANSFER_LIMITS.archiveBytes + 1,
+      size: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes + 1,
       sha256: begin.sha256,
     });
     check(
@@ -17308,6 +17411,41 @@ try {
         errorIs(tooLarge, 400, sourceText("error.import.transferTooLarge")) &&
         uploads().length === 0,
       [summary(unsupported), summary(member), summary(tooLarge)],
+    );
+
+    const largeCapabilities = [...capabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY];
+    const largeCall = (token: string, path: string, json: unknown) =>
+      call("POST", path, { token, json, capabilities: largeCapabilities });
+    const overTwoGiB = { size: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes + 1, sha256: begin.sha256 };
+    const largeUnsupported = await partsCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeMember = await largeCall(bobToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeOverLimit = await largeCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, {
+      size: INSTANCE_TRANSFER_LIMITS.archiveBytes + 1,
+      sha256: begin.sha256,
+    });
+    const largeStarted = await largeCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeUploadId = field(largeStarted.body, "uploadId");
+    const largeAborted =
+      typeof largeUploadId === "string"
+        ? await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadAbort, { uploadId: largeUploadId })
+        : null;
+    check(
+      "large transfers: the upload start needs instance-transfer-large-v1 and an owner or admin, takes a file over 2 GiB and refuses a file over 64 GiB",
+      errorIs(largeUnsupported, 400, sourceText("error.team.instanceTransferUnsupported")) &&
+        errorIs(largeMember, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(largeOverLimit, 400, sourceText("error.import.transferOverLimit")) &&
+        ((largeStarted.status === 200 &&
+          field(largeStarted.body, "chunkBytes") === INSTANCE_TRANSFER_CHUNK_BYTES &&
+          largeAborted?.status === 200) ||
+          errorIs(largeStarted, 400, sourceText("error.import.transferNoSpace"))) &&
+        uploads().length === 0,
+      [
+        summary(largeUnsupported),
+        summary(largeMember),
+        summary(largeOverLimit),
+        summary(largeStarted),
+        largeAborted && summary(largeAborted),
+      ],
     );
 
     const started = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, begin);
@@ -17492,6 +17630,87 @@ try {
     const fullCopyPreferences = field(fullCopyManifest, "serverPreferences");
     const chunksExport = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin, fullCopyInput);
     const chunksManifest = chunksExport.status === 200 ? await exportedManifest(chunksExport) : null;
+    const largeExportUnsupported = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: adaToken,
+      json: fullCopyInput,
+      capabilities: fullCopyCapabilities,
+    });
+    const largeExportMember = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: bobToken,
+      json: fullCopyInput,
+      capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+    });
+    const largeExport = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: adaToken,
+      json: fullCopyInput,
+      capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+    });
+    const largeManifest = largeExport.status === 200 ? await exportedManifest(largeExport) : null;
+    check(
+      "large transfers: the export start needs instance-transfer-large-v1 and an owner or admin, and gives the same file as the full copy route",
+      errorIs(largeExportUnsupported, 400, sourceText("error.team.instanceTransferUnsupported")) &&
+        errorIs(largeExportMember, 403, sourceText("error.team.adminRequired")) &&
+        largeExport.status === 200 &&
+        field(field(largeManifest, "serverPreferences"), "timezone") === "Europe/Warsaw" &&
+        uploads().length === 0,
+      [summary(largeExportUnsupported), summary(largeExportMember), summary(largeExport)],
+    );
+    const largeBegin = (json: typeof fullCopyInput = fullCopyInput) =>
+      call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+        token: adaToken,
+        json,
+        capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+      });
+    const [firstBegin, repeatedBegin] = await Promise.all([largeBegin(), largeBegin()]);
+    const joinedId = field(firstBegin.body, "exportId");
+    const retryBegin = await largeBegin();
+    const retryPart = typeof joinedId === "string" ? await readPart(adaToken, joinedId, 0) : null;
+    const afterReadBegin = await largeBegin();
+    const afterReadId = field(afterReadBegin.body, "exportId");
+    if (typeof afterReadId === "string")
+      await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: afterReadId });
+    const otherInput = { ...fullCopyInput, includeServerPreferences: false };
+    const [otherBegin, queuedBegin, queuedRetryBegin] = await Promise.all([
+      largeBegin(otherInput),
+      largeBegin(),
+      largeBegin(),
+    ]);
+    const queuedId = field(queuedBegin.body, "exportId");
+    for (const exportId of [field(otherBegin.body, "exportId"), queuedId])
+      if (typeof exportId === "string")
+        await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId });
+    check(
+      "large transfers: two same export starts that wait for another export of the same admin give one export and do not write two",
+      otherBegin.status === 200 &&
+        queuedBegin.status === 200 &&
+        queuedRetryBegin.status === 200 &&
+        typeof queuedId === "string" &&
+        field(queuedRetryBegin.body, "exportId") === queuedId &&
+        uploads().length === 0,
+      [summary(otherBegin), summary(queuedBegin), summary(queuedRetryBegin)],
+    );
+    check(
+      "large transfers: a retried export start after the export is ready and before a part is read gives that export, and a start after a part read makes a new export",
+      retryBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(retryBegin.body, "exportId") === joinedId &&
+        retryPart !== null &&
+        retryPart.bytes.length > 0 &&
+        afterReadBegin.status === 200 &&
+        typeof afterReadId === "string" &&
+        afterReadId !== joinedId &&
+        uploads().length === 0,
+      [summary(retryBegin), summary(afterReadBegin)],
+    );
+    check(
+      "large transfers: a repeated export start from the same admin while the export is in progress waits for that export and does not start a second one",
+      firstBegin.status === 200 &&
+        repeatedBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(repeatedBegin.body, "exportId") === joinedId &&
+        uploads().length === 0,
+      [summary(firstBegin), summary(repeatedBegin)],
+    );
     const applyInput = {
       token: "no-such-token",
       keys: [],
@@ -18892,6 +19111,7 @@ try {
     const capabilities = [LIVE_VOICE_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const starts = () => callsOf("startLiveVoice").length;
+    const current = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
     check(
@@ -18901,6 +19121,22 @@ try {
       [summary(compatibility), list(field(older.body, "capabilities")).length],
     );
     const start = { agentId: "agent-ada", sdp: "offer-1", voice: "maple" };
+    check(
+      "only protocol 10 clients can prepare a voice agent on the host",
+      list(field(current.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY),
+      summary(current),
+    );
+    const prepare = (agentId: string, capabilities: string[] = [VOICE_AGENT_PREPARE_CAPABILITY]) =>
+      call("POST", VOICE_AGENT_PREPARE_ROUTE, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities,
+        json: { agentId },
+      });
+    const unadvertised = await prepare(start.agentId, []);
+    const missing = await prepare("agent-gone");
+    const invalid = await prepare("");
     const unsupported = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, json: start });
     check(
       "a start without live-voice-v1 gets 400 liveVoiceUnsupported and starts no voice",
@@ -18924,8 +19160,21 @@ try {
       json: { ...start, agentId: "agent-gone" },
     });
     accessLevels = { revision: 12, everyone: { "agent-ada": "view" }, roles: [] };
+    const denied = await prepare(start.agentId);
     const viewer = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     accessLevels = { revision: 13, everyone: {}, roles: [] };
+    const prepared = await prepare(start.agentId);
+    check(
+      "only a member with chat access and the voice preparation capability can load a chat without a call",
+      unadvertised.status === 400 &&
+        missing.status === 404 &&
+        invalid.status === 400 &&
+        denied.status === 403 &&
+        prepared.status === 200 &&
+        isDeepStrictEqual(callsOf("prepareVoiceAgent"), [[start.agentId]]) &&
+        starts() === 0,
+      [unadvertised, missing, invalid, denied, prepared].map(summary),
+    );
     const noEvents = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     check(
       "a voice outside the contract, a hidden or missing agent, a member who can only view, or a session with no event connection starts no voice",
@@ -22257,6 +22506,279 @@ try {
         sharedAgain,
         closed,
       },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [CLIENT_COMPUTER_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises client-computer-v1 to a protocol 10 peer only",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLIENT_COMPUTER_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const computer = {
+      id: "machine-bob-mac",
+      name: "bob-mac",
+      platform: "darwin",
+      home: "/Users/bob",
+      shell: "/bin/zsh",
+      access: "ask",
+    };
+    const sharedComputer = (memberId: string) => clientComputer.computers(memberId)[0] ?? null;
+    const unsupported = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      json: { sharing: true, computer },
+    });
+    const badPlatform = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, platform: "amiga" } },
+    });
+    const badAccess = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, access: "root" } },
+    });
+    const badName = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, name: "   " } },
+    });
+    const noId = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, id: "" } },
+    });
+    check(
+      "a presence without client-computer-v1, or with a bad platform, access, name or id, shares nothing",
+      errorIs(unsupported, 400, sourceText("error.team.clientComputerUnsupported")) &&
+        badPlatform.status === 400 &&
+        badAccess.status === 400 &&
+        badName.status === 400 &&
+        noId.status === 400 &&
+        sharedComputer(bobId) === null,
+      [summary(unsupported), summary(badPlatform), summary(badAccess), summary(badName), summary(noId)],
+    );
+
+    const openComputerSocket = async (token: string, capabilities: string[]) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${token}`,
+      ]);
+      const events: ClientComputerCommandEvent[] = [];
+      const waiters = new Set<() => void>();
+      let declared = false;
+      socket.addEventListener("message", (message) => {
+        const value = JSON.parse(String(message.data));
+        if (isDynamicRecord(value) && value.type === "chat-colors-changed") declared = true;
+        const event = clientComputerEvent(value);
+        if (event && !("cancel" in event)) events.push(event);
+        for (const wake of waiters) wake();
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      const until = (ready: () => boolean) =>
+        new Promise<boolean>((resolveReady) => {
+          if (ready()) return resolveReady(true);
+          const timer = setTimeout(() => {
+            waiters.delete(wake);
+            resolveReady(false);
+          }, 5_000);
+          const wake = () => {
+            if (!ready()) return;
+            clearTimeout(timer);
+            waiters.delete(wake);
+            resolveReady(true);
+          };
+          waiters.add(wake);
+        });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [CHAT_COLORS_CAPABILITY, ...capabilities],
+        }),
+      );
+      const ready = await until(() => declared);
+      return { socket, events, ready, until };
+    };
+    const bobSocket = await openComputerSocket(bobToken, [CLIENT_COMPUTER_CAPABILITY]);
+    const bobOld = await openComputerSocket(bobToken, []);
+    const adaSocket = await openComputerSocket(adaToken, [CLIENT_COMPUTER_CAPABILITY]);
+    const shared = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer },
+    });
+    check(
+      "a member shares a computer; the host knows it for that member only",
+      bobSocket.ready &&
+        bobOld.ready &&
+        adaSocket.ready &&
+        shared.status === 200 &&
+        isDeepStrictEqual(sharedComputer(bobId), computer) &&
+        sharedComputer(adaId) === null,
+      [summary(shared), sharedComputer(bobId)],
+    );
+
+    const agent = { id: "agent-ada", name: "Ada" };
+    const runTool = (requesters: string[], args: unknown) =>
+      Effect.runPromise(runUserComputerTool(clientComputer, requesters, agent, args));
+    const text = (result: { contentItems: { type: string; text?: string }[] }) =>
+      result.contentItems.map((item) => item.text ?? "").join("\n");
+    const ran = runTool([bobId], { action: "run", command: "ls -la", cwd: "~/Code" });
+    const delivered = await bobSocket.until(() => bobSocket.events.length === 1);
+    const command = bobSocket.events[0];
+    check(
+      "a run command reaches only the member's own session that reads client-computer-v1",
+      delivered &&
+        isDeepStrictEqual(command && { ...command, id: "" }, {
+          type: "client-computer-command",
+          id: "",
+          agentId: "agent-ada",
+          agentName: "Ada",
+          command: { kind: "run", command: "ls -la", cwd: "~/Code", timeoutMs: 120_000 },
+        }) &&
+        bobOld.events.length === 0 &&
+        adaSocket.events.length === 0,
+      [bobSocket.events, bobOld.events, adaSocket.events],
+    );
+    assert.ok(command, "The computer command did not arrive.");
+    const answer = { id: command.id, ok: true, result: { text: "Exit code: 0\ntotal 0", image: null } };
+    const foreign = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: adaToken, ...v10, json: answer });
+    const answered = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: bobToken, ...v10, json: answer });
+    const runResult = await ran;
+    const late = await call("POST", CLIENT_COMPUTER_ROUTES.result, { token: bobToken, ...v10, json: answer });
+    check(
+      "another member cannot answer a computer command; the member's result ends the tool call, and a late result is refused",
+      errorIs(foreign, 404, sourceText("error.team.clientComputerCommandUnknown")) &&
+        answered.status === 200 &&
+        runResult.success &&
+        text(runResult) === "Exit code: 0\ntotal 0" &&
+        errorIs(late, 404, sourceText("error.team.clientComputerCommandUnknown")),
+      [summary(foreign), summary(answered), runResult, summary(late)],
+    );
+
+    const screenshot = runTool([bobId], { action: "screenshot" });
+    await bobSocket.until(() => bobSocket.events.length === 2);
+    const denied = await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[1]?.id, ok: false, error: "", code: "denied" },
+    });
+    const deniedResult = await screenshot;
+    const missing = runTool([bobId], { action: "read_file", path: "~/nothing.txt" });
+    await bobSocket.until(() => bobSocket.events.length === 3);
+    await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobSocket.events[2]?.id, ok: false, error: "/Users/bob/nothing.txt", code: "not-found" },
+    });
+    const missingResult = await missing;
+    const timedOut = await runTool([bobId], { action: "list_directory", path: "~" });
+    check(
+      "a denied command, a missing file and a command with no answer end the tool call with their own reason",
+      denied.status === 200 &&
+        !deniedResult.success &&
+        text(deniedResult).includes("denied") &&
+        !missingResult.success &&
+        text(missingResult).includes("/Users/bob/nothing.txt") &&
+        !timedOut.success &&
+        isDeepStrictEqual(
+          bobSocket.events.map((event) => event.command.kind),
+          ["run", "screenshot", "read_file", "list_directory"],
+        ),
+      [deniedResult, missingResult, timedOut, bobSocket.events.map((event) => event.command)],
+    );
+
+    const notRequester = await runTool([adaId], { action: "screenshot" });
+    const groupTurn = await runTool([adaId, bobId], { action: "screenshot" });
+    const badArgs = await runTool([bobId], { action: "run" });
+    const unknownAction = await runTool([bobId], { action: "format_disk" });
+    check(
+      "a person who did not request the turn, a turn of many people, a run with no command or an unknown action sends no command",
+      !notRequester.success &&
+        !groupTurn.success &&
+        text(notRequester) === text(groupTurn) &&
+        !badArgs.success &&
+        text(badArgs).startsWith("run needs command") &&
+        !unknownAction.success &&
+        text(unknownAction).startsWith("action must be one of") &&
+        bobSocket.events.length === 4,
+      [notRequester, groupTurn, badArgs, unknownAction],
+    );
+
+    const renameFrom = bobSocket.events.length;
+    const renaming = runTool([bobId], { action: "rename_machine", name: " Work  Mac " });
+    await bobSocket.until(() => bobSocket.events.length === renameFrom + 1);
+    const renameEvent = bobSocket.events[renameFrom];
+    const renameAnswered = await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: {
+        id: renameEvent?.id,
+        ok: true,
+        result: { text: 'Renamed the computer "bob-mac" to "Work Mac".', image: null },
+      },
+    });
+    const renameResult = await renaming;
+    const listed = await runTool([bobId], { action: "list_machines" });
+    check(
+      "rename_machine sends a rename command with the cleaned name, and the host lists the computer with its new name",
+      isDeepStrictEqual(renameEvent?.command, { kind: "rename", name: "Work Mac" }) &&
+        renameAnswered.status === 200 &&
+        renameResult.success &&
+        sharedComputer(bobId)?.name === "Work Mac" &&
+        listed.success &&
+        text(listed).startsWith('"Work Mac" (macOS, home folder /Users/bob') &&
+        bobSocket.events.length === renameFrom + 1,
+      [renameEvent, renameResult, listed],
+    );
+
+    const waitingFrom = bobSocket.events.length;
+    const waiting = runTool([bobId], { action: "open", target: "https://example.com/" });
+    await bobSocket.until(() => bobSocket.events.length === waitingFrom + 1);
+    const stopped = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: false },
+    });
+    const stoppedResult = await waiting;
+    check(
+      "a member who stops sharing ends the waiting command, and the computer goes away",
+      stopped.status === 200 &&
+        !stoppedResult.success &&
+        text(stoppedResult) === text(notRequester) &&
+        sharedComputer(bobId) === null,
+      [summary(stopped), stoppedResult],
+    );
+
+    await call("POST", CLIENT_COMPUTER_ROUTES.presence, { token: bobToken, ...v10, json: { sharing: true, computer } });
+    const sharedAgain = sharedComputer(bobId) !== null;
+    bobSocket.socket.close();
+    bobOld.socket.close();
+    adaSocket.socket.close();
+    const closed = await new Promise<boolean>((resolveClosed) => {
+      const deadline = setTimeout(() => resolveClosed(false), 8_000);
+      const poll = setInterval(() => {
+        if (sharedComputer(bobId) !== null) return;
+        clearTimeout(deadline);
+        clearInterval(poll);
+        resolveClosed(true);
+      }, 20);
+    });
+    check(
+      "the shared computer ends when the last event connection of the member's session closes and does not come back",
+      sharedAgain && closed,
+      { sharedAgain, closed },
     );
   }
 

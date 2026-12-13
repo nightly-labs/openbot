@@ -286,6 +286,7 @@ import type {
   BrowserComputerSharing,
   BrowserProxyList,
   BrowserProxySummary,
+  ComputerAccessSetting,
   DeleteBrowserProxyInput,
   SaveBrowserProxyInput,
   SetBrowserProfileProxyInput,
@@ -653,6 +654,15 @@ import type {
   TestRoutineInput,
   UpdateRoutineInput,
 } from "./ipc-routines";
+import type {
+  ScreenAskChat,
+  ScreenAskDraft,
+  ScreenAskReplies,
+  ScreenAskSnapshot,
+  ScreenAskStatus,
+  ScreenAskTarget,
+  ScreenAskWorkspace,
+} from "./ipc-screen-ask";
 import type { ServerAuditLog } from "./ipc-server-audit";
 import type { ServerRecap, ServerRecapRequest } from "./ipc-server-recap";
 import type { DeleteSharedTableInput, SharedTable } from "./ipc-shared-tables";
@@ -1040,6 +1050,7 @@ export const IPC_ENDPOINTS = {
     removeSpeechModel: request<undefined, SpeechModelStatus>()("voice:remove-speech-model"),
     speak: request<SpeechInput, SpeechAudio>()("voice:speak"),
     warmSpeech: request<undefined, void>()("voice:warm-speech"),
+    prepareAgent: scopedRequest<string, void>()("voice:prepare-agent"),
     keepRecording: request<VoiceTranscriptionInput, DraftAttachment>()("voice:keep-recording"),
     speechModelStatus: event<SpeechModelStatus>()("voice:speech-model-status"),
     getServer: request<undefined, VoiceServerSettings | null>()("voice:get-server"),
@@ -1086,6 +1097,20 @@ export const IPC_ENDPOINTS = {
     setFrame: request<BrowserDockFrame, void>()("browser-dock:set-frame"),
     shown: event<boolean>()("browser-dock:shown"),
   },
+  screenAsk: {
+    configure: request<ScreenAskWorkspace | null, ScreenAskStatus>()("screen-ask:configure"),
+    open: request<ChatWindowTarget, void>()("screen-ask:open"),
+    takeSnapshot: request<undefined, ScreenAskSnapshot>()("screen-ask:take-snapshot"),
+    ready: request<undefined, void>()("screen-ask:ready"),
+    rememberDraft: request<ScreenAskDraft, void>()("screen-ask:remember-draft"),
+    setSending: request<boolean, void>()("screen-ask:set-sending"),
+    showChat: request<ScreenAskChat, void>()("screen-ask:show-chat"),
+    openMainChat: request<undefined, void>()("screen-ask:open-main-chat"),
+    focusChat: event<ScreenAskTarget>()("screen-ask:focus-chat"),
+    watch: event<ScreenAskTarget | null>()("screen-ask:watch"),
+    publishReplies: request<ScreenAskReplies, void>()("screen-ask:publish-replies"),
+    replies: event<ScreenAskReplies>()("screen-ask:replies"),
+  },
   agentDock: {
     publishPresentation: request<AgentDockPresentation | null, void>()("agent-dock:publish-presentation"),
     getPresentation: request<undefined, AgentDockPresentation | null>()("agent-dock:get-presentation"),
@@ -1097,6 +1122,7 @@ export const IPC_ENDPOINTS = {
     setExtent: request<AgentDockExtent | null, void>()("agent-dock:set-extent"),
     setXWayland: request<SetAgentDockXWaylandInput, void>()("agent-dock:set-xwayland"),
     closeChat: event<undefined>()("agent-dock:close-chat"),
+    screenChat: event<ScreenAskTarget>()("agent-dock:screen-chat"),
     listDisplays: request<undefined, AgentDockDisplayInfo[]>()("agent-dock:list-displays"),
     drag: request<AgentDockDragPhase, void>()("agent-dock:drag"),
     moved: event<AgentDockOffset>()("agent-dock:moved"),
@@ -2219,6 +2245,8 @@ export const IPC_ENDPOINTS = {
     setBrowserComputerSharing: scopedRequest<BrowserComputerSharing, void>()(
       "agent:admin:set-browser-computer-sharing",
     ),
+    getComputerAccess: scopedQuery<ComputerAccessSetting | null, "required">()("agent:admin:get-computer-access"),
+    setComputerAccess: scopedRequest<ComputerAccessSetting, void, "required">()("agent:admin:set-computer-access"),
     listBrowserTabProfiles: scopedQuery<BrowserTabProfile[]>()("agent:admin:list-browser-tab-profiles"),
     getAgentAdminSettings: scopedRequest<string, AgentAdminSettings>()("agent:admin:get-settings"),
     updateAgentAdminSettings: scopedRequest<UpdateAgentAdminSettingsInput, AgentAdminSettings>()(
@@ -2391,6 +2419,7 @@ export const IPC_GROUP_PATHS = {
   voice: "voice",
   dynamicIsland: "dynamicIsland",
   browserDock: "browserDock",
+  screenAsk: "screenAsk",
   agentDock: "agentDock",
   computerUse: "computerUse",
   macAutomation: "macAutomation",

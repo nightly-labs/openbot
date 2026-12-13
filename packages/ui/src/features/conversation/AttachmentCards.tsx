@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Square,
 } from "@openbot/ui";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { attachmentReferenceTone } from "./AttachmentReference";
 import { MediaFilePreview } from "./MediaFilePreview";
@@ -126,14 +126,16 @@ export function AttachmentCards(props: {
     <div class="message-attachments">
       <For each={props.attachments}>
         {(attachment) => {
-          const source = props.mediaSource;
-          if (
-            source &&
-            !attachment.previewUrl &&
-            attachment.previewKind === "image" &&
-            attachment.size <= thumbnailLimitFor(source, attachment)
-          )
-            void source.load(attachment);
+          createEffect(
+            () => {
+              const source = props.mediaSource;
+              if (!source || attachment.previewUrl || attachment.previewKind !== "image") return;
+              if (attachment.size <= thumbnailLimitFor(source, attachment)) return source;
+            },
+            (source) => {
+              if (source) void source.load(attachment);
+            },
+          );
           let card: HTMLDivElement | undefined;
           const videoMenu = (): VideoStageMenu => {
             const actions = [

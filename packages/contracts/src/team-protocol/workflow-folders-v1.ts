@@ -32,7 +32,7 @@ const placement: AdminDecoder = (input) => {
   if (!isDynamicRecord(input) || Object.keys(input).length > PLACEMENT_LIMIT)
     throw new Error("Invalid workflow folder placement.");
   return Object.fromEntries(
-    Object.entries(input).map(([workflowId, folderId]) => [identifier(workflowId), identifier(folderId)]),
+    Object.entries(input).map(([workflowId, folderId]) => [identifier(workflowId), identifier(folderId)] as const),
   );
 };
 const folder = fields({ id: identifier, name });

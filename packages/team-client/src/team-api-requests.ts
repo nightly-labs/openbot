@@ -127,8 +127,10 @@ import {
 import {
   INSTANCE_TRANSFER_CHUNK_BYTES,
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
+  INSTANCE_TRANSFER_CHUNKS_V1_LIMITS,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_REMOTE_BYTES,
   INSTANCE_TRANSFER_ROUTES,
@@ -163,6 +165,7 @@ import {
   type RoutineRunPlaceEntry,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { VOICE_AGENT_PREPARE_ROUTE } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WORKFLOW_BUILDER_ROUTES } from "@openbot/contracts/team-protocol/workflow-builder-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
@@ -289,6 +292,13 @@ export const clearAgentContext = Effect.fn("TeamClient.clearAgentContext")(funct
   agentId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", CONTEXT_RESET_ROUTES.clear, ignoreResponse, { agentId }));
+});
+
+export const prepareVoiceAgent = Effect.fn("TeamClient.prepareVoiceAgent")(function* (
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() => request("POST", VOICE_AGENT_PREPARE_ROUTE, ignoreResponse, { agentId }));
 });
 
 export const startLiveVoice = Effect.fn("TeamClient.startLiveVoice")(function* (
@@ -733,6 +743,15 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const isPartBytes = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= INSTANCE_TRANSFER_REMOTE_BYTES;
 
+export function instanceTransferSizeRefusal(
+  size: number,
+  large: boolean,
+): "error.import.transferOverLimit" | "error.import.transferHostUpdate" | null {
+  if (size > INSTANCE_TRANSFER_LIMITS.archiveBytes) return "error.import.transferOverLimit";
+  if (!large && size > INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes) return "error.import.transferHostUpdate";
+  return null;
+}
+
 export function fullCopyExportBody(input: ExportInstanceInput) {
   const includeHistory = input.includeHistory === true;
   return {
@@ -776,9 +795,11 @@ export function decodeInstanceTransferExportState(value: unknown): InstanceTrans
 export const beginInstanceTransferFullCopy = Effect.fn("TeamClient.beginInstanceTransferFullCopy")(function* (
   request: TeamApiRequest,
   input: ExportInstanceInput,
+  large = false,
 ): Effect.fn.Return<InstanceTransferExportState, TeamRequestError> {
+  const route = large ? INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin : INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin;
   return yield* teamCall(() =>
-    request("POST", INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin, decodeInstanceTransferExportState, {
+    request("POST", route, decodeInstanceTransferExportState, {
       ...fullCopyExportBody(input),
     }),
   );
@@ -826,6 +847,7 @@ export const stageInstanceTransferInParts = Effect.fn("TeamClient.stageInstanceT
   request: TeamApiRequest,
   file: TransferFileParts,
   onProgress?: (sent: number, total: number) => void,
+  large = false,
 ): Effect.fn.Return<InstanceTransferPreview, TeamRequestError> {
   const whole = sha256.create();
   for (let offset = 0; offset < file.size; offset += INSTANCE_TRANSFER_CHUNK_BYTES)
@@ -833,10 +855,15 @@ export const stageInstanceTransferInParts = Effect.fn("TeamClient.stageInstanceT
       yield* teamCall(() => file.readBytes(offset, Math.min(INSTANCE_TRANSFER_CHUNK_BYTES, file.size - offset))),
     );
   const upload = yield* teamCall(() =>
-    request("POST", INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, decodeUploadState, {
-      size: file.size,
-      sha256: hex(whole.digest()),
-    }),
+    request(
+      "POST",
+      large ? INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin : INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin,
+      decodeUploadState,
+      {
+        size: file.size,
+        sha256: hex(whole.digest()),
+      },
+    ),
   );
   const received = new Set(upload.received);
   const partLength = (index: number) => Math.min(upload.chunkBytes, file.size - index * upload.chunkBytes);

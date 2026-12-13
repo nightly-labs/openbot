@@ -77,7 +77,6 @@ import {
 import { emptyEndedAnswerLabel } from "@openbot/ui/features/conversation/new-message-tally";
 import { type ChatBubbleStyle, ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@openbot/ui/features/conversation/QueuePanel";
-import { countOpenRequests, RequestsInbox } from "@openbot/ui/features/conversation/requests/RequestsInbox";
 import {
   MessageSelectionActions,
   type QuoteShortcutModifier,
@@ -541,14 +540,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     return id ? messagesById().get(id) : undefined;
   };
   const [replyFocus, setReplyFocus] = createSignal(0);
-  const [requestsFocus, setRequestsFocus] = createSignal(0);
-  const [requestsBody, setRequestsBody] = createSignal<HTMLDivElement>();
-  const focusRequests = () => {
-    const body = requestsBody();
-    if (!body || countOpenRequests(body) === 0) return false;
-    setRequestsFocus((current) => current + 1);
-    return true;
-  };
   const replyAction = (message: AgentMessage) => {
     const onReply = props.onReply;
     if (!onReply) return undefined;
@@ -833,21 +824,27 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   });
   let queueExitTimer: number | undefined;
   createEffect(
-    () => ({ taskId: props.task?.id, deliveries: props.queue?.deliveries ?? [] }),
-    (next) => {
+    () => {
       const shown = untrack(queueRows);
-      if (next.deliveries.length > 0 || next.taskId !== shown.taskId) {
+      const taskId = props.task?.id;
+      const incoming = props.queue?.deliveries ?? [];
+      if (taskId === shown.taskId && incoming.length === 0 && shown.deliveries.length === 0) return null;
+      const previous = new Map(shown.deliveries.map((delivery) => [delivery.id, delivery]));
+      const deliveries = incoming.map((delivery) => {
+        const known = previous.get(delivery.id);
+        return known && JSON.stringify(known) === JSON.stringify(delivery) ? known : delivery;
+      });
+      return { taskId, deliveries, leaving: taskId === shown.taskId && deliveries.length === 0 };
+    },
+    (next) => {
+      if (!next) return;
+      if (!next.leaving) {
         if (queueExitTimer !== undefined) window.clearTimeout(queueExitTimer);
         queueExitTimer = undefined;
-        const previous = new Map(shown.deliveries.map((delivery) => [delivery.id, delivery]));
-        const deliveries = next.deliveries.map((delivery) => {
-          const known = previous.get(delivery.id);
-          return known && JSON.stringify(known) === JSON.stringify(delivery) ? known : delivery;
-        });
-        setQueueRows({ taskId: next.taskId, deliveries });
+        setQueueRows(next);
         return;
       }
-      if (shown.deliveries.length === 0 || queueExitTimer !== undefined) return;
+      if (queueExitTimer !== undefined) return;
       queueExitTimer = window.setTimeout(() => {
         queueExitTimer = undefined;
         setQueueRows(next);
@@ -1118,6 +1115,24 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               </div>
             )}
           </Show>
+          <Show keyed when={props.approval}>
+            {(approval) => (
+              <div class="virtual-chat-row">
+                {props.approvalCard?.(approval) ?? (
+                  <ApprovalCard
+                    approval={approval}
+                    agentName={props.agent.name}
+                    onApprove={() => props.onRespondApproval("accept")}
+                    onReject={() => props.onRespondApproval("decline")}
+                    media={props.media}
+                  />
+                )}
+              </div>
+            )}
+          </Show>
+          <Show when={attention.toArray().length > 0}>
+            <div class="virtual-chat-row">{attention()}</div>
+          </Show>
           <Show when={hold()}>
             {(text) => (
               <div class="virtual-chat-row">
@@ -1140,29 +1155,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       </section>
       <div class="composer-wrap">
         <div class="composer-stack">
-          <RequestsInbox
-            agentName={props.agent.name}
-            focusRequest={requestsFocus()}
-            onLeave={() => setReplyFocus((current) => current + 1)}
-            bodyRef={(element, attached) => setRequestsBody(attached ? element : undefined)}
-          >
-            <div class="requests-inbox-item">
-              <Show keyed when={props.approval}>
-                {(approval) =>
-                  props.approvalCard?.(approval) ?? (
-                    <ApprovalCard
-                      approval={approval}
-                      agentName={props.agent.name}
-                      onApprove={() => props.onRespondApproval("accept")}
-                      onReject={() => props.onRespondApproval("decline")}
-                      media={props.media}
-                    />
-                  )
-                }
-              </Show>
-            </div>
-            <div class="requests-inbox-item">{attention()}</div>
-          </RequestsInbox>
           <ComposerStackCard when={failed()}>
             {(task) => {
               const shown = () => failure(task().error);
@@ -1295,7 +1287,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               disabled={sending() || voicePhase() === "transcribing"}
               sendShortcut={props.sendShortcut}
               onSubmit={() => void send()}
-              onArrowUpWhenEmpty={focusRequests}
               onValueChange={props.onDraftChange}
               onPasteFiles={props.onPasteFiles}
               onOpenAttachment={props.onOpenDraftAttachment}

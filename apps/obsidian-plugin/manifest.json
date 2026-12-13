@@ -1,0 +1,10 @@
+{
+  "id": "openbot",
+  "name": "OpenBot",
+  "version": "1.0.4",
+  "minAppVersion": "1.11.4",
+  "description": "Chat with your OpenBot agents in the sidebar. Share the open note or selected text with a message.",
+  "author": "OpenBot",
+  "authorUrl": "https://openbot.run",
+  "isDesktopOnly": false
+}

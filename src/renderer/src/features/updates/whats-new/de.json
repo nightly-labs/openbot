@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.89.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stelle einem Agenten eine Frage zu einem Teil deines Bildschirms. Drücke Option+Space auf dem Mac oder Alt+Q unter Windows oder Linux, wähle einen Bereich aus und tippe oder diktiere deine Frage.",
+          "Dashboard-Seiten. Bitte einen Agenten, eine Seite mit Zahlen, Diagrammen, Tabellen und Schaltflächen zu erstellen, und veröffentliche sie im Web, wenn du willst.",
+          "Nachdem ein Claude- oder Codex-Agent geantwortet hat, kann das Nachrichtenfeld eine vorgeschlagene nächste Nachricht zeigen. Drücke Tab, um sie zu verwenden.",
+          "Codex-Agenten auf GPT-6.3 Astra können den Modus „Dauerhaft“ nutzen, um an einer langen Aufgabe weiterzuarbeiten, ohne eine neue Nachricht von dir.",
+          "Du kannst den lokalen Standardserver löschen und innerhalb von 30 Tagen wiederherstellen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Verbundene Server verbinden sich schneller, auch nach einer Trennung, und senden weniger Daten.",
+          "Die Seitenleiste zeigt für jeden Anbieter einen Nutzungsring. Wähle einen Ring, um Kontolimits und Zurücksetzzeiten zu vergleichen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Stoppen beendet jetzt einen Claude-Agenten, der an einem langen Schritt arbeitet, samt seinen wartenden Nachrichten.",
+          "Gemini fordert dich nach einem kurzen Netzwerkausfall nicht mehr zur erneuten Anmeldung auf."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Aktualisiere deinen verbundenen Server auf 0.88.0, um die neuen Serverfunktionen zu nutzen."],

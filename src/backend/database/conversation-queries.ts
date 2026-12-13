@@ -373,6 +373,23 @@ export class ConversationQueries {
     return { activeTurnId, latestMessage };
   }
 
+  findLastConversationMessage(
+    agentId: string,
+    threadId: string | null,
+    matches: (message: ConversationMessage) => boolean,
+  ): ConversationMessage | undefined {
+    if (!threadId) return;
+    const rows = this.#core.statement(
+      `SELECT message_json FROM projection_thread_messages
+       WHERE thread_id = (SELECT thread_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?)
+       ORDER BY ${ORDER_KEY_DESC}`,
+    );
+    for (const row of rows.iterate(threadId, agentId)) {
+      const message = decodeConversationMessageJson(requiredStringColumn(row, "message_json"));
+      if (matches(message)) return message;
+    }
+  }
+
   readConversationMessages(
     agentId: string,
     threadId: string | null,

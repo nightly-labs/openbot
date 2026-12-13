@@ -1,6 +1,19 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
+function captureHostRows(database: DatabaseSync) {
+  const capture = database
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'host_d1_capture'")
+    .get();
+  if (!capture) return false;
+  database.prepare("UPDATE host_d1_capture SET enabled = 1 WHERE id = 1 AND enabled = 0").run();
+  return true;
+}
+
 export function sqliteD1(database: DatabaseSync): D1Database {
+  let hostCaptureOn = process.env.HOST_D1_CAPTURE !== "on";
+  const ready = () => {
+    if (!hostCaptureOn) hostCaptureOn = captureHostRows(database);
+  };
   const changes = () => Number(database.prepare("SELECT total_changes() AS changes").get()?.changes);
   const result = <T>(results: T[], changed: number): D1Result<T> => ({
     success: true,
@@ -16,6 +29,7 @@ export function sqliteD1(database: DatabaseSync): D1Database {
     },
   });
   const allNow = <T>(query: string, values: SQLInputValue[]): D1Result<T> => {
+    ready();
     const before = changes();
     const rows = JSON.parse(JSON.stringify(database.prepare(query).all(...values)));
     return result<T>(rows, changes() - before);
@@ -32,6 +46,7 @@ export function sqliteD1(database: DatabaseSync): D1Database {
           }),
         ),
       async first<T>(column?: string): Promise<T | null> {
+        ready();
         const row = database.prepare(query).get(...values);
         return row ? JSON.parse(JSON.stringify(column ? row[column] : row)) : null;
       },
@@ -39,6 +54,7 @@ export function sqliteD1(database: DatabaseSync): D1Database {
         return allNow<T>(query, values);
       },
       async run<T>(): Promise<D1Result<T>> {
+        ready();
         const before = changes();
         database.prepare(query).run(...values);
         return result<T>([], changes() - before);
@@ -54,6 +70,7 @@ export function sqliteD1(database: DatabaseSync): D1Database {
     throw new Error("Unused");
   };
   const batch = async <T>(statements: D1PreparedStatement[]) => {
+    ready();
     database.exec("BEGIN");
     try {
       const results: D1Result<T>[] = [];

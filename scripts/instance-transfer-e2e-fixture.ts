@@ -190,6 +190,7 @@ export function emptyInstanceTransferService(
     serverPreferences,
     channelActor: () => ({ id: "local", name: "You" }),
     sharedRoot: join(dirname(uploadDirectory), "shared"),
+    userDataPath: dirname(uploadDirectory),
     appVersion: "e2e",
     agents,
     skills,

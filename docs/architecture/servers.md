@@ -352,28 +352,63 @@ question.
 
 ### Live voice
 
+`voice-agent-prepare-v1` lets the desktop and phone load an idle Codex chat when a voice
+conversation starts with speech recognition on the client. The client sends
+`POST /v1/voice/prepare-agent` with `{ agentId }` only if the host offers this capability.
+The host checks chat access. It can resume an existing chat on a running Codex client.
+This request sends no audio or transcript and starts no turn. The client can record the
+question while the chat loads. The normal message path still handles each complete question.
+On an older host, the client skips this request. The web client uses live voice instead.
+
 `live-voice-v1` (`team-protocol/live-voice-v1.ts`) lets a member talk to an agent of the host by Codex
 live voice. `POST /v1/live-voice/start` takes `{ agentId, sdp, voice? }`: the client's WebRTC offer of
 one audio track and the `oai-events` data channel. The host starts a Codex process with its own Codex
 sign-in, or the Codex account of the agent, and answers `{ sessionId, sdp }` with the answer of OpenAI.
 Audio goes between the client and OpenAI, never through the host. The member must be able to chat with
-the agent, because each spoken request goes to the agent as the member's message. The start needs an
-open event connection of the same logical session, or it answers 409. A missing Codex sign-in, a
-timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
+the agent. Each request that the voice sends to the agent goes into the chat as the member's message.
+The start needs an open event connection of the same logical session, or it answers 409. A missing
+Codex sign-in, a timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
 answers 409 with `error.voice.live.startFailed`: the next step and at most 160 characters of the
 redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
+
+The host starts a temporary voice thread with `clientManagedHandoffs`. OpenBot supplies the voice
+instructions without the chat history. The voice can answer simple questions and follow-ups about
+the call directly. These exchanges do not start an agent turn or create chat messages. The voice
+must ask the agent for tasks, chat history, files, tools, private or current information, and any
+request that names the agent as the one to answer. The host gives the agent recent lines from the
+call as context. It masks secrets in the request and the context before it sends them to the agent.
+Only the new request appears as the member's message.
+
+The host sends each new `handoff_request` directly to the selected agent through the usual chat
+queue. If Codex starts an automatic text turn on the temporary voice thread, the host interrupts
+that turn. The agent keeps its own thread, tools and permissions.
+
+At the first words, the host can load an idle Codex chat on its existing connection. This step
+does not start an agent turn. The host waits for a handoff before it sends a request. It can use
+the final transcript immediately. If the transcript is still open, the host waits up to 2 seconds
+for the final words. It can send the request sooner if the words match the handoff and have not
+changed for 0.5 seconds. The comparison ignores letter case, spaces and sentence endings.
+The host uses the order in which the user and voice started to speak. A progress update for an
+earlier request does not end a new request.
+
+The host sends updates and answers to `thread/realtime/appendSpeech`. It asks the voice to read short
+answers exactly. For longer answers the voice gives a short summary. If the quoted answer and its
+label exceed 4,000 UTF-8 bytes, the host asks a separate Codex session for a summary first. This
+keeps the end of the answer in the input to the summary. The full answer stays in the chat. The
+host removes secrets before it requests a summary and before it sends text for speech. If the
+request fails, the voice reads a short error instead of a summary.
 
 Each member has at most one session; a new start ends the earlier one of that member, and the local
 user's session stays. The host sends the `live-voice` event (transcript parts and the end) only to the
 connections of that member. `POST /v1/live-voice/stop` with `{ sessionId }` stops a session of the
 caller only. The host also stops it when the last event connection of the logical session that started
-it closes. The capability is advertised only to protocol 9 clients. The desktop on a joined server
-uses live voice only when the host advertises it and the user turned it on in Settings → Voice;
-otherwise the voice transcribes. The mobile app uses it in the voice conversation of an agent chat
+it closes. The host advertises this capability to clients on protocol 9 and later. The desktop
+and web clients use live voice on a joined server when the host advertises it and the user turns it on
+in Settings. The mobile app uses it in the voice conversation of an agent chat
 when the host advertises it, the user turned on GPT live voice in Settings → Voice, and the app binary
 has WebRTC (`react-native-webrtc`); otherwise the phone's own voice conversation runs. The phone sends
-a voice name only when it is one of the contract. The web client does not use it yet.
+a voice name only when the contract lists it.
 
 ### Gemini live voice
 
@@ -458,7 +493,7 @@ handle. A client sends v1 to an older host, and refuses a file over 100 MB there
 (see [Instance transfer](agents.md#instance-transfer)). Only an owner or admin can use it: the file holds
 every agent's memories and files, and an import adds server settings. It is protocol 7 only. Every file
 that crosses the connection is at most 100 MB, the size of one WebRTC file transfer; a computer's own
-server keeps the 2 GB limit. `POST /v1/instance-transfer/summary` lists the agents with their counts and
+server keeps the 64 GB limit. `POST /v1/instance-transfer/summary` lists the agents with their counts and
 no avatar address. `POST /v1/instance-transfer/export` takes `{ agentIds, includeFiles, includeSettings }`,
 writes the file to `instance-transfer-uploads/` in the host's user data, sends it as an attachment and
 removes it. `POST /v1/instance-transfer/stage` takes the raw `.zip` and answers the preview without
@@ -495,6 +530,17 @@ upload or export with no request for 30 minutes is removed. The desktop client r
 part at a time, checks each part it gets, and sends or reads a part again up to three times when the
 connection fails; it does not send a part again when the host refuses it. A download appears only
 when it is complete.
+
+`instance-transfer-large-v1` raises the limit of a file that crosses the connection from 2 GB and
+50,000 files (`INSTANCE_TRANSFER_CHUNKS_V1_LIMITS`) to 64 GB and 500,000 files
+(`INSTANCE_TRANSFER_LIMITS`, 8,192 parts). The routes of `instance-transfer-chunks-v1` keep their
+limits. It adds two routes. `POST /v1/instance-transfer-large/upload/begin` is the same as the
+chunks upload begin, and `received` can have up to 8,192 indexes. `POST
+/v1/instance-transfer-large/export/begin` takes the input of the full copy export begin (every field
+is necessary) and its `chunks` can have up to 8,192 hashes. The other parts, the finish, the abort
+and the done stay on the chunks routes. The desktop app, the web client and the phone use the new
+routes when the host has the capability. With an older host, a client refuses a file over 2 GB
+before it sends it (`error.import.transferHostUpdate`).
 
 Server settings > Transfer > Copy to another server joins the two directions in one step, on the
 desktop only. It shows when the user administers two or more servers with `instance-transfer-v1`,
@@ -1062,6 +1108,13 @@ text do not change. A released peer that saves an agent with the changed level r
 level. The WebRTC host peer sends the local request and the events socket with the peer's
 capabilities, so a relayed peer gets the same levels.
 
+`reasoning-efforts-v2` (protocol 10, `team-protocol/reasoning-efforts-v2.ts`) adds `persistent`, the
+Codex Persistent mode of GPT-6.3 Astra. The host sends `persistent` only to a peer that has both
+capabilities. A peer with only `reasoning-efforts-v1` gets `ultra`, and a peer without either gets
+`max`. A client offers `persistent` only when the host lists it for the model. A workflow step does
+not offer `persistent`, so `WORKFLOW_FORMAT` does not change. A Codex turn with `persistent` can stay
+silent for up to 25 hours before the host stops it as stalled, because the mode waits up to 24 hours.
+
 ### Context usage
 
 `context-usage-v1` carries how full the context window of each agent is, so a desktop joined to a
@@ -1361,6 +1414,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `providers-v1` | Code sign-in, provider API keys, managed runtimes, custom endpoints | `providerAdmin` |
 | `instance-transfer-v1` | Export and import the server's agents and server settings as a transfer file | `instanceTransfer` |
 | `instance-transfer-chunks-v1` | Send and get the transfer file of `instance-transfer-v1` in parts of 8 MiB, up to 2 GB; `apply` and `discard` of `instance-transfer-v1` take the token of an upload | `instanceTransfer` |
+| `instance-transfer-large-v1` | Start an upload or a full copy export of a transfer file up to 64 GB and 500,000 files (8,192 parts); the other parts stay on `instance-transfer-chunks-v1` | `instanceTransfer` |
 | `providers-v3` | Code sign-in for Codex, Claude and Grok; send the code a Claude sign-in page shows | `providerAdmin` |
 | `providers-v4` | Code or link sign-in and managed runtimes, Cursor and Cline included | `providerAdmin` |
 | `custom-provider-harness-v1` | List, add and remove custom endpoints as `providers-v1` does; each endpoint in a response names its harness (`opencode` or `pi`). A save names no harness: a new endpoint runs on OpenCode | `providerAdmin` |
@@ -1396,7 +1450,8 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `notification-rules-v1` | Read and set the member's own notification rules: the defaults (kinds, phone only when away, away time) and the exceptions of the server, each agent and each channel, with devices and mute. The `notification-rules-changed` event goes to that member only. Protocol 10 only | none: each member, own rules only |
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
-| `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
+| `live-voice-v1` | Start and stop Codex live voice with an agent through the host's Codex sign-in. The `live-voice` event goes to the member who started it. Protocol 9 and later | Each member who can chat with the agent |
+| `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
 | `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
@@ -2389,8 +2444,10 @@ select Restore server again to continue. OpenBot registers the restored host for
 Account changes such as removal of memberships and invitations can require new invitations.
 
 The owner can select **Move to Trash** to end recovery early. Otherwise, the first start after
-30 days moves the files to the system Trash. An interrupted restore keeps the files until the
-owner finishes the restore or selects Move to Trash. A failed cleanup resumes at the next start.
+30 days checks the restore paths before it moves the files to the system Trash. A file conflict
+prevents automatic cleanup. A restore request stops automatic cleanup even if a replacement
+file blocks the first move. The owner can retry the restore or select Move to Trash.
+A failed move to the Trash resumes at the next start.
 The deletion record prevents automatic creation of another default server.
 
 ### Mobile Connect

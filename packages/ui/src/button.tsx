@@ -103,9 +103,14 @@ export function Button<T extends ValidComponent = "button">(props: ButtonProps<T
     );
   }
 
+  const refs = {
+    get ref() {
+      return [guardLoading, props.ref];
+    },
+  };
   return (
     <Root<T>
-      ref={[guardLoading, props.ref]}
+      {...refs}
       class={cx(
         buttonVariants({ variant: props.variant ?? "default", size: props.size ?? "default" }),
         props.fullWidth && "ui-button-full",

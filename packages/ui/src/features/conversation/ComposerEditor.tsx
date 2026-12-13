@@ -121,7 +121,6 @@ interface ComposerEditorProps {
   onValueChange: (value: string) => void;
   onSubmit: () => void;
   onSteer?: (() => void) | undefined;
-  onArrowUpWhenEmpty?: (() => boolean) | undefined;
   sendShortcut?: SendShortcut | undefined;
   onOpenAttachment?: ((attachment: DraftAttachment) => void) | undefined;
   onPasteFiles?:
@@ -172,6 +171,12 @@ const OFFICE_CLIPBOARD_HTML_MARKER = "urn:schemas-microsoft-com:office";
 
 const PICKER_EXIT_FALLBACK_MS = 300;
 
+function sameReferenceIds(previous: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
+  if (previous.size !== next.size) return false;
+  for (const id of previous) if (!next.has(id)) return false;
+  return true;
+}
+
 function isOfficeTextPaste(clipboard: DataTransfer, files: File[]): boolean {
   return (
     files.every((file) => file.type.startsWith("image/")) &&
@@ -220,7 +225,8 @@ export function expandComposerMentions(value: string): string {
 }
 
 export function ComposerEditor(props: ComposerEditorProps) {
-  const { t, format, sourceText } = useText();
+  const { t, format, sourceText, resolve } = useText();
+  const tokenText = createMemo(resolve);
   const [mention, setMention] = createSignal<MentionContext | null>(null);
   const [activeOption, setActiveOption] = createSignal(0);
   const [requestedMentionStart, setRequestedMentionStart] = createSignal<number | null>(null);
@@ -296,6 +302,16 @@ export function ComposerEditor(props: ComposerEditorProps) {
   });
   const browserTabs = () => props.browserTabs ?? EMPTY_TABS;
   const threads = () => props.threads ?? EMPTY_THREADS;
+  const references = createMemo(
+    () => ({
+      tabIds: new Set(browserTabs().map((tab) => tab.id)),
+      threadIds: new Set(threads().map((thread) => thread.id)),
+    }),
+    {
+      equals: (previous, next) =>
+        sameReferenceIds(previous.tabIds, next.tabIds) && sameReferenceIds(previous.threadIds, next.threadIds),
+    },
+  );
   const matchingTabs = createMemo(() => {
     const query = mention()?.query.trim().toLocaleLowerCase() ?? "";
     return browserTabs().filter((tab) => referenceMatches({ tab }, query));
@@ -421,7 +437,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const pickerQuery = () => mention()?.query.trim() ?? "";
   const descriptionMatchQuery = (option: PickerOption) =>
     option.type === "tab" || (option.type === "thread" && option.snippet !== undefined) ? pickerQuery() : "";
-  const pickerOptionElements = new Map<string, HTMLElement>();
   let keyMove = false;
   const takeKeyMove = () => {
     const moved = keyMove;
@@ -451,7 +466,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
   let lastAttachmentKey = "";
   let lastSkillKey = "";
   let lastMcpKey = "";
-  let lastReferenceKey = "";
+  let lastReferences: EditorTagSources["references"] | undefined;
+  let lastTokenText: EditorTagSources["text"] | undefined;
   let lastEmittedValue = "";
   let lastFocusRequest = 0;
   let lastSkillPickerRequest = 0;
@@ -493,8 +509,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       skills: props.skills ?? [],
       mcpServers: props.mcpServers ?? [],
       attachments: props.attachments ?? [],
-      browserTabs: browserTabs(),
-      threads: threads(),
+      references: references(),
+      text: tokenText(),
       focusRequest: props.focusRequest ?? 0,
       skillPickerRequest: props.skillPickerRequest ?? 0,
       quoteRequest: props.quoteRequest,
@@ -507,8 +523,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       skills,
       mcpServers,
       attachments,
-      browserTabs,
-      threads,
+      references,
+      text,
       focusRequest,
       skillPickerRequest,
       quoteRequest,
@@ -521,7 +537,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
         .map((skill) => `${skill.skillId}:${skill.name}:${skill.state}:${skill.enabled}:${skill.description ?? ""}`)
         .join("|");
       const mcpKey = mcpServers.map((server) => `${server.id}:${server.name}:${server.enabled}`).join("|");
-      const referenceKey = `${browserTabs.map((tab) => tab.id).join("|")}/${threads.map((thread) => thread.id).join("|")}`;
       const draftChanged = agentId !== lastAgentId;
       const attachmentsChanged = attachmentKey !== lastAttachmentKey;
       const renderedAttachments = new Set(
@@ -535,10 +550,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
         [...attachmentReferenceIds(value)].some(
           (id) => attachments.some((attachment) => attachment.id === id) && !renderedAttachments.has(id),
         );
-      const contentChanged = draftChanged || value !== lastEmittedValue || attachmentResolved;
+      const contentChanged =
+        draftChanged ||
+        value !== lastEmittedValue ||
+        attachmentResolved ||
+        (text !== lastTokenText && value.includes("@["));
       const skillsChanged = skillKey !== lastSkillKey;
       const mcpChanged = mcpKey !== lastMcpKey;
-      const referencesChanged = referenceKey !== lastReferenceKey;
+      const referencesChanged = references !== lastReferences;
       const tagsChange =
         (attachmentsChanged && renderedAttachments.size > 0) ||
         (skillsChanged && editor.querySelector("[data-skill-id]") !== null) ||
@@ -559,15 +578,15 @@ export function ComposerEditor(props: ComposerEditorProps) {
         renderEditorValue(
           editor,
           value,
-          { agents, skills, mcpServers, attachments, browserTabs, threads },
+          { agents, skills, mcpServers, attachments, references, text },
           attachmentTokenActions,
         );
         setMention(null);
       } else {
-        if (attachmentsChanged) syncAttachmentTokens(editor, attachments, attachmentTokenActions);
-        if (skillsChanged) syncSkillTokens(editor, skills);
-        if (mcpChanged) syncMcpTokens(editor, mcpServers);
-        if (referencesChanged) syncReferenceTokens(editor, browserTabs, threads);
+        if (attachmentsChanged) syncAttachmentTokens(editor, attachments, attachmentTokenActions, text);
+        if (skillsChanged) syncSkillTokens(editor, skills, text.t);
+        if (mcpChanged) syncMcpTokens(editor, mcpServers, text.t);
+        if (referencesChanged) syncReferenceTokens(editor, references, text.t);
       }
       if (selection) {
         restoreEditorSelection(editor, selection);
@@ -577,7 +596,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       lastAttachmentKey = attachmentKey;
       lastSkillKey = skillKey;
       lastMcpKey = mcpKey;
-      lastReferenceKey = referenceKey;
+      lastReferences = references;
+      lastTokenText = text;
       if (focusRequested) {
         lastFocusRequest = focusRequest;
         const draftSelection = contentChanged ? null : readEditorSelection(editor);
@@ -591,7 +611,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       }
       if (quoteRequest && quoteRequest.id > lastQuoteRequest && !disabled) {
         lastQuoteRequest = quoteRequest.id;
-        insertQuote(quoteRequest.messageId, quoteRequest.text);
+        insertQuote(quoteRequest.messageId, quoteRequest.text, text.t);
       }
     },
   );
@@ -608,8 +628,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       skills: props.skills ?? [],
       mcpServers: props.mcpServers ?? [],
       attachments: props.attachments ?? [],
-      browserTabs: browserTabs(),
-      threads: threads(),
+      references: references(),
+      text: tokenText(),
     }),
     ({ shown, value, ...sources }) => {
       if (!shown || !dictationDraft) return;
@@ -692,8 +712,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       skills: props.skills ?? [],
       mcpServers: props.mcpServers ?? [],
       attachments: props.attachments ?? [],
-      browserTabs: browserTabs(),
-      threads: threads(),
+      references: references(),
+      text: tokenText(),
     };
   }
 
@@ -775,18 +795,18 @@ export function ComposerEditor(props: ComposerEditorProps) {
     range.deleteContents();
     const token =
       option.type === "agent"
-        ? createMentionToken(option.agent)
+        ? createMentionToken(option.agent, t)
         : option.type === "everyone"
           ? document.createTextNode(EVERYONE_MENTION)
           : option.type === "skill"
-            ? createSkillToken(option.skill)
+            ? createSkillToken(option.skill, t)
             : option.type === "mcp"
-              ? createMcpToken(option.server)
+              ? createMcpToken(option.server, t)
               : option.type === "tab"
-                ? createTabToken(option.tab)
+                ? createTabToken(option.tab, t)
                 : option.type === "thread"
-                  ? createThreadToken(option.thread)
-                  : createAttachmentToken(option.attachment, attachmentTokenActions);
+                  ? createThreadToken(option.thread, t)
+                  : createAttachmentToken(option.attachment, attachmentTokenActions, { t, format });
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
     range.insertNode(token);
@@ -800,8 +820,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
     editor.focus();
   }
 
-  function insertQuote(messageId: string, text: string) {
-    if (!editor || props.disabled) return;
+  function insertQuote(messageId: string, text: string, translate: EditorTagSources["text"]["t"]) {
+    if (!editor) return;
     editor.focus({ preventScroll: true });
     const value = editorText(editor);
     const offset = savedCaret !== null && savedCaret <= value.length ? savedCaret : value.length;
@@ -810,7 +830,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
     moveRangeOutOfText(range);
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
-    range.insertNode(createQuoteToken(messageId, text));
+    range.insertNode(createQuoteToken(messageId, text, translate));
     const beforeCaret = value.slice(0, offset);
     if (beforeCaret && !/\s$/u.test(beforeCaret)) range.insertNode(document.createTextNode(" "));
     range.setStart(trailingSpace, trailingSpace.length);
@@ -853,7 +873,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       const next = (current + delta + optionCount) % optionCount;
       const option = matchingOptions()[next];
       if (option) {
-        queueMicrotask(() => pickerOptionElements.get(pickerOptionKey(option))?.scrollIntoView?.({ block: "nearest" }));
+        const id = pickerOptionId(option);
+        queueMicrotask(() => editor?.ownerDocument.getElementById(id)?.scrollIntoView({ block: "nearest" }));
       }
       return next;
     });
@@ -933,10 +954,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
     return true;
   }
 
-  function emptyDraft(): boolean {
-    return props.value.trim().length === 0 && (props.attachments?.length ?? 0) === 0;
-  }
-
   function shownSuggestion(): string | null {
     const suggestion = props.suggestion?.trim();
     return suggestion && !props.disabled && !props.value && !dictating() && (props.attachments?.length ?? 0) === 0
@@ -998,10 +1015,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (event.key === "Tab" && props.onSteer && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       props.onSteer();
-      return;
-    }
-    if (isPlainArrowUp(event) && emptyDraft() && props.onArrowUpWhenEmpty?.()) {
-      event.preventDefault();
       return;
     }
     if (event.key === "Backspace" && removeAutomaticMentionSpace()) {
@@ -1330,7 +1343,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   const badge = pickerOptionBadge(option, t);
                   return (
                     <Listbox.Item
-                      ref={(element) => pickerOptionElements.set(pickerOptionKey(option), element)}
                       item={item}
                       id={pickerOptionId(option)}
                       data-option-key={pickerOptionKey(option)}
@@ -1445,8 +1457,4 @@ function MatchedText(props: { text: string; query: string }) {
       {(part) => (part.match ? <mark class="mention-picker-match">{part.text}</mark> : part.text)}
     </For>
   );
-}
-
-function isPlainArrowUp(event: KeyboardEvent): boolean {
-  return event.key === "ArrowUp" && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
 }

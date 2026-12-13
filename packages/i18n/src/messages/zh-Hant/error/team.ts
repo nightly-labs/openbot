@@ -115,6 +115,8 @@ export const messages = {
   "error.team.voiceTranscriptionUnsupported": "該伺服器不支援聽寫。請在執行它的電腦上更新 OpenBot。",
   "error.team.clientBrowserUnsupported": "該伺服器不支援共享 Chrome 分頁。請在執行它的電腦上更新 OpenBot。",
   "error.team.clientBrowserCommandUnknown": "助手不再等待這個 Chrome 操作。",
+  "error.team.clientComputerUnsupported": "該伺服器不支援共享電腦。請在執行它的電腦上更新 OpenBot。",
+  "error.team.clientComputerCommandUnknown": "助手不再等待你電腦上的這項操作。",
   "error.team.routineFlowsUnsupported": "該伺服器不支援自動化任務流程。請在執行它的電腦上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "該自動化任務畫布太大，無法傳送到此裝置。請在執行該伺服器的電腦上縮短自動化任務的指令。",

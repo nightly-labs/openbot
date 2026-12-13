@@ -8,7 +8,7 @@ import {
   type DecideWorkflowStepInput,
   fillWorkflowTemplate,
   graphAgentIds,
-  isReasoningEffort,
+  isWorkflowReasoningEffort,
   nodeAgentId,
   parseWorkflowCheck,
   type QueueDeliveryStatus,
@@ -666,7 +666,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             const request: WorkflowTextRequest = {
               provider: isAgentProvider(node.fields.provider) ? node.fields.provider : null,
               model: fieldText(node, "model") || null,
-              effort: isReasoningEffort(node.fields.effort) ? node.fields.effort : null,
+              effort: isWorkflowReasoningEffort(node.fields.effort) ? node.fields.effort : null,
               prompt: fields.length > 0 ? `${prompt}\n\n${modelAnswerAsk(fields)}` : prompt,
               images: images.success,
               ...(fields.length > 0 ? { outputSchema: workflowAnswerJsonSchema(fields) } : {}),
@@ -1734,10 +1734,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               if (!detail || trigger?.kind !== "trigger" || trigger.fields.trigger !== "schedule") return;
               if (detail.summary.paused) return;
               if (runs.openRuns().some((run) => run.workflowId === input.workflowId)) return;
+              const scheduledFor = yield* attempt(input.claim);
+              if (!scheduledFor) return;
               yield* begin(detail, trigger, {
                 source: "schedule",
-                scheduledFor: input.scheduledFor,
-                idempotencyKey: `workflow:${input.nodeId}:${input.scheduledFor}`,
+                scheduledFor,
+                idempotencyKey: `workflow:${input.nodeId}:${scheduledFor}`,
                 payload: null,
               });
             }),

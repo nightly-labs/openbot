@@ -454,6 +454,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Все тарифы и возможности",
   "sitePage.site.download": "Скачать",
   "sitePage.site.app": "Приложение",
+  "sitePage.site.github": "OpenBot на GitHub",
   "sitePage.site.primaryNavigation": "Основная навигация",
   "sitePage.site.siteMenu": "Меню сайта",
   "sitePage.site.openMenu": "Открыть меню",
