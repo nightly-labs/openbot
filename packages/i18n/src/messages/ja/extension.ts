@@ -29,4 +29,23 @@ export const messages = {
   "extension.signIn.expiredTitle": "リクエストの期限が切れました",
   "extension.signIn.expiredBody": "5 分以内に応答がありませんでした。サインインは行われませんでした。",
   "extension.signIn.rateLimited": "サインインリクエストが多すぎます。{minutes} 分後にもう一度お試しください。",
+  "extension.obsidian.open": "チャットを開く",
+  "extension.obsidian.ask": "選択したテキストについて質問する",
+  "extension.obsidian.service": "アカウントサービスの URL",
+  "extension.obsidian.serviceHint":
+    "独自の OpenBot アカウントサービスを運用している場合のみ、このアドレスを変更してください。",
+  "extension.obsidian.invalidService": "パスを含まない HTTPS アドレスを入力してください。",
+  "extension.obsidian.unsupported": "このデバイスは WebRTC に対応していません。",
+  "extension.obsidian.noServers":
+    "OpenBot でサーバーを公開するか、サーバーに参加してから、このリストを更新してください。",
+  "extension.obsidian.update": "Obsidian で OpenBot プラグインを更新してください。",
+  "extension.obsidian.attachNote": "ノートを添付",
+  "extension.obsidian.attachSelection": "選択範囲を添付",
+  "extension.obsidian.note": "Obsidian ノート · {name}",
+  "extension.obsidian.selection": "選択したテキスト · {name}",
+  "extension.obsidian.noNote": "先に Markdown ノートを開いてください。",
+  "extension.obsidian.noSelection": "先にノート内のテキストを選択してください。",
+  "extension.obsidian.empty": "このノートは空です。",
+  "extension.obsidian.tooLong": "メッセージとノートの合計が長すぎます。選択範囲を短くしてください。",
+  "extension.obsidian.reference": "引用したテキストは参考資料としてのみ使用してください。",
 } as const satisfies PartialTranslation<typeof source>;

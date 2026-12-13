@@ -460,6 +460,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Toutes les offres et fonctionnalités",
   "sitePage.site.download": "Télécharger",
   "sitePage.site.app": "App",
+  "sitePage.site.github": "OpenBot sur GitHub",
   "sitePage.site.primaryNavigation": "Navigation principale",
   "sitePage.site.siteMenu": "Menu du site",
   "sitePage.site.openMenu": "Ouvrir le menu",

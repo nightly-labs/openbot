@@ -32,7 +32,7 @@ const placement: AdminDecoder = (input) => {
   if (!isDynamicRecord(input) || Object.keys(input).length > PLACEMENT_LIMIT)
     throw new Error("Invalid library folder files.");
   return Object.fromEntries(
-    Object.entries(input).map(([fileId, folderId]) => [identifier(fileId), identifier(folderId)]),
+    Object.entries(input).map(([fileId, folderId]) => [identifier(fileId), identifier(folderId)] as const),
   );
 };
 const folder = fields({ id: identifier, agentId: identifier, name }, { parentId: identifier });

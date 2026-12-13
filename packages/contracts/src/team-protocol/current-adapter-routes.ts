@@ -4,6 +4,7 @@ import {
   parseGenerateAgentProfile,
   parseSaveAgentProfile,
 } from "../ipc-agent-profile";
+import { parseJsonObject } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import { toCurrentAgentKeys, toWireAgentKeys } from "./current-agent-keys";
 import { teamRoutePathname } from "./route-pathname";
@@ -83,12 +84,12 @@ export function currentProfileRoutes(frozen: FrozenProfileCodec) {
 
 function profileRequest(path: string, value: unknown): TeamProtocolV1JsonObject {
   const parsed = profileGeneration(path) ? parseGenerateAgentProfile(value) : parseSaveAgentProfile(value);
-  return JSON.parse(JSON.stringify(parsed));
+  return parseJsonObject(JSON.stringify(parsed));
 }
 
 function profileResponse(path: string, value: unknown): TeamProtocolV1JsonObject {
   const parsed = profileGeneration(path) ? decodeAgentProfileDraft(value) : decodeSaveAgentProfileResult(value);
-  return JSON.parse(JSON.stringify(parsed));
+  return parseJsonObject(JSON.stringify(parsed));
 }
 
 function profileAgent(parsed: TeamProtocolV1JsonObject): TeamProtocolV1JsonValue {

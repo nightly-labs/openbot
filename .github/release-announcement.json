@@ -1,10 +1,10 @@
 {
-  "version": "0.88.0",
+  "version": "0.89.0",
   "highlights": [
-    "Update your joined server to 0.88.0 to use the new server features.",
-    "Chat with the workflow builder next to the workflow canvas, and see each step that it changes.",
-    "Talk to any agent with Gemini Live voice: turn it on in Settings > Voice and add your Gemini API key.",
-    "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
-    "A long chat no longer gets slow after you scroll far up and back down."
+    "Update your joined server to 0.89.0 to use the new server features.",
+    "Ask an agent about part of your screen: press Option+Space on Mac or Alt+Q on Windows or Linux and select an area.",
+    "Ask an agent to make a Dashboard page with numbers, charts, tables and buttons, and publish it to the web.",
+    "After a Claude or Codex agent replies, press Tab to use its suggested next message.",
+    "Joined servers connect and reconnect faster, and send less data."
   ]
 }

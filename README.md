@@ -1,20 +1,26 @@
-# OpenBot
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/auth-api/public/email/logo-felt-light.png">
+    <img src="apps/auth-api/public/email/logo-felt-dark.png" alt="OpenBot" width="216">
+  </picture>
+</h1>
 
-[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
+<p align="center">
+  <strong>Run a team of AI agents on your computer.</strong><br>
+  Bring Codex, Claude Code, Gemini and Grok together in one local-first desktop workspace.
+</p>
 
-OpenBot is a local-first desktop workspace for persistent AI teammates. It supports the local
-[Codex App Server](https://learn.chatgpt.com/docs/app-server) and
-[Claude Code](https://code.claude.com/docs/en/overview), plus [Grok CLI](https://docs.x.ai/build/overview),
-OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
-[Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli), [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP. It gives every agent its own workspace and
-conversation, and provides local queues, file transfers, an embedded browser, and agent-to-agent
-messaging in one desktop app.
+<p align="center">
+  <a href="https://github.com/nightly-labs/openbot/releases/latest"><strong>Download</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://openbot.run/#demo">Try the demo</a>
+  &nbsp; · &nbsp;
+  <a href="docs/self-hosted-server.md#install-from-the-app">Self-host</a>
+</p>
 
-OpenBot is ready for production use. A new release ships almost every day.
+[![Atlas, Pulse and Scout plan Friday's launch in a shared OpenBot channel](apps/auth-api/public/openbot-demo.png)](https://openbot.run/#demo)
 
-**[Download the desktop app](https://github.com/nightly-labs/openbot/releases/latest)** ·
-**[Run OpenBot on your own server](docs/self-hosted-server.md#install-from-the-app)**
+<p align="center"><em>In the demo, choose where to announce Friday's launch. Atlas builds a plan with the team.</em></p>
 
 > [!WARNING]
 > Agents run with `danger-full-access` and `approvalPolicy: never`. They can read and modify files,
@@ -25,11 +31,17 @@ OpenBot is ready for production use. A new release ships almost every day.
 ## What works
 
 - Prompt-driven agent creation and editing on desktop and mobile, with editable instructions, avatar, and section review before saving.
-- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
+- Each agent keeps its own session, conversation and local workspace. OpenBot supports the local
+  [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Claude Code](https://code.claude.com/docs/en/overview),
+  plus [Grok CLI](https://docs.x.ai/build/overview), OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli),
+  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+  [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli),
+  [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
+- [Chat in Obsidian](#obsidian-plugin) with an agent. Attach a note or only the text you select.
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
 - A persistent embedded browser that agents can open, inspect, and control.
 - Ask about the screen. Press `Option+Space` on Mac or `Alt+Q` on Windows or Linux.
@@ -53,6 +65,8 @@ Kimi connects to Moonshot AI, Devin connects to Cognition, GitHub Copilot connec
 visited pages use the network, and installed plugins may connect to their own services.
 
 ## Install
+
+OpenBot is ready for production use. A new release ships almost every day.
 
 OpenBot supports macOS 13 or newer on Apple silicon or Intel, Windows 10 or newer on x64 systems, and x64
 or arm64 Linux as an AppImage.
@@ -315,7 +329,26 @@ For setup problems, data reset, and uninstall instructions, see
 [Troubleshooting](docs/TROUBLESHOOTING.md). OpenBot's data and network behavior is documented in
 [Privacy](PRIVACY.md).
 
+## Obsidian plugin
+
+Install [OpenBot for Obsidian](https://community.obsidian.md/plugins/openbot) from **Settings → Community plugins**.
+Run **OpenBot: Open chat** in the Obsidian command palette. Sign in with an email code.
+Choose a server and an agent. Type a message. Use **Attach note** or **Attach selection** to
+add text from the open Markdown note. Review the attachment before you select **Send**.
+
+You need an OpenBot account and access to a server. You can run the server on your computer
+or a VPS. Hosting and model providers can charge for use. You do not need Obsidian Sync or
+a vault API plugin.
+
+The plugin uses the account service for sign-in and server access. Signal sets up WebRTC
+or an encrypted relay connection to the server. Your agent and its provider receive the message
+and any text you attach. The plugin sends no analytics. See the [privacy notice](PRIVACY.md#obsidian-plugin)
+for server data use and the [plugin guide](apps/obsidian-plugin/README.md) for installation,
+self-hosting and testing. The [PolyForm Noncommercial License 1.0.0](LICENSE) applies.
+
 ## Development
+
+[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
 
 Development requires stable [Bun](https://bun.sh/) 1.4.2, Node.js 24 (the version in `.nvmrc`, matching
 the Node that Electron bundles - run `nvm use`), and at least one supported agent CLI.
@@ -433,6 +466,8 @@ When a dev command or the dev app does not behave as expected, read
 | `bun mobile:ios:rocketsim` | Start RocketSim and build and launch the iOS simulator app with RocketSim Connect. See [mobile setup](apps/mobile/README.md#development). |
 | `bun run mobile:go:tunnel` | Start the mobile app in Expo Go through a Metro tunnel and clear the cache. The OpenBot API and Signal still need their own reachable addresses. |
 | `bun run dev:api` | Start the TanStack Start API and its local D1 database on `127.0.0.1:3100`. |
+| `bun run --cwd apps/obsidian-plugin build` | Package the Obsidian sidebar in `apps/obsidian-plugin/dist/openbot.zip`. |
+| `bun run test:obsidian -- --obsidian=<executable> --auth-api=<local-url> --server=<name> --agent=<name> --allow-mutations` | Test the plugin in a new vault. Send a sample selection to a development agent. |
 | `bun run --cwd apps/browser-extension build` | Build the Chrome extension into `apps/browser-extension/dist`; load that folder in `chrome://extensions` with **Load unpacked**. With `-- --mode development` and `VITE_OPENBOT_API_URL=<local Auth API>`, it uses the local stack. `bun scripts/browser-extension-e2e.ts` drives it against `bun run dev`. |
 | `bun run dev:apns-key -- <AuthKey_ID.p8> [KEY_ID]` | Save an Apple Push Notification service key in ignored development state, so the local Auth API sends iPhone Live Activity updates. The local server forwards them to Apple over HTTP/2. Restart `bun run dev` after it. |
 | `bun run api:start` | Build and preview the Cloudflare Worker locally. |
@@ -756,6 +791,8 @@ gives Synthetify Labs a license to use the contribution. Community behavior is g
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License and attribution
+
+[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
 
 Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
 
