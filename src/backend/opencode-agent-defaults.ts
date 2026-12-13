@@ -201,24 +201,36 @@ function configHasMediaSetup(text: string, paysForMedia: (provider: string) => b
   );
 }
 
-export function openCodeUserConfigHasMediaSetup(
-  env: NodeJS.ProcessEnv,
-  paysForMedia: (provider: string) => boolean,
-  home = homedir(),
-): boolean {
+const decodeUserMediaTools = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ experimental: UserMediaSetup.fields.experimental })),
+);
+
+function configSetsMediaTools(text: string): boolean {
+  const config = decodeUserMediaTools(stripJsonc(text));
+  if (Option.isNone(config)) return false;
+  const { experimental } = config.value;
+  return experimental?.image_generate !== undefined || experimental?.video_generate !== undefined;
+}
+
+function userConfigTexts(env: NodeJS.ProcessEnv, home: string): string[] {
   const userFile = env.OPENCODE_CONFIG?.trim();
   const files = [
     ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
     ...(userFile ? [userFile] : []),
   ];
-  return files.some((file) => {
-    const text = readTextOrNull(file);
-    return text !== null && configHasMediaSetup(text, paysForMedia);
-  });
+  return files.flatMap((file) => readTextOrNull(file) ?? []);
+}
+
+export function openCodeUserConfigHasMediaSetup(
+  env: NodeJS.ProcessEnv,
+  paysForMedia: (provider: string) => boolean,
+  home = homedir(),
+): boolean {
+  return userConfigTexts(env, home).some((text) => configHasMediaSetup(text, paysForMedia));
 }
 
 export function openCodeUserConfigSetsMediaTools(env: NodeJS.ProcessEnv, home = homedir()): boolean {
-  return openCodeUserConfigHasMediaSetup(env, () => false, home);
+  return userConfigTexts(env, home).some(configSetsMediaTools);
 }
 
 const OPENCODE_SECOND_MAJOR_CONFIG_FILES = ["opencode.json", "opencode.jsonc"] as const;

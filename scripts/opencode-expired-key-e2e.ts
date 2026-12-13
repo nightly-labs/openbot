@@ -49,6 +49,7 @@ interface Report {
     undecodableCatalog: (boolean | null)[];
     compatibleProviderWithOtherKey: (boolean | null)[];
     compatibleProviderWithUserSetting: (boolean | null)[];
+    compatibleProviderWithOtherUserConfig: (boolean | null)[];
     envKeyWithoutCatalog: (boolean | null)[];
     userConfigKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
@@ -295,6 +296,16 @@ try {
   );
   const settingsFolder = join(root, "config", "opencode");
   await mkdir(settingsFolder, { recursive: true });
+  await writeFile(
+    join(settingsFolder, "opencode.json"),
+    JSON.stringify({ provider: { other: { options: { apiKey: { env: "OTHER_KEY" } } } } }),
+  );
+  const compatibleProviderWithOtherUserConfig = await mediaToolsOfNewProcess();
+  assert.deepEqual(
+    compatibleProviderWithOtherUserConfig,
+    [false, false],
+    "A user OpenCode config that OpenBot cannot decode does not bring back the tools over the custom provider rule.",
+  );
   await writeFile(join(settingsFolder, "opencode.json"), JSON.stringify({ experimental: { image_generate: {} } }));
   const compatibleProviderWithUserSetting = await mediaToolsOfNewProcess().finally(async () => {
     endpoints = [];
@@ -480,6 +491,7 @@ try {
     undecodableCatalog,
     compatibleProviderWithOtherKey,
     compatibleProviderWithUserSetting,
+    compatibleProviderWithOtherUserConfig,
     envKeyWithoutCatalog,
     userConfigKey,
     otherProviderKey,
