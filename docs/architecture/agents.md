@@ -1257,7 +1257,9 @@ delivery, so the tool can end that turn quiet. Without that tool, a turn that en
 Claude Code prompt for visible output, and the agent writes a filler line. In a request, routine or
 external chat turn the rule is left out: there the turn's answer is still due. The steer's uuid is the delivery
 ID, so the history import finds the delivery without `teammatePrompts`. A routine run gets no block. A slash command from the person gets none, as at the
-start of a turn, so the command stays at the start of the input. `scripts/pi-steer-e2e.ts` checks the
+start of a turn, so the command stays at the start of the input. At the start of a turn,
+`deliveryPromptInput` also adds no sender line or note before such a command, and the person's queued
+messages do not join it in one turn. `scripts/pi-steer-e2e.ts` checks the
 block.
 
 Claude Code holds a steer with no priority (it reads it as `"next"`) until the running tool call ends,

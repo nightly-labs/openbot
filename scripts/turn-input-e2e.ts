@@ -114,6 +114,7 @@ interface TurnReport {
 
 const report: {
   queuedMessages?: { turnStarts: number; mergedTurnCharacters: number; sharedTurnId: boolean; passed: boolean };
+  slashCommand?: { turnStarts: number; commandTurnText: string; passed: boolean };
   messaging?: { turns: TurnReport[]; passed: boolean };
   passed: boolean;
   error?: string;
@@ -229,6 +230,37 @@ try {
   assert.ok(order.every((index, position) => index >= 0 && (position === 0 || index > (order[position - 1] ?? -1))));
   assert.ok(report.queuedMessages.sharedTurnId, "the queued messages ran in different turns");
   report.queuedMessages.passed = true;
+
+  await writeFile(controlPath, JSON.stringify({ turnMs: 1_500 }));
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Fifth message." }));
+  await waitFor(
+    "the fifth message to start",
+    () => turnStarts().filter((start) => start.threadId === chatThread).length === 3,
+  );
+  await writeFile(controlPath, JSON.stringify({ turnMs: 50 }));
+  const commandQueue: string[] = [];
+  for (const text of ["/compact", "Sixth message."]) {
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `no delivery for ${text}`);
+    commandQueue.push(deliveryId);
+  }
+  for (const deliveryId of commandQueue) {
+    const status = await waitFor("a queued message after a command to end", () => settled(deliveryId));
+    assert.equal(status, "completed", mailbox.getDelivery(deliveryId)?.delivery.error ?? status);
+  }
+  const commandStarts = turnStarts()
+    .filter((start) => start.threadId === chatThread)
+    .slice(3);
+  report.slashCommand = {
+    turnStarts: commandStarts.length,
+    commandTurnText: commandStarts[0]?.text ?? "",
+    passed: false,
+  };
+  assert.equal(commandStarts.length, 2, "the queued command and the next message did not start two turns");
+  assert.equal(commandStarts[0]?.text, "/compact", "the command did not start its turn alone");
+  assert.equal(commandStarts[1]?.text, "Sixth message.", "the message after the command did not start its own turn");
+  report.slashCommand.passed = true;
 
   const threads = agents.messaging;
   const connection = threads.store.ensureConnection("discord", "guild-1", "Test server");
