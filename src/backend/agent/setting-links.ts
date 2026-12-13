@@ -605,7 +605,7 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
       "On a computer: type $ in the message box to choose a skill, or use Add to prompt (+) > Use a skill. On the phone app: type $ in the message box, or use Use skill or app.",
     about:
       "$ picks one of the agent's skills for the message. The $ cannot be changed to / or to another character: no setting for it exists. OpenBot sends text that starts with / to the agent's provider as typed, and the provider decides what it does.",
-    words: "skill prefix invoke invocation dollar slash trigger character command commands",
+    words: "skill prefix invoke invocation dollar slash trigger command commands",
   },
 ];
 
