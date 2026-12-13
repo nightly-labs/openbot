@@ -104,6 +104,8 @@ function handle(message) {
         keyAuthenticated = Boolean(process.env.GEMINI_API_KEY);
         return write({ id: message.id, result: {} });
       }
+      if (process.env.FAKE_AGY_INELIGIBLE)
+        return write({ id: message.id, error: { code: -32000, message: process.env.FAKE_AGY_INELIGIBLE } });
       if (!token || !openPage(message.id)) return;
       const wait = setInterval(() => {
         if (!fs.existsSync(process.env.FAKE_AGY_APPROVE)) return;
@@ -212,6 +214,7 @@ interface Report {
     keyChecks: string[];
     removed: { key: string | null; rows: number };
   };
+  ineligible?: { error: string; stored: number; state: string | null; message: string | null };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-accounts-e2e-"));
@@ -719,6 +722,31 @@ try {
   assert.equal(report.keyAccount.usageReads, 0, "a key account does not read the plan usage");
   assert.deepEqual(report.keyAccount.keyChecks, ["other", "good"]);
   assert.deepEqual(report.keyAccount.removed, { key: null, rows: 1 });
+
+  const googleRefusal = "Account ineligible: This account is not eligible for Antigravity.";
+  process.env.FAKE_AGY_INELIGIBLE = googleRefusal;
+  const ineligibleExit = await Effect.runPromiseExit(
+    runtime.signInProviderAccountOnHost("antigravity", null, openPage),
+  );
+  delete process.env.FAKE_AGY_INELIGIBLE;
+  const ineligibleError = Exit.isFailure(ineligibleExit) ? Cause.squash(ineligibleExit.cause) : null;
+  const [ineligibleAccount] = sameStore.list("antigravity");
+  const ineligibleRow = accountRows(runtime)?.find((row) => row.id === ineligibleAccount?.id);
+  const ineligibleText = sourceText("error.provider.geminiAccountRefused", {
+    reason: sourceText("error.provider.acpSignInFailedReason", { reason: googleRefusal }),
+  });
+  report.ineligible = {
+    error:
+      ineligibleError instanceof Error && ineligibleError.cause instanceof Error ? ineligibleError.cause.message : "",
+    stored: sameStore.list("antigravity").length,
+    state: ineligibleRow?.state ?? null,
+    message: ineligibleRow?.message ?? null,
+  };
+  assert.equal(report.ineligible.error, ineligibleText, "the host sign-in reports the plain Google refusal");
+  assert.equal(report.ineligible.stored, 1, "an account that Google refuses stays in the list");
+  assert.equal(report.ineligible.state, "error");
+  assert.equal(report.ineligible.message, ineligibleText, "the account row keeps the reason");
+  if (ineligibleAccount) await runCauseEffect(runtime.removeProviderAccount("antigravity", ineligibleAccount.id));
 
   report.passed = true;
 } finally {

@@ -420,10 +420,14 @@ export class ProviderAccounts {
         Cause.hasInterruptsOnly(cause)
           ? Effect.void
           : Effect.gen({ self: this }, function* () {
-              const message = this.#message(provider, Cause.squash(cause));
+              const message = this.#signInFailure(provider, Cause.squash(cause));
               logger.warn("A provider account did not sign in.", { provider, message });
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
+                if (googleAccountRefused(provider, message)) {
+                  this.#setState(account.id, { state: "error", message });
+                  return;
+                }
                 yield* this.#store.remove(account).pipe(Effect.ignore);
                 this.#forget(account.id);
                 this.#host.changed();
@@ -433,7 +437,7 @@ export class ProviderAccounts {
             }),
       ),
       Effect.as<string | null>(null),
-      Effect.catch((error) => Effect.succeed(this.#message(provider, error))),
+      Effect.catch((error) => Effect.succeed(this.#signInFailure(provider, error))),
       Effect.tap((error) =>
         Effect.sync(() => {
           if (code) this.#codeResults.set(account.id, { error });
@@ -1344,6 +1348,19 @@ export class ProviderAccounts {
     const text = cause instanceof Error ? cause.message : String(cause);
     return shortenDiagnostic(this.#host.redact(text)) || providerLabel(provider);
   }
+
+  #signInFailure(provider: AgentProviderId, error: unknown): string {
+    const reason = this.#message(provider, error);
+    return googleAccountRefused(provider, reason)
+      ? sourceText("error.provider.geminiAccountRefused", { reason })
+      : reason;
+  }
+}
+
+const GOOGLE_ACCOUNT_REFUSED = /\b(?:ineligible|not eligible)\b/iu;
+
+function googleAccountRefused(provider: AgentProviderId, text: string): boolean {
+  return provider === "antigravity" && GOOGLE_ACCOUNT_REFUSED.test(text);
 }
 
 function isKeyAccount(account: StoredProviderAccount): boolean {
