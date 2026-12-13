@@ -429,6 +429,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #redactMcp: (text: string) => string;
   readonly #reportMcpSignIn: ((provider: AgentProvider, server: string, signInText: string) => void) | null;
   readonly #recordMcpStartFailure: ((config: McpServerConfig) => void) | null;
+  readonly #mcpAwaitsSignIn: ((config: McpServerConfig) => boolean) | null;
   readonly #configRevisions = new WeakMap<AgentClient, number>();
   readonly #cli = new Map<AgentProvider, AgentCliInfo>();
   readonly #cliSources = new Map<AgentProvider, Pick<AgentCliInfo, "source" | "incomplete">>();
@@ -535,6 +536,7 @@ export class ProviderRuntime implements ProviderPort {
     redactMcp: (text: string) => string;
     reportMcpSignIn?: (provider: AgentProvider, server: string, signInText: string) => void;
     recordMcpStartFailure?: (config: McpServerConfig) => void;
+    mcpAwaitsSignIn?: (config: McpServerConfig) => boolean;
     accounts?: ProviderAccountStore;
     idleRelease?: ProviderIdleRelease;
   }) {
@@ -558,6 +560,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#redactMcp = options.redactMcp;
     this.#reportMcpSignIn = options.reportMcpSignIn ?? null;
     this.#recordMcpStartFailure = options.recordMcpStartFailure ?? null;
+    this.#mcpAwaitsSignIn = options.mcpAwaitsSignIn ?? null;
     this.#codexLogin = new CodexLoginFlow({
       bundledExecutable: () => this.#bundledExecutables.codex,
       installedChosen: () => this.#installedChosen.has("codex") || this.#installedFallback.has("codex"),
@@ -4453,7 +4456,10 @@ export class ProviderRuntime implements ProviderPort {
     if (config?.id === COMPUTER_USE_MCP_SERVER_ID) this.#reportComputerUseFailure(client.provider);
     if (!config || !server) return;
     this.#recordMcpStartFailure?.(config);
-    const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
+    const signIn =
+      getString(params, "failureReason") === "reauthenticationRequired" ||
+      isMcpSignInDiagnostic(message) ||
+      this.#mcpAwaitsSignIn?.(config) === true;
     this.#reportMcpServerFailure(client.provider, server, message, signIn);
   }
 
