@@ -218,6 +218,7 @@ export function createMainWindowController({
   let rendererStoppedDialogOpen = false;
   let closeConfirmationOpen = false;
   let closeConfirmed = false;
+  const leavingFullScreenToHide = new WeakSet<BrowserWindow>();
 
   function reloadStoppedRenderer(window: BrowserWindow): void {
     setImmediate(() => {
@@ -280,7 +281,7 @@ export function createMainWindowController({
           rememberMainWindowBounds(window.getNormalBounds());
           getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
           onHiddenWhileWorking(true);
-          window.hide();
+          hideAfterFullScreen(window);
         } else if (response === 1) {
           closeConfirmed = true;
           window.close();
@@ -290,6 +291,20 @@ export function createMainWindowController({
       .finally(() => {
         closeConfirmationOpen = false;
       });
+  }
+
+  function hideAfterFullScreen(window: BrowserWindow): void {
+    if (!window.isFullScreen()) {
+      window.hide();
+      return;
+    }
+    if (leavingFullScreenToHide.has(window)) return;
+    leavingFullScreenToHide.add(window);
+    window.once("leave-full-screen", () => {
+      leavingFullScreenToHide.delete(window);
+      if (!window.isDestroyed()) window.hide();
+    });
+    window.setFullScreen(false);
   }
 
   function applyMainWindowZoom(window: BrowserWindow): void {
@@ -358,7 +373,7 @@ export function createMainWindowController({
       getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
       if ((process.platform === "darwin" || keepRunningInBackground()) && !isQuitting()) {
         event.preventDefault();
-        window.hide();
+        hideAfterFullScreen(window);
       }
     });
     window.on("show", () => onHiddenWhileWorking(false));
