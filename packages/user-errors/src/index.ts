@@ -64,7 +64,7 @@ const CONTENT_FILTER_STOP = /\bcontent_filter\b/u;
 const CUT_OFF_ANSWER = /\bIncomplete response returned, reason: (?!content_filter\b)/u;
 
 const TECHNICAL_OUTPUT =
-  /(?:\bSQLITE_\w+|\bERR_\w+|^E[A-Z_]+:|^Command failed|^spawn |\n\s*at |\[object Object\]|^\s*[<{[]|\/(?:Users|home|tmp|private|var|etc|usr)\/|[A-Za-z]:\\)/u;
+  /(?:\bSQLITE_\w+|\bERR_\w+|^E[A-Z_]+:|^Command failed|^Script failed to execute\b|^spawn |\n\s*at |\[object Object\]|^\s*[<{[]|\/(?:Users|home|tmp|private|var|etc|usr)\/|[A-Za-z]:\\)/u;
 
 export function classifyUserError(error: unknown): UserErrorKind {
   const message = normalizeMessage(error);

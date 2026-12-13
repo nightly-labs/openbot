@@ -92,7 +92,8 @@ export function pickerScript(
   const LABEL_SPACE = 26;
   const DOCK_SPACE = 132;
   const STYLE = ${JSON.stringify(PICKER_STYLE)};
-  const ICONS = ${JSON.stringify(PICKER_ICONS)};
+  const ICON_PATHS = ${JSON.stringify(PICKER_ICON_PATHS)};
+  const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
   const host = document.createElement("openbot-element-picker");
   const root = host.attachShadow({ mode: "closed" });
@@ -166,7 +167,15 @@ export function pickerScript(
   const icon = (name) => {
     const span = document.createElement("span");
     span.className = "icon";
-    span.innerHTML = ICONS[name];
+    const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of ICON_PATHS[name]) {
+      const path = document.createElementNS(SVG_NAMESPACE, "path");
+      path.setAttribute("d", d);
+      svg.append(path);
+    }
+    span.append(svg);
     return span;
   };
 
@@ -631,13 +640,12 @@ export function pickerScript(
 })()`;
 }
 
-const PICKER_ICONS = {
-  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>',
-  trash:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+const PICKER_ICON_PATHS = {
+  up: ["m18 15-6-6-6 6"],
+  trash: ["M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"],
+  close: ["M18 6 6 18", "m6 6 12 12"],
+  plus: ["M5 12h14", "M12 5v14"],
+  check: ["M20 6 9 17l-5-5"],
 };
 
 const PICKER_STYLE = `
