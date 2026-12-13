@@ -1,7 +1,8 @@
 import { COMPUTER_USE_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
-import { providerMcpServerName } from "../mcp-provider-shapes";
+import { codexMcpServerKey } from "../mcp-provider-shapes";
 
 const MCP_STOP_REFRESHES_WITHOUT_ANSWER = 2;
+const MCP_STOP_REFRESH_WINDOW_MS = 30 * 60_000;
 
 export interface CodexMcpStopRecoveryOptions {
   servers(agentId: string): readonly McpServerConfig[];
@@ -12,6 +13,7 @@ export interface CodexMcpStopRecoveryOptions {
 interface StopRefresh {
   turnId: string;
   refreshes: number;
+  firstAt: number;
 }
 
 export class CodexMcpStopRecovery {
@@ -27,9 +29,7 @@ export class CodexMcpStopRecovery {
       .servers(agentId)
       .find(
         (row) =>
-          row.transport === "stdio" &&
-          row.id !== COMPUTER_USE_MCP_SERVER_ID &&
-          (serverKey === `openbot_${providerMcpServerName(row.name)}` || serverKey === providerMcpServerName(row.name)),
+          row.transport === "stdio" && row.id !== COMPUTER_USE_MCP_SERVER_ID && codexMcpServerKey(row) === serverKey,
       );
     if (!config) return;
     const key = `${agentId}\u0000${config.id}`;
@@ -37,9 +37,11 @@ export class CodexMcpStopRecovery {
       this.#refreshed.delete(key);
       return;
     }
-    const last = this.#refreshed.get(key);
+    const now = Date.now();
+    const kept = this.#refreshed.get(key);
+    const last = kept && now - kept.firstAt < MCP_STOP_REFRESH_WINDOW_MS ? kept : undefined;
     if (last && (last.turnId === turnId || last.refreshes >= MCP_STOP_REFRESHES_WITHOUT_ANSWER)) return;
-    this.#refreshed.set(key, { turnId, refreshes: (last?.refreshes ?? 0) + 1 });
+    this.#refreshed.set(key, { turnId, refreshes: (last?.refreshes ?? 0) + 1, firstAt: last?.firstAt ?? now });
     this.#options.notify(agentId, threadId, config.name);
     this.#options.refresh(agentId);
   }
