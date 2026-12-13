@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -70,6 +71,10 @@ function alive(pid: number): boolean {
 }
 
 function ownGroup(pid: number): boolean {
+  if (process.platform === "darwin") {
+    const group = spawnSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
+    return Number(group) === pid;
+  }
   const fields = procStat(pid);
   return fields !== null && Number(fields[2]) === pid;
 }

@@ -5,6 +5,8 @@ import { Duration, Effect } from "effect";
 
 const execFileAsync = promisify(execFile);
 const HELPER_STOP_GRACE = Duration.seconds(1);
+const HELPER_OWN_EXIT_WAIT_MS = 500;
+const HELPER_EXIT_POLL = Duration.millis(50);
 const PROCESS_TABLE_TIMEOUT_MS = 2_000;
 const MAC_PROCESS_ROW = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]{8}\s+\d{4})\s+(.+?)\s*$/u;
 
@@ -37,7 +39,7 @@ const readLinuxTable = Effect.tryPromise(() => readdir("/proc")).pipe(
     Effect.forEach(
       names.filter((name) => /^\d+$/u.test(name)),
       (name) =>
-        Effect.tryPromise(() => readFile(`/proc/${name}/stat`, "utf8")).pipe(
+        Effect.tryPromise((signal) => readFile(`/proc/${name}/stat`, { encoding: "utf8", signal })).pipe(
           Effect.map((stat) => linuxEntry(Number(name), stat)),
           Effect.orElseSucceed(() => null),
         ),
@@ -47,9 +49,10 @@ const readLinuxTable = Effect.tryPromise(() => readdir("/proc")).pipe(
   Effect.map((entries) => entries.filter((entry): entry is ProcessEntry => entry !== null)),
 );
 
-const readMacTable = Effect.tryPromise(() =>
+const readMacTable = Effect.tryPromise((signal) =>
   execFileAsync("ps", ["-A", "-ww", "-o", "pid=,ppid=,pgid=,stat=,lstart=,command="], {
     encoding: "utf8",
+    signal,
     timeout: PROCESS_TABLE_TIMEOUT_MS,
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, LC_ALL: "C" },
@@ -81,7 +84,7 @@ const readProcessTable: Effect.Effect<readonly ProcessEntry[]> = (
 
 function processArgs(entry: ProcessEntry): Effect.Effect<readonly string[]> {
   if (entry.args) return Effect.succeed(entry.args);
-  return Effect.tryPromise(() => readFile(`/proc/${entry.pid}/cmdline`, "utf8")).pipe(
+  return Effect.tryPromise((signal) => readFile(`/proc/${entry.pid}/cmdline`, { encoding: "utf8", signal })).pipe(
     Effect.map((cmdline) => cmdline.split("\0").filter(Boolean)),
     Effect.orElseSucceed(() => []),
   );
@@ -106,9 +109,13 @@ export const findDetachedHelpers = Effect.fn("DetachedHelpers.find")(function* (
   const leaders = descendants.filter(
     (entry) => !entry.zombie && entry.group === entry.pid && entry.group !== root.group,
   );
+  if (leaders.length === 0) return [];
+  const executable = (yield* processArgs(root))[0];
+  if (executable === undefined) return [];
   const helpers: DetachedHelperProcess[] = [];
   for (const entry of leaders) {
-    if (matches(yield* processArgs(entry))) helpers.push({ pid: entry.pid, startedAt: entry.startedAt });
+    const args = yield* processArgs(entry);
+    if (args[0] === executable && matches(args)) helpers.push({ pid: entry.pid, startedAt: entry.startedAt });
   }
   return helpers;
 });
@@ -118,6 +125,18 @@ const stillRunning = Effect.fn("DetachedHelpers.stillRunning")(function* (helper
   return helpers.filter((helper) =>
     table.some((entry) => entry.pid === helper.pid && entry.startedAt === helper.startedAt && !entry.zombie),
   );
+});
+
+const waitForOwnExit = Effect.fn("DetachedHelpers.waitForOwnExit")(function* (
+  helpers: readonly DetachedHelperProcess[],
+) {
+  const deadline = Date.now() + HELPER_OWN_EXIT_WAIT_MS;
+  let running = yield* stillRunning(helpers);
+  while (running.length > 0 && Date.now() < deadline) {
+    yield* Effect.sleep(HELPER_EXIT_POLL);
+    running = yield* stillRunning(running);
+  }
+  return running;
 });
 
 function signalGroups(helpers: readonly DetachedHelperProcess[], signal: NodeJS.Signals): void {
@@ -132,7 +151,7 @@ export const endDetachedHelpers = Effect.fn("DetachedHelpers.end")(function* (
   helpers: readonly DetachedHelperProcess[],
 ) {
   if (helpers.length === 0) return 0;
-  const running = yield* stillRunning(helpers);
+  const running = yield* waitForOwnExit(helpers);
   if (running.length === 0) return 0;
   signalGroups(running, "SIGTERM");
   yield* Effect.sleep(HELPER_STOP_GRACE);
