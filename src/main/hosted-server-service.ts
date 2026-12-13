@@ -296,21 +296,21 @@ export class HostedServerDesktopService {
     return this.#statusCheck.unavailable(serverId, { wake });
   }
 
-  readonly #requestWakeEffect = Effect.fn("HostedServer.requestWake")(function* (
-    this: HostedServerDesktopService,
-    serverId: string,
-  ) {
-    this.#forgetList();
-    const platform = yield* AccountServicePlatform;
-    const server = yield* platform.request(
-      `/v2/hosting/servers/${encodeURIComponent(serverId)}/wake`,
-      { method: "POST" },
-      decodeSummary,
-      15_000,
-    );
-    if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
-    return server;
-  });
+  readonly #requestWakeEffect = Effect.fn("HostedServer.requestWake")(
+    function* (this: HostedServerDesktopService, serverId: string) {
+      this.#forgetList();
+      const platform = yield* AccountServicePlatform;
+      const server = yield* platform.request(
+        `/v2/hosting/servers/${encodeURIComponent(serverId)}/wake`,
+        { method: "POST" },
+        decodeSummary,
+        15_000,
+      );
+      if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
+      return server;
+    },
+    (operation) => operation.pipe(Effect.ensuring(Effect.sync(() => this.#forgetList()))),
+  );
 
   #open(
     checkout: HostedServerCheckout,
