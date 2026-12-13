@@ -2,9 +2,18 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { AgentProviderId, ServerSummary } from "@openbot/contracts/ipc";
+import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { PROVIDERS_V4_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v4";
+import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
+import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { isGoogleLocalSignInPage, startAcpAuthentication } from "../src/backend/acp-sign-in";
+import {
+  type ProviderConnectRoute,
+  providerConnectRoute,
+} from "../src/renderer/src/features/provider-updates/provider-connect-route";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-sign-in-errors-e2e");
 const TIMEOUT_MS = 1_500;
@@ -100,8 +109,37 @@ const report: {
   cases: CaseReport[];
   localPage: LocalPageReport[];
   pageCheck: Record<string, boolean>;
+  joinedRoutes: Record<string, ProviderConnectRoute>;
   error?: string;
-} = { passed: false, cases: [], localPage: [], pageCheck: {} };
+} = { passed: false, cases: [], localPage: [], pageCheck: {}, joinedRoutes: {} };
+
+function joinedServer(capabilities: string[]): ServerSummary {
+  return {
+    notificationsMuted: false,
+    notificationsMutedUntil: null,
+    notificationLevel: "all",
+    id: "joined-e2e",
+    name: "Joined server",
+    kind: "remote",
+    state: "online",
+    apiUrl: "https://joined.example",
+    remoteDesktopAvailable: false,
+    logoUrl: null,
+    role: "owner",
+    active: true,
+    compatibility: {
+      localAppVersion: "0.89.0",
+      hostAppVersion: "0.87.0",
+      localProtocol: { minimum: 1, maximum: 1 },
+      hostProtocol: { minimum: 1, maximum: 1 },
+      negotiatedProtocol: 1,
+      capabilities,
+    },
+  };
+}
+
+const RELAY_ONLY = [SIGN_IN_RELAY_CAPABILITY, PROVIDERS_V4_CAPABILITY, PROVIDERS_V8_CAPABILITY];
+const RELAY_AND_GEMINI_CODE = [...RELAY_ONLY, ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY];
 
 async function signIn(fake: string, mode: string): Promise<string | null> {
   const exit = await Effect.runPromiseExit(
@@ -220,6 +258,31 @@ try {
     [true, true, false, false, false, false, false],
     "only the local Gemini page passes",
   );
+
+  const joinedRoute = (provider: AgentProviderId, kind: "app-server" | "web-server", capabilities: string[]) =>
+    providerConnectRoute(provider, { kind, server: joinedServer(capabilities) });
+  report.joinedRoutes = {
+    geminiDesktop: joinedRoute("antigravity", "app-server", RELAY_AND_GEMINI_CODE),
+    geminiDesktopNoCodeRoute: joinedRoute("antigravity", "app-server", RELAY_ONLY),
+    geminiWeb: joinedRoute("antigravity", "web-server", RELAY_AND_GEMINI_CODE),
+    chatGptDesktop: joinedRoute("codex", "app-server", RELAY_AND_GEMINI_CODE),
+  };
+  assert.deepEqual(
+    report.joinedRoutes.geminiDesktop,
+    { connect: "code", alternative: null },
+    "joined desktop: Gemini Connect opens the code sign-in, not the server's local page",
+  );
+  assert.deepEqual(
+    report.joinedRoutes.geminiDesktopNoCodeRoute,
+    { connect: "relay", alternative: null },
+    "joined desktop: a server with no Gemini code sign-in keeps the relay",
+  );
+  assert.deepEqual(
+    report.joinedRoutes.geminiWeb,
+    { connect: "code", alternative: "relay" },
+    "web client: Gemini keeps the code sign-in first",
+  );
+  assert.equal(report.joinedRoutes.chatGptDesktop?.connect, "relay", "joined desktop: ChatGPT keeps the relay");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
