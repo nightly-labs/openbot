@@ -12,6 +12,7 @@ export interface BrowserDynamicToolHooks {
   onUploadOperationStarted?: (completion: Fiber.Fiber<void, BrowserOperationError>) => void;
   onUserControl?: (tabId: string) => Effect.Effect<DynamicToolResult>;
   cardVault?: BrowserCardVault | undefined;
+  textOnlyModel?: boolean;
 }
 
 export interface BrowserCardVault {
