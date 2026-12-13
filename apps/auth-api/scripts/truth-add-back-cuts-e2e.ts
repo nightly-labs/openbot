@@ -12,6 +12,7 @@ import type {
   ProbeAlarmCopy,
   ProbeBillingTruth,
   ProbeFlush,
+  ProbeIngress,
   ProbeNotice,
   ProbeObjectState,
   ProbeOptions,
@@ -34,6 +35,11 @@ const OBJECT_CLASSES = ["SourceHostState", "FastOutboxHostState", "SwitchHostSta
 const FEED_TABLE = /\bauth_session_changes\b/u;
 const OWNER_READ = /\b(auth_sessions|session_token_directory)\b/u;
 const OLD_USE_AT = 86_400_000;
+const INGRESS_OWNER = "ingress-owner";
+const INGRESS_HOST = "h-ingress";
+const INGRESS_LAG_HOST = "h-ingress-lag";
+const INGRESS_ROUTE = "wr-ingress-owner";
+const INGRESS_HOME_URL = "wss://home.signal.probe.test";
 
 const CANDIDATES = 24;
 const candidates = (prefix: string) => Array.from({ length: CANDIDATES }, (_, index) => `${prefix}${index + 1}`);
@@ -84,7 +90,7 @@ const RESERVATIONS = [
 
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits,register";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits,register,ingress";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
@@ -119,6 +125,7 @@ interface ProbeResult {
   rows?: Record<string, string | number | null>[];
   names?: string[];
   changes?: ProbeAccountChange[];
+  ingress?: ProbeIngress;
   d1: D1Call[];
   backgroundD1: D1Call[];
   signal: SignalCall[];
@@ -166,6 +173,19 @@ function seedSql(usedAt: number): string {
       `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state, idempotency_key, created_at, updated_at) VALUES (${quote(reservation.hostId)}, ${quote(reservation.owner)}, ${quote(reservation.hostId)}, 'default', 'standard', 'month', 'eur', ${quote(reservation.state)}, 'running', ${quote(`${reservation.hostId}-key`)}, 1, 1);`,
     );
   }
+  rows.push(
+    `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(INGRESS_OWNER)}, ${quote(`email:${INGRESS_OWNER}@example.test`)}, ${quote(`${INGRESS_OWNER}@example.test`)}, ${quote(INGRESS_OWNER)}, 1, 1);`,
+  );
+  for (const hostId of [INGRESS_HOST, INGRESS_LAG_HOST]) {
+    rows.push(
+      `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, signal_home, created_at, updated_at) VALUES (${quote(hostId)}, ${quote(INGRESS_OWNER)}, ${quote(hostId)}, ${quote(tokenHash(`token-${hostId}`))}, ${quote(`key-${hostId}`)}, 1, 'probe-home', 1, 1);`,
+    );
+  }
+  rows.push(
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES (${quote(INGRESS_ROUTE)}, ${quote(INGRESS_HOST)}, ${quote(INGRESS_OWNER)}, 2, NULL);`,
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES ('wr-ingress-other', ${quote(INGRESS_HOST)}, 'a', 3, NULL);`,
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES ('wr-ingress-revoked', ${quote(INGRESS_HOST)}, ${quote(INGRESS_OWNER)}, 4, 5);`,
+  );
   rows.push(
     `INSERT INTO licenses(stripe_subscription_id, user_id, stripe_customer_id, users, currency, status, current_period_end, cancel_at_period_end, updated_at) VALUES ('sub-license', 'owner', 'cus-owner', 50, 'eur', 'active', ${FAR_FUTURE}, 0, 1);`,
   );
@@ -351,6 +371,27 @@ function registerCount(result: ProbeResult) {
 
 const REGISTER_REPEAT_STATEMENTS = { cuts: 1, old: 3 };
 const REGISTER_ROTATE_STATEMENTS = { cuts: 8, old: 11 };
+const INGRESS: ProbeOptions = { ...OBJECT, signalHomes: "on" };
+const INGRESS_LAGGING: ProbeOptions = { ...INGRESS, laggingReplica: "on" };
+const PRIMARY_SESSIONS = new Set(["primary", "first-primary"]);
+const INGRESS_HOME_READ = /\bSELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = \?/u;
+const INGRESS_ROUTE_READ = /\bFROM webhook_routes\b/u;
+
+function ingressReads(result: ProbeResult, read: RegExp, primary: boolean): number {
+  return result.d1.filter((call) => PRIMARY_SESSIONS.has(call.session) === primary && read.test(call.sql)).length;
+}
+
+function ingressSummary(result: ProbeResult) {
+  return {
+    ok: result.ok,
+    code: result.code,
+    ingress: result.ingress,
+    reads: result.d1.filter((call) => INGRESS_HOME_READ.test(call.sql) || INGRESS_ROUTE_READ.test(call.sql)),
+  };
+}
+
+const ownerRoutesOnly = (result: ProbeResult) =>
+  JSON.stringify(result.ingress?.webhookRoutes) === JSON.stringify([INGRESS_ROUTE]);
 
 const CREDIT_BOOKMARK_READ = /^SELECT 1$/u;
 
@@ -1067,6 +1108,58 @@ async function runSide(side: SideName): Promise<SideResult> {
         credits,
       );
     }
+
+    const ingressTicket = (options: ProbeOptions, hostId: string, bookmark: boolean) =>
+      call(options, { op: "ingress-tickets", hostId, token: `token-${hostId}`, bookmark });
+    const marked = await ingressTicket(INGRESS, INGRESS_HOST, true);
+    check(
+      "ingress cut: with a client bookmark, an ingress ticket reads the home row and the routes from no primary session",
+      true,
+      marked.ok &&
+        ownerRoutesOnly(marked) &&
+        marked.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(marked, INGRESS_HOME_READ, false) === 1 &&
+        ingressReads(marked, INGRESS_ROUTE_READ, false) === 1 &&
+        ingressReads(marked, INGRESS_HOME_READ, true) + ingressReads(marked, INGRESS_ROUTE_READ, true) === 0,
+      ingressSummary(marked),
+    );
+    const unmarked = await ingressTicket(INGRESS, INGRESS_HOST, false);
+    check(
+      "ingress cut: without a client bookmark, an ingress ticket reads the home row from no primary session",
+      true,
+      unmarked.ok &&
+        unmarked.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(unmarked, INGRESS_HOME_READ, false) === 1 &&
+        ingressReads(unmarked, INGRESS_HOME_READ, true) === 0,
+      ingressSummary(unmarked),
+    );
+    check(
+      "ingress cut: without a client bookmark, the routes come from the primary and hold only routes of the host owner",
+      false,
+      unmarked.ok && ownerRoutesOnly(unmarked) && ingressReads(unmarked, INGRESS_ROUTE_READ, true) === 1,
+      ingressSummary(unmarked),
+    );
+    const lagging = await ingressTicket(INGRESS_LAGGING, INGRESS_LAG_HOST, true);
+    check(
+      "ingress cut: when the replica has no home row, the ticket reads the primary and keeps the stored home",
+      false,
+      lagging.ok &&
+        lagging.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(lagging, INGRESS_HOME_READ, true) === 1,
+      ingressSummary(lagging),
+    );
+    const wrongToken = await call(INGRESS, {
+      op: "ingress-tickets",
+      hostId: INGRESS_HOST,
+      token: `token-${INGRESS_LAG_HOST}`,
+      bookmark: true,
+    });
+    check(
+      "ingress cut: a wrong machine token gets no ingress ticket",
+      false,
+      !wrongToken.ok,
+      ingressSummary(wrongToken),
+    );
   } finally {
     await worker.stop();
   }

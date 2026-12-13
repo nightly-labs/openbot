@@ -676,6 +676,15 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
     ORDER BY connected_at DESC LIMIT ?`,
 };
 
+const INGRESS_OWNER_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
+  ...INGRESS_ROUTE_QUERIES,
+  webhook: `SELECT route_id AS id, '' AS parent_id, connected_at AS linked_at FROM webhook_routes
+    WHERE host_id = ? AND revoked_at IS NULL AND account_id = ?
+    ORDER BY connected_at DESC LIMIT ?`,
+};
+
+const INGRESS_HOME_ROW_SQL = "SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1";
+
 interface IngressHomeRow {
   signal_home: string | null;
   ingress_signal_home: string | null;
@@ -696,6 +705,10 @@ function ingressRouteBindings(route: IngressTicketRoute, hostId: string): (strin
   if (route === "discord") return [hostId, DISCORD_ROUTE_GUILDS_LIMIT];
   if (route === "telegram") return [hostId, TELEGRAM_ROUTE_CHATS_LIMIT];
   return [hostId, hostId, WEBHOOK_ROUTES_LIMIT];
+}
+
+function ingressOwnerRouteBindings(route: IngressTicketRoute, hostId: string, ownerId: string): (string | number)[] {
+  return route === "webhook" ? [hostId, ownerId, WEBHOOK_ROUTES_LIMIT] : ingressRouteBindings(route, hostId);
 }
 
 type RemoteResumeHostRow = Pick<RemoteHostRow, "host_id" | "owner_user_id" | "auth_epoch">;
@@ -5059,14 +5072,24 @@ export class RemoteControlPlane {
         webhook: true,
       };
       const reads = INGRESS_TICKET_ROUTES.filter((route) => wanted.has(route) && configured[route]);
+      const cut = dependencies.addBackCuts.has("ingress");
+      const hostWrittenRoutes = reads.every((route) => route === "webhook" || route === "telegram");
+      const routeReads: Pick<D1Database, "prepare" | "batch"> =
+        cut && hostWrittenRoutes
+          ? (clientReplicaD1(dependencies.database) ?? dependencies.database)
+          : dependencies.database;
       const statements = reads.map((route) =>
-        dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
+        cut
+          ? routeReads
+              .prepare(INGRESS_OWNER_ROUTE_QUERIES[route])
+              .bind(...ingressOwnerRouteBindings(route, hostId, host.owner_user_id))
+          : dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
       const [results, homeRow] = yield* Effect.all(
         [
           statements.length === 0
             ? Effect.succeed([])
-            : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
+            : remoteCall(() => routeReads.batch<IngressRouteRow>(statements)),
           this.#ingressHomeRow(hostId),
         ],
         { concurrency: "unbounded" },
@@ -6574,12 +6597,12 @@ export class RemoteControlPlane {
       );
       if (signalHome && ingressHome) return { signal_home: signalHome.home, ingress_signal_home: ingressHome.home };
     }
-    const row = yield* remoteCall(() =>
-      dependencies.database
-        .prepare("SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
-        .bind(hostId)
-        .first<IngressHomeRow>(),
-    );
+    const read = (database: Pick<D1Database, "prepare">) =>
+      remoteCall(() => database.prepare(INGRESS_HOME_ROW_SQL).bind(hostId).first<IngressHomeRow>());
+    const row = dependencies.addBackCuts.has("ingress")
+      ? ((yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database))) ??
+        (yield* read(primaryD1(dependencies.database))))
+      : yield* read(dependencies.database);
     if (cache && row)
       yield* Effect.all(
         [

@@ -1,3 +1,4 @@
+import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import {
   AUTH_EVENT_STORE_HEADER,
@@ -11,6 +12,7 @@ import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
 import { REMOTE_AUTH_EVENT_DELIVERED } from "../src/server/auth-event-push";
 import { billingD1 } from "../src/server/billing-d1";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { withD1RequestSession } from "../src/server/d1-request-session";
 import { forgetD1SplitTruth } from "../src/server/d1-split-route";
 import { HostCopySink } from "../src/server/host-copy-sink-object";
 import { hostCopySinkName } from "../src/server/host-copy-sink-shard";
@@ -36,6 +38,7 @@ const SOURCE_KEY = "probe:truth-source";
 const FAST_OUTBOX_GAP_MS = 1_000;
 const PROBE_COPY_WINDOW_MS = 500;
 const PROBE_WEBHOOK_URL = "https://signal.probe.test/v1/auth-events";
+const PROBE_SIGNAL_HOMES = "probe-home=wss://home.signal.probe.test";
 const ELSEWHERE_EXPIRES_AT = 4_102_444_800_000;
 
 export interface ProbeObjectState {
@@ -298,7 +301,8 @@ export type ProbeRequest =
   | { op: "plan-changed"; hostId: string }
   | { op: "sink-names"; keys: string[] }
   | { op: "credit-change"; userId: string; billing: ProbeBillingTruth }
-  | { op: "account-changes"; userId: string };
+  | { op: "account-changes"; userId: string }
+  | { op: "ingress-tickets"; hostId: string; token: string; bookmark: boolean };
 
 export type ProbeBillingTruth = "main" | "settled" | "held";
 
@@ -321,6 +325,13 @@ export interface ProbeOptions {
   authEventPush?: "on";
   memberships?: "read";
   hostListCopy?: "on";
+  signalHomes?: "on";
+  laggingReplica?: "on";
+}
+
+export interface ProbeIngress {
+  signalUrl: string;
+  webhookRoutes: string[];
 }
 
 export interface ProbeAlarmCopy {
@@ -437,6 +448,22 @@ async function accountChanges(env: ProbeEnv, userId: string): Promise<ProbeAccou
 const NOTICES = `SELECT attempts, next_attempt_at FROM remote_auth_events
   WHERE json_extract(payload, '$.type') = 'account-servers-changed' AND json_extract(payload, '$.userId') = ?
   ORDER BY created_at, event_id`;
+
+async function probeBookmark(env: ProbeEnv): Promise<string | null> {
+  const session = env.DB.withSession("first-primary");
+  await session.prepare("SELECT 1").first();
+  return session.getBookmark();
+}
+
+async function issueWebhookTicket(plane: RemoteControlPlane, hostId: string, token: string) {
+  const issued = await outcome(plane.issueIngressTickets(hostId, token, new Set(["webhook"] as const), "place"));
+  if (!issued.ok) return issued;
+  const ingress: ProbeIngress = {
+    signalUrl: issued.value.signalUrl,
+    webhookRoutes: issued.value.routes.webhook?.routes ?? [],
+  };
+  return { ok: true as const, ingress };
+}
 
 async function run(
   plane: RemoteControlPlane,
@@ -568,6 +595,17 @@ async function run(
       const activity: ProbeActivity = { touches, objects, sink: await sinkBatches(env, sessionIds) };
       return { ok: true, activity };
     }
+    case "ingress-tickets": {
+      const bookmark = request.bookmark ? await probeBookmark(env) : null;
+      const ingress = new Request("http://probe.test/ingress-tickets", {
+        method: "POST",
+        headers: bookmark ? { [ACCOUNT_BOOKMARK_HEADER]: bookmark } : {},
+      });
+      const response = await withD1RequestSession(ingress, context.bindings.DB, async () =>
+        Response.json(await issueWebhookTicket(plane, request.hostId, request.token)),
+      );
+      return await response.json<Awaited<ReturnType<typeof issueWebhookTicket>>>();
+    }
     case "d1": {
       const rows = await env.DB.prepare(request.sql)
         .bind(...request.binds)
@@ -671,7 +709,7 @@ export default {
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
     const race = body.request.op === "register" ? (body.request.race ?? []) : [];
-    const database = countedDatabase(racingDatabase(env.DB, race), calls, count, false);
+    const database = countedDatabase(racingDatabase(env.DB, race), calls, count, body.options.laggingReplica === "on");
     const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
     const schedule = (effect: Effect.Effect<void, RemoteFailure>) => {
       scheduled.push(effect);
@@ -688,6 +726,7 @@ export default {
       REMOTE_TICKET_PUBLIC_JWKS: env.REMOTE_TICKET_PUBLIC_JWKS,
       REMOTE_TICKET_KEY_ID: env.REMOTE_TICKET_KEY_ID,
       REMOTE_SIGNAL_URL: "wss://signal.probe.test",
+      ...(body.options.signalHomes ? { REMOTE_SIGNAL_HOMES: PROBE_SIGNAL_HOMES } : {}),
       HOST_STATE: binding(env, body.options.object),
       HOST_STATE_MODE: "off",
       HOST_TRUTH_MODE: "read",
