@@ -47,14 +47,17 @@ async function main(): Promise<void> {
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
   const address = proxy.address();
   assert.ok(address !== null && typeof address === "object");
-  await session.defaultSession.setProxy({ proxyRules: `127.0.0.1:${address.port}` });
+  const fixtureSession = session.defaultSession;
+  fixtureSession.setSpellCheckerEnabled(false);
+  fixtureSession.setSpellCheckerLanguages([]);
+  await fixtureSession.setProxy({ proxyRules: `127.0.0.1:${address.port}` });
 
   const refused = await requestDeviceCode();
   assert.ok(Exit.isFailure(refused), "The device code request did not fail behind the refusing proxy.");
-  assert.ok(proxied.includes("CONNECT github.com:443"), `Proxy saw: ${proxied.join(", ")}`);
+  const failure = JSON.stringify(refused.cause);
+  assert.ok(proxied.includes("CONNECT github.com:443"), `Proxy saw: ${proxied.join(", ")}. Failure: ${failure}`);
   cases.push("device-code-uses-session-proxy");
 
-  const failure = JSON.stringify(refused.cause);
   assert.ok(failure.includes(GitHubDeviceFlowError.name), failure);
   assert.ok(failure.includes(sourceText("error.connector.githubOffline")), failure);
   cases.push("proxy-refusal-shows-offline-text");
@@ -73,7 +76,10 @@ async function main(): Promise<void> {
   await Effect.runPromise(tools.stop());
   assert.equal(answer.status, 502, answer.body);
   assert.equal(JSON.parse(answer.body).error, GITHUB_TOOL_SERVER_NETWORK_FAILURE);
-  assert.ok(proxied.includes("CONNECT api.githubcopilot.com:443"), `Proxy saw: ${proxied.join(", ")}`);
+  assert.ok(
+    proxied.includes("CONNECT api.githubcopilot.com:443"),
+    `Proxy saw: ${proxied.join(", ")}. Answer: ${answer.body}`,
+  );
   cases.push("tool-server-uses-session-proxy");
 
   const answered: string[] = [];
