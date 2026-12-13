@@ -77,6 +77,8 @@ export const CLAUDE_API_KEY_ACCOUNT_TYPE = "claude-api-key";
 
 export const CLAUDE_CLI_API_KEY_ACCOUNT_TYPE = "claude-cli-api-key";
 
+export const CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE = "claude-plan-sign-in-lost";
+
 export const CODEX_MODEL_PROVIDER_ACCOUNT_TYPE = "codex-model-provider";
 
 export function isCodexLoginType(type: string | undefined): boolean {

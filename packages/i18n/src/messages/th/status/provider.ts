@@ -34,6 +34,8 @@ export const messages = {
   "status.provider.claudeFastModeTurnedOff":
     "Claude ตอบด้วยความเร็วมาตรฐาน โหมดเร็วถูกปิดในการตั้งค่า Claude Code หรือโดยองค์กรของคุณ",
   "status.provider.claudeFastModeUnavailable": "Claude ตอบด้วยความเร็วมาตรฐาน Claude Code ไม่สามารถใช้โหมดเร็วในรอบนี้",
+  "status.provider.claudePlanSignInLost":
+    "การลงชื่อเข้าใช้ Claude หยุดทำงาน เอเจนต์ในบัญชีนี้จะไม่ใช้คีย์ API ของ Anthropic หากต้องการลงชื่อเข้าใช้อีกครั้ง ให้เลือกเชื่อมต่อใหม่สำหรับบัญชีนี้ในการตั้งค่า",
   "status.provider.claudeOwnApiKey":
     "Claude Code ถูกตั้งค่าให้ใช้ Anthropic API key Anthropic จะเรียกเก็บเงินแต่ละคำขอจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้แพ็กเกจ ให้นำคีย์ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "status.provider.accountRemovesAfterTurn": "OpenBot จะนำบัญชีนี้ออกเมื่อรอบที่กำลังทำงานสิ้นสุด จากนั้นเอเจนต์ของบัญชีนี้จะใช้บัญชีอื่น",

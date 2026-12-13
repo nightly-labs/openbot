@@ -9,7 +9,7 @@ import { ProviderAccountStore } from "../src/backend/agent/provider-account-stor
 import { ProviderAccounts, type ProviderAccountsHost } from "../src/backend/agent/provider-accounts";
 import { forgetClaudePlanSignIns } from "../src/backend/claude-plan-sign-in";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { CLAUDE_API_KEY_ACCOUNT_TYPE } from "../src/backend/protocol";
+import { CLAUDE_API_KEY_ACCOUNT_TYPE, CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE } from "../src/backend/protocol";
 import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 import { ProviderAccountsHost as PeerAccountsHost } from "../src/main/provider-accounts-host";
 import { completeLines } from "./complete-lines";
@@ -70,6 +70,7 @@ interface CaseResult {
   readonly name: string;
   readonly account: unknown;
   readonly starts: readonly LogEntry[];
+  readonly turnRefusal?: string | null;
 }
 
 async function runCase(
@@ -79,9 +80,10 @@ async function runCase(
     accountEnvironment?: Readonly<Record<string, string>>;
     signedOut?: boolean;
     providerStateDirectory?: string;
+    tryTurn?: boolean;
   } = {},
 ): Promise<CaseResult> {
-  const { accountEnvironment, signedOut = false, providerStateDirectory } = options;
+  const { accountEnvironment, signedOut = false, providerStateDirectory, tryTurn = false } = options;
   if (signedOut) process.env.FAKE_CLAUDE_SIGNED_OUT = "1";
   else delete process.env.FAKE_CLAUDE_SIGNED_OUT;
   const before = readLog().length;
@@ -100,7 +102,18 @@ async function runCase(
       starts.some((entry) => entry.args[0] !== "auth"),
       `${name}: the model probe started no Claude process`,
     );
-    return { name, account, starts };
+    if (!tryTurn) return { name, account, starts };
+    const turnRefusal = await runCauseEffect(
+      client
+        .request("turn/start", { threadId: "e2e-thread", input: [] }, (value) => value)
+        .pipe(
+          Effect.match({
+            onFailure: (failure) => (failure.cause instanceof Error ? failure.cause.message : String(failure.cause)),
+            onSuccess: () => null,
+          }),
+        ),
+    );
+    return { name, account, starts, turnRefusal };
   } finally {
     await runCauseEffect(client.stop());
   }
@@ -112,7 +125,9 @@ function unused(name: string) {
   };
 }
 
-function accountsHost(key: Pick<ProviderAccountsHost, "apiKey" | "defaultUsesApiKey">): ProviderAccountsHost {
+function accountsHost(
+  key: Pick<ProviderAccountsHost, "apiKey" | "defaultUsesApiKey" | "defaultSignedOut">,
+): ProviderAccountsHost {
   return {
     ...key,
     accountKey: () => null,
@@ -180,16 +195,24 @@ try {
   const remembered = await runCase("plan-remembered", KEY, { providerStateDirectory });
   report.cases.push(remembered);
   assert.deepEqual(remembered.account, plan.account, "the plan sign-in was not read");
-  const lostPlan = await runCase("lost-plan-sign-in", KEY, { signedOut: true, providerStateDirectory });
+  const lostPlan = await runCase("lost-plan-sign-in", KEY, { signedOut: true, providerStateDirectory, tryTurn: true });
   report.cases.push(lostPlan);
   assert.deepEqual(
     lostPlan.account,
-    { account: null, requiresOpenaiAuth: false },
-    "a lost plan sign-in moved the default account to the saved key",
+    {
+      account: { type: CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE, email: null, planType: null, organization: null },
+      requiresOpenaiAuth: false,
+    },
+    "a lost plan sign-in did not keep Claude available as a lost plan sign-in",
   );
   assert.ok(
-    lostPlan.starts.every((entry) => entry.key === "absent"),
-    "a Claude process got the saved key after a lost plan sign-in",
+    lostPlan.starts.filter((entry) => entry.args[0] !== "auth").every((entry) => entry.key === "absent"),
+    "a Claude process of the default account got the saved key after a lost plan sign-in",
+  );
+  assert.equal(
+    lostPlan.turnRefusal,
+    "Your Claude sign-in expired. Sign in again to continue.",
+    "a default-account turn was not refused with the sign-in text after a lost plan sign-in",
   );
   await runCauseEffect(forgetClaudePlanSignIns(providerStateDirectory));
   const signedOutOnPurpose = await runCase("signed-out-on-purpose", KEY, { signedOut: true, providerStateDirectory });
@@ -212,10 +235,15 @@ try {
   );
 
   let defaultUsesApiKey = false;
+  let defaultSignedOut = false;
   const store = new ProviderAccountStore(join(root, "accounts.json"), join(root, "accounts"));
   const accounts = new ProviderAccounts(
     store,
-    accountsHost({ apiKey: () => KEY, defaultUsesApiKey: () => defaultUsesApiKey }),
+    accountsHost({
+      apiKey: () => KEY,
+      defaultUsesApiKey: () => defaultUsesApiKey,
+      defaultSignedOut: () => defaultSignedOut,
+    }),
   );
   const keyAccount = await runCauseEffect(store.ensure("claude", CLAUDE_API_KEY_ACCOUNT_ID));
   const added = await runCauseEffect(store.create("claude"));
@@ -237,6 +265,22 @@ try {
 
   const rowIds = () => accounts.rows("claude", null, null)?.map((row) => row.id) ?? [];
   assert.deepEqual(rowIds(), ["default", CLAUDE_API_KEY_ACCOUNT_ID, added.id], "the key account row is missing");
+  defaultSignedOut = true;
+  assert.deepEqual(
+    accounts.rows("claude", null, null)?.map((row) => [row.id, row.state]),
+    [
+      ["default", "signed-out"],
+      [CLAUDE_API_KEY_ACCOUNT_ID, "checking"],
+      [added.id, "checking"],
+    ],
+    "after a lost plan sign-in the default row is not signed out or the key account row is missing",
+  );
+  assert.equal(
+    accounts.connected("claude", "default"),
+    false,
+    "a default account with a lost plan sign-in is connected",
+  );
+  defaultSignedOut = false;
   defaultUsesApiKey = true;
   assert.deepEqual(rowIds(), ["default", added.id], "the key account row shows while the own sign-in uses the key");
 

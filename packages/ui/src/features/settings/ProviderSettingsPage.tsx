@@ -1223,7 +1223,9 @@ function AccountRow(
   const reconnect = (): "reconnect" | null =>
     own() &&
     !keyReplacesOwn() &&
-    (props.row.runtimeAction() === "reconnect" || (!props.row.runtimeStatus() && props.row.browserConnect()))
+    (props.row.runtimeAction() === "reconnect" ||
+      props.account.state === "signed-out" ||
+      (!props.row.runtimeStatus() && props.row.browserConnect()))
       ? "reconnect"
       : null;
   return (

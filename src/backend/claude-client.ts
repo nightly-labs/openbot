@@ -164,6 +164,7 @@ import {
   bindingWindow,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
+  CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
   getArray,
   getRecord,
   getString,
@@ -177,6 +178,7 @@ import {
 } from "./protocol";
 import {
   type ProviderClientOperationError,
+  ProviderSignInError,
   providerCall,
   providerFailure,
   providerResult,
@@ -869,6 +871,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #waitsForPerson: (threadId: string, turnId: string) => boolean;
   readonly #promptSuggestions: () => boolean;
   #onApiKey = false;
+  #planSignInLost = false;
   #cliApiKey = false;
   #accountRead = false;
   readonly readHistory: ReadProviderHistory;
@@ -1647,19 +1650,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     let status = yield* this.#readAuthStatusEffect(false, timeoutMs);
     if (this.#fallbackApiKey && isClaudePlanSignIn(status))
       yield* rememberClaudePlanSignIn(this.#stateDirectory, this.#claudeFolder());
-    const onApiKey = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.()) && !(yield* this.#hadPlanSignIn());
-    if (onApiKey) status = yield* this.#readAuthStatusEffect(true, timeoutMs);
-    this.#onApiKey = onApiKey && status.loggedIn === true;
+    const keyed = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.());
+    const planSignInLost = keyed && (yield* this.#hadPlanSignIn());
+    if (keyed) status = yield* this.#readAuthStatusEffect(true, timeoutMs);
+    this.#onApiKey = keyed && !planSignInLost && status.loggedIn === true;
+    this.#planSignInLost = planSignInLost && status.loggedIn === true;
     this.#accountRead = true;
-    this.#cliApiKey = status.loggedIn === true && !this.#onApiKey && (yield* this.#billsOwnApiKey(status));
+    this.#cliApiKey = status.loggedIn === true && !keyed && (yield* this.#billsOwnApiKey(status));
     if (status.loggedIn !== true) return { account: null, requiresOpenaiAuth: false };
     return {
       account: {
-        type: this.#onApiKey
-          ? CLAUDE_API_KEY_ACCOUNT_TYPE
-          : this.#cliApiKey
-            ? CLAUDE_CLI_API_KEY_ACCOUNT_TYPE
-            : "claude",
+        type: this.#planSignInLost
+          ? CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE
+          : this.#onApiKey
+            ? CLAUDE_API_KEY_ACCOUNT_TYPE
+            : this.#cliApiKey
+              ? CLAUDE_CLI_API_KEY_ACCOUNT_TYPE
+              : "claude",
         email: isString(status.email) ? status.email : null,
         planType: isString(status.subscriptionType) ? status.subscriptionType : null,
         organization: isString(status.orgId) ? status.orgId : null,
@@ -2296,6 +2303,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     params: unknown,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
     const threadId = yield* providerSync(() => requiredString(params, "threadId"));
+    if (this.#planSignInLost)
+      return yield* providerFailure(
+        new ProviderSignInError({
+          message: sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") }),
+        }),
+      );
     return yield* this.#threads
       .startTurn(threadId, () => this.#openTurn(threadId, params))
       .pipe(

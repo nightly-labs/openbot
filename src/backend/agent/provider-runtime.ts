@@ -86,6 +86,7 @@ import {
   type AccountLoginCompletedResult,
   type AccountReadResult,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
+  CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
   CODEX_MODEL_PROVIDER_ACCOUNT_TYPE,
   decodeAccountRateLimitsReadResult,
   decodeAccountRateLimitsUpdated,
@@ -628,6 +629,7 @@ export class ProviderRuntime implements ProviderPort {
                   }),
                 ),
           defaultUsesApiKey: (provider) => this.ownSignInUsesKey(provider),
+          defaultSignedOut: (provider) => this.#accounts.get(provider)?.type === CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
           signInTemp: (provider) => {
             const temp = provider === "antigravity" ? antigravityTemp(this.#credentials) : undefined;
             return temp && { ...temp, provider: providerLabel(provider) };

@@ -32,7 +32,11 @@ import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in"
 import type { AgentClient } from "./../agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./../cli";
 import type { ProcessLaunch } from "../process-launch";
-import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
+import {
+  type AccountReadResult,
+  CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
+  CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
+} from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
   isKeyAccountSupport,
@@ -66,6 +70,8 @@ function accountFailure(text: string): ProviderAccountFailed {
 }
 
 export function ownApiKeyNotice(account: AccountReadResult["account"] | undefined): string | null {
+  if (account?.type === CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE)
+    return sourceText("status.provider.claudePlanSignInLost");
   return account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE ? sourceText("status.provider.claudeOwnApiKey") : null;
 }
 
@@ -100,6 +106,7 @@ export interface ProviderAccountsHost {
     key: string | null,
   ): Effect.Effect<void, ProviderAccountFailed>;
   defaultUsesApiKey(provider: AgentProviderId): boolean;
+  defaultSignedOut(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
   providerVariables?(provider: AgentProviderId): Readonly<Record<string, string>>;
@@ -199,7 +206,7 @@ export class ProviderAccounts {
 
   connected(provider: AgentProviderId, accountId: string): boolean | undefined {
     if (!this.#support(provider)) return undefined;
-    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;
+    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return !this.#host.defaultSignedOut(provider);
     const account = this.#store.get(provider, accountId);
     if (!account || (isKeyAccount(account) && this.#host.defaultUsesApiKey(provider))) return false;
     return this.#states.get(account.id)?.state === "connected";
@@ -216,7 +223,7 @@ export class ProviderAccounts {
         id: DEFAULT_PROVIDER_ACCOUNT_ID,
         label: this.#store.defaultLabel(provider),
         email: defaultEmail,
-        state: "connected",
+        state: this.#host.defaultSignedOut(provider) ? "signed-out" : "connected",
         message: defaultMessage,
         ...(this.#host.defaultUsesApiKey(provider) ? { usesApiKey: true } : {}),
       },

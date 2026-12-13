@@ -44,6 +44,8 @@ export const messages = {
     "Claude a répondu à la vitesse standard. Le mode rapide est désactivé dans les paramètres de Claude Code ou par votre organisation.",
   "status.provider.claudeFastModeUnavailable":
     "Claude a répondu à la vitesse standard. Claude Code n’a pas pu utiliser le mode rapide pour ce tour.",
+  "status.provider.claudePlanSignInLost":
+    "La connexion Claude s’est arrêtée. Les agents de ce compte n’utilisent pas votre clé API Anthropic. Pour vous reconnecter, sélectionnez Reconnecter pour ce compte dans les Réglages.",
   "status.provider.claudeOwnApiKey":
     "Claude Code est configuré pour utiliser une clé API Anthropic. Anthropic facture chaque requête sur le crédit API de la clé, et non sur votre forfait Claude. Pour utiliser votre forfait, retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "status.provider.accountRemovesAfterTurn":
