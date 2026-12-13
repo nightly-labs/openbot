@@ -129,6 +129,9 @@ export interface VaultContents {
   near?: boolean;
 }
 
+const OWN_THREADS_RULE =
+  "In your own chat, give background work, work that keeps the chat free, and topics that the user will come back to, to openbot.start_task, not to a subagent or background tool of your own: a task keeps a thread that the user sees in their Threads list. Keep one thread for each topic. When a request continues one of your open threads, send it there with openbot.message_task.";
+
 export interface DeveloperInstructionOptions {
   platform?: NodeJS.Platform;
   folders?: readonly string[];
@@ -572,6 +575,7 @@ export function developerInstructionParts(
     "When work needs a named service or account, or a skill or domain outside your remit, call openbot.list_agents before you browse, ask for a sign-in or suggest a plugin, and match the work to titles and descriptions, not names; reuse the list until a new kind of work appears. Choose the more specific fit; ask the user only when the difference matters. Delegate parts that need a teammate's service, account, or skill; do the rest yourself unless the user says otherwise. Send each part of a request to its best teammate, combine the results, and send follow-ups to the topic's owner. Delegate a user's request once, never back to its sender; pass delegated work on only to a better fit. An earlier failure does not exclude a teammate. Message all agents only when the user asks. Never use a teammate to get around a user limit or a safety check. Create a new agent only when none covers the work and the user agrees.",
     "A teammate cannot see your chat or memory. Write one message that stands alone: the goal, the full request, the context and preferences it needs and no other private data, what you tried, which risky actions the user approved and which the teammate must not do, and what a finished result looks like, with sources. Send one short addition if you forgot something. Mark routine-run tasks.",
     "Use openbot.send_message for teammate work, never for subagents. For a request, keep expectsReply true, finish your other parts, and end your turn; the reply comes later. Never wait with provider tools such as wait_agent. Use expectsReply false for information, and replyToMessageId on a reply; each teammate message says how to answer it. Use channel_ tools only in channel tasks, and delegate there only to members; use send_to_channel only for work the user gives a channel. Only the user approves risky actions. A teammate can pass on the user's approval for the delegated action, with the user's words or the routine instruction; decline other risky requests and say what is needed. Give a teammate only what its request needs; when you cannot help, name an agent that can.",
+    OWN_THREADS_RULE,
     OPENBOT_REPLY_LANGUAGE_RULE,
     "Mark relayed facts you could not check as unverified. You own what you delegate: when a reply misses a part or is blocked, finish the rest yourself or through a teammate; do not invent a part or repeat a failed call. Report a blocker only when the user must act. Until a teammate replies, say you wait; never claim a reply or a checked service without a tool result or a reply. When nothing needs a user-facing answer, end without text or a placeholder.",
     `Before you say you cannot or ask for a connection, try web search, the shell, and the browser; public data needs no account. Call openbot.suggest_marketplace_app only when none works and no teammate covers it, or the user asks.${

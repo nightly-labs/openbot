@@ -11,6 +11,7 @@ import {
   type AgentTask,
   type AgentTaskBranch,
   type AgentTaskHold,
+  type AgentTaskOutcome,
   type AgentTasksSnapshot,
   type AgentTurnCompletedEvent,
   type ArchivedAgentTasksCursor,
@@ -28,7 +29,12 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
 import type { ConversationRuntime } from "../agent/conversation-runtime";
-import { TASK_REPORT_CUT_MARK, type TaskReportState, visualReplyMessageId } from "../agent/delivery-content";
+import {
+  type OpenThreadNote,
+  TASK_REPORT_CUT_MARK,
+  type TaskReportState,
+  visualReplyMessageId,
+} from "../agent/delivery-content";
 import type { TaskLanes } from "../agent/drain-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import {
@@ -61,6 +67,14 @@ const TASK_REPORT_ANSWER_LIMIT = 6000;
 const TASK_REPORT_ERROR_LIMIT = 500;
 
 const TASK_REPORT_RUNNING_LIMIT = 8;
+
+const OPEN_THREADS_IN_TURN_NOTE = 12;
+
+const OPEN_THREAD_STATE: Record<AgentTaskOutcome, OpenThreadNote["state"]> = {
+  completed: "done",
+  failed: "failed",
+  interrupted: "stopped",
+};
 
 export const startTaskToolSchema = z.strictObject({
   title: z.string().trim().min(1).max(INPUT_LIMITS.agentTaskTitle),
@@ -333,6 +347,22 @@ export class AgentTasks implements TaskLanes {
       .map((other) => ({ taskId: other.taskId, title: other.title }));
     const outcome = task.outcome === "interrupted" && this.#userStops.has(task.taskId) ? "stopped" : task.outcome;
     return { taskId: task.taskId, title: task.title, outcome, closed: task.closedAt !== null, stillRunning };
+  }
+
+  openThreads(agentId: string): OpenThreadNote[] {
+    return this.#store
+      .openTaskIds(agentId)
+      .flatMap((taskId) => this.#store.task(taskId) ?? [])
+      .filter(isStartedTask)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .slice(0, OPEN_THREADS_IN_TURN_NOTE)
+      .map((task) => ({ taskId: task.taskId, title: task.title, state: this.#openThreadState(task) }));
+  }
+
+  #openThreadState(task: AgentThreadRecord): OpenThreadNote["state"] {
+    if (!this.#finished(task)) return "working";
+    if (task.outcome === null) return "idle";
+    return OPEN_THREAD_STATE[task.outcome];
   }
 
   isRoutineThread(taskId: string): boolean {

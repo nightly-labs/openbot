@@ -165,6 +165,7 @@ export const messages = defineMessages("chat", {
   "chat.marker.openRoutine": "Open routine {name}",
   "chat.marker.openRoutineThread": "Open thread",
   "chat.marker.openRoutineThreadOf": "Open the thread of {name}",
+  "chat.marker.openThread": "Open thread {name}",
   "chat.marker.unavailable": "Unavailable",
   "chat.marker.contextReset": "New chat started",
   "chat.marker.instructionsView": "View",

@@ -144,6 +144,20 @@ export interface DeliveryPromptSources {
   externalChat?: boolean;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
+  openThreads?: readonly OpenThreadNote[];
+}
+
+export interface OpenThreadNote {
+  taskId: string;
+  title: string;
+  state: "working" | "done" | "failed" | "stopped" | "idle";
+}
+
+function openThreadsNote(threads: readonly OpenThreadNote[]): string {
+  const list = threads
+    .map((thread) => `"${tagLine(thread.title, TAG_TITLE_LIMIT)}" (taskId ${thread.taskId}, ${thread.state})`)
+    .join("; ");
+  return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.`;
 }
 
 export interface SkippedRoutineRuns {
@@ -718,6 +732,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.openThreads?.length)
+    text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
   return [
     { type: "text", text },
     ...managedAttachments.map(

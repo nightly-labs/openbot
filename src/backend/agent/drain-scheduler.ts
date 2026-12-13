@@ -39,6 +39,7 @@ import {
   CURRENT_MESSAGE_SEPARATOR,
   combinedPromptInput,
   deliveryPromptInput,
+  type OpenThreadNote,
   restartedResultInput,
   restatedContinuationInput,
   type TagReferenceSource,
@@ -155,6 +156,7 @@ export interface TaskLanes {
   oneTurnAtATime(agentId: string): boolean;
   isRoutineThread(taskId: string): boolean;
   taskReport(taskId: string): TaskReportState | null;
+  openThreads(agentId: string): OpenThreadNote[];
 }
 
 interface Lane {
@@ -1070,6 +1072,8 @@ export class DrainScheduler {
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
+              openThreads:
+                taskId === null && !channelDelivery && !messagingDelivery ? this.#tasks.openThreads(agent.id) : [],
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
