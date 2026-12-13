@@ -1547,6 +1547,8 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Herstelt {time}",
   "mobile.server.planLimits.empty": "Nog geen aanbieder heeft zijn limieten gemeld.",
   "mobile.server.planLimits.notReported": "Geen gebruiksgegevens",
+  "mobile.server.planLimits.otherAddress":
+    "De Codex-instellingen sturen verzoeken naar een ander adres, dus OpenBot kan deze limiet niet tonen.",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limiet",
   "mobile.server.planLimits.window.weekly": "Wekelijks",

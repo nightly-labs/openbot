@@ -48,6 +48,7 @@ export interface AccountUsageProviderRow {
   sharedQuotaWith: AgentProviderId | null;
   readFailed: boolean;
   verifyAccount: boolean;
+  otherAddress: boolean;
 }
 
 interface UsageProvider {
@@ -196,6 +197,7 @@ function usageRow(
     sharedQuotaWith: limit?.sharedQuotaWith ?? null,
     readFailed: limit?.readFailed === true && windows.length === 0,
     verifyAccount: limit?.readFailedReason === "accountVerification" && windows.length === 0,
+    otherAddress: limit?.unreportedReason === "otherAddress" && windows.length === 0,
   };
 }
 

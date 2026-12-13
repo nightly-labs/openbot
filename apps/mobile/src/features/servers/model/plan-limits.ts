@@ -4,6 +4,7 @@ import {
   agentProviderName,
   decodeHostProviderAccounts,
   isAccountUsage,
+  isAgentProvider,
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import {
@@ -110,9 +111,11 @@ export function usePlanLimits(serverId: string) {
     () => (accounts ? planLimitsNotReported(limits.data?.accounts ?? null, rows) : []),
     [accounts, limits.data, rows],
   );
+  const otherAddress = useMemo(() => planLimitsOtherAddress(limits.data?.usage), [limits.data]);
   return {
     rows,
     notReported,
+    otherAddress,
     usage: limits.data?.usage ?? null,
     accounts: limits.data?.accounts ?? null,
     online,
@@ -130,7 +133,17 @@ function planLimitsNotReported(accounts: PlanLimits["accounts"], rows: readonly 
   );
 }
 
-export function planLimitName(row: PlanLimitRow, accounts: PlanLimits["accounts"], t: Translate): string {
+type PlanLimitAccount = Pick<PlanLimitRow, "provider" | "accountId">;
+
+function planLimitsOtherAddress(usage: PlanLimits["usage"] | undefined): PlanLimitAccount[] {
+  return (usage?.limits ?? []).flatMap((limit) =>
+    limit.unreportedReason === "otherAddress" && isAgentProvider(limit.id)
+      ? [{ provider: limit.id, accountId: limit.accountId ?? null }]
+      : [],
+  );
+}
+
+export function planLimitName(row: PlanLimitAccount, accounts: PlanLimits["accounts"], t: Translate): string {
   const provider = agentProviderName(row.provider);
   const list = accounts?.find((entry) => entry.provider === row.provider)?.accounts ?? [];
   if (list.length < 2) return provider;

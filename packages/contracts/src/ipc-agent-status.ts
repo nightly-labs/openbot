@@ -258,9 +258,16 @@ export interface AccountUsageLimit {
   creditsAvailable?: boolean;
   readFailed?: true;
   readFailedReason?: AccountUsageReadFailedReason;
+  unreportedReason?: AccountUsageUnreportedReason;
 }
 
 export type AccountUsageReadFailedReason = "accountVerification";
+
+export type AccountUsageUnreportedReason = "otherAddress";
+
+export function isAccountUsageUnreportedReason(value: unknown): value is AccountUsageUnreportedReason {
+  return value === "otherAddress";
+}
 
 export function isAccountUsageReadFailedReason(value: unknown): value is AccountUsageReadFailedReason {
   return value === "accountVerification";
@@ -290,7 +297,12 @@ export function isAccountUsage(value: unknown): value is AccountUsage {
         (limit.creditsAvailable === undefined || typeof limit.creditsAvailable === "boolean") &&
         (limit.readFailed === undefined || limit.readFailed === true) &&
         (limit.readFailedReason === undefined ||
-          (limit.readFailed === true && isAccountUsageReadFailedReason(limit.readFailedReason))),
+          (limit.readFailed === true && isAccountUsageReadFailedReason(limit.readFailedReason))) &&
+        (limit.unreportedReason === undefined ||
+          (limit.primary === null &&
+            limit.secondary === null &&
+            limit.readFailed === undefined &&
+            isAccountUsageUnreportedReason(limit.unreportedReason))),
     )
   );
 }

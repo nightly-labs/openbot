@@ -30,6 +30,7 @@ import { teamRoutePathname } from "./route-pathname";
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
+import { withUsageEventOtherAddress } from "./usage-other-address-v1";
 import { withUsageEventReadFailedReason } from "./usage-read-failed-reason-v1";
 import { withUsageEventReadFailed } from "./usage-read-failed-v1";
 import { withUsageEventTertiary } from "./usage-tertiary-v1";
@@ -67,15 +68,18 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
               toCurrentAgentKeys(
                 withQueueEventHold(
                   withEventAgentPendingRuntimes(
-                    withUsageEventReadFailedReason(
-                      withUsageEventReadFailed(
-                        withUsageEventGroups(
-                          withUsageEventTertiary(
-                            withRuntimeSnapshotPlanSteps(
-                              withRuntimeSnapshotBackgroundWork(
-                                withRuntimeSnapshotContextUsage(
-                                  withConversationDeltaItemType(
-                                    withAgentTurnRetry(withAgentErrorLink(decodedValue, value), value),
+                    withUsageEventOtherAddress(
+                      withUsageEventReadFailedReason(
+                        withUsageEventReadFailed(
+                          withUsageEventGroups(
+                            withUsageEventTertiary(
+                              withRuntimeSnapshotPlanSteps(
+                                withRuntimeSnapshotBackgroundWork(
+                                  withRuntimeSnapshotContextUsage(
+                                    withConversationDeltaItemType(
+                                      withAgentTurnRetry(withAgentErrorLink(decodedValue, value), value),
+                                      value,
+                                    ),
                                     value,
                                   ),
                                   value,
@@ -137,6 +141,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     usageGroups?: boolean;
     usageReadFailed?: boolean;
     usageReadFailedReason?: boolean;
+    usageOtherAddress?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
     queueHold?: boolean;
@@ -217,9 +222,12 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     usageReadFailed && options.usageReadFailedReason
       ? withUsageEventReadFailedReason(withReadFailed, wireValue)
       : withReadFailed;
-  const withPending = pendingRuntime
-    ? withEventAgentPendingRuntimes(withReadFailedReason, wireValue, true)
+  const withOtherAddress = options.usageOtherAddress
+    ? withUsageEventOtherAddress(withReadFailedReason, wireValue)
     : withReadFailedReason;
+  const withPending = pendingRuntime
+    ? withEventAgentPendingRuntimes(withOtherAddress, wireValue, true)
+    : withOtherAddress;
   const held = queueHold
     ? withQueueEventHold(withPending, wireValue, true, options.queueHoldSignIn === true)
     : withPending;

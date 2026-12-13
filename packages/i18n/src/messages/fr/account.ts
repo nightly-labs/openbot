@@ -19,6 +19,8 @@ export const messages = {
   "account.usage.notReported": "Aucune limite signalée",
   "account.usage.readFailed": "Impossible de lire l’utilisation",
   "account.usage.verifyAccount": "Google doit vérifier ce compte. Vérifiez-le dans un navigateur.",
+  "account.usage.otherAddress":
+    "Les réglages de Codex envoient les requêtes à une autre adresse, donc OpenBot ne peut pas afficher cette limite.",
   "account.usage.row.unavailable": "{name}, indisponible",
   "account.usage.row.notReported": "{name}, utilisation non signalée",
   "account.usage.row.window": "{window} {percent} % restants",

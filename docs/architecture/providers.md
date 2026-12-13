@@ -1987,6 +1987,24 @@ minutes, doubling up to an hour). CodexBar and openusage first wait for `Retry-A
 SDK and the Codex app-server do not give OpenBot that header, so the gate uses only the doubling.
 `scripts/usage-read-pacing-e2e.ts` checks the gate with a fake Codex.
 
+### Usage through another address
+
+Before each Codex usage read, OpenBot reads the Codex config (`config/read`). When `openai_base_url`
+or the `base_url` of the active `model_provider` is not `api.openai.com` or `chatgpt.com` over https,
+the ChatGPT plan may not pay for the requests, so OpenBot does not read the plan usage (#14969). The
+account's usage is then an empty row with `unreportedReason: "otherAddress"`
+(`otherAddressUsageLimit`), for the own sign-in in `ProviderRuntime` and for each pool account in
+`ProviderAccounts`. The usage panel, the rail ring and the iPhone limits screen say that the Codex
+settings send requests to another address, in place of "No limit reported" (#30528). The row has no
+reading, so pooling and the composer work as before. A read on the OpenAI address, or a reading that
+Codex sends, clears the reason with no app restart. While OpenBot has stopped an idle Codex, it does
+not read the usage, so the reason stays until Codex starts again, for example when the providers
+refresh or an agent uses Codex.
+
+Joined clients get the reason with `usage-other-address-v1`, on the usage route, the `usage-changed`
+event and the pool account usage route (an optional field). A peer without it gets no row for that
+account, as before.
+
 ### Usage reset credits
 
 Codex can give an account usage reset credits: one restores the spent usage limits of the account at

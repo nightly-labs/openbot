@@ -9,6 +9,7 @@ import {
   list,
   nullable,
   type OptionalRouteCodec,
+  oneOf,
   string,
 } from "./admin-wire";
 
@@ -80,7 +81,10 @@ export const PROVIDER_ACCOUNTS_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
       empty,
       fields({
         limits: list(
-          fields({ id: provider, accountId, primary: nullable(window), secondary: nullable(window) }),
+          fields(
+            { id: provider, accountId, primary: nullable(window), secondary: nullable(window) },
+            { unreportedReason: oneOf("otherAddress") },
+          ),
           PROVIDER_LIMIT * ACCOUNTS_PER_PROVIDER,
         ),
       }),

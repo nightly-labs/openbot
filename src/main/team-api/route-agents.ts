@@ -32,6 +32,10 @@ import {
 } from "@openbot/contracts/team-protocol/provider-model-source-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
 import {
+  TEAM_USAGE_OTHER_ADDRESS_CAPABILITY,
+  usageWithoutOtherAddress,
+} from "@openbot/contracts/team-protocol/usage-other-address-v1";
+import {
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   usageWithoutReadFailed,
 } from "@openbot/contracts/team-protocol/usage-read-failed-v1";
@@ -224,7 +228,15 @@ export async function routeAgents(
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.usage) {
     const usage = await runCauseEffect(agents.getUsage());
     const signIns = { ...usage, limits: usage.limits.filter((limit) => limit.accountId === undefined) };
-    return json(200, capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY) ? signIns : usageWithoutReadFailed(signIns));
+    const withoutReadFailed = capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY)
+      ? signIns
+      : usageWithoutReadFailed(signIns);
+    return json(
+      200,
+      capabilities.has(TEAM_USAGE_OTHER_ADDRESS_CAPABILITY)
+        ? withoutReadFailed
+        : usageWithoutOtherAddress(withoutReadFailed),
+    );
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.models) {
     const modelId = context.protocol < 6 ? V5_AGENT_MODEL : V6_AGENT_MODEL;

@@ -19,6 +19,7 @@ export const messages = {
   "account.usage.notReported": "未报告限额",
   "account.usage.readFailed": "无法读取用量",
   "account.usage.verifyAccount": "Google 需要验证此账号。请在浏览器中验证。",
+  "account.usage.otherAddress": "Codex 设置将请求发送到其他地址，因此 OpenBot 无法显示该限额。",
   "account.usage.row.unavailable": "{name}，无法获取",
   "account.usage.row.notReported": "{name}，未上报用量",
   "account.usage.row.window": "{window}还剩 {percent}%",

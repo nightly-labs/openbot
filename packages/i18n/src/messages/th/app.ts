@@ -113,6 +113,7 @@ export const messages = {
   "app.rail.usageRings": "การใช้งาน {name}: {windows} เปิดการใช้งาน",
   "app.rail.usageUnavailable": "ไม่มีข้อมูลการใช้งาน {name} เปิดการใช้งาน",
   "app.rail.usageVerifyAccount": "Google ต้องยืนยัน {name} เปิดการใช้งาน",
+  "app.rail.usageOtherAddress": "{name}: การตั้งค่า Codex ส่งคำขอไปยังที่อยู่อื่น เปิดการใช้งาน",
   "app.rail.customAgentUsage": "การใช้งาน {name} เปิดการใช้งาน",
   "app.rail.moreUsage": { other: "อีก {count} บัญชี เปิดการใช้งาน" },
   "app.rail.moreUsageCount": "+{count}",

@@ -31,6 +31,10 @@ import {
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
+import {
+  TEAM_USAGE_OTHER_ADDRESS_CAPABILITY,
+  usageWithoutOtherAddress,
+} from "@openbot/contracts/team-protocol/usage-other-address-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -105,8 +109,10 @@ export async function routeProviderAccounts(
       requireProviderAccountsFit(capabilities, mostAccounts(listed));
       return json(200, listed);
     }
-    case PROVIDER_ACCOUNTS_ROUTES.usage:
-      return json(200, await runCauseEffect(accounts.usage()));
+    case PROVIDER_ACCOUNTS_ROUTES.usage: {
+      const usage = await runCauseEffect(accounts.usage());
+      return json(200, capabilities.has(TEAM_USAGE_OTHER_ADDRESS_CAPABILITY) ? usage : usageWithoutOtherAddress(usage));
+    }
     case PROVIDER_ACCOUNTS_ROUTES.signInStart: {
       const provider = parseProviderId(body.provider);
       requireRoomForAccount(capabilities, accounts, provider, accountId);

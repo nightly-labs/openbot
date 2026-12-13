@@ -19,6 +19,7 @@ export const messages = {
   "account.usage.notReported": "לא דווחה מגבלה",
   "account.usage.readFailed": "לא ניתן לקרוא את השימוש",
   "account.usage.verifyAccount": "נדרש אימות של החשבון הזה ב-Google. יש לאמת אותו בדפדפן.",
+  "account.usage.otherAddress": "ההגדרות של Codex שולחות בקשות לכתובת אחרת, ולכן OpenBot לא יכול להציג את המגבלה הזו.",
   "account.usage.row.unavailable": "{name}, לא זמין",
   "account.usage.row.notReported": "{name}, השימוש לא דווח",
   "account.usage.row.window": "{window} נותרו {percent}%",

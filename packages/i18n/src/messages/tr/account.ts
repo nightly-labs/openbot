@@ -19,6 +19,8 @@ export const messages = {
   "account.usage.notReported": "Limit bildirilmedi",
   "account.usage.readFailed": "Kullanım okunamadı",
   "account.usage.verifyAccount": "Google'ın bu hesabı doğrulaması gerekiyor. Hesabı bir tarayıcıda doğrulayın.",
+  "account.usage.otherAddress":
+    "Codex ayarları istekleri başka bir adrese gönderiyor, bu yüzden OpenBot bu limiti gösteremiyor.",
   "account.usage.row.unavailable": "{name}, mevcut değil",
   "account.usage.row.notReported": "{name}, kullanım bildirilmedi",
   "account.usage.row.window": "{window} %{percent} kaldı",

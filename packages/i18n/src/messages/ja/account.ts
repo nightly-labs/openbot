@@ -19,6 +19,8 @@ export const messages = {
   "account.usage.notReported": "上限の報告なし",
   "account.usage.readFailed": "使用量を読み取れません",
   "account.usage.verifyAccount": "Google によるこのアカウントの確認が必要です。ブラウザで確認してください。",
+  "account.usage.otherAddress":
+    "Codex の設定でリクエストが別のアドレスに送られるため、OpenBot はこの上限を表示できません。",
   "account.usage.row.unavailable": "{name}、表示できません",
   "account.usage.row.notReported": "{name}、使用量の報告なし",
   "account.usage.row.window": "{window} 残り {percent}%",

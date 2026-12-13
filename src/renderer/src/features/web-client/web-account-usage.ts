@@ -52,7 +52,11 @@ export function createWebAccountUsage(options: {
       if (!refreshFollows) reset();
     },
   );
-  const hasReading = createMemo(() => accountUsage()?.limits.some((limit) => limit.readFailed !== true) ?? false);
+  const hasReading = createMemo(
+    () =>
+      accountUsage()?.limits.some((limit) => limit.readFailed !== true && limit.unreportedReason === undefined) ??
+      false,
+  );
   createEffect(
     createMemo(() => (usageReady() && !(hasReading() && providersLoading()) ? usageTargetKey() : null)),
     (target) => {
