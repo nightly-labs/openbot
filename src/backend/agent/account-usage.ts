@@ -23,6 +23,10 @@ export function readFailedUsageLimit(id: string, reason: AccountUsageReadFailedR
   return { id, primary: null, secondary: null, readFailed: true, ...(reason ? { readFailedReason: reason } : {}) };
 }
 
+export function otherAddressUsageLimit(id: string): AccountUsageLimit {
+  return { id, primary: null, secondary: null, unreportedReason: "otherAddress" };
+}
+
 export function normalizeAccountUsage(rateLimits: AccountRateLimitsReadResult | null, model?: string): AccountUsage {
   const entries = rateLimits?.rateLimitsByLimitId
     ? Object.entries(rateLimits.rateLimitsByLimitId).filter((entry): entry is [string, AccountRateLimitResult] =>

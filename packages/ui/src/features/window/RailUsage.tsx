@@ -34,10 +34,13 @@ function order(a: Row, b: Row) {
 
 export function usageRingLayout(rows: readonly Row[], slots: number) {
   const providers = new Set(
-    rows.filter((row) => row.reportsUsage && (row.windows.length || row.readFailed)).map((row) => row.provider),
+    rows
+      .filter((row) => row.reportsUsage && (row.windows.length || row.readFailed || row.otherAddress))
+      .map((row) => row.provider),
   );
   const reported = rows.filter(
-    (row) => providers.has(row.provider) && (row.windows.length || row.readFailed || row.accountName),
+    (row) =>
+      providers.has(row.provider) && (row.windows.length || row.readFailed || row.otherAddress || row.accountName),
   );
   const groups = new Map<Row["provider"], Row[]>();
   for (const row of reported) {
@@ -192,9 +195,11 @@ function UsageUnavailable(props: { row: Row }) {
     <span class="usage-rail-unavailable">
       {props.row.verifyAccount
         ? t("account.usage.verifyAccount")
-        : props.row.readFailed
-          ? t("account.usage.readFailed")
-          : t("account.usage.notReported")}
+        : props.row.otherAddress
+          ? t("account.usage.otherAddress")
+          : props.row.readFailed
+            ? t("account.usage.readFailed")
+            : t("account.usage.notReported")}
     </span>
   );
 }
@@ -435,6 +440,7 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
     const row = props.groups[0]?.reading;
     if (props.overflow || !row) return t("app.rail.moreUsage", { count: count() });
     if (row.verifyAccount) return t("app.rail.usageVerifyAccount", { name: row.name });
+    if (row.otherAddress) return t("app.rail.usageOtherAddress", { name: row.name });
     if (!row.windows.length) return t("app.rail.usageUnavailable", { name: row.name });
     return t("app.rail.usageRings", {
       name: row.name,

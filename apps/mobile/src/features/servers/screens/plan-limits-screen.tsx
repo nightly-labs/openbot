@@ -24,7 +24,7 @@ const RING_SIZE = 34;
 export function PlanLimitsScreen() {
   const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { rows, notReported, accounts, loading } = usePlanLimits(serverId);
+  const { rows, notReported, otherAddress, accounts, loading } = usePlanLimits(serverId);
   const lowest = lowestPlanLimitsFirst(rows);
   return (
     <SettingsContent>
@@ -55,6 +55,21 @@ export function PlanLimitsScreen() {
               {t("mobile.server.planLimits.notReported")}
             </Typography.Paragraph>
           </View>
+        </SettingsSection>
+      ))}
+      {otherAddress.map((entry) => (
+        <SettingsSection key={`${entry.provider}-${entry.accountId ?? ""}`}>
+          <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
+            <View style={{ width: RING_SIZE, height: RING_SIZE }} className="items-center justify-center">
+              <ProviderMark provider={entry.provider} size={Math.round(RING_SIZE * LOGO_RATIO)} />
+            </View>
+            <Typography.Paragraph className="min-w-0 flex-1 font-semibold" numberOfLines={1}>
+              {planLimitName(entry, accounts, t)}
+            </Typography.Paragraph>
+          </View>
+          <Typography.Paragraph className="px-4 pb-3 text-grouped-secondary">
+            {t("mobile.server.planLimits.otherAddress")}
+          </Typography.Paragraph>
         </SettingsSection>
       ))}
     </SettingsContent>

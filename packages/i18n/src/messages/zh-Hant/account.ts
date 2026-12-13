@@ -20,6 +20,7 @@ export const messages = {
   "account.usage.notReported": "未報告限額",
   "account.usage.readFailed": "無法讀取用量",
   "account.usage.verifyAccount": "Google 需要驗證此帳號。請在瀏覽器中驗證。",
+  "account.usage.otherAddress": "Codex 設定將請求傳送到其他地址，因此 OpenBot 無法顯示該限額。",
   "account.usage.row.unavailable": "{name}，無法取得",
   "account.usage.row.notReported": "{name}，未上報用量",
   "account.usage.row.window": "{window}還剩 {percent}%",

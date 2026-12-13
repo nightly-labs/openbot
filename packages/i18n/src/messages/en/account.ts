@@ -18,6 +18,8 @@ export const messages = defineMessages("account", {
   "account.usage.notReported": "No limit reported",
   "account.usage.readFailed": "Could not read usage",
   "account.usage.verifyAccount": "Google must verify this account. Verify it in a browser.",
+  "account.usage.otherAddress":
+    "The Codex settings send requests to another address, so OpenBot cannot show this limit.",
   "account.usage.row.unavailable": "{name}, unavailable",
   "account.usage.row.notReported": "{name}, usage not reported",
   "account.usage.row.window": "{window} {percent}% left",

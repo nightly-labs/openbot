@@ -43,7 +43,7 @@ import {
 import type { ProviderTempOptions } from "./../provider-temp";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
-import { readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
+import { otherAddressUsageLimit, readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
 import { signInCodexAccountWithAppServer } from "./codex-account-login";
@@ -120,6 +120,7 @@ export interface ProviderAccountsHost {
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
   readUsage(client: AgentClient, model?: string): Effect.Effect<AccountUsage, ProviderAccountFailed>;
+  usageRoutesElsewhere?(client: AgentClient): boolean;
   readIdleUsage?(
     provider: AgentProviderId,
     accountEnvironment: Readonly<Record<string, string>>,
@@ -150,6 +151,7 @@ export class ProviderAccounts {
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
   readonly #usageGates = new Map<string, UsageReadGate>();
   readonly #usageFailures = new Map<string, AccountUsageReadFailedReason | null>();
+  readonly #usageOtherAddress = new Set<string>();
   readonly #usageForgets = new Map<string, number>();
   readonly #models = new Map<string, AgentModelOption[]>();
   #modelsRevision = 0;
@@ -873,12 +875,19 @@ export class ProviderAccounts {
     reading: AccountUsageLimit | null = this.#usage.get(account.id)?.limit ?? null,
   ): AccountUsageLimit | null {
     const failure = this.#usageFailures.get(account.id);
-    if (failure === undefined || (failure === null && reading)) return reading;
+    if (failure === undefined || (failure === null && reading)) return reading ?? this.#otherAddressUsage(account);
     return { ...readFailedUsageLimit(account.provider, failure), accountId: account.id };
+  }
+
+  #otherAddressUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    return this.#usageOtherAddress.has(account.id)
+      ? { ...otherAddressUsageLimit(account.provider), accountId: account.id }
+      : null;
   }
 
   #forgetUsage(accountId: string): void {
     this.#usage.delete(accountId);
+    this.#usageOtherAddress.delete(accountId);
     this.#usageFailures.delete(accountId);
     this.#usageForgets.set(accountId, (this.#usageForgets.get(accountId) ?? 0) + 1);
   }
@@ -1089,7 +1098,16 @@ export class ProviderAccounts {
     client: AgentClient,
     usage: AccountUsage,
   ): Effect.Effect<AccountUsageLimit | null> {
-    return this.#storeReading(account, usage, this.#host.resetCredits(client));
+    return Effect.suspend(() => {
+      if (!this.#host.usageRoutesElsewhere?.(client)) {
+        this.#usageOtherAddress.delete(account.id);
+        return this.#storeReading(account, usage, this.#host.resetCredits(client));
+      }
+      this.#usage.delete(account.id);
+      this.#usageFailures.delete(account.id);
+      this.#usageOtherAddress.add(account.id);
+      return Effect.succeed(this.#otherAddressUsage(account));
+    });
   }
 
   #storeReading(

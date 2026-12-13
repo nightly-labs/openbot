@@ -107,6 +107,7 @@ export const messages = {
   "app.rail.usageRings": "Gebruik van {name}: {windows}. Open gebruik",
   "app.rail.usageUnavailable": "Gebruik van {name} niet beschikbaar. Open gebruik",
   "app.rail.usageVerifyAccount": "Google moet {name} verifiëren. Open gebruik",
+  "app.rail.usageOtherAddress": "{name}: de Codex-instellingen sturen verzoeken naar een ander adres. Open gebruik",
   "app.rail.customAgentUsage": "Gebruik van {name}. Open gebruik",
   "app.rail.moreUsage": { one: "Nog {count} account. Open gebruik", other: "Nog {count} accounts. Open gebruik" },
   "app.rail.moreUsageCount": "+{count}",

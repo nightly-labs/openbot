@@ -2055,6 +2055,8 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "يُعاد التعيين {time}",
   "mobile.server.planLimits.empty": "لم يُبلغ أي مزوّد عن حدوده بعد.",
   "mobile.server.planLimits.notReported": "لا توجد قراءة للاستخدام",
+  "mobile.server.planLimits.otherAddress":
+    "ترسل إعدادات Codex الطلبات إلى عنوان آخر، لذا لا يستطيع OpenBot عرض هذا الحد.",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "الحد",
   "mobile.server.planLimits.window.weekly": "أسبوعي",

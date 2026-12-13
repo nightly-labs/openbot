@@ -1517,6 +1517,8 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time} 초기화",
   "mobile.server.planLimits.empty": "한도를 보고한 제공자가 아직 없어요.",
   "mobile.server.planLimits.notReported": "사용량 정보 없음",
+  "mobile.server.planLimits.otherAddress":
+    "Codex 설정이 요청을 다른 주소로 보내서 OpenBot에서 이 한도를 표시할 수 없어요.",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "한도",
   "mobile.server.planLimits.window.weekly": "주간",

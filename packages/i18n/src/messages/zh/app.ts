@@ -107,6 +107,7 @@ export const messages = {
   "app.rail.usageRings": "{name} 的用量：{windows}。打开用量",
   "app.rail.usageUnavailable": "{name} 用量不可用。打开用量",
   "app.rail.usageVerifyAccount": "Google 需要验证 {name}。打开用量",
+  "app.rail.usageOtherAddress": "{name}：Codex 设置将请求发送到其他地址。打开用量",
   "app.rail.customAgentUsage": "{name} 的用量。打开用量",
   "app.rail.moreUsage": { one: "另外 {count} 个账号。打开用量", other: "另外 {count} 个账号。打开用量" },
   "app.rail.moreUsageCount": "+{count}",

@@ -1879,6 +1879,8 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "מתאפס {time}",
   "mobile.server.planLimits.empty": "אף ספק עדיין לא דיווח על המגבלות שלו.",
   "mobile.server.planLimits.notReported": "אין נתוני שימוש",
+  "mobile.server.planLimits.otherAddress":
+    "ההגדרות של Codex שולחות בקשות לכתובת אחרת, ולכן OpenBot לא יכול להציג את המגבלה הזו.",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "מגבלה",
   "mobile.server.planLimits.window.weekly": "שבועי",

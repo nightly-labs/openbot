@@ -19,6 +19,7 @@ export const messages = {
   "account.usage.notReported": "لم يُبلَّغ عن حد",
   "account.usage.readFailed": "تعذّرت قراءة الاستخدام",
   "account.usage.verifyAccount": "يجب أن تتحقق Google من هذا الحساب. تحقق منه في متصفح.",
+  "account.usage.otherAddress": "ترسل إعدادات Codex الطلبات إلى عنوان آخر، لذا لا يستطيع OpenBot عرض هذا الحد.",
   "account.usage.row.unavailable": "{name}، غير متاح",
   "account.usage.row.notReported": "{name}، لم يُبلَّغ عن الاستخدام",
   "account.usage.row.window": "{window}: متبقٍّ {percent}%",

@@ -19,6 +19,7 @@ export const messages = {
   "account.usage.notReported": "ไม่มีการรายงานขีดจำกัด",
   "account.usage.readFailed": "อ่านการใช้งานไม่สำเร็จ",
   "account.usage.verifyAccount": "Google ต้องยืนยันบัญชีนี้ ยืนยันบัญชีในเบราว์เซอร์",
+  "account.usage.otherAddress": "การตั้งค่า Codex ส่งคำขอไปยังที่อยู่อื่น OpenBot จึงแสดงขีดจำกัดนี้ไม่ได้",
   "account.usage.row.unavailable": "{name}, ไม่พร้อมใช้งาน",
   "account.usage.row.notReported": "{name}, ไม่มีการรายงานการใช้งาน",
   "account.usage.row.window": "{window} เหลือ {percent}%",

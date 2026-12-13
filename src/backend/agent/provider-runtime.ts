@@ -111,6 +111,7 @@ import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
 import {
   normalizeAccountUsage,
+  otherAddressUsageLimit,
   readFailedUsageLimit,
   UsageReadFailed,
   usageWindowHasReset,
@@ -472,6 +473,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #creditsAvailable = new WeakMap<AgentClient, boolean>();
   readonly #codexRoutesToOpenai = new WeakMap<AgentClient, boolean>();
   readonly #usageUnreported = new Set<AgentProvider>();
+  readonly #usageOtherAddress = new Set<AgentProvider>();
   readonly #usageReadFailed = new Map<AgentProvider, AccountUsageReadFailedReason | null>();
   readonly #usageForgets = new Map<AgentProvider, number>();
   readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
@@ -676,6 +678,7 @@ export class ProviderRuntime implements ProviderPort {
             this.#refreshUsage(client, model, false).pipe(
               Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
             ),
+          usageRoutesElsewhere: (client) => this.#codexRoutesToOpenai.get(client) === false,
           readIdleUsage: (provider, accountEnvironment, model) =>
             this.#idleUsageRead(provider, accountEnvironment, model)?.pipe(
               Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
@@ -1206,7 +1209,7 @@ export class ProviderRuntime implements ProviderPort {
       const collected = new Map<string, AccountUsage["limits"][number]>();
       const logFailure = (provider: AgentProvider) => this.#logUsageFailure(provider);
       const keptReading = (provider: AgentProvider) => {
-        if (this.#usageUnreported.has(provider)) return null;
+        if (this.#usageUnreported.has(provider)) return this.#unreportedUsage(provider);
         const failure = this.#usageReadFailed.get(provider);
         if (failure) return readFailedUsageLimit(provider, failure);
         const last = this.#lastUsage.get(provider);
@@ -1251,7 +1254,7 @@ export class ProviderRuntime implements ProviderPort {
               const failure = released ? this.#usageReadFailed.get(provider) : undefined;
               if (failure) return readFailedUsageLimit(provider, failure);
               if (kept && !usageWindowHasReset(kept)) return kept;
-              if (released && this.#usageUnreported.has(provider)) return null;
+              if (released && this.#usageUnreported.has(provider)) return this.#unreportedUsage(provider);
               const accounts = ProviderAccounts.support(provider);
               if (released && accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession) return null;
               if (this.#startPaused(provider)) return keptReading(provider);
@@ -1268,7 +1271,7 @@ export class ProviderRuntime implements ProviderPort {
           if (!limit || !accountUsageHasReading(limit)) {
             this.#usageUnreported.add(provider);
             this.#usageReadFailed.delete(provider);
-            return null;
+            return this.#unreportedUsage(provider);
           }
           this.#keepUsage(provider, usage);
           return { ...limit, id: provider };
@@ -1607,9 +1610,14 @@ export class ProviderRuntime implements ProviderPort {
     return this.#lastUsage.get(provider) ?? (failure === null ? readFailedUsageLimit(provider, null) : null);
   }
 
+  #unreportedUsage(provider: AgentProvider): AccountUsage["limits"][number] | null {
+    return this.#usageOtherAddress.has(provider) ? otherAddressUsageLimit(provider) : null;
+  }
+
   #forgetUsage(provider: AgentProvider): void {
     this.#usageGate(provider).reset();
     this.#lastUsage.delete(provider);
+    this.#usageOtherAddress.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#usageForgets.set(provider, (this.#usageForgets.get(provider) ?? 0) + 1);
     this.#ownResetCredits.delete(provider);
@@ -4974,14 +4982,17 @@ export class ProviderRuntime implements ProviderPort {
     model?: string,
     emit = true,
   ) {
-    if (client.provider === "codex" && !(yield* this.#readCodexRoute(client))) {
-      if (this.#clients.get(client.provider) === client) {
+    const routesToOpenai = client.provider !== "codex" || (yield* this.#readCodexRoute(client));
+    if (client.provider === "codex" && this.#clients.get(client.provider) === client) {
+      if (routesToOpenai) this.#usageOtherAddress.delete(client.provider);
+      else {
         this.#lastUsage.delete(client.provider);
         this.#ownResetCredits.delete(client.provider);
         this.#usageUnreported.add(client.provider);
+        this.#usageOtherAddress.add(client.provider);
       }
-      return { limits: [] } satisfies AccountUsage;
     }
+    if (!routesToOpenai) return { limits: [] } satisfies AccountUsage;
     const rateLimits = yield* client
       .request(
         "account/rateLimits/read",

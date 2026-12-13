@@ -19,6 +19,8 @@ export const messages = {
   "account.usage.notReported": "Лимит не сообщается",
   "account.usage.readFailed": "Не удалось прочитать данные",
   "account.usage.verifyAccount": "Google нужно подтвердить этот аккаунт. Подтвердите его в браузере.",
+  "account.usage.otherAddress":
+    "Настройки Codex отправляют запросы на другой адрес, поэтому OpenBot не может показать этот лимит.",
   "account.usage.row.unavailable": "{name}: недоступно",
   "account.usage.row.notReported": "{name}, данные об использовании не передаются",
   "account.usage.row.window": "{window}: осталось {percent}%",

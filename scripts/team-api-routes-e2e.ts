@@ -374,6 +374,7 @@ import {
   TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
+  TEAM_USAGE_OTHER_ADDRESS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
@@ -1355,6 +1356,7 @@ let queueSnapshotWelcomeAgentId: string | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
 let readFailedUsageLimit: AccountUsageLimit | null = null;
+let otherAddressLimit: AccountUsageLimit | null = null;
 
 const ANTIGRAVITY_GROUPS = [
   {
@@ -1996,6 +1998,7 @@ const fakeAgents: TeamApiAgents = {
         { id: "codex", accountId: "a0123456789abcdef", primary: null, secondary: SPENT_WEEK, creditsAvailable: false },
         ...(groupedUsageLimit ? [groupedUsageLimit] : []),
         ...(readFailedUsageLimit ? [readFailedUsageLimit] : []),
+        ...(otherAddressLimit ? [otherAddressLimit] : []),
       ],
     }),
   getAnalytics: unused("getAnalytics"),
@@ -11332,6 +11335,59 @@ try {
       [summary(withoutReason), eventWithout],
     );
     readFailedUsageLimit = null;
+  }
+
+  {
+    const path = TEAM_API_ROUTES.agents.usage;
+    const unreported: AccountUsageLimit = {
+      id: "grok",
+      primary: null,
+      secondary: null,
+      unreportedReason: "otherAddress",
+    };
+    otherAddressLimit = unreported;
+    const read = (capabilities?: readonly string[], protocol: number = TEAM_PROTOCOL_V10) =>
+      call("GET", path, {
+        token: bobToken,
+        protocol,
+        ...(capabilities ? { headers: teamCapabilityHeaders(protocol, capabilities) } : {}),
+      });
+    const grokLimit = (body: unknown) =>
+      isDynamicRecord(body) && Array.isArray(body.limits)
+        ? (body.limits.find((limit) => isDynamicRecord(limit) && limit.id === "grok") ?? null)
+        : "no limits";
+    const withReason = await read(TEAM_CURRENT_CAPABILITIES);
+    const withoutReason = await read(
+      TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== TEAM_USAGE_OTHER_ADDRESS_CAPABILITY),
+    );
+    const older = await read(undefined, TEAM_PROTOCOL_V9);
+    const decoded =
+      withReason.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, withReason.body) : null;
+    const usage = { limits: [unreported] };
+    const eventWith = encodeTeamProtocolV8BaseCurrentEvent(
+      { type: "usage-changed", usage },
+      { usageReadFailed: true, usageOtherAddress: true },
+    );
+    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    check(
+      "a client with usage-other-address-v1 reads that Codex sends requests to another address, in the route and in the event",
+      withReason.status === 200 &&
+        isAccountUsage(decoded) &&
+        isDeepStrictEqual(grokLimit(decoded), unreported) &&
+        decodedEvent?.kind === "known" &&
+        decodedEvent.event.type === "usage-changed" &&
+        isDeepStrictEqual(decodedEvent.event.usage.limits[0], unreported),
+      [summary(withReason), decoded, decodedEvent],
+    );
+    check(
+      "a client without usage-other-address-v1, and a protocol 9 client, get no row for that account, as before",
+      withoutReason.status === 200 &&
+        grokLimit(withoutReason.body) === null &&
+        older.status === 200 &&
+        grokLimit(older.body) === null,
+      [summary(withoutReason), summary(older)],
+    );
+    otherAddressLimit = null;
   }
 
   {

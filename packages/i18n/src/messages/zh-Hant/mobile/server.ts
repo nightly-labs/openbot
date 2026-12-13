@@ -1469,6 +1469,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time}重置",
   "mobile.server.planLimits.empty": "目前沒有供應商上報額度。",
   "mobile.server.planLimits.notReported": "無用量資料",
+  "mobile.server.planLimits.otherAddress": "Codex 設定將請求傳送到其他地址，因此 OpenBot 無法顯示該限額。",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "按周",

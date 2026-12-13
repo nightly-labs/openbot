@@ -1861,6 +1861,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.planLimits.resetsAt": "Resets {time}",
   "mobile.server.planLimits.empty": "No provider has reported its limits yet.",
   "mobile.server.planLimits.notReported": "No usage reading",
+  "mobile.server.planLimits.otherAddress":
+    "The Codex settings send requests to another address, so OpenBot cannot show this limit.",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Weekly",

@@ -108,6 +108,7 @@ export const messages = {
   "app.rail.usageRings": "{name} 的用量：{windows}。開啟用量",
   "app.rail.usageUnavailable": "{name} 用量不可用。開啟用量",
   "app.rail.usageVerifyAccount": "Google 需要驗證 {name}。開啟用量",
+  "app.rail.usageOtherAddress": "{name}：Codex 設定將請求傳送到其他地址。開啟用量",
   "app.rail.customAgentUsage": "{name} 的用量。開啟用量",
   "app.rail.moreUsage": { one: "另外 {count} 個帳號。開啟用量", other: "另外 {count} 個帳號。開啟用量" },
   "app.rail.moreUsageCount": "+{count}",

@@ -246,6 +246,7 @@ import {
   TEAM_SUBAGENTS_CAPABILITY,
   TEAM_UI_BLOCKS_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
+  TEAM_USAGE_OTHER_ADDRESS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
   TEAM_USAGE_TERTIARY_CAPABILITY,
@@ -446,7 +447,8 @@ import {
 } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import { USAGE_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import { USAGE_LIMIT_EVENT_CAPABILITY } from "@openbot/contracts/team-protocol/usage-limit-event-v1";
-import { usageEventWithoutReadFailed } from "@openbot/contracts/team-protocol/usage-read-failed-v1";
+import { usageWithoutOtherAddress } from "@openbot/contracts/team-protocol/usage-other-address-v1";
+import { usageWithoutReadFailed } from "@openbot/contracts/team-protocol/usage-read-failed-v1";
 import { USER_ANSWER_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/user-answer-turn-v1";
 import {
   TEAM_APP_VERSION_HEADER,
@@ -2265,6 +2267,7 @@ export class TeamApiServer {
         usageGroups: capabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
         usageReadFailed: capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
         usageReadFailedReason: capabilities.has(TEAM_USAGE_READ_FAILED_REASON_CAPABILITY),
+        usageOtherAddress: capabilities.has(TEAM_USAGE_OTHER_ADDRESS_CAPABILITY),
         agentPendingRuntime: capabilities.has(AGENT_PENDING_RUNTIME_CAPABILITY),
         queueHold: capabilities.has(QUEUE_HOLD_CAPABILITY),
         queueHoldSignIn: capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
@@ -3424,6 +3427,7 @@ export class TeamApiServer {
       usageGroups: route.capabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
       usageReadFailed: route.capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
       usageReadFailedReason: route.capabilities.has(TEAM_USAGE_READ_FAILED_REASON_CAPABILITY),
+      usageOtherAddress: route.capabilities.has(TEAM_USAGE_OTHER_ADDRESS_CAPABILITY),
       agentPendingRuntime: route.capabilities.has(AGENT_PENDING_RUNTIME_CAPABILITY),
       queueHold: route.capabilities.has(QUEUE_HOLD_CAPABILITY),
       queueHoldSignIn: route.capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
@@ -4302,9 +4306,15 @@ function usageEventForPeer(
   event: AgentEvent | TeamRealtimeEvent,
   capabilities: ReadonlySet<string>,
 ): AgentEvent | TeamRealtimeEvent | null {
-  if (event.type !== "usage-changed" || capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY)) return event;
-  const usage = usageEventWithoutReadFailed(event.usage);
-  return usage === event.usage ? event : usage && { ...event, usage };
+  if (event.type !== "usage-changed") return event;
+  const withoutReadFailed = capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY)
+    ? event.usage
+    : usageWithoutReadFailed(event.usage);
+  const usage = capabilities.has(TEAM_USAGE_OTHER_ADDRESS_CAPABILITY)
+    ? withoutReadFailed
+    : usageWithoutOtherAddress(withoutReadFailed);
+  if (usage === event.usage) return event;
+  return usage.limits.length === 0 && event.usage.limits.length > 0 ? null : { ...event, usage };
 }
 
 function agentSyncLogChange(agentId: string): { log: string; meta: string } {
@@ -4431,6 +4441,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
+  TEAM_USAGE_OTHER_ADDRESS_CAPABILITY,
   TEAM_USAGE_TERTIARY_CAPABILITY,
   AGENT_PENDING_RUNTIME_CAPABILITY,
   TEAM_UI_BLOCKS_CAPABILITY,

@@ -10,11 +10,6 @@ export function usageWithoutReadFailed(usage: AccountUsage): AccountUsage {
     : usage;
 }
 
-export function usageEventWithoutReadFailed(usage: AccountUsage): AccountUsage | null {
-  const sent = usageWithoutReadFailed(usage);
-  return sent.limits.length === 0 && usage.limits.length > 0 ? null : sent;
-}
-
 export function withUsageReadFailed(
   projected: TeamProtocolV8BaseJsonValue,
   source: unknown,
