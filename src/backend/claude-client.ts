@@ -463,6 +463,7 @@ interface ThreadRuntime {
   fastModeDisabledReason: string | null;
   input: AsyncMessageQueue;
   query: ClaudeQuery;
+  cancelsQueuedOnStop: boolean;
   activeTurn: ActiveTurn | null;
   consume: Fiber.Fiber<void, ProviderClientOperationError> | null;
   idleRelease: ReturnType<typeof setTimeout> | null;
@@ -512,6 +513,8 @@ const CLAUDE_IDLE_THREAD_LIMIT = 1;
 const CLAUDE_BACKGROUND_QUIET_RELEASE_MS = 30 * 60_000;
 
 const CLAUDE_STOP_CONFIRM_MS = 10_000;
+
+const CLAUDE_STEER_CANCEL_MS = 2_000;
 
 const CLAUDE_MCP_START_WAIT_MS = 30_000;
 
@@ -654,6 +657,7 @@ function startedTaskOrigin(
 
 interface ClaudeStreamMessage {
   type: string;
+  capabilities?: unknown;
   parent_tool_use_id?: string | null;
   event?: unknown;
   message?: unknown;
@@ -706,7 +710,8 @@ interface ClaudeStreamMessage {
 }
 
 interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
-  interrupt(): Promise<unknown>;
+  interrupt(options?: { cancelQueued?: boolean }): Promise<unknown>;
+  cancelAsyncMessage?(messageUuid: string): Promise<unknown>;
   supportedModels(): Promise<ModelInfo[]>;
   getContextUsage?(options: { detail: "summary" }): Promise<unknown>;
   initializationResult?(): Promise<unknown>;
@@ -1309,6 +1314,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  #cancelQueuedSteers(runtime: ThreadRuntime, turn: ActiveTurn): Effect.Effect<void> {
+    const query = runtime.query;
+    const steerIds = [...runtime.unreadSteers].flatMap(([messageId, steer]) =>
+      steer.turnId === turn.id ? [messageId] : [],
+    );
+    if (!query.cancelAsyncMessage || steerIds.length === 0) return Effect.void;
+    return Effect.forEach(
+      steerIds,
+      (messageId) =>
+        providerCall(() => query.cancelAsyncMessage?.(messageId) ?? Promise.resolve(false)).pipe(
+          Effect.timeoutOption(CLAUDE_STEER_CANCEL_MS),
+          Effect.ignore,
+        ),
+      { discard: true },
+    );
+  }
+
   readonly #closeIfStopIgnored = Effect.fn("ClaudeAgentClient.closeIfStopIgnored")(function* (
     this: ClaudeAgentClient,
     runtime: ThreadRuntime,
@@ -1405,8 +1427,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         if (stopped) {
           stopped.stopRequested = true;
           yield* this.#closeIfStopIgnored(runtime, stopped);
+          if (!runtime.cancelsQueuedOnStop) yield* this.#cancelQueuedSteers(runtime, stopped);
         }
-        yield* providerCall(() => runtime.query.interrupt()).pipe(
+        const cancelQueued = stopped !== null && runtime.cancelsQueuedOnStop;
+        yield* providerCall(() => runtime.query.interrupt(cancelQueued ? { cancelQueued } : undefined)).pipe(
           Effect.catch((failure) =>
             (stopped && (this.#threads.get(runtime.id) !== runtime || runtime.activeTurn !== stopped)) ||
             (!stopped && turnId !== null)
@@ -2157,6 +2181,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       fastModeDisabledReason: null,
       input,
       query: claudeQuery,
+      cancelsQueuedOnStop: false,
       activeTurn: null,
       consume: null,
       idleRelease: null,
@@ -2796,7 +2821,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (!message.parent_tool_use_id && runtime.activeTurn && !runtime.compacting)
         this.#emitLiveContextUsage(runtime, message.message);
     }
-    if (message.type === "system" && message.subtype === "init") yield* this.#reportFailedMcpServers(runtime, message);
+    if (message.type === "system" && message.subtype === "init") {
+      if (Array.isArray(message.capabilities))
+        runtime.cancelsQueuedOnStop = message.capabilities.includes("interrupt_cancel_queued_v1");
+      yield* this.#reportFailedMcpServers(runtime, message);
+    }
     if (message.type === "system" && message.subtype === "status") {
       const status =
         message.status === "compacting"
