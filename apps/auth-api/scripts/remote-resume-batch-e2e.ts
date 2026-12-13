@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import {
   REMOTE_RESUME_BATCH_LIMIT,
   RemoteControlPlane,
@@ -14,6 +15,7 @@ const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "remote-resume-batch-e2e");
 const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const NOW = Date.now();
+const HOST_TABLE = new RegExp(`\\b(?:${HOST_D1_TABLES.map((table) => table.name).join("|")})\\b`, "u");
 const SESSION_EXPIRES_AT = NOW + 86_400_000;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -184,20 +186,26 @@ async function scenario() {
 
   queries.length = 0;
   const batch = await Effect.runPromise(plane.validateResumeClaimsBatch(cases.map((entry) => entry.claims)));
-  const batchQueries = [...queries];
+  const batchQueries = queries.filter((query) => HOST_TABLE.test(query));
+  const signInQueries = queries.filter((query) => !HOST_TABLE.test(query));
   check(
     "the batch gives the same answer as the single route for each case, in input order",
     batch.length === cases.length && batch.every((valid, index) => valid === single[index]),
     cases.map((entry, index) => ({ case: entry.name, single: single[index], batch: batch[index] })),
   );
-  check("the batch reads the database with one host query and one session query", batchQueries.length === 2, {
+  check("the batch reads the host database with one host query and one session query", batchQueries.length === 2, {
     queries: batchQueries.length,
   });
+  check(
+    "the batch reads the sign-ins of all claimed sessions in one main query, with one primary read for a miss",
+    signInQueries.length >= 1 && signInQueries.length <= 2 && signInQueries.every((query) => !HOST_TABLE.test(query)),
+    { queries: signInQueries.length },
+  );
 
   const [hostQuery, sessionQuery] = batchQueries;
   const hostPlan = hostQuery ? queryPlan(database, hostQuery, [JSON.stringify(["host-a", "host-b"])]) : [];
   const sessionPlan = sessionQuery
-    ? queryPlan(database, sessionQuery, [JSON.stringify(["session-live", "session-ended"]), NOW])
+    ? queryPlan(database, sessionQuery, [JSON.stringify(["session-live", "session-ended"])])
     : [];
   check(
     "the batch queries look up hosts and sessions by primary key, with no table scan",

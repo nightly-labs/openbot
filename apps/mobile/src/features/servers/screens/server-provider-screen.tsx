@@ -37,6 +37,7 @@ import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Scale from "lucide-react-native/icons/scale";
 import Smartphone from "lucide-react-native/icons/smartphone";
+import Sparkles from "lucide-react-native/icons/sparkles";
 import Star from "lucide-react-native/icons/star";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import UserRound from "lucide-react-native/icons/user-round";
@@ -506,6 +507,9 @@ export function ServerProviderScreen() {
       admin.cacheExpiryCompaction ? (
         <CacheExpiryCompactionSection serverId={serverId} setting={admin.cacheExpiryCompaction} />
       ) : null}
+      {(provider === "claude" || provider === "codex") && !off && admin.promptSuggestions ? (
+        <PromptSuggestionsSection serverId={serverId} setting={admin.promptSuggestions} />
+      ) : null}
       {!off && admin.compactWindow?.covers(provider) && isContextCompactionSizeProvider(provider) ? (
         <CompactWindowSection serverId={serverId} provider={provider} setting={admin.compactWindow} />
       ) : null}
@@ -706,6 +710,44 @@ function CacheExpiryCompactionSection({
           value={current.data?.enabled === true}
           disabled={saving || !current.isSuccess}
           label={t("mobile.server.providers.cacheExpiryCompaction")}
+          dark={theme === "dark"}
+          onValueChange={(enabled) => save(enabled)}
+        />
+      </SettingsRow>
+    </ProviderSettingSection>
+  );
+}
+
+function PromptSuggestionsSection({
+  serverId,
+  setting,
+}: {
+  serverId: string;
+  setting: NonNullable<ProviderAdmin["promptSuggestions"]>;
+}) {
+  const { t, errorMessage } = useText();
+  const { theme } = useUniwind();
+  const queryScope = useQueryScope();
+  const { current, saving, error, failure, save } = useProviderSetting(
+    queryKeys.providerPromptSuggestions(queryScope, serverId),
+    setting,
+  );
+  return (
+    <ProviderSettingSection
+      footer={t("mobile.server.providers.promptSuggestionsHint")}
+      loadFailed={
+        current.isError ? errorMessage(current.error, t("mobile.server.providers.promptSuggestionsLoadFailed")) : null
+      }
+      retrying={current.isFetching}
+      onRetry={() => void current.refetch()}
+      saveError={error}
+      saveFailure={failure}
+    >
+      <SettingsRow leading={<RowIcon icon={Sparkles} />}>
+        <SettingsSwitch
+          value={current.data?.enabled === true}
+          disabled={saving || !current.isSuccess}
+          label={t("mobile.server.providers.promptSuggestions")}
           dark={theme === "dark"}
           onValueChange={(enabled) => save(enabled)}
         />

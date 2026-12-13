@@ -63,7 +63,7 @@ export const messages = {
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",
   "provider.action.signInWithCode": "Mit Code anmelden",
-  "provider.action.signInMainlandChina": "Mit {site} anmelden (China)",
+  "provider.action.signInWithCodeAt": "Mit Code anmelden ({site})",
   "provider.action.pasteAddress": "Adresse einfügen",
   "provider.aria.download": "{name} herunterladen",
   "provider.aria.cancel": "{name} abbrechen",
@@ -121,6 +121,10 @@ export const messages = {
   "provider.useApp.description":
     "Die Anmeldung bei {name} kehrt zu dem Computer zurück, der sie gestartet hat, und ein Browser-Tab kann sie nicht empfangen. Verbinde {name} in der OpenBot-App. Die App schließt die Anmeldung selbst ab.",
   "provider.useApp.download": "App herunterladen",
+  "provider.region.title": "Wo ist dein {name}-Konto?",
+  "provider.region.description": "Wähle die Website, auf der du dein {name}-Konto erstellt hast.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
   "provider.picker.noEndpoints": "Noch keine Endpunkte",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agentenmodell",
@@ -189,6 +193,7 @@ export const messages = {
   "provider.effort.xhigh": "Sehr hoch",
   "provider.effort.max": "Maximal",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Dauerhaft",
   "provider.museKey.title": "Meta-API-Schlüssel für Muse",
   "provider.museKey.description":
     "Speichere einen Meta-API-Schlüssel auf dem Host oder melde dich mit der Muse CLI an.",
@@ -332,6 +337,12 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.suggestions": "Vorschläge",
+  "provider.settings.promptSuggestions": "Nächste Nachricht vorschlagen",
+  "provider.settings.promptSuggestionsDescription":
+    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":

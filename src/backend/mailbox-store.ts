@@ -55,6 +55,7 @@ export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attach
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
+import { withTransaction } from "./database/sqlite-transaction";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -377,6 +378,7 @@ export class MailboxStore {
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
   readonly #reportedMissingMessages = new Set<string>();
+  readonly #finishCheckHolds = new Map<string, { agentId: string; deliveryIds: ReadonlySet<string> }>();
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
@@ -1364,7 +1366,27 @@ export class MailboxStore {
     return works;
   }
 
+  holdMainLaneForFinishCheck(turnId: string, agentId: string, deliveryIds: readonly string[]): void {
+    this.#finishCheckHolds.set(turnId, { agentId, deliveryIds: new Set(deliveryIds) });
+  }
+
+  releaseMainLaneAfterFinishCheck(turnId: string): boolean {
+    return this.#finishCheckHolds.delete(turnId);
+  }
+
+  #inFinishCheck(agentId: string): boolean {
+    for (const hold of this.#finishCheckHolds.values()) if (hold.agentId === agentId) return true;
+    return false;
+  }
+
+  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
+    if (isActiveDelivery(delivery)) return true;
+    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(delivery.id)) return true;
+    return false;
+  }
+
   laneActive(agentId: string, taskId: string | null): boolean {
+    if (taskId === null && this.#inFinishCheck(agentId)) return true;
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
@@ -1664,8 +1686,17 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  deleteShownMessage(agentId: string, shownMessageId: string): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
-    return this.deleteShownMessages(agentId, [shownMessageId], `mailbox:message-deleted:${agentId}:${shownMessageId}`);
+  deleteShownMessage(
+    agentId: string,
+    shownMessageId: string,
+    writeDeletion?: () => () => void,
+  ): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
+    return this.deleteShownMessages(
+      agentId,
+      [shownMessageId],
+      `mailbox:message-deleted:${agentId}:${shownMessageId}`,
+      writeDeletion,
+    );
   }
 
   deleteShownMessages = Effect.fn("MailboxStore.deleteShownMessages")(function* (
@@ -1673,6 +1704,7 @@ export class MailboxStore {
     agentId: string,
     shownMessageIds: readonly string[],
     commandPrefix = `mailbox:history-deleted:${agentId}`,
+    writeDeletion?: () => () => void,
   ): Effect.fn.Return<"busy" | "deleted", StoredStateFailure> {
     try {
       const shown = new Set(shownMessageIds);
@@ -1695,7 +1727,7 @@ export class MailboxStore {
         return { deliveries, personal, lastOf: [...new Set(lastOf)] };
       };
       const before = found();
-      if (before.deliveries.some(isActiveDelivery)) return "busy";
+      if (before.deliveries.some((delivery) => this.#activeOrInFinishCheck(delivery))) return "busy";
       const managedPaths = new Map<string, string | null>();
       for (const message of before.lastOf) {
         for (const file of messageFiles(message)) {
@@ -1704,13 +1736,19 @@ export class MailboxStore {
         }
       }
       const { deliveries, personal, lastOf } = found();
-      if (deliveries.some(isActiveDelivery)) return "busy";
+      if (deliveries.some((delivery) => this.#activeOrInFinishCheck(delivery))) return "busy";
       const removedMessageIds = new Set(lastOf.map((message) => message.id));
       const reactions = this.#state.reactions.filter(
         (reaction) =>
           (reaction.agentId === agentId && shown.has(reaction.messageId)) || removedMessageIds.has(reaction.messageId),
       );
-      if (personal.length === 0 && reactions.length === 0) return "deleted";
+      if (personal.length === 0 && reactions.length === 0) {
+        if (writeDeletion) {
+          const publish = withTransaction(this.#database.connection, writeDeletion);
+          publish();
+        }
+        return "deleted";
+      }
       const previous = structuredClone(this.#state);
       const previousChanges = this.#snapshotChanges();
       const deletions: string[] = [];
@@ -1737,13 +1775,22 @@ export class MailboxStore {
       this.#state.reactions = this.#state.reactions.filter((reaction) => !removedReactions.has(reaction));
       for (const reaction of reactions)
         this.#changes.reactionKeys.add(mailboxReactionRowKey(reaction.agentId, reaction.messageId, reaction.actor));
+      let publish: (() => void) | undefined;
       try {
-        this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        const persist = () => this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        if (writeDeletion) {
+          publish = withTransaction(this.#database.connection, () => {
+            persist();
+            return writeDeletion();
+          });
+          this.#clearChanges();
+        } else persist();
       } catch (error) {
         this.#state = previous;
         this.#restoreChanges(previousChanges);
         throw error;
       }
+      publish?.();
       yield* this.#drainFileDeletionOutboxEffect();
       return "deleted";
     } catch (cause) {
@@ -3919,10 +3966,11 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     turnId: string,
+    from: QueueDeliveryStatus[] = ["starting", "running"],
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const turnIds = this.#deliveryById(deliveryId)?.planContinuation?.turnIds;
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
+      yield* this.#updateDeliveryEffect(deliveryId, from, {
         status: "queued",
         turnId: null,
         error: null,
@@ -3978,7 +4026,7 @@ export class MailboxStore {
   }, Effect.uninterruptible).bind(this);
 
   hasUnfinishedDelivery(agentId: string): boolean {
-    return this.#openDeliveriesOf(agentId).length > 0;
+    return this.#inFinishCheck(agentId) || this.#openDeliveriesOf(agentId).length > 0;
   }
 
   hasUnfinishedDeliveryOutsideTasks(
@@ -3987,6 +4035,7 @@ export class MailboxStore {
     exceptQueued: readonly string[] = [],
     includeMessaging = true,
   ): boolean {
+    if (this.#inFinishCheck(agentId)) return true;
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some((delivery) => {
       if (delivery.status === "queued" && exceptQueued.includes(delivery.id)) return false;
@@ -4004,6 +4053,7 @@ export class MailboxStore {
   }
 
   hasStartedDelivery(agentId: string): boolean {
+    if (this.#inFinishCheck(agentId)) return true;
     return this.#openDeliveriesOf(agentId).some(
       (delivery) => delivery.status === "starting" || delivery.status === "running",
     );

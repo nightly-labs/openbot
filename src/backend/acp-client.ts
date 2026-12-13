@@ -298,6 +298,21 @@ const EMPTY_SHOWN_TAIL: ShownTail = { text: "", thought: "" };
 
 const ACP_STOPPED_OUTPUT_MS = 30_000;
 
+const ACP_STALL_CHECK_MS = 60_000;
+
+const ACP_SYSTEM_SLEEP_MIN_MS = 1_000;
+
+function sleepMeasuringSystemSleep(ms: number): Effect.Effect<number> {
+  return Effect.suspend(() => {
+    const startedAt = Date.now();
+    return Effect.sleep(ms).pipe(Effect.map(() => Date.now() - startedAt - ms));
+  });
+}
+
+function skipSystemSleep(at: number, asleepMs: number): number {
+  return asleepMs < ACP_SYSTEM_SLEEP_MIN_MS ? at : Math.min(Date.now(), at + asleepMs);
+}
+
 interface ClientEvents {
   notification: [notification: AppServerNotification];
   request: [request: AppServerRequest];
@@ -646,6 +661,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly carriedSessionId = (sessionId: string): Effect.Effect<string | null, ProviderClientOperationError> =>
     this.options.carriedSessionId?.(sessionId) ?? Effect.succeed(null);
   readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
@@ -738,6 +754,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #modelListSettled = false;
   #lastTurnStartedAt = 0;
   #signedIn = false;
+  #mainSignInCheck: Deferred.Deferred<boolean> | null = null;
   readonly #subagents = newSubagentState();
   readonly #subagentThreads = new Map<string, string>();
   readonly #openCodeLaunches: OpenCodeLaunches = new Map();
@@ -1815,6 +1832,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return transport;
   });
 
+  #stoppedBeforeStart(): ProviderStoppedError {
+    return new ProviderStoppedError(
+      this.#label,
+      sourceText("error.provider.stoppedBeforeStart", { provider: this.#label }),
+    );
+  }
+
+  readonly #mainConnectionSignedIn = Effect.fn("AcpAgentClient.mainConnectionSignedIn")(function* (
+    this: AcpAgentClient,
+  ): Effect.fn.Return<boolean> {
+    const pending = this.#mainSignInCheck;
+    if (pending) return yield* Deferred.await(pending);
+    const check = Deferred.makeUnsafe<boolean>();
+    this.#mainSignInCheck = check;
+    return yield* Effect.result(this.#discoverModels()).pipe(
+      Effect.map((discovered) => Result.isSuccess(discovered) || !isAuthenticationError(discovered.failure.cause)),
+      Effect.onExit((exit) =>
+        Effect.suspend(() => {
+          if (this.#mainSignInCheck === check) this.#mainSignInCheck = null;
+          return Deferred.succeed(check, Exit.isSuccess(exit) ? exit.value : true);
+        }),
+      ),
+    );
+  });
+
   #explainSessionEnd(
     transport: AcpConnection,
     error: unknown,
@@ -2348,10 +2390,24 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 this.emit("exit", new Error(blocked));
                 return yield* providerFailure(new Error(blocked));
               }
-              this.#signedIn = false;
-              this.emit("exit", new Error(this.options.signInMessage));
+              if (transport && this.#signedIn && (yield* this.#mainConnectionSignedIn())) {
+                logger.warn("An ACP session process refused its sign-in, but the main connection accepted it.", {
+                  provider: this.provider,
+                });
+                return yield* providerFailure(this.#stoppedBeforeStart());
+              }
+              if (this.#signedIn) {
+                this.#signedIn = false;
+                this.emit(
+                  "exit",
+                  transport
+                    ? new ProviderSignInError({ message: this.options.signInMessage })
+                    : new Error(this.options.signInMessage),
+                );
+              }
             }
             if (!this.#signedIn) return yield* providerFailure(new Error(this.options.signInMessage));
+            if (error instanceof ProviderStoppedError) return yield* providerFailure(error);
             return yield* transport ? yield* this.#explainSessionEnd(transport, error) : providerFailure(error);
           }
         }),
@@ -4614,7 +4670,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (this.#flavor.promptOpenForBackgroundTasks) {
         const silentFor = Date.now() - Math.max(turn.lastActivityAt, answeredAt);
         if (silentFor < limit) {
-          yield* Effect.sleep(limit - silentFor);
+          const asleep = yield* sleepMeasuringSystemSleep(Math.min(limit - silentFor, ACP_STALL_CHECK_MS));
+          turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
+          if (answeredAt > 0) answeredAt = skipSystemSleep(answeredAt, asleep);
           continue;
         }
         if (yield* this.#endIfUnresponsive(thread)) return;
@@ -4625,7 +4683,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const silentFor = Date.now() - turn.lastActivityAt;
       const silenceLimit = this.#silenceLimit(turn, limit);
       if (silentFor < silenceLimit) {
-        yield* Effect.sleep(Math.min(silenceLimit - silentFor, limit));
+        const asleep = yield* sleepMeasuringSystemSleep(Math.min(silenceLimit - silentFor, limit, ACP_STALL_CHECK_MS));
+        turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
         continue;
       }
       this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);

@@ -61,6 +61,10 @@ export const messages = {
   "error.import.transferEmpty": "Dosyada hiç ajan ve ayar yok.",
   "error.import.transferTooLarge":
     "Bir aktarım dosyası 2 GB'tan ve 50.000 dosyadan küçük olmalıdır. Çalışma alanı dosyalarını kapatın veya daha az ajan dışa aktarın.",
+  "error.import.transferOverLimit":
+    "Bir aktarım dosyası 64 GB'tan ve 500.000 dosyadan küçük olmalıdır. Çalışma alanı dosyalarını kapatın veya daha az ajan dışa aktarın.",
+  "error.import.transferHostUpdate":
+    "Bu sunucu 2 GB'tan ve 50.000 dosyadan küçük aktarım dosyalarını kabul eder. Daha büyük bir dosya göndermek için sunucuyu güncelleyin.",
   "error.import.transferAgentInvalid": "Dosyadaki {number}. ajan geçersiz, bu yüzden atlanıyor.",
   "error.import.transferSettingsInvalid": "Dosyadaki uygulama ayarları geçersiz, bu yüzden içe aktarılmıyor.",
   "error.import.transferModelMissing":

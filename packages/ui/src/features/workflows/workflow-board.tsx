@@ -236,7 +236,7 @@ export interface WfnBoard {
   field: (id: string, key: string) => WfnFieldValue | undefined;
   setField: (id: string, key: string, value: WfnFieldValue, typing?: boolean) => void;
   setFields: (id: string, values: WfnFields) => void;
-  githubTriggers: (id: string) => string[];
+  triggersBefore: (id: string, trigger: string) => string[];
   answerNames: (id: string) => readonly string[];
   answerSources: (id: string) => readonly WorkflowAnswerSource[];
   answerProblems: (id: string) => readonly WorkflowAnswerProblem[];
@@ -968,7 +968,7 @@ export function createBoard(options: BoardOptions) {
       if (state.locked.length > 0) lockAll(state.locked, false);
     },
     field: (id, key) => state.fields[id]?.[key],
-    githubTriggers: (id) => {
+    triggersBefore: (id, trigger) => {
       const found: string[] = [];
       const seen = new Set([id]);
       let layer = [id];
@@ -977,7 +977,7 @@ export function createBoard(options: BoardOptions) {
         for (const edge of state.edges) {
           if (!layer.includes(edge.to) || seen.has(edge.from) || state.removed.includes(edge.from)) continue;
           seen.add(edge.from);
-          if (state.fields[edge.from]?.trigger === "github") found.push(edge.from);
+          if (state.fields[edge.from]?.trigger === trigger) found.push(edge.from);
           else next.push(edge.from);
         }
         layer = next;

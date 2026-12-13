@@ -435,6 +435,11 @@ export const messages = {
   "error.backend.dashboardChart": "Wykres na karcie jest nieprawidłowy.",
   "error.backend.dashboardContent": "Tytuł lub treść karty jest pusta albo za długa.",
   "error.backend.dashboardRefresh": "Automatyczna aktualizacja wymaga polecenia i odstępu od 10 sekund do 1 dnia.",
+  "error.backend.dashboardPageLimit": "Pulpit może mieć tylko {limit} stron.",
+  "error.backend.dashboardPageGone": "Strona nie istnieje lub została już usunięta.",
+  "error.backend.dashboardPagePublishUnavailable": "Zaloguj się do OpenBot, aby opublikować stronę.",
+  "error.backend.dashboardPageContent":
+    "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",
@@ -594,4 +599,5 @@ export const messages = {
     "OpenBot nie mógł połączyć się z https://{domain}. Sprawdź rekord DNS i certyfikat TLS, a potem spróbuj ponownie.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} nie wysyła żądań webhooków bez zmian do hooks.openbot.run. Sprawdź proxy, a potem spróbuj ponownie.",
+  "error.backend.dashboardPageChanged": "Strona pulpitu się zmieniła. Sprawdź ją i spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

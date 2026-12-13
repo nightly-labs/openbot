@@ -68,7 +68,22 @@ export interface ConversationPageInfo {
   oldestAt?: string;
 }
 
+export function keepsEarlierMessages(
+  loaded: readonly { id: string }[],
+  previous: ConversationPageInfo | undefined,
+  first: { id: string } | undefined,
+  next: ConversationPageInfo,
+): boolean {
+  if (!previous || !first || !next.hasOlder || (previous.olderCursor && previous.olderCursor === next.olderCursor))
+    return false;
+  const prefix = loaded.findIndex((message) => message.id === first.id);
+  if (prefix <= 0) return false;
+  if (previous.hasOlder && previous.olderCount === undefined && next.olderCount !== undefined) return false;
+  return next.olderCount === undefined || next.olderCount >= (previous.olderCount ?? 0) + prefix;
+}
+
 export interface ReadConversationPageInput {
+  openingChat?: true;
   agentId: string;
   anchor?: ConversationPageAnchor | undefined;
   limit?: number;

@@ -99,6 +99,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Это подключение не поддерживает папки в папках.",
   "error.team.libraryFoldersUnsupported": "Это подключение не поддерживает папки Библиотеки.",
   "error.team.dashboardUnsupported": "Это подключение не поддерживает Панель.",
+  "error.team.dashboardPagesUnsupported": "Это подключение не поддерживает страницы Панели.",
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
     "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите OpenBot на компьютере, где он работает.",
@@ -120,6 +121,9 @@ export const messages = {
     "Этот сервер не поддерживает живой голос Codex. Обновите OpenBot на компьютере, где он работает.",
   "error.team.geminiLiveVoiceUnsupported":
     "Этот сервер не поддерживает живой голос Gemini. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.clientComputerUnsupported":
+    "Этот сервер не поддерживает общие компьютеры. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.clientComputerCommandUnknown": "Агент больше не ждёт этого действия на вашем компьютере.",
   "error.team.routineFlowsUnsupported":
     "Этот сервер не поддерживает цепочки регулярных задач. Обновите OpenBot на компьютере, где он работает.",
   "error.team.routineCanvasTooLarge":
@@ -155,6 +159,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
   "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
+  "error.team.promptSuggestionsUnsupported": "Это подключение не поддерживает подсказки следующего сообщения.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",
   "error.team.googleAppsUsageUnsupported": "Это подключение не поддерживает использование приложений Google.",

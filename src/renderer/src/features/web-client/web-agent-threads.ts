@@ -1,3 +1,4 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import type { ConversationSnapshot } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
@@ -73,6 +74,7 @@ function webAgentTasksPort(
   branchable: () => boolean,
   queued: () => boolean,
   requested: () => boolean,
+  checksFeedback: () => boolean,
 ): AgentTasksPort {
   const run = async <A>(call: (request: TeamApiRequest) => Effect.Effect<A, TeamRequestError>) =>
     runTeamEffect(call(request()).pipe(Effect.mapError((error) => error.cause)));
@@ -88,27 +90,28 @@ function webAgentTasksPort(
   };
   return {
     listTasks: async (agentId) => {
-      const snapshot = await run((host) =>
-        untrack(branchable)
-          ? Effect.gen(function* () {
-              const tasks = yield* listAgentTasks(host, agentId);
-              return withAgentThreadBranches(tasks, yield* listAgentThreadBranches(host, agentId));
-            })
-          : listAgentTasks(host, agentId),
-      );
-      const withRequests = untrack(requested)
-        ? withAgentThreadRequests(
-            snapshot,
-            await request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId }),
-          )
-        : snapshot;
-      return untrack(queued) ? withAgentThreadQueues(withRequests, await readQueues(agentId)) : withRequests;
+      const [tasks, branches, requests, queues] = await Promise.all([
+        run((host) => listAgentTasks(host, agentId)),
+        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : Promise.resolve(null),
+        untrack(requested)
+          ? request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId })
+          : Promise.resolve(null),
+        untrack(queued) ? readQueues(agentId) : Promise.resolve(null),
+      ]);
+      const withBranches = branches ? withAgentThreadBranches(tasks, branches) : tasks;
+      const withRequests = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
+      return queues ? withAgentThreadQueues(withRequests, queues) : withRequests;
     },
     get queue() {
       return queued() ? queue : undefined;
     },
     listArchivedTasks: (input) => run((host) => listArchivedAgentTasks(host, input)),
-    readTask: (input) => run((host) => readAgentTask(host, input).pipe(Effect.map(withoutPreviewUrls))),
+    readTask: (input) =>
+      run((host) =>
+        readAgentTask(host, input, input.openingChat === true && untrack(checksFeedback)).pipe(
+          Effect.map(withoutPreviewUrls),
+        ),
+      ),
     readTaskPage: (input) =>
       run((host) =>
         readAgentThreadPage(host, input).pipe(
@@ -146,7 +149,9 @@ export function createWebAgentThreads(options: {
   const branchable = () => workspace.state.capabilities.includes(AGENT_THREAD_BRANCHES_CAPABILITY);
   const queued = () => workspace.state.capabilities.includes(AGENT_THREAD_QUEUE_CAPABILITY);
   const requested = () => workspace.state.capabilities.includes(AGENT_THREAD_REQUESTS_CAPABILITY);
-  const port = webAgentTasksPort(options.request, branchable, queued, requested);
+  const port = webAgentTasksPort(options.request, branchable, queued, requested, () =>
+    workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
+  );
   const tasks = createAgentTasks({
     port: () => port,
     activeAgentId: () => workspace.state.selectedId ?? undefined,

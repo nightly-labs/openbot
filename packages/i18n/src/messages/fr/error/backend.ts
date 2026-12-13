@@ -455,6 +455,11 @@ export const messages = {
   "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
   "error.backend.dashboardRefresh":
     "La mise à jour automatique nécessite une commande et un intervalle de 10 secondes à 1 jour.",
+  "error.backend.dashboardPageLimit": "Le Tableau de bord ne peut contenir que {limit} pages.",
+  "error.backend.dashboardPageGone": "La page n’existe pas ou a déjà été retirée.",
+  "error.backend.dashboardPagePublishUnavailable": "Connectez-vous à OpenBot pour publier une page.",
+  "error.backend.dashboardPageContent":
+    "Le titre ou le texte de la page est vide ou trop long, ou ses sources ou sa routine ne sont pas valides.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -624,4 +629,5 @@ export const messages = {
     "OpenBot n’a pas pu joindre https://{domain}. Vérifiez l’enregistrement DNS et le certificat TLS, puis réessayez.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} n’envoie pas les requêtes webhook sans modification à hooks.openbot.run. Vérifiez le proxy, puis réessayez.",
+  "error.backend.dashboardPageChanged": "La page du tableau de bord a changé. Vérifiez-la et réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

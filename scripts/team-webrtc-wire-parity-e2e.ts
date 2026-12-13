@@ -1,6 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import {
+  deflateTeamFrame,
+  FRAME_DEFLATE_MAX_INFLATED_BYTES,
+  FRAME_DEFLATE_MIN_BYTES,
+  inflateTeamFrame,
+} from "@openbot/contracts/team-protocol/frame-deflate-v1";
+import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build/team-webrtc-wire-parity-e2e");
@@ -110,6 +120,21 @@ const RESPONSE_VALUES: ReadonlyArray<readonly [string, unknown]> = [
 ];
 
 const SYNC_VERSION = "AAAAAAAAAAAAAAAA";
+const SYNC_LOG_META = { agentId: "agent-1", revision: 3, readState: { lastReadMessageId: "msg-1" } };
+
+function logChangesWithMeta(meta: unknown) {
+  return {
+    type: "sync-log-changes",
+    log: "messages.v1:agent-1",
+    rows: [],
+    deletes: [],
+    cursor: "12.abc",
+    reset: false,
+    olderCursor: null,
+    synced: true,
+    meta,
+  };
+}
 const SYNC_CLIENT_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
   ["subscribe", { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1", SYNC_VERSION]], more: false }],
   ["subscribe-no-more", { type: "sync-subscribe", collection: "agents.v1", have: [] }],
@@ -152,6 +177,9 @@ const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
       references: [{ key: "att-1", value: { name: "a.txt" } }],
     },
   ],
+  ["log-changes-meta", logChangesWithMeta(SYNC_LOG_META)],
+  ["bad-log-changes-meta-size", logChangesWithMeta({ text: "x".repeat(1_024 * 1_024) })],
+  ["bad-log-changes-meta-list", logChangesWithMeta([SYNC_LOG_META])],
   [
     "log-page",
     {
@@ -164,6 +192,135 @@ const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
     },
   ],
   ["bad-changes", { type: "sync-changes", collection: "agents.v1", upserts: [{ key: "agent-1" }], deletes: [] }],
+];
+
+const NONCES = { clientNonce: "c".repeat(22), hostNonce: "h".repeat(22) };
+const COMPATIBILITY_REQUEST = { capabilities: ["sync.v1", "large-agent-lists.v1"], client: "desktop" };
+const INLINE_SYNC = [
+  { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1", SYNC_VERSION]], more: false },
+];
+const INLINE_COMPATIBILITY = { status: 200, body: { appVersion: "1.0.0", protocol: { minimum: 1, maximum: 10 } } };
+const INLINE_AUTH_FRAMES: ReadonlyArray<readonly [string, unknown, "ok" | "error"]> = [
+  [
+    "complete-compatibility",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: COMPATIBILITY_REQUEST },
+    "ok",
+  ],
+  [
+    "complete-sync",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: {
+        capabilities: COMPATIBILITY_REQUEST.capabilities,
+        absent: ["file-request-id.v1"],
+        client: COMPATIBILITY_REQUEST.client,
+      },
+      sync: INLINE_SYNC,
+    },
+    "ok",
+  ],
+  [
+    "confirmed-compatibility",
+    { version: 2, type: "auth-confirmed", ...NONCES, compatibility: INLINE_COMPATIBILITY },
+    "ok",
+  ],
+  [
+    "confirmed-sync",
+    {
+      version: 2,
+      type: "auth-confirmed",
+      ...NONCES,
+      compatibility: INLINE_COMPATIBILITY,
+      initialSyncAccepted: true,
+    },
+    "ok",
+  ],
+  ["bad-sync-without-request", { version: 2, type: "auth-complete", ...NONCES, sync: INLINE_SYNC }, "error"],
+  [
+    "bad-sync-not-list",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: COMPATIBILITY_REQUEST, sync: {} },
+    "error",
+  ],
+  [
+    "bad-sync-message",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: [{ type: "sync-subscribe", collection: "Agents V1", have: [] }],
+    },
+    "error",
+  ],
+  [
+    "bad-sync-unknown-message",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: [{ type: "sync-replace", collection: "agents.v1" }],
+    },
+    "error",
+  ],
+  [
+    "bad-sync-too-long",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: COMPATIBILITY_REQUEST,
+      sync: Array.from({ length: 257 }, () => INLINE_SYNC[0]),
+    },
+    "error",
+  ],
+  ["bad-request-not-object", { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: [] }, "error"],
+  [
+    "bad-request-capability",
+    { version: 2, type: "auth-complete", ...NONCES, compatibilityRequest: { capabilities: [1] } },
+    "error",
+  ],
+  [
+    "bad-request-too-many",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: { capabilities: Array.from({ length: 257 }, (_, index) => `capability-${index}`) },
+    },
+    "error",
+  ],
+  [
+    "bad-request-client",
+    {
+      version: 2,
+      type: "auth-complete",
+      ...NONCES,
+      compatibilityRequest: { ...COMPATIBILITY_REQUEST, client: "a b" },
+    },
+    "error",
+  ],
+  ["bad-status", { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 99, body: {} } }, "error"],
+  [
+    "bad-status-fraction",
+    { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 200.5, body: {} } },
+    "error",
+  ],
+  ["bad-no-body", { version: 2, type: "auth-confirmed", ...NONCES, compatibility: { status: 200 } }, "error"],
+  [
+    "bad-accepted-false",
+    {
+      version: 2,
+      type: "auth-confirmed",
+      ...NONCES,
+      compatibility: INLINE_COMPATIBILITY,
+      initialSyncAccepted: false,
+    },
+    "error",
+  ],
+  ["bad-accepted-alone", { version: 2, type: "auth-confirmed", ...NONCES, initialSyncAccepted: true }, "error"],
 ];
 
 const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
@@ -222,6 +379,9 @@ const FRAMES: ReadonlyArray<readonly [string, unknown]> = [
   ...SYNC_SERVER_MESSAGES.map(
     ([label, payload]) => [`sync-event ${label}`, { version: 2, type: "event", sequence: 5, payload }] as const,
   ),
+  ...INLINE_AUTH_FRAMES.map(([label, frame]) => [`inline-auth ${label}`, frame] as const),
+  ["legacy auth-complete", { version: 2, type: "auth-complete", ...NONCES }],
+  ["legacy auth-confirmed", { version: 2, type: "auth-confirmed", ...NONCES }],
 ];
 
 function outcome(run: () => unknown): Outcome {
@@ -416,8 +576,51 @@ function syncExpectations(): ReadonlyArray<readonly [string, "ok" | "null" | "er
   ];
 }
 
+function inlineAuthMismatches(results: Record<string, Outcome>): string[] {
+  const mismatches: string[] = [];
+  for (const [label, frame, expected] of INLINE_AUTH_FRAMES) {
+    const key = `framing.decodeTeamProtocolV2AuthFrame inline-auth ${label}`;
+    const result = results[key];
+    if (!result) {
+      mismatches.push(key);
+      continue;
+    }
+    if (expected === "error") {
+      if (!("error" in result)) mismatches.push(key);
+      const encoded = results[`framing.encodeTeamProtocolV2Frame inline-auth ${label}`];
+      if (!encoded || !("error" in encoded)) mismatches.push(`framing.encodeTeamProtocolV2Frame inline-auth ${label}`);
+      continue;
+    }
+    if (!("ok" in result) || JSON.stringify(result.ok) !== JSON.stringify(frame)) mismatches.push(key);
+  }
+  for (const label of ["auth-complete", "auth-confirmed"]) {
+    const key = `framing.decodeTeamProtocolV2AuthFrame legacy ${label}`;
+    const result = results[key];
+    if (
+      !result ||
+      !("ok" in result) ||
+      JSON.stringify(result.ok) !== JSON.stringify({ version: 2, type: label, ...NONCES })
+    )
+      mismatches.push(key);
+  }
+  return mismatches;
+}
+
+function legacyInlineAuthMismatches(results: Record<string, Outcome>): string[] {
+  return INLINE_AUTH_FRAMES.filter(([, , expected]) => expected === "ok")
+    .map(([label, frame]) => {
+      const key = `framing.decodeTeamProtocolV2AuthFrame inline-auth ${label}`;
+      const type = frame !== null && typeof frame === "object" && "type" in frame ? frame.type : "";
+      const result = results[key];
+      return result && "ok" in result && JSON.stringify(result.ok) === JSON.stringify({ version: 2, type, ...NONCES })
+        ? null
+        : key;
+    })
+    .filter((key) => key !== null);
+}
+
 function syncMismatches(results: Record<string, Outcome>): string[] {
-  return syncExpectations()
+  const mismatches = syncExpectations()
     .filter(([key, expected]) => {
       const result = results[key];
       if (!result) return true;
@@ -425,15 +628,168 @@ function syncMismatches(results: Record<string, Outcome>): string[] {
       return expected !== (result.ok === null ? "null" : "ok");
     })
     .map(([key]) => key);
+  const metaKey = "sync-v1.decodeSyncServerMessage log-changes-meta";
+  const decoded = results[metaKey];
+  const kept = decoded && "ok" in decoded && isDynamicRecord(decoded.ok) ? decoded.ok.meta : undefined;
+  if (JSON.stringify(kept) !== JSON.stringify(SYNC_LOG_META)) mismatches.push(`${metaKey} meta`);
+  return mismatches;
+}
+
+const FRAME_HEADER_BYTES = 17;
+
+function chunkFrame(messageId: number, total: number, offset: number, type: number, chunk: Uint8Array): ArrayBuffer {
+  const frame = new Uint8Array(FRAME_HEADER_BYTES + chunk.byteLength);
+  const view = new DataView(frame.buffer);
+  view.setUint32(0, 0x4f425732);
+  view.setUint32(4, messageId);
+  view.setUint32(8, total);
+  view.setUint32(12, offset);
+  frame[16] = type;
+  frame.set(chunk, FRAME_HEADER_BYTES);
+  return frame.buffer;
+}
+
+function decodeAll(frames: ReadonlyArray<string | ArrayBuffer>): string | ArrayBuffer | undefined {
+  const decoder = new TeamWebRtcPayloadDecoder();
+  let result: string | ArrayBuffer | undefined;
+  for (const frame of frames) result = decoder.push(frame);
+  return result;
+}
+
+function wireBytes(frames: ReadonlyArray<string | ArrayBuffer>): number {
+  return frames.reduce(
+    (total, frame) => total + (typeof frame === "string" ? Buffer.byteLength(frame) : frame.byteLength),
+    0,
+  );
+}
+
+function frameTypes(frames: ReadonlyArray<string | ArrayBuffer>): number[] {
+  return [...new Set(frames.map((frame) => (typeof frame === "string" ? 0 : (new Uint8Array(frame)[16] ?? -1))))];
+}
+
+function rejects(run: () => unknown, pattern: RegExp): boolean {
+  try {
+    run();
+    return false;
+  } catch (error) {
+    return error instanceof Error && pattern.test(error.message);
+  }
+}
+
+function realisticJson(items: number): string {
+  return JSON.stringify({
+    version: 2,
+    type: "response",
+    requestId: "r-1",
+    result: {
+      status: 200,
+      body: {
+        messages: Array.from({ length: items }, (_, index) => ({
+          id: `msg-${index}`,
+          role: index % 2 === 0 ? "user" : "assistant",
+          text: `Message ${index}: the agent read the workspace files and wrote a short summary of the changes.`,
+          createdAt: 1_765_000_000_000 + index * 1_000,
+          attachments: [],
+        })),
+      },
+    },
+  });
+}
+
+function frameDeflateCases(): Record<string, boolean> {
+  const large = realisticJson(2_000);
+  const small = JSON.stringify({ version: 2, type: "event-ack", throughSequence: 12 });
+  const random = randomBytes(48 * 1024).toString("base64");
+  const results: Record<string, boolean> = {};
+  for (const maximum of [16 * 1024, 64 * 1024, 256 * 1024]) {
+    const plain = encodeTeamWebRtcPayload(large, maximum, 7);
+    const compressed = encodeTeamWebRtcPayload(large, maximum, 7, { deflate: true });
+    results[`round trip of a large JSON frame at ${maximum} bytes`] =
+      decodeAll(compressed) === large && frameTypes(compressed).join() === "3";
+    results[`deflate sends fewer bytes at ${maximum} bytes`] = wireBytes(compressed) < wireBytes(plain) / 4;
+    results[`deflate off keeps the released frames at ${maximum} bytes`] =
+      JSON.stringify(frameTypes(plain)) === JSON.stringify(maximum >= Buffer.byteLength(large) ? [0] : [1]) &&
+      decodeAll(plain) === large;
+  }
+  results["a frame under the threshold stays a raw string"] =
+    JSON.stringify(encodeTeamWebRtcPayload(small, 256 * 1024, 1, { deflate: true })) === JSON.stringify([small]) &&
+    Buffer.byteLength(small) < FRAME_DEFLATE_MIN_BYTES;
+  const randomFrames = encodeTeamWebRtcPayload(random, 256 * 1024, 1, { deflate: true });
+  results["base64 file text round trips and gets smaller"] =
+    decodeAll(randomFrames) === random && wireBytes(randomFrames) < Buffer.byteLength(random);
+  const binary = randomBytes(4096).buffer;
+  const binaryFrames = encodeTeamWebRtcPayload(binary, 1024, 1, { deflate: true });
+  results["binary payloads are not compressed"] = frameTypes(binaryFrames).join() === "2";
+  const bytes = new TextEncoder().encode(large);
+  results["fflate output inflates with node:zlib"] =
+    Buffer.from(inflateRawSync(deflateTeamFrame(bytes))).toString("utf8") === large;
+  results["node:zlib output inflates with the frame decoder"] =
+    new TextDecoder().decode(inflateTeamFrame(deflateRawSync(bytes, { level: 3 }))) === large;
+  const valid = deflateTeamFrame(bytes);
+  const corrupted = new Uint8Array(valid);
+  for (let index = 2; index < corrupted.byteLength; index += 7) corrupted[index] = (corrupted[index] ?? 0) ^ 0xff;
+  results["a corrupted compressed frame is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, corrupted.byteLength, 0, 3, corrupted)]),
+    /invalid|larger/u,
+  );
+  const truncated = valid.subarray(0, Math.floor(valid.byteLength / 2));
+  results["a truncated compressed frame is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, truncated.byteLength, 0, 3, truncated)]),
+    /invalid/u,
+  );
+  const bomb = deflateTeamFrame(new Uint8Array(64 * 1024 * 1024));
+  results["a compressed frame over 2 MiB is refused"] =
+    bomb.byteLength < 128 * 1024 &&
+    rejects(() => decodeAll([chunkFrame(9, bomb.byteLength, 0, 3, bomb)]), /larger than the protocol limit/u);
+  const limit = new Uint8Array(FRAME_DEFLATE_MAX_INFLATED_BYTES).fill(0x20);
+  const atLimit = deflateTeamFrame(limit);
+  const decodedAtLimit = decodeAll([chunkFrame(9, atLimit.byteLength, 0, 3, atLimit)]);
+  results["a compressed frame of exactly 2 MiB is accepted"] =
+    typeof decodedAtLimit === "string" && decodedAtLimit.length === FRAME_DEFLATE_MAX_INFLATED_BYTES;
+  const overLimit = deflateTeamFrame(new Uint8Array(FRAME_DEFLATE_MAX_INFLATED_BYTES + 1).fill(0x20));
+  results["a compressed frame of 2 MiB and one byte is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, overLimit.byteLength, 0, 3, overLimit)]),
+    /larger than the protocol limit/u,
+  );
+  const invalidText = deflateTeamFrame(new Uint8Array([0xc3, 0x28, 0xa0, 0xa1]));
+  results["compressed text that is not UTF-8 is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, invalidText.byteLength, 0, 3, invalidText)]),
+    /./u,
+  );
+  results["an unknown frame type is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, valid.byteLength, 0, 4, valid)]),
+    /invalid/u,
+  );
+  const split = encodeTeamWebRtcPayload(large, 4 * 1024, 11, { deflate: true });
+  results["fragments of a compressed frame must be contiguous"] =
+    split.length > 2 &&
+    rejects(() => {
+      const decoder = new TeamWebRtcPayloadDecoder();
+      decoder.push(split[0] ?? "");
+      decoder.push(split[2] ?? "");
+    }, /contiguous/u);
+  return results;
 }
 
 mkdirSync(OUT, { recursive: true });
+const frameDeflate = frameDeflateCases();
+const frameDeflateFailures = Object.entries(frameDeflate)
+  .filter(([, passed]) => !passed)
+  .map(([name]) => name);
+writeFileSync(join(OUT, "frame-deflate.json"), `${JSON.stringify(frameDeflate, null, 2)}\n`);
 const after = await runCorpus(join(ROOT, "packages/contracts/src"));
 writeFileSync(join(OUT, "after.json"), `${JSON.stringify(after, null, 2)}\n`);
 const bodyless = bodylessMismatches(after);
 const sync = syncMismatches(after);
+const inlineAuth = inlineAuthMismatches(after);
 
-let before: { ref: string; commit: string; compared: number; mismatches: string[] } | null = null;
+let before: {
+  ref: string;
+  commit: string;
+  compared: number;
+  mismatches: string[];
+  legacyInlineAuthMismatches: string[];
+} | null = null;
 if (beforeRef) {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${beforeRef}^{commit}`], {
     cwd: ROOT,
@@ -455,7 +811,10 @@ if (beforeRef) {
     ref: beforeRef,
     commit,
     compared: keys.length,
-    mismatches: keys.filter((key) => JSON.stringify(results[key]) !== JSON.stringify(after[key])),
+    mismatches: keys.filter(
+      (key) => !key.includes(" inline-auth ") && JSON.stringify(results[key]) !== JSON.stringify(after[key]),
+    ),
+    legacyInlineAuthMismatches: legacyInlineAuthMismatches(results),
   };
   rmSync(tree, { recursive: true, force: true });
 }
@@ -465,9 +824,19 @@ const report = {
   errors: Object.values(after).filter((value) => "error" in value).length,
   bodylessMismatches: bodyless,
   syncMismatches: sync,
+  inlineAuthMismatches: inlineAuth,
+  frameDeflateCases: Object.keys(frameDeflate).length,
+  frameDeflateFailures,
   before,
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 const summary = { ...report, before: before && { ...before, mismatches: before.mismatches.slice(0, 20) } };
 process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
-if (bodyless.length > 0 || sync.length > 0 || (before && before.mismatches.length > 0)) process.exit(1);
+if (
+  bodyless.length > 0 ||
+  sync.length > 0 ||
+  inlineAuth.length > 0 ||
+  frameDeflateFailures.length > 0 ||
+  (before && (before.mismatches.length > 0 || before.legacyInlineAuthMismatches.length > 0))
+)
+  process.exit(1);

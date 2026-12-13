@@ -42,6 +42,7 @@ import {
   adoptAccountBookmark,
   rememberAccountBookmark,
 } from "./account-bookmark";
+import { clientRuntime } from "./client-runtime";
 import { runTeamEffect } from "./effect-boundary";
 import {
   followHostKeyHandovers,
@@ -708,7 +709,7 @@ export class RemoteTeamDirectoryClient {
     return Effect.acquireUseRelease(
       Effect.sync(() => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15_000);
+        const timer = clientRuntime.setTimeout(() => controller.abort(), 15_000);
         return { controller, timer };
       }),
       ({ controller }) =>
@@ -756,13 +757,15 @@ export class RemoteTeamDirectoryClient {
                 )
               : yield* send(null);
           rememberAccountBookmark(url, response);
-          const value = yield* directoryIO(() => response.json()).pipe(Effect.catch(() => Effect.succeed(null)));
+          const value = yield* directoryIO<unknown>(() => response.json()).pipe(
+            Effect.catch(() => Effect.succeed(null)),
+          );
           if (!response.ok) return yield* directoryError(response.status, value);
           return value;
         }),
       ({ controller, timer }) =>
         Effect.sync(() => {
-          clearTimeout(timer);
+          clientRuntime.clearTimeout(timer);
           controller.abort();
         }),
     );
@@ -854,11 +857,11 @@ function decodeInvite(value: unknown): RemoteTeamInvite {
 export const REMOTE_ACCOUNT_CHECK_INTERVAL_MS = 15 * 60_000;
 
 export function watchRemoteDirectory<E>(refresh: () => Effect.Effect<void, E>): () => void {
-  const timer = setInterval(
+  const timer = clientRuntime.setInterval(
     () => void runTeamEffect(refresh()).catch(() => undefined),
     REMOTE_ACCOUNT_CHECK_INTERVAL_MS,
   );
-  return () => clearInterval(timer);
+  return () => clientRuntime.clearInterval(timer);
 }
 
 export function createRemoteDirectoryRefresh<E, R>(load: () => Effect.Effect<void, E, R>, now = Date.now) {

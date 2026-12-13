@@ -12,7 +12,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Option, Result, type Scope } from "effect";
 import { providerCheckTimeoutMs } from "./disk-restore";
 import type { SignInRegion } from "./kimi-region";
-import type { ProcessLaunch } from "./process-launch";
+import { limitProcessOutputDrain, type ProcessLaunch } from "./process-launch";
 import { launchedProcessOutput } from "./process-launch-output";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
@@ -658,15 +658,18 @@ export const kimiLoginArgs = Effect.fn("Cli.kimiLoginArgs")(function* (
 ): Effect.fn.Return<readonly string[], ProviderClientOperationError> {
   const target = cliSpawnTarget(cli.executable, ["login", "--help"]);
   const probe = Effect.tryPromise({
-    try: (signal) =>
-      execFileAsync(target.command, target.args, {
+    try: (signal) => {
+      const read = execFileAsync(target.command, target.args, {
         signal,
         timeout: CLI_VERSION_TIMEOUT_MS,
         maxBuffer: 64 * 1024,
         windowsHide: process.platform === "win32",
         windowsVerbatimArguments: target.windowsVerbatimArguments,
         env: { ...process.env, ...cliPathEnvironment(cli), ...env },
-      }),
+      });
+      limitProcessOutputDrain(read.child);
+      return read;
+    },
     catch: (cause) => {
       const timedOut = isDynamicRecord(cause) && cause.killed === true;
       return providerFailure(
@@ -1208,12 +1211,14 @@ function launchedWhereOutput(launchProcess: ProcessLaunch, command: string, path
 }
 
 function execFileWhereOutput(command: string, path: string | null): Promise<string> {
-  return execFileAsync(windowsSystemTool("where.exe"), [command], {
+  const read = execFileAsync(windowsSystemTool("where.exe"), [command], {
     timeout: WHERE_TIMEOUT_MS,
     maxBuffer: WHERE_MAX_BUFFER_BYTES,
     windowsHide: true,
     ...(path === null ? {} : { env: withWindowsPath(process.env, path) }),
-  }).then(({ stdout }) => stdout);
+  });
+  limitProcessOutputDrain(read.child);
+  return read.then(({ stdout }) => stdout);
 }
 
 export function windowsWhere(command: string, path: string | null, launchProcess?: ProcessLaunch): Promise<string> {
@@ -1384,6 +1389,7 @@ export function runInLoginShell(
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    limitProcessOutputDrain(child);
     const chunks: Buffer[] = [];
     let size = 0;
     let failure: Error | null = null;
@@ -1428,20 +1434,47 @@ export function runInLoginShell(
 const LOGIN_PATH_TTL_MS = 60_000;
 
 let loginPath: { value: Deferred.Deferred<readonly string[]>; readAt: number } | null = null;
+let loginPathRefreshing = false;
 
-export const loginSearchPath = Effect.fn("Cli.loginSearchPath")(function* () {
-  if (loginPath && Date.now() - loginPath.readAt < LOGIN_PATH_TTL_MS) return yield* Deferred.await(loginPath.value);
-  const value = Deferred.makeUnsafe<readonly string[]>();
-  loginPath = { value, readAt: Date.now() };
-  const exit = yield* Effect.exit(
-    runInLoginShell('printf %s "$PATH"').pipe(
-      Effect.catch(() => Effect.succeed("")),
-      Effect.map((stdout) => stdout.split(/\r?\n/u).pop()?.trim() ?? ""),
-      Effect.map((shellPath) => [
-        ...new Set([...shellPath.split(delimiter), ...(process.env.PATH ?? "").split(delimiter)].filter(Boolean)),
-      ]),
+const readLoginPath = (): Effect.Effect<readonly string[]> =>
+  runInLoginShell('printf %s "$PATH"').pipe(
+    Effect.catch(() => Effect.succeed("")),
+    Effect.map((stdout) => stdout.split(/\r?\n/u).pop()?.trim() ?? ""),
+    Effect.map((shellPath) => [
+      ...new Set([...shellPath.split(delimiter), ...(process.env.PATH ?? "").split(delimiter)].filter(Boolean)),
+    ]),
+  );
+
+const refreshLoginPath = Effect.fn("Cli.refreshLoginPath")(function* () {
+  if (loginPathRefreshing) return;
+  loginPathRefreshing = true;
+  yield* Effect.forkDetach(
+    Effect.gen(function* () {
+      const folders = yield* readLoginPath();
+      const value = Deferred.makeUnsafe<readonly string[]>();
+      yield* Deferred.succeed(value, folders);
+      loginPath = { value, readAt: Date.now() };
+    }).pipe(
+      Effect.ignore,
+      Effect.ensuring(
+        Effect.sync(() => {
+          loginPathRefreshing = false;
+        }),
+      ),
     ),
   );
+});
+
+export const loginSearchPath = Effect.fn("Cli.loginSearchPath")(function* () {
+  const current = loginPath;
+  if (current) {
+    if (Date.now() - current.readAt >= LOGIN_PATH_TTL_MS && Deferred.isDoneUnsafe(current.value))
+      yield* refreshLoginPath();
+    return yield* Deferred.await(current.value);
+  }
+  const value = Deferred.makeUnsafe<readonly string[]>();
+  loginPath = { value, readAt: Date.now() };
+  const exit = yield* Effect.exit(readLoginPath());
   yield* Deferred.done(value, exit);
   return yield* exit;
 }, Effect.uninterruptible);
@@ -1600,15 +1633,18 @@ function execFileVersionOutput(
   { timeout, env }: VersionReadOptions,
 ): Effect.Effect<{ stdout: string }, ProviderClientOperationError> {
   return Effect.tryPromise({
-    try: (signal) =>
-      execFileAsync(target.command, [...target.args], {
+    try: (signal) => {
+      const read = execFileAsync(target.command, [...target.args], {
         signal,
         timeout,
         maxBuffer: CLI_VERSION_MAX_BUFFER_BYTES,
         env,
         windowsHide: true,
         ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
-      }),
+      });
+      limitProcessOutputDrain(read.child);
+      return read;
+    },
     catch: providerFailure,
   });
 }

@@ -131,6 +131,19 @@ export const messages = {
     "На этом компьютере может быть не больше {limit} серверов. Удалите один, чтобы создать новый.",
   "server.local.deleteConfirmTitle": "Удалить {name}?",
   "server.local.deleteConfirmDescription": "OpenBot остановит сервер и переместит его агентов, чаты и файлы в корзину.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot перезапустится. Через 30 дней он переместит базу данных, чаты и папки агентов в системную корзину. Общие файлы, загрузки и другие серверы останутся на месте.",
+  "server.local.pairingHost": "Mobile Connect использует сервер {name}.",
+  "server.local.pairingUnavailable":
+    "Чтобы подключить телефон, выберите свой сервер или войдите в аккаунт на телефоне.",
+  "server.local.deletedDefault": "Удалённый локальный сервер",
+  "server.local.retention": "Сервер можно восстановить в течение 30 дней после удаления.",
+  "server.local.restore": "Восстановить",
+  "server.local.restoreDescription":
+    "OpenBot восстановит локальные файлы и перезапустится. Возможно, потребуется снова пригласить участников.",
+  "server.local.discard": "В корзину",
+  "server.local.discardDescription":
+    "OpenBot сейчас переместит файлы в системную корзину. После этого восстановить сервер в OpenBot будет нельзя.",
   "server.local.deleting": "Удаление сервера…",
   "server.local.deletedTitle": "{name} удалён",
   "server.install.title": "Новый сервер на другом компьютере",
@@ -367,13 +380,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
-  "server.settings.experimentalEmail": "Почта",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Почта",
+  "server.settings.emailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
-  "server.settings.experimentalEmailDefault": "Почтовый ящик по умолчанию",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Почтовый ящик по умолчанию",
+  "server.settings.emailDefaultDescription":
     "Страница почты открывается на этом ящике. Приложения прошлых версий показывают только этот ящик.",
-  "server.settings.experimentalMailboxEmpty": "Сначала подключите почтовый ящик.",
+  "server.settings.emailMailboxEmpty": "Сначала подключите почтовый ящик.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",
@@ -881,4 +894,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Загружать внешний контент в чатах",
   "server.settings.remoteChatContentDescription":
     "Показывать в чатах изображения, значки сайтов, диаграммы и страницы, которые загружают контент с других сайтов. Когда это выключено, такой контент загружается только после нажатия, поэтому другие сайты не узнают, когда открывается чат. Это действует для всех на этом сервере.",
+  "server.settings.computerAccessTitle": "Ваш компьютер",
+  "server.settings.computerAccess": "Открыть агентам доступ к этому компьютеру",
+  "server.settings.computerAccessDescription":
+    "Тогда агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы и делать снимки экрана на этом компьютере, когда вы их попросите. Это доступно только вашим собственным сообщениям и только пока OpenBot открыт здесь.",
+  "server.settings.computerAccessMode": "Подтверждение",
+  "server.settings.computerAccessAsk": "Спрашивать каждый раз",
+  "server.settings.computerAccessFull": "Полный доступ",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot спрашивает вас перед каждым действием. Вы можете всегда разрешать агенту, пока не отключите доступ или не закроете OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Агенты выполняют действия без вопросов. Используйте это только на сервере, которому вы доверяете: те, кто им управляет, смогут управлять и этим компьютером.",
+  "server.settings.computerAccessLoadFailed": "Не удалось загрузить настройку доступа к компьютеру.",
+  "server.computer.approve.title": "Агент хочет использовать этот компьютер",
+  "server.computer.approve.message": "{agent} на {server} хочет сделать это на вашем компьютере:",
+  "server.computer.approve.run": "Выполнить команду в {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Прочитать файл {path}",
+  "server.computer.approve.writeFile": "Записать файл {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Добавить текст в файл {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Показать содержимое папки {path}",
+  "server.computer.approve.open": "Открыть {target}",
+  "server.computer.approve.screenshot": "Сделать снимок основного экрана",
+  "server.computer.approve.rename": "Переименовать этот компьютер в {name}",
+  "server.computer.approve.deny": "Запретить",
+  "server.computer.approve.allow": "Разрешить",
+  "server.computer.approve.always": "Всегда разрешать этому агенту",
+  "server.settings.computerName": "Имя компьютера",
+  "server.settings.computerNameDescription":
+    "Агенты используют это имя для этого компьютера. Все серверы, которым вы его открываете, видят одно и то же имя. Оставьте поле пустым, чтобы использовать системное имя.",
 } as const satisfies PartialTranslation<typeof source>;

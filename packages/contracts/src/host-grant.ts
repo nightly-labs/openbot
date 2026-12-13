@@ -1,3 +1,4 @@
+import { parseJsonValue } from "./json-value";
 import { isDynamicRecord, isString } from "./runtime-values";
 
 const RAW_P256_PUBLIC_KEY_BYTES = 65;
@@ -79,7 +80,7 @@ export async function openHostGrant<T>(
   payload: string,
   decode: (value: unknown) => T,
 ): Promise<T> {
-  const envelope = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
+  const envelope = parseJsonValue(new TextDecoder().decode(fromBase64Url(payload)));
   if (
     !isDynamicRecord(envelope) ||
     envelope.v !== kind.version ||

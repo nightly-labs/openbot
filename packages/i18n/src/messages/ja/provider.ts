@@ -57,7 +57,7 @@ export const messages = {
   "provider.action.signIn": "サインイン",
   "provider.action.apiKey": "API キー",
   "provider.action.signInWithCode": "コードでログイン",
-  "provider.action.signInMainlandChina": "{site} でログイン (中国)",
+  "provider.action.signInWithCodeAt": "コードでログイン ({site})",
   "provider.action.pasteAddress": "アドレスを貼り付け",
   "provider.aria.download": "{name} をダウンロード",
   "provider.aria.cancel": "{name} をキャンセル",
@@ -118,6 +118,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} のサインインは開始したコンピューターに戻るため、ブラウザーのタブでは受け取れません。OpenBot アプリで {name} に接続してください。アプリがサインインを自動で完了します。",
   "provider.useApp.download": "アプリを入手",
+  "provider.region.title": "{name} アカウントはどのサイトですか？",
+  "provider.region.description": "{name} アカウントを作成したサイトを選んでください。",
+  "provider.region.mainlandChina": "{site} (中国)",
+  "provider.region.global": "{site} (グローバル)",
 
   "provider.picker.noEndpoints": "エンドポイントはまだありません",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -186,6 +190,7 @@ export const messages = {
   "provider.effort.xhigh": "最高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "ウルトラ",
+  "provider.effort.persistent": "持続",
   "provider.museKey.title": "Muse 用の Meta API キー",
   "provider.museKey.description": "ホストに Meta API キーを保存するか、Muse CLI を使ってサインインしてください。",
   "provider.museKey.label": "Meta API キー",
@@ -325,6 +330,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "provider.settings.suggestions": "提案",
+  "provider.settings.promptSuggestions": "次のメッセージを提案",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
   "provider.settings.claudeUserSetupDescription":

@@ -72,7 +72,7 @@ export const messages = {
   "provider.action.signIn": "Zaloguj się",
   "provider.action.apiKey": "Klucz API",
   "provider.action.signInWithCode": "Zaloguj się kodem",
-  "provider.action.signInMainlandChina": "Zaloguj przez {site} (Chiny)",
+  "provider.action.signInWithCodeAt": "Zaloguj się kodem ({site})",
   "provider.action.pasteAddress": "Wklej adres",
   "provider.aria.download": "Pobierz {name}",
   "provider.aria.cancel": "Anuluj {name}",
@@ -133,6 +133,10 @@ export const messages = {
   "provider.useApp.description":
     "Logowanie do {name} wraca na komputer, który je rozpoczął, a karta przeglądarki nie może go odebrać. Połącz {name} w aplikacji OpenBot. Aplikacja sama dokończy logowanie.",
   "provider.useApp.download": "Pobierz aplikację",
+  "provider.region.title": "Gdzie jest Twoje konto {name}?",
+  "provider.region.description": "Wybierz stronę, na której utworzono Twoje konto {name}.",
+  "provider.region.mainlandChina": "{site} (Chiny)",
+  "provider.region.global": "{site} (globalnie)",
 
   "provider.picker.noEndpoints": "Brak endpointów",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -200,6 +204,7 @@ export const messages = {
   "provider.effort.xhigh": "Bardzo wysoki",
   "provider.effort.max": "Maks.",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Wytrwały",
 
   "provider.museKey.title": "Klucz API Meta dla Muse",
   "provider.museKey.description": "Zapisz klucz API Meta na hoście lub zaloguj się przez Muse CLI.",
@@ -347,6 +352,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "provider.settings.suggestions": "Sugestie",
+  "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
+  "provider.settings.promptSuggestionsDescription":
+    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+  "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Używaj mojej konfiguracji Claude Code",
   "provider.settings.claudeUserSetupDescription":

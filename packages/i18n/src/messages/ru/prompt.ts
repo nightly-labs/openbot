@@ -26,17 +26,6 @@ export const messages = {
   "prompt.approval.allow": "Разрешить",
   "prompt.approval.alwaysAllow": "Разрешать всегда",
   "prompt.approval.deny": "Запретить",
-  "prompt.inbox.label": "Запросы",
-  "prompt.inbox.title": "{agent} ждёт вас",
-  "prompt.inbox.needsYou": "Ждёт вас",
-  "prompt.inbox.hint.enter": "Нажмите ↑ в пустом сообщении, чтобы ответить клавишами",
-  "prompt.inbox.hint.keys": "1–9 выбрать · Пробел отметить · Enter отправить · Esc назад",
-  "prompt.inbox.count": {
-    one: "{count} запрос",
-    few: "{count} запроса",
-    many: "{count} запросов",
-    other: "{count} запроса",
-  },
   "prompt.approval.cut":
     "На этой карточке только начало запроса, поэтому его можно только отклонить. Если кнопка «Разрешить» скоро не появится, обновите OpenBot на сервере.",
   "prompt.approval.report.bugHeadline": "Нашли ошибку? Давайте исправим.",

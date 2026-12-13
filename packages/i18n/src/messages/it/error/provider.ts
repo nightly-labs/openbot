@@ -549,6 +549,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "L'accesso si è fermato prima di essere completato.",
   "error.provider.geminiNoBrowserUseCode":
     "Questo computer non ha un browser per l’accesso a Google. Scegli «Accedi con un codice», apri il link su qualsiasi dispositivo, poi incolla il codice.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini può mostrare la sua pagina di accesso solo sul computer che lo esegue. Scegli «Accedi con un codice», apri il link su qualsiasi dispositivo, poi incolla il codice.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini può mostrare la sua pagina di accesso solo sul computer che lo esegue. Scegli «Aggiungi account con codice», apri il link su qualsiasi dispositivo, poi incolla il codice.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini non ha potuto aprire la pagina di accesso. Installa un browser e xdg-utils, quindi connettiti da una sessione desktop su questo host. Un server privo di desktop non può portare a termine questo accesso.",
   "error.provider.geminiBrowserOpenFailed":
@@ -635,6 +639,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} può avere al massimo {limit} account.",
   "error.provider.accountNotFound": "Questo account {provider} non è su questo computer. Aggiorna e riprova.",
   "error.provider.accountAlreadyAdded": "Questo account {provider} è già connesso.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google ha usato un account {provider} già connesso. Google usa l’account con cui hai effettuato l’accesso nel browser. Per aggiungere un altro account, scegli Aggiungi account con codice e poi l’account nella pagina di Google.",
   "error.provider.accountDefault": "Il primo account {provider} non può essere rimosso.",
   "error.provider.accountUsesKey":
     "Questo account {provider} usa la chiave API salvata e non ha un accesso. Cambia la chiave in Impostazioni server → Provider.",
@@ -698,6 +704,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Richiesta del server Muse non supportata.",
   "error.provider.museConnectionFailed":
     "Connessione a Muse non riuscita. Riprendi la conversazione per recuperare la cronologia salvata.",
+  "error.provider.museChatStopped": "Muse si è fermato durante questa risposta. Invia di nuovo il messaggio.",
   "error.provider.museUnknownSession": "Sessione Muse non riconosciuta.",
   "error.provider.museInvalidToolResult": "Risultato del tool OpenBot non valido.",
   "error.provider.museMcpRequired": "Muse è tenuto a supportare i server MCP delle sessioni.",

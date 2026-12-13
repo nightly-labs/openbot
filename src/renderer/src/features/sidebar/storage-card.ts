@@ -112,10 +112,8 @@ export function createStorageCard(server: () => ServerSummary | undefined, port:
         thisComputer: selected?.kind === "local" || selected?.thisComputer === true,
       };
     }),
-    refresh: () => {
-      const serverId = target();
-      if (serverId) refresh(serverId);
-    },
+    target,
+    refresh,
     dismiss: (serverId: string) => {
       writeDismissed(serverId, true);
       setDismissals((count) => count + 1);

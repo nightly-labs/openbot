@@ -39,6 +39,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "プロバイダーを選択",
   "onboarding.setup.providerList": "{providers}、または {last}",
   "onboarding.setup.providerSeparator": "、",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus または Pro プラン",
+  "onboarding.provider.claudePlan": "Claude Pro または Max プラン",
+  "onboarding.provider.installing": "インストール中…",
+  "onboarding.provider.waiting": "ログイン待ち",
+  "onboarding.provider.useCode": "コードを使う",
+  "onboarding.provider.rowAction": "{name}、{action}",
   "onboarding.provider.freeModels": "無料のモデル、アカウント不要",
   "onboarding.provider.googlePlan": "Google AI Pro または Ultra プラン",
   "onboarding.provider.cursorPlan": "Cursor プランまたは API キー",
@@ -119,6 +126,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot には AI のサブスクリプションが含まれていません。エージェントを作成する前に、このサーバーにご自身のプロバイダーを接続してください。",
   "onboarding.server.label": "このサーバーの AI プロバイダーを選択",
-  "onboarding.server.hint": "サインイン情報はサーバーに保存されます。各エージェントのプロバイダーは後で変更できます。",
+  "onboarding.server.hint": "ログイン情報はこのサーバーに保存されます。",
   "onboarding.server.continue": "続行",
 } as const satisfies PartialTranslation<typeof source>;

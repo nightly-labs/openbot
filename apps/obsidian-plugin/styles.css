@@ -1,0 +1,206 @@
+.openbot-panel.view-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  overflow: hidden;
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.openbot-panel [hidden],
+.openbot-panel .openbot-status:empty,
+.openbot-panel .openbot-error:empty,
+.openbot-panel .openbot-muted:empty {
+  display: none;
+}
+
+.openbot-panel .openbot-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-width: 0;
+}
+
+.openbot-panel .openbot-row > :first-child:not(button) {
+  flex: 1;
+  min-width: 0;
+}
+
+.openbot-panel select,
+.openbot-panel input,
+.openbot-panel textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.openbot-panel .openbot-sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  max-width: 24rem;
+  margin: auto;
+  padding: var(--size-4-3);
+  overflow: auto;
+}
+
+.openbot-panel .openbot-sign-in strong {
+  font-size: var(--font-ui-large);
+}
+
+.openbot-panel .openbot-mark {
+  color: var(--text-accent);
+  --icon-size: 32px;
+}
+
+.openbot-panel summary {
+  cursor: pointer;
+  font-weight: var(--font-medium);
+}
+
+.openbot-panel .openbot-sign-in details input {
+  margin-block: var(--size-4-2);
+}
+
+.openbot-panel .openbot-muted,
+.openbot-panel .openbot-status,
+.openbot-panel .openbot-empty {
+  color: var(--text-muted);
+  line-height: var(--line-height-normal);
+}
+
+.openbot-panel .openbot-error {
+  color: var(--text-error);
+}
+
+.openbot-panel .openbot-status button,
+.openbot-panel .openbot-muted button {
+  margin-inline-start: var(--size-4-2);
+}
+
+.openbot-panel .openbot-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: var(--size-4-2);
+}
+
+.openbot-panel .openbot-history {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.openbot-panel .openbot-empty {
+  text-align: center;
+  margin-block: var(--size-4-6);
+}
+
+.openbot-panel .openbot-message {
+  padding: var(--size-4-2) var(--size-4-3);
+  margin-block: var(--size-4-2);
+  border-radius: var(--radius-m);
+}
+
+.openbot-panel .openbot-user {
+  background: var(--background-modifier-hover);
+}
+
+.openbot-panel .openbot-message .openbot-row {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--size-4-1);
+}
+
+.openbot-panel .openbot-text {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  line-height: var(--line-height-normal);
+}
+
+.openbot-panel .openbot-composer fieldset {
+  margin: 0;
+  min-inline-size: 0;
+  padding: var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.openbot-panel .openbot-composer fieldset:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+.openbot-panel .openbot-composer textarea {
+  display: block;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  resize: vertical;
+  min-height: 3em;
+  max-height: 26vh;
+  font: inherit;
+  line-height: var(--line-height-normal);
+  unicode-bidi: plaintext;
+}
+
+.openbot-panel .openbot-composer .mod-cta {
+  margin-inline-start: auto;
+}
+
+.openbot-panel .openbot-context {
+  align-items: flex-start;
+  border-radius: var(--radius-s);
+  padding: var(--size-4-1) var(--size-4-2);
+  background: var(--background-secondary);
+}
+
+.openbot-panel .openbot-context summary {
+  line-height: var(--input-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.openbot-panel .openbot-context .openbot-text {
+  max-height: 20vh;
+  overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+body:not(.is-mobile) .openbot-panel.view-content {
+  padding-bottom: calc(var(--size-4-3) + var(--input-height));
+}
+
+.openbot-panel .openbot-attach {
+  font-size: var(--font-ui-smaller);
+  white-space: normal;
+  height: auto;
+  min-height: var(--input-height);
+  min-width: 0;
+  padding-inline: var(--size-4-1);
+  line-height: var(--line-height-tight);
+}
+
+.openbot-panel .openbot-composer .mod-cta {
+  display: flex;
+  padding: 0;
+  width: var(--input-height);
+  flex-shrink: 0;
+}
+
+.openbot-panel .openbot-composer .mod-cta svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.openbot-panel .openbot-empty .openbot-mark {
+  margin-bottom: var(--size-4-3);
+}

@@ -198,15 +198,16 @@ async function signInReadSteps(
     noticed();
   });
   try {
+    const atState = { ...reads };
     check(
       "a Worker without the sign-in-requests feature makes the client read the list at state",
-      reads.withoutFeature === 1,
-      reads,
+      atState.withoutFeature === 1,
+      atState,
     );
     check(
       "a Worker with the sign-in-requests feature makes the client skip the list at state",
-      reads.withFeature === 0,
-      reads,
+      atState.withFeature === 0,
+      atState,
     );
     await sendSignInNotice(input);
     const arrived = await withinLimit(notice);

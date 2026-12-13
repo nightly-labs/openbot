@@ -174,8 +174,11 @@ export function InstallOpenBotVPS() {
       <h2>3. Open the server in OpenBot</h2>
 
       <p>
-        Open the OpenBot desktop app or <Link to="/app">OpenBot in your browser</Link> and sign in to the same account.
-        Find <strong>OpenBot VPS</strong> in the server list and select it.
+        Open the OpenBot desktop app or{" "}
+        <Link to="/app" reloadDocument>
+          OpenBot in your browser
+        </Link>{" "}
+        and sign in to the same account. Find <strong>OpenBot VPS</strong> in the server list and select it.
       </p>
 
       <p>

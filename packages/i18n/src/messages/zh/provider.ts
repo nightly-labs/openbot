@@ -61,7 +61,7 @@ export const messages = {
   "provider.action.signIn": "去登录",
   "provider.action.apiKey": "API 密钥",
   "provider.action.signInWithCode": "用代码登录",
-  "provider.action.signInMainlandChina": "用 {site} 登录（中国大陆）",
+  "provider.action.signInWithCodeAt": "用验证码登录（{site}）",
   "provider.action.pasteAddress": "粘贴网址",
   "provider.aria.download": "下载 {name}",
   "provider.aria.cancel": "取消 {name} 的操作",
@@ -116,6 +116,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} 的登录会返回到发起登录的电脑，浏览器标签页无法接收。请在 OpenBot 应用中连接 {name}，应用会自动完成登录。",
   "provider.useApp.download": "下载应用",
+  "provider.region.title": "你的 {name} 账号在哪个站点？",
+  "provider.region.description": "选择你注册 {name} 账号的站点。",
+  "provider.region.mainlandChina": "{site}（中国大陆）",
+  "provider.region.global": "{site}（国际）",
   "provider.picker.noEndpoints": "暂无端点",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "助手所用模型",
@@ -182,6 +186,7 @@ export const messages = {
   "provider.effort.xhigh": "超高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "持续",
   "provider.museKey.title": "用于 Muse 的 Meta API 密钥",
   "provider.museKey.description": "可以在主机上保存 Meta API 密钥，也可以用 Muse CLI 登录。",
   "provider.museKey.label": "Meta API 密钥",
@@ -360,6 +365,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
+  "provider.settings.suggestions": "建议",
+  "provider.settings.promptSuggestions": "建议下一条消息",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。按 Tab 键即可使用。每条建议会多使用一次简短的模型请求。",
+  "provider.settings.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
   "provider.settings.claudeUserSetupDescription":

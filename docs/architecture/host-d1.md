@@ -1,0 +1,585 @@
+# Host D1
+
+Status: production selects the mode `shadow` with the member `host-d1-shadow` of
+`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). After the deploy, the cron turns the capture on the main
+D1 on, backfills `openbot-hosts` and copies the captured changes to it. No request reads `HOST_DB`.
+`env.test` and `env.preview` set `HOST_D1_MODE` to `off`. Each request has a D1 session for
+`HOST_DB` with its own bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)),
+but no request statement uses it yet. The main D1 (`openbot-auth`, binding `DB`) stays the only
+source of truth for the host tables.
+
+The account service will move the host, membership, session, chat route and hosted server tables
+from the main D1 to a separate database, `openbot-hosts` (binding `HOST_DB`, migrations in
+`apps/auth-api/migrations-hosts/`). The test environments (`env.test` and `env.preview`) use
+`openbot-hosts-test`. Both databases are in the `EEUR` region, as the other split databases are.
+This is the next step of the [main D1 split plan](main-d1-split-plan.md). It uses the same pattern
+as [Apps D1](apps-d1.md) and [Billing D1](billing-d1.md).
+
+## Purpose
+
+The host tables get about 70% of the primary reads of the main D1: 51% from statements that read
+only host tables, and 19% from statements that join host tables with session tables. These numbers
+come from the measurement of 2026-12-13 in the request for this step. This step did not measure
+them again (not confirmed here; the source is the developer's brief, not a file in the repository).
+
+A separate database has its own primary, so these reads stop loading the main D1 primary.
+
+## Tables
+
+`apps/auth-api/migrations-hosts/0001_host_tables.sql` makes these 23 tables with their indexes.
+Their shape is the shape on the main D1 after migration `0106`, with every `ALTER TABLE` applied:
+
+| Group | Tables |
+| --- | --- |
+| Hosts and members | `remote_hosts`, `remote_memberships`, `remote_invites`, `remote_owner_transfers`, `remote_host_key_handovers`, `server_member_limits` |
+| Sessions | `remote_sessions`, `mobile_connect_links` |
+| Company sign-in | `company_sign_in_connections`, `company_sign_in_domains`, `company_sign_in_users` |
+| Chat routes | `slack_workspace_routes`, `discord_guild_routes`, `telegram_chat_routes`, `telegram_link_codes`, `webhook_routes` |
+| Hosted servers | `hosted_servers`, `hosting_webhook_deliveries`, `operator_hosts`, `hosted_server_archives`, `hosted_pool_refill_lease`, `custom_server_offers` |
+| Sweep | `host_truth_sweep` |
+
+`apps/auth-api/migrations-hosts/0002_host_d1_state.sql` adds:
+
+- The split state of the shared engine (`apps/auth-api/src/server/d1-split-*.ts`) with the prefix
+  `host`: `host_d1_state`, `host_d1_backfill`, `host_d1_compare_pending`, `host_d1_compare_counts`,
+  `host_d1_compare_differences` and `host_d1_reverse_changes`, and the trigger
+  `host_d1_state_truth_epoch`. They have the same shape as the `apps_d1_*` tables. The truth value
+  is `main` or `host`.
+- The 3 cascade triggers of the next section. They are in `0002` because they read
+  `host_d1_state`.
+
+The write fences (`BEFORE INSERT`, `UPDATE` and `DELETE` triggers that `apps_d1_*` has) are not in
+this step. The dual write step adds them.
+
+## No foreign keys
+
+`openbot-hosts` has no foreign keys.
+
+Where the main D1 has `REFERENCES ... ON DELETE CASCADE` between two moved tables, an `AFTER DELETE`
+trigger deletes the child rows. Each trigger has
+`WHEN (SELECT bypass FROM host_d1_state WHERE id = 1) = 0`, as the `apps_d1_*` cascade triggers have:
+
+| Trigger | Parent | Deletes from |
+| --- | --- | --- |
+| `remote_hosts_delete_children` | `remote_hosts` | `remote_memberships`, `remote_invites`, `remote_host_key_handovers`, `remote_sessions`, `mobile_connect_links`, `company_sign_in_connections`, `slack_workspace_routes`, `discord_guild_routes`, `telegram_chat_routes`, `telegram_link_codes` |
+| `remote_memberships_delete_children` | `remote_memberships` | `remote_sessions` (by `membership_id`) |
+| `company_sign_in_connections_delete_children` | `company_sign_in_connections` | `company_sign_in_domains`, `company_sign_in_users` |
+
+The triggers nest: a delete of a host also deletes the sessions of its members and the domains of its
+company sign-in. A local test on 2026-12-13 confirmed this on a local D1.
+
+The copy engine deletes a row and then inserts it again: the change drain and the backfill wipe both
+use `DELETE`. The engine sets `host_d1_state.bypass` to 1 in the same batch, so the triggers do not
+fire and the child rows stay. With `bypass` 0, a delete from the Worker deletes the child rows as a
+foreign key cascade does on the main D1.
+
+Foreign keys to tables that stay on the main D1 are removed with no trigger:
+
+| Column | Main D1 reference |
+| --- | --- |
+| `remote_hosts.owner_user_id` | `users(id)`, cascade |
+| `remote_memberships.user_id` | `users(id)`, cascade |
+| `remote_invites.created_by_user_id` | `users(id)`, cascade |
+| `remote_owner_transfers.from_user_id` | `users(id)`, cascade |
+| `remote_owner_transfers.to_user_id` | `users(id)`, set null |
+| `remote_sessions.user_id` | `users(id)`, cascade |
+| `mobile_connect_links.user_id` | `users(id)`, cascade |
+| `mobile_connect_links.desktop_session_id` | `auth_sessions(id)`, cascade |
+| `company_sign_in_connections.updated_by_user_id` | `users(id)`, cascade |
+| `company_sign_in_users.user_id` | `users(id)`, cascade |
+| `slack_workspace_routes.account_id` | `users(id)`, cascade |
+| `discord_guild_routes.account_id` | `users(id)`, cascade |
+| `telegram_chat_routes.account_id` | `users(id)`, cascade |
+| `telegram_link_codes.account_id` | `users(id)`, cascade |
+| `hosted_servers.owner_user_id` | `users(id)`, no action |
+| `server_member_limits.owner_user_id` | `users(id)`, cascade |
+
+A later step must do these deletes and updates in code, from the account deletion and the session
+revoke paths, for the time when `openbot-hosts` is the source of truth. While the main D1 is the
+source of truth, the main D1 foreign keys do these deletes, and the capture records them (see
+[Capture on the main D1](#capture-on-the-main-d1)).
+
+## Capture on the main D1
+
+Migration `apps/auth-api/migrations/0107_host_d1_capture.sql` adds to the main D1:
+
+- `host_d1_capture`: the capture gate, one row with `id` 1. It has the same shape as
+  `apps_d1_capture`: `enabled`, `epoch`, `copy_failures`, `last_failure_at`, `last_failure`,
+  `updated_at`, `closed` and `bypass`. The migration makes it with `enabled` 0, `closed` 0 and
+  `bypass` 0.
+- `host_d1_changes`: the change outbox (`change_id`, `table_name`, `row_key`), as
+  `apps_d1_changes`. `row_key` is the JSON array of the primary key of the changed row.
+- 69 triggers: an `AFTER INSERT`, `AFTER UPDATE` and `AFTER DELETE` trigger on each of the 23 host
+  tables, named `host_d1_<table>_insert`, `_update` and `_delete`.
+
+Each trigger has `WHEN (SELECT enabled = 1 AND bypass = 0 FROM host_d1_capture WHERE id = 1)`. When
+it fires, it adds one row to `host_d1_changes`. An update that changes the primary key adds a second
+row with the old key, as the apps triggers do. The apps capture triggers check only `enabled`. The
+host triggers also check `bypass`, so a write that the engine makes on the main D1 in a batch with
+`bypass` 1 (the reverse copy of a rollback) is not captured again.
+
+The migration does not add the `BEFORE` write fences on the main D1 (`closed` = 1 refuses a write)
+that `0103_apps_d1_capture.sql` has. The `closed` column is there for them. The step that adds the
+`write` mode adds them.
+
+`apps/auth-api/src/server/host-d1-tables.ts` gives the shared engine the prefix `host`, the 23 tables
+with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the
+engine sets `enabled` to 1, and only when the host D1 mode is not `off` (see [Mode](#mode)).
+
+### Writes that other triggers and foreign keys make
+
+SQLite runs the triggers of a table also when another trigger or a foreign key action writes that
+table. So the capture records these writes too:
+
+- `auth_session_revokes_remote_sessions` (`AFTER UPDATE OF revoked_at ON auth_sessions`) sets
+  `ended_at` on the `remote_sessions` rows of the revoked session. The capture records one
+  `remote_sessions` change for each of these rows. The trigger also writes `remote_auth_events`.
+  That table stays on the main D1, so the capture does not record it. The trigger stays as it is:
+  while the main D1 is the source of truth, the change drain copies the ended sessions to
+  `openbot-hosts`. When `openbot-hosts` becomes the source of truth, a later step must end these
+  sessions in code, because a main D1 trigger cannot write `openbot-hosts`.
+- `ON DELETE CASCADE` on the main D1: a delete of a `remote_hosts` row records the deleted child rows
+  (for example `remote_memberships` and `remote_sessions`) as well as the host row. A delete of a
+  `users` row records the host table rows that the cascade deletes.
+
+### Test
+
+`bun run test:host-d1-capture` (`apps/auth-api/scripts/host-d1-capture-e2e.ts`) applies the real
+migrations to a local main D1 and a local `openbot-hosts`, and writes
+`.openbot-build/host-d1-capture/report.json`. It checks that:
+
+- The migration makes the gate off, and the main D1 has the 69 triggers and no other `host_d1_`
+  trigger.
+- `HOST_D1` has the same columns and primary keys as both databases.
+- With the capture off, writes give 0 change rows.
+- With the capture on, one insert, update or delete on `remote_hosts` (parent) and
+  `remote_memberships` (child) gives one change row. A key change on `telegram_chat_routes` (a
+  two-column key) gives the new and the old key. A parent delete also records the child rows of the
+  cascade.
+- With the capture on, `meta.changes` of a host row update is 2: D1 also counts the change row that
+  the trigger writes. With the capture off, it is 1.
+- With `bypass` 1, writes give 0 change rows.
+- A revoke of an `auth_sessions` row records the `remote_sessions` change.
+- The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
+  0 calls to `HOST_DB`.
+- These settings run as `off`: the cron turns the capture off, the request path keeps the main D1
+  handle, and nothing calls `HOST_DB`:
+  - `HOST_D1_MODE` `write`, `read` or an unknown value.
+  - `TRUTH_ADD_BACK_CUTS` with `host-d1-write`, `host-d1-read`, `on`, both `host-d1-shadow` and
+    `host-d1-compare`, or the production value without `host-d1-shadow`.
+  - `HOST_D1_MODE` `off` with the production `TRUTH_ADD_BACK_CUTS`, and `HOST_D1_MODE` `read` with
+    `host-d1-compare`.
+  - `shadow` with no `HOST_DB`.
+- `truthAddBackCuts` gives the same 16 cuts for the production `TRUTH_ADD_BACK_CUTS` (read from
+  `wrangler.jsonc`) with and without `host-d1-shadow`.
+- `HOST_D1_MODE` takes precedence over `TRUTH_ADD_BACK_CUTS`. An empty `HOST_D1_MODE` uses
+  `TRUTH_ADD_BACK_CUTS`.
+- The production `TRUTH_ADD_BACK_CUTS` selects `shadow`, and the request path keeps the main D1
+  handle. With `HOST_D1_BACKFILL_ROWS` 3, `tickHostD1` turns the capture on and backfills all 23
+  tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the main
+  D1, and the truth stays `main`.
+- After the backfill, an insert, an update and a delete on the main D1 go to `HOST_DB` in the next
+  run, and the outbox is empty.
+- `host-d1-compare` selects `compare`. The request path gets the same sampled handle for each
+  request in one isolate. With `HOST_D1_COMPARE_SAMPLE` 1, a read of only host tables goes into
+  `host_d1_compare_pending`, and a join with `users` does not.
+- In `compare`, the next cron run compares the queued reads and finds 0 differences. After a change
+  of one row on `HOST_DB` only, it finds 1 difference and keeps it in `host_d1_compare_differences`.
+  The request path still reads the main D1 row, and the truth stays `main`.
+- `checkHostD1` (`api:host-d1:check`) on the local databases shows truth `main`, the capture on, 23
+  tables backfilled, `settled` true, and `same` false with 1 difference.
+- Mode `off` after `shadow` turns the capture off. A later write gives 0 change rows, and the run
+  makes 0 calls to `HOST_DB`.
+
+### Cost
+
+While the capture is off, each row write on a host table reads the one `host_d1_capture` row in the
+trigger condition. It adds no row write and no query.
+
+When the capture is on, each row that an insert, update or delete changes on a host table adds one
+row write to `host_d1_changes` in the same statement (two for an update that changes the primary
+key). The capture adds no query, because the trigger runs in the statement that writes the host
+table. The change drain (see [Dual write](#dual-write)) deletes these rows in batches of up to 200
+(`DRAIN_BATCH` in `d1-split-copy.ts`), which is one more row write for each captured row and a few
+queries in each cron run.
+
+### `meta.changes` with the capture on
+
+D1 `meta.changes` counts the rows that triggers change too. With the capture on, a statement that
+changes one host row reports 2 (3 for an update that changes the primary key), and a statement that
+changes no row still reports 0. While the capture is off, the triggers do not fire and
+`meta.changes` does not change.
+
+The dual write step changed each Worker check of an exact count (`=== 1`, `!== 1`) on a statement
+that writes a host table, so that it is correct with the capture on and off:
+
+- `d1Wrote(result)` in `observed-d1.ts` is `meta.changes > 0`. It replaces the exact check where the
+  statement writes at most one row (a key, a lease or a state condition). This is the case in
+  `hosted-server-service.ts`, `remote-control-plane.ts`, `d1-auth-repository.ts`,
+  `company-sign-in.ts`, `custom-server-offers.ts`, `contabo-pool-refill.ts` and
+  `billing-service.ts`.
+- The auth retention prune (`auth-data-retention.ts`) needs the exact count for its row limit. A
+  delete from a host table has `RETURNING 1`, and the prune counts the returned rows.
+- In `remote-control-plane.ts`, the batch that writes a host row and `remote_auth_events` rows keeps
+  the exact count for the `remote_auth_events` rows, because that table is not a host table.
+
+Checks on statements that write only tables that stay on the main D1 did not change.
+
+The E2E tests use the test D1 adapter `apps/auth-api/scripts/sqlite-d1.ts`. With
+`HOST_D1_CAPTURE=on`, it turns the capture on in each database that it wraps. `bun run
+test:host-d1-capture-writes` (`apps/auth-api/scripts/host-d1-capture-writes-e2e.ts`) runs the E2E
+scripts that write host tables with this switch on, and writes
+`.openbot-build/host-d1-capture-writes/report.json`. It also runs `session-idle-expiry-e2e.ts` and
+`host-list-copy-e2e.ts` (Node) with the capture on in their local D1, and a company sign-in check.
+The changed checks that no E2E path reaches are in [Not confirmed](#not-confirmed).
+
+## Dual write
+
+### Mode
+
+`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts` selects the mode in this order:
+
+1. `HOST_D1_MODE`, when it is set and not empty. `env.test` and `env.preview` set it to `off`.
+2. Else the member `host-d1-shadow` or `host-d1-compare` of `TRUTH_ADD_BACK_CUTS`
+   (`truthAddBackHostD1Mode` in `truth-add-back-cuts.ts`). When the list has both members, the mode
+   is `off`.
+3. Else `off`.
+
+With no `HOST_DB` binding, the mode is `off`. The value goes through the parser of the other split
+databases (`d1SplitMode`), and the host split accepts only these values:
+
+| Value | Effect |
+| --- | --- |
+| `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
+| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. No request reads `HOST_DB`. The truth stays `main`. |
+| `compare` | As `shadow`. Also, the request path queues some reads of host tables, and the cron runs them on both databases and compares the rows (see [Compare](#compare)). Requests read only the main D1. The truth stays `main`. |
+
+`read`, `write` and unknown values run as `off`. The shared engine moves the truth to the split
+database in mode `write`, and the host code cannot use `HOST_DB` yet. Later steps add these modes.
+
+#### Why `TRUTH_ADD_BACK_CUTS`
+
+Production has 77 text variables and 51 secrets, which is 128, the text binding limit (#24682,
+`scripts/auth-api-text-bindings.ts`). A new variable, for example `HOST_D1_MODE`, makes each
+production deploy fail (Cloudflare code 10055). CI deploys with `--keep-vars`, so a variable that is
+removed from `wrangler.jsonc` stays on the live Worker and does not free a binding. A delete of a
+live variable needs the developer's approval.
+
+So production selects the mode with an existing variable. `TRUTH_ADD_BACK_CUTS` already turns on
+the main D1 load cuts one by one, and the host split is also a main D1 load cut. Its parser
+(`truthAddBackCuts`) keeps only the known cut names, so a `host-d1-*` member has no other effect.
+The value `on` turns on all cuts but selects no host mode, so `on` cannot start a backfill.
+`HOST_D1_MODE` stays the first choice, so the test and preview Workers stay `off`, and a later step
+can use `HOST_D1_MODE` in production when a text binding is free.
+
+Rollback: remove `host-d1-shadow` from `TRUTH_ADD_BACK_CUTS` and deploy. The next cron run turns the
+capture off and clears the outbox. `HOST_DB` keeps its copy. The next `shadow` starts a new epoch,
+wipes the copy and backfills again.
+
+`HOST_D1_BACKFILL_ROWS` is the number of rows that one cron run backfills, for all tables together.
+The default is 400, as for Apps D1. `HOST_D1_COMPARE_SAMPLE` is the sample rate of
+[Compare](#compare). The default is 100. No environment sets them.
+
+### Cron
+
+`tickHostD1` runs each minute in the `SIGNAL_ENTRY_CRON` run, next to the Apps D1 tick. It calls the
+shared engine (`tickD1Split` in `d1-split-copy.ts`) with `HOST_D1`:
+
+- In mode `off`, the engine reads the `host_d1_capture` row (one query on the main D1 primary in each
+  run). If the capture is on, it turns it off and clears `host_d1_changes`. It makes no call to
+  `HOST_DB`.
+- In modes `shadow` and `compare`, the engine takes the copy lease. It turns the capture on with a
+  new epoch, then wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows in
+  each run). Before and after the backfill step, it copies the changes from `host_d1_changes` in
+  batches of up to 200 rows, up to 5 batches. It writes `HOST_DB` with `bypass` 1, so the cascade
+  triggers do not fire. A failure goes to `copy_failures`, `last_failure_at` and `last_failure` of
+  the gate, as for Apps D1.
+- In mode `compare`, after the backfill is done, the engine also compares up to 25 queued reads, up
+  to 5 times in each run. It copies the changes again before each of these compare rounds.
+
+### Compare
+
+In mode `compare`, `handleFetch` in `worker-handler.ts` replaces `bindings.DB` with a sampled handle
+(`hostD1Main`). The handle reads the main D1 as before. After a read with `first`, `all` or `raw`, it
+queues 1 in `HOST_D1_COMPARE_SAMPLE` reads in `host_d1_compare_pending` on `HOST_DB` (`d1SplitMain`,
+as for Apps D1). It queues only a read where each table is a host table (`hostD1QueryTables`), so a
+join with `users` or a session table is not compared. The queue holds up to 500 reads. The insert
+runs in `waitUntil`, and a failed insert does not fail the request.
+
+Each isolate keeps one sampled handle for each main D1 handle. So the per-isolate caches that use
+the D1 handle as a key (for example the session activity writes in `d1-auth-repository.ts`) keep
+their entries from one request to the next.
+
+The cron runs each queued read on the main D1 primary and on `HOST_DB`, and compares the rows. It
+adds the result to `host_d1_compare_counts` (`same`, `different`, `unsettled` or `failed`, for each
+day and table). When the rows are not the same and `host_d1_changes` has a change for one of the
+tables, it tries again in the next run, up to 5 times, then counts `unsettled`. It keeps the last
+100 differences, with the SQL and the parameters, in `host_d1_compare_differences`.
+
+The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
+modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
+
+Production does not set `compare` in this step. Set `host-d1-compare` in place of
+`host-d1-shadow` when `api:host-d1:check` shows `settled: true`.
+
+### Check
+
+`bun run api:host-d1:check` (`apps/auth-api/scripts/host-d1-check.ts`; add `--env test` for the test
+Worker) writes `.openbot-build/host-d1-check/report.json`. It runs only read-only SQL through
+`wrangler d1 execute`:
+
+- On the main D1: the `host_d1_capture` row (by its key), and `max` and `min` of `change_id` in
+  `host_d1_changes` (from the primary key). It reads no host table.
+- On `HOST_DB`: `host_d1_state`, the size of `host_d1_compare_pending`, `host_d1_backfill`, the
+  `host_d1_compare_counts` of the last 7 days, and the last 20 rows of `host_d1_compare_differences`
+  without the parameters, so the report has no user values.
+
+The report shows `truth`, `capture`, `settled` (all 23 tables backfilled in the current epoch, and
+`synced_at` less than 5 minutes old) and `same` (`null` with no compare, `false` when a compare found
+a difference or failed). With `same: false`, the exit code is 1.
+
+The Apps D1 check also compares the row counts and sums of each table on both databases. The host
+check does not, because that reads all rows of the host tables on the main D1 primary.
+
+### Main D1 load
+
+The cron runs once each minute. The table gives the statements on the main D1 primary in one run. A
+batch counts as one statement for each statement in it.
+
+| Mode | Statements each minute |
+| --- | --- |
+| `off` | 1: the gate read. |
+| `shadow`, no backfill | 4 to about 8: 2 gate reads, 2 outbox reads, and when changes wait, 1 row read for each changed table and 1 outbox delete. |
+| `shadow`, backfill | The number above, plus 1 page read (by `rowid`) for each table that the run copies, up to 23. All pages together have up to 400 rows. |
+| `shadow`, upper bound | About 280: 2 gate reads, the enable, 10 drain rounds of up to 25 statements (only when more than 200 changes wait in each round), and 23 page reads. |
+| `compare` | The `shadow` number, plus 2 statements for each compared read (the read and an outbox count), up to 250. 4 more drain calls add 4 outbox reads when no change waits, and up to 500 in the worst case. |
+
+The production primary refuses queries at about 23,000 statements a minute (see
+`apps/auth-api/AGENTS.md`). The `shadow` upper bound is about 1.2% of it, and the `compare` upper
+bound is about 4.5%. The change reads use the primary key.
+
+A backfill copies up to 400 rows each minute, so it takes about (host rows / 400) minutes. For
+example, 400,000 rows take about 17 hours. This step did not count the production host rows (see
+[Not confirmed](#not-confirmed)). The change drain runs during the backfill too.
+
+## Bookmarks for each database
+
+A D1 bookmark is a position in one database. A bookmark of the main D1 means nothing to
+`openbot-hosts`, and the reverse. Thus each database has its own bookmark and its own header:
+
+| Database | Header | Contract |
+| --- | --- | --- |
+| Main D1 (`DB`) | `X-OpenBot-D1-Bookmark` | `ACCOUNT_BOOKMARK_HEADER` |
+| `openbot-hosts` (`HOST_DB`) | `X-OpenBot-Host-D1-Bookmark` | `ACCOUNT_HOST_BOOKMARK_HEADER` |
+
+Both are in `packages/contracts/src/account-bookmark.ts`. The host header uses the same format and
+the same check (`isAccountBookmark`). The main header did not change: its name, format and meaning
+are the same, so released clients keep read-after-write on the main D1.
+
+### Worker
+
+`withD1RequestSession` (`apps/auth-api/src/server/d1-request-session.ts`) keeps one request session
+for each database. The Worker passes `DB` and `HOST_DB` (`worker-handler.ts`). Each session takes
+its bookmark only from its own header and has the same rules as before:
+
+- A write request (not `GET` or `HEAD`) uses `first-primary`.
+- A read request starts the session at the bookmark of its header. A read without a bookmark uses
+  `first-unconstrained` (a replica).
+- When a replica read misses a row and the answer is 403 or 404, the request runs again with
+  `first-primary` on each database.
+
+One rule is only for `HOST_DB`: a read request with a main bookmark and no host bookmark starts the
+`HOST_DB` session with `first-primary`. A client released before this step sends only the main
+bookmark. It can have written a host row, and a `HOST_DB` replica can be older than that write. This
+rule costs `HOST_DB` primary reads, not main D1 primary reads. It can go when the minimum app version
+is at or after the release with this step.
+
+A session opens only when a statement uses it. Code reaches the `HOST_DB` session through
+`observedD1(HOST_DB)`, and the helpers in `observed-d1.ts` (`requestBookmarkD1`, `clientBookmarkD1`,
+`clientReplicaD1`, `replicaShowsClientWrites`, `requestRechecksOnPrimary`) find the session of the
+database that they get. The response gets each header only for a database that the request used,
+with the newest bookmark of that session. A request that does not use `HOST_DB` makes no `HOST_DB`
+call and gets no host header. This is the case for all requests after this step.
+
+### Clients
+
+`packages/team-client/src/account-bookmark.ts` keeps the newest bookmark of each header for each
+account origin. `accountBookmarkHeaders` sends both, and `rememberAccountBookmark` keeps both. A
+server failure (5xx) deletes both. The desktop main process, the web client and mobile use these
+functions, so they send the host header from this release.
+
+`adoptAccountBookmark` (the bookmark from AccountLive) changes only the main bookmark. AccountLive,
+`withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
+main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
+
+### Test
+
+`bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
+Worker handler with a local main D1 and a local `openbot-hosts`, each with a primary and a replica
+that lags. The two databases give bookmarks in different ranges. It writes
+`.openbot-build/host-d1-bookmarks/report.json` and checks that:
+
+- A write on the main D1 returns only the main header. A client that sends only the main bookmark
+  reads its write while the main replica lags, and makes no `HOST_DB` call.
+- A write on `HOST_DB` returns only the host header. A read with that bookmark reads the write while
+  the `HOST_DB` replica lags.
+- A request that reads both databases opens each session with the bookmark of its own header and
+  returns each bookmark in its own header. Each database takes a bookmark only from its own header.
+  Each database opens sessions only with bookmarks that it gave.
+- A read with only the main bookmark reads `HOST_DB` from its primary. A read with no bookmark reads
+  the `HOST_DB` replica.
+- A `HOST_DB` row that the replica does not have is read again on the `HOST_DB` primary before a 404.
+- A request that does not read `HOST_DB` makes no `HOST_DB` call and returns no host header.
+- The desktop transport keeps one bookmark for each database and sends each in its own header. An
+  AccountLive bookmark changes only the main bookmark, and a 5xx deletes both.
+
+## Statement moves
+
+A statement that joins a host table with a table that stays on the main D1 cannot run when the host
+tables are on `openbot-hosts`. This step changes these statements so that each one reads one
+database, and joins the rows in code. Truth stays on the main D1: `hostD1(bindings)`
+(`apps/auth-api/src/server/host-d1.ts`) gives `DB` today, so production sends every statement to the
+main D1 as before. Step 6 makes `hostD1` give `HOST_DB` in `read` mode. Each moved host read goes
+through this handle and its request session, so the `HOST_DB` bookmark rules apply to it.
+
+### Scan
+
+`bun run test:host-d1-statements` (`apps/auth-api/scripts/host-d1-statements-e2e.ts`) reads each
+TypeScript file in `apps/auth-api/src` and finds each SQL string and each `db.batch([...])`. It finds
+the tables of each statement and of each batch, and gives each a key from its file and its SQL. A
+statement or batch that names a host table (`host-d1-tables.ts`) and a table of another database
+(main D1, Apps D1 or Billing D1) is a crossing. Each crossing must be in
+`apps/auth-api/scripts/host-d1-statements.ts`:
+
+- `HOST_D1_KEPT_STATEMENTS`: a write that must stay atomic while truth is on the main D1, with the
+  plan for it.
+- `HOST_D1_PENDING_STATEMENTS`: a read that a later PR of this step moves.
+
+The scan fails when a crossing is not listed, when an entry does not match a statement, when a read
+is kept, or when `HostD1Mode` has a `write` mode while a listed entry remains. This last check is the
+guard for the host writes, as the mixed-batch check (`routedBatch`) is for Apps D1. It writes
+`.openbot-build/host-d1-statements/report.json` with each crossing, its tables, its lines and its
+state.
+
+### Moved reads
+
+These statements read one database now. The host part reads `dependencies.hosts` (or `#hosts` in
+`D1AuthRepository`), and the main part reads `DB`.
+
+| File | Function | Host tables | Main tables | Split |
+| --- | --- | --- | --- | --- |
+| `remote-control-plane.ts` | `startSession` | `remote_memberships`, `remote_hosts`, `remote_sessions` | `auth_sessions` | The membership read has no `auth_sessions` `EXISTS`. When the row has an active session, an `auth_sessions` read on the main D1, with the read target of the membership read, checks that the caller's account session is live. Else the row has no active session. |
+| `remote-control-plane.ts` | `validateResumeClaims`, `validateResumeClaimsBatch` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read gives `auth_session_hash`. One `sessionsSignedIn` read checks all claimed sessions. |
+| `remote-control-plane.ts` | `findSignedInSession` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions`, `users` | The account read and the session read run in parallel, each on its own database, and join on the user and the account session hash. |
+| `remote-control-plane.ts` | `issueSessionTicket`, `sessionOpen` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read, then `sessionsSignedIn`. `sessionOpen` checks the replica pair first, then the primary pair. |
+| `remote-control-plane.ts` | `hostCopyRows`, `#hostCopies` | `remote_host_credentials`, `remote_sessions` | `auth_sessions` | `auth_live` is not a column. `hostCopyRows` reads the account session owners on the main D1 with the bookmark or `first-primary` of the session read, and sets `auth_live`. |
+| `d1-auth-repository.ts` | `redeemMobileAuthTicket` | `remote_hosts` | `team_auth_tickets` | The ticket read on the main D1, then `#bindingHost` when the ticket has a host. |
+| `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
+| `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
+| `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
+
+`hostCopyRows` keeps one bookmark for its reads. This is correct while `hostD1` gives `DB`. Step 6
+must keep one bookmark for each database there, because a main D1 bookmark means nothing to
+`HOST_DB`.
+
+`sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
+is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
+handle. It makes no read when no row has a hash. Each caller gives the handle with the read target of
+its session read: the request target, the replica, the primary or the copy bookmark. Thus each check
+reads the same data as the old `EXISTS` in the same statement, also on a POST request, where the
+request target is the primary.
+
+### Main D1 queries on hot paths
+
+The counts are for a request with no replica lag. "Now" is production after this PR, with `hostD1`
+on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
+
+| Path | Before | Now (main D1) | Read mode (main D1 + `HOST_DB`) |
+| --- | --- | --- | --- |
+| Session ticket POST, signed-in session (`findSignedInSession`) | 1 replica | 2 replica, in parallel | 1 + 1 |
+| Session ticket POST, replica lag | 1 replica + 1 primary | 2 replica + 2 primary | 1 + 1 replica, 1 + 1 primary |
+| Session start, new session (`startSession`) | 1 read + 1 write batch | 1 read + 1 write batch | 0 + 1 read, 1 write batch |
+| Session start, active session | 1 read + 1 write batch | 2 reads + 1 write batch | 1 + 1 read, 1 write batch |
+| Resume claims batch | 2 | 2, + 1 when a session has a hash | 0-1 + 2 |
+| `issueSessionTicket`, `sessionOpen`, `validateResumeClaims` | 1 | 1, + 1 when the session has a hash | 0-1 + 1 |
+| Host list copy (`#hostCopies`) | reads as before | + 1 owners read for each copy read (bookmark or primary) when a session has a hash | the copy reads move to `HOST_DB` |
+| Membership read (`listMobileAuthDevices` with a host) | 1 | 2 | 1 + 1 |
+| Account sessions list | 1 | 2, in parallel | 1 + 1 |
+| Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
+
+The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
+is the same as before or lower. The owners read runs on the main D1 also when the token owner reads
+or the session truth object are on, as the old `EXISTS` did.
+
+### Kept writes
+
+These writes stay atomic on the main D1 while truth is there. Each one has a plan before `write`
+mode. The scan blocks a `write` mode while one remains.
+
+| Plan | Statements |
+| --- | --- |
+| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
+| Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
+| Ordered writes: write the account session first, then the mobile link rows; undo the first write when the second fails. | `d1-auth-repository.ts` (`redeemMobileConnectLink`, `replaceMobileConnectLink`, `revokeMobileConnectLink`, `redeemMobileAuthTicket`, `closeAccount`) |
+| Ordered writes: write the user, then the company user; a retry completes it. | `company-sign-in.ts` (`scimCreate`) |
+| Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
+| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change), `hosted-site-server.ts` (`limitReason`) |
+
+### Pending reads
+
+Two later PRs of this step move these reads. Each PR removes its entries from
+`HOST_D1_PENDING_STATEMENTS`.
+
+| Area | Files |
+| --- | --- |
+| Host list, membership, owner transfers and entitlement | `remote-control-plane.ts` (`registerRead`, `listMembers`, owner transfer reads, the host list listings), `billing-entitlement.ts`, `credit-codes.ts`, `credit-service.ts`, `credit-spending.ts`, `license-service.ts`, `server-usage.ts` |
+| Hosted servers, billing and company sign-in | `hosted-server-service.ts` (`create`, `tick`, `reportActivity`), `billing-service.ts` (`getState`, `buyStorage`, `#planChangeTarget`, `#firstPlanStarted`), `company-sign-in.ts` (`scimUser`), `account-deletion.ts`, `hosted-site-server.ts`, `hosted-pool-snapshot.ts` |
+
+## Later steps
+
+Each step is a separate PR. Each production switch needs the developer's approval.
+
+1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The mode
+   `shadow` turns it on.
+2. Dual write: done, see [Dual write](#dual-write) and
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on).
+3. Modes `shadow` and `compare`: done, see [Mode](#mode), [Compare](#compare) and [Check](#check).
+   Production runs `shadow`.
+4. Bookmarks for each database: done, see
+   [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
+   session yet.
+5. Statement moves: in progress, see [Statement moves](#statement-moves). The session and ticket
+   reads are moved. The host list, membership and entitlement reads, and the hosted server, billing
+   and company sign-in reads, are pending.
+6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
+   day with 0 compare differences (developer decision, 2026-12-12).
+
+## Not confirmed
+
+- The number of host rows in production, and so the time of the first backfill. This step did not
+  query a production D1.
+- The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
+  not from a production measurement.
+- The Durable Object reads of host tables are not compared (see [Compare](#compare)).
+- The scan finds SQL in string literals and in `db.batch([...])` calls. It does not see SQL that
+  code puts together from many variables, or a batch of statements that code collects in an array
+  before `.batch(`. The query counts come from the E2E scripts and the code, not
+  from production. This step did not query a production D1.
+- The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
+  D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
+
+- The 70% read share and its parts (51% and 19%) come from the brief of this step. This step did
+  not query a production D1.
+- Some tables are host data but are not in this step: `server_claims`, `team_tunnels`,
+  `team_auth_tickets`, `remote_auth_events`, `host_truth_differences`, `company_sign_in_identities`,
+  `company_sign_in_flows` and `company_sign_in_codes`. A later step decides about them.
+- The brief named Slack and Discord link code tables. The main D1 has no such tables; only
+  `telegram_link_codes` exists.
+- No E2E script runs these checks with the capture on. They need Stripe checkout or a company
+  sign-in with OIDC. Each one now uses `d1Wrote`, as the covered checks do, but no test confirms
+  it:
+  - `billing-service.ts`: `requestPlanMove` and `#syncCustomServer`.
+  - `custom-server-offers.ts`: the checkout of an offer.
+  - `hosted-server-service.ts`: `create`, the lifecycle cancel and keep, `#deleteScheduled`,
+    `deleteForRefund`, `#checkout`, `#reuseUnpaid`, `#adopt` and `#removeUnpaid`.
+  - `remote-control-plane.ts`: `joinByCompanySignIn`.

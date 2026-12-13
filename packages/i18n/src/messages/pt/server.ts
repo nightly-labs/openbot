@@ -129,6 +129,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "Excluir {name}?",
   "server.local.deleteConfirmDescription":
     "O OpenBot para o servidor e move os agentes, chats e arquivos dele para a lixeira.",
+  "server.local.deleteDefaultDescription":
+    "O OpenBot reinicia. Ele mantém o banco de dados, as conversas e as pastas dos agentes por 30 dias e depois os envia para a lixeira do sistema. Os arquivos compartilhados, os downloads e os outros servidores permanecem no lugar.",
+  "server.local.pairingHost": "O Mobile Connect usa {name}.",
+  "server.local.pairingUnavailable":
+    "Selecione um servidor seu para parear um celular ou entre na sua conta pelo celular.",
+  "server.local.deletedDefault": "Servidor local excluído",
+  "server.local.retention": "Você pode restaurar este servidor por 30 dias após a exclusão.",
+  "server.local.restore": "Restaurar servidor",
+  "server.local.restoreDescription":
+    "O OpenBot restaura os arquivos locais e reinicia. Talvez você precise convidar os membros novamente.",
+  "server.local.discard": "Mover para a lixeira",
+  "server.local.discardDescription":
+    "O OpenBot moverá os arquivos para a lixeira do sistema agora. Você não poderá mais restaurar este servidor no OpenBot.",
   "server.local.deleting": "Excluindo servidor…",
   "server.local.deletedTitle": "{name} excluído",
   "server.install.title": "Novo servidor em outro computador",
@@ -359,13 +372,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra a página do CRM a proprietários e administradores, permite que os agentes leiam o CRM e sincroniza o Stripe. Ao desativar, os dados ficam.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",
-  "server.settings.experimentalEmailDefault": "Caixa de correio predefinida",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Caixa de correio predefinida",
+  "server.settings.emailDefaultDescription":
     "A página de e-mail abre nesta caixa. Apps de uma versão anterior mostram apenas esta caixa.",
-  "server.settings.experimentalMailboxEmpty": "Liga primeiro uma caixa de correio.",
+  "server.settings.emailMailboxEmpty": "Liga primeiro uma caixa de correio.",
   "server.settings.agentDefaultsTitle": "Padrões dos agentes",
   "server.settings.threadsCard": "Tópicos e fuso horário",
   "server.settings.creditsCard": "Créditos",
@@ -853,4 +866,33 @@ export const messages = {
   "server.settings.remoteChatContent": "Carregar conteúdo remoto nos chats",
   "server.settings.remoteChatContentDescription":
     "Mostra nos chats imagens, ícones de sites, diagramas e páginas que carregam conteúdo de outros sites. Quando desativado, esse conteúdo só carrega após um clique, então outros sites não sabem quando um chat é aberto. Vale para todos neste servidor.",
+  "server.settings.computerAccessTitle": "Seu computador",
+  "server.settings.computerAccess": "Compartilhar este computador com os agentes",
+  "server.settings.computerAccessDescription":
+    "Assim, os agentes deste servidor podem executar comandos, ler e gravar arquivos, abrir páginas e tirar capturas de tela neste computador quando você pedir. Só as suas próprias mensagens podem usar isso, e só enquanto o OpenBot estiver aberto aqui.",
+  "server.settings.computerAccessMode": "Aprovação",
+  "server.settings.computerAccessAsk": "Perguntar sempre",
+  "server.settings.computerAccessFull": "Acesso total",
+  "server.settings.computerAccessAskDescription":
+    "O OpenBot pergunta antes de cada ação. Você pode permitir um agente sempre até desativar o compartilhamento ou sair do OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Os agentes executam ações sem perguntar. Use isso apenas em um servidor em que você confia: as pessoas que o controlam poderão controlar também este computador.",
+  "server.settings.computerAccessLoadFailed":
+    "Não foi possível carregar a configuração de compartilhamento do computador.",
+  "server.computer.approve.title": "Um agente quer usar este computador",
+  "server.computer.approve.message": "{agent} em {server} quer fazer isto no seu computador:",
+  "server.computer.approve.run": "Executar um comando em {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Ler o arquivo {path}",
+  "server.computer.approve.writeFile": "Gravar o arquivo {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Adicionar texto ao arquivo {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Mostrar o conteúdo da pasta {path}",
+  "server.computer.approve.open": "Abrir {target}",
+  "server.computer.approve.screenshot": "Tirar uma captura da tela principal",
+  "server.computer.approve.rename": "Mudar o nome deste computador para {name}",
+  "server.computer.approve.deny": "Recusar",
+  "server.computer.approve.allow": "Permitir",
+  "server.computer.approve.always": "Permitir este agente sempre",
+  "server.settings.computerName": "Nome do computador",
+  "server.settings.computerNameDescription":
+    "Os agentes usam este nome para este computador. Todos os servidores com os quais você o compartilha veem o mesmo nome. Deixe vazio para usar o nome do sistema.",
 } as const satisfies PartialTranslation<typeof source>;

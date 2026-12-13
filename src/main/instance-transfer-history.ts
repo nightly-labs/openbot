@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  AGENT_IMPORT_LIMITS,
   type AttachmentSummary,
   type Channel,
   type ChannelMessage,
@@ -23,6 +24,7 @@ import { messageFiles, withRoutineCopies } from "../backend/agent-history-transf
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveFile, extractEntryEffect, readEntriesEffect, withArchive } from "./agent-archive";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
+import type { TransferZipEntry } from "./transfer-zip-writer";
 
 const PART_MESSAGES = 200;
 const PART_MAX_BYTES = 64 * 1024 * 1024;
@@ -40,10 +42,7 @@ export interface TransferHistoryAgents {
   ): Effect.Effect<void, AgentHistoryTransferFailed>;
 }
 
-export interface HistoryEntry {
-  name: string;
-  read: () => Promise<Uint8Array>;
-}
+export type HistoryEntry = TransferZipEntry;
 
 interface IndexThread {
   main: boolean;
@@ -146,6 +145,7 @@ export const importHistory = Effect.fn("InstanceTransfer.importHistory")(functio
     () =>
       Effect.gen(function* () {
         const files = yield* extractMessageFiles(archive, index.files, directory);
+        const keepAvailableFiles = availableMessageFiles(files, input.agentName, warnings);
         let failed = 0;
         for (const thread of index.threads) {
           const result = yield* Effect.result(
@@ -153,7 +153,7 @@ export const importHistory = Effect.fn("InstanceTransfer.importHistory")(functio
               const messages: ConversationMessage[] = [];
               for (const part of thread.parts) {
                 const bytes = (yield* readEntriesEffect(archive, [part], PART_MAX_BYTES))[part];
-                messages.push(...decodePart(bytes));
+                messages.push(...decodePart(bytes).map(keepAvailableFiles));
               }
               if (messages.length === 0) return;
               yield* agents
@@ -197,7 +197,7 @@ const addMessageFiles = Effect.fn("InstanceTransfer.addMessageFiles")(function* 
     const path = `${folder}${files.length + 1}`;
     files.push({ id: attachment.id, path, name: file.name, mimeType: file.mimeType });
     bytes += attachment.size;
-    entries.push({ name: path, read: () => readFile(file.path) });
+    entries.push({ name: path, path: file.path });
   }
   return bytes;
 });
@@ -222,6 +222,34 @@ const extractMessageFiles = Effect.fn("InstanceTransfer.extractMessageFiles")(fu
   );
   return extracted;
 });
+
+function availableMessageFiles(files: ReadonlyMap<string, HistoryFile>, name: string, warnings: string[]) {
+  const missing = new Set<string>();
+  const available = (file: AttachmentSummary) => {
+    if (files.has(file.id)) return true;
+    if (!missing.has(file.id) && warnings.length < AGENT_IMPORT_LIMITS.warnings) {
+      missing.add(file.id);
+      warnings.push(
+        sourceText("error.import.fileSkipped", {
+          name,
+          file: file.name,
+          reason: sourceText("error.attachment.unavailable"),
+        }),
+      );
+    }
+    return false;
+  };
+  return (message: ConversationMessage): ConversationMessage => {
+    if (!message.attachments && !message.voiceRecording) return message;
+    const { attachments, voiceRecording, ...rest } = message;
+    const kept = attachments?.filter(available);
+    return {
+      ...rest,
+      ...(kept?.length ? { attachments: kept } : {}),
+      ...(voiceRecording && available(voiceRecording) ? { voiceRecording } : {}),
+    };
+  };
+}
 
 function decodeIndex(
   bytes: Uint8Array | undefined,
@@ -297,6 +325,8 @@ export type ChannelFile = IndexFile;
 
 interface ImportChannelInput {
   channelId: string;
+  channelName: string;
+  warnings: string[];
   parts: readonly string[];
   files: readonly ChannelFile[];
   prefix: string;
@@ -347,7 +377,7 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   return { parts, files, bytes };
 });
 
-function jsonPart(value: readonly unknown[]): { bytes: number; read: HistoryEntry["read"] } {
+function jsonPart(value: readonly unknown[]): { bytes: number; read: () => Promise<Uint8Array> } {
   return {
     bytes: Buffer.byteLength(JSON.stringify(value)),
     read: () => Promise.resolve(new TextEncoder().encode(JSON.stringify(value))),
@@ -378,6 +408,7 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
     input.files.filter((file) => file.path.startsWith(input.prefix)),
     directory,
   );
+  const keepAvailableFiles = availableMessageFiles(files, input.channelName, input.warnings);
   const threads = new Map<string, string>();
   const threadOf = (agentId: string) => {
     let threadId = threads.get(agentId);
@@ -408,7 +439,7 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
           reactions: _reactions,
           exchange: _exchange,
           ...message
-        } = entry.message;
+        } = keepAvailableFiles(entry.message);
         const senderAgentId = message.senderAgentId ? input.agentIds.get(message.senderAgentId) : undefined;
         const replyTo = message.replyToMessageId ? ids.get(message.replyToMessageId) : undefined;
         const {

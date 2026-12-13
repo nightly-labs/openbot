@@ -5,6 +5,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Badge } from "../../badge";
 import { Button } from "../../button";
+import type { AgentStep, AgentStepsFacts, TraceSpan } from "../../data";
 import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -12,7 +13,7 @@ import { ActivityShine } from "./ActivityShine";
 import { splitCellKind, splitDiffRows } from "./diff-split";
 import { useShowFileChanges } from "./file-change-preference";
 import { useDuration } from "./Subagents";
-import { type TraceKeyboard, type TraceSpan, TraceWaterfallDialog } from "./TraceWaterfall";
+import { type TraceKeyboard, TraceWaterfallDialog } from "./TraceWaterfall";
 
 export type AgentStep =
   | { id: string; kind: "thinking"; text: string }
@@ -25,6 +26,7 @@ export type AgentStep =
     }
   | { id: string; kind: "memory"; change: ConversationMemoryChange }
   | { id: string; kind: "memory-summary"; text: string };
+export type { AgentStep, AgentStepsFacts } from "../../data";
 
 const STEPS_MAX_HEIGHT = 220;
 
@@ -272,11 +274,6 @@ export interface AgentStepsTrace {
   keyboard: TraceKeyboard;
   canSelectSpan?: (id: string) => boolean;
   onSelectSpan?: (id: string) => void;
-}
-
-export interface AgentStepsFacts {
-  durationMs: number;
-  failed: number;
 }
 
 export function AgentStepsDisclosure(props: {

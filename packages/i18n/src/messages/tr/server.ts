@@ -130,6 +130,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "{name} silinsin mi?",
   "server.local.deleteConfirmDescription":
     "OpenBot sunucuyu durdurur ve ajanlarını, sohbetlerini ve dosyalarını çöp kutusuna taşır.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot yeniden başlar. Veritabanını, sohbetleri ve ajan klasörlerini 30 gün saklar, ardından sistemin çöp kutusuna taşır. Paylaşılan dosyalar, indirilenler ve diğer sunucular yerinde kalır.",
+  "server.local.pairingHost": "Mobile Connect, {name} sunucusunu kullanır.",
+  "server.local.pairingUnavailable":
+    "Telefon eşlemek için sahibi olduğunuz bir sunucuyu seçin veya telefonunuzdan oturum açın.",
+  "server.local.deletedDefault": "Silinen yerel sunucu",
+  "server.local.retention": "Bu sunucuyu silindikten sonra 30 gün içinde geri yükleyebilirsiniz.",
+  "server.local.restore": "Geri yükle",
+  "server.local.restoreDescription":
+    "OpenBot yerel dosyaları geri yükler ve yeniden başlar. Üyeleri tekrar davet etmeniz gerekebilir.",
+  "server.local.discard": "Çöpe taşı",
+  "server.local.discardDescription":
+    "OpenBot dosyaları şimdi sistemin çöp kutusuna taşıyacak. Bu sunucuyu artık OpenBot üzerinden geri yükleyemezsiniz.",
   "server.local.deleting": "Sunucu siliniyor…",
   "server.local.deletedTitle": "{name} silindi",
   "server.install.title": "Başka bir bilgisayarda yeni sunucu",
@@ -359,13 +372,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
-  "server.settings.experimentalEmail": "E-posta",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-posta",
+  "server.settings.emailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
-  "server.settings.experimentalEmailDefault": "Varsayılan posta kutusu",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Varsayılan posta kutusu",
+  "server.settings.emailDefaultDescription":
     "E-posta sayfası bu posta kutusuyla açılır. Önceki sürümün uygulamaları yalnızca bu posta kutusunu gösterir.",
-  "server.settings.experimentalMailboxEmpty": "Önce bir posta kutusu bağla.",
+  "server.settings.emailMailboxEmpty": "Önce bir posta kutusu bağla.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",
   "server.settings.creditsCard": "Krediler",
@@ -847,4 +860,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Sohbetlerde uzak içeriği yükle",
   "server.settings.remoteChatContentDescription":
     "Sohbetlerde başka sitelerden içerik yükleyen görselleri, site simgelerini, diyagramları ve sayfaları göster. Kapalıyken bu içerik yalnızca bir tıklamadan sonra yüklenir, böylece diğer siteler bir sohbetin ne zaman açıldığını öğrenmez. Bu, bu sunucudaki herkes için geçerlidir.",
+  "server.settings.computerAccessTitle": "Bilgisayarınız",
+  "server.settings.computerAccess": "Bu bilgisayarı ajanlarla paylaş",
+  "server.settings.computerAccessDescription":
+    "Böylece bu sunucudaki ajanlar, siz istediğinizde bu bilgisayarda komut çalıştırabilir, dosya okuyup yazabilir, sayfa açabilir ve ekran görüntüsü alabilir. Bunu yalnızca kendi mesajlarınız kullanabilir ve yalnızca OpenBot burada açıkken.",
+  "server.settings.computerAccessMode": "Onay",
+  "server.settings.computerAccessAsk": "Her seferinde sor",
+  "server.settings.computerAccessFull": "Tam erişim",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot her işlemden önce size sorar. Paylaşımı kapatana veya OpenBot'tan çıkana kadar bir ajana her zaman izin verebilirsiniz.",
+  "server.settings.computerAccessFullDescription":
+    "Ajanlar işlemleri soru sormadan yapar. Bunu yalnızca güvendiğiniz bir sunucuda kullanın: sunucuyu kontrol eden kişiler bu bilgisayarı da kontrol edebilir.",
+  "server.settings.computerAccessLoadFailed": "Bilgisayar paylaşım ayarı yüklenemedi.",
+  "server.computer.approve.title": "Ajan bu bilgisayarı kullanmak istiyor",
+  "server.computer.approve.message": "{server} üzerindeki {agent}, bilgisayarınızda şunu yapmak istiyor:",
+  "server.computer.approve.run": "{folder} içinde bir komut çalıştır:\n\n{command}",
+  "server.computer.approve.readFile": "{path} dosyasını oku",
+  "server.computer.approve.writeFile": "{path} dosyasını yaz:\n\n{text}",
+  "server.computer.approve.appendFile": "{path} dosyasına metin ekle:\n\n{text}",
+  "server.computer.approve.listDirectory": "{path} klasörünün içeriğini göster",
+  "server.computer.approve.open": "{target} öğesini aç",
+  "server.computer.approve.screenshot": "Ana ekranın ekran görüntüsünü al",
+  "server.computer.approve.rename": "Bu bilgisayarın adını {name} olarak değiştir",
+  "server.computer.approve.deny": "Geri çevir",
+  "server.computer.approve.allow": "Kabul et",
+  "server.computer.approve.always": "Bu ajana her zaman izin ver",
+  "server.settings.computerName": "Bilgisayar adı",
+  "server.settings.computerNameDescription":
+    "Ajanlar bu bilgisayar için bu adı kullanır. Paylaştığınız tüm sunucular aynı adı görür. Sistem adını kullanmak için boş bırakın.",
 } as const satisfies PartialTranslation<typeof source>;

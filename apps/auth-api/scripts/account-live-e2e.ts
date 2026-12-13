@@ -480,7 +480,7 @@ try {
   const signInState = await open(liveUrl, signInHeaders);
   const signInStateMessage = await signInState.next();
   check(
-    "sign-in state on lists the sign-in-requests feature",
+    "the object list cache enables the sign-in-requests feature by default",
     typeof signInStateMessage === "object" &&
       signInStateMessage.type === "state" &&
       signInStateMessage.features?.join(",") === "tickets,hosts,sign-in-requests",
@@ -728,7 +728,7 @@ try {
   const hostsOff = await open(liveUrl, { ...bearer("bob"), "x-probe-live": "hosts-off" });
   const hostsOffState = await hostsOff.next();
   check(
-    "hosts off lists only the tickets feature",
+    "with the object list cache, explicit hosts and sign-in state off leave only the tickets feature",
     typeof hostsOffState === "object" &&
       hostsOffState.type === "state" &&
       hostsOffState.features?.join(",") === "tickets",

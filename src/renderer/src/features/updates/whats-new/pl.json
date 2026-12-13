@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Zaktualizuj dołączony serwer do wersji 0.89.0, aby korzystać z nowych funkcji serwera."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Zadaj agentowi pytanie o fragment ekranu. Naciśnij Option+Space na Macu lub Alt+Q na Windows albo Linuksie, zaznacz obszar, a potem wpisz lub podyktuj pytanie.",
+          "Strony Pulpitu. Poproś agenta o stronę z liczbami, wykresami, tabelami i przyciskami, i opublikuj ją w sieci, jeśli chcesz.",
+          "Po odpowiedzi agenta Claude lub Codex pole wiadomości może pokazać sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć.",
+          "Agenci Codex na GPT-6.3 Astra mogą włączyć tryb Wytrwały, aby dalej pracować nad długim zadaniem bez nowej wiadomości od ciebie.",
+          "Możesz usunąć domyślny serwer lokalny i przywrócić go w ciągu 30 dni."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Dołączone serwery łączą się i łączą ponownie szybciej oraz wysyłają mniej danych.",
+          "Pasek boczny pokazuje jeden pierścień użycia dla każdego dostawcy. Wybierz pierścień, aby porównać limity konta i czas resetu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Przycisk Zatrzymaj teraz zatrzymuje agenta Claude, który pracuje nad długim krokiem, oraz jego wiadomości w kolejce.",
+          "Gemini nie prosi już o ponowne logowanie po krótkiej utracie sieci."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Zaktualizuj dołączony serwer do wersji 0.88.0, aby korzystać z nowych funkcji serwera."],

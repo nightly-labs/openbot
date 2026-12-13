@@ -8,6 +8,7 @@ import {
   DashboardRefusal,
   type DashboardRefusalReason,
   type DashboardSnapshot,
+  dashboardSnapshotUsesNumberForms,
   decodeDashboardSnapshot,
   EMPTY_DASHBOARD,
 } from "@openbot/contracts/ipc";
@@ -19,13 +20,14 @@ import { readVersionedJsonFile, type VersionedJsonFormat } from "./versioned-jso
 
 export const DASHBOARD_FILE = "openbot-dashboard-v1.json";
 
-const STORED_VERSION = 1;
+const STORED_VERSION = 2;
+const PLAIN_NUMBERS_VERSION = 1;
 
 const REFRESH_WRITE_DELAY_MS = 60_000;
 
 const DASHBOARD_FORMAT: VersionedJsonFormat<DashboardSnapshot> = {
   current: STORED_VERSION,
-  releases: { 1: decodeDashboardSnapshot },
+  releases: { 1: decodeDashboardSnapshot, 2: decodeDashboardSnapshot },
 };
 
 export class DashboardChangeRefused extends Error {
@@ -164,9 +166,10 @@ export class DashboardStore {
   }
 
   #write = Effect.fn("Dashboard.write")(function* (this: DashboardStore, next: DashboardSnapshot) {
-    yield* writeFileAtomically(this.#writePath, `${JSON.stringify({ version: STORED_VERSION, ...next })}\n`).pipe(
-      Effect.mapError(({ cause }) => new StoredStateFailure({ cause })),
-    );
+    yield* writeFileAtomically(
+      this.#writePath,
+      `${JSON.stringify({ version: dashboardSnapshotUsesNumberForms(next) ? STORED_VERSION : PLAIN_NUMBERS_VERSION, ...next })}\n`,
+    ).pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
     this.#unsaved = false;
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = null;

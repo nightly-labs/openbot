@@ -3,11 +3,14 @@ import {
   GOOGLE_APPS_DEFAULT_LIMIT,
   GOOGLE_APPS_LIMIT_MAX,
   GOOGLE_APPS_SEARCH_CALLS,
+  GOOGLE_APPS_TIER_CHANGE_MONTH,
   type GoogleApp,
   type GoogleAppsUsage,
   googleAppsCallTotal,
   googleAppsLimitReached,
+  googleAppsMonthStart,
   googleAppsPace,
+  googleAppsTierChanged,
   isGoogleAppsLimit,
 } from "@openbot/contracts/google-apps-usage";
 import {
@@ -18,6 +21,7 @@ import {
   AlertIcon,
   AlertTitle,
   Button,
+  Info,
   Input,
   Item,
   ItemActions,
@@ -395,6 +399,26 @@ function AppRows(props: { plan: UsagePlan }) {
   );
 }
 
+function TierNotice() {
+  const { t, format } = useText();
+  const date = format.date(googleAppsMonthStart(GOOGLE_APPS_TIER_CHANGE_MONTH), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  return (
+    <Alert tone="neutral" role="note">
+      <AlertIcon>
+        <Info />
+      </AlertIcon>
+      <AlertContent>
+        <AlertDescription>{t("settings.googleApps.tierNotice", { date })}</AlertDescription>
+      </AlertContent>
+    </Alert>
+  );
+}
+
 function StoppedAlert(props: { title: string; children: JSX.Element }) {
   return (
     <Alert tone="warning" role="alert" report={false}>
@@ -466,6 +490,9 @@ export function GoogleAppsUsageSection(props: GoogleAppsUsageSectionProps) {
               <StoppedAlert title={text.t("settings.googleApps.stopped.creditsTitle")}>
                 {text.t("settings.googleApps.stopped.credits", { date: text.reset(current()) })}
               </StoppedAlert>
+            </Show>
+            <Show when={!googleAppsTierChanged(current().usage.month)}>
+              <TierNotice />
             </Show>
             <SettingsSection
               title={text.t("settings.googleApps.month.title")}

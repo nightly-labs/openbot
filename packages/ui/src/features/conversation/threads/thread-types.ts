@@ -27,6 +27,16 @@ export interface ThreadStem {
 
 export type ThreadRowMode = "tabs" | "compact" | "minimal";
 
+export interface ThreadReadingPlace {
+  messageId: string;
+  offset: number;
+}
+
+export interface ThreadReadingPlaces {
+  read: (taskId: string) => ThreadReadingPlace | undefined;
+  write: (taskId: string, place: ThreadReadingPlace | undefined) => void;
+}
+
 export function threadBusy(status: ThreadStatus): boolean {
   return status.kind === "working" || status.kind === "waiting";
 }
@@ -51,7 +61,7 @@ export interface ThreadHeaderProps {
   onDelete?: ((id: string) => void) | undefined;
   onMoveToSide?: ((id: string) => void) | undefined;
   tabText?: ThreadTabText | undefined;
-  tabIcon?: (() => JSX.Element) | undefined;
+  tabIcon?: ((id: string) => JSX.Element) | undefined;
 }
 
 export interface ThreadTabText {

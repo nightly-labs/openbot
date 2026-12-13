@@ -160,7 +160,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
     const question = value.trim();
     if (!question || !canAsk || asking) {
       setIgnoredSends((count) => count + 1);
-      return;
+      return false;
     }
     Keyboard.dismiss();
     void haptics.impact();
@@ -172,6 +172,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
       (input) => askHost(input, serverId),
       (error) => errorMessage(error, t("mobile.chat.sideQuestion.error")),
     );
+    return true;
   };
 
   const remove = () => {
@@ -212,7 +213,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           title={t("mobile.chat.sideQuestion.title")}
           deleteAction={{
             label: t("mobile.chat.sideQuestion.delete"),
-            disabled: sideQuestion === undefined,
+            disabled: sideQuestion === undefined || dictation.phase === "stopping",
             onPress: remove,
           }}
           fallbackBackground={fieldBackground}

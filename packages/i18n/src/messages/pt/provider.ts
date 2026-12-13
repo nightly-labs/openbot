@@ -63,7 +63,7 @@ export const messages = {
   "provider.action.signIn": "Entrar",
   "provider.action.apiKey": "Chave de API",
   "provider.action.signInWithCode": "Entrar usando um código",
-  "provider.action.signInMainlandChina": "Entrar com {site} (China)",
+  "provider.action.signInWithCodeAt": "Entrar com código ({site})",
   "provider.action.pasteAddress": "Colar o endereço",
   "provider.aria.download": "Fazer download de {name}",
   "provider.aria.cancel": "Cancelar {name}",
@@ -119,6 +119,10 @@ export const messages = {
   "provider.useApp.description":
     "O login em {name} volta para o computador que o iniciou, e uma aba do navegador não consegue recebê-lo. Conecte {name} no app OpenBot. O app conclui o login sozinho.",
   "provider.useApp.download": "Baixar o app",
+  "provider.region.title": "Onde está sua conta do {name}?",
+  "provider.region.description": "Escolha o site em que você criou sua conta do {name}.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
   "provider.picker.noEndpoints": "Ainda sem endpoints",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Modelo para o agente",
@@ -186,6 +190,7 @@ export const messages = {
   "provider.effort.xhigh": "Altíssimo",
   "provider.effort.max": "Máximo",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistente",
   "provider.museKey.title": "Chave de API da Meta para o Muse",
   "provider.museKey.description":
     "Salve uma chave de API da Meta no computador anfitrião ou use a CLI do Muse para entrar.",
@@ -327,6 +332,12 @@ export const messages = {
     "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
+  "provider.settings.suggestions": "Sugestões",
+  "provider.settings.promptSuggestions": "Sugerir a próxima mensagem",
+  "provider.settings.promptSuggestionsDescription":
+    "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Pressione Tab para usá-la. Cada sugestão usa mais uma solicitação curta ao modelo.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Não foi possível carregar a configuração de sugestões deste servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar minha configuração do Claude Code",
   "provider.settings.claudeUserSetupDescription":

@@ -74,16 +74,27 @@ export function AppAccessGate() {
   const languageStepShown = () =>
     !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out");
   createEffect(
-    () => auth.centralAuth().status === "signed_in",
-    (signedIn) => {
-      if (signedIn && !languageStep.done()) languageStep.complete();
+    () => auth.centralAuth().status === "signed_in" && !languageStep.done(),
+    (complete) => {
+      if (complete) languageStep.complete();
     },
   );
   createEffect(started, (ready) => {
     if (ready) performance.mark("openbot:app-started");
   });
+  const [askedBeforeWorkspace, setAskedBeforeWorkspace] = createSignal(false);
+  createEffect(
+    () =>
+      !workspaceReady() &&
+      started() &&
+      auth.centralAuth().status !== "loading" &&
+      (updateRequired() || !workspaceShown()),
+    (asked) => {
+      if (asked) setAskedBeforeWorkspace(true);
+    },
+  );
   createEffect(workspaceReady, (ready) => {
-    if (ready && !platform.secondaryWindow) reportWorkspaceReady();
+    if (ready && !platform.secondaryWindow && !askedBeforeWorkspace()) reportWorkspaceReady();
   });
 
   return (

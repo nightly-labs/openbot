@@ -81,6 +81,7 @@ const sourceGraph: WorkflowGraph = {
       action: "reply",
       message: "Done",
     }),
+    node("mail", "output", 600, { target: "email", connectionId: "trigger", action: "reply", message: "Done" }),
   ],
   edges: [
     { id: "trigger-agent", from: "trigger", to: "agent", type: "text" },
@@ -89,6 +90,7 @@ const sourceGraph: WorkflowGraph = {
     { id: "asset-picture", from: "asset", to: "picture", type: "image" },
     { id: "model-post", from: "model", to: "post", type: "text" },
     { id: "model-tell", from: "model", to: "tell", type: "text" },
+    { id: "model-mail", from: "model", to: "mail", type: "text" },
   ],
   strokes: [],
 };

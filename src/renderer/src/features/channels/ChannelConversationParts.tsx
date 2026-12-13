@@ -129,7 +129,7 @@ export function ChannelHeaderTitle(props: { channelId: string; onOpenSettings: (
             imageUrl={current().channel.imageUrl}
           />
           <span class="channel-header-copy">
-            <h1>{current().channel.name}</h1>
+            <h1 class="conversation-title-heading">{current().channel.name}</h1>
             <Show when={current().channel.title.trim()}>
               {(title) => <span class="channel-header-title">{title()}</span>}
             </Show>
