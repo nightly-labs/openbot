@@ -574,8 +574,9 @@ body structure and the date of the new UIDs, and it gives the arrivals of the la
 The service skips mail from the account's own addresses, automatic replies, and other automatic mail
 from a mailbox of the same server. A workflow with an email output also skips all other automatic
 mail (`emailTriggerAccepts`), so workflows on two servers cannot send mail to each other without
-end. The watcher keeps the last seen UID of each account across restarts in one process, and a
-failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
+end. The first pass of an inbox only records its last UID; after that, each new UID is an arrival, also
+the first mail in an empty inbox. The watcher keeps the last seen UID of each account across restarts in
+one process, and a failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
 arrival that a trigger matches (`readArrival`) and gives it to `Workflows.receiveEmail`.
 `sendFromWorkflow` sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply
 subject, and with draft mode calls `saveDraft` in place of a send. When the trigger email was moved

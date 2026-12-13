@@ -171,10 +171,11 @@ const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
   const reached = yield* session.withMailbox(INBOX, (mailbox) =>
     Effect.gen(function* () {
       const validity = String(mailbox.uidValidity);
-      const afterUid = seen?.validity === validity ? seen.uid : 0;
+      const known = seen?.validity === validity;
+      const afterUid = known ? seen.uid : 0;
       const empty = rules.exact.length === 0 && rules.domains.length === 0;
-      const reports = pass.arrivals && afterUid > 0;
-      if (empty && afterUid === 0) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
+      const reports = pass.arrivals && known;
+      if (empty && afterUid === 0 && !reports) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
       const searched = yield* session.call((client) =>
         client.search(afterUid > 0 ? { uid: `${afterUid + 1}:*` } : { all: true }, { uid: true }),
       );
