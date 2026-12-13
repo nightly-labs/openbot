@@ -10,6 +10,7 @@ import {
   type PlanLimitListedWindow,
   type PlanLimitRow,
   type PlanLimits,
+  type PlanLimitUnavailable,
   type PlanLimitWindow,
   planLimitRows,
   planLimitWindowKind,
@@ -148,8 +149,18 @@ export function planLimitName(row: PlanLimitRow, accounts: PlanLimits["accounts"
   return `${provider} · ${name}`;
 }
 
+function sortRemainingPercent(row: PlanLimitRow): number {
+  return row.unavailable ? 101 : row.remainingPercent;
+}
+
 export function lowestPlanLimitsFirst(rows: readonly PlanLimitRow[]): PlanLimitRow[] {
-  return [...rows].sort((left, right) => left.remainingPercent - right.remainingPercent);
+  return [...rows].sort((left, right) => sortRemainingPercent(left) - sortRemainingPercent(right));
+}
+
+export function planLimitUnavailableText(unavailable: PlanLimitUnavailable, t: Translate): string {
+  return unavailable === "readFailed"
+    ? t("mobile.server.planLimits.readFailed")
+    : t("mobile.server.planLimits.notReported");
 }
 
 function ringRemainingPercent(row: PlanLimitRow): number {
