@@ -93,7 +93,7 @@ function ioFailure(cause: unknown, subject: string): ClientComputerFailed {
 }
 
 const APPROVAL_TEXT_LIMIT = 1_500;
-const HIDDEN_FROM_APPROVAL = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters of a command, target or written text, with no invisible control or format characters. Write a long text in parts with write_file and append: true, put a long command in a script file that way, then run the script.`;
+const HIDDEN_FROM_APPROVAL = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters of a command, target, folder, path or written text, with no invisible control or format characters and no line breaks in a folder or path. Write a long text in parts with write_file and append: true, put a long command in a script file that way, then run the script.`;
 
 function approvalText(command: ClientComputerCommand): string {
   if (command.kind === "run") return command.command;
@@ -101,9 +101,16 @@ function approvalText(command: ClientComputerCommand): string {
   return command.kind === "open" ? command.target : "";
 }
 
+function approvalPath(command: ClientComputerCommand): string {
+  if (command.kind === "run") return command.cwd ?? "";
+  return "path" in command ? command.path : "";
+}
+
 function hiddenFromApproval(command: ClientComputerCommand): boolean {
   const text = approvalText(command);
-  return text.length > APPROVAL_TEXT_LIMIT || /[^\P{Cc}\t\n\r]|\p{Cf}/u.test(text);
+  const place = approvalPath(command);
+  if (text.length > APPROVAL_TEXT_LIMIT || /[^\P{Cc}\t\n\r]|\p{Cf}/u.test(text)) return true;
+  return place.length > APPROVAL_TEXT_LIMIT || /[\p{Cc}\p{Cf}]/u.test(place);
 }
 
 function causeText(cause: unknown): string {

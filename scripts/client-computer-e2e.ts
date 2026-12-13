@@ -232,6 +232,12 @@ async function main() {
       text: "echo ok\n#\u001b[8m\nrm -rf ~",
     });
     const nulWrite = await tool({ action: "write_file", path: "~/nul.sh", text: "echo ok\n#\u0000\nrm -rf ~" });
+    const pushedDown = await tool({
+      action: "run",
+      command: "touch pushed.txt",
+      cwd: `/tmp/a\n\nls\n${"\n".repeat(50)}/..`,
+    });
+    const brokenPath = await tool({ action: "write_file", path: "~/notes\n\nsafe.txt", text: "x" });
     const notWritten = await Promise.all(
       ["long-write.sh", "hidden.sh", "escape.sh", "nul.sh"].map((name) =>
         readFile(join(home, name)).then(
@@ -243,7 +249,7 @@ async function main() {
     answers.push("allow");
     const shownWrite = await tool({ action: "write_file", path: "~/shown.sh", text: "echo shown\n" });
     check(
-      "in ask mode a command or written text that the question cannot show in full fails with no question; invisible format characters in a command never reach the computer; the write question shows the text; control characters and NUL in written text fail",
+      "in ask mode a command or written text that the question cannot show in full fails with no question; invisible format characters in a command never reach the computer; the write question shows the text; control characters and NUL in written text, and line breaks in a folder or path, fail",
       !tooLong.success &&
         text(tooLong).includes("at most 1500 characters") &&
         !invisible.success &&
@@ -253,6 +259,9 @@ async function main() {
         !hiddenWrite.success &&
         !escapeWrite.success &&
         !nulWrite.success &&
+        !pushedDown.success &&
+        text(pushedDown).includes("no line breaks in a folder or path") &&
+        !brokenPath.success &&
         text(nulWrite).includes("NUL") &&
         notWritten.every(Boolean) &&
         shownWrite.success &&

@@ -1198,7 +1198,7 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
 - **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
   "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
   the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
-  written text with a format character or a control character other than tab and line breaks, fails with no question, and the agent is told to write in
+  written text with a format character or a control character other than tab and line breaks, or a `cwd` or `path` longer than 1,500 characters or with any control or format character (a line break included), fails with no question, and the agent is told to write in
   parts with `append: true` and to put a long command in a script file. Commands, paths and targets
   that hold NUL or a format character (`\p{Cf}`, such as a bidirectional control) are refused on the
   host and on the desktop, and so is NUL in a written text, so hidden text cannot change what the person reads. "Always allow this agent" lasts for that agent
