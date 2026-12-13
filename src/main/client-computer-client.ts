@@ -92,6 +92,14 @@ function ioFailure(cause: unknown, subject: string): ClientComputerFailed {
   return failed("failed", causeText(cause));
 }
 
+const APPROVAL_TEXT_LIMIT = 1_500;
+const TOO_LONG_TO_ASK = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters. Write a long command to a script file with write_file, then run the script.`;
+
+function approvalText(command: ClientComputerCommand): string {
+  if (command.kind === "run") return command.command;
+  return command.kind === "open" ? command.target : "";
+}
+
 function causeText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
@@ -565,6 +573,8 @@ export class ClientComputerClient {
     }
     const decision = Effect.suspend(() => {
       if (this.#allowed.get(serverId)?.has(event.agentId)) return Effect.succeed<ClientComputerApproval>("allow");
+      if (approvalText(event.command).length > APPROVAL_TEXT_LIMIT)
+        return Effect.fail(failed("failed", TOO_LONG_TO_ASK));
       if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
       return this.#askPerson(serverId, event, deadline);
     });

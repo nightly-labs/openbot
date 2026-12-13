@@ -113,11 +113,6 @@ export class ClientComputerHub implements ClientComputer {
       }
   }
 
-  memberEnded(memberId: string): void {
-    for (const [sessionId, presence] of [...this.#presence])
-      if (presence.memberId === memberId) this.sessionEnded(sessionId);
-  }
-
   shares(sessionId: string): boolean {
     return this.#presence.has(sessionId);
   }

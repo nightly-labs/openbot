@@ -221,6 +221,19 @@ async function main() {
       { denied, deniedFileExists },
     );
 
+    const questionsBefore = asked.length;
+    const tooLong = await tool({ action: "run", command: `echo ${"a".repeat(1_600)}` });
+    const invisible = await tool({ action: "run", command: "echo safe\u202E~ fr- mr" });
+    check(
+      "in ask mode a command too long to show in full fails with no question; invisible format characters never reach the computer",
+      !tooLong.success &&
+        text(tooLong).includes("at most 1500 characters") &&
+        !invisible.success &&
+        text(invisible).includes("invisible format characters") &&
+        asked.length === questionsBefore,
+      { tooLong, invisible, questions: asked.length - questionsBefore },
+    );
+
     answers.push("always");
     const wrote = await tool({ action: "write_file", path: "notes/today.md", text: "first line\n" });
     const appended = await tool({

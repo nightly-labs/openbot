@@ -20,7 +20,6 @@ const IMAGE_STEPS = [
   { side: 1024, quality: 50 },
   { side: 800, quality: 45 },
 ] as const;
-const DETAIL_LIMIT = 1_500;
 const APPROVAL_ANSWERS: readonly ClientComputerApproval[] = ["deny", "allow", "always"];
 
 function encodeComputerImage(image: NativeImage): ClientComputerImage | null {
@@ -37,15 +36,11 @@ function encodeComputerImage(image: NativeImage): ClientComputerImage | null {
   return null;
 }
 
-function shortened(value: string): string {
-  return value.length <= DETAIL_LIMIT ? value : `${value.slice(0, DETAIL_LIMIT)}…`;
-}
-
 function approvalDetail(t: AppTranslate, command: ClientComputerCommand): string {
   switch (command.kind) {
     case "run":
       return t("server.computer.approve.run", {
-        command: shortened(command.command),
+        command: command.command,
         folder: command.cwd ?? "~",
       });
     case "read_file":
@@ -57,7 +52,7 @@ function approvalDetail(t: AppTranslate, command: ClientComputerCommand): string
     case "list_directory":
       return t("server.computer.approve.listDirectory", { path: command.path });
     case "open":
-      return t("server.computer.approve.open", { target: shortened(command.target) });
+      return t("server.computer.approve.open", { target: command.target });
     case "screenshot":
       return t("server.computer.approve.screenshot");
     case "rename":

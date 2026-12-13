@@ -113,6 +113,8 @@ const USAGE: Record<Exclude<UserComputerAction, "list_machines">, string> = {
   rename_machine: `rename_machine needs name (1 to ${CLIENT_COMPUTER_LIMITS.name} characters).`,
 };
 
+const VISIBLE_TEXT = "Text must not hold NUL or invisible format characters, such as bidirectional controls.";
+
 const PLATFORM_NAMES = { darwin: "macOS", win32: "Windows", linux: "Linux" } as const;
 
 function describedComputer(computer: ClientComputerInfo): string {
@@ -158,7 +160,7 @@ function userComputerCommand(args: unknown): ClientComputerCommand | string {
   try {
     return decodedCommand(args);
   } catch {
-    return USAGE[action];
+    return action === "screenshot" || action === "rename_machine" ? USAGE[action] : `${USAGE[action]} ${VISIBLE_TEXT}`;
   }
 }
 

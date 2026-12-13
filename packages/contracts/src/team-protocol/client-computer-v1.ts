@@ -110,14 +110,9 @@ export function clientComputerName(value: unknown): string {
   return name.length >= 1 && name.length <= CLIENT_COMPUTER_LIMITS.name ? name : invalid();
 }
 
-function commandLine(value: unknown): string {
-  const result = text(value, CLIENT_COMPUTER_LIMITS.command, 1);
-  return result.includes("\0") ? invalid() : result;
-}
-
-function path(value: unknown): string {
-  const result = text(value, CLIENT_COMPUTER_LIMITS.path, 1);
-  return result.includes("\0") ? invalid() : result;
+function visibleText(value: unknown, maximum: number): string {
+  const result = text(value, maximum, 1);
+  return /[\0\p{Cf}]/u.test(result) ? invalid() : result;
 }
 
 function whole(value: unknown, minimum: number, maximum: number): number {
@@ -125,8 +120,7 @@ function whole(value: unknown, minimum: number, maximum: number): number {
 }
 
 function openTarget(value: unknown): string {
-  const target = text(value, CLIENT_COMPUTER_LIMITS.target, 1);
-  if (target.includes("\0")) return invalid();
+  const target = visibleText(value, CLIENT_COMPUTER_LIMITS.target);
   if (!URL.canParse(target)) return target;
   const protocol = new URL(target).protocol;
   if (protocol === "http:" || protocol === "https:" || protocol === "mailto:") return target;
@@ -172,18 +166,18 @@ export function decodeClientComputerCommand(value: unknown): ClientComputerComma
     case "run":
       return {
         kind: "run",
-        command: commandLine(value.command),
-        cwd: value.cwd === null ? null : path(value.cwd),
+        command: visibleText(value.command, CLIENT_COMPUTER_LIMITS.command),
+        cwd: value.cwd === null ? null : visibleText(value.cwd, CLIENT_COMPUTER_LIMITS.path),
         timeoutMs: whole(value.timeoutMs, CLIENT_COMPUTER_LIMITS.runMinMs, CLIENT_COMPUTER_LIMITS.runMaxMs),
       };
     case "read_file":
     case "list_directory":
-      return { kind: value.kind, path: path(value.path) };
+      return { kind: value.kind, path: visibleText(value.path, CLIENT_COMPUTER_LIMITS.path) };
     case "write_file":
       if (!isBoolean(value.append)) return invalid();
       return {
         kind: "write_file",
-        path: path(value.path),
+        path: visibleText(value.path, CLIENT_COMPUTER_LIMITS.path),
         text: text(value.text, CLIENT_COMPUTER_LIMITS.writeText),
         append: value.append,
       };
