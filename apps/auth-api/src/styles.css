@@ -4685,6 +4685,7 @@ html:has(.landing-machine:target) {
 
 .machine-time input,
 .machine-dial input {
+  direction: ltr;
   display: block;
   width: 100%;
   height: 100%;

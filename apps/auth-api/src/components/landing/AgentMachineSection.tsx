@@ -89,6 +89,7 @@ function Machine(props: { text: MachineCopy }) {
   let audio: AudioContext | undefined;
   let lastClick = -1;
   let loading = false;
+  let taskFocused = false;
   let pending = 0;
   let nextPress = 2.67;
   let paint: ((layout: MachineLayout, animated: boolean) => void) | undefined;
@@ -198,11 +199,15 @@ function Machine(props: { text: MachineCopy }) {
     let last = 0;
     const tick = (stamp: number) => {
       frame = 0;
-      if (!visible || !playing() || document.hidden || !paint) return;
+      if (!visible || document.hidden || !paint) return;
+      if (!playing()) {
+        draw();
+        return;
+      }
       if (!last || controls.busy() || pending || stamp - last >= 32) {
         state.seconds += last ? Math.min(0.1, (stamp - last) / 1000) : 0;
         last = stamp;
-        controls.tick();
+        controls.tick(taskFocused);
         if (state.seconds >= nextPress && !controls.busy() && !state.held) {
           const current = providers.indexOf(state.current.provider);
           select(providers[(current + 1) % 3] ?? "Claude", false, true);
@@ -214,8 +219,7 @@ function Machine(props: { text: MachineCopy }) {
     refresh = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (visible && playing() && !document.hidden && paint) frame = requestAnimationFrame(tick);
-      else draw();
+      if (visible && !document.hidden && paint) frame = requestAnimationFrame(tick);
     };
     const motionChanged = () => playback(!motion.matches);
     motionChanged();
@@ -307,7 +311,7 @@ function Machine(props: { text: MachineCopy }) {
           <p id="machine-guide">{copy().description}</p>
         </header>
         <div class="machine-case" data-ready={ready() ? "true" : "false"}>
-          <div class="machine-stage" dir="ltr">
+          <div class="machine-stage">
             <canvas ref={canvasRef} role="img" aria-labelledby="machine-title" aria-describedby="machine-guide" />
             <Show when={ready()}>
               <For each={providers}>
@@ -373,6 +377,12 @@ function Machine(props: { text: MachineCopy }) {
                     style={position(layout(), layout().printer, 72 / 660, (123 + row * 70) / 414, 516 / 660, 70 / 414)}
                     aria-label={`${rows()[row]?.provider} · ${rows()[row]?.task}`}
                     aria-pressed={rows()[row]?.checked ? "true" : "false"}
+                    onFocus={() => {
+                      taskFocused = true;
+                    }}
+                    onBlur={() => {
+                      taskFocused = false;
+                    }}
                     onPointerDown={(event) => controls.paper(event, row)}
                     onPointerMove={controls.move}
                     onPointerUp={controls.release}

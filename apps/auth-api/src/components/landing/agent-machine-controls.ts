@@ -369,8 +369,8 @@ export function machineControls({ state, draw, click, connect, playing, defer, s
       },
     );
   };
-  const tick = () => {
-    if (state.seconds >= state.printAt && state.pull === null) print();
+  const tick = (taskFocused: boolean) => {
+    if (!taskFocused && state.seconds >= state.printAt && state.pull === null) print();
     if (state.seconds >= state.advanceAt) {
       flip(state.minutes === 480 ? 478 : state.minutes + 1);
       state.advanceAt = state.seconds + 3;

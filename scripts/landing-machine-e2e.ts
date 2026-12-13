@@ -248,6 +248,16 @@ try {
   await button("Change connection · Claude → Linus").waitFor();
   await button("Change connection · Claude → Linus").tap();
   await button("Change connection · Claude → Grace").waitFor();
+  await page.reload();
+  await button("Play animation").waitFor();
+  await docs.focus();
+  await page.keyboard.down("Space");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await machine.getByRole("button", { name: "Codex", exact: true, pressed: true }).waitFor();
+  await page.keyboard.up("Space");
+  await machine.getByRole("button", { name: "Gemini · Write the docs", pressed: false }).waitFor();
+  await docs.press("Space");
+  await machine.getByRole("button", { name: "Gemini · Write the docs", pressed: true }).waitFor();
   assert.deepEqual(errors, []);
   writeFileSync(
     resolve(output, "report.json"),
