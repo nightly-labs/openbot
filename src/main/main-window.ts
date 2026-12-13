@@ -53,7 +53,12 @@ import { withLocalHostSummary } from "./ipc/team-handlers";
 import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
 import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
-import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
+import {
+  hidePanelFromWindowSwitchers,
+  keepPanelStationary,
+  keepPanelThroughAppHide,
+  preventPanelActivation,
+} from "./mac-panel-activation";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -826,7 +831,7 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   return window;
 }
 
-export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
+function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow {
   const x11 = process.platform === "linux";
   const window = new BrowserWindow({
     ...bounds,
@@ -834,7 +839,8 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
     transparent: true,
     frame: false,
     alwaysOnTop: true,
-    focusable: x11,
+    focusable: selection || x11,
+    enableLargerThanScreen: selection,
     hiddenInMissionControl: true,
     resizable: false,
     movable: false,
@@ -861,8 +867,22 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
-    if (!isTrustedRendererUrl(targetUrl)) event.preventDefault();
+    if (selection || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
   });
+  return window;
+}
+
+export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
+  return createAgentPanel(bounds, false);
+}
+
+export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
+  const window = createAgentPanel(bounds, true);
+  window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepPanelStationary(window);
+  window.setBounds(bounds, false);
+  window.webContents.setZoomFactor(1);
   return window;
 }
 
@@ -1092,6 +1112,12 @@ export function showMainWindow(window: BrowserWindow): void {
   presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
 }
 
+export function loadScreenAskRenderer(window: BrowserWindow): Promise<void> {
+  const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+  url.searchParams.set("surface", "screen-ask");
+  return window.loadURL(url.toString());
+}
+
 export function loadAgentDockRenderer(window: BrowserWindow): Promise<void> {
   const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
   url.searchParams.set("surface", "agent-dock");
@@ -1183,6 +1209,7 @@ export function configureApplicationMenu(
   workingAgents: () => AgentSummary[],
   quitGuard: () => QuitGuard,
   quit: (source: MenuQuitSource) => void,
+  askScreen: (() => void) | null,
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -1240,6 +1267,9 @@ export function configureApplicationMenu(
       {
         role: "viewMenu",
         submenu: [
+          ...(askScreen
+            ? [{ label: translate("agent.screenAsk.title"), click: askScreen }, { type: "separator" as const }]
+            : []),
           { role: "reload" },
           { role: "forceReload" },
           { role: "toggleDevTools" },

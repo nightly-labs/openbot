@@ -22,6 +22,7 @@ export const messages = {
     "หากคุณออกจาก OpenBot เอเจนต์จะหยุดทำงาน ให้ OpenBot ทำงานต่อเพื่อให้เอเจนต์ทำงานเสร็จ หากต้องการแสดงหน้าต่างอีกครั้ง ให้เปิด OpenBot",
   "menu.closeKeepRunning": "ให้ทำงานต่อ",
   "menu.trayOpen": "เปิด OpenBot",
+  "menu.trayToggle": "แสดงหรือซ่อน OpenBot",
   "menu.trayQuit": "ออกจาก OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "ควบคุมคอมพิวเตอร์",

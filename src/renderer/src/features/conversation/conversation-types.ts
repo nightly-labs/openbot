@@ -338,7 +338,7 @@ export interface ConversationThreads {
   acceptsReplies: boolean;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;
@@ -385,7 +385,7 @@ export interface SideThread {
   approval: AgentApproval | undefined;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;

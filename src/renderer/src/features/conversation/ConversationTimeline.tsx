@@ -984,12 +984,15 @@ export function ConversationTimeline() {
                 };
                 const initialMessage = untrack(message);
                 if (!initialMessage) return null;
-                const arrives = untrack(() => initialMessage.animate === true && markMessageSeen(initialMessage.id));
-                const initialActionMarker = untrack(() => initialMessage.actionMarker);
-                const animateEntrance =
-                  initialActionMarker?.kind === "routine-run"
-                    ? untrack(() => markMessageSeen(`routine-run:${initialActionMarker.runId}`)) && arrives
-                    : arrives;
+                const { arrives, initialActionMarker, animateEntrance } = untrack(() => {
+                  const arrives = initialMessage.animate === true && markMessageSeen(initialMessage.id);
+                  const marker = initialMessage.actionMarker;
+                  const animateEntrance =
+                    marker?.kind === "routine-run"
+                      ? markMessageSeen(`routine-run:${marker.runId}`) && arrives
+                      : arrives;
+                  return { arrives, initialActionMarker: marker, animateEntrance };
+                });
                 const dayMarker = createMemo(() => {
                   const current = message();
                   return current ? rowDayMarker(current, previousMessage()) : null;

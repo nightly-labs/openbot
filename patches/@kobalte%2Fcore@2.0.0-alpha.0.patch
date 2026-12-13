@@ -105,10 +105,21 @@ index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..652237085ecf7f9bb340d27d811c0ed7
  	});
  	const dataset = createMemo(() => ({
 diff --git a/dist/context-menu/DxRt6yAn.js b/dist/context-menu/DxRt6yAn.js
-index 00b29793400fec48e0f3f062b4bada29d8904126..c480b38a5817ed8bbd189e88ce8e7ad0b73bec67 100644
+index 00b29793400fec48e0f3f062b4bada29d8904126..0512b3d9c6cd509528b9fa95f3ade1b8c2a56ee3 100644
 --- a/dist/context-menu/DxRt6yAn.js
 +++ b/dist/context-menu/DxRt6yAn.js
-@@ -110,6 +110,7 @@ function ContextMenuTrigger(props) {
+@@ -49,7 +49,9 @@ function ContextMenuRoot(props) {
+ 	const { direction } = useLocale();
+ 	const mergedProps = merge({
+ 		id: defaultId,
+-		placement: direction() === "rtl" ? "left-start" : "right-start",
++		get placement() {
++			return direction() === "rtl" ? "left-start" : "right-start";
++		},
+ 		gutter: 2,
+ 		shift: 2
+ 	}, props);
+@@ -110,6 +112,7 @@ function ContextMenuTrigger(props) {
  	const isTouchOrPen = (e) => e.pointerType === "touch" || e.pointerType === "pen";
  	const onPointerDown = (e) => {
  		callHandler(e, mergedProps.onPointerDown);
@@ -117,10 +128,21 @@ index 00b29793400fec48e0f3f062b4bada29d8904126..c480b38a5817ed8bbd189e88ce8e7ad0
  			clearLongPressTimeout();
  			context.setAnchorRect({
 diff --git a/dist/context-menu/xOPaXELf.jsx b/dist/context-menu/xOPaXELf.jsx
-index df7c55d899320f96df3160a1590c2c2c98ee06ac..ff621f269adfa770e93dc609f18769addc3ac7b1 100644
+index df7c55d899320f96df3160a1590c2c2c98ee06ac..e873912a22944c819240d53a96e9ee685c83b5b8 100644
 --- a/dist/context-menu/xOPaXELf.jsx
 +++ b/dist/context-menu/xOPaXELf.jsx
-@@ -97,6 +97,7 @@ function ContextMenuTrigger(props) {
+@@ -46,7 +46,9 @@ function ContextMenuRoot(props) {
+ 	const { direction } = useLocale();
+ 	const mergedProps = merge({
+ 		id: defaultId,
+-		placement: direction() === "rtl" ? "left-start" : "right-start",
++		get placement() {
++			return direction() === "rtl" ? "left-start" : "right-start";
++		},
+ 		gutter: 2,
+ 		shift: 2
+ 	}, props);
+@@ -97,6 +99,7 @@ function ContextMenuTrigger(props) {
  	const isTouchOrPen = (e) => e.pointerType === "touch" || e.pointerType === "pen";
  	const onPointerDown = (e) => {
  		callHandler(e, mergedProps.onPointerDown);
@@ -407,7 +429,7 @@ index 459d60819480f18a86c3b292291761620c37ffad..fd2ce6d7b83458dbfb195b4fb21bf198
  	return {
  		isSelected,
 diff --git a/dist/dismissable-layer/DXLD03yU.js b/dist/dismissable-layer/DXLD03yU.js
-index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f8ae7e07bd35e976d4e2d3c54da7d666a1430974 100644
+index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c08e6dc48 100644
 --- a/dist/dismissable-layer/DXLD03yU.js
 +++ b/dist/dismissable-layer/DXLD03yU.js
 @@ -1,6 +1,6 @@
@@ -418,7 +440,7 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f8ae7e07bd35e976d4e2d3c54da7d666
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -54,22 +54,26 @@ function DismissableLayer(props) {
+@@ -54,22 +54,27 @@ function DismissableLayer(props) {
  			props.onDismiss();
  		}
  	}, { preventDefault: false });
@@ -428,14 +450,16 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f8ae7e07bd35e976d4e2d3c54da7d666
 +	// onSettled can run before its ref is set, so the layer was never added and Escape did nothing.
 +	createEffect(() => ({
 +		node: ref$1(),
++		initialBlocking: untrack(isPointerBlocking),
 +		dismiss: untrack(() => props.onDismiss)
-+	}), ({ node, dismiss }) => {
++	}), ({ node, initialBlocking, dismiss }) => {
 +		if (!node) return;
  		layerStack.addLayer({
 -			node: ref$1(),
-+			node,
- 			isPointerBlocking: isPointerBlocking(),
+-			isPointerBlocking: isPointerBlocking(),
 -			dismiss: props.onDismiss
++			node,
++			isPointerBlocking: initialBlocking,
 +			dismiss
  		});
 -		const unregisterFromParentLayer = parentContext?.registerNestedLayer(ref$1());
@@ -455,7 +479,7 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f8ae7e07bd35e976d4e2d3c54da7d666
  	});
  	createEffect(() => ({
 diff --git a/dist/dismissable-layer/RyRdwdaj.jsx b/dist/dismissable-layer/RyRdwdaj.jsx
-index 725bd171d1c95781d497718917d1dc3ebd363276..c9f9d4be2e4306c0dd1c8c2dc73875f5fbbfd53d 100644
+index 725bd171d1c95781d497718917d1dc3ebd363276..1936ec61704ce9b8aecdddbea6e7cd9f26952c65 100644
 --- a/dist/dismissable-layer/RyRdwdaj.jsx
 +++ b/dist/dismissable-layer/RyRdwdaj.jsx
 @@ -1,5 +1,5 @@
@@ -465,7 +489,7 @@ index 725bd171d1c95781d497718917d1dc3ebd363276..c9f9d4be2e4306c0dd1c8c2dc73875f5
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -52,22 +52,26 @@ function DismissableLayer(props) {
+@@ -52,22 +52,27 @@ function DismissableLayer(props) {
  			props.onDismiss();
  		}
  	}, { preventDefault: false });
@@ -475,14 +499,16 @@ index 725bd171d1c95781d497718917d1dc3ebd363276..c9f9d4be2e4306c0dd1c8c2dc73875f5
 +	// onSettled can run before its ref is set, so the layer was never added and Escape did nothing.
 +	createEffect(() => ({
 +		node: ref(),
++		initialBlocking: untrack(isPointerBlocking),
 +		dismiss: untrack(() => props.onDismiss)
-+	}), ({ node, dismiss }) => {
++	}), ({ node, initialBlocking, dismiss }) => {
 +		if (!node) return;
  		layerStack.addLayer({
 -			node: ref(),
-+			node,
- 			isPointerBlocking: isPointerBlocking(),
+-			isPointerBlocking: isPointerBlocking(),
 -			dismiss: props.onDismiss
++			node,
++			isPointerBlocking: initialBlocking,
 +			dismiss
  		});
 -		const unregisterFromParentLayer = parentContext?.registerNestedLayer(ref());
@@ -581,12 +607,15 @@ index 52f73307c4ea3f22ea36f3ab05379730b2e116bd..862a2d44793ee509e75cd24d3270609f
  			cancelable: true
  		}));
 diff --git a/dist/menu-sub-trigger/CUZ7UcrE.js b/dist/menu-sub-trigger/CUZ7UcrE.js
-index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..5e8f60fb17c0acc4ef5f68cef2ddc5330fa13130 100644
+index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf3dfc22ab 100644
 --- a/dist/menu-sub-trigger/CUZ7UcrE.js
 +++ b/dist/menu-sub-trigger/CUZ7UcrE.js
-@@ -129,7 +129,7 @@ function Menu(props) {
+@@ -127,9 +127,9 @@ function Menu(props) {
+ 	const [triggerRef, setTriggerRef] = createSignal(void 0, { ownedWrite: true });
+ 	const [contentRef, setContentRef] = createSignal(void 0, { ownedWrite: true });
  	const [focusStrategy, setFocusStrategy] = createSignal(true);
- 	const [currentPlacement, setCurrentPlacement] = createSignal(others.placement);
+-	const [currentPlacement, setCurrentPlacement] = createSignal(others.placement);
++	const [currentPlacement, setCurrentPlacement] = createSignal(() => others.placement);
  	const [nestedMenus, setNestedMenus] = createSignal([]);
 -	const [items, setItems] = createSignal([]);
 +	const [items, setItems] = createSignal([], { ownedWrite: true });
@@ -614,12 +643,15 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..5e8f60fb17c0acc4ef5f68cef2ddc533
  	});
  	createEffect(() => mergedProps.id, (id) => context.registerTriggerId(id));
 diff --git a/dist/menu-sub-trigger/Cj4RVVP4.jsx b/dist/menu-sub-trigger/Cj4RVVP4.jsx
-index b0a38568346e4997cc03f97803f316dd5cdebae1..8246fd0e5ef76aeccef54d3d3e40fd179594866c 100644
+index b0a38568346e4997cc03f97803f316dd5cdebae1..41c8c904a0938b14d76d27e833dbf3e56da87df5 100644
 --- a/dist/menu-sub-trigger/Cj4RVVP4.jsx
 +++ b/dist/menu-sub-trigger/Cj4RVVP4.jsx
-@@ -129,7 +129,7 @@ function Menu(props) {
+@@ -127,9 +127,9 @@ function Menu(props) {
+ 	const [triggerRef, setTriggerRef] = createSignal(void 0, { ownedWrite: true });
+ 	const [contentRef, setContentRef] = createSignal(void 0, { ownedWrite: true });
  	const [focusStrategy, setFocusStrategy] = createSignal(true);
- 	const [currentPlacement, setCurrentPlacement] = createSignal(others.placement);
+-	const [currentPlacement, setCurrentPlacement] = createSignal(others.placement);
++	const [currentPlacement, setCurrentPlacement] = createSignal(() => others.placement);
  	const [nestedMenus, setNestedMenus] = createSignal([]);
 -	const [items, setItems] = createSignal([]);
 +	const [items, setItems] = createSignal([], { ownedWrite: true });
@@ -922,7 +954,7 @@ index 5cf493ce13b9a9fa42bb01b383ac28bd4520fa09..93507225596660e81dc89f6a7aa2bf9d
  							get id() {
  								return access(mergedProps.id);
 diff --git a/dist/tabs/Bcy3rD0-.js b/dist/tabs/Bcy3rD0-.js
-index b50c5e60030cac03d97ab8f0b3749004568625f8..ebefc11fb327b83e1b516bf8f21d1c382025cd8e 100644
+index b50c5e60030cac03d97ab8f0b3749004568625f8..a19179ddbc85944fb1d7db9895a703ba06008aed 100644
 --- a/dist/tabs/Bcy3rD0-.js
 +++ b/dist/tabs/Bcy3rD0-.js
 @@ -7,7 +7,7 @@ import { n as createDomCollection, t as createDomCollectionItem } from "../creat
@@ -987,9 +1019,12 @@ index b50c5e60030cac03d97ab8f0b3749004568625f8..ebefc11fb327b83e1b516bf8f21d1c38
  			selectedKey = collection.getFirstKey();
  			let selectedItem = selectedKey != null ? collection.getItem(selectedKey) : void 0;
  			while (selectedItem?.disabled && selectedItem.key !== collection.getLastKey()) {
-@@ -280,7 +280,7 @@ function TabsRoot(props) {
+@@ -278,9 +278,9 @@ function TabsRoot(props) {
+ 				selectedItem = selectedKey != null ? collection.getItem(selectedKey) : void 0;
+ 			}
  			if (selectedItem?.disabled && selectedKey === collection.getLastKey()) selectedKey = collection.getFirstKey();
- 			if (selectedKey != null) selectionManager.setSelectedKeys([selectedKey]);
+-			if (selectedKey != null) selectionManager.setSelectedKeys([selectedKey]);
++			if (selectedKey != null) listState.setSelectedKey(selectedKey);
  		}
 -		if (selectionManager.focusedKey() == null || !selectionManager.isFocused() && selectedKey !== lastSelectedKey) selectionManager.setFocusedKey(selectedKey);
 +		if (untrack(() => selectionManager.focusedKey()) == null || !untrack(() => selectionManager.isFocused()) && selectedKey !== lastSelectedKey) untrack(() => selectionManager.setFocusedKey(selectedKey));
@@ -997,7 +1032,7 @@ index b50c5e60030cac03d97ab8f0b3749004568625f8..ebefc11fb327b83e1b516bf8f21d1c38
  	});
  	const triggerIdsMap = /* @__PURE__ */ new Map();
 diff --git a/dist/tabs/CezyXMlG.jsx b/dist/tabs/CezyXMlG.jsx
-index 6386365bd6e1ef3d76be952cd214f54dfa53e937..0e042d04291724842f5f1cf65487eec93e91e6b6 100644
+index 6386365bd6e1ef3d76be952cd214f54dfa53e937..64cc8ce831512869a2c00d5f7c09e6904977b0ba 100644
 --- a/dist/tabs/CezyXMlG.jsx
 +++ b/dist/tabs/CezyXMlG.jsx
 @@ -6,7 +6,7 @@ import { useLocale } from "../i18n/index.jsx";
@@ -1062,9 +1097,12 @@ index 6386365bd6e1ef3d76be952cd214f54dfa53e937..0e042d04291724842f5f1cf65487eec9
  			selectedKey = collection.getFirstKey();
  			let selectedItem = selectedKey != null ? collection.getItem(selectedKey) : void 0;
  			while (selectedItem?.disabled && selectedItem.key !== collection.getLastKey()) {
-@@ -221,7 +221,7 @@ function TabsRoot(props) {
+@@ -219,9 +219,9 @@ function TabsRoot(props) {
+ 				selectedItem = selectedKey != null ? collection.getItem(selectedKey) : void 0;
+ 			}
  			if (selectedItem?.disabled && selectedKey === collection.getLastKey()) selectedKey = collection.getFirstKey();
- 			if (selectedKey != null) selectionManager.setSelectedKeys([selectedKey]);
+-			if (selectedKey != null) selectionManager.setSelectedKeys([selectedKey]);
++			if (selectedKey != null) listState.setSelectedKey(selectedKey);
  		}
 -		if (selectionManager.focusedKey() == null || !selectionManager.isFocused() && selectedKey !== lastSelectedKey) selectionManager.setFocusedKey(selectedKey);
 +		if (untrack(() => selectionManager.focusedKey()) == null || !untrack(() => selectionManager.isFocused()) && selectedKey !== lastSelectedKey) untrack(() => selectionManager.setFocusedKey(selectedKey));

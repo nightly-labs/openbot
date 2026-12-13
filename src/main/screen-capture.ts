@@ -1,3 +1,4 @@
+import { SCREEN_ASK_MAX_BYTES } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
@@ -13,6 +14,7 @@ import {
 const logger = createOpenBotLogger("screen-capture");
 
 const MAX_CAPTURE_PIXELS = 4_194_304;
+const MAX_SELECTION_PIXELS = 4096 * 2160;
 const MAX_LISTED_WINDOWS = 100;
 const WINDOW_THUMBNAIL_SIZE = { width: 1920, height: 1920 };
 
@@ -152,6 +154,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
   readonly capture = Effect.fn("ScreenCapturer.capture")(function* (
     this: ScreenCapturer,
     request: ScreenCaptureRequest,
+    output: "attachment" | "selection" = "attachment",
   ): Effect.fn.Return<ScreenCaptureImage, ScreenCaptureFailed> {
     yield* this.#requirePermission(true);
     const displays = this.#options.displays();
@@ -184,7 +187,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
     if (!source) return yield* this.#noScreenSource(display, sources);
     const image = yield* this.#nonEmpty(source.thumbnail);
     const name = display.label || source.name;
-    if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name);
+    if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name, output);
     const pixels = regionPixels(display, image.getSize(), request.region);
     return yield* this.#encode(
       Effect.try({
@@ -253,11 +256,22 @@ export class ScreenCapturer implements ScreenCaptureHost {
     );
   }
 
-  #encode(image: Effect.Effect<CaptureImage, ScreenCaptureFailed>, sourceName: string) {
+  #encode(
+    image: Effect.Effect<CaptureImage, ScreenCaptureFailed>,
+    sourceName: string,
+    output: "attachment" | "selection" = "attachment",
+  ) {
     return image.pipe(
       Effect.flatMap((captured) =>
         Effect.try({
           try: (): ScreenCaptureImage => {
+            if (output === "selection") {
+              const { width, height } = captured.getSize();
+              if (width * height <= MAX_SELECTION_PIXELS) {
+                const png = captured.toPNG();
+                if (png.byteLength <= SCREEN_ASK_MAX_BYTES) return { png, width, height, sourceName };
+              }
+            }
             const result = bounded(captured);
             const size = result.getSize();
             return { png: result.toPNG(), width: size.width, height: size.height, sourceName };

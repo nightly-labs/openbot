@@ -1797,7 +1797,8 @@ export function agentIpcHandlers({
         },
       }),
       interrupt: scopedHandler(parseInterrupt, {
-        local: (parsed) => runCauseEffect(service.interrupt(parsed.agentId, parsed.turnId)),
+        local: (parsed) =>
+          runCauseEffect(service.interrupt(parsed.agentId, parsed.turnId, undefined, { dropsQueued: true })),
         remote: (parsed, serverId) =>
           runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agent.interrupt(parsed.agentId), decodeVoid, {

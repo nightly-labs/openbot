@@ -25,7 +25,7 @@ import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { classifyUserError } from "@openbot/user-errors";
 import { flush, onSettled } from "solid-js";
-import { showNewAgentBackdrop } from "../../agent-backdrops";
+import { agentBackdropPages, showNewAgentBackdrop } from "../../agent-backdrops";
 import { withoutAgent } from "../../app-message-projection";
 import { playCompletionSoundForAgentEvent, prepareCompletionSound } from "../../completion-sound";
 import { rendererPerfCount } from "../../perf-count";
@@ -232,9 +232,9 @@ export function AgentEventBridge() {
         applyOwnAgentLevels(event);
         return;
       case "conversation":
-        showNewAgentBackdrop<AttachmentSummary, ConversationMessage>(
+        showNewAgentBackdrop(
           event.snapshot.agentId,
-          event.snapshot.messages,
+          agentBackdropPages<AttachmentSummary, ConversationMessage>(event.snapshot.messages),
           backdropPage,
         );
         scheduleConversation(event.snapshot);
@@ -249,9 +249,9 @@ export function AgentEventBridge() {
             (existingUnreadCount === 0 ||
               explicitlyOpenedAgentChatId() === event.page.agentId ||
               agentChatsToRetryRead.has(trackingKey));
-          showNewAgentBackdrop<AttachmentSummary, ConversationMessage>(
+          showNewAgentBackdrop(
             event.page.agentId,
-            event.page.messages,
+            agentBackdropPages<AttachmentSummary, ConversationMessage>(event.page.messages),
             backdropPage,
           );
           const pageApplied = applyConversationPage(event.page, "latest", "latest");

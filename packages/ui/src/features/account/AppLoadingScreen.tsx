@@ -1,6 +1,6 @@
 import type { AppTextKey } from "@openbot/i18n";
 import { createEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
-import { documentStillFaces } from "../../document-rendering";
+import { stillFacesEnabled } from "../../document-rendering";
 import { PlushLoader } from "../../plush-loader";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -122,7 +122,7 @@ export interface AppLoadingScreenProps {
 
 export function AppLoadingScreen(props: AppLoadingScreenProps) {
   const { t } = useText();
-  const reducedMotion = prefersReducedMotion() || documentStillFaces();
+  const reducedMotion = prefersReducedMotion() || stillFacesEnabled();
   const scene = untrack(() => props.scene ?? "pile");
   const pileScene = scene === "pile";
   const seat = pileScene
