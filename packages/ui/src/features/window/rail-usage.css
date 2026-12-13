@@ -3,6 +3,11 @@
   height: var(--openbot-icon-sm);
 }
 
+.window-rail-provider.window-rail-button .window-rail-usage-logo-inner {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
 .window-rail-provider.window-rail-button .window-rail-usage-ring {
   inset: var(--openbot-space-0-5);
   width: var(--openbot-control-md);
