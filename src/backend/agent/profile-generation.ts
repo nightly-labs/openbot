@@ -298,7 +298,6 @@ export const toollessTurn = Effect.fnUntraced(function* (
           input: [{ type: "text", text: prompt }, ...images.map((path) => ({ type: "localImage", path }))],
           model: model.id,
           effort: model.defaultReasoningEffort,
-          openBotTimezone: null,
         },
         decodeRecordResponse,
       )
