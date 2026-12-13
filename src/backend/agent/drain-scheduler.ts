@@ -1047,6 +1047,7 @@ export class DrainScheduler {
         ? this.#tasks.shownReports(agent.id, snapshot.messages, new Set(batch.map((item) => item.delivery.id)))
         : [];
       const openThreads = mainLane ? this.#tasks.openThreads(agent.id) : [];
+      const openThreadsItem = batch.findIndex((item) => item.delivery.sender.kind === "user");
       let shownReportsSent = false;
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
@@ -1083,7 +1084,7 @@ export class DrainScheduler {
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
-              openThreads,
+              openThreads: index === openThreadsItem ? openThreads : [],
               shownReports: index === 0 ? shownReports : [],
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),

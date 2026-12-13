@@ -1101,7 +1101,6 @@ export class AgentTasks implements TaskLanes {
       shownId.length <= INPUT_LIMITS.identifier &&
       answer.length > 0 &&
       answer.length <= TASK_REPORT_ANSWER_LIMIT &&
-      this.#mailbox.taskRequesterIds(task.taskId).length === 0 &&
       this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
       !this.#briefedWithOtherTasks(task.taskId)
     );
