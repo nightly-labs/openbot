@@ -499,7 +499,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity` in production (`list` from 2026-12-07, `start`, `owner` and `activity` from 2026-12-13, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -615,7 +615,7 @@ cut names separated by commas:
   credential does not change and the owner membership does not come back. One statement reads back
   the host and the active membership of the caller. The ownership checks, the reservation rule, the
   credential rotation, the `DELETE` of the key handovers and the `remote-auth-changed` row do not
-  change. The cut is off in production, in env.test and in env.preview.
+  change. The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
 - **`ingress`.** This cut moves the reads of a host ingress ticket (`issueIngressTickets` in
   `remote-control-plane.ts`, `POST /v2/remote/hosts/$id/ingress-tickets`) off the primary. A POST
   request reads the primary. Thus, before the cut, each ticket read the home row (`SELECT signal_home,
@@ -648,7 +648,7 @@ cut names separated by commas:
     webhook route that has a `linkedAt` before the revoke (`#webhookRouteFloor`). Signal adds a new
     Telegram chat to the ingress socket directly (`linkTelegramChat`), so the ticket does not have to
     show a new chat.
-  - The cut is off in production, in env.test and in env.preview.
+  - The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
