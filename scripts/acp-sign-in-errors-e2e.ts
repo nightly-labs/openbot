@@ -28,6 +28,8 @@ process.stdin.on("data", (chunk) => {
       write({ id: message.id, result: { protocolVersion: 1, authMethods: [{ id: "oauth-personal", name: "Google" }], agentCapabilities: {} } });
     else if (message.method === "authenticate" && mode === "no-browser")
       write({ id: message.id, error: { code: -32603, message: "No browser is available here (no graphical display is available to open a browser). Run \`agy acp --login\` in a terminal on this machine, then retry; or use a Gemini API key." } });
+    else if (message.method === "authenticate" && mode === "timed-out")
+      write({ id: message.id, error: { code: -32603, message: "Sign-in timed out. Try again." } });
   }
 });
 setInterval(() => {}, 1000);
@@ -79,6 +81,7 @@ setInterval(() => {}, 1000);
 const CASES = [
   { mode: "silent", expected: sourceText("error.provider.acpSignInNoStart") },
   { mode: "no-browser", expected: sourceText("error.provider.geminiNoBrowserUseCode") },
+  { mode: "timed-out", expected: sourceText("error.provider.geminiSignInTimedOut") },
   { mode: "waits", expected: sourceText("error.provider.acpSignInTimedOut") },
 ] as const;
 
