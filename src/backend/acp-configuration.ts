@@ -79,6 +79,13 @@ export interface AcpConfigurationOptions {
 
 const EFFORT_CATEGORIES: readonly string[] = ["thought_level"];
 
+interface ProcessModelState {
+  value: string | null;
+  setsInFlight: number;
+  setsOverlapped: boolean;
+  setTimedOut: boolean;
+}
+
 function isEffortOption(option: SessionConfigOption, categories: readonly string[]): boolean {
   if (option.type !== "select" || option.category == null || !categories.includes(option.category)) return false;
   return (
@@ -87,10 +94,7 @@ function isEffortOption(option: SessionConfigOption, categories: readonly string
 }
 
 export class AcpConfiguration {
-  #processModel: { connection: ClientSideConnection; value: string } | null = null;
-  #modelSetsInFlight = 0;
-  #modelSetsOverlapped = false;
-  #modelSetTimedOut: ClientSideConnection | null = null;
+  readonly #processModels = new WeakMap<ClientSideConnection, ProcessModelState>();
   readonly #unconfirmedSets = new WeakMap<AcpConfigurationState, Set<string>>();
   readonly #modelConfigMissing = new WeakSet<ClientSideConnection>();
   #probe: { connection: ClientSideConnection; sessionId: string } | null = null;
@@ -102,6 +106,14 @@ export class AcpConfiguration {
   readonly #effortCategories: readonly string[];
   constructor(private readonly options: AcpConfigurationOptions) {
     this.#effortCategories = options.effortCategories ?? EFFORT_CATEGORIES;
+  }
+
+  #processModel(connection: ClientSideConnection): ProcessModelState {
+    const known = this.#processModels.get(connection);
+    if (known) return known;
+    const state: ProcessModelState = { value: null, setsInFlight: 0, setsOverlapped: false, setTimedOut: false };
+    this.#processModels.set(connection, state);
+    return state;
   }
 
   takeKeptProbe(): string | null {
@@ -258,7 +270,8 @@ export class AcpConfiguration {
     let selected = opening;
     if (this.#answeredEfforts?.connection !== connection) this.#answeredEfforts = { connection, models: new Map() };
     const answeredEfforts = this.#answeredEfforts.models;
-    this.#processModel = null;
+    const processModel = this.#processModel(connection);
+    processModel.value = null;
     for (const model of models) {
       const response = yield* this.#requestBeforeEffect(
         () => connection.setSessionConfigOption({ sessionId: probe.sessionId, configId: option.id, value: model.id }),
@@ -289,7 +302,7 @@ export class AcpConfiguration {
         "session/set_config_option",
       );
     }
-    this.#processModel = null;
+    processModel.value = null;
     logger.info("An agent reported the reasoning efforts of its models.", {
       provider: this.options.provider,
       models: models.length,
@@ -416,18 +429,19 @@ export class AcpConfiguration {
         thread.configOptions = response.configOptions;
       }
       const connection = yield* providerSync(() => this.#connection(thread));
-      const processWide = category === "model" && this.options.processWideModel === true;
-      if (processWide) {
-        if (this.#processModel?.connection === connection && this.#processModel.value === selected) {
+      const processModel =
+        category === "model" && this.options.processWideModel ? this.#processModel(connection) : null;
+      if (processModel) {
+        if (processModel.value === selected) {
           thread.currentModelId = selected;
           thread.configOptions = thread.configOptions.map((entry) =>
             entry === option ? { ...option, currentValue: selected } : entry,
           );
           continue;
         }
-        this.#processModel = null;
-        if (this.#modelSetsInFlight > 0) this.#modelSetsOverlapped = true;
-        this.#modelSetsInFlight += 1;
+        processModel.value = null;
+        if (processModel.setsInFlight > 0) processModel.setsOverlapped = true;
+        processModel.setsInFlight += 1;
       }
       const request = this.#setConfigOption(thread, option.id, selected, () =>
         connection.setSessionConfigOption({
@@ -444,29 +458,27 @@ export class AcpConfiguration {
             : Effect.fail(failure),
         ),
       );
-      const response = processWide
+      const response = processModel
         ? yield* request.pipe(
             Effect.tap(() =>
               Effect.sync(() => {
-                if (!this.#modelSetsOverlapped && this.#modelSetTimedOut !== connection) {
-                  this.#processModel = { connection, value: selected };
-                }
+                if (!processModel.setsOverlapped && !processModel.setTimedOut) processModel.value = selected;
               }),
             ),
             Effect.tapError((error) =>
               Effect.sync(() => {
-                if (error.cause instanceof TimeoutError) this.#modelSetTimedOut = connection;
+                if (error.cause instanceof TimeoutError) processModel.setTimedOut = true;
               }),
             ),
             Effect.onInterrupt(() =>
               Effect.sync(() => {
-                this.#modelSetTimedOut = connection;
+                processModel.setTimedOut = true;
               }),
             ),
             Effect.ensuring(
               Effect.sync(() => {
-                this.#modelSetsInFlight -= 1;
-                if (this.#modelSetsInFlight === 0) this.#modelSetsOverlapped = false;
+                processModel.setsInFlight -= 1;
+                if (processModel.setsInFlight === 0) processModel.setsOverlapped = false;
               }),
             ),
           )
@@ -518,13 +530,14 @@ export class AcpConfiguration {
     value: string,
     models: readonly AcpModel[],
   ): Effect.Effect<void, ProviderClientOperationError> {
-    this.#processModel = null;
-    return this.#timed("session/set_model", () =>
-      this.#connection(thread).request("session/set_model", {
+    return this.#timed("session/set_model", () => {
+      const connection = this.#connection(thread);
+      this.#processModel(connection).value = null;
+      return connection.request("session/set_model", {
         sessionId: thread.id,
         modelId: value,
-      }),
-    ).pipe(
+      });
+    }).pipe(
       Effect.asVoid,
       Effect.catch((failure) => {
         const unsaved = this.options.modelSetUnsaved;
