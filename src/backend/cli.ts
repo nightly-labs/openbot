@@ -1434,20 +1434,47 @@ export function runInLoginShell(
 const LOGIN_PATH_TTL_MS = 60_000;
 
 let loginPath: { value: Deferred.Deferred<readonly string[]>; readAt: number } | null = null;
+let loginPathRefreshing = false;
 
-export const loginSearchPath = Effect.fn("Cli.loginSearchPath")(function* () {
-  if (loginPath && Date.now() - loginPath.readAt < LOGIN_PATH_TTL_MS) return yield* Deferred.await(loginPath.value);
-  const value = Deferred.makeUnsafe<readonly string[]>();
-  loginPath = { value, readAt: Date.now() };
-  const exit = yield* Effect.exit(
-    runInLoginShell('printf %s "$PATH"').pipe(
-      Effect.catch(() => Effect.succeed("")),
-      Effect.map((stdout) => stdout.split(/\r?\n/u).pop()?.trim() ?? ""),
-      Effect.map((shellPath) => [
-        ...new Set([...shellPath.split(delimiter), ...(process.env.PATH ?? "").split(delimiter)].filter(Boolean)),
-      ]),
+const readLoginPath = (): Effect.Effect<readonly string[]> =>
+  runInLoginShell('printf %s "$PATH"').pipe(
+    Effect.catch(() => Effect.succeed("")),
+    Effect.map((stdout) => stdout.split(/\r?\n/u).pop()?.trim() ?? ""),
+    Effect.map((shellPath) => [
+      ...new Set([...shellPath.split(delimiter), ...(process.env.PATH ?? "").split(delimiter)].filter(Boolean)),
+    ]),
+  );
+
+const refreshLoginPath = Effect.fn("Cli.refreshLoginPath")(function* () {
+  if (loginPathRefreshing) return;
+  loginPathRefreshing = true;
+  yield* Effect.forkDetach(
+    Effect.gen(function* () {
+      const folders = yield* readLoginPath();
+      const value = Deferred.makeUnsafe<readonly string[]>();
+      yield* Deferred.succeed(value, folders);
+      loginPath = { value, readAt: Date.now() };
+    }).pipe(
+      Effect.ignore,
+      Effect.ensuring(
+        Effect.sync(() => {
+          loginPathRefreshing = false;
+        }),
+      ),
     ),
   );
+});
+
+export const loginSearchPath = Effect.fn("Cli.loginSearchPath")(function* () {
+  const current = loginPath;
+  if (current) {
+    if (Date.now() - current.readAt >= LOGIN_PATH_TTL_MS && Deferred.isDoneUnsafe(current.value))
+      yield* refreshLoginPath();
+    return yield* Deferred.await(current.value);
+  }
+  const value = Deferred.makeUnsafe<readonly string[]>();
+  loginPath = { value, readAt: Date.now() };
+  const exit = yield* Effect.exit(readLoginPath());
   yield* Deferred.done(value, exit);
   return yield* exit;
 }, Effect.uninterruptible);

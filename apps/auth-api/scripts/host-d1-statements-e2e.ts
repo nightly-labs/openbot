@@ -54,11 +54,14 @@ function tableDatabases(): Map<string, Database> {
 }
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((entry) => {
-    const path = join(directory, entry);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.tsx?$/u.test(entry) && !/\.test\.tsx?$/u.test(entry) ? [path] : [];
-  });
+  return readdirSync(directory)
+    .sort()
+    .flatMap((entry) => {
+      const path = join(directory, entry);
+      if (entry === "vendor") return [];
+      if (statSync(path).isDirectory()) return sourceFiles(path);
+      return /\.tsx?$/u.test(entry) && !/\.test\.tsx?$/u.test(entry) ? [path] : [];
+    });
 }
 
 function templateExpression(source: string, from: number): { expression: string; end: number } {
@@ -145,8 +148,32 @@ function closingParen(source: string, open: number): number {
 const tables = tableDatabases();
 const files = sourceFiles(join(AUTH_API, "src"));
 const parsed = new Map<string, { source: string; groups: Literal[] }>();
-const constants = new Map<string, string>();
-const functions = new Map<string, string>();
+type Definition = { readonly file: string; readonly text: string };
+const constants = new Map<string, Definition>();
+const functions = new Map<string, Definition>();
+const fileConstants = new Map<string, Map<string, Definition>>();
+const fileFunctions = new Map<string, Map<string, Definition>>();
+
+function define(
+  shared: Map<string, Definition>,
+  byFile: Map<string, Map<string, Definition>>,
+  name: string,
+  definition: Definition,
+): void {
+  if (!shared.has(name)) shared.set(name, definition);
+  const local = byFile.get(definition.file) ?? new Map<string, Definition>();
+  local.set(name, definition);
+  byFile.set(definition.file, local);
+}
+
+function lookup(
+  shared: Map<string, Definition>,
+  byFile: Map<string, Map<string, Definition>>,
+  name: string,
+  file: string,
+): Definition | undefined {
+  return byFile.get(file)?.get(name) ?? shared.get(name);
+}
 
 for (const file of files) {
   const source = readFileSync(file, "utf8");
@@ -157,33 +184,33 @@ for (const file of files) {
     const name = source
       .slice(Math.max(0, group.start - 80), group.start)
       .match(/const\s+([A-Za-z_0-9]+)\s*=\s*$/u)?.[1];
-    if (name) constants.set(name, group.text);
+    if (name) define(constants, fileConstants, name, { file, text: group.text });
   }
   for (const match of source.matchAll(/function\s+([A-Za-z_0-9]+)\s*\(/gu)) {
     const start = match.index;
     const end = source.indexOf("\n}", start);
     const name = match[1];
     if (!name) continue;
-    functions.set(
-      name,
-      found
+    define(functions, fileFunctions, name, {
+      file,
+      text: found
         .filter((literal) => literal.start > start && literal.end < end)
         .map((literal) => literal.text)
         .join(" "),
-    );
+    });
   }
 }
 
-function resolved(text: string, depth = 0): string {
+function resolved(text: string, file: string, depth = 0): string {
   if (depth > RESOLVE_DEPTH) return text;
   return text.replace(/\$\{([^}]*)\}/gu, (whole, expression: string) => {
     const trimmed = expression.trim();
     const name = trimmed.match(/^([A-Za-z_0-9]+)$/u)?.[1];
-    const constant = name ? constants.get(name) : undefined;
-    if (constant !== undefined) return resolved(constant, depth + 1);
+    const constant = name ? lookup(constants, fileConstants, name, file) : undefined;
+    if (constant !== undefined) return resolved(constant.text, constant.file, depth + 1);
     const called = trimmed.match(/^([A-Za-z_0-9]+)\(/u)?.[1];
-    const body = called ? functions.get(called) : undefined;
-    if (body !== undefined) return resolved(body, depth + 1);
+    const body = called ? lookup(functions, fileFunctions, called, file) : undefined;
+    if (body !== undefined) return resolved(body.text, body.file, depth + 1);
     return whole;
   });
 }
@@ -249,7 +276,7 @@ for (const file of files) {
   if (!entry || !SQL_VERB.test(entry.source)) continue;
   const name = relative(AUTH_API, file);
   for (const group of entry.groups) {
-    const sql = resolved(group.text);
+    const sql = resolved(group.text, file);
     if (!SQL_VERB.test(sql)) continue;
     const byDatabase = referenced(sql, TABLE_REFERENCE);
     if (crossesHost(byDatabase)) record(name, "statement", sql, lineOf(entry.source, group.start), byDatabase);
@@ -259,10 +286,13 @@ for (const file of files) {
     const close = closingParen(entry.source, open);
     const inside = entry.groups.filter((group) => group.start > open && group.end < close).map((group) => group.text);
     const called = [...entry.source.slice(open, close).matchAll(/\b([A-Za-z_0-9]+)\(/gu)].flatMap((call) => {
-      const body = call[1] ? functions.get(call[1]) : undefined;
+      const body = call[1] ? lookup(functions, fileFunctions, call[1], file) : undefined;
       return body === undefined ? [] : [body];
     });
-    const sql = [...inside, ...called].map((text) => resolved(text)).join(";\n");
+    const sql = [
+      ...inside.map((text) => resolved(text, file)),
+      ...called.map((body) => resolved(body.text, body.file)),
+    ].join(";\n");
     const writes = referenced(sql, TABLE_WRITE);
     if (crossesHost(writes)) record(name, "batch", sql, lineOf(entry.source, match.index), writes);
   }

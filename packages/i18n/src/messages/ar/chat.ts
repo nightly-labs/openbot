@@ -268,6 +268,7 @@ export const messages = {
   "chat.marker.openRoutine": "فتح المهمة الدورية {name}",
   "chat.marker.openRoutineThread": "فتح السلسلة",
   "chat.marker.openRoutineThreadOf": "فتح سلسلة {name}",
+  "chat.marker.openThread": "فتح السلسلة {name}",
   "chat.marker.unavailable": "غير متاح",
   "chat.marker.contextReset": "بدأت دردشة جديدة",
   "chat.marker.instructionsView": "عرض",
