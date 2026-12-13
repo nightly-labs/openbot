@@ -110,6 +110,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Melding verstuurd",
   "sitePage.report.sentBody": "Bedankt. We hebben je melding ontvangen.",
   "sitePage.report.home": "Naar de startpagina",
+  "sitePage.artifact.unavailablePageTitle": "Artefact niet beschikbaar — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Dit artefact is niet beschikbaar",
+  "sitePage.artifact.goneBody": "De eigenaar heeft het verwijderd, het is verlopen of OpenBot heeft het geblokkeerd.",
+  "sitePage.artifact.missingBody": "De link is niet juist. Vraag de eigenaar om een nieuwe link.",
+  "sitePage.artifact.home": "Naar de startpagina",
   "sitePage.pricing.title": "OpenBot-prijzen",
   "sitePage.pricing.description":
     "Gehoste servers en een licentie voor teams. Voor persoonlijk gebruik op je eigen computer is OpenBot gratis.",

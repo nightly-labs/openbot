@@ -29,6 +29,8 @@ import {
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  SIGNAL_MESSAGE_BYTES_LIMIT,
+  SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
@@ -75,6 +77,7 @@ import {
   decodeGoogleOAuthTokenRequest,
   exchangeGoogleToken,
   GOOGLE_OAUTH_REQUEST_BYTES_LIMIT,
+  googleAppsOverLimit,
   googleOAuthError,
 } from "./google-oauth";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
@@ -329,7 +332,16 @@ export function createRemoteApiApp(
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
     return entry.isEntry ? "keep" : "unavailable";
   };
-  const app = new Elysia()
+  const app = new Elysia({
+    websocket: {
+      idleTimeout: 120,
+      maxPayloadLength: SIGNAL_MESSAGE_BYTES_LIMIT,
+      backpressureLimit: 1024 * 1024,
+      closeOnBackpressureLimit: true,
+      perMessageDeflate: false,
+      sendPings: true,
+    },
+  })
     .get("/health/live", () => ({ service: "openbot-remote-api", status: "live", commit: config.sourceCommit }))
     .get("/health/ready", () => ({ service: "openbot-remote-api", status: "ready" }))
     .get("/health/turn", async ({ set }) => {
@@ -620,9 +632,23 @@ export function createRemoteApiApp(
         const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
         if (!input) return googleOAuthError(400, "invalid_request");
         const quota = signal.googleMcpQuota(claims, input.usage);
+        const apps = input.apps;
+        const receipt = apps?.receipt;
+        const paidCredits =
+          apps && receipt
+            ? await runtime.runPromise(
+                Effect.gen(function* () {
+                  const tokens = yield* SignalTokens;
+                  if (!tokens.verifyGoogleAppsReceipt) return 0;
+                  return yield* tokens.verifyGoogleAppsReceipt(receipt, claims.hostId, apps.month);
+                }).pipe(Effect.orElseSucceed(() => 0)),
+              )
+            : 0;
         const answer = quota.overLimit
           ? googleOAuthError(429, "daily_limit")
-          : await exchangeGoogleToken(google, input, request.signal);
+          : apps && googleAppsOverLimit(apps.calls, paidCredits)
+            ? googleOAuthError(429, "monthly_limit")
+            : await exchangeGoogleToken(google, input, request.signal);
         answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
         if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
         return answer;
@@ -732,13 +758,21 @@ export function createRemoteApiApp(
       },
       { parse: "none" },
     )
+    .ws(SIGNAL_TEAM_RELAY_PATH, {
+      open(ws) {
+        signal.openTeamRelay(
+          ws,
+          signalClientIp(ws.remoteAddress, ws.data.request.headers.get("x-forwarded-for"), config.trustProxy),
+        );
+      },
+      message(ws, message) {
+        signal.teamRelays.receive(ws.id, message);
+      },
+      close(ws) {
+        signal.teamRelays.disconnect(ws.id);
+      },
+    })
     .ws("/v1/signal", {
-      idleTimeout: 120,
-      maxPayloadLength: 64 * 1024,
-      backpressureLimit: 1024 * 1024,
-      closeOnBackpressureLimit: true,
-      perMessageDeflate: false,
-      sendPings: true,
       open(ws) {
         signal.connect(socketAdapter(ws, config.trustProxy));
       },
@@ -1147,6 +1181,10 @@ export function prometheusMetrics(
       : []),
     "# TYPE openbot_remote_turn_relay_available gauge",
     ...relays.map((relay) => `openbot_remote_turn_relay_available{host="${relay.host}"} ${relay.available ? 1 : 0}`),
+    "# TYPE openbot_remote_team_relay_pairs gauge",
+    `openbot_remote_team_relay_pairs ${signal.teamRelays.reservedPairs}`,
+    "# TYPE openbot_remote_team_relay_bytes_total counter",
+    `openbot_remote_team_relay_bytes_total ${signal.teamRelays.forwardedBytes}`,
     "# TYPE openbot_remote_signal_sockets gauge",
     `openbot_remote_signal_sockets ${metrics.activeSockets}`,
     "# TYPE openbot_remote_peer_connections gauge",

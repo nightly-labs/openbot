@@ -189,6 +189,13 @@ export class RoutineScheduler implements RoutineDueSource {
     if (oldest !== undefined) this.#deliveryTimezones.delete(oldest);
   }
 
+  deliveryTimezone(deliveryId: string): { timezone: string; userTimezone: boolean } {
+    const timezone = this.#deliveryTimezones.get(deliveryId);
+    return timezone === undefined
+      ? { timezone: this.#timezone(), userTimezone: false }
+      : { timezone, userTimezone: true };
+  }
+
   turnSenderTimezone(agentId: string, turnId: string): string | undefined {
     for (const { delivery } of this.#mailbox.findDeliveriesByTurn(agentId, turnId)) {
       const timezone = delivery.sender.kind === "user" ? this.#deliveryTimezones.get(delivery.id) : undefined;

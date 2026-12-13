@@ -338,6 +338,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Sehr hoch",
   "mobile.agent.runtime.effort.max": "Maximal",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Dauerhaft",
   "mobile.agent.runtime.loadingModels": "Modelle werden geladen…",
   "mobile.agent.runtime.noModels": "Für diesen Anbieter sind keine Modelle verfügbar.",
   "mobile.agent.runtime.searchModels": "Modelle suchen",
@@ -452,7 +453,7 @@ export const messages = {
   "mobile.agent.voice.title": "Sprachgespräch",
   "mobile.agent.voice.default": "Standard",
   "mobile.agent.voice.footer":
-    "Alle, die mit {name} ein Sprachgespräch führen, hören diese Stimme. Bei „Standard“ hört jede Person die GPT Live Voice aus ihren eigenen Einstellungen.",
+    "Alle, die mit {name} ein Sprachgespräch führen, hören diese Stimme. Bei „Standard“ hört jede Person die GPT Live Voice aus ihren eigenen Einstellungen. Änderungen gelten ab dem nächsten Sprachgespräch.",
   "mobile.agent.voice.footerReadOnly":
     "Alle, die mit {name} ein Sprachgespräch führen, hören diese Stimme. Bei „Standard“ hört jede Person die GPT Live Voice aus ihren eigenen Einstellungen. Nur wer {name} verwalten darf, kann sie ändern.",
   "mobile.agent.voice.loadFailed": "Die Stimme konnte nicht geladen werden.",

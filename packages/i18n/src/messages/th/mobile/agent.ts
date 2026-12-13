@@ -321,6 +321,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "สูงมาก",
   "mobile.agent.runtime.effort.max": "สูงสุด",
   "mobile.agent.runtime.effort.ultra": "อัลตรา",
+  "mobile.agent.runtime.effort.persistent": "ต่อเนื่อง",
   "mobile.agent.runtime.loadingModels": "กำลังโหลดโมเดล…",
   "mobile.agent.runtime.noModels": "ไม่มีโมเดลสำหรับผู้ให้บริการนี้",
   "mobile.agent.runtime.searchModels": "ค้นหาโมเดล",
@@ -424,7 +425,7 @@ export const messages = {
   "mobile.agent.voice.title": "บทสนทนาด้วยเสียง",
   "mobile.agent.voice.default": "ค่าเริ่มต้น",
   "mobile.agent.voice.footer":
-    "ทุกคนที่สนทนาด้วยเสียงกับ {name} จะได้ยินเสียงนี้ เมื่อเลือก ค่าเริ่มต้น แต่ละคนจะได้ยินเสียงสด GPT ที่ตนเลือกไว้ในการตั้งค่าของตนเอง",
+    "ทุกคนที่สนทนาด้วยเสียงกับ {name} จะได้ยินเสียงนี้ เมื่อเลือก ค่าเริ่มต้น แต่ละคนจะได้ยินเสียงสด GPT ที่ตนเลือกไว้ในการตั้งค่าของตนเอง การเปลี่ยนแปลงจะมีผลในบทสนทนาด้วยเสียงครั้งถัดไป",
   "mobile.agent.voice.footerReadOnly":
     "ทุกคนที่สนทนาด้วยเสียงกับ {name} จะได้ยินเสียงนี้ เมื่อเลือก ค่าเริ่มต้น แต่ละคนจะได้ยินเสียงสด GPT ที่ตนเลือกไว้ในการตั้งค่าของตนเอง เฉพาะผู้ที่จัดการ {name} ได้เท่านั้นที่เปลี่ยนได้",
   "mobile.agent.voice.loadFailed": "โหลดเสียงไม่ได้",

@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "../input-limits";
 import { isBoundedString, isIdentifier } from "../ipc-bounded-values";
 import { isDynamicRecord, isNumber, isString } from "../runtime-values";
+import { teamRoutePathname } from "./route-pathname";
 
 export const TEAM_BROWSER_VIEW_CAPABILITY = "browser-view";
 export const TEAM_BROWSER_VIEW_FRAME_POINT_CAPABILITY = "browser-view-frame-point";
@@ -435,5 +436,5 @@ function dimension(value: number): number {
 }
 
 function pathname(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }

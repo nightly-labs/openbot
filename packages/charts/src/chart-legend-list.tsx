@@ -11,14 +11,22 @@ export type LegendListItem = Readonly<{
   progress?: number;
 }>;
 
+const ROW_WITH_TRACK_HEIGHT = 44;
+
 export function ChartLegendList(props: {
   items: readonly LegendListItem[];
   active: number | null;
   onActive: (index: number | null) => void;
+  maxHeight?: number | undefined;
 }) {
   const isFaded = (index: number) => props.active !== null && props.active !== index;
+  const compact = () => props.maxHeight !== undefined && props.items.length * ROW_WITH_TRACK_HEIGHT > props.maxHeight;
   return (
-    <ul class="openbot-chart-radial-legend" aria-hidden="true">
+    <ul
+      class={["openbot-chart-radial-legend", { "is-fitted": props.maxHeight !== undefined }]}
+      style={props.maxHeight === undefined ? undefined : { "max-height": `${props.maxHeight}px` }}
+      aria-hidden="true"
+    >
       <For each={props.items} keyed={false}>
         {(item, index) => (
           <li
@@ -37,7 +45,7 @@ export function ChartLegendList(props: {
                 {(share) => <span class="openbot-chart-radial-legend-share">{share()}</span>}
               </Show>
             </span>
-            <Show when={item().progress !== undefined}>
+            <Show when={!compact() && item().progress !== undefined}>
               <span class="openbot-chart-radial-legend-track">
                 <span
                   class="openbot-chart-radial-legend-bar"

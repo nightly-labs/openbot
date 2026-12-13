@@ -262,6 +262,7 @@ export interface WorkflowCanvasProps {
   frame?: "window" | undefined;
   server?: string | undefined;
   agentProgress?: ((agentId: string) => WorkflowAgentProgress | undefined) | undefined;
+  fitCover?: (() => number) | undefined;
   onGraphChange: (graph: WorkflowGraph) => void;
   onRun: (input: { fromNodeId?: string }) => void;
   onRunStep: (nodeId: string, takes?: number) => void;
@@ -706,6 +707,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     },
     error: (id) => runStateOf(id)?.error,
     resultsOf: (id) => runStateOf(id)?.results ?? [],
+    listsResults: (id) => kindOf(id) !== "approval",
     pendingOf: (id) => (kindOf(id) === "image" ? (runStateOf(id)?.pending ?? []) : []),
     duplicate: (id) => duplicateNodes([id]),
     resetSize: (id) => resetSize(id),
@@ -1477,16 +1479,19 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     setFollowing(undefined);
   };
   onCleanup(() => cancelAnimationFrame(followFrame));
+  let fitted = false;
   const moveCamera = (next: Camera, byUser = true) => {
     stopGlide();
     if (byUser) stopFollow();
     cameraMoved ||= byUser;
+    fitted = false;
     placeCamera(next);
   };
   const glideTo = (next: Camera, motion: CameraMotion) => {
     stopGlide();
     stopFollow();
     cameraMoved = true;
+    fitted = false;
     const goal = { ...next, scale: clampScale(next.scale) };
     glide.goal = goal;
     if (viewport) viewport.dataset.cameraMoving = "";
@@ -1510,7 +1515,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     glideTo(zoomAround(scale, { x: view().width / 2, y: view().height / 2 }, target()), "step");
   const zoomBy = (factor: number) => zoomTo(target().scale * factor);
   const fitView = (byUser: boolean) => {
-    const { width, height } = view();
+    const { width: full, height } = view();
+    const width = full - Math.min(props.fitCover?.() ?? 0, full / 2);
     const boxes = [
       ...live().flatMap((node) => {
         const box = boxOf(node.id);
@@ -1533,12 +1539,22 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     );
     const next = {
       scale,
-      x: (width - (right - left) * scale) / 2 - left * scale,
-      y: (height - (bottom - top) * scale) / 2 - top * scale,
+      x: Math.max((width - (right - left) * scale) / 2, FIT_MARGIN) - left * scale,
+      y: Math.max((height - (bottom - top) * scale) / 2, FIT_MARGIN) - top * scale,
     };
     if (byUser) glideTo(next, "flight");
     else moveCamera(next, false);
+    fitted = true;
   };
+  createEffect(
+    () => props.fitCover?.() ?? 0,
+    (cover, previous) => {
+      if (previous === undefined || cover === previous || !(fitted || !cameraMoved)) return;
+      untrack(() => {
+        if (!following()) fitView(true);
+      });
+    },
+  );
 
   const endTidy = (land: boolean) => {
     const goals = tidyGoals;

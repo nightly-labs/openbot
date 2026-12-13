@@ -172,6 +172,7 @@ import {
 } from "./protocol";
 import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
+import { windowsPowerShellPathEnv } from "./windows-powershell-path";
 
 interface ProviderCliCommand {
   readonly argv: readonly string[];
@@ -340,6 +341,7 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
       const saved = savedKey();
       return {
+        ...windowsPowerShellPathEnv(process.env),
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
@@ -519,6 +521,11 @@ const MISTRAL_ENV: Readonly<Record<string, string>> = {
   VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG: "true",
 };
 
+const MISTRAL_SIGN_IN_ON_OTHER_DEVICE_ENV: Readonly<Record<string, string>> = {
+  ...MISTRAL_ENV,
+  VIBE_CLI_OIDC_FLOW: "device",
+};
+
 const MISTRAL_ARGV: readonly string[] = [];
 
 export interface ProviderClientContext {
@@ -547,6 +554,7 @@ export interface ProviderClientContext {
   readonly customAgents?: CustomAgentSource;
   readonly promptCacheTtl?: () => PromptCacheTtl;
   readonly claudeUserSetup?: () => boolean;
+  readonly promptSuggestions?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
   readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
   readonly claudeCompactWindow?: () => number | null;
@@ -928,6 +936,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.launchProcess,
         context.waitsForPerson,
         claudeUserSetupDirectory(context),
+        context.promptSuggestions,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1505,7 +1514,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       kind: "acp-delegated",
       methodId: "browser-auth-delegated",
       argv: MISTRAL_ARGV,
-      env: MISTRAL_ENV,
+      env: MISTRAL_SIGN_IN_ON_OTHER_DEVICE_ENV,
       timeoutMs: CLI_LOGIN_TIMEOUT_MS,
     },
     signOut: { argv: MISTRAL_ARGV, env: () => ({ ...MISTRAL_ENV }), timeoutMs: 30_000, acpLogout: "_auth/signOut" },

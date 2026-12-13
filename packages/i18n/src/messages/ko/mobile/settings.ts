@@ -78,6 +78,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "기기 연결을 해제할 수 없어요.",
   "mobile.settings.dictation.footer":
     "음성 대화와 받아쓰기에서 휴대폰 음성 인식에 말하는 언어예요. 자동은 입력할 때 쓰는 키보드의 언어를 사용하고, 없으면 휴대전화 설정에서 지원되는 첫 번째 언어를 사용해요.",
+  "mobile.settings.dictation.serviceFooter":
+    "음성 대화와 받아쓰기에서 말하는 언어예요. 자동이면 음성 서비스가 언어를 알아내요.",
   "mobile.settings.dictation.automatic": "자동",
   "mobile.settings.appearance.title": "화면 모드",
   "mobile.settings.appearance.footer": "시스템은 기기의 화면 모드를 따라요.",
@@ -490,6 +492,8 @@ export const messages = {
     "음성 대화에서 에이전트가 답하는 동안 말하면 답변이 멈추고 에이전트가 사용자의 말을 듣습니다. 짧은 소리만 내면 답변이 계속됩니다. 헤드폰을 쓰거나, 휴대폰이 에코를 제거할 수 있으면 스피커에서도 작동합니다.",
   "mobile.settings.voice.languages.title": "선호 언어",
   "mobile.settings.voice.languages.rowFooter": "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다. 말하는 언어는 받아쓰기 언어에서 설정하세요.",
   "mobile.settings.voice.languages.search": "언어 검색",
   "mobile.settings.voice.languages.chosen": "내 언어",
   "mobile.settings.voice.languages.all": "모든 언어",

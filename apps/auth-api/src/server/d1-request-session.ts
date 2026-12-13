@@ -189,23 +189,27 @@ export async function withD1RequestSession(
     const session = new D1RequestSession(source, "primary", null, requestBookmark(request));
     return withBookmark(request, await requestSessions.run(session, handle), session.latestBookmark());
   }
-  const replica = new D1RequestSession(source, "replica", requestBookmark(request));
-  const response = await requestSessions.run(replica, handle);
-  if (!replica.replicaMissedRow || !REFUSALS_TO_RECHECK.has(response.status))
-    return withBookmark(request, response, replica.latestBookmark());
-  await response.body?.cancel();
-  const recheck = new D1RequestSession(source, "recheck", null);
-  const confirmed = await requestSessions.run(recheck, handle);
-  return withBookmark(request, confirmed, newerAccountBookmark(replica.latestBookmark(), recheck.latestBookmark()));
+  const { value, bookmark } = await withD1ReplicaReads(source, requestBookmark(request), handle, async (response) => {
+    if (!REFUSALS_TO_RECHECK.has(response.status)) return false;
+    await response.body?.cancel();
+    return true;
+  });
+  return withBookmark(request, value, bookmark);
 }
 
 export async function withD1ReplicaReads<T>(
   source: D1Database,
   bookmark: D1SessionBookmark | null,
   handle: () => Promise<T>,
+  shouldRecheck?: (value: T) => boolean | Promise<boolean>,
 ): Promise<{ readonly value: T; readonly bookmark: D1SessionBookmark | null }> {
   const session = new D1RequestSession(source, "replica", bookmark);
   const value = await requestSessions.run(session, handle);
+  if (session.replicaMissedRow && shouldRecheck && (await shouldRecheck(value))) {
+    const recheck = new D1RequestSession(source, "recheck", null);
+    const confirmed = await requestSessions.run(recheck, handle);
+    return { value: confirmed, bookmark: newerAccountBookmark(session.latestBookmark(), recheck.latestBookmark()) };
+  }
   return { value, bookmark: session.latestBookmark() };
 }
 

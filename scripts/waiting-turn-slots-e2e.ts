@@ -191,6 +191,7 @@ const memory: HostMemory = {
   turnLimit: () => 1,
   reserveTurn: () => () => {},
   subscribe: () => () => {},
+  recentShortage: () => false,
   hostedPlan: false,
 };
 const unused = () => Effect.die(new Error("Not used by this check."));

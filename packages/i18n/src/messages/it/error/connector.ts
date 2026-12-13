@@ -2,18 +2,18 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "Questa build di OpenBot non ha una GitHub App.",
-  "error.connector.githubDenied": "L'accesso a GitHub è stato rifiutato.",
-  "error.connector.githubCodeExpired": "Il codice di GitHub è scaduto. Connetti di nuovo GitHub.",
-  "error.connector.githubDeviceFlowDisabled": "La GitHub App non consente l'accesso tramite dispositivo.",
-  "error.connector.githubClientUnknown": "GitHub non riconosce il Client ID di questa GitHub App.",
-  "error.connector.githubUnexpected": "GitHub ha inviato una risposta inattesa: {detail}",
-  "error.connector.githubUnreachable": "OpenBot non riesce a raggiungere GitHub: {detail}",
+  "error.connector.githubUnavailable": "Questa build di OpenBot non ha un’app GitHub.",
+  "error.connector.githubDenied": "L’accesso a GitHub è stato rifiutato.",
+  "error.connector.githubCodeExpired": "Il codice GitHub è scaduto. Connetti di nuovo GitHub.",
+  "error.connector.githubDeviceFlowDisabled": "L’app GitHub non consente l’accesso da dispositivo.",
+  "error.connector.githubClientUnknown": "GitHub non riconosce il Client ID di questa app GitHub.",
+  "error.connector.githubUnexpected": "GitHub ha dato una risposta imprevista: {detail}",
+  "error.connector.githubUnreachable": "OpenBot non riesce a connettersi a GitHub: {detail}",
   "error.connector.githubOffline":
     "OpenBot non riesce a raggiungere GitHub. Controlla la connessione a internet e le impostazioni DNS del computer o del server su cui gira OpenBot, poi riprova.",
-  "error.connector.githubExpired": "La connessione a GitHub è scaduta. Connetti di nuovo GitHub.",
-  "error.connector.githubFileUnreadable": "Il file di connessione a GitHub non è leggibile.",
-  "error.connector.githubFileTooLarge": "Il file di connessione a GitHub è troppo grande.",
+  "error.connector.githubExpired": "Connessione a GitHub scaduta. Connetti di nuovo GitHub.",
+  "error.connector.githubFileUnreadable": "Il file della connessione a GitHub è illeggibile.",
+  "error.connector.githubFileTooLarge": "Il file della connessione a GitHub è troppo grande.",
   "error.connector.nearSignIn": "Accedi a OpenBot per usare il wallet crypto.",
   "error.connector.nearServiceUnavailable": "Il servizio del wallet crypto non è disponibile. Riprova più tardi.",
   "error.connector.nearWalletNotFound": "Questo wallet non appartiene a questo account o server OpenBot.",
@@ -50,31 +50,31 @@ export const messages = {
   "error.connector.nearRuleFull": "Una regola di pagamento può avere al massimo {limit} destinatari.",
   "error.connector.nearRulesFull": "Il wallet può avere al massimo {limit} regole di pagamento.",
   "error.connector.onePasswordCliMissing":
-    "OpenBot non trova la CLI di 1Password. Installala e attiva la sua integrazione nell'app 1Password, oppure usa un token di service account.",
+    "OpenBot non trova la CLI di 1Password. Installala e attiva la sua integrazione nell’app 1Password, oppure usa un token di account di servizio.",
   "error.connector.onePasswordCliInstallFailed":
-    "OpenBot non è riuscito a installare la CLI di 1Password. Controlla la connessione a internet e riprova.",
+    "OpenBot non è riuscito a installare la CLI di 1Password. Controlla la connessione a internet, poi riprova.",
   "error.connector.onePasswordCliSignedOut":
-    "La CLI di 1Password non ha effettuato l'accesso. Attiva la sua integrazione nell'app 1Password, poi connetti di nuovo.",
+    "La CLI di 1Password non ha effettuato l’accesso. Attiva la sua integrazione nell’app 1Password, poi connettiti di nuovo.",
   "error.connector.onePasswordAppUnreachable":
     "OpenBot non riesce a raggiungere l'app 1Password. Apri 1Password e sbloccalo. In Impostazioni > Sviluppatore, verifica che «Integra con la CLI di 1Password» sia attivo. Poi riprova.",
-  "error.connector.onePasswordCliFailed": "La CLI di 1Password è fallita: {detail}",
+  "error.connector.onePasswordCliFailed": "La CLI di 1Password non è riuscita: {detail}",
   "error.connector.onePasswordCliForbidden":
     "Il tuo account 1Password non ti permette di creare il vault condiviso o un service account. Chiedi questo permesso a un proprietario o a un amministratore dell'account, oppure chiedigli un token del service account e fai clic su «Usa token».",
-  "error.connector.onePasswordUnexpected": "1Password ha inviato una risposta inattesa: {detail}",
-  "error.connector.onePasswordTokenRejected": "1Password non ha accettato il token del service account.",
+  "error.connector.onePasswordUnexpected": "1Password ha dato una risposta imprevista: {detail}",
+  "error.connector.onePasswordTokenRejected": "1Password non ha accettato il token dell’account di servizio.",
   "error.connector.onePasswordUnreachable":
     "OpenBot non è riuscito a connettersi a 1Password. Controlla la connessione a internet e riprova.",
   "error.connector.onePasswordRateLimited": "1Password ha ricevuto troppe richieste. Attendi qualche minuto e riprova.",
   "error.connector.onePasswordRequestLimit":
     "1Password ha ricevuto troppe richieste dai service account. Riprova tra 1 ora. Se non funziona ancora, il tuo account 1Password ha raggiunto il limite giornaliero: riprova tra 24 ore. Tutti i service account del tuo account contano per questo limite.",
   "error.connector.onePasswordNoVault":
-    "Il service account non può leggere nessun vault. Dagli accesso a un vault e riprova.",
+    "L’account di servizio non può leggere nessuna cassaforte. Dagli accesso a una cassaforte, poi riprova.",
   "error.connector.onePasswordReadFailed":
     "OpenBot non riesce a leggere i tuoi login in 1Password. Disconnetti 1Password e poi ricollegalo.",
-  "error.connector.onePasswordFileUnreadable": "Il file di connessione a 1Password non è leggibile.",
-  "error.connector.onePasswordFileTooLarge": "Il file di connessione a 1Password è troppo grande.",
+  "error.connector.onePasswordFileUnreadable": "Il file della connessione a 1Password è illeggibile.",
+  "error.connector.onePasswordFileTooLarge": "Il file della connessione a 1Password è troppo grande.",
   "error.connector.bitwardenFailed":
-    "Impossibile leggere Bitwarden. Installa la CLI bw, accedi, sbloccala e crea una cartella chiamata Shared with OpenBot. Connetti con una nuova chiave di sessione.",
+    "Impossibile leggere Bitwarden. Installa la CLI bw, accedi, sbloccala e crea una sola cartella chiamata Shared with OpenBot. Connettiti con una nuova chiave di sessione.",
   "error.connector.bitwardenCliMissing":
     "OpenBot non trova la CLI di Bitwarden. Installa bw, verifica che funzioni in un nuovo terminale, poi connetti di nuovo.",
   "error.connector.bitwardenFolderMissing":

@@ -48,6 +48,8 @@ import {
 } from "./feedback-daily-counts";
 import { feedbackOwner } from "./feedback-owner";
 import { GitHubInstallationTokens, GitHubInstallationTokensError } from "./github-installation-tokens";
+import { edgeGitHubResponseCache } from "./github-response-cache";
+import { type GoogleAppsCreditsRoute, GoogleAppsCreditsService } from "./google-apps-credits";
 import { createHostedBilling } from "./hosted-billing";
 import { type HostedServerService, HostedServerServiceError } from "./hosted-server-service";
 import { HostedSiteInputError } from "./hosted-site-contract";
@@ -160,7 +162,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
   return new AuthService({
     repository: authRepository(bindings),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
-    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
+    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings),
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),
@@ -278,6 +280,20 @@ export function requestCreditMedia(): CreditMediaService {
     analytics: accountAnalytics(bindings),
     replicaOwnerReads: tokenOwnerReadsOn(bindings),
   });
+}
+
+export function requestGoogleAppsCredits(): GoogleAppsCreditsRoute {
+  const bindings = requireWorkerBindings(env);
+  const plane = requestRemoteControlPlane();
+  return {
+    authenticateHost: (hostId, machineToken) => plane.authenticateHost(hostId, machineToken),
+    credits: new GoogleAppsCreditsService({
+      database: bindings.DB,
+      billing: billingD1(bindings),
+      now: () => Date.now(),
+      receipt: (input) => plane.issueGoogleAppsReceipt(input),
+    }),
+  };
 }
 
 export const requestCreditMediaPayer = Effect.fn("CreditMedia.requestPayer")(function* (request: Request) {
@@ -412,7 +428,12 @@ export function requestGitHubInstallationTokens(): GitHubInstallationTokens {
   if (githubInstallationTokens?.key !== key) {
     githubInstallationTokens = {
       key,
-      service: new GitHubInstallationTokens({ clientId, privateKey, fetch: (input, init) => fetch(input, init) }),
+      service: new GitHubInstallationTokens({
+        clientId,
+        privateKey,
+        fetch: (input, init) => fetch(input, init),
+        responseCache: edgeGitHubResponseCache(),
+      }),
     };
   }
   return githubInstallationTokens.service;
@@ -435,13 +456,14 @@ export const enforceGitHubTokenRateLimit = Effect.fn("GitHub.enforceTokenRateLim
 
 export const enforceFeedbackSearchRateLimit = Effect.fn("GitHub.enforceFeedbackSearchRateLimit")(function* (
   userId: string,
+  operation: "search" | "follow-up" = "search",
 ) {
   const limiter = requireWorkerBindings(env).FEEDBACK_RATE_LIMITER;
   const unavailable = () =>
     new GitHubInstallationTokensError(503, "feedback_unavailable", "Feedback is not available.");
   if (!limiter) return yield* unavailable();
   const result = yield* Effect.tryPromise({
-    try: () => limiter.limit({ key: `search:${userId}` }),
+    try: () => limiter.limit({ key: `${operation}:${userId}` }),
     catch: unavailable,
   });
   if (!result.success) {

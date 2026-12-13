@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.88.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Discutez avec l’éditeur de workflows à côté du canevas du workflow. Il connaît les étapes que vous avez sélectionnées et affiche chaque étape qu’il modifie.",
+          "Parlez à n’importe quel agent avec la voix de Gemini Live. Activez-la dans Réglages › Voix et ajoutez votre clé API Gemini.",
+          "La page Utilisation indique combien vos forfaits ChatGPT, Claude, Gemini et Grok vous font économiser par rapport aux prix de l’API.",
+          "Supprimez votre compte dans Réglages › Profil. Vous pouvez annuler la suppression pendant 30 jours."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Lorsque votre adresse e-mail contient un domaine mal orthographié, le formulaire de connexion affiche l’adresse corrigée."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Une longue discussion ne ralentit plus lorsque vous remontez loin puis redescendez.",
+          "Quand OpenBot redémarre ou plante pendant qu’un agent traite votre message, l’agent poursuit désormais son travail."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.87.0",
     "date": "2026-12-08",
     "notices": [

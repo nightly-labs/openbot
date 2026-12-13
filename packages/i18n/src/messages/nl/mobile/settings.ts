@@ -78,6 +78,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Kan het apparaat niet loskoppelen.",
   "mobile.settings.dictation.footer":
     "De taal die je tegen de spraakherkenning van de telefoon spreekt, in een spraakgesprek en bij het dicteren. Automatisch gebruikt de taal van het toetsenbord waarmee je typt, en anders de eerste ondersteunde taal uit de instellingen van je telefoon.",
+  "mobile.settings.dictation.serviceFooter":
+    "De taal die je spreekt, in een spraakgesprek en bij het dicteren. Bij Automatisch herkent de spraakdienst de taal zelf.",
   "mobile.settings.dictation.automatic": "Automatisch",
   "mobile.settings.appearance.title": "Weergave",
   "mobile.settings.appearance.footer": "Systeem volgt de weergave van je apparaat.",
@@ -444,6 +446,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Voorkeurstalen",
   "mobile.settings.voice.languages.rowFooter":
     "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. Stel de taal die je spreekt in bij Dicteertaal.",
   "mobile.settings.voice.languages.search": "Talen zoeken",
   "mobile.settings.voice.languages.chosen": "Jouw talen",
   "mobile.settings.voice.languages.all": "Alle talen",

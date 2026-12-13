@@ -79,6 +79,7 @@ export class DynamicIslandCoordinator {
       else resolvedPrompts.delete(agentId);
     }
     const dismissedFailures = previous?.dismissedFailures ?? new Map();
+    const hiddenAgentIds = input.hiddenAgentIds ?? previous?.hiddenAgentIds;
     for (const [agentId, turnId] of dismissedFailures) {
       if (input.failedTurns[agentId] !== turnId) dismissedFailures.delete(agentId);
     }
@@ -111,6 +112,7 @@ export class DynamicIslandCoordinator {
     }
     this.#servers.set(input.serverId, {
       ...input,
+      ...(hiddenAgentIds ? { hiddenAgentIds } : {}),
       activeTurns: { ...input.activeTurns },
       queues: { ...input.queues },
       unreadReplies: { ...input.unreadReplies },

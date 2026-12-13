@@ -23,6 +23,7 @@ import {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
@@ -89,7 +90,7 @@ import { createWebAttachmentMedia } from "./web-attachment-media";
 import { createWebAttachmentFiles, openWebLink } from "./web-attachments";
 import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
-import { useWebLiveVoice, webLiveVoicePort } from "./web-live-voice";
+import { useWebGeminiLive, useWebLiveVoice, webGeminiLivePort, webLiveVoicePort } from "./web-live-voice";
 import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
@@ -240,6 +241,7 @@ export function createWebConversationRuntime(
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
   const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
+  const webGeminiLive = useWebGeminiLive();
   const listeners = new Set<(event: AttachmentImportEvent) => void>();
   const downloadListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
   const attachmentMedia = createWebAttachmentMedia(remote, hostId, undefined, imageCopiesSupported);
@@ -521,6 +523,11 @@ export function createWebConversationRuntime(
       if (!adminRequest || !onHostEvent || hasCapability?.(LIVE_VOICE_CAPABILITY) !== true || !webLiveVoice())
         return undefined;
       return webLiveVoicePort(adminRequest, onHostEvent);
+    },
+    get geminiLive() {
+      if (!adminRequest || !onHostEvent || hasCapability?.(GEMINI_LIVE_VOICE_CAPABILITY) !== true || !webGeminiLive())
+        return undefined;
+      return webGeminiLivePort(adminRequest, onHostEvent);
     },
     get skillCatalog() {
       return skillCatalog?.();

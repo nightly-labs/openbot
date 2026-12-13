@@ -1,4 +1,5 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
+import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
   AddedAgent,
@@ -250,7 +251,7 @@ import type {
   HostLocalServerList,
   MessagingConnectorPage,
 } from "@openbot/team-client/team-admin-requests";
-import type { AgentExportParts, TransferFileParts } from "@openbot/team-client/team-api-requests";
+import type { AgentExportParts, AgentThreadUnread, TransferFileParts } from "@openbot/team-client/team-api-requests";
 import type { NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
@@ -259,6 +260,7 @@ import type { MessageFileTarget } from "@/features/chat/model/message-file-targe
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
 import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
+import type { AgentRecordStore } from "./agent-records";
 import type { MobileConversationStore } from "./conversation-store";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
 import type { PendingApproval } from "./pending-approvals";
@@ -433,6 +435,7 @@ export interface MobileWorkspaceContextValue {
   toggleSectionCollapsed: (serverId: string, sectionId: string, sectionIds: readonly string[]) => void;
   conversationStore: MobileConversationStore;
   liveState: LiveWorkspaceStore;
+  agentRecords: AgentRecordStore<MobileAgent>;
   selectServer: (serverId: string) => void;
   leaveServer: (serverId: string) => Promise<void>;
   removeServer: (serverId: string) => Promise<void>;
@@ -504,6 +507,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canManageGoogleAppsUsage: (serverId: string) => boolean;
+  loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
+  setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
@@ -721,6 +727,7 @@ export interface MobileWorkspaceContextValue {
     input: RoutineCalendarInput,
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
   ) => Promise<RoutineCalendar>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;
@@ -815,6 +822,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
   setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
+  prepareVoiceAgent: (agentId: string, serverId: string) => Promise<void>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;
@@ -841,6 +849,7 @@ export interface MobileWorkspaceContextValue {
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
+  canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
@@ -882,7 +891,11 @@ export interface MobileWorkspaceContextValue {
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
-  loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadAgentTaskConversation: (
+    input: AgentTaskInput,
+    serverId: string,
+    openingChat?: boolean,
+  ) => Promise<ConversationSnapshot>;
   loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
@@ -898,13 +911,19 @@ export interface MobileWorkspaceContextValue {
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
   loadAgentThreadReads: (agentId: string, serverId: string) => Promise<AgentTaskReadState[]>;
+  loadAgentThreadUnread: (serverId: string) => Promise<AgentThreadUnread[]>;
   markAgentThreadRead: (input: MarkAgentTaskReadInput, serverId: string) => Promise<AgentTaskReadState>;
   loadMessagePins: (agentId: string, serverId: string) => Promise<PinnedMessagesSnapshot>;
   setMessagePinned: (input: SetMessagePinnedInput, serverId: string) => Promise<PinnedMessagesSnapshot>;
   askSideQuestion: (input: AskSideQuestionInput, serverId: string) => Promise<string>;
   respondToTaskPrompt: (input: RespondToPromptInput, serverId: string) => Promise<void>;
-  loadConversation: (agentId: string, serverId?: string) => Promise<ConversationSnapshot>;
-  loadConversationAround: (agentId: string, messageId: string, serverId?: string) => Promise<boolean>;
+  loadConversation: (agentId: string, serverId?: string, openingChat?: boolean) => Promise<ConversationSnapshot>;
+  loadConversationAround: (
+    agentId: string,
+    messageId: string,
+    serverId: string,
+    stillFocused: () => boolean,
+  ) => Promise<boolean>;
   loadLatestMessages: (agentId: string, serverId?: string) => Promise<void>;
   loadOlderMessages: (agentId: string, serverId?: string) => Promise<void>;
   respondToPrompt: (agentId: string, input: RespondToPromptInput) => Promise<void>;
@@ -985,6 +1004,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
+  | "canReadThreadUnread"
   | "canAttachThreadFiles"
   | "canPinMessages"
   | "canAskSideQuestion"
@@ -1021,6 +1041,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
   | "canRetryTurn"
   | "canRetryTurnOnModel"

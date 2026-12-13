@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { CatalogFlags, ProbeOptions, ProbeRequest, SeedIds } from "./catalog-site-reads-worker";
 
@@ -51,9 +52,17 @@ function seedSql(): string {
   const manifest = JSON.stringify(MANIFEST);
   const totalBytes = MANIFEST.reduce((sum, file) => sum + file.size, 0);
   const rows = [
+    `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES ('report-owner', 'email:report-owner@example.test', 'report-owner@example.test', 'Report owner', 1, 1);`,
     `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(OWNER)}, 'email:catalog-owner@example.test', 'catalog-owner@example.test', 'Catalog owner', 1, 1);`,
     `INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, status, created_at, updated_at, expires_at) VALUES (${quote(SITE)}, ${quote(OWNER)}, 'probe-site', 'Probe', 'Probe site', 'vanilla', 'active', ${now}, ${now}, ${expires});`,
   ];
+  for (const label of ["report", "expired", "deleted", "blocked", "unrelated"]) {
+    const status = label === "deleted" || label === "blocked" ? label : "active";
+    const description = label === "unrelated" ? "Internal details" : DASHBOARD_ARTIFACT_DESCRIPTION;
+    rows.push(
+      `INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, status, created_at, updated_at, expires_at) VALUES (${quote(label)}, ${quote(OWNER)}, ${quote(`${label}.openbot.site`)}, 'Weekly', ${quote(description)}, 'vanilla', ${quote(status)}, ${now}, ${now}, ${label === "expired" ? now - 1 : expires});`,
+    );
+  }
   for (const uploadId of UPLOADS)
     rows.push(
       `INSERT INTO site_deployments(id, site_id, user_id, status, file_count, total_bytes, manifest_json, site_title, site_description, site_framework, site_spa_fallback, idempotency_key, request_hash, created_at, upload_expires_at) VALUES (${quote(uploadId)}, ${quote(SITE)}, ${quote(OWNER)}, 'uploading', ${MANIFEST.length}, ${totalBytes}, ${quote(manifest)}, 'Probe', 'Probe site', 'vanilla', 0, ${quote(uploadId)}, 'hash', ${now}, ${expires});`,
@@ -355,12 +364,87 @@ async function endedUploadsStop(probe: Probe) {
   );
 }
 
+async function longSearchesAnswer(probe: Probe, ids: Awaited<ReturnType<typeof seed>>) {
+  const description = "Long search probe keeps the marketplace answering for long search text.";
+  const long = await probe(CATALOG_OFF, { op: "seed-skill", name: "Long search", description });
+  if (!long.ok) throw new Error(`Seed failed: ${JSON.stringify(long)}`);
+  const longId = seedId(long, "skillId");
+  const queries = [
+    { label: "100 ASCII characters", query: "x".repeat(100) },
+    { label: "33 three-byte characters", query: "検".repeat(33) },
+    { label: "100 LIKE wildcard characters", query: "%_".repeat(50) },
+  ];
+  for (const { label, query } of queries) {
+    for (const op of ["skills-search", "agents-search"] as const) {
+      const result = await probe(CATALOG_OFF, { op, query });
+      check(
+        `search: ${op} with ${label} answers with no D1 error and no match`,
+        result.ok && result.flags?.length === 0,
+        {
+          code: result.code,
+          flags: result.flags,
+        },
+      );
+    }
+  }
+  const short = await probe(CATALOG_OFF, { op: "skills-search", query: "Catalog probe" });
+  check(
+    "search: a short skill search still finds only its skill",
+    short.ok && JSON.stringify(short.flags?.map((item) => item.id)) === JSON.stringify([ids.skillId]),
+    { code: short.code, flags: short.flags },
+  );
+  const agent = await probe(CATALOG_OFF, { op: "agents-search", query: "Probe" });
+  check("search: a short agent search still finds its agent", agent.ok && flagsOf(agent, ids.agentId) !== undefined, {
+    code: agent.code,
+    flags: agent.flags,
+  });
+  const prefix = await probe(CATALOG_OFF, { op: "skills-search", query: `${description} More words after the match.` });
+  check(
+    "search: a long query finds the skill that contains its first 48 bytes",
+    prefix.ok && JSON.stringify(prefix.flags?.map((item) => item.id)) === JSON.stringify([longId]),
+    { code: prefix.code, flags: prefix.flags },
+  );
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe();
 let failure: unknown = null;
 try {
   const probe = caller(worker);
+  const published = await probe(UPLOADS_ON, {
+    op: "publish-report",
+    body: "<!doctype html><h1>Weekly report</h1><p>Approve ✓</p>",
+  });
+  check(
+    "The Worker serves the uploaded report and withdraws its link on deletion",
+    published.ok && published.value === true,
+    published,
+  );
+  for (const [label, expected] of Object.entries({
+    report: "active",
+    expired: "gone",
+    deleted: "gone",
+    blocked: "gone",
+    unrelated: "missing",
+    missing: "missing",
+    "bad.label": "missing",
+  })) {
+    const result = await probe(UPLOADS_ON, { op: "artifact", label });
+    const data = result.value;
+    check(
+      `The public report lookup returns ${expected} for ${label} without site management data`,
+      result.ok &&
+        !!data &&
+        typeof data === "object" &&
+        "state" in data &&
+        data.state === expected &&
+        !("description" in data) &&
+        !("title" in data) &&
+        (expected === "active" ? "url" in data && data.url === "https://report.openbot.site/" : !("url" in data)),
+      result,
+    );
+  }
   const ids = await seed(probe);
   await catalogOffKeepsReads(probe, ids);
   await catalogOnAnswersFromCache(probe, ids);
@@ -369,6 +453,7 @@ try {
   await catalogWritesPurge(probe, ids);
   await uploadReads(probe);
   await endedUploadsStop(probe);
+  await longSearchesAnswer(probe, ids);
 } catch (error) {
   failure = error;
 } finally {

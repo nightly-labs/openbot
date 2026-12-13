@@ -74,6 +74,7 @@ export class MailboxSync {
     const turnId =
       context.planContinuation?.turnIds[0] ??
       context.resumeAfterUsageLimit?.previousTurnIds[0] ??
+      (context.delivery.sender.kind === "user" ? context.restartedTurnId : undefined) ??
       context.delivery.turnId;
     if (turnId === null) delete message.turnId;
     else message.turnId = turnId;

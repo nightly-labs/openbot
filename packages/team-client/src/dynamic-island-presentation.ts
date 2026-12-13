@@ -48,6 +48,7 @@ export interface DynamicIslandPresentationInput {
   pendingApprovals: Record<string, AgentApproval | undefined>;
   failedTurns: Record<string, string | undefined>;
   quietAgentIds?: ReadonlySet<string>;
+  hiddenAgentIds?: ReadonlySet<string>;
 }
 
 export interface DynamicIslandAgentSource {
@@ -133,13 +134,14 @@ export function createDynamicIslandPresentation(
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
 
-  const message = latestUnreadMessage(input, visibleAgents);
+  const listedAgents = visibleAgents.filter((agent) => !input.hiddenAgentIds?.has(agent.id));
+  const message = latestUnreadMessage(input, listedAgents);
   if (message) {
     return {
       serverId: input.serverId,
       mode: "message",
       unreadCount: islandCount(
-        visibleAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
+        listedAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
       ),
       message,
     };

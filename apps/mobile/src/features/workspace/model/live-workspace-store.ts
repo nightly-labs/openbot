@@ -4,6 +4,7 @@ import type { MobileBrowserTabs, MobileHttpSignIns } from "../../browser/model/b
 import type { MobileAgentActivities } from "./agent-activity";
 import type { MobileContextStates } from "./context-states";
 import type { PendingApproval } from "./pending-approvals";
+import type { MobilePromptSuggestions } from "./prompt-suggestions";
 import type { MobileThreadWait } from "./thread-waits";
 import type { TurnStepLines } from "./turn-step-lines";
 
@@ -27,6 +28,7 @@ export interface LiveWorkspaceState {
   browserHttpSignIns: Record<string, MobileHttpSignIns>;
   approvalRequests: Record<string, readonly PendingApproval[]>;
   agentErrors: Record<string, Record<string, AgentErrorEntry>>;
+  promptSuggestionsByServer: Record<string, MobilePromptSuggestions>;
 }
 
 export type LiveAgentKey =
@@ -138,6 +140,7 @@ export class LiveWorkspaceStore {
     browserHttpSignIns: {},
     approvalRequests: {},
     agentErrors: {},
+    promptSuggestionsByServer: {},
   };
   readonly #listeners = new Set<Listener>();
   readonly #keyListeners = new Map<keyof LiveWorkspaceState, Set<Listener>>();

@@ -10,6 +10,7 @@ import { installFakeAgent, readJsonl, startThread, stopClients } from "./provide
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-steer-e2e");
 const TURN_TIMEOUT_MS = 60_000;
+const EXPLANATION = "Here is the full plan for the release.";
 const COMMAND_ANSWER = "The build finished: 42 files.";
 const TEST_ANSWER = "The tests passed: 7 of 7.";
 const QUIET_LIMIT_PASSED_MS = 31 * 60_000;
@@ -31,6 +32,13 @@ interface Finished {
   usage: number;
 }
 
+interface CompletedItem {
+  id: string | null;
+  type: string | null;
+  phase: string | null;
+  text: string | null;
+}
+
 interface CommandWake {
   status: string | null;
   answers: number;
@@ -42,6 +50,7 @@ interface Report {
   passed: boolean;
   steered?: Finished & { turnId: string; prompts: LogEntry[]; cancelSent: boolean };
   twice?: Finished & { prompts: LogEntry[] };
+  answerBeforeSteer?: { status: string | null; items: CompletedItem[] };
   beforeAnswer?: Finished & { events: string[] };
   wrongTurn?: { refused: string; prompts: number };
   afterTurn?: { refused: string; prompts: number };
@@ -201,8 +210,12 @@ async function refusal(operation: Promise<string | null>): Promise<string> {
 
 try {
   const firstUpdateRelease = join(root, "native-release", "first-update");
+  const afterSteerRelease = join(root, "native-release", "after-steer");
   await mkdir(join(root, "native-release"), { recursive: true });
-  const { client, log } = await open("native", { FAKE_FIRST_UPDATE_RELEASE: firstUpdateRelease });
+  const { client, log } = await open("native", {
+    FAKE_FIRST_UPDATE_RELEASE: firstUpdateRelease,
+    FAKE_AFTER_STEER_RELEASE: afterSteerRelease,
+  });
   let heldApproval: (() => void) | undefined;
   let approvals = 0;
   let approvalAsked: () => void = () => undefined;
@@ -256,6 +269,40 @@ try {
     ["work", "more context", "finish now"],
   );
   report.twice = { ...twice, prompts: twicePrompts };
+
+  const completedItems: CompletedItem[] = [];
+  const collectItems = (notification: AppServerNotification) => {
+    if (notification.method !== "item/completed" || getString(notification.params, "threadId") !== thread) return;
+    const item = getRecord(notification.params, "item");
+    completedItems.push({
+      id: getString(item, "id"),
+      type: getString(item, "type"),
+      phase: getString(item, "phase"),
+      text: getString(item, "text"),
+    });
+  };
+  client.on("notification", collectItems);
+  const explainTurn = await startTurn(client, thread, log, "explain");
+  assert.equal(await steer(client, thread, explainTurn.id, "use the other branch"), explainTurn.id);
+  await writeFile(afterSteerRelease, "");
+  const explained = await explainTurn.done;
+  client.off("notification", collectItems);
+  report.answerBeforeSteer = { status: explained.status, items: completedItems };
+  assert.equal(explained.status, "completed");
+  const answers = completedItems.filter((item) => item.type === "agentMessage" && item.phase !== "commentary");
+  assert.deepEqual(
+    answers.map(({ phase, text }) => ({ phase, text })),
+    [
+      { phase: "final_answer", text: EXPLANATION },
+      { phase: "final_answer", text: "steered: use the other branch" },
+    ],
+    "The answer before a steer must stay a reply when a thought and a tool call follow the steer.",
+  );
+  assert.notEqual(answers[0]?.id, answers[1]?.id, "The answer to the steer must be a new reply.");
+  assert.ok(
+    completedItems.every((item) => item.text !== EXPLANATION || item.phase === "final_answer"),
+    "The answer before a steer must not also show as a step note.",
+  );
 
   const slow = await startTurn(client, thread, log, "slow start");
   const beforeSlow = await readJsonl<LogEntry>(log);

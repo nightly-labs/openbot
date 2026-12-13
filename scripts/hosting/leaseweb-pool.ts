@@ -38,6 +38,7 @@ import {
   type B2Key,
   completeUpload,
   deleteArchive,
+  expiredUploads,
   newArchiveKey,
   PART_BYTES,
   partCount,
@@ -1869,6 +1870,10 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
     const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}.tar.age`;
     const archiveKey = newArchiveKey();
+    for (const expired of await expiredUploads(b2, `${ARCHIVE_REGION}/`)) {
+      logger.info(`Abort the incomplete upload ${expired.objectKey} in B2. Its part URLs expired.`);
+      await abortUpload(b2, expired.objectKey, expired.uploadId);
+    }
     const uploadId = await startUpload(b2, objectKey);
     let versionId = "";
     let archivedBytes = 0;

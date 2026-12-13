@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "../input-limits";
 import { isBoundedString, isIdentifier } from "../ipc-bounded-values";
 import { isDynamicRecord } from "../runtime-values";
+import { teamRoutePathname } from "./route-pathname";
 import { decodeTeamProtocolV4BaseHttpResponse, type TeamProtocolV4BaseJsonObject } from "./v4-base";
 
 export const TEAM_BROWSER_NAVIGATION_CAPABILITY = "browser-navigation";
@@ -41,5 +42,5 @@ export function decodeBrowserDisplayResponse(value: unknown): TeamProtocolV4Base
 }
 
 function pathname(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }

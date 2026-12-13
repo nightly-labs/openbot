@@ -554,6 +554,21 @@ async function counters(worker: Worker): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
 }
 
+async function waitForCount(
+  worker: Worker,
+  before: Record<string, number>,
+  kind: string,
+): Promise<Record<string, number>> {
+  const deadline = Date.now() + STATE_WAIT_MS;
+  let added: Record<string, number> = {};
+  while ((added[kind] ?? 0) === 0 && Date.now() < deadline) {
+    await settle(worker);
+    await flushCounts(worker);
+    added = grown(before, await counters(worker));
+  }
+  return added;
+}
+
 function grown(before: Record<string, number>, after: Record<string, number>): Record<string, number> {
   const delta: Record<string, number> = {};
   for (const [kind, count] of Object.entries(after)) {
@@ -744,14 +759,14 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
   const differs = await measure(worker, "compare: read with a copy that differs", [owner.userId], async () =>
     credits(worker, owner.token),
   );
-  const direct = grown(atOnce, await counters(worker));
   const repaired = await waitForCopy(
     worker,
     owner.userId,
     (state) => state.copy !== null && truth !== null && state.copy.balance_tenths === truth,
   );
+  const direct = grown(atOnce, await counters(worker));
   check(
-    "compare: a copy that differs does not change the answer, counts the difference at once, and the sync repairs it",
+    "compare: a copy that differs does not change the answer, counts the difference after the recheck, and the sync repairs it",
     balanceOf(differs.value) === truth &&
       (direct["billing.compare.different"] ?? 0) >= 1 &&
       (direct["billing.diff.balance_tenths"] ?? 0) >= 1 &&
@@ -759,6 +774,32 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
       truth !== null &&
       repaired.copy.balance_tenths === truth,
     { balance: balanceOf(differs.value), counted: direct, copy: copyJson(repaired) },
+  );
+  await inject(worker, owner.userId, "UPDATE billing_copy SET balance_tenths = balance_tenths + 70 WHERE slot = 1");
+  const beforeRace = await counters(worker);
+  const racing = await measure(
+    worker,
+    "compare: read with a copy that differs while a write is in flight",
+    [owner.userId],
+    async () => credits(worker, owner.token),
+  );
+  await inject(worker, owner.userId, `UPDATE billing_copy SET stale_at = ${Date.now()} WHERE slot = 1`);
+  const race = await waitForCount(worker, beforeRace, "billing.compare.different.race");
+  const healed = await credits(worker, owner.token);
+  const fresh = await waitForCopy(
+    worker,
+    owner.userId,
+    (state) => state.copy !== null && state.copy.stale_at === null && state.copy.balance_tenths === truth,
+  );
+  check(
+    "compare: a difference that a later write marks within the recheck counts as different.race, not different",
+    balanceOf(racing.value) === truth &&
+      balanceOf(healed) === truth &&
+      (race["billing.compare.different.race"] ?? 0) >= 1 &&
+      (race["billing.compare.different"] ?? 0) === 0 &&
+      fresh.copy !== null &&
+      fresh.copy.stale_at === null,
+    { counted: race, copy: copyJson(fresh) },
   );
   await flushCounts(worker);
   const added = grown(before, await counters(worker));

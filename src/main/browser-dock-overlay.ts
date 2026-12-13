@@ -7,9 +7,17 @@ import type {
   BrowserDockPresentation,
 } from "@openbot/contracts/ipc";
 import { BROWSER_DOCK_LIMITS, BROWSER_DOCK_OVERLAY_WIDTH, IPC_ENDPOINTS } from "@openbot/contracts/ipc";
-import { createOpenBotLogger } from "@openbot/logging";
-import { Effect, Schema, Semaphore } from "effect";
-import { type BrowserWindow, type Input, type Rectangle, View, type WebContents, WebContentsView } from "electron";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { Cause, Effect, Schema, Semaphore } from "effect";
+import {
+  type BrowserWindow,
+  type Input,
+  type Rectangle,
+  type RenderProcessGoneDetails,
+  View,
+  type WebContents,
+  WebContentsView,
+} from "electron";
 import type { BrowserMainPage } from "../backend/browser-host";
 import { causeHelpers } from "../backend/effect-boundary";
 import { onTilingLinuxDesktop } from "./linux-tiling-desktop";
@@ -21,6 +29,14 @@ const logger = createOpenBotLogger("browser-dock-overlay");
 const INITIAL_HEIGHT = 160;
 const SHRINK_DELAY_MS = 500;
 const HEIGHT_STEP = 8;
+const REOPEN_MAX = 3;
+const REOPEN_WINDOW_MS = 60_000;
+const REOPENABLE_EXITS: ReadonlySet<RenderProcessGoneDetails["reason"]> = new Set([
+  "crashed",
+  "oom",
+  "killed",
+  "abnormal-exit",
+]);
 const GLASS_BACKGROUND = "#01ffffff";
 
 export interface BrowserDockOverlayOptions {
@@ -92,6 +108,7 @@ export class BrowserDockOverlay {
   #shrinkTimer: ReturnType<typeof setTimeout> | null = null;
   #shown = false;
   #destroyed = false;
+  #reopens: number[] = [];
 
   constructor(options: BrowserDockOverlayOptions) {
     this.#options = options;
@@ -118,10 +135,7 @@ export class BrowserDockOverlay {
     if (this.#destroyed) return;
     if (isDeepStrictEqual(this.#presentation, presentation) && (presentation === null || this.#view)) return;
     this.#presentation = presentation;
-    if (presentation) yield* this.#ensureView();
-    const view = this.#view;
-    if (view && this.#loaded) sendToRenderer(rendererOf(view), IPC_ENDPOINTS.browserDock.presentation, presentation);
-    this.#sync();
+    yield* this.#present();
   }).bind(this);
 
   setPage(page: BrowserMainPage | null): void {
@@ -139,7 +153,11 @@ export class BrowserDockOverlay {
     this.#seq = frame.seq;
     this.#glass = frame.glass;
     this.#anchor = frame.anchor ?? null;
-    const height = Math.ceil(frame.height / HEIGHT_STEP) * HEIGHT_STEP;
+    if (frame.height > 0) this.#resize(Math.ceil(frame.height / HEIGHT_STEP) * HEIGHT_STEP);
+    this.#sync();
+  }
+
+  #resize(height: number): void {
     if (height >= this.#height) {
       this.#cancelShrink();
       this.#height = height;
@@ -151,7 +169,6 @@ export class BrowserDockOverlay {
         this.#sync();
       }, SHRINK_DELAY_MS);
     }
-    this.#sync();
   }
 
   destroy(): void {
@@ -167,6 +184,36 @@ export class BrowserDockOverlay {
     this.#glassViews.length = 0;
     const view = this.#view;
     if (view) this.#dropView(view);
+  }
+
+  readonly #present = Effect.fn("BrowserDockOverlay.present")(function* (this: BrowserDockOverlay) {
+    if (this.#presentation) yield* this.#ensureView();
+    const view = this.#view;
+    if (view && this.#loaded)
+      sendToRenderer(rendererOf(view), IPC_ENDPOINTS.browserDock.presentation, this.#presentation);
+    this.#sync();
+  });
+
+  #reopen(): void {
+    if (this.#destroyed || this.#presentation === null || !this.#mayReopen()) return;
+    Effect.runFork(
+      this.#present().pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            logger.warn("The browser dock overlay did not open again.", toLogValue(Cause.squash(cause)));
+            this.#reopen();
+          }),
+        ),
+      ),
+    );
+  }
+
+  #mayReopen(): boolean {
+    const now = Date.now();
+    this.#reopens = this.#reopens.filter((time) => now - time < REOPEN_WINDOW_MS);
+    if (this.#reopens.length >= REOPEN_MAX) return false;
+    this.#reopens.push(now);
+    return true;
   }
 
   readonly #ensureView = Effect.fn("BrowserDockOverlay.ensureView")(function* (this: BrowserDockOverlay) {
@@ -206,7 +253,9 @@ export class BrowserDockOverlay {
     });
     contents.on("render-process-gone", (_event, details) => {
       logger.warn("The browser dock overlay stopped.", { reason: details.reason });
-      if (this.#view === view) this.#dropView(view);
+      if (this.#view !== view) return;
+      this.#dropView(view);
+      if (REOPENABLE_EXITS.has(details.reason)) this.#reopen();
     });
     this.#options.mainWindow.contentView.addChildView(view);
     return view;
@@ -218,6 +267,7 @@ export class BrowserDockOverlay {
       this.#view = null;
       this.#loaded = false;
       this.#seq = -1;
+      this.#cancelShrink();
       this.#height = INITIAL_HEIGHT;
       this.#glass = [];
       this.#anchor = null;

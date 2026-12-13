@@ -24,6 +24,11 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Płatność za dodanych użytkowników nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
   "error.billing.licenseUnavailable": "Licencje są teraz niedostępne.",
+  "error.billing.googleAppsHostRequired": "Tylko serwer OpenBot może kupić wywołania aplikacji Google.",
+  "error.billing.googleAppsRequestInvalid": "Żądanie wywołań aplikacji Google jest nieprawidłowe.",
+  "error.billing.googleAppsMonthInvalid": "Wywołania aplikacji Google możesz kupić tylko na ten lub poprzedni miesiąc.",
+  "error.billing.googleAppsBlockReleased":
+    "Ten zakup wywołań aplikacji Google został zatrzymany. Wyślij go ponownie z nowym identyfikatorem żądania.",
   "error.billing.mediaContentRefused":
     "Kontrola bezpieczeństwa modelu odrzuciła prompt lub obrazy. Często odrzuca prawdziwe osoby, znane postacie, marki, przemoc i treści dla dorosłych. Zmień je i spróbuj ponownie. Nie użyto żadnych kredytów.",
   "error.billing.licenseOneUser": "Ta licencja obejmuje 1 użytkownika. Zmień ją na Team, aby dodać użytkowników.",

@@ -51,6 +51,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copiar diagnóstico",
   "provider.action.cancelRestart": "Cancelar reinicio",
   "provider.restartPending": "Se reinicia cuando terminen las tareas actuales",
+  "provider.endpointWait.title": "Cambios de endpoint en espera",
+  "provider.endpointWait.agents":
+    "{name} lee los cambios de tus endpoints cuando termina el trabajo en segundo plano de {agents}, hasta 30 minutos después de que ese trabajo se detenga.",
+  "provider.endpointWait.background":
+    "{name} lee los cambios de tus endpoints cuando termina el trabajo en segundo plano de sus agentes, hasta 30 minutos después de que ese trabajo se detenga.",
+  "provider.endpointWait.restart": "Reiniciar los lee ahora y detiene ese trabajo.",
+  "provider.picker.customPendingBackground":
+    "Los modelos de tus endpoints aún no se han cargado. El proveedor los lee cuando termina el trabajo en segundo plano de sus agentes. Ajustes del servidor > Proveedores muestra qué agentes.",
   "provider.action.install": "Instalar",
   "provider.action.signIn": "Iniciar sesión",
   "provider.action.apiKey": "Clave de API",
@@ -179,6 +187,7 @@ export const messages = {
   "provider.effort.xhigh": "Muy alto",
   "provider.effort.max": "Máximo",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistente",
   "provider.museKey.title": "Clave de API de Meta para Muse",
   "provider.museKey.description":
     "Guarda una clave de API de Meta en el host o usa la CLI de Muse para iniciar sesión.",
@@ -320,6 +329,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "No se pudo cargar el ajuste de compactación de este servidor.",
+  "provider.settings.suggestions": "Sugerencias",
+  "provider.settings.promptSuggestions": "Sugerir el siguiente mensaje",
+  "provider.settings.promptSuggestionsDescription":
+    "Tras una respuesta de Claude o Codex, el cuadro de mensaje muestra una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
+  "provider.settings.promptSuggestionsLoadFailed": "No se pudo cargar el ajuste de sugerencias de este servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar mi configuración de Claude Code",
   "provider.settings.claudeUserSetupDescription":

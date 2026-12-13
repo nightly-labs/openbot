@@ -1,4 +1,4 @@
-import { constants } from "node:fs";
+import { constants, readFileSync } from "node:fs";
 import { access, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { getPriority, setPriority } from "node:os";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -24,6 +24,9 @@ const STOP_MIN_AGE_MS = 5_000;
 const SERVICE_CGROUP = "/openbot.service";
 const MAIN_CGROUP = "/main";
 const AGENT_CGROUP = "/agents";
+const SHORTAGE_WINDOW_MS = 60_000;
+const OOM_KILLS = /^oom_kill (\d+)$/mu;
+const HOST_VM_STAT = "/proc/vmstat";
 
 export interface ServerMemoryOptions {
   hostedPlan: boolean;
@@ -66,6 +69,9 @@ export class ServerMemory implements HostMemory {
   #level: HostMemoryLevel = "ok";
   #readErrorLogged = false;
   #noCgroupLogged = false;
+  #oomKillsFile: string | null = null;
+  #oomKills: number | null = null;
+  #shortAt: number | null = null;
 
   readonly hostedPlan: boolean;
 
@@ -95,6 +101,11 @@ export class ServerMemory implements HostMemory {
 
   sample(): MemorySample | null {
     return this.#sample;
+  }
+
+  recentShortage(): boolean {
+    this.#countOomKills();
+    return this.#shortAt !== null && this.#now() - this.#shortAt <= SHORTAGE_WINDOW_MS;
   }
 
   turnLimit(): 2 | 8 | 16 {
@@ -143,6 +154,10 @@ export class ServerMemory implements HostMemory {
 
   #tick = Effect.fn("ServerMemory.tick")(function* (this: ServerMemory) {
     this.#sample = yield* this.#read();
+    if (!this.#oomKillsFile) this.#oomKillsFile = yield* findOomKillsFile();
+    const sample = this.#sample;
+    if (sample && sample.available < lowBytes(sample)) this.#shortAt = this.#now();
+    this.#countOomKills();
     this.#level = this.#nextLevel();
     const stopped = yield* this.#agentProcesses.update(this.#bytesToFree(), this.#now());
     for (const agentProcess of stopped) this.#options.onAgentProcessStopped?.(agentProcess);
@@ -189,6 +204,13 @@ export class ServerMemory implements HostMemory {
     return "ok";
   }
 
+  #countOomKills(): void {
+    const kills = this.#oomKillsFile ? readOomKills(this.#oomKillsFile) : null;
+    if (kills === null) return;
+    if (this.#oomKills !== null && kills > this.#oomKills) this.#shortAt = this.#now();
+    this.#oomKills = kills;
+  }
+
   #bytesToFree(): number {
     const sample = this.#sample;
     if (this.#level !== "critical" || !sample) return 0;
@@ -198,6 +220,17 @@ export class ServerMemory implements HostMemory {
   #now(): number {
     return this.#options.now?.() ?? Date.now();
   }
+}
+
+const findOomKillsFile = Effect.fn("ServerMemory.findOomKillsFile")(function* () {
+  const root = yield* readCgroupRoot().pipe(Effect.catch(() => Effect.succeed(null)));
+  const files = root === null ? [HOST_VM_STAT] : [`${root}/memory.events`, HOST_VM_STAT];
+  return files.find((file) => readOomKills(file) !== null) ?? null;
+});
+
+function readOomKills(file: string): number | null {
+  const count = OOM_KILLS.exec(optionalSync(() => readFileSync(file, "utf8")) ?? "")?.[1];
+  return count === undefined ? null : Number(count);
 }
 
 function lowBytes(sample: MemorySample): number {

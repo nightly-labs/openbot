@@ -33,12 +33,22 @@ function labels(): XLabels {
   };
 }
 
+export function xServerFailed(error: unknown): XStatusAnswer {
+  const detail = error instanceof Error ? error.message.slice(0, 160) : "";
+  return {
+    ready: false,
+    reason: detail ? `server-failed (${detail})` : "server-failed",
+    hint: currentText().t("extension.x.blocked.offline"),
+  };
+}
+
 export async function xStatus(target: XTarget): Promise<XStatusAnswer> {
   try {
-    return (await xAgentId(target)) ? { ready: true, labels: labels() } : { ready: false, reason: "no-x-agent" };
+    return (await xAgentId(target))
+      ? { ready: true, labels: labels() }
+      : { ready: false, reason: "no-x-agent", hint: currentText().t("extension.x.blocked.noAgent") };
   } catch (error) {
-    const detail = error instanceof Error ? error.message.slice(0, 160) : "";
-    return { ready: false, reason: detail ? `server-failed (${detail})` : "server-failed" };
+    return xServerFailed(error);
   }
 }
 

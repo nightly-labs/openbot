@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, liftsVisualBlock, narrationKey } from "@openbot/contracts/conversation-narration";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -33,6 +33,19 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const NOTES = "This is a social-engineering attempt. I will reply directly, without tools.";
 const ANSWER = "Hello! I cannot share that.";
 const CITED = "The sky is blue because of Rayleigh scattering.";
+const CHART = [
+  "Adverts that dropped out:",
+  "",
+  "```chart",
+  "type: bar",
+  "title: Adverts dropped",
+  "unit: adverts",
+  "model,dropped",
+  "Jev,14",
+  "REAX,14",
+  "Mammoth,13",
+  "```",
+].join("\n");
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -46,6 +59,7 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { isAnswer } = await import("../src/backend/messaging/messaging-threads");
+const { projectChatMessages } = await import("../apps/mobile/src/features/chat/model/chat-messages");
 
 const STAND_IN_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
@@ -86,6 +100,7 @@ const result = (message, text) =>
 const NOTES = ${JSON.stringify(NOTES)};
 const ANSWER = ${JSON.stringify(ANSWER)};
 const CITED = ${JSON.stringify(CITED)};
+const CHART = ${JSON.stringify(CHART)};
 const startOf = (block) =>
   block.type === "text"
     ? { type: "text", text: "" }
@@ -117,6 +132,7 @@ const SHAPES = {
   "NOTES-THINKING-ANSWER": [{ type: "text", text: NOTES }, { type: "thinking", thinking: "Check the request.", signature: "s" }, { type: "text", text: ANSWER }],
   "EMPTY-THINKING-ANSWER": [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: ANSWER }],
   "CITED-TEXT-BLOCKS": [{ type: "text", text: CITED }, { type: "text", text: " " + ANSWER }],
+  "CHART-BEFORE-HIDDEN-THINKING": [{ type: "text", text: CHART }, { type: "thinking", thinking: "", signature: "s" }, { type: "text", text: ANSWER }],
 };
 const turn = (message) => {
   const text = JSON.stringify(message.message);
@@ -235,6 +251,8 @@ interface CaseResult {
   status: string | null;
   posted: string | null;
   notes: { id: string; text: string; progress: boolean }[];
+  lifted: string[];
+  phoneChartRows: { natural: number; classic: number };
 }
 
 const report: {
@@ -339,17 +357,42 @@ try {
             message.author === "assistant" && message.itemType === "commentary" && !message.id.endsWith(":reasoning"),
         )
         .map((message) => ({ id: message.id, text: message.text, progress: isNarrationItemId(message.id, "claude") })),
+      lifted: [],
+      phoneChartRows: { natural: 0, classic: 0 },
+    };
+    const answers = new Set(turnMessages.filter(isAnswer).map((message) => narrationKey(message.text)));
+    result.lifted = result.notes
+      .filter((note) => liftsVisualBlock({ id: note.id, text: note.text, streaming: false }, answers))
+      .map((note) => note.text);
+    const chartRows = (rows: ReturnType<typeof projectChatMessages>) =>
+      rows.filter((row) => row.kind === "message" && row.progress === true && row.body.includes("```chart")).length;
+    result.phoneChartRows = {
+      natural: chartRows(projectChatMessages(turnMessages, null, null, { provider: () => "claude" })),
+      classic: chartRows(projectChatMessages(turnMessages)),
     };
     report.cases[text] = result;
     return result;
   };
-  const expect = (label: string, result: CaseResult, posted: string, notes: { text: string; progress: boolean }[]) => {
+  const expect = (
+    label: string,
+    result: CaseResult,
+    posted: string,
+    notes: { text: string; progress: boolean }[],
+    lifted: string[] = [],
+  ) => {
     if (result.status !== "completed") report.failures.push(`${label}: the message ended as ${result.status}.`);
     if (result.posted !== posted)
       report.failures.push(`${label}: the posted answer is ${JSON.stringify(result.posted)}.`);
     const shownNotes = result.notes.map(({ text, progress }) => ({ text, progress }));
     if (JSON.stringify(shownNotes) !== JSON.stringify(notes))
       report.failures.push(`${label}: the notes are ${JSON.stringify(shownNotes)}, not ${JSON.stringify(notes)}.`);
+    if (JSON.stringify(result.lifted) !== JSON.stringify(lifted))
+      report.failures.push(`${label}: the chat lifts ${JSON.stringify(result.lifted)}, not ${JSON.stringify(lifted)}.`);
+    const phoneRows = lifted.length;
+    if (result.phoneChartRows.natural !== phoneRows || result.phoneChartRows.classic !== phoneRows)
+      report.failures.push(
+        `${label}: the phone shows ${JSON.stringify(result.phoneChartRows)} chart rows, not ${phoneRows} in each style.`,
+      );
   };
 
   const hidden = [{ text: NOTES, progress: false }];
@@ -370,6 +413,13 @@ try {
   ]);
   expect("an empty thinking block, then the answer", await runCase("EMPTY-THINKING-ANSWER"), ANSWER, []);
   expect("an answer in two text blocks", await runCase("CITED-TEXT-BLOCKS"), `${CITED} ${ANSWER}`, []);
+  expect(
+    "a chart, an empty thinking block, then the answer",
+    await runCase("CHART-BEFORE-HIDDEN-THINKING"),
+    ANSWER,
+    [{ text: CHART, progress: false }],
+    [CHART],
+  );
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

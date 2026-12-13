@@ -50,8 +50,14 @@ function withPhoneCalendar(tag: string, calendar: string | null): string {
   }
 }
 
+let lastDateFormatLocale: { language: AppLanguage; settings: PhoneSettings; tag: string } | null = null;
+
 function dateFormatLocale(language: AppLanguage, settings: PhoneSettings): string {
-  return withPhoneCalendar(formatLocale(language, settings.locale), settings.calendar);
+  const last = lastDateFormatLocale;
+  if (last && last.language === language && last.settings === settings) return last.tag;
+  const tag = withPhoneCalendar(formatLocale(language, settings.locale), settings.calendar);
+  lastDateFormatLocale = { language, settings, tag };
+  return tag;
 }
 
 const texts = new Map<string, MobileText>();

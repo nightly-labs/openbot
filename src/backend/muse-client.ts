@@ -10,7 +10,7 @@ import {
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { redactText } from "@openbot/logging";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Option, Result, Schema, Scope } from "effect";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
@@ -120,13 +120,23 @@ interface MuseThread {
   backgroundWork: boolean;
 }
 
-const MUSE_SCHEMA_CHECK_MS = 10_000;
+const logger = createOpenBotLogger("muse-client");
+const MUSE_FAILURE_REASON_LIMIT = 500;
+const MUSE_WAITING_EVENTS = new Set(["view/gap", "approval/requested", "approval/updated", "userInput/requested"]);
+const MUSE_SCHEMA_CHECK_WAIT_MS = 15_000;
+const MUSE_SCHEMA_CHECK_LIMIT_MS = 2 * 60_000;
 const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
 const MUSE_SCHEMA_CHECK_RETRY_MS = 5 * 60_000;
 
 interface SchemaCheck {
   readonly tool: Deferred.Deferred<string | null>;
+  readonly answerBy: number;
   until: number;
+}
+
+interface SchemaChecks {
+  readonly checks: Map<string, SchemaCheck>;
+  readonly scope: Scope.Scope;
 }
 
 const MUSE_MODEL_UNAVAILABLE = /\bmodel\b.{0,80}\bdoes not exist or you lack access\b/iu;
@@ -147,7 +157,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly #children = new Map<string, MuseAgentClient>();
   readonly #opening = new Set<MuseAgentClient>();
   readonly #secrets = new Set<string>();
-  readonly #recursiveTools: Map<string, SchemaCheck>;
+  readonly #schemaChecks: SchemaChecks;
   readonly #diagnostics = createDiagnosticStream({
     redact: (value) => this.#redact(value),
     emit: (message) => this.emit("diagnostic", message, { duringStop: this.#stopping }),
@@ -161,11 +171,11 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #stopping = false;
   #reportedUnknownAuth = false;
 
-  constructor(cli: AgentCliInfo, options: MuseProviderOptions, recursiveTools = new Map<string, SchemaCheck>()) {
+  constructor(cli: AgentCliInfo, options: MuseProviderOptions, schemaChecks?: SchemaChecks) {
     super();
     this.#cli = cli;
     this.#options = options;
-    this.#recursiveTools = recursiveTools;
+    this.#schemaChecks = schemaChecks ?? { checks: new Map(), scope: this.#scope };
   }
   get running(): boolean {
     return this.#running;
@@ -365,7 +375,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
 
   readonly #decode = <A, I>(schema: Schema.Codec<A, I>, value: unknown) =>
     Schema.decodeUnknownEffect(schema)(value).pipe(
-      Effect.mapError(() => providerFailure(new Error(sourceText("error.provider.museInvalidProtocol")))),
+      Effect.mapError((issue) =>
+        providerFailure(new Error(sourceText("error.provider.museInvalidProtocol"), { cause: issue })),
+      ),
     );
 
   readonly #ensureHost = Effect.fn("MuseAgentClient.ensureHost")(function* (this: MuseAgentClient) {
@@ -464,11 +476,11 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       host.connection.onNotification((notification) => {
         this.#events = this.#events
           .then(() =>
-            this.#stopping || !this.#running
+            this.#stopping || (!this.#running && !notification.method.startsWith("item/"))
               ? undefined
               : runCauseEffect(this.#notification(notification.method, notification.params)),
           )
-          .catch((error) => this.#fail(error));
+          .catch((error) => this.#notificationFailed(notification.method, notification.params, error));
       });
       host.connection.onProtocolError(() => this.#fail(new Error("Muse protocol failed.")));
       void host.connection.closed.then(() => {
@@ -497,11 +509,53 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       return sourceText("error.provider.museSavedKeyFailed", { detail: message });
     return message;
   }
-  #fail(_error: unknown): void {
+  #failureReason(error: unknown): string {
+    const parts: string[] = [];
+    for (let current = error; current !== undefined && parts.length < 3; ) {
+      parts.push(current instanceof Error ? current.message : String(current));
+      current = current instanceof Error ? current.cause : undefined;
+    }
+    return this.#redact(parts.join(": ").replace(/, got .*$/gmu, "")).slice(0, MUSE_FAILURE_REASON_LIMIT);
+  }
+  #fail(error: unknown): void {
     if (!this.#running) return;
     this.#running = false;
+    logger.warn("The Muse connection failed.", { reason: this.#failureReason(error) });
     this.#requests.rejectAll("Muse connection failed.");
     this.emit("exit", new Error(sourceText("error.provider.museConnectionFailed")));
+  }
+  #notificationFailed(method: string, params: unknown, error: unknown): void {
+    if (this.#stopping || !this.#running) return;
+    logger.warn("OpenBot could not handle a Muse event.", { method, reason: this.#failureReason(error) });
+    if (MUSE_WAITING_EVENTS.has(method)) this.#fail(error);
+    else if (method === "turn/completed") this.#endFailedTurn(params, false);
+    else if (method.startsWith("item/")) this.#endFailedTurn(params, true);
+  }
+  #endFailedTurn(params: unknown, compactOnly: boolean): void {
+    const id = getString(params, "sessionId");
+    const thread = id ? this.#threads.get(id) : undefined;
+    const turnId = getString(params, "turnId");
+    if (thread?.turn && (!compactOnly || thread.turn.compact) && (!turnId || turnId === thread.turn.id))
+      this.#endTurn(thread, sourceText("error.provider.museTurnFailed"));
+  }
+  #endTurn(thread: MuseThread, message: string): void {
+    const turn = thread.turn;
+    if (!turn) return;
+    if (!turn.compact)
+      this.#emit("error", { threadId: thread.id, turnId: turn.id, error: { message }, willRetry: false });
+    this.#finish(thread, "failed");
+  }
+  #childLost(child: MuseAgentClient): void {
+    const id = [...this.#children].find(([, owned]) => owned === child)?.[0];
+    if (id === undefined || this.#stopping) return;
+    this.#children.delete(id);
+    void child.#events.then(() => {
+      if (this.#stopping) return;
+      for (const thread of child.#threads.values())
+        child.#endTurn(thread, sourceText("error.provider.museChatStopped"));
+      this.#emit("thread/archived", { threadId: id });
+      Effect.runFork(child.stop().pipe(Effect.ignore, Effect.forkIn(this.#scope)));
+    });
   }
   readonly #read = Effect.fn("MuseAgentClient.read")(function* (
     this: MuseAgentClient,
@@ -659,7 +713,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     const drops = new Map<string, McpServerDrop>();
     servers.forEach((server, index) => {
       const tool = found[index];
-      if (tool) drops.set(server.config.id, { name: server.config.name, reason: "unsupported_schema", detail: tool });
+      const { id, name } = server.config;
+      if (tool === undefined) drops.set(id, { name, reason: "schema_check_pending", detail: "" });
+      else if (tool) drops.set(id, { name, reason: "unsupported_schema", detail: tool });
     });
     return drops;
   });
@@ -670,20 +726,38 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ) {
     if (server.error !== undefined) return null;
     const key = JSON.stringify([server.config, server.command, server.args, server.url]);
-    const known = this.#recursiveTools.get(key);
-    if (known && known.until > Date.now()) return yield* Deferred.await(known.tool);
-    const check: SchemaCheck = { tool: Deferred.makeUnsafe<string | null>(), until: Number.POSITIVE_INFINITY };
-    this.#recursiveTools.set(key, check);
-    const exit = yield* Effect.exit(
-      findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_MS).pipe(
-        Effect.onExit((done) => {
-          const found = Exit.isSuccess(done) ? done.value : undefined;
-          check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
-          return Deferred.succeed(check.tool, found ?? null);
-        }),
-      ),
-    );
-    return Exit.isSuccess(exit) ? (exit.value ?? null) : null;
+    const { checks, scope } = this.#schemaChecks;
+    const known = checks.get(key);
+    const check =
+      known && known.until > Date.now()
+        ? known
+        : {
+            tool: Deferred.makeUnsafe<string | null>(),
+            answerBy: Date.now() + MUSE_SCHEMA_CHECK_WAIT_MS,
+            until: Infinity,
+          };
+    if (check !== known) {
+      checks.set(key, check);
+      yield* Effect.forkIn(
+        findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_LIMIT_MS).pipe(
+          Effect.onExit((done) => {
+            if (Exit.hasInterrupts(done)) {
+              if (checks.get(key) === check) checks.delete(key);
+              return Deferred.interrupt(check.tool);
+            }
+            const found = Exit.isSuccess(done) ? done.value : undefined;
+            check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
+            return Deferred.succeed(check.tool, found ?? null);
+          }),
+        ),
+        scope,
+        { startImmediately: true },
+      );
+    }
+    if (Deferred.isDoneUnsafe(check.tool)) return yield* Deferred.await(check.tool);
+    const wait = check.answerBy - Date.now();
+    if (wait <= 0) return undefined;
+    return Option.getOrUndefined(yield* Deferred.await(check.tool).pipe(Effect.timeoutOption(wait)));
   });
 
   readonly #openOwnedThread = Effect.fn("MuseAgentClient.openOwnedThread")(function* (
@@ -692,11 +766,11 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     resume: boolean,
     waitMs: number,
   ) {
-    const child = new MuseAgentClient(this.#cli, this.#options, this.#recursiveTools);
+    const child = new MuseAgentClient(this.#cli, this.#options, this.#schemaChecks);
     child.on("notification", (event) => this.emit("notification", event));
     child.on("request", (event) => this.emit("request", event));
     child.on("diagnostic", (message, origin) => this.emit("diagnostic", message, origin));
-    child.once("exit", (error) => this.#fail(error));
+    child.once("exit", () => this.#childLost(child));
     child.start();
     this.#opening.add(child);
     const response = yield* child.#ensureHost().pipe(
@@ -704,7 +778,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         child.#openThread(params, resume).pipe(this.#within(resume ? "thread/resume" : "thread/start", waitMs)),
       ),
       Effect.flatMap((opened) =>
-        this.#stopping
+        this.#stopping || !child.#running
           ? Effect.fail(providerFailure(new Error(sourceText("error.provider.museStopped"))))
           : Effect.succeed(opened),
       ),

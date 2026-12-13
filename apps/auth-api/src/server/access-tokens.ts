@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, importHmacSha256Key } from "./crypto";
+import type { WorkerBindings } from "./types";
 
 const ACCESS_TOKEN_PREFIX = "oba1.";
 const MINUTE_MS = 60_000;
@@ -41,8 +42,15 @@ const accessTokenKey = Effect.fn("AccessTokens.key")(function* (secret: string, 
   return key;
 });
 
-export function accessTokenLifetimeMs(minutes: string | undefined): number {
-  const value = minutes?.trim() ?? "";
+export function accessTokenLifetimeMs(
+  bindings: Pick<WorkerBindings, "ACCESS_TOKEN_LIFETIME_MINUTES" | "SESSION_TRUTH_MODE" | "ACCOUNT_LIVE">,
+): number {
+  const value = bindings.ACCESS_TOKEN_LIFETIME_MINUTES?.trim();
+  if (value === undefined) {
+    return bindings.SESSION_TRUTH_MODE?.trim() === "read" && bindings.ACCOUNT_LIVE
+      ? MAX_ACCESS_TOKEN_LIFETIME_MINUTES * MINUTE_MS
+      : DEFAULT_ACCESS_TOKEN_LIFETIME_MS;
+  }
   if (!/^\d{1,3}$/u.test(value)) return DEFAULT_ACCESS_TOKEN_LIFETIME_MS;
   const parsed = Number(value);
   return parsed >= DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES && parsed <= MAX_ACCESS_TOKEN_LIFETIME_MINUTES

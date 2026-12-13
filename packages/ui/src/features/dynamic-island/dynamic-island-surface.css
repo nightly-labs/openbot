@@ -823,6 +823,15 @@ div.dynamic-island-surface-context-line span {
   line-height: var(--openbot-leading-sm);
 }
 
+.dynamic-island-surface-actions:has(> .dynamic-island-surface-action-error) {
+  flex-wrap: wrap;
+}
+
+.dynamic-island-surface-actions > .dynamic-island-surface-action-error {
+  flex-basis: 100%;
+  margin-inline: 0;
+}
+
 .dynamic-island-surface-actions svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);

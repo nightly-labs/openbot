@@ -42,6 +42,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnose kopiëren",
   "provider.action.cancelRestart": "Herstart annuleren",
   "provider.restartPending": "Herstart nadat de huidige taken stoppen",
+  "provider.endpointWait.title": "Endpointwijzigingen wachten",
+  "provider.endpointWait.agents":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van {agents} stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.background":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van zijn agents stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.restart": "Herstarten leest ze nu en stopt dat werk.",
+  "provider.picker.customPendingBackground":
+    "De modellen van je endpoints zijn nog niet geladen. De provider leest ze wanneer het achtergrondwerk van zijn agents stopt. Serverinstellingen > Providers toont welke agents.",
   "provider.action.install": "Installeren",
   "provider.action.signIn": "Inloggen",
   "provider.action.apiKey": "API-sleutel",
@@ -169,6 +177,7 @@ export const messages = {
   "provider.effort.xhigh": "Extra hoog",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Doorlopend",
   "provider.museKey.title": "Meta-API-sleutel voor Muse",
   "provider.museKey.description": "Sla een Meta-API-sleutel op de host op, of log in met de Muse CLI.",
   "provider.museKey.label": "Meta-API-sleutel",
@@ -355,6 +364,11 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "provider.settings.suggestions": "Suggesties",
+  "provider.settings.promptSuggestions": "Volgend bericht voorstellen",
+  "provider.settings.promptSuggestionsDescription":
+    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
+  "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mijn Claude Code-configuratie gebruiken",
   "provider.settings.claudeUserSetupDescription":

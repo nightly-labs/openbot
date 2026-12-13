@@ -268,7 +268,10 @@ drill on the test stack. Run it from the repository root through the Dotenvx com
    (`movesAfterFirstChange`) and the tables that changed.
 4. For `openbot-billing-test`: it records B0, makes a drill table with step 1 (B1), writes step 2,
    restores by time to B1, restores the `previous_bookmark`, and restores B0. It restores B0 only
-   when no other write came after the drill; else it drops the drill table.
+   when no other write came after the drill; else it drops the drill table. D1 can move the frame
+   of the bookmark with no data change. Thus for a time after B1, the time index can give a bookmark
+   of the B1 lineage with a later frame. The drill accepts that bookmark, and makes sure that the
+   restore by time gives only step 1.
 5. It removes the drill user, the drill table and the token, and sets `HOST_STATE_MODE` back.
 
 It writes each step, its result and its time to `.openbot-build/truth-restore-drill/report.json`. The
@@ -418,3 +421,37 @@ S2 for that time in 4 minutes. The step now also tries the end of the S2 time an
 In each AccountLive write step, the object moved again after the first change: `live_state`, then
 `truth_profile` (see [Background writes](#background-writes)). In each run, the first undo gave the
 state before the restore by time, and that state was S3.
+
+### Fourth drill, 2026-12-10 09:11 to 09:28
+
+`bun run api:truth-restore-drill` once on the test stack, before the B1 and B2 truth switches. The
+test Worker already had `TRUTH_OBJECT_RESTORE=on`, so no test deploy was necessary.
+
+| Part | Result | Restore time |
+| --- | --- | --- |
+| AccountLive | Pass | 0.6 to 1.3 s |
+| HostState | Pass | 0.8 to 1.3 s |
+| Billing D1 | Fail: time index step, then the restore by time | 2.7 to 16.7 s |
+
+- B1 had the bookmark `0000056c-00000004-…`. For 4 minutes, the time 1 s ago gave
+  `0000056c-00000006-…`, never B1. The drill made no write between B1 and step 2. Thus the restore by
+  time used the current time and failed. The restore of the `previous_bookmark` and the restore to
+  B0 passed, and the cleanup passed.
+- After the drill, a restore of `openbot-billing-test` to `0000056c-00000006-…` gave the drill table
+  with only step 1, and the counts 3749, 3749 and 4. Thus that bookmark had the B1 data: D1 moved the
+  frame with no data change. The drill table was then dropped. The counts stayed 3749, 3749 and 4.
+- After the restores, the time index gave the earlier lineage `000003dc-…` for 09:24:09 to 09:25:00,
+  and `0000056c-00000008-…` (the data before the restore to B0) for 09:28:45 to 09:29:20.
+- The drill now accepts, for the billing D1, a bookmark of the B1 lineage with a frame that is the
+  same as or after the B1 frame. The restore by time must still give only step 1.
+
+Result: the object restore passed for the B1 and B2 truth switches. D1 Time Travel by time gave the
+B1 data, but not the B1 bookmark.
+
+A second run with the fix (09:33 to 09:46) passed all object and billing D1 steps. For the time 1 s
+ago, the time index again gave the frame after B1 (`00000573-00000006-…`), and the restore by time to
+it gave only step 1. The cleanup step failed with "The HOST_STATE_MODE change did not apply
+cleanly", but the test Worker had no `SITE_OPERATIONS_ADMIN_TOKEN` and `HOST_STATE_MODE` was `off`
+again, and the test databases had no drill user, host or table. The secret delete came just before
+the settings change, so the two settings reads had a different binding count. The check now ignores
+`SITE_OPERATIONS_ADMIN_TOKEN` when it compares the counts.

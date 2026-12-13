@@ -1,3 +1,4 @@
+import { type GoogleAppsLimitUpdate, parseGoogleAppsLimitUpdate } from "@openbot/contracts/google-apps-usage";
 import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
@@ -95,6 +96,11 @@ import {
   CONTEXT_COMPACTION_SIZES_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  decodeGoogleAppsUsageResponse,
+  GOOGLE_APPS_USAGE_CAPABILITY,
+  GOOGLE_APPS_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
 import {
   HOST_AGENT_LIMIT_CAPABILITY,
@@ -160,6 +166,11 @@ import {
   PROMPT_CACHE_TTL_ROUTES,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import {
+  decodePromptSuggestionsResponse,
+  PROMPT_SUGGESTION_CAPABILITY,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
+import {
   decodeProviderEnvironmentResponse,
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
@@ -179,6 +190,7 @@ import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preferenc
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
+import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
@@ -189,6 +201,7 @@ import type { MediaApprovalCreditsControl } from "../media-approval-credits-pref
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
+import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
@@ -245,7 +258,9 @@ interface HostAdminIpcDependencies {
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  promptSuggestions: PromptSuggestionsControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
+  googleAppsUsage: GoogleAppsUsageControl;
   contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set">;
@@ -279,7 +294,9 @@ export function hostAdminIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  promptSuggestions,
   mediaApprovalCredits,
+  googleAppsUsage,
   contextCompactionSizes,
   providerEnvironment,
   modelVisibility,
@@ -406,11 +423,25 @@ export function hostAdminIpcHandlers({
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
     );
   }
+  function remotePromptSuggestions(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, PROMPT_SUGGESTION_CAPABILITY))
+      throw new Error(sourceText("error.team.promptSuggestionsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodePromptSuggestionsResponse, { method: "POST", body }),
+    );
+  }
   function remoteMediaApprovalCredits(serverId: string, route: string, body: MediaApprovalCreditsUpdate) {
     if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY))
       throw new Error(sourceText("error.team.mediaApprovalCreditsUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeMediaApprovalCreditsResponse, { method: "POST", body }),
+    );
+  }
+  function remoteGoogleAppsUsage(serverId: string, route: string, body: Partial<GoogleAppsLimitUpdate>) {
+    if (!remoteServers.supportsCapability(serverId, GOOGLE_APPS_USAGE_CAPABILITY))
+      throw new Error(sourceText("error.team.googleAppsUsageUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeGoogleAppsUsageResponse, { method: "POST", body }),
     );
   }
   async function remoteClaudeCompactionSize(
@@ -745,6 +776,14 @@ export function hostAdminIpcHandlers({
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
       }),
+      getPromptSuggestions: scopedQueryHandler({
+        local: () => promptSuggestions.get(),
+        remote: (serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.settings, {}),
+      }),
+      setPromptSuggestions: scopedHandler(parsePromptSuggestions, {
+        local: (enabled) => runCauseEffect(promptSuggestions.set(enabled)),
+        remote: (enabled, serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.update, { enabled }),
+      }),
       getMediaApprovalCredits: scopedQueryHandler({
         local: () => mediaApprovalCredits.get(),
         remote: (serverId) => remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.settings, {}),
@@ -753,6 +792,14 @@ export function hostAdminIpcHandlers({
         local: (update) => runCauseEffect(mediaApprovalCredits.set(update)),
         remote: (update, serverId) =>
           remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.update, update),
+      }),
+      getGoogleAppsUsage: scopedQueryHandler({
+        local: () => googleAppsUsage.usage(),
+        remote: (serverId) => remoteGoogleAppsUsage(serverId, GOOGLE_APPS_USAGE_ROUTES.usage, {}),
+      }),
+      setGoogleAppsLimit: scopedHandler(parseGoogleAppsLimit, {
+        local: (update) => runCauseEffect(googleAppsUsage.setLimit(update)),
+        remote: (update, serverId) => remoteGoogleAppsUsage(serverId, GOOGLE_APPS_USAGE_ROUTES.limit, update),
       }),
       getContextCompactionSizes: scopedQueryHandler({
         local: () => contextCompactionSizes.get(),
@@ -844,9 +891,20 @@ function parseCacheExpiryCompaction(value: unknown): boolean {
   return value;
 }
 
+function parsePromptSuggestions(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid prompt suggestions setting.");
+  return value;
+}
+
 function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsUpdate {
   const update = parseMediaApprovalCreditsUpdate(value);
   if (!update) throw new Error("Invalid media approval credits.");
+  return update;
+}
+
+function parseGoogleAppsLimit(value: unknown): GoogleAppsLimitUpdate {
+  const update = parseGoogleAppsLimitUpdate(value);
+  if (!update) throw new Error("Invalid Google apps limit.");
   return update;
 }
 

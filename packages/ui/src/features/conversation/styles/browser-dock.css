@@ -221,12 +221,22 @@
   padding-inline: var(--openbot-space-2) var(--openbot-space-1);
 }
 
-.browser-dock-composer:has(.browser-dock-notes) {
+.browser-dock-composer:has(.browser-dock-notes, .browser-dock-error) {
   flex-wrap: wrap;
   row-gap: var(--openbot-space-1);
   padding-block-start: var(--openbot-space-1-5);
   padding-inline-start: var(--openbot-space-1-5);
   border-radius: var(--openbot-radius-xl);
+}
+
+.browser-dock-error {
+  min-width: 0;
+  flex-basis: 100%;
+  margin: 0;
+  padding-inline: var(--openbot-space-1);
+  color: var(--openbot-danger-text);
+  font-size: var(--openbot-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .browser-dock-notes {

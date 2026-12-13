@@ -36,7 +36,8 @@ import {
   takeChatToOpen,
 } from "./extension-storage";
 import { HomeScreen } from "./HomeScreen";
-import { canRetryConnection, createHostConnection, type HostConnection, isServerOff } from "./host-connection";
+import { createHostConnection, type HostConnection } from "./host-connection";
+import { hostProblem } from "./host-connection-error";
 import { NewAgentScreen } from "./NewAgentScreen";
 import { NewChannelScreen, NewFolderScreen } from "./NewChatItemScreens";
 import { NoServersScreen } from "./NoServersScreen";
@@ -44,7 +45,7 @@ import { createReconnectLoop } from "./reconnect-loop";
 import { SettingsScreen } from "./SettingsScreen";
 import { SignInScreen } from "./SignInScreen";
 import { createWorkspace, type Workspace } from "./workspace";
-import { type XTarget, xSend, xStatus } from "./x-agent";
+import { type XTarget, xSend, xServerFailed, xStatus } from "./x-agent";
 import {
   decodeXRequest,
   OPEN_X_CHAT_MESSAGE,
@@ -226,8 +227,8 @@ interface ServerState {
 }
 
 async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
-  if (await chrome.tabs.getCurrent()) return;
-  const { id } = await chrome.windows.getCurrent();
+  const { id, type } = await chrome.windows.getCurrent();
+  if (type !== "popup" && (await chrome.tabs.getCurrent())) return;
   if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
@@ -254,6 +255,14 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
 
   const host = () => view.hosts.find((entry) => entry.hostId === view.hostId) ?? null;
 
+  function clearWorkspace() {
+    workspace()?.dispose();
+    setWorkspace(null);
+    browserLink?.dispose();
+    browserLink = null;
+    setPushed(false);
+  }
+
   async function open(
     hostId: string,
     choice: "chosen" | "fallback" = "chosen",
@@ -263,11 +272,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     reconnects.stop();
     const target = view.hosts.find((entry) => entry.hostId === hostId);
     if (!target || !connection) return "failed";
-    workspace()?.dispose();
-    setWorkspace(null);
-    browserLink?.dispose();
-    browserLink = null;
-    setPushed(false);
+    clearWorkspace();
     setView((draft) => {
       draft.hostId = hostId;
       draft.status = "connecting";
@@ -287,8 +292,8 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         draft.message =
           error instanceof Error ? error.message : t("extension.connection.offline", { server: target.name });
       });
-      const off = isServerOff(error);
-      if (off && choice === "chosen") reconnects.retryLater(hostId);
+      const off = hostProblem(error) === "server_off";
+      if (off && choice === "chosen") reconnects.waitForServer(hostId);
       return off ? "off" : "failed";
     }
   }
@@ -343,7 +348,6 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       await opened.load();
       await opened.reloadChannel();
     },
-    retryable: canRetryConnection,
     fail(hostId, error) {
       const target = view.hosts.find((entry) => entry.hostId === hostId);
       setView((draft) => {
@@ -403,11 +407,23 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   async function openFirstServerOn(initial: RemoteTeamHost, shown: RemoteTeamHost[]) {
     if ((await open(initial.hostId)) !== "off") return;
     const others = shown.filter((entry) => entry.hostId !== initial.hostId);
+    if (!others.length) return;
+    const message = view.message;
     for (const entry of others) {
       const result = await open(entry.hostId, "fallback");
       if (result === "open" || result === "stale") return;
     }
-    if (others.length) await open(initial.hostId);
+    const current = ++attempt;
+    clearWorkspace();
+    openedAs = "chosen";
+    setView((draft) => {
+      draft.hostId = initial.hostId;
+      draft.status = "failed";
+      draft.message = message;
+      draft.offline = true;
+    });
+    await connection?.disconnect();
+    if (current === attempt) reconnects.waitForServer(initial.hostId);
   }
 
   function listServersAgain() {
@@ -456,7 +472,11 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         request.action === "status"
           ? target
             ? xStatus(target)
-            : Promise.resolve({ ready: false, reason: "panel-connecting" })
+            : Promise.resolve(
+                view.status === "failed" || view.status === "empty"
+                  ? xServerFailed(null)
+                  : { ready: false, reason: "panel-connecting" },
+              )
           : target
             ? xSend(target, request.payload, request.clientMessageId ?? crypto.randomUUID())
             : Promise.resolve({
@@ -480,6 +500,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       port?.disconnect();
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("online", networkBack);
+      attempt += 1;
       reconnects.stop();
       browserLink?.dispose();
       workspace()?.dispose();

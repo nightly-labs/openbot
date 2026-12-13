@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
+import { teeLogLines } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -14,6 +15,7 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 import { completeLines } from "./complete-lines";
+import { readTurnMetric } from "./provider-turn-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-background-hold-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-background-hold-"));
@@ -66,10 +68,10 @@ const answer = (text) => {
     content: [{ type: "text", text }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
     parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
 };
-const result = (text) =>
+const result = (text, modelUsage) =>
   write({ type: "result", subtype: "success", is_error: false, result: text, session_id: sessionId, uuid: randomUUID(),
     duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 },
-    permission_denials: [] });
+    permission_denials: [], modelUsage });
 const turn = (background) => {
   const text = background ? "Started." : "Done.";
   answer(text);
@@ -92,7 +94,8 @@ setInterval(() => {
   if (taskEnded && !answered && trigger("answer")) {
     answered = true;
     answer("Background work done.");
-    result("Background work done.");
+    result("Background work done.", { [${JSON.stringify(CLAUDE_MODEL)}]: { inputTokens: 1, outputTokens: 1,
+      cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0 } });
     log({ event: "answered" });
   }
 }, 25).unref();
@@ -204,6 +207,7 @@ let level: HostMemoryLevel = "ok";
 const listeners = new Set<() => void>();
 const memory: HostMemory = {
   level: () => level,
+  recentShortage: () => false,
   turnLimit: () => 8,
   reserveTurn: () => () => {},
   subscribe: (listener) => {
@@ -223,7 +227,13 @@ interface Step {
   live: number[];
   passed: boolean;
 }
-const report: { steps: Step[]; resumedSession?: string; passed: boolean; error?: string } = {
+const report: {
+  steps: Step[];
+  resumedSession?: string;
+  backgroundRequests?: number | null;
+  passed: boolean;
+  error?: string;
+} = {
   steps: [],
   passed: false,
 };
@@ -299,6 +309,8 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const claudeClients: ClaudeStandIn[] = [];
+const lines: string[] = [];
+const stopCapture = teeLogLines(["provider-turn"], (line) => lines.push(line));
 const agents = new AgentService({
   store,
   mailbox,
@@ -414,6 +426,7 @@ try {
   step("finished background work keeps its thread until its own turn", () => {
     assert.ok(live().includes(worker), "The idle limit closed the thread before its own turn (#6557).");
   });
+  const beforeAnswer = lines.length;
   writeFileSync(join(root, `answer-${worker}`), "");
   await waitFor("the agent's own answer to show", async () =>
     JSON.stringify((await runCauseEffect(agents.readConversation(agent.id))).messages).includes(
@@ -423,11 +436,17 @@ try {
   step("the agent's own answer shows", () => {
     assert.ok(live().includes(worker), "The thread that answered stays open.");
   });
+  const background = await waitFor("the background turn measurement", () => readTurnMetric(lines[beforeAnswer] ?? ""));
+  step("the first assistant message opens the background turn and counts once", () => {
+    report.backgroundRequests = background.modelRequests;
+    assert.equal(background.modelRequests, 1);
+  });
   report.passed = report.steps.every((entry) => entry.passed);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
+  stopCapture();
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });

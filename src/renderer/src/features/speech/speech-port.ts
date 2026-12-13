@@ -4,6 +4,7 @@ export interface SpeechPort {
   voice: Pick<
     OpenBotDesktopApi["voice"],
     | "getSpeechSettings"
+    | "getGeminiLiveStatus"
     | "setSpeechSettings"
     | "getSpeechModelStatus"
     | "getModelStatuses"
@@ -11,6 +12,7 @@ export interface SpeechPort {
     | "onSpeechModelStatus"
     | "speak"
     | "warmSpeech"
+    | "prepareAgent"
     | "keepRecording"
     | "getServer"
     | "onServerSettings"

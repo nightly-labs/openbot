@@ -129,6 +129,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "¿Eliminar {name}?",
   "server.local.deleteConfirmDescription":
     "OpenBot detiene el servidor y mueve sus agentes, chats y archivos a la papelera.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot se reinicia. Conserva la base de datos, los chats y las carpetas de los agentes durante 30 días y luego los mueve a la papelera del sistema. Los archivos compartidos, las descargas y los demás servidores se conservan.",
+  "server.local.pairingHost": "Mobile Connect usa {name}.",
+  "server.local.pairingUnavailable":
+    "Selecciona un servidor de tu propiedad para vincular un teléfono o inicia sesión en el teléfono.",
+  "server.local.deletedDefault": "Servidor local eliminado",
+  "server.local.retention": "Puedes restaurar este servidor durante los 30 días posteriores a su eliminación.",
+  "server.local.restore": "Restaurar servidor",
+  "server.local.restoreDescription":
+    "OpenBot restaurará los archivos locales y se reiniciará. Quizás tengas que volver a invitar a los miembros.",
+  "server.local.discard": "Mover a la papelera",
+  "server.local.discardDescription":
+    "OpenBot moverá los archivos a la papelera del sistema ahora. Ya no podrás restaurar este servidor en OpenBot.",
   "server.local.deleting": "Eliminando servidor…",
   "server.local.deletedTitle": "{name} eliminado",
   "server.install.title": "Nuevo servidor en otro ordenador",
@@ -485,6 +498,9 @@ export const messages = {
   "server.settings.browsingMemoryDescription":
     "Cuando controlas el navegador de un agente, el agente aprende cómo funcionan los sitios a partir de las páginas y los botones que usas. El texto que escribes no se guarda.",
   "server.settings.browsingMemoryLoadFailed": "No se pudo cargar el ajuste de navegación.",
+  "server.settings.rolesTitle": "Permisos",
+  "server.settings.rolesDescription":
+    "Elige los agentes que pueden usar los miembros. Un miembro tiene el acceso más alto de Todos y de sus roles. Los propietarios y administradores pueden usar todos los agentes.",
   "server.settings.remoteOnline": "El host está en línea. Su propietario controla la publicación.",
   "server.settings.remoteOffline": "El host está sin conexión. Su propietario controla la publicación.",
   "server.settings.reachable": "Accesible en línea. Solo las personas invitadas pueden iniciar sesión.",
@@ -560,6 +576,29 @@ export const messages = {
   "server.members.makeMemberTitle": "¿Convertir a {name} en miembro?",
   "server.members.roleChangeDescription":
     "{name} puede quedar desconectado de este servidor y tendrá que conectarse de nuevo.",
+  "server.roles.everyone": "Todos",
+  "server.roles.allMembers": "Todos los miembros",
+  "server.roles.title": { other: "Roles – {count}" },
+  "server.roles.create": "Crear rol",
+  "server.roles.newRole": "Nuevo rol",
+  "server.roles.delete": "Eliminar",
+  "server.roles.deleteTitle": "¿Eliminar {name}?",
+  "server.roles.deleteDescription": "Los miembros con este rol pierden los agentes que les da.",
+  "server.roles.name": "Nombre del rol",
+  "server.roles.agents": "Agentes",
+  "server.roles.noAgents": "Este servidor no tiene agentes.",
+  "server.roles.open": "Abrir {name}",
+  "server.roles.memberCount": { one: "{count} miembro", other: "{count} miembros" },
+  "server.roles.agentList": "Agentes: {names}",
+  "server.roles.agentLevel": "Acceso de {role} a {agent}",
+  "server.roles.changeInEveryone": "Cambiar en Todos",
+  "server.roles.setAll": "Aplicar a todos",
+  "server.roles.setAllLabel": "Aplicar a todos: acceso de {role} a todos los agentes",
+  "server.roles.loadFailed": "No se pudieron cargar los roles de este servidor.",
+  "server.agentAccess.level.none": "Sin acceso",
+  "server.agentAccess.level.view": "Puede ver",
+  "server.agentAccess.level.chat": "Puede chatear",
+  "server.agentAccess.level.manage": "Puede gestionar",
   "server.invite.invalidEmail": "Introduce una dirección de correo electrónico válida.",
   "server.invite.title": "Invitar personas",
   "server.invite.description":

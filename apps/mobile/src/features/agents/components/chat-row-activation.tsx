@@ -1,5 +1,9 @@
 import { createContext, use, useSyncExternalStore } from "react";
-import type { GestureResponderEvent, ListViewToken } from "react-native";
+import type { GestureResponderEvent } from "react-native";
+
+interface VisibleRow {
+  index: number | null | undefined;
+}
 
 const NEAR_ROWS = 6;
 
@@ -8,7 +12,7 @@ export interface ChatRowActivation {
   isActive: (key: string) => boolean;
   setKeys: (keys: readonly string[]) => void;
   reset: () => void;
-  showVisible: (info: { viewableItems: ListViewToken[] }) => void;
+  showVisible: (info: { viewableItems: readonly VisibleRow[] }) => void;
   onTouchStart: () => void;
   onTouchEnd: (event: GestureResponderEvent) => void;
 }

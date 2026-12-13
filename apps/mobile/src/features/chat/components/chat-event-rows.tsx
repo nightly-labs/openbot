@@ -175,6 +175,7 @@ const NOTICE_ICONS = {
   "plan-continuation": ListChecks,
   "sign-in-failure": LogIn,
   "instructions-change": FileText,
+  "feedback-request": MessageCircle,
   "feedback-sent": MessageCircle,
   "feedback-withdrawn": MessageCircleX,
 } as const satisfies Record<ChatNoticeKind, LucideIcon>;

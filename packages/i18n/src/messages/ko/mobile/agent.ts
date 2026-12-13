@@ -326,6 +326,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "매우 높음",
   "mobile.agent.runtime.effort.max": "최대",
   "mobile.agent.runtime.effort.ultra": "울트라",
+  "mobile.agent.runtime.effort.persistent": "지속",
   "mobile.agent.runtime.loadingModels": "모델 불러오는 중…",
   "mobile.agent.runtime.noModels": "이 제공자에서 사용할 수 있는 모델이 없어요.",
   "mobile.agent.runtime.searchModels": "모델 검색",
@@ -438,7 +439,7 @@ export const messages = {
   "mobile.agent.voice.title": "음성 대화",
   "mobile.agent.voice.default": "기본값",
   "mobile.agent.voice.footer":
-    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다.",
+    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. 변경 사항은 다음 음성 대화부터 적용됩니다.",
   "mobile.agent.voice.footerReadOnly":
     "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. {name}을(를) 관리할 수 있는 사람만 바꿀 수 있습니다.",
   "mobile.agent.voice.loadFailed": "음성을 불러오지 못했습니다.",

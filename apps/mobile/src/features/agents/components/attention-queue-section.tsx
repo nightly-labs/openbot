@@ -53,12 +53,14 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
+import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
 import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
+import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import {
   type MobileAgent,
   useMobileWorkspaceActions,
@@ -67,6 +69,7 @@ import {
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { refreshThreadUnread } from "@/features/workspace/model/task-cache";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
@@ -195,6 +198,7 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { markAgentThreadRead } = useMobileWorkspaceActions();
+  const applyThreadRead = useApplyThreadRead();
   const canMarkRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
   const queryKey = useMemo(() => queryKeys.attentionQueue(queryScope, serverId), [queryScope, serverId]);
   const markRead = useCallback(
@@ -205,15 +209,17 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
       const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
       queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
       markAgentThreadRead({ agentId, taskId, throughMessageId: messageId }, serverId)
-        .then(() =>
-          queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) }),
-        )
+        .then((state) => {
+          applyThreadRead(serverId, agentId, state);
+          refreshThreadUnread(queryClient, queryScope, serverId);
+          return queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) });
+        })
         .catch(() => {
           if (before) queryClient.setQueryData(queryKey, before);
           void haptics.notification("error");
         });
     },
-    [markAgentThreadRead, queryClient, queryKey, queryScope, serverId],
+    [markAgentThreadRead, applyThreadRead, queryClient, queryKey, queryScope, serverId],
   );
   return canMarkRead ? markRead : null;
 }
@@ -605,7 +611,7 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
 }
 
 function GroupHeader({
-  agent,
+  agent: listed,
   entries,
   activity,
   href,
@@ -615,6 +621,7 @@ function GroupHeader({
   activity: MobileAgentActivity | undefined;
   href: Href;
 }) {
+  const agent = useAgentRecord(listed);
   const { t } = useText();
   const [background] = useThemeColor(["background"]);
   const unreadCount = useAgentListUnreadCount(agent.id) + useAgentListUnreadThreadCount(agent.id);

@@ -67,6 +67,7 @@ export function AgentActivityIndicator(props: {
   plain?: boolean | undefined;
   outputShown?: boolean | undefined;
   activity?: AgentStepActivity | null | undefined;
+  thinkingAfterStep?: boolean | undefined;
   retry?: TurnRetryWait | undefined;
   providerName?: string | undefined;
 }) {
@@ -105,7 +106,8 @@ export function AgentActivityIndicator(props: {
     return detail() ?? t(agentActivityLabelKey(props.label));
   };
   const plainGeneralLabel = () => props.plain && !props.retry && !props.waitingFor && !detail();
-  const shownLabel = () => (plainGeneralLabel() && props.outputShown ? null : label());
+  const hiddenPlainGeneralLabel = () => plainGeneralLabel() && !props.thinkingAfterStep;
+  const shownLabel = () => (hiddenPlainGeneralLabel() && props.outputShown ? null : label());
   const statusLabel = () => {
     const name = props.agent?.name ?? t("chat.activity.agentFallback");
     const provider = props.waitingFor ?? (props.retry ? props.providerName : undefined);
@@ -124,8 +126,9 @@ export function AgentActivityIndicator(props: {
     const retrying = retryElapsed();
     if (retrying) return retrying;
     const ms = elapsedMs();
-    if (ms < (props.plain ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
-    if (props.plain && (plainGeneralLabel() || (!props.waitingFor && detail() !== props.detail))) return null;
+    const plainDelay = props.plain && !props.thinkingAfterStep;
+    if (ms < (plainDelay ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
+    if (props.plain && (hiddenPlainGeneralLabel() || (!props.waitingFor && detail() !== props.detail))) return null;
     const total = Math.floor(ms / 1_000);
     const seconds = format.number(total % 60, { style: "unit", unit: "second", unitDisplay: "narrow" });
     if (total < 60) return seconds;

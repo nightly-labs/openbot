@@ -25,6 +25,7 @@ import type { WorkflowPresence } from "@openbot/ui/features/workflows/workflow-p
 import { currentText, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
+import { WorkflowBuilder } from "./WorkflowBuilder";
 import { mediaServiceAccountName, noteMediaStepEnded } from "./workflow-media-credits";
 import { createWorkflowsController, type WorkflowRequest } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
@@ -319,6 +320,8 @@ export function WorkflowsCanvas(props: {
       presence: presenceShown(),
     };
   });
+  const builderShown = () => props.admin && props.host.builderSupported() && !workflows.readOnly();
+  const [builderCover, setBuilderCover] = createSignal(0);
   return (
     <Show
       when={workflows.detail()}
@@ -331,19 +334,36 @@ export function WorkflowsCanvas(props: {
       }
     >
       {(workflow) => (
-        <WorkflowCanvas
-          workflow={workflow()}
-          features={features()}
-          catalogs={catalogs}
-          github={workflows.github}
-          frame="window"
-          server={props.serverId}
-          readOnly={workflows.readOnly()}
-          agentProgress={props.agentProgress}
-          presence={presence()}
-          {...workflows.props}
-          onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
-        />
+        <>
+          <WorkflowCanvas
+            workflow={workflow()}
+            features={features()}
+            catalogs={catalogs}
+            github={workflows.github}
+            frame="window"
+            server={props.serverId}
+            readOnly={workflows.readOnly()}
+            agentProgress={props.agentProgress}
+            presence={presence()}
+            fitCover={builderCover}
+            {...workflows.props}
+            onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
+          />
+          <Show when={builderShown() ? workflow().summary.id : undefined} keyed>
+            {(workflowId) => (
+              <WorkflowBuilder
+                host={props.host}
+                onOwnSave={workflows.onOwnSave}
+                workflowId={workflowId}
+                name={workflow().summary.title}
+                graph={workflow().graph}
+                models={props.models}
+                status={props.status}
+                onCover={setBuilderCover}
+              />
+            )}
+          </Show>
+        </>
       )}
     </Show>
   );

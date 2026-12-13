@@ -49,6 +49,7 @@ import { createTurnStreamHold, heldWhileWritten } from "../turn-stream-hold";
 import { conversationOwnerId } from "./composer-store";
 
 const PROMPT_SEND_HOLD_MS = 2000;
+const LATEST_REST_MS = 1500;
 
 interface ScrollElements {
   scrollElement: () => HTMLDivElement | undefined;
@@ -76,6 +77,7 @@ export interface ScrollStoreDeps {
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
+  keepsLoadedRows: () => boolean;
 }
 
 const ROW_ARRIVALS_SLACK = 200;
@@ -84,6 +86,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const scrollFades = createScrollFades();
   const [virtualScrollMargin, setVirtualScrollMargin] = createSignal(0);
   const [showScrollToLatest, setShowScrollToLatest] = createSignal(false);
+  const [latestScrollAt, setLatestScrollAt] = createSignal<number | null>(null);
   const [atHistoryBoundary, setAtHistoryBoundary] = createSignal(false);
   const [unreadDividerVisible, setUnreadDividerVisible] = createSignal(false);
   const [newMessageCount, setNewMessageCount] = createSignal(0);
@@ -435,8 +438,27 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     updateHistoryBoundary(element);
     const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
     setShowScrollToLatest(remaining > 80 && !deps.sticky.getStickToLatest());
+    setLatestScrollAt(remaining <= 80 && deps.sticky.getStickToLatest() ? performance.now() : null);
     if (remaining <= 80) clearNewMessages();
   }
+
+  createEffect(
+    () =>
+      deps.props.loaded &&
+      !deps.props.activeTurnId &&
+      !deps.props.loadingOlder &&
+      !deps.props.discontinuous &&
+      !deps.keepsLoadedRows()
+        ? latestScrollAt()
+        : null,
+    (scrolledAt) => {
+      if (scrolledAt === null) return;
+      const timer = setTimeout(() => {
+        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+      }, LATEST_REST_MS);
+      return () => clearTimeout(timer);
+    },
+  );
 
   function updateVirtualScrollMargin(): void {
     setVirtualScrollMargin(calculateChatScrollMargin(deps.elements.scrollElement(), deps.elements.virtualRoot()));

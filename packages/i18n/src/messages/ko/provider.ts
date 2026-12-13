@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "진단 정보 복사",
   "provider.action.cancelRestart": "다시 시작 취소",
   "provider.restartPending": "현재 작업이 끝나면 다시 시작돼요",
+  "provider.endpointWait.title": "엔드포인트 변경 대기 중",
+  "provider.endpointWait.agents":
+    "{name}은(는) {agents}의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.background":
+    "{name}은(는) 에이전트의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.restart": "다시 시작하면 지금 읽고 그 작업을 멈춰요.",
+  "provider.picker.customPendingBackground":
+    "엔드포인트의 모델을 아직 불러오지 않았어요. 제공자는 에이전트의 백그라운드 작업이 멈추면 모델을 읽어요. 어떤 에이전트인지는 서버 설정 > 제공자에서 볼 수 있어요.",
   "provider.action.install": "설치",
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
@@ -175,6 +183,7 @@ export const messages = {
   "provider.effort.xhigh": "매우 높음",
   "provider.effort.max": "최대",
   "provider.effort.ultra": "울트라",
+  "provider.effort.persistent": "지속",
 
   "provider.museKey.title": "Muse용 Meta API 키",
   "provider.museKey.description": "호스트에 Meta API 키를 저장하거나 Muse CLI로 로그인하세요.",
@@ -348,6 +357,11 @@ export const messages = {
   "provider.settings.update": "업데이트",
   "provider.settings.downloadLabel": "{name} 다운로드",
   "provider.settings.diagnostics": "진단",
+  "provider.settings.suggestions": "제안",
+  "provider.settings.promptSuggestions": "다음 메시지 제안",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "내 Claude Code 설정 사용",
   "provider.settings.claudeUserSetupDescription":

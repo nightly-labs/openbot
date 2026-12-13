@@ -108,6 +108,7 @@ export const messages = {
   "agentSettings.voice.other": "อื่น ๆ",
   "agentSettings.voice.liveFor": "บทสนทนาด้วยเสียงของ {name}",
   "agentSettings.voice.spokenFor": "คำตอบด้วยเสียงของ {name}",
+  "agentSettings.voice.liveNote": "การเปลี่ยน บทสนทนาด้วยเสียง จะมีผลในบทสนทนาครั้งถัดไป",
   "agentSettings.voice.list.title": "เสียงของเอเจนต์",
   "agentSettings.voice.list.search": "ค้นหาเอเจนต์",
   "agentSettings.voice.list.distinct": "ให้เอเจนต์แต่ละตัวมีเสียงของตัวเอง",

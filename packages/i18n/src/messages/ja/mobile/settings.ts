@@ -78,6 +78,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "デバイスの接続を解除できませんでした。",
   "mobile.settings.dictation.footer":
     "音声会話や音声入力で、端末の音声認識に話す言語です。「自動」は、入力に使っているキーボードの言語を使い、なければスマートフォンの設定の言語のうち、対応している最初の言語を使います。",
+  "mobile.settings.dictation.serviceFooter":
+    "音声会話や音声入力で話す言語です。「自動」では、音声サービスが言語を判別します。",
   "mobile.settings.dictation.automatic": "自動",
   "mobile.settings.appearance.title": "外観",
   "mobile.settings.appearance.footer": "「システム」はデバイスの外観に従います。",
@@ -505,6 +507,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "優先する言語",
   "mobile.settings.voice.languages.rowFooter":
     "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。話す言語は「音声入力の言語」で設定します。",
   "mobile.settings.voice.languages.search": "言語を検索",
   "mobile.settings.voice.languages.chosen": "あなたの言語",
   "mobile.settings.voice.languages.all": "すべての言語",

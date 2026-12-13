@@ -1368,6 +1368,18 @@ async function phaseRead(worker: Worker, users: Users) {
       step(afterNear, afterFar, "read.valid") >= 1,
     { near: near.status, far: far.status, beforeRegions, afterNear, afterFar },
   );
+  const farReadMs = Object.keys(afterFar)
+    .filter((kind) => kind.startsWith("read.ms.SA."))
+    .reduce((sum, kind) => sum + step(afterNear, afterFar, kind), 0);
+  check(
+    "read: the counters show the continent of each read, of each slow read and the time of each object answer",
+    step(beforeRegions, afterNear, "read.at.EU") >= 1 &&
+      step(beforeRegions, afterNear, "read.slow.at.EU") >= 1 &&
+      step(afterNear, afterFar, "read.at.SA") >= 1 &&
+      step(afterNear, afterFar, "read.slow.at.SA") === 0 &&
+      farReadMs >= 1,
+    { beforeRegions, afterNear, afterFar },
+  );
 
   const cThird = await signIn(worker, "truth-c@example.test");
   const cThirdId = await sessionIdOf(worker, cThird.token);

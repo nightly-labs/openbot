@@ -146,6 +146,7 @@ import { remoteProviderRuntimes } from "../provider-updates/remote-provider-runt
 import { remoteAdminServer, serverCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import type { HostProviderSettings } from "../settings/ProviderSettingsSection";
 import { hostProviderKeyApi } from "../settings/provider-key-api";
+import { endpointWaitAgentNames } from "../settings/stores/general-store";
 import { webProviderRelay } from "./web-provider-relay";
 
 const CODE_LOGIN_POLL_MS = 3000;
@@ -687,6 +688,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
               connection.connectAccountWithCode(provider, accountId),
             pasteCodeSignIn: serverSupportsCapability(options.server(), "providers-v3"),
+            antigravityCodeSignIn: serverSupportsCapability(options.server(), "antigravity-account-code-sign-in-v1"),
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id === id
@@ -802,6 +804,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             .map((agent) => agent.name),
         ]),
       );
+    },
+    get providerEndpointWaits() {
+      return endpointWaitAgentNames(status(), options.agents());
     },
     get providerAccountUsers() {
       const host = hostAccounts.host();

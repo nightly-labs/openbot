@@ -331,6 +331,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Extra hoog",
   "mobile.agent.runtime.effort.max": "Max",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Doorlopend",
   "mobile.agent.runtime.loadingModels": "Modellen laden…",
   "mobile.agent.runtime.noModels": "Geen modellen beschikbaar voor deze aanbieder.",
   "mobile.agent.runtime.searchModels": "Modellen zoeken",
@@ -444,7 +445,7 @@ export const messages = {
   "mobile.agent.voice.title": "Spraakgesprek",
   "mobile.agent.voice.default": "Standaard",
   "mobile.agent.voice.footer":
-    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos.",
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Wijzigingen gelden vanaf het volgende spraakgesprek.",
   "mobile.agent.voice.footerReadOnly":
     "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Alleen iemand die {name} mag beheren, kan dit wijzigen.",
   "mobile.agent.voice.loadFailed": "Kan de stem niet laden.",

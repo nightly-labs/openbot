@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/window";
 
 export const messages = {
-  "window.localHostTitle": "OpenBot Yerel Ana Makine",
-  "window.localClientTitle": "OpenBot Yerel İstemci",
+  "window.localHostTitle": "OpenBot Ana Makinesi (Yerel)",
+  "window.localClientTitle": "OpenBot İstemcisi (Yerel)",
   "window.computerUsePermissionTitle": "Bilgisayar Kullanımını aç",
   "window.rendererStoppedTitle": "OpenBot çalışmayı durdurdu",
   "window.rendererStoppedBody":

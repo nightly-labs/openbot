@@ -102,6 +102,15 @@ export interface SetChannelImageInput {
   image: AvatarImageInput | null;
 }
 
+export const CHANNEL_HISTORY_SCOPE_RUN_LIMIT = 50;
+
+export interface ChannelHistoryScope {
+  after?: string;
+  before?: string;
+  taskIds?: string[];
+  excludedTaskIds?: string[];
+}
+
 export type ChannelTaskState = "queued" | "running" | "waiting" | "paused" | "completed" | "failed" | "cancelled";
 
 export interface ChannelTask {
@@ -122,6 +131,7 @@ export interface ChannelTask {
   assignmentCount: number;
   error: string | null;
   seenDependencies?: string[];
+  historyScope?: ChannelHistoryScope;
 }
 
 export interface ChannelMessage {
@@ -370,7 +380,32 @@ export function isChannelTask(value: unknown): value is ChannelTask {
     sequence(value.revision) &&
     sequence(value.assignmentCount) &&
     (value.error === null || isBoundedString(value.error, INPUT_LIMITS.messageText)) &&
-    (value.seenDependencies === undefined || identifiers(value.seenDependencies))
+    (value.seenDependencies === undefined || identifiers(value.seenDependencies)) &&
+    (value.historyScope === undefined || isChannelHistoryScope(value.historyScope))
+  );
+}
+
+function scopeTime(value: unknown): boolean {
+  return value === undefined || (isBoundedString(value, 80) && Number.isFinite(Date.parse(value)));
+}
+
+function scopeRuns(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= CHANNEL_HISTORY_SCOPE_RUN_LIMIT &&
+      value.every(isIdentifier) &&
+      new Set(value).size === value.length)
+  );
+}
+
+export function isChannelHistoryScope(value: unknown): value is ChannelHistoryScope {
+  return (
+    isDynamicRecord(value) &&
+    scopeTime(value.after) &&
+    scopeTime(value.before) &&
+    scopeRuns(value.taskIds) &&
+    scopeRuns(value.excludedTaskIds)
   );
 }
 
@@ -388,6 +423,15 @@ export function channelPageTasks(tasks: readonly ChannelTask[], messages: readon
   const openRuns = new Set(tasks.flatMap((task) => (finishedChannelTask(task) ? [] : [task.rootTaskId])));
   const linked = linksMessages(messages);
   return tasks.filter((task) => openRuns.has(task.rootTaskId) || linked(task));
+}
+
+export function earlierChannelMessages(current: ChannelPage, page: ChannelPage): ChannelMessage[] {
+  const first = page.messages[0]?.sequence;
+  if (!first || page.olderCursor === null || current.olderCursor === page.olderCursor) return [];
+  const earlier = current.messages.filter((message) => message.sequence < first);
+  if (!earlier.length || (earlier.at(-1)?.sequence ?? 0) + 1 < first) return [];
+  if (page.olderCount !== undefined && page.olderCount < (current.olderCount ?? 0) + earlier.length) return [];
+  return earlier;
 }
 
 export function mergeChannelTasks(

@@ -25,6 +25,7 @@ import { withConversationMemoryChanges } from "./memory-changes-v1";
 import { eventHasPromptQuestions, withEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { withQueueEventHold } from "./queue-hold-v1";
 import { withQueueEventWelcome } from "./queue-welcome-v1";
+import { teamRoutePathname } from "./route-pathname";
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
@@ -326,7 +327,7 @@ export function decodeTeamProtocolV8BaseCurrentHttpResponse(
 }
 
 function isAgentStatusRoute(method: string, path: string): boolean {
-  return method === "GET" && new URL(path, "http://openbot.invalid").pathname === "/v1/agents/status";
+  return method === "GET" && teamRoutePathname(path) === "/v1/agents/status";
 }
 
 function withProviderDisplayNames(status: TeamProtocolV8BaseJsonValue): TeamProtocolV8BaseJsonValue {
@@ -342,7 +343,7 @@ function withProviderDisplayNames(status: TeamProtocolV8BaseJsonValue): TeamProt
 }
 
 function isInstalledSkillsRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(teamRoutePathname(path));
 }
 
 function toWireAgentKeysForRequestPath(path: string, value: TeamProtocolV8BaseJsonValue): TeamProtocolV8BaseJsonValue {

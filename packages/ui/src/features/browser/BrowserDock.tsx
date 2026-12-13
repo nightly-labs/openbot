@@ -97,6 +97,7 @@ export interface BrowserDockProps {
   notes?: readonly BrowserDockNote[] | undefined;
   onOpenNote?: ((id: string) => void) | undefined;
   onRemoveNote?: ((id: string) => void) | undefined;
+  error?: string | null | undefined;
 }
 
 function BrowserDockNotes(props: {
@@ -690,6 +691,13 @@ export function BrowserDock(props: BrowserDockProps) {
             props.onCancelEdit();
           }}
         >
+          <Show when={props.error}>
+            {(error) => (
+              <p class="browser-dock-error" role="alert">
+                {error()}
+              </p>
+            )}
+          </Show>
           <Show when={hasNotes()}>
             <BrowserDockNotes notes={props.notes ?? []} onOpen={props.onOpenNote} onRemove={props.onRemoveNote} />
           </Show>

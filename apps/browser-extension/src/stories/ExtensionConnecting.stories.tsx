@@ -1,5 +1,6 @@
 import type { CentralAuthUser } from "@openbot/contracts/ipc";
 import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
+import { currentText } from "@openbot/ui/text";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ConnectingScreen } from "../ConnectingScreen";
 import { NoServersScreen } from "../NoServersScreen";
@@ -50,7 +51,11 @@ export const ConnectingToServer: Story = { render: () => <Connecting hosts={HOST
 
 export const OneServer: Story = { render: () => <Connecting hosts={[CURRENT]} /> };
 
-export const ServerOffline: Story = { render: () => <Connecting hosts={HOSTS} failure="OpenBot is offline." /> };
+export const ServerOffline: Story = {
+  render: () => (
+    <Connecting hosts={HOSTS} failure={currentText().t("server.connection.computerOffline", { name: CURRENT.name })} />
+  ),
+};
 
 export const UpdateRequired: Story = {
   render: () => <Connecting hosts={HOSTS} failure="OpenBot needs an update to work with this extension." />,

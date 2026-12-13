@@ -25,6 +25,7 @@ import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import type { SideThread } from "./conversation-types";
+import { useThreadDashboardPageCard } from "./DashboardPageChatCard";
 import { useThreadMarketplaceSuggestionCard } from "./MarketplaceSuggestionChatCard";
 import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
@@ -185,12 +186,13 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const mcpSignInCard = useThreadMcpSignInCard((body) => thread()?.onSend(body, [], null) ?? Promise.resolve(false));
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
+  const dashboardPageCard = useThreadDashboardPageCard();
   const paymentRecordCard = useThreadNearPaymentCard();
-  const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, props.threadId);
+  const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, () => props.threadId);
   const questionCard = createThreadQuestionCard({
     agents: () => view.agents,
     onSelectAgent: (agentId) => view.onSelectAgent(agentId),
-    onOpenLink: (url) => void openExternalMessageUrl(url),
+    onOpenLink: (url) => void openExternalMessageUrl(url, { fromThread: true }),
   });
   const branch = () => {
     if (!view.threads?.onBranch) return undefined;
@@ -288,7 +290,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             downloads={attachmentDownloads}
             onSend={(text) => sendSide(current().thread, text)}
             onStop={() => current().thread.onStop()}
-            onOpenLink={(url) => void openExternalMessageUrl(url)}
+            onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
             onOpenFile={(kind, agentId, path, asWritten) =>
               fromThread(() => openThreadFile(kind, agentId, path, asWritten))
             }
@@ -320,6 +322,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
               mcpSignInCard(message) ??
               marketplaceCard(message) ??
               settingLinkCard(message) ??
+              dashboardPageCard(message) ??
               paymentRecordCard(message) ??
               questionCard(message)
             }

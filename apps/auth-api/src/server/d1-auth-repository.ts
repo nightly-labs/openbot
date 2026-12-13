@@ -344,6 +344,7 @@ export class D1AuthRepository implements AuthRepository {
     if (truth?.read && userId && "sessionId" in locator && cache && mark !== null) {
       const sessionId = locator.sessionId;
       const wait = truth.readWait();
+      truth.count(`read.at.${wait.at}`, now);
       if (wait.far) truth.count("read.far", now);
       const picked = yield* pickSession(
         truth.read({
@@ -356,6 +357,7 @@ export class D1AuthRepository implements AuthRepository {
         wait.ms,
         () => {
           truth.count("read.slow", now);
+          truth.count(`read.slow.at.${wait.at}`, now);
           if (wait.far) truth.count("read.slow.far", now);
         },
       );
@@ -1256,7 +1258,7 @@ export class D1AuthRepository implements AuthRepository {
           .prepare(
             `SELECT mobile_auth_sessions.session_id, mobile_auth_sessions.device_name,
                 mobile_auth_sessions.platform, auth_sessions.created_at, auth_sessions.last_used_at,
-                mobile_auth_sessions.connect_link_host_id IS NOT NULL AS via_link
+                mobile_auth_sessions.connect_link_host_id
          FROM mobile_auth_sessions
          JOIN auth_sessions ON auth_sessions.id = mobile_auth_sessions.session_id
          WHERE mobile_auth_sessions.user_id = ?
@@ -1278,7 +1280,7 @@ export class D1AuthRepository implements AuthRepository {
             platform: MobileAuthDevice["platform"];
             created_at: number;
             last_used_at: number;
-            via_link: number;
+            connect_link_host_id: string | null;
           }>(),
       );
       if (hostId === null) {
@@ -1295,7 +1297,8 @@ export class D1AuthRepository implements AuthRepository {
         platform: row.platform,
         connectedAt: row.created_at,
         lastActiveAt: row.last_used_at,
-        via: row.via_link === 1 ? "link" : "code",
+        via: row.connect_link_host_id ? "link" : "code",
+        ...(row.connect_link_host_id ? { connectLinkHostId: row.connect_link_host_id } : {}),
       }));
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

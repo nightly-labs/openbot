@@ -699,9 +699,9 @@ export const messages = defineMessages("settings", {
     "OpenBot restarts into a downloaded update when the agents are idle. Members of your servers are disconnected for a short time.",
   "settings.updates.idleRestart.title": "Restart OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot restarts when no agent works. New routine runs wait until then.",
+    "OpenBot restarts when no agent works. Routines continue to run until then.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installs {target} when no agent works. New routine runs wait until then.",
+    "OpenBot installs {target} when no agent works. Routines continue to run until then.",
   "settings.updates.idleRestart.relaunch": "Restart when idle",
   "settings.updates.idleRestart.update": "Install when idle",
   "settings.updates.allowRemote.title": "Allow updates from server members",
@@ -822,6 +822,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.pause.description":
     "In a voice conversation, OpenBot sends your words when you stop speaking for this long. Choose a longer pause if you speak slowly or stop to think. Codex live voice finds the end itself.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Custom",
+  "settings.voice.pause.range": "Enter {min} to {max} seconds.",
   "settings.voice.loadFailed": "Could not read the voice models.",
   "settings.voice.saveFailed": "Could not save the voice setting. Try again.",
   "settings.voice.downloadFailed": "Could not start the download. Try again.",
@@ -869,8 +871,15 @@ export const messages = defineMessages("settings", {
     "Voice conversations with any agent use OpenAI live voice with your Codex sign-in. Your voice, your requests and the agent's replies go to OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Voice conversations with any agent use OpenAI live voice with the Codex sign-in of the server. Your voice, your requests and the agent's replies go to OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini live voice",
+  "settings.voice.geminiLive.description":
+    "Voice conversations with any agent use Gemini 4 Live with your Gemini API key. Your voice, your requests and the agent's replies go to Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Voice conversations with any agent use Gemini 4 Live with the Gemini API key of the server. Your voice, your requests and the agent's replies go to Google.",
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
+  "settings.voice.speech.voice.description":
+    "Applies to your next voice conversation. An agent with its own voice keeps it.",
   "settings.voice.speech.voice.female": "Female voice {number}",
   "settings.voice.speech.voice.male": "Male voice {number}",
   "settings.voice.speech.voice.listen": "Listen",
@@ -1119,4 +1128,46 @@ export const messages = defineMessages("settings", {
   "settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
   "settings.profile.extensionSignIn.turnOn": "Turn back on",
   "settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
+  "settings.googleApps.title": "Google apps",
+  "settings.googleApps.description": "Calls that agents make to Gmail, Google Calendar and Google Drive.",
+  "settings.googleApps.loadFailed": "Could not load the Google apps usage.",
+  "settings.googleApps.month.title": "This month",
+  "settings.googleApps.month.description":
+    "All Google apps on this server share {free} free calls a month. After that, 1 credit = {perCredit} calls. A search counts as {search} calls.",
+  "settings.googleApps.month.calls": "Calls in {month}",
+  "settings.googleApps.calls": { one: "{amount} call", other: "{amount} calls" },
+  "settings.googleApps.credits": { one: "{amount} credit", other: "{amount} credits" },
+  "settings.googleApps.bar.pace": "so far · about {amount} by {date}",
+  "settings.googleApps.bar.summary": "{used} so far, about {paced} by {date}",
+  "settings.googleApps.bar.need": "About {credits} for {month}",
+  "settings.googleApps.bar.freeEnough": "Free calls are enough for {month}",
+  "settings.googleApps.bar.free": "Free",
+  "settings.googleApps.bar.credits": "Credits",
+  "settings.googleApps.bar.expected": "Expected",
+  "settings.googleApps.bar.overLimit": "Over limit",
+  "settings.googleApps.bar.noCredits": "No credits",
+  "settings.googleApps.bar.limit": "Limit",
+  "settings.googleApps.bar.of": "{used} of {total}",
+  "settings.googleApps.bar.setLimit": "Set limit to {amount}",
+  "settings.googleApps.balance.title": "Server credits",
+  "settings.googleApps.balance.empty": "No credits left. Google app calls stopped.",
+  "settings.googleApps.balance.enough": "Enough for {month} at this pace.",
+  "settings.googleApps.balance.runsOut": "Runs out about {date} at this pace.",
+  "settings.googleApps.limit.title": "Monthly credit limit",
+  "settings.googleApps.limit.description": "When the server reaches the limit, Google app calls stop until {date}.",
+  "settings.googleApps.limit.value": "Limit",
+  "settings.googleApps.limit.valueDescription":
+    "1 credit = {perCredit} calls, so {credits} = {calls} after the free calls.",
+  "settings.googleApps.limit.unit": "credits a month",
+  "settings.googleApps.stopped.limitTitle": "Google apps stopped for this month",
+  "settings.googleApps.stopped.limit":
+    "The server reached its limit of {credits}. Raise the limit, or wait until {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Google apps stopped",
+  "settings.googleApps.stopped.credits":
+    "The server has no credits left. Buy credits, or wait until {date} for new free calls.",
+  "settings.googleApps.apps.title": "By app",
+  "settings.googleApps.apps.description": "All Google accounts and members on this server.",
+  "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
+  "settings.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
 });

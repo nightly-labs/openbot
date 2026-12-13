@@ -341,7 +341,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     }
     if (moveChoiceFocus(event)) return;
     if (event.key.length !== 1) return;
-    const optionIndex = shortcutOptionIndex(event.key);
+    const optionIndex = event.key.toUpperCase().charCodeAt(0) - 65;
     const option = options[optionIndex];
     if (option) {
       event.preventDefault();
@@ -688,11 +688,6 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | undefined {
 }
 
 const CHOICE_FOCUS_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-
-function shortcutOptionIndex(key: string): number {
-  if (key >= "1" && key <= "9") return Number(key) - 1;
-  return key.toUpperCase().charCodeAt(0) - 65;
-}
 
 function moveChoiceFocus(event: KeyboardEvent): boolean {
   const step = CHOICE_FOCUS_STEP[event.key];

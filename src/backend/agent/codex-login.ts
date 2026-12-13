@@ -1,5 +1,6 @@
 import type { ProviderCodeLoginStart } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Result, Schema } from "effect";
 import type { AgentClient } from "./../agent-client";
@@ -19,6 +20,7 @@ import {
 import { ProviderSignInError, signInReason } from "../provider-client-effects";
 import { recordRestartActivity } from "../restart-activity";
 
+const logger = createOpenBotLogger("codex-login");
 const CODEX_LOGIN_TIMEOUT_MS = 10 * 60_000;
 export const CHATGPT_BROWSER_LOGIN = {
   type: "chatgpt",
@@ -38,6 +40,32 @@ export function codexWorkspaceMissing(cause: unknown): ProviderSignInError | nul
   return new ProviderSignInError({
     message: sourceText("error.provider.codexWorkspaceMissing", { provider: "ChatGPT" }),
   });
+}
+
+const CODEX_SERVICE_UNREACHABLE = new Set([
+  "workspace routing discovery failed",
+  "workspace routing discovery timed out",
+]);
+
+export function isCodexServiceUnreachable(cause: unknown): boolean {
+  return cause instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(cause.message);
+}
+
+export function codexServiceUnreachableError(cause: unknown): Error {
+  return new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: "ChatGPT" }), { cause });
+}
+
+function readAccountAgainWhenUnreachable<A, R>(read: Effect.Effect<A, CodexLoginFailed, R>) {
+  return Effect.retry(read, { times: 1, while: (failure) => isCodexServiceUnreachable(failure.cause) });
+}
+
+function signInServiceUnreachable(failure: CodexLoginFailed): CodexLoginFailed {
+  if (!isCodexServiceUnreachable(failure.cause)) return failure;
+  logger.warn("ChatGPT sign-in could not read the saved account.", {
+    provider: "codex",
+    message: failure.cause instanceof Error ? failure.cause.message : null,
+  });
+  return new CodexLoginFailed({ cause: codexServiceUnreachableError(failure.cause) });
 }
 
 interface PendingCodexLogin {
@@ -186,7 +214,7 @@ export class CodexLoginFlow {
     yield* Effect.gen({ self: this }, function* () {
       const account = yield* pending.client
         .request("account/read", { refreshToken: false }, decodeCodexAccountReadResult)
-        .pipe(toCodexLoginFailed);
+        .pipe(toCodexLoginFailed, readAccountAgainWhenUnreachable);
       if (account.account?.type === CODEX_MODEL_PROVIDER_ACCOUNT_TYPE) {
         return yield* this.#fail(
           pending,
@@ -207,7 +235,17 @@ export class CodexLoginFlow {
         .pipe(toCodexLoginFailed);
       if (this.#pending === pending) this.#pending = null;
       end(pending, true);
-    }).pipe(Effect.catch((failure) => this.#fail(pending, codexWorkspaceMissing(failure.cause) ?? UNVERIFIED_MESSAGE)));
+    }).pipe(
+      Effect.catch((failure) =>
+        this.#fail(
+          pending,
+          codexWorkspaceMissing(failure.cause) ??
+            (isCodexServiceUnreachable(failure.cause)
+              ? codexServiceUnreachableError(failure.cause).message
+              : UNVERIFIED_MESSAGE),
+        ),
+      ),
+    );
   }, Effect.uninterruptible).bind(this);
 
   readonly failUnverified = Effect.fn("CodexLogin.failUnverified")(function* (this: CodexLoginFlow) {
@@ -294,10 +332,12 @@ export class CodexLoginFlow {
                 .request("account/read", { refreshToken: false }, decodeCodexAccountReadResult)
                 .pipe(
                   toCodexLoginFailed,
+                  readAccountAgainWhenUnreachable,
                   Effect.catchIf(
                     (failure) => classifyUserError(failure.cause) === "auth" || isCodexWorkspaceMissing(failure.cause),
                     () => Effect.succeed({ account: null }),
                   ),
+                  Effect.mapError(signInServiceUnreachable),
                 );
               const account = existing.account;
               if (account && isCodexLoginType(account.type)) {

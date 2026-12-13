@@ -69,6 +69,9 @@ Keep the private JWK secret. With it, a person can open each host that uses your
    - `r2_buckets`: set the bucket names, if you used other names.
    - `vars`:
      - `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_FROM`: your SMTP account.
+     - `EMAIL_SMTP_OVERFLOW_USERNAME`, `EMAIL_SMTP_OVERFLOW_2_USERNAME`, `EMAIL_SMTP_OVERFLOW_3_USERNAME`:
+       empty, or backup mailboxes that send when the SMTP account refuses a message. Put their host
+       after a comma in `EMAIL_SMTP_HOST` when it is not the same host.
      - `EMAIL_REPLY_TO`: the inbox for replies and contact form messages, or empty to use `EMAIL_FROM`.
      - `EMAIL_LICENSE_FROM`: the sender of license emails, or empty to use `EMAIL_FROM`.
      - `EMAIL_LICENSE_REPLY_TO`: the address for replies to license emails, or empty to use their sender.

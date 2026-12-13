@@ -60,6 +60,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Kopiuj diagnostykę",
   "provider.action.cancelRestart": "Anuluj restart",
   "provider.restartPending": "Restart po zakończeniu bieżących zadań",
+  "provider.endpointWait.title": "Zmiany punktów końcowych czekają",
+  "provider.endpointWait.agents":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle agentów {agents}, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.background":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle jego agentów, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.restart": "Restart odczyta je teraz i zatrzyma tę pracę.",
+  "provider.picker.customPendingBackground":
+    "Modele Twoich punktów końcowych nie są jeszcze wczytane. Dostawca odczyta je, gdy zakończy się praca w tle jego agentów. Ustawienia serwera > Dostawcy pokazują, których agentów.",
   "provider.action.install": "Zainstaluj",
   "provider.action.signIn": "Zaloguj się",
   "provider.action.apiKey": "Klucz API",
@@ -192,6 +200,7 @@ export const messages = {
   "provider.effort.xhigh": "Bardzo wysoki",
   "provider.effort.max": "Maks.",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Wytrwały",
 
   "provider.museKey.title": "Klucz API Meta dla Muse",
   "provider.museKey.description": "Zapisz klucz API Meta na hoście lub zaloguj się przez Muse CLI.",
@@ -339,6 +348,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "provider.settings.suggestions": "Sugestie",
+  "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
+  "provider.settings.promptSuggestionsDescription":
+    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+  "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Używaj mojej konfiguracji Claude Code",
   "provider.settings.claudeUserSetupDescription":
