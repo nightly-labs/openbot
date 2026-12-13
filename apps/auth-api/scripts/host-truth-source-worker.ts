@@ -73,6 +73,33 @@ function batchCountingDatabase(database: D1Database, batches: number[], failBatc
   };
 }
 
+function racingDatabase(database: D1Database, race: readonly ProbeRaceStep[]): D1Database {
+  let pending = race.length > 0;
+  const racing =
+    (target: D1Database | D1DatabaseSession) =>
+    async <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+      if (pending) {
+        pending = false;
+        await database.batch(race.map((step) => database.prepare(step.sql).bind(...step.binds)));
+      }
+      return target.batch<T>(statements);
+    };
+  return {
+    prepare: (sql) => database.prepare(sql),
+    batch: racing(database),
+    exec: (sql) => database.exec(sql),
+    withSession: (constraint) => {
+      const session = database.withSession(constraint);
+      return {
+        prepare: (sql: string) => session.prepare(sql),
+        batch: racing(session),
+        getBookmark: () => session.getBookmark(),
+      };
+    },
+    dump: () => database.dump(),
+  };
+}
+
 export interface ProbeFlush {
   pending: HostTruthPending;
   batches: number[];
@@ -263,7 +290,14 @@ export type ProbeRequest =
   | { op: "revoke-account-session"; userId: string }
   | { op: "hide-host"; userId: string; hostId: string; hidden: boolean }
   | { op: "d1-notices"; userId: string }
-  | { op: "register"; hostId: string; name: string }
+  | {
+      op: "register";
+      hostId: string;
+      name: string;
+      userId?: string;
+      rotate?: boolean;
+      race?: ProbeRaceStep[];
+    }
   | { op: "plan-changed"; hostId: string }
   | { op: "sink-names"; keys: string[] }
   | { op: "credit-change"; userId: string; billing: ProbeBillingTruth }
@@ -271,6 +305,11 @@ export type ProbeRequest =
   | { op: "ingress-tickets"; hostId: string; token: string; bookmark: boolean };
 
 export type ProbeBillingTruth = "main" | "settled" | "held";
+
+export interface ProbeRaceStep {
+  sql: string;
+  binds: (string | number)[];
+}
 
 export interface ProbeAccountChange {
   topics: AccountLiveTopic[];
@@ -589,12 +628,13 @@ async function run(
       return result.ok ? { ok: true } : result;
     }
     case "register": {
+      const userId = request.userId ?? "owner";
       const result = await outcome(
         plane.registerHost(
           {
-            id: "owner",
-            email: "owner@example.test",
-            name: "owner",
+            id: userId,
+            email: `${userId}@example.test`,
+            name: userId,
             avatarUrl: null,
             analyticsEnabled: null,
             chatColor: null,
@@ -602,9 +642,9 @@ async function run(
           {
             hostId: request.hostId,
             name: request.name,
-            ownerMembershipId: `${request.hostId}:owner`,
+            ownerMembershipId: `${request.hostId}:${userId}`,
             devicePublicKey: `key-${request.hostId}`,
-            rotateCredential: false,
+            rotateCredential: request.rotate === true,
             machineToken: `token-${request.hostId}`,
           },
         ),
@@ -668,7 +708,8 @@ export default {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
-    const database = countedDatabase(env.DB, calls, count, body.options.laggingReplica === "on");
+    const race = body.request.op === "register" ? (body.request.race ?? []) : [];
+    const database = countedDatabase(racingDatabase(env.DB, race), calls, count, body.options.laggingReplica === "on");
     const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
     const schedule = (effect: Effect.Effect<void, RemoteFailure>) => {
       scheduled.push(effect);
