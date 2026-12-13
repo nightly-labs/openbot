@@ -1994,8 +1994,10 @@ export async function createApplicationServices({
     setWindowsProcessTreeLauncher(processLauncher.launch);
     teardown.push(TEARDOWN_ORDER.processLauncher, "the process launcher", () => processLauncher.dispose());
   }
+  let usedProviders = providersUsedByAgents(store);
   const providerRuntimes = new ProviderRuntimeManager({
     isProviderOn: (provider) => !providerUse.off().includes(provider),
+    isProviderUsed: (provider) => usedProviders.has(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
     hermesInstaller,
@@ -3210,6 +3212,13 @@ export async function createApplicationServices({
     Effect.runFork(providerRuntimes.repairDamagedCopies());
   };
   trackSystemCliVersions(service.getStatus());
+  service.on("event", (event) => {
+    if (event.type !== "agents-changed" && event.type !== "agent-session-settings-changed") return;
+    const used = providersUsedByAgents(store);
+    if (sameMembers(used, usedProviders)) return;
+    usedProviders = used;
+    Effect.runFork(providerRuntimes.providerUseChanged());
+  });
   service.on("event", (event) => {
     if (event.type === "status") trackSystemCliVersions(event.status);
     else if (event.type === "agents-changed" && runsAsServer) trackSystemCliVersionsOnly(service.getStatus());
@@ -5422,6 +5431,19 @@ export async function createApplicationServices({
     appliedAccount: signedInState,
     centralAuthInitialization,
   };
+}
+
+function providersUsedByAgents(store: AgentStore): ReadonlySet<string> {
+  return new Set(
+    store
+      .list()
+      .flatMap((agent) => [agent, ...(agent.backupModels?.order ?? [])])
+      .map(({ provider }) => (isKeyOnlyProvider(provider) ? "pi" : provider)),
+  );
+}
+
+function sameMembers(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  return left.size === right.size && [...left].every((member) => right.has(member));
 }
 
 function newPins(current: readonly SidebarPin[], incoming: readonly SidebarPin[]): SidebarPin[] {
