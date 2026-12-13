@@ -843,7 +843,7 @@ export const messages = {
   "settings.voice.language.automatic": "Automático",
   "settings.voice.pause.title": "Pausa antes de enviar",
   "settings.voice.pause.description":
-    "Em uma conversa por voz, o OpenBot envia suas palavras quando você para de falar por esse tempo. Escolha uma pausa maior se você fala devagar ou para para pensar. A voz ao vivo do Codex encontra o fim sozinha.",
+    "Em uma conversa por voz, o OpenBot envia suas palavras quando você para de falar por esse tempo. Escolha uma pausa maior se você fala devagar ou para para pensar. As vozes ao vivo do Codex e do Gemini encontram o fim sozinhas.",
   "settings.voice.pause.seconds": "{seconds} s",
   "settings.voice.pause.custom": "Personalizada",
   "settings.voice.pause.range": "Insira um valor de {min} a {max} segundos.",

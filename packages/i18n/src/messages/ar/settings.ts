@@ -871,7 +871,7 @@ export const messages = {
   "settings.voice.language.automatic": "تلقائي",
   "settings.voice.pause.title": "التوقف قبل الإرسال",
   "settings.voice.pause.description":
-    "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما تتوقف عن الكلام لهذه المدة. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير. صوت Codex المباشر يحدد النهاية بنفسه.",
+    "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما تتوقف عن الكلام لهذه المدة. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير. صوت Codex وGemini المباشر يحدد النهاية بنفسه.",
   "settings.voice.pause.seconds": "{seconds} ث",
   "settings.voice.pause.custom": "مخصّص",
   "settings.voice.pause.range": "أدخل مدة من {min} إلى {max} ثوانٍ.",
