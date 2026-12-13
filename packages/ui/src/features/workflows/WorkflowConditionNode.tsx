@@ -186,7 +186,7 @@ export function ConditionNode(props: { id: string; rule?: string }) {
               itemComponent={(item) => <SelectItem item={item.item}>{decisionName(item.item.rawValue)}</SelectItem>}
             >
               <SelectTrigger size="sm" aria-label={t("workflow.condition.decisionModel")}>
-                <SelectValue<string>>{(state) => decisionName(state.selectedOption())}</SelectValue>
+                <SelectValue<string>>{(state) => decisionName(state.selectedOption() ?? "")}</SelectValue>
               </SelectTrigger>
               <SelectContent />
             </Select>
