@@ -1,7 +1,8 @@
 # Host D1
 
-Status: the database exists and is empty. Nothing reads or writes it. This step switches nothing
-on. The main D1 (`openbot-auth`, binding `DB`) stays the only source of truth for the host tables.
+Status: the database exists and is empty. Nothing reads or writes it. The main D1 has the capture
+triggers for the host tables, but the capture is off. Nothing in the Worker turns it on. The main D1
+(`openbot-auth`, binding `DB`) stays the only source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
 from the main D1 to a separate database, `openbot-hosts` (binding `HOST_DB`, migrations in
@@ -90,17 +91,109 @@ Foreign keys to tables that stay on the main D1 are removed with no trigger:
 | `server_member_limits.owner_user_id` | `users(id)`, cascade |
 
 A later step must do these deletes and updates in code, from the account deletion and the session
-revoke paths. The main D1 trigger `auth_session_revokes_remote_sessions` on `auth_sessions` also
-writes `remote_sessions` and `remote_auth_events`. It cannot reach `openbot-hosts`, so the dual
-write step must replace it for the moved copy.
+revoke paths, for the time when `openbot-hosts` is the source of truth. While the main D1 is the
+source of truth, the main D1 foreign keys do these deletes, and the capture records them (see
+[Capture on the main D1](#capture-on-the-main-d1)).
+
+## Capture on the main D1
+
+Migration `apps/auth-api/migrations/0107_host_d1_capture.sql` adds to the main D1:
+
+- `host_d1_capture`: the capture gate, one row with `id` 1. It has the same shape as
+  `apps_d1_capture`: `enabled`, `epoch`, `copy_failures`, `last_failure_at`, `last_failure`,
+  `updated_at`, `closed` and `bypass`. The migration makes it with `enabled` 0, `closed` 0 and
+  `bypass` 0.
+- `host_d1_changes`: the change outbox (`change_id`, `table_name`, `row_key`), as
+  `apps_d1_changes`. `row_key` is the JSON array of the primary key of the changed row.
+- 69 triggers: an `AFTER INSERT`, `AFTER UPDATE` and `AFTER DELETE` trigger on each of the 23 host
+  tables, named `host_d1_<table>_insert`, `_update` and `_delete`.
+
+Each trigger has `WHEN (SELECT enabled = 1 AND bypass = 0 FROM host_d1_capture WHERE id = 1)`. When
+it fires, it adds one row to `host_d1_changes`. An update that changes the primary key adds a second
+row with the old key, as the apps triggers do. The apps capture triggers check only `enabled`. The
+host triggers also check `bypass`, so a write that the engine makes on the main D1 in a batch with
+`bypass` 1 (the reverse copy of a rollback) is not captured again.
+
+The migration does not add the `BEFORE` write fences on the main D1 (`closed` = 1 refuses a write)
+that `0103_apps_d1_capture.sql` has. The `closed` column is there for them. The step that adds the
+`write` mode adds them.
+
+`apps/auth-api/src/server/host-d1-tables.ts` gives the shared engine the prefix `host`, the 23 tables
+with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the E2E
+test imports it. The Worker has no `HOST_D1_MODE` setting yet, and the cron does not call the engine
+for the host tables. So nothing sets `enabled` to 1 in production, preview or test, and the Worker
+does not read or write `HOST_DB`. The dual write step adds the mode setting and the cron call.
+
+### Writes that other triggers and foreign keys make
+
+SQLite runs the triggers of a table also when another trigger or a foreign key action writes that
+table. So the capture records these writes too:
+
+- `auth_session_revokes_remote_sessions` (`AFTER UPDATE OF revoked_at ON auth_sessions`) sets
+  `ended_at` on the `remote_sessions` rows of the revoked session. The capture records one
+  `remote_sessions` change for each of these rows. The trigger also writes `remote_auth_events`.
+  That table stays on the main D1, so the capture does not record it. The trigger stays as it is:
+  while the main D1 is the source of truth, the change drain copies the ended sessions to
+  `openbot-hosts`. When `openbot-hosts` becomes the source of truth, a later step must end these
+  sessions in code, because a main D1 trigger cannot write `openbot-hosts`.
+- `ON DELETE CASCADE` on the main D1: a delete of a `remote_hosts` row records the deleted child rows
+  (for example `remote_memberships` and `remote_sessions`) as well as the host row. A delete of a
+  `users` row records the host table rows that the cascade deletes.
+
+### Test
+
+`bun run test:host-d1-capture` (`apps/auth-api/scripts/host-d1-capture-e2e.ts`) applies the real
+migrations to a local main D1 and a local `openbot-hosts`, and writes
+`.openbot-build/host-d1-capture/report.json`. It checks that:
+
+- The migration makes the gate off, and the main D1 has the 69 triggers and no other `host_d1_`
+  trigger.
+- `HOST_D1` has the same columns and primary keys as both databases.
+- With the capture off, writes give 0 change rows.
+- With the capture on, one insert, update or delete on `remote_hosts` (parent) and
+  `remote_memberships` (child) gives one change row. A key change on `telegram_chat_routes` (a
+  two-column key) gives the new and the old key. A parent delete also records the child rows of the
+  cascade.
+- With the capture on, `meta.changes` of a host row update is 2: D1 also counts the change row that
+  the trigger writes. With the capture off, it is 1.
+- With `bypass` 1, writes give 0 change rows.
+- A revoke of an `auth_sessions` row records the `remote_sessions` change.
+- The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
+  0 calls to `HOST_DB`.
+
+### Cost
+
+While the capture is off, each row write on a host table reads the one `host_d1_capture` row in the
+trigger condition. It adds no row write and no query.
+
+When the capture is on, each row that an insert, update or delete changes on a host table adds one
+row write to `host_d1_changes` in the same statement (two for an update that changes the primary
+key). The capture adds no query, because the trigger runs in the statement that writes the host
+table. The change drain of the dual write step later deletes these rows in batches of up to 200
+(`DRAIN_BATCH` in `d1-split-copy.ts`), which is one more row write for each captured row and a few
+queries in each cron run. See the pull request of this step for an estimate.
+
+### `meta.changes` with the capture on
+
+D1 `meta.changes` counts the rows that triggers change too. With the capture on, a statement that
+changes one host row reports 2, and a statement that changes no row still reports 0. The host code
+has many checks such as `meta.changes === 1` or `!== 1` on host tables (for example lifecycle leases
+and claims in `hosted-server-service.ts`, `company-sign-in.ts` and `custom-server-offers.ts`). These
+checks fail when the capture is on. Before the dual write step turns the capture on, it must change
+each of these checks to `RETURNING` or to `meta.changes > 0`, and a test must prove each changed
+path with the capture on. While the capture is off, the triggers do not fire and `meta.changes` does
+not change.
 
 ## Later steps
 
 Each step is a separate PR. Each production switch needs the developer's approval.
 
-1. Capture on the main D1: migration `0107` with the capture gate, the change outbox and the
-   triggers for the host tables (as `0103_apps_d1_capture.sql` does for apps).
-2. Dual write: the cron copies the captured changes to `HOST_DB`, with a backfill.
+1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The capture
+   stays off.
+2. Dual write: the `HOST_D1_MODE` setting, and the cron copies the captured changes to `HOST_DB`
+   with a backfill. This step also turns the capture on, through the engine, when the mode is not
+   `off`. First, it changes the `meta.changes` checks on host tables (see
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on)).
 3. Bookmarks for each database: D1 session bookmarks kept per database, so a read after a write
    sees the write on the database that took it.
 4. Statement moves: change the statements that join host tables with tables that stay on the main
