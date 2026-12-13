@@ -1857,8 +1857,6 @@ export class ProviderRuntime implements ProviderPort {
     const completion = Deferred.makeUnsafe<void, ProviderOperationFailed>();
     this.#providerStarts.set(provider, completion);
     recordRestartActivity();
-    const stoppedRead = this.#stoppedModelReads.get(provider);
-    if (stoppedRead) yield* Fiber.interrupt(stoppedRead);
     const exit = yield* Effect.exit(this.#connect(phase, [provider], options));
     yield* Deferred.done(completion, exit);
     if (this.#providerStarts.get(provider) === completion) this.#providerStarts.delete(provider);
@@ -4007,6 +4005,10 @@ export class ProviderRuntime implements ProviderPort {
     for (const provider of stopped) this.#showStartStopped(provider);
     requestedProviders = requestedProviders.filter((provider) => !stopped.includes(provider));
     if (requestedProviders.length === 0) return;
+    for (const provider of requestedProviders) {
+      const stoppedRead = this.#stoppedModelReads.get(provider);
+      if (stoppedRead) yield* Fiber.interrupt(stoppedRead);
+    }
     const disposals = this.#disposals;
     const disposed = () => this.#hooks.isStopping() || disposals !== this.#disposals;
     const hadClients = this.#clients.size > 0 || this.#released.size > 0;
