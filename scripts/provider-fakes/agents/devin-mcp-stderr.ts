@@ -12,10 +12,14 @@ const MODELS = {
 const stderrLines: string[] = JSON.parse(process.env.FAKE_STDERR_LINES ?? "[]");
 let sessions = 0;
 
+function writeStderrLines(step: string): void {
+  for (const line of stderrLines) process.stderr.write(`${line}\n`);
+  logEntry({ event: "stderr-written", step, count: stderrLines.length });
+}
+
 serveFakeAcpAgent({
   initialize: (request, peer) => {
-    for (const line of stderrLines) process.stderr.write(`${line}\n`);
-    logEntry({ event: "stderr-written", count: stderrLines.length });
+    writeStderrLines("initialize");
     peer.reply(request, {
       protocolVersion: 1,
       agentInfo: { name: "affogato", title: "Devin Agent", version: "0.0.0-dev" },
@@ -25,7 +29,12 @@ serveFakeAcpAgent({
   },
   "session/new": (request, peer) => {
     sessions += 1;
+    writeStderrLines("session/new");
     peer.reply(request, { sessionId: `devin-${process.pid}-${sessions}`, models: MODELS });
   },
   "session/load": (request, peer) => peer.reply(request, { models: MODELS }),
+  "session/prompt": (request, peer) => {
+    peer.say(request.params.sessionId, "The engram tools work.");
+    peer.reply(request, { stopReason: "end_turn" });
+  },
 });
