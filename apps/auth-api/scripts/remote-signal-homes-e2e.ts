@@ -763,7 +763,9 @@ function storedIngressHome(database: DatabaseSync, hostId: string): string {
 }
 
 function rowsChanged(database: DatabaseSync): number {
-  return Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+  const total = Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+  const captured = Number(database.prepare("SELECT count(*) AS rows FROM host_d1_changes").get()?.rows ?? 0);
+  return total - captured;
 }
 
 async function ingressTicket(remote: RemoteControlPlane, hostId: string, request: "place" | "entry" | "keep" | null) {

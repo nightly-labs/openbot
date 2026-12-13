@@ -8,6 +8,7 @@ import {
   authRetentionSelect,
   pruneExpiredAuthData,
 } from "../src/server/auth-data-retention";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "../src/server/remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "../src/server/session-cache";
 import { createWorkerHandler } from "../src/server/worker-handler";
@@ -17,6 +18,7 @@ const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "auth-retention-e2e");
 const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const NOW = Date.UTC(2026, 10, 28, 12, 35);
+const HOST_TABLES: ReadonlySet<string> = new Set(HOST_D1_TABLES.map((table) => table.name));
 const HOUR = 60 * 60_000;
 const ROWS_PER_TABLE = 240;
 const RUN_LIMIT = 10_000;
@@ -230,9 +232,13 @@ async function checkBoundedRuns() {
     (operation) => operation.table === "auth_sessions" || operation.table === "watch_sessions",
   );
   check(
-    "each delete statement names one table and a row limit, with no batch",
+    "each delete statement names one table and a row limit, with no batch, and a host table delete returns its rows",
     single.length === operations.length &&
-      single.every((query) => query.startsWith("DELETE FROM ") && query.endsWith("LIMIT ?)")),
+      single.every((query) => {
+        const table = /^DELETE FROM ([a-z_]+) /u.exec(query)?.[1] ?? "";
+        return query.endsWith(HOST_TABLES.has(table) ? "LIMIT ?) RETURNING 1" : "LIMIT ?)");
+      }) &&
+      single.some((query) => query.endsWith("RETURNING 1")),
     { statements: single.length },
   );
   check(
