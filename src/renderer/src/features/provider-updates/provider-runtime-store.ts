@@ -156,11 +156,18 @@ export function createProviderRuntimeStore(
       snapshot = await source.checkForUpdates();
     } catch (error) {
       if (disposed || source !== api()) return;
-      refreshProviderRuntimes(source);
+      const latest = await source.getStatus().catch(() => null);
+      if (disposed || source !== api()) return;
+      if (latest) applyFrom(source, latest);
+      const update = providerUpdate(provider);
+      if (providerUpdateAvailable(update.runtime, update.availableVersion)) {
+        showProviderUpdateToast(update, () => void startProviderUpdate(provider));
+        return;
+      }
       const { t, errorMessage } = currentText();
       reportProviderUpdateToast(
-        { ...providerUpdate(provider), checkFailed: errorMessage(error, t("update.provider.checkFailedRetry")) },
-        () => void startProviderUpdate(provider),
+        { ...update, checkFailed: errorMessage(error, t("update.provider.checkFailedRetry")) },
+        () => void checkProviderUpdates(provider).catch(() => undefined),
       );
       return;
     }
