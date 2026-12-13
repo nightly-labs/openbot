@@ -14,6 +14,7 @@ const logger = createOpenBotLogger("computer-use-permission-recheck-e2e");
 interface Probe {
   runtime: CuaDriverRuntime;
   grant: (granted: boolean) => void;
+  failNextRead: () => void;
   checks: () => number;
   mcpAnnouncements: () => number;
   quit: () => void;
@@ -24,6 +25,7 @@ async function makeProbe(directory: string): Promise<Probe> {
   let checks = 0;
   let announcements = 0;
   let quitting = false;
+  let failNextRead = false;
   const spawnProcess: SpawnDriverProcess = () => spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
   const runtime = new CuaDriverRuntime({
     executable: process.execPath,
@@ -36,6 +38,10 @@ async function makeProbe(directory: string): Promise<Probe> {
     waitForSocket: async () => {},
     readPermissions: async () => {
       checks += 1;
+      if (failNextRead) {
+        failNextRead = false;
+        throw new Error("The driver did not answer.");
+      }
       return [
         { id: "screen-recording", granted: screenRecording },
         { id: "accessibility", granted: true },
@@ -50,6 +56,9 @@ async function makeProbe(directory: string): Promise<Probe> {
     runtime,
     grant: (granted) => {
       screenRecording = granted;
+    },
+    failNextRead: () => {
+      failNextRead = true;
     },
     checks: () => checks,
     mcpAnnouncements: () => announcements,
@@ -97,6 +106,22 @@ async function main(): Promise<void> {
     const quickReturnChecks = denied.checks() - deniedStart;
     const quickReturnStatus = denied.runtime.lastState.status;
 
+    const failing = await makeProbe(join(directory, "failing"));
+    probes.push(failing);
+    await Effect.runPromise(failing.runtime.state());
+    failing.grant(true);
+    failing.failNextRead();
+    await Effect.runPromise(failing.runtime.recheckMissingPermissions());
+    const statusAfterFailedFocus = failing.runtime.lastState.status;
+    const recoveredAfterFailedFocus = await new Promise<boolean>((done) => {
+      const timeout = setTimeout(() => done(false), 15_000);
+      failing.runtime.onStateChanged((state) => {
+        if (state.status !== "ready") return;
+        clearTimeout(timeout);
+        done(true);
+      });
+    });
+
     const quitting = await makeProbe(join(directory, "quitting"));
     probes.push(quitting);
     await Effect.runPromise(quitting.runtime.state());
@@ -118,6 +143,7 @@ async function main(): Promise<void> {
       announcementsAfterReady,
       checksWhenReady,
       quickReturn: { ms: quickReturnMs, checks: quickReturnChecks, status: quickReturnStatus },
+      failedFocus: { status: statusAfterFailedFocus, recovered: recoveredAfterFailedFocus },
       checksWhileQuitting,
     };
     const failures = [
@@ -133,6 +159,8 @@ async function main(): Promise<void> {
       checksWhenReady !== 0 && "a focus while ready started a check",
       quickReturnChecks !== 2 && `a quick return ran ${quickReturnChecks} checks, not 2`,
       quickReturnStatus !== "ready" && "a grant made soon after the last focus check was lost",
+      statusAfterFailedFocus !== "error" && "a failed focus check did not report an error",
+      !recoveredAfterFailedFocus && "Computer Use did not become ready after a failed focus check",
       checksWhileQuitting !== 0 && "a focus while quitting started a check",
     ].filter((failure): failure is string => typeof failure === "string");
     mkdirSync(OUT, { recursive: true });

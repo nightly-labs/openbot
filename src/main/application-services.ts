@@ -3158,12 +3158,17 @@ export async function createApplicationServices({
     }
   });
   if (process.platform === "darwin") {
+    const focusChecks = new Set<Fiber.Fiber<void>>();
     const recheckComputerUseOnFocus = () => {
-      if (service.listAgents().some(agentComputerUseEnabled)) Effect.runFork(cuaDriver.recheckMissingPermissions());
+      if (!service.listAgents().some(agentComputerUseEnabled)) return;
+      const check = Effect.runFork(cuaDriver.recheckMissingPermissions());
+      focusChecks.add(check);
+      check.addObserver(() => focusChecks.delete(check));
     };
     app.on("browser-window-focus", recheckComputerUseOnFocus);
-    teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use permission check on focus", () => {
+    teardown.push(TEARDOWN_ORDER.computerUsePermissionHelp, "the Computer Use permission check on focus", async () => {
       app.removeListener("browser-window-focus", recheckComputerUseOnFocus);
+      await Effect.runPromise(Fiber.interruptAll(focusChecks));
     });
   }
   const computerUseWarmUp = Effect.runFork(
