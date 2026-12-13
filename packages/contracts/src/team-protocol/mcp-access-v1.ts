@@ -25,7 +25,7 @@ const levels =
     if (!isDynamicRecord(input)) throw new Error("Invalid MCP access levels.");
     const entries = Object.entries(input);
     if (entries.length > maximum) throw new Error("Invalid MCP access levels.");
-    return Object.fromEntries(entries.map(([id, value]) => [identifier(id), level(value)]));
+    return Object.fromEntries(entries.map(([id, value]) => [identifier(id), level(value)] as const));
   };
 const exact =
   (names: string[], decode: AdminDecoder): AdminDecoder =>
@@ -42,7 +42,7 @@ const servers: AdminDecoder = (input) => {
   if (!isDynamicRecord(input)) throw new Error("Invalid MCP access servers.");
   const entries = Object.entries(input);
   if (entries.length > 1000) throw new Error("Invalid MCP access servers.");
-  return Object.fromEntries(entries.map(([id, value]) => [identifier(id), access(value)]));
+  return Object.fromEntries(entries.map(([id, value]) => [identifier(id), access(value)] as const));
 };
 const snapshot = fields({ revision: count, mine: levels(1000) }, { servers });
 

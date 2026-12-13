@@ -112,12 +112,12 @@ jobs:
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
-          lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
+          lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|obsidian-plugin|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|landing|web|site-router)|src/renderer|resources|marketplace)/|^scripts/(cloudflare-|auth-api-objects-worker\.ts$|deploy-auth-api\.ts$)|^(apps/mobile/)?CHANGELOG\.md$'
           lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
-          lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
+          lane surfaces '^(apps/(browser-extension|obsidian-plugin|mobile|mobile-updates|site-router|status)|remote|scripts)/'
           lane mobile_sync '^apps/mobile/src/features/workspace/sync/'
           cat "$GITHUB_OUTPUT"
 
@@ -1792,6 +1792,20 @@ jobs:
 
           - name: Typecheck browser extension
             run: bun run typecheck:extension
+
+          - name: Typecheck Obsidian plugin
+            run: bun run typecheck:obsidian
+
+      - name: Build Obsidian plugin
+        run: bun run --cwd apps/obsidian-plugin build
+
+      - name: Upload the Obsidian plugin
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: apps/obsidian-plugin/dist/openbot.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Build browser extension
         run: bun run --cwd apps/browser-extension build

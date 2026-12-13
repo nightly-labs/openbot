@@ -7,6 +7,7 @@ import {
 } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
+import { clientRuntime } from "./client-runtime";
 
 export class FileTransferError extends Schema.TaggedError<FileTransferError>()("FileTransferError", {
   message: Schema.String,
@@ -70,15 +71,15 @@ export function createRemoteFileSender<E, R>(
       transfer.error = new Error(sourceText("error.remote.uploadTimeout"));
       reject(transfer.error);
     };
-    let timer = setTimeout(stall, UPLOAD_IDLE_MS);
+    let timer = clientRuntime.setTimeout(stall, UPLOAD_IDLE_MS);
     let receivedByHost = -1;
     const transfer: PendingUpload = {
       acknowledged: (receivedThrough) => {
         Deferred.doneUnsafe(opened, Effect.void);
         if (receivedThrough <= receivedByHost || transfer.error) return;
         receivedByHost = receivedThrough;
-        clearTimeout(timer);
-        timer = setTimeout(stall, UPLOAD_IDLE_MS);
+        clientRuntime.clearTimeout(timer);
+        timer = clientRuntime.setTimeout(stall, UPLOAD_IDLE_MS);
         if (receivedThrough >= source.size) Deferred.doneUnsafe(delivered, Effect.void);
       },
       reject,
@@ -125,7 +126,7 @@ export function createRemoteFileSender<E, R>(
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          clearTimeout(timer);
+          clientRuntime.clearTimeout(timer);
           pending.delete(transferId);
         }),
       ),
