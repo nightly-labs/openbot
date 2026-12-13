@@ -371,28 +371,3 @@ CREATE TABLE host_truth_sweep (
   passes INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-
-CREATE TRIGGER remote_hosts_delete_children AFTER DELETE ON remote_hosts
-BEGIN
-  DELETE FROM remote_memberships WHERE host_id = OLD.host_id;
-  DELETE FROM remote_invites WHERE host_id = OLD.host_id;
-  DELETE FROM remote_host_key_handovers WHERE host_id = OLD.host_id;
-  DELETE FROM remote_sessions WHERE host_id = OLD.host_id;
-  DELETE FROM mobile_connect_links WHERE host_id = OLD.host_id;
-  DELETE FROM company_sign_in_connections WHERE host_id = OLD.host_id;
-  DELETE FROM slack_workspace_routes WHERE host_id = OLD.host_id;
-  DELETE FROM discord_guild_routes WHERE host_id = OLD.host_id;
-  DELETE FROM telegram_chat_routes WHERE host_id = OLD.host_id;
-  DELETE FROM telegram_link_codes WHERE host_id = OLD.host_id;
-END;
-
-CREATE TRIGGER remote_memberships_delete_children AFTER DELETE ON remote_memberships
-BEGIN
-  DELETE FROM remote_sessions WHERE membership_id = OLD.membership_id;
-END;
-
-CREATE TRIGGER company_sign_in_connections_delete_children AFTER DELETE ON company_sign_in_connections
-BEGIN
-  DELETE FROM company_sign_in_domains WHERE host_id = OLD.host_id;
-  DELETE FROM company_sign_in_users WHERE host_id = OLD.host_id;
-END;

@@ -35,13 +35,13 @@ Their shape is the shape on the main D1 after migration `0106`, with every `ALTE
 
 `apps/auth-api/migrations-hosts/0002_host_d1_state.sql` adds:
 
-- `host_d1_events`: an outbox (`id`, `kind`, `payload`, `created_at`, `applied_at`) with the index
-  `host_d1_events_applied` on `(applied_at, id)`.
 - The split state of the shared engine (`apps/auth-api/src/server/d1-split-*.ts`) with the prefix
   `host`: `host_d1_state`, `host_d1_backfill`, `host_d1_compare_pending`, `host_d1_compare_counts`,
   `host_d1_compare_differences` and `host_d1_reverse_changes`, and the trigger
   `host_d1_state_truth_epoch`. They have the same shape as the `apps_d1_*` tables. The truth value
   is `main` or `host`.
+- The 3 cascade triggers of the next section. They are in `0002` because they read
+  `host_d1_state`.
 
 The write fences (`BEFORE INSERT`, `UPDATE` and `DELETE` triggers that `apps_d1_*` has) are not in
 this step. The dual write step adds them.
@@ -51,7 +51,8 @@ this step. The dual write step adds them.
 `openbot-hosts` has no foreign keys.
 
 Where the main D1 has `REFERENCES ... ON DELETE CASCADE` between two moved tables, an `AFTER DELETE`
-trigger deletes the child rows:
+trigger deletes the child rows. Each trigger has
+`WHEN (SELECT bypass FROM host_d1_state WHERE id = 1) = 0`, as the `apps_d1_*` cascade triggers have:
 
 | Trigger | Parent | Deletes from |
 | --- | --- | --- |
@@ -62,9 +63,10 @@ trigger deletes the child rows:
 The triggers nest: a delete of a host also deletes the sessions of its members and the domains of its
 company sign-in. A local test on 2026-12-13 confirmed this on a local D1.
 
-SQLite fires delete triggers for rows that `INSERT OR REPLACE` removes only when recursive triggers
-are on. The copy engine must use upserts (`d1SplitUpsertRows`) on parent tables, or the dual write
-step must confirm the D1 setting (not confirmed here).
+The copy engine deletes a row and then inserts it again: the change drain and the backfill wipe both
+use `DELETE`. The engine sets `host_d1_state.bypass` to 1 in the same batch, so the triggers do not
+fire and the child rows stay. With `bypass` 0, a delete from the Worker deletes the child rows as a
+foreign key cascade does on the main D1.
 
 Foreign keys to tables that stay on the main D1 are removed with no trigger:
 

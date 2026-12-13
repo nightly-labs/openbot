@@ -1,13 +1,3 @@
-CREATE TABLE host_d1_events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL,
-  payload TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  applied_at INTEGER
-);
-
-CREATE INDEX host_d1_events_applied ON host_d1_events(applied_at, id);
-
 CREATE TABLE host_d1_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   epoch INTEGER NOT NULL DEFAULT 0,
@@ -77,3 +67,31 @@ CREATE TABLE host_d1_reverse_changes (
   row_key TEXT NOT NULL,
   UNIQUE (table_name, row_key)
 );
+
+CREATE TRIGGER remote_hosts_delete_children AFTER DELETE ON remote_hosts
+WHEN (SELECT bypass FROM host_d1_state WHERE id = 1) = 0
+BEGIN
+  DELETE FROM remote_memberships WHERE host_id = OLD.host_id;
+  DELETE FROM remote_invites WHERE host_id = OLD.host_id;
+  DELETE FROM remote_host_key_handovers WHERE host_id = OLD.host_id;
+  DELETE FROM remote_sessions WHERE host_id = OLD.host_id;
+  DELETE FROM mobile_connect_links WHERE host_id = OLD.host_id;
+  DELETE FROM company_sign_in_connections WHERE host_id = OLD.host_id;
+  DELETE FROM slack_workspace_routes WHERE host_id = OLD.host_id;
+  DELETE FROM discord_guild_routes WHERE host_id = OLD.host_id;
+  DELETE FROM telegram_chat_routes WHERE host_id = OLD.host_id;
+  DELETE FROM telegram_link_codes WHERE host_id = OLD.host_id;
+END;
+
+CREATE TRIGGER remote_memberships_delete_children AFTER DELETE ON remote_memberships
+WHEN (SELECT bypass FROM host_d1_state WHERE id = 1) = 0
+BEGIN
+  DELETE FROM remote_sessions WHERE membership_id = OLD.membership_id;
+END;
+
+CREATE TRIGGER company_sign_in_connections_delete_children AFTER DELETE ON company_sign_in_connections
+WHEN (SELECT bypass FROM host_d1_state WHERE id = 1) = 0
+BEGIN
+  DELETE FROM company_sign_in_domains WHERE host_id = OLD.host_id;
+  DELETE FROM company_sign_in_users WHERE host_id = OLD.host_id;
+END;
