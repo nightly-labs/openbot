@@ -212,6 +212,7 @@ export function ChatChart(props: ChatChartProps) {
           series={series()}
           {...seriesSize()}
           formatValue={format()}
+          fadeEdges={false}
         />
       </Match>
       <Match when={props.spec.type === "area"}>
@@ -223,6 +224,7 @@ export function ChatChart(props: ChatChartProps) {
           series={series()}
           {...seriesSize()}
           formatValue={format()}
+          fadeEdges={false}
         />
       </Match>
       <Match when={props.spec.type === "bar"}>
