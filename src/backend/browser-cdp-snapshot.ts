@@ -975,7 +975,8 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
     const overlay = [];
     const hiddenFilter = ${skipHiddenSubtrees(rule)};
     const filter = { acceptNode: node => seenRoots.has(node) ? NodeFilter.FILTER_REJECT : hiddenFilter.acceptNode(node) };
-    const listed = () => overlay.length + inView.length;
+    const focusedFirst = [];
+    const listed = () => focusedFirst.length + overlay.length + inView.length;
     const walk = (queue, add) => {
       while (queue.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && listed() < limit) {
         const root = queue.shift();
@@ -994,19 +995,23 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
         }
       }
     };
-    walk(${openOverlayRootsExpression()}, node => overlay.push(node));
+    let focused = document.activeElement;
+    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    walk((${openOverlayRootsFunction()})(focused), node => overlay.push(node));
+    if (focused && focused !== document.body && !overlay.includes(focused) && isCandidate(focused)) focusedFirst.push(focused);
     walk(roots, node => {
+      if (node === focusedFirst[0]) return;
       if (isInView(node)) inView.push(node);
       else if (outside.length < limit) outside.push(node);
     });
-    const listedNodes = [...overlay, ...inView, ...outside].slice(0, limit);
+    const listedNodes = [...focusedFirst, ...overlay, ...inView, ...outside].slice(0, limit);
     listedNodes.overlayCount = Math.min(overlay.length, limit);
     return listedNodes;
   })()`;
 }
 
-function openOverlayRootsExpression(): string {
-  return `(() => {
+function openOverlayRootsFunction(): string {
+  return `(focused => {
     const popupRoles = ['menu', 'listbox', 'dialog', 'alertdialog', 'tree', 'grid'];
     const focusRoles = ['menu', 'dialog', 'alertdialog'];
     const roleOf = node => (node.getAttribute('role') || '').trim().split(/\\s+/)[0].toLowerCase();
@@ -1015,8 +1020,6 @@ function openOverlayRootsExpression(): string {
     const isShown = node => node.getClientRects().length > 0 &&
       (typeof node.checkVisibility !== 'function' || node.checkVisibility({ visibilityProperty: true }));
     const found = [];
-    let focused = document.activeElement;
-    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
     for (let node = focused; node && node !== document.body; node = node.parentElement ?? node.getRootNode().host) {
       if (node.nodeType === 1 && isPopup(node, focusRoles)) { found.push(node); break; }
     }
@@ -1034,7 +1037,7 @@ function openOverlayRootsExpression(): string {
     found.push(...opened);
     const shown = [...new Set(found)].filter(isShown);
     return shown.filter(node => !shown.some(other => other !== node && other.contains(node)));
-  })()`;
+  })`;
 }
 
 function redactedMetadataUrl(value: string | undefined): string {
