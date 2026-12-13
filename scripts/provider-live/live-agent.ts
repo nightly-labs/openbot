@@ -82,27 +82,42 @@ async function removeLeftAgents(browser: Browser): Promise<void> {
   );
   for (const agentId of agentIds) {
     await waitFor(
-      `the left agent ${agentId} stops its work`,
+      `the left agent ${agentId} is deleted`,
       60_000,
       () =>
         browser.evaluate(
           async ({ id, unfinished }) => {
-            const open = (await window.openbot.agent.listQueue(id)).deliveries.filter((delivery) =>
+            const agent = window.openbot.agent;
+            const open = (await agent.listQueue(id)).deliveries.filter((delivery) =>
               unfinished.includes(delivery.status),
             );
-            for (const delivery of open) {
-              const stop =
+            const mainTurnId = (await agent.readConversation(id)).activeTurnId;
+            const busyTasks = (await agent.listTasks(id)).tasks.filter((task) => task.activeTurnId !== null);
+            const stops = [
+              ...open.map((delivery) =>
                 delivery.status === "queued" || delivery.turnId === null
-                  ? window.openbot.agent.cancelQueuedMessage({ agentId: id, deliveryId: delivery.id })
-                  : window.openbot.agent.interrupt({ agentId: id, turnId: delivery.turnId });
-              await stop.catch(() => undefined);
-            }
-            return open.length;
+                  ? agent.cancelQueuedMessage({ agentId: id, deliveryId: delivery.id })
+                  : agent.interrupt({ agentId: id, turnId: delivery.turnId }),
+              ),
+              ...(mainTurnId ? [agent.interrupt({ agentId: id, turnId: mainTurnId })] : []),
+              ...busyTasks.map((task) => agent.stopTask({ agentId: id, taskId: task.id })),
+            ];
+            await Promise.all(stops.map((stop) => stop.catch(() => undefined)));
+            const refused = await agent.deleteAgent(id).then(
+              () => null,
+              (error: unknown) => String(error),
+            );
+            return {
+              deleted: refused === null,
+              refused,
+              openDeliveries: open.map((delivery) => delivery.status),
+              mainTurnId,
+              busyTasks: busyTasks.map((task) => task.state),
+            };
           },
           { id: agentId, unfinished: UNFINISHED_DELIVERIES },
         ),
-      (open) => open === 0,
+      (attempt) => attempt.deleted,
     );
-    await browser.evaluate((id) => window.openbot.agent.deleteAgent(id).then(() => null), agentId);
   }
 }
