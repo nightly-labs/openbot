@@ -163,6 +163,7 @@ export const messages = {
   "chat.marker.openRoutine": "เปิดงานประจำ {name}",
   "chat.marker.openRoutineThread": "เปิดเธรด",
   "chat.marker.openRoutineThreadOf": "เปิดเธรดของ {name}",
+  "chat.marker.openThread": "เปิดเธรด {name}",
   "chat.marker.unavailable": "ไม่พร้อมใช้งาน",
   "chat.marker.contextReset": "เริ่มแชทใหม่แล้ว",
   "chat.marker.instructionsView": "ดู",

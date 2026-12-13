@@ -167,6 +167,7 @@ export const messages = {
   "chat.marker.openRoutine": "פתיחת השגרה {name}",
   "chat.marker.openRoutineThread": "פתיחת השרשור",
   "chat.marker.openRoutineThreadOf": "פתיחת השרשור של {name}",
+  "chat.marker.openThread": "פתיחת השרשור {name}",
   "chat.marker.unavailable": "לא זמין",
   "chat.marker.contextReset": "צ'אט חדש התחיל",
   "chat.marker.instructionsView": "הצגה",

@@ -360,6 +360,7 @@ export interface TurnHooks {
   inMessagingLane(agentId: string, threadId: string): boolean;
   promptSuggestions?(): boolean;
   isRoutineThread(threadId: string): boolean;
+  startedThread(agentId: string, taskId: string): boolean;
   taskOpen(taskId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
@@ -1005,6 +1006,15 @@ export class TurnLifecycle {
     }
   }
 
+  #briefedThread(agentId: string, taskId: string | null, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      taskId !== null &&
+      deliveries.length > 0 &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === agentId) &&
+      this.#hooks.startedThread(agentId, taskId)
+    );
+  }
+
   #taskForThread(agentId: string, externalThreadId: string): string | null {
     const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
     return this.#conversation.isTaskThread(threadId) ? this.#hooks.taskForThread(threadId) : null;
@@ -1222,6 +1232,7 @@ export class TurnLifecycle {
       ...(shownFiles.length > 0 ? { shownFiles } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
+      ...(this.#briefedThread(agentId, taskId, deliveries) ? { briefedThread: true } : {}),
       ...(firstRequest && zone
         ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
@@ -3402,6 +3413,7 @@ export class TurnLifecycle {
                 planMark,
               ),
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
+              briefedThread: this.#briefedThread(agentId, laneTaskId, deliveries),
             })
           : null;
       const carriesWork = sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running);
@@ -3747,6 +3759,7 @@ export class TurnLifecycle {
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
               answer: latestAssistant?.text,
               finishCheck,
+              briefedThread: this.#briefedThread(agentId, laneTaskId, deliveries),
               nextStep: !awaitsEarlierRequest,
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
@@ -3755,7 +3768,9 @@ export class TurnLifecycle {
               ),
             });
       const gap =
-        proposed?.kind === "check" && checkedAnswer !== undefined
+        proposed?.kind === "check" &&
+        checkedAnswer !== undefined &&
+        (proposed.earlierGaps.length === 0 || !this.#briefedThread(agentId, laneTaskId, deliveries))
           ? yield* this.#checkFinish(
               agentId,
               laneTaskId,

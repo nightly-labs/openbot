@@ -60,6 +60,7 @@ export interface FinishCheckInput {
   shownFiles?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
+  briefedThread?: boolean;
   clock?: FinishCheckClock;
 }
 
@@ -277,6 +278,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.briefedThread
+      ? [
+          "The request is a brief that the agent wrote for one of its own background threads. OpenBot shows the last answer of this thread to the user.",
+        ]
+      : []),
     ...(input.replies && input.replies.length > 0
       ? [
           "",
@@ -371,6 +377,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.requestFromUser && (routineRunShown || routineToolUsed)
       ? [
           `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
+        ]
+      : []),
+    ...(input.briefedThread
+      ? [
+          'In a background thread, choose "continue" only when a part of the work in the brief is not done and the agent can do it now. Do not choose "continue" to change the form, the length or the words of the answer, to add sources or dates, or to check again a result that the agent already got from a tool. When the answer says that the agent could not get an item, and why, that item is done.',
         ]
       : []),
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
