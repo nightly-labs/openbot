@@ -92,7 +92,7 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
         </>
       }
     >
-      <Show when={props.store.state.route.error}>
+      <Show when={props.routeShown && props.store.state.route.error}>
         {(error) => (
           <Text class="settings-modal-error" variant="caption" role="alert">
             {error()}
