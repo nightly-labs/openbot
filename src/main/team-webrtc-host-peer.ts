@@ -210,7 +210,6 @@ const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
 const MAXIMUM_DESKTOP_STREAMS = 6;
 const LATEST_STATE_EVENTS: ReadonlyMap<string, string> = new Map([
-  ["runtime-snapshot", "runtime-snapshot"],
   ["agents-changed", "agents-changed"],
   ["bots-changed", "agents-changed"],
   ["browser-changed", "browser-changed"],
@@ -224,7 +223,10 @@ interface QueuedEvent {
 }
 
 function latestStateOf(event: unknown): string | null {
-  return isDynamicRecord(event) && isString(event.type) ? (LATEST_STATE_EVENTS.get(event.type) ?? null) : null;
+  if (!isDynamicRecord(event) || !isString(event.type)) return null;
+  if (event.type === "runtime-snapshot")
+    return isDynamicRecord(event.snapshot) && event.snapshot.attentionComplete === true ? event.type : null;
+  return LATEST_STATE_EVENTS.get(event.type) ?? null;
 }
 
 function withEventSequence(frame: string, sequence: number): string {
@@ -1343,9 +1345,13 @@ export class TeamWebRtcHostPeer {
       if (this.#eventResetPending) {
         if (this.#events.length > 0) continue;
         const reset = encodeTeamProtocolV2Frame({ version: 2, type: "event-reset", nextSequence: sequence });
-        if (!(yield* send(peerId, reset))) continue;
-        if (this.#localSessionId !== sessionId) break;
         this.#eventResetPending = false;
+        const resetSent = yield* send(peerId, reset);
+        if (this.#localSessionId !== sessionId) break;
+        if (!resetSent) {
+          this.#eventResetPending = true;
+          continue;
+        }
       }
       const sent = yield* send(
         peerId,

@@ -6,11 +6,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  type AgentEvent,
   type ChannelSummary,
   type ConversationMessage,
   type ConversationPage,
   decodeChannelSummaries,
   isQueueSnapshot,
+  type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -29,6 +31,7 @@ import {
   decodeTeamProtocolV2EventFrame,
   type TeamProtocolV2EventFrame,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -359,6 +362,7 @@ class LoopbackLink {
   readonly hostEvents: TeamProtocolV2EventFrame[] = [];
   recordHostEvents = false;
   eventGate: Promise<void> | null = null;
+  resetReceipt: Promise<void> | null = null;
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
   readonly host = new HostLoopbackBridge(this);
@@ -419,6 +423,8 @@ class LoopbackLink {
     if (frame?.type === "event-reset") this.counts.eventResets += 1;
     if (channel === "files") this.counts.filesFrames += 1;
     const deliver = Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
+    const receipt = this.resetReceipt;
+    if (frame?.type === "event-reset" && receipt) return deliver.pipe(Effect.andThen(Effect.promise(() => receipt)));
     const gate = channel === "events" ? this.eventGate : null;
     return gate ? Effect.promise(() => gate).pipe(Effect.andThen(deliver)) : deliver;
   }
@@ -1250,6 +1256,104 @@ try {
       };
     },
   );
+
+  await step("A partial runtime snapshot keeps an approval in an earlier unsent snapshot", async () => {
+    const gate = Promise.withResolvers<void>();
+    const snapshot = hostService.getRuntimeSnapshot();
+    const requestId = randomUUID();
+    const partial = Promise.withResolvers<void>();
+    let approvals = snapshot.pendingApprovals;
+    const receive = (id: string, event: AgentEvent | TeamRealtimeEvent) => {
+      if (id !== serverId || event.type !== "runtime-snapshot") return;
+      approvals = reconcilePendingRequests(
+        approvals,
+        event.snapshot.pendingApprovals,
+        event.snapshot.attentionComplete,
+      );
+      if (!event.snapshot.attentionComplete) partial.resolve();
+    };
+    transport.on("event", receive);
+    const frames = loopback.hostEvents;
+    frames.length = 0;
+    loopback.recordHostEvents = true;
+    loopback.eventGate = gate.promise;
+    try {
+      hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+      await until(client, () => (frames.length > 0 ? true : null));
+      hostService.emit("event", {
+        type: "runtime-snapshot",
+        snapshot: {
+          ...snapshot,
+          pendingApprovals: [
+            {
+              requestId,
+              agentId,
+              threadId: agentId,
+              turnId: randomUUID(),
+              kind: "command",
+              command: "pwd",
+              cwd: null,
+              reason: null,
+              grantRoot: null,
+              permissions: null,
+              truncated: false,
+            },
+          ],
+        },
+      });
+      hostService.emit("event", { type: "runtime-snapshot", snapshot: { ...snapshot, attentionComplete: false } });
+      await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+    } finally {
+      loopback.eventGate = null;
+      gate.resolve();
+    }
+    await partial.promise;
+    transport.off("event", receive);
+    loopback.recordHostEvents = false;
+    assert.ok(
+      approvals.some((approval) => approval.requestId === requestId),
+      "A partial snapshot removed an approval that the client did not receive.",
+    );
+    return { approvalReceived: true };
+  });
+
+  await step("A queue overflow during event reset triggers another sync", async () => {
+    const receipt = Promise.withResolvers<void>();
+    const before = resets();
+    const lost = randomUUID();
+    const drops = loopback.counts.droppedSyncEvents;
+    const subscriptions = loopback.counts.syncControls["sync-subscribe"] ?? 0;
+    loopback.resetReceipt = receipt.promise;
+    try {
+      loopback.dropSyncEvent = (message) =>
+        message.type === "sync-changes" &&
+        message.collection === CHANNELS &&
+        message.upserts.some((u) => u.key === lost);
+      await createChannel("First dropped room", lost);
+      await until(client, () => (loopback.counts.droppedSyncEvents > drops ? true : null));
+      await createChannel("Trigger recovery");
+      await until(client, () =>
+        resets() > before && (loopback.counts.syncControls["sync-subscribe"] ?? 0) > subscriptions ? true : null,
+      );
+      await createChannel("Room during recovery");
+      for (let batch = 0; batch < 22; batch += 1) {
+        for (let event = 0; event < 100; event += 1)
+          hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+      }
+    } finally {
+      loopback.resetReceipt = null;
+      receipt.resolve();
+    }
+    await createChannel("Room after recovery");
+    const expected = ids(await hostList());
+    const synced = await until(client, () => {
+      const values = client.sync.channels.values(serverId);
+      return values && isDeepStrictEqual(ids(values), expected) ? values : null;
+    });
+    assert.ok(resets() - before >= 2, "The host forgot the second reset while it sent the first.");
+    return { resets: resets() - before, channels: synced.length };
+  });
 
   report.passed = true;
 } finally {
