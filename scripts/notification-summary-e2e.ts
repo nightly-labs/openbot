@@ -76,6 +76,46 @@ const REPLIES = [
     text: "Here is what I found:\n- The build fails on Linux.\n- The cache is stale.\n\nNext I will fix the cache.",
     expected: "Here is what I found: The build fails on Linux. The cache is stale.",
   },
+  {
+    name: "an HTML poster in a code block shows its title",
+    text: [
+      "```html",
+      "<!DOCTYPE html>",
+      "<html><head><title>Q&amp;A night &#8211; Friday</title><style>body { background: #000; }</style></head>",
+      "<body><h1>Join us</h1></body></html>",
+      "```",
+    ].join("\n"),
+    expected: "Q&A night – Friday",
+  },
+  {
+    name: "an HTML poster with long styles and no title shows its heading",
+    text: [
+      "<!DOCTYPE html>",
+      `<html><head><style>${".card { color: #111; padding: 8px; } ".repeat(80)}</style></head>`,
+      '<body><script>document.title = "x";</script><h1>Weekly poster</h1><p>Team lunch on Friday.</p></body></html>',
+    ].join("\n"),
+    expected: "Weekly poster",
+  },
+  {
+    name: "a lead line before an HTML code block wins",
+    text: "Here is your weekly poster.\n\n```html\n<!DOCTYPE html>\n<html><body><h1>Weekly poster</h1></body></html>\n```",
+    expected: "Here is your weekly poster.",
+  },
+  {
+    name: "an HTML page with no visible words shows the fixed text",
+    text: "<html><head><style>body { color: red; }</style></head><body></body></html>",
+    expected: "Finished working.",
+  },
+  {
+    name: "an HTML page hides a key in a script and an encoded key in its text",
+    text: `<html><body><script>const key = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c";</script><p>Run ${SECRET_COMMAND.replace("'", "&#39;")} now.</p></body></html>`,
+    expected: "Run curl -H 'Authorization: •••' https://api.example.com now.",
+  },
+  {
+    name: "a reply with only other code keeps its first code line",
+    text: "```ts\nconst plan = pickPlan(team);\n```",
+    expected: "const plan = pickPlan(team);",
+  },
 ];
 
 const events = new EventEmitter<{ event: [AgentEvent] }>();
