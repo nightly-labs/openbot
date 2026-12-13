@@ -194,7 +194,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
 in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
-(`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
+(`read.verified` and `diff.read.*`). Sessions that changed in the last 120 s (the change list bound of the
+session cache) are skipped.
 
 With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
 at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
