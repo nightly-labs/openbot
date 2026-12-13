@@ -70,6 +70,7 @@ import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
+import type { DecisionService } from "../decision-service";
 import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
@@ -114,6 +115,7 @@ import type { RemoteScreenGateway } from "../remote-screen-gateway";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
 import type { ServerAuditStore } from "../server-audit-store";
+import type { ServerDecisionPreferenceStore } from "../server-decision-preference-store";
 import type { ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
 import type { ServerSharedInstructionsPreferenceStore } from "../server-shared-instructions-preference-store";
 import type { ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
@@ -562,6 +564,8 @@ export interface TeamApiAdmin {
   agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   sharedInstructions?: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
+  serverDecision?: Pick<ServerDecisionPreferenceStore, "get" | "set">;
+  decision?: Pick<DecisionService, "ask">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
     list(): Effect.Effect<TeamApiLocalServerList, RemoteWorkflowError>;

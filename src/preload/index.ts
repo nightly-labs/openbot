@@ -347,6 +347,7 @@ import {
   decodeCrmPaymentPage,
   decodeCrmSettings,
 } from "./crm-decoding";
+import { decodeDecisionModels, decodeDecisionResponse, decodeDecisionSettings } from "./decision-decoding";
 import {
   decodeDynamicIslandAction,
   decodeDynamicIslandGeometry,
@@ -1555,6 +1556,10 @@ const openbotApi: OpenBotDesktopApi = {
     setPersonality: decodeHostPersonality,
     getSharedInstructions: decodeHostSharedInstructions,
     setSharedInstructions: decodeHostSharedInstructions,
+    getDecisionSettings: decodeDecisionSettings,
+    setDecisionSettings: decodeDecisionSettings,
+    getDecisionModels: decodeDecisionModels,
+    testDecision: decodeDecisionResponse,
     getAgentMemoryLimit: decodeHostAgentMemoryLimit,
     setAgentMemoryLimit: decodeHostAgentMemoryLimit,
     getMemoryReview: decodeHostMemoryReview,

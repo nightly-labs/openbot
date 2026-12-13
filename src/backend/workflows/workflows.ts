@@ -318,6 +318,13 @@ export interface WorkflowsDependencies {
   filePath?: (attachmentId: string) => Effect.Effect<string | null, { readonly cause: unknown }>;
   stopDelivery(agentId: string, deliveryId: string): Effect.Effect<void, { readonly cause: unknown }>;
   generateText(request: WorkflowTextRequest): Effect.Effect<string, { readonly message: string }>;
+  decide?: (input: {
+    provider?: string;
+    model?: string;
+    state: string;
+    question: string;
+    timeoutMs?: number;
+  }) => Effect.Effect<{ model: string; probability: number }, { readonly message: string }>;
   chooseTextModel?: (
     request: Omit<WorkflowTextRequest, "prompt">,
   ) => Effect.Effect<WorkflowTextChoice, { readonly message: string }>;
@@ -1227,6 +1234,38 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                       }
                     : { status: "failed", error: sourceText("error.workflow.checkInvalid") },
                 );
+                return;
+              }
+              if (fieldText(node, "decisionModel").trim()) {
+                const decide = dependencies.decide;
+                if (!decide) {
+                  settle(step, { status: "failed", error: sourceText("error.decision.notConfigured") });
+                  return;
+                }
+                const rawThreshold = Number(fieldText(node, "decisionThreshold") || "0.5");
+                const threshold = Number.isFinite(rawThreshold) ? Math.min(1, Math.max(0, rawThreshold)) : 0.5;
+                const decided = yield* decide({
+                  provider: fieldText(node, "decisionProvider") || undefined,
+                  model: fieldText(node, "decisionModel"),
+                  state: step.input,
+                  question: fieldText(node, "rule"),
+                }).pipe(Effect.result);
+                if (Result.isFailure(decided)) {
+                  if (fieldText(node, "decisionFallback") === "text") {
+                    yield* startGeneration(step, node, run);
+                    return;
+                  }
+                  settle(step, { status: "failed", error: decided.failure.message });
+                  return;
+                }
+                const branch = decided.success.probability >= threshold ? "yes" : "no";
+                runs.recordUsedSettings(step.id, {
+                  decisionModel: decided.success.model,
+                  decisionProbability: String(decided.success.probability),
+                  decisionThreshold: String(threshold),
+                  decisionBranch: branch,
+                });
+                settle(step, { status: "done", output: step.input, branch });
                 return;
               }
               yield* startGeneration(step, node, run);

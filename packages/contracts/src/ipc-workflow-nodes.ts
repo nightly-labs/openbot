@@ -91,6 +91,10 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
     model: RUNTIME,
     effort: EFFORT,
     check: RUNTIME,
+    decisionProvider: RUNTIME,
+    decisionModel: RUNTIME,
+    decisionThreshold: RUNTIME,
+    decisionFallback: RUNTIME,
   },
   approval: {
     question: TEMPLATE,
