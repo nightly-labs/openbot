@@ -21,11 +21,13 @@ export function McpSignInDialog(props: McpSignInDialogProps) {
   const copyLink = () => (busy() && !props.hostName ? props.onCopySignInLink : undefined);
   const connectAgain = () => (state.phase === "failed" ? props.onConnectAgain : undefined);
   const failedLabel = () => (connectAgain() ? t("mcp.signIn.connectAgain") : t("common.tryAgain"));
-  const connect = () =>
+  const connect = () => {
+    const again = connectAgain();
     void attempt(async () => {
-      await connectAgain()?.();
+      await again?.();
       return props.subject.config;
     });
+  };
   onSettled(() => {
     if (props.connectOnOpen) connect();
   });
