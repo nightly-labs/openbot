@@ -864,14 +864,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   accountId() === currentAccount() &&
                   model.provider === props.provider &&
                   (model.id === props.value || model.variants.some((variant) => variant.id === props.value));
-                const excluded = (model: PickerModel) => {
-                  const excludes = props.excludes;
-                  if (!excludes || holdsValue(model)) return false;
-                  const account = chosenAccount(model.provider, accountId());
-                  return [model.id, ...model.variants.map((variant) => variant.id)].every((id) =>
-                    excludes(id, model.provider, account),
-                  );
-                };
+                const taken = (model: PickerModel, id: string) =>
+                  props.excludes !== undefined &&
+                  !(holdsValue(model) && id === props.value) &&
+                  props.excludes(id, model.provider, chosenAccount(model.provider, accountId()));
+                const excluded = (model: PickerModel) => !holdsValue(model) && taken(model, model.id);
                 const models = createMemo(() =>
                   pickerModels(entryModelOptions(key), props.customProviders).filter((model) => !excluded(model)),
                 );
@@ -998,8 +995,9 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                 };
                 const effortOptions = createMemo<EffortChoice[]>(
                   () => {
-                    const variants = effortModel()?.variants ?? [];
-                    if (variants.length) return variants;
+                    const model = effortModel();
+                    const variants = model?.variants ?? [];
+                    if (model && variants.length) return variants.filter((variant) => !taken(model, variant.id));
                     const option = effortOption();
                     if (
                       !showsReasoningEffort() ||
