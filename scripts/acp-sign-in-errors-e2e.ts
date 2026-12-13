@@ -99,7 +99,7 @@ process.stdin.on("data", (chunk) => {
       write({ id: message.id, result: { protocolVersion: 1, authMethods: [{ id: "oauth-personal", name: "Google" }], agentCapabilities: {} } });
     else if (message.method === "authenticate") {
       mkdirSync(folder, { recursive: true });
-      appendFileSync(join(folder, "acp-server-e2e.log"), logLine + NL);
+      appendFileSync(join(folder, "acp-server-20261213_000000-" + process.pid + ".log"), logLine + NL);
     }
   }
 });
@@ -234,7 +234,10 @@ async function signInWithRefusalLog(
   const geminiDir = await mkdtemp(join(root, `${entry.name}-`));
   if ("earlierLogLine" in entry) {
     await mkdir(join(geminiDir, "antigravity-acp", "log"), { recursive: true });
-    await writeFile(join(geminiDir, "antigravity-acp", "log", "acp-server-e2e.log"), `${entry.earlierLogLine}\n`);
+    await writeFile(
+      join(geminiDir, "antigravity-acp", "log", "acp-server-20261212_000000-1.log"),
+      `${entry.earlierLogLine}\n`,
+    );
   }
   const exit = await Effect.runPromiseExit(
     Effect.scoped(
