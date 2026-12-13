@@ -456,6 +456,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
       isLocalServer: () => false,
       managesRuntimes: () => serverId() !== undefined,
       hostConnection: () => hostConnection(options.server()),
+      hostProviders: () => (serverId() ? options.status().providers : undefined),
     },
   );
   const editsCustomProviders = createMemo(() =>

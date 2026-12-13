@@ -84,6 +84,7 @@ const Providers = createSimpleContext({
         isLocalServer: () => activeServer()?.kind === "local",
         managesRuntimes: () => activeServer()?.kind === "local" || providerAdminServerId() !== undefined,
         hostConnection: () => hostConnection(activeServer()),
+        hostProviders: () => (providerAdminServerId() ? agentStatus().providers : undefined),
       },
     );
     const hostReadsClaudeKey = createMemo(() => serverSupportsCapability(activeServer(), CLAUDE_API_KEY_CAPABILITY));
