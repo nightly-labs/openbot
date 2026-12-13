@@ -966,6 +966,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return new RequestError(error.code, this.#redact(failureText(error).replace(/^RequestError:\s*/u, "")), error.data);
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#transport.running;
   }

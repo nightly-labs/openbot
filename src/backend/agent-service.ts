@@ -2646,6 +2646,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         steerAgentMessage: (recipientAgentId, deliveryId) =>
           this.#steerAgentMessage(recipientAgentId, deliveryId, true),
+        teammateRequestsChanged: (agentId, threadId) => {
+          const client = this.#conversation.openClientFor(threadId);
+          if (client?.turnContext === true)
+            client.noteTeammateRequests?.(threadId, this.#teammateRequests(agentId, threadId));
+        },
         searchWeb: (agentId, query) => this.#searchWeb(agentId, query),
         providerVersion: (provider) => this.getStatus().providers?.find((row) => row.id === provider)?.version ?? null,
         mcpSignInRequested: (agentId, threadId, server) => this.signInWaits.noteMcp({ agentId, threadId, server }),

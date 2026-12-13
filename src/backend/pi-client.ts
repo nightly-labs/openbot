@@ -236,6 +236,10 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     super();
     this.provider = options.keyProvider?.id ?? "pi";
   }
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#running;
   }

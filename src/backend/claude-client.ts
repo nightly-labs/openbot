@@ -941,6 +941,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#historyOptions = historyOptions;
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#running;
   }

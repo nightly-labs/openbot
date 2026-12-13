@@ -40,6 +40,7 @@ export interface AgentClient {
   readonly compactsItself?: (externalThreadId: string) => boolean;
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
+  noteTeammateRequests?(externalThreadId: string, teammateRequests: string | null): void;
   readonly userInputNote?: boolean;
   readonly modelAddressVariable?: string;
   readonly running: boolean;

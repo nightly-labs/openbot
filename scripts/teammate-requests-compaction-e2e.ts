@@ -58,11 +58,12 @@ const finish = (threadId, turnId, text = "Done.") => {
     write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
   }, 20);
 };
-const callTool = (threadId, turnId, calls) => {
+const callTool = (threadId, turnId, calls, compactAfter = false) => {
   const call = calls.shift();
+  if (!call && compactAfter) return compactSilently(threadId, turnId);
   if (!call) return finish(threadId, turnId, "I asked my teammates. I will tell you when they answer.");
   const id = "tool-" + turnId + "-" + calls.length;
-  waiting.set(id, { threadId, turnId, calls });
+  waiting.set(id, { threadId, turnId, calls, compactAfter });
   write({
     id,
     method: "item/tool/call",
@@ -115,6 +116,8 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (step === "delegate") return callTool(params.threadId, turnId, [...JSON.parse(readFileSync(PLAN, "utf8")).calls]);
+      if (step === "delegate-then-compact")
+        return callTool(params.threadId, turnId, [...JSON.parse(readFileSync(PLAN, "utf8")).sameTurnCalls], true);
       if (step === "answer-when-released") return releaseThenAnswer(params.threadId, turnId);
       if (step === "stall") return;
       if (step === "compact-silently") return compactSilently(params.threadId, turnId);
@@ -142,7 +145,7 @@ process.stdin.on("data", (chunk) => {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
         log({ method: "tool", threadId: turn.threadId, result: message.result ?? null, error: message.error ?? null });
-        callTool(turn.threadId, turn.turnId, turn.calls);
+        callTool(turn.threadId, turn.turnId, turn.calls, turn.compactAfter);
       }
     }
     newline = buffer.indexOf("\\n");
@@ -266,6 +269,8 @@ try {
   const lead = await newAgent("Lead");
   const helper = await newAgent("Helper");
   const slow = await newAgent("Slow");
+  const coordinator = await newAgent("Coordinator");
+  const late = await newAgent("Late");
   writeFileSync(
     planFile,
     JSON.stringify({
@@ -273,6 +278,7 @@ try {
         { recipientAgentIds: [helper.id], text: "Check the build. STEP:answer-when-released", expectsReply: true },
         { recipientAgentIds: [slow.id], text: "Check the logs. STEP:stall", expectsReply: true },
       ],
+      sameTurnCalls: [{ recipientAgentIds: [late.id], text: "Check the disk. STEP:stall", expectsReply: true }],
     }),
   );
 
@@ -334,6 +340,31 @@ try {
     assert.ok(turn?.text, "The next turn did not start.");
     assert.equal(blockOf(turn.text), null, "The block was sent again without a new compaction.");
     return { sent: false };
+  });
+
+  await check("a request sent in the turn that compacts is in the next block", async () => {
+    await send(coordinator.id, "Ask Late and keep going. STEP:delegate-then-compact");
+    const delegate = await waitFor("the same-turn delegate turn", () =>
+      logged().find((entry) => entry.method === "turn" && entry.step === "delegate-then-compact"),
+    );
+    await waitFor("the same-turn compaction", () =>
+      logged().some((entry) => entry.method === "compaction" && entry.threadId === delegate.threadId),
+    );
+    await idle(coordinator.id);
+    const before = turnsOf(delegate.threadId).length;
+    await send(coordinator.id, "Any news? STEP:status");
+    const turn = turnsOf(delegate.threadId)
+      .slice(before)
+      .find((entry) => entry.step === "status");
+    const block = turn?.text ? blockOf(turn.text) : null;
+    assert.ok(block, "The turn after the compaction has no teammate requests block.");
+    const lines = block.split("\n").filter((line) => line.startsWith("- To "));
+    assert.equal(lines.length, 1, "The block does not hold one request.");
+    assert.ok(
+      lines[0]?.includes('"Late"') && lines[0].includes("no reply yet, still working"),
+      "The block does not show the request sent in the compacted turn.",
+    );
+    return { block };
   });
 
   report.passed = true;

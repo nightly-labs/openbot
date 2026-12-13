@@ -202,6 +202,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (modelAddressVariable) this.modelAddressVariable = modelAddressVariable;
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null;
   }

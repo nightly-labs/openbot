@@ -177,6 +177,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     this.#options = options;
     this.#schemaChecks = schemaChecks ?? { checks: new Map(), scope: this.#scope };
   }
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#running;
   }
