@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "58a498cf3071cee3f780953206f5906089ea7625778b8ba07f258f4b801170b1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1621,6 +1621,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510",
+    },
+    {
+      slug: "poppy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "fbc81f7c7d38f75b3bdec8d9061187716060b3c4373240bf7c74b5d05af2de0b",
     },
   ],
 };
@@ -11317,6 +11323,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.zoominfo.com",
     privacyPolicyUrl: "https://www.zoominfo.com/legal/privacy-policy",
     termsUrl: "https://www.zoominfo.com/legal/terms-of-use",
+    skills: [],
+  },
+  poppy: {
+    slug: "poppy",
+    name: "Poppy AI",
+    tagline: "Content research, scripts and scheduling",
+    description:
+      "Poppy AI is a content workspace for creators, coaches and agencies. Agents can search Poppy's library of top-performing posts and creators, read a post or YouTube video with its transcript, save research to your boards and vaults, write scripts from what is on a board, and read your content calendar. Agents can also prepare a post for your review, then post or schedule it to a social account you already connected in Poppy. Sign in to your Poppy account through the browser, or paste an API key with the MCP scope from Settings › API keys in Poppy. An active Poppy plan is required. Posting and deleting take effect at once, so review each one before you approve it.",
+    category: "research",
+    creatorName: "Poppy AI",
+    iconUrl: "https://api.getpoppy.ai/poppy-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-research",
+        text: "Find the best-performing reels about meal prep, save the top 5 to a new board, and write me a 45-second script from them.",
+      },
+      { id: "prompt-repurpose", text: "Read this YouTube video and turn it into 3 LinkedIn posts." },
+      { id: "prompt-calendar", text: "Show me what is on my content calendar this week." },
+    ],
+    apps: [
+      {
+        id: "app-poppy-mcp",
+        name: "Poppy AI",
+        description:
+          "Boards, vaults, research, content calendar and social posting, over Poppy's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://api.getpoppy.ai/poppy-icon.png",
+        server: {
+          name: "poppy",
+          transport: "http",
+          url: "https://api.getpoppy.ai/api/mcp",
+          auth: [
+            { id: "poppy-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "poppy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Poppy Settings › API keys › Create key, and tick MCP",
+                },
+              ],
+              docsUrl: "https://getpoppy.ai/mcp-docs",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://getpoppy.ai",
+    privacyPolicyUrl: "https://getpoppy.ai/privacy",
+    termsUrl: "https://getpoppy.ai/terms",
     skills: [],
   },
 };
