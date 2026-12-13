@@ -1,8 +1,9 @@
 # Host D1
 
-Status: the database exists and is empty. Nothing reads or writes it. The main D1 has the capture
-triggers for the host tables, but the capture is off. Nothing in the Worker turns it on. The main D1
-(`openbot-auth`, binding `DB`) stays the only source of truth for the host tables.
+Status: the database exists and is empty. The Worker has the copy setting `HOST_D1_MODE` (see
+[Dual write](#dual-write)). It is `off` in every environment, so the capture on the main D1 stays off
+and nothing reads or writes `HOST_DB`. The main D1 (`openbot-auth`, binding `DB`) stays the only
+source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
 from the main D1 to a separate database, `openbot-hosts` (binding `HOST_DB`, migrations in
@@ -119,10 +120,8 @@ that `0103_apps_d1_capture.sql` has. The `closed` column is there for them. The 
 `write` mode adds them.
 
 `apps/auth-api/src/server/host-d1-tables.ts` gives the shared engine the prefix `host`, the 23 tables
-with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the E2E
-test imports it. The Worker has no `HOST_D1_MODE` setting yet, and the cron does not call the engine
-for the host tables. So nothing sets `enabled` to 1 in production, preview or test, and the Worker
-does not read or write `HOST_DB`. The dual write step adds the mode setting and the cron call.
+with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the
+engine sets `enabled` to 1, and only when `HOST_D1_MODE` is not `off` (see [Dual write](#dual-write)).
 
 ### Writes that other triggers and foreign keys make
 
@@ -160,6 +159,15 @@ migrations to a local main D1 and a local `openbot-hosts`, and writes
 - A revoke of an `auth_sessions` row records the `remote_sessions` change.
 - The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
   0 calls to `HOST_DB`.
+- `tickHostD1` with `HOST_D1_MODE` `write`, `read`, `compare` or an unknown value runs as `off`, and
+  `shadow` with no `HOST_DB` runs as `off`.
+- `tickHostD1` in mode `shadow`, with `HOST_D1_BACKFILL_ROWS` 3, turns the capture on and backfills
+  all 23 tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the
+  main D1, and the truth stays `main`.
+- After the backfill, an insert, an update and a delete on the main D1 go to `HOST_DB` in the next
+  run, and the outbox is empty.
+- Mode `off` after `shadow` turns the capture off. A later write gives 0 change rows, and the run
+  makes 0 calls to `HOST_DB`.
 
 ### Cost
 
@@ -169,20 +177,77 @@ trigger condition. It adds no row write and no query.
 When the capture is on, each row that an insert, update or delete changes on a host table adds one
 row write to `host_d1_changes` in the same statement (two for an update that changes the primary
 key). The capture adds no query, because the trigger runs in the statement that writes the host
-table. The change drain of the dual write step later deletes these rows in batches of up to 200
+table. The change drain (see [Dual write](#dual-write)) deletes these rows in batches of up to 200
 (`DRAIN_BATCH` in `d1-split-copy.ts`), which is one more row write for each captured row and a few
-queries in each cron run. See the pull request of this step for an estimate.
+queries in each cron run.
 
 ### `meta.changes` with the capture on
 
 D1 `meta.changes` counts the rows that triggers change too. With the capture on, a statement that
-changes one host row reports 2, and a statement that changes no row still reports 0. The host code
-has many checks such as `meta.changes === 1` or `!== 1` on host tables (for example lifecycle leases
-and claims in `hosted-server-service.ts`, `company-sign-in.ts` and `custom-server-offers.ts`). These
-checks fail when the capture is on. Before the dual write step turns the capture on, it must change
-each of these checks to `RETURNING` or to `meta.changes > 0`, and a test must prove each changed
-path with the capture on. While the capture is off, the triggers do not fire and `meta.changes` does
-not change.
+changes one host row reports 2 (3 for an update that changes the primary key), and a statement that
+changes no row still reports 0. While the capture is off, the triggers do not fire and
+`meta.changes` does not change.
+
+The dual write step changed each Worker check of an exact count (`=== 1`, `!== 1`) on a statement
+that writes a host table, so that it is correct with the capture on and off:
+
+- `d1Wrote(result)` in `observed-d1.ts` is `meta.changes > 0`. It replaces the exact check where the
+  statement writes at most one row (a key, a lease or a state condition). This is the case in
+  `hosted-server-service.ts`, `remote-control-plane.ts`, `d1-auth-repository.ts`,
+  `company-sign-in.ts`, `custom-server-offers.ts`, `contabo-pool-refill.ts` and
+  `billing-service.ts`.
+- The auth retention prune (`auth-data-retention.ts`) needs the exact count for its row limit. A
+  delete from a host table has `RETURNING 1`, and the prune counts the returned rows.
+- In `remote-control-plane.ts`, the batch that writes a host row and `remote_auth_events` rows keeps
+  the exact count for the `remote_auth_events` rows, because that table is not a host table.
+
+Checks on statements that write only tables that stay on the main D1 did not change.
+
+The E2E tests use the test D1 adapter `apps/auth-api/scripts/sqlite-d1.ts`. With
+`HOST_D1_CAPTURE=on`, it turns the capture on in each database that it wraps. `bun run
+test:host-d1-capture-writes` (`apps/auth-api/scripts/host-d1-capture-writes-e2e.ts`) runs the E2E
+scripts that write host tables with this switch on, and writes
+`.openbot-build/host-d1-capture-writes/report.json`. It also runs `session-idle-expiry-e2e.ts` and
+`host-list-copy-e2e.ts` (Node) with the capture on in their local D1, and a company sign-in check.
+The changed checks that no E2E path reaches are in [Not confirmed](#not-confirmed).
+
+## Dual write
+
+### Mode
+
+`HOST_D1_MODE` (`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts`) uses the parser of the other
+split databases (`d1SplitMode`). In this step it has 2 values:
+
+| Value | Effect |
+| --- | --- |
+| `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
+| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. Nothing reads `HOST_DB`. The truth stays `main`. |
+
+All other values (`compare`, `read`, `write` and unknown values) run as `off`. With no `HOST_DB`
+binding, the mode is `off`. The shared engine moves the truth to the split database in mode `write`,
+and the host code cannot read `HOST_DB` yet. Later steps add these modes.
+
+`env.preview` and `env.test` in `apps/auth-api/wrangler.jsonc` set `HOST_D1_MODE` to `off`.
+Production does not set it, and an unset value is `off`. Production already has 77 text variables
+and 51 secrets, which is 128, the text binding limit (#24682, `scripts/auth-api-text-bindings.ts`).
+Before production can set `shadow`, a later step must make space for one text binding.
+
+`HOST_D1_BACKFILL_ROWS` is the number of rows for each table in each backfill run. The default is
+400, as for Apps D1. No environment sets it.
+
+### Cron
+
+`tickHostD1` runs each minute in the `SIGNAL_ENTRY_CRON` run, next to the Apps D1 tick. It calls the
+shared engine (`tickD1Split` in `d1-split-copy.ts`) with `HOST_D1`:
+
+- In mode `off`, the engine reads the `host_d1_capture` row (one query on the main D1 primary in each
+  run). If the capture is on, it turns it off and clears `host_d1_changes`. It makes no call to
+  `HOST_DB`.
+- In mode `shadow`, the engine takes the copy lease. It turns the capture on with a new epoch, then
+  wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows for each table in
+  each run). It copies the changes from `host_d1_changes` in batches of up to 200 rows, up to 5
+  batches in each run. It writes `HOST_DB` with `bypass` 1, so the cascade triggers do not fire. A
+  failure goes to `copy_failures`, `last_failure_at` and `last_failure` of the gate, as for Apps D1.
 
 ## Later steps
 
@@ -190,10 +255,9 @@ Each step is a separate PR. Each production switch needs the developer's approva
 
 1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The capture
    stays off.
-2. Dual write: the `HOST_D1_MODE` setting, and the cron copies the captured changes to `HOST_DB`
-   with a backfill. This step also turns the capture on, through the engine, when the mode is not
-   `off`. First, it changes the `meta.changes` checks on host tables (see
-   [`meta.changes` with the capture on](#metachanges-with-the-capture-on)).
+2. Dual write: done, see [Dual write](#dual-write) and
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on). The mode is `off` in every
+   environment.
 3. Bookmarks for each database: D1 session bookmarks kept per database, so a read after a write
    sees the write on the database that took it.
 4. Statement moves: change the statements that join host tables with tables that stay on the main
@@ -210,3 +274,11 @@ Each step is a separate PR. Each production switch needs the developer's approva
   `company_sign_in_flows` and `company_sign_in_codes`. A later step decides about them.
 - The brief named Slack and Discord link code tables. The main D1 has no such tables; only
   `telegram_link_codes` exists.
+- No E2E script runs these checks with the capture on. They need Stripe checkout or a company
+  sign-in with OIDC. Each one now uses `d1Wrote`, as the covered checks do, but no test confirms
+  it:
+  - `billing-service.ts`: `requestPlanMove` and `#syncCustomServer`.
+  - `custom-server-offers.ts`: the checkout of an offer.
+  - `hosted-server-service.ts`: `create`, the lifecycle cancel and keep, `#deleteScheduled`,
+    `deleteForRefund`, `#checkout`, `#reuseUnpaid`, `#adopt` and `#removeUnpaid`.
+  - `remote-control-plane.ts`: `joinByCompanySignIn`.

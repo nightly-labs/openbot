@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { Effect } from "effect";
 import { getPlatformProxy } from "wrangler";
 import { tickD1Split } from "../src/server/d1-split-copy";
+import { tickHostD1 } from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
 
 const run = promisify(execFile);
@@ -23,6 +24,8 @@ interface Check {
   readonly passed: boolean;
   readonly detail?: unknown;
 }
+
+type HostTick = Effect.Success<ReturnType<typeof tickHostD1>>;
 
 interface ChangeRow {
   readonly table_name: string;
@@ -343,6 +346,119 @@ try {
     "the shared engine with the host prefix in mode off turns capture off, clears the outbox and makes 0 calls to HOST_DB",
     tick === null && afterTick?.enabled === 0 && leftAfterTick.length === 0 && hostCalls.calls === 0,
     { tick, enabled: afterTick?.enabled, left: leftAfterTick.length, hostCalls: hostCalls.calls },
+  );
+
+  const captureEnabled = async () =>
+    (await main.prepare("SELECT enabled FROM host_d1_capture WHERE id = 1").first<{ enabled: number }>())?.enabled;
+  const tableRows = async (database: D1Database, entry: (typeof HOST_D1_TABLES)[number]) =>
+    JSON.stringify(
+      (
+        await database
+          .prepare(`SELECT ${entry.columns.join(", ")} FROM ${entry.name} ORDER BY ${entry.key.join(", ")}`)
+          .all()
+      ).results,
+    );
+  const differentTables = async () => {
+    const different: string[] = [];
+    for (const entry of HOST_D1_TABLES) {
+      if ((await tableRows(main, entry)) !== (await tableRows(hosts, entry))) different.push(entry.name);
+    }
+    return different;
+  };
+  const mainHostRows = async () => {
+    let total = 0;
+    for (const entry of HOST_D1_TABLES) {
+      const row = await main.prepare(`SELECT count(*) AS n FROM ${entry.name}`).first<{ n: number }>();
+      total += row?.n ?? 0;
+    }
+    return total;
+  };
+
+  for (const mode of ["write", "read", "compare", "unknown"]) {
+    await setCapture(1, 0);
+    const calls = { calls: 0 };
+    const result = await Effect.runPromise(
+      tickHostD1({ DB: main, HOST_DB: countingD1(hosts, calls), HOST_D1_MODE: mode }, 2_000),
+    );
+    const enabled = await captureEnabled();
+    check(
+      `HOST_D1_MODE ${mode} runs as off: the cron turns capture off and makes 0 calls to HOST_DB`,
+      result === null && enabled === 0 && calls.calls === 0,
+      { result, enabled, hostCalls: calls.calls },
+    );
+  }
+
+  const unbound = await Effect.runPromise(tickHostD1({ DB: main, HOST_D1_MODE: "shadow" }, 2_500));
+  check(
+    "HOST_D1_MODE shadow with no HOST_DB binding runs as off and keeps capture off",
+    unbound === null && (await captureEnabled()) === 0,
+    { result: unbound },
+  );
+
+  const sourceRows = await mainHostRows();
+  const shadowCalls = { calls: 0 };
+  const shadow = {
+    DB: main,
+    HOST_DB: countingD1(hosts, shadowCalls),
+    HOST_D1_MODE: "shadow",
+    HOST_D1_BACKFILL_ROWS: "3",
+  };
+  const runs: HostTick[] = [];
+  let now = 3_000;
+  for (let run = 0; run < 40; run += 1) {
+    now += 60_000;
+    const result = await Effect.runPromise(tickHostD1(shadow, now));
+    runs.push(result);
+    const pending = await hosts
+      .prepare("SELECT count(*) AS n FROM host_d1_backfill WHERE phase != 'done'")
+      .first<{ n: number }>();
+    const done = await hosts.prepare("SELECT count(*) AS n FROM host_d1_backfill").first<{ n: number }>();
+    if (pending?.n === 0 && done?.n === HOST_D1_TABLES.length) break;
+  }
+  const backfillDifferent = await differentTables();
+  const shadowState = await hosts
+    .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
+    .first<{ truth: string; closed: number }>();
+  check(
+    "HOST_D1_MODE shadow turns capture on and backfills each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
+    (await captureEnabled()) === 1 &&
+      sourceRows > 3 &&
+      runs.length > 1 &&
+      backfillDifferent.length === 0 &&
+      shadowCalls.calls > 0,
+    { sourceRows, runs: runs.length, different: backfillDifferent, hostCalls: shadowCalls.calls },
+  );
+  check(
+    "HOST_D1_MODE shadow keeps the main D1 as the truth and HOST_DB open",
+    shadowState?.truth === "main" && shadowState.closed === 0 && runs.every((result) => result?.truth === "main"),
+    shadowState,
+  );
+
+  await insertHost("host-shadow");
+  await insertMembership("membership-shadow", "host-shadow");
+  await exec("UPDATE remote_hosts SET name = 'Shadow', updated_at = 9 WHERE host_id = 'host-route'");
+  await exec("DELETE FROM remote_hosts WHERE host_id = 'host-revoke'");
+  const queued = (await changes()).length;
+  now += 60_000;
+  const drain = await Effect.runPromise(tickHostD1(shadow, now));
+  const drainDifferent = await differentTables();
+  const leftAfterDrain = (await changes()).length;
+  check(
+    "with HOST_D1_MODE shadow, the next cron drains the captured inserts, updates and cascade deletes to HOST_DB",
+    queued > 0 && leftAfterDrain === 0 && drainDifferent.length === 0 && (drain?.drained ?? 0) >= queued,
+    { queued, left: leftAfterDrain, drain, different: drainDifferent },
+  );
+
+  const offCalls = { calls: 0 };
+  const offAgain = await Effect.runPromise(
+    tickHostD1({ DB: main, HOST_DB: countingD1(hosts, offCalls), HOST_D1_MODE: "off" }, now + 60_000),
+  );
+  await insertHost("host-after-off");
+  const afterOff = await changes();
+  check(
+    "a change of HOST_D1_MODE back to off turns capture off: later host writes give 0 change rows and the cron makes 0 calls to HOST_DB",
+    offAgain === null && (await captureEnabled()) === 0 && afterOff.length === 0 && offCalls.calls === 0,
+    { result: offAgain, left: afterOff.length, hostCalls: offCalls.calls },
   );
 } finally {
   await proxy.dispose();

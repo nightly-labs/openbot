@@ -280,7 +280,7 @@ export function createMainWindowController({
           rememberMainWindowBounds(window.getNormalBounds());
           getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
           onHiddenWhileWorking(true);
-          window.hide();
+          hideAfterFullScreen(window);
         } else if (response === 1) {
           closeConfirmed = true;
           window.close();
@@ -290,6 +290,21 @@ export function createMainWindowController({
       .finally(() => {
         closeConfirmationOpen = false;
       });
+  }
+
+  function hideAfterFullScreen(window: BrowserWindow): void {
+    cancelFullScreenHide(window);
+    if (process.platform !== "darwin" || !window.isFullScreen()) {
+      window.hide();
+      return;
+    }
+    const hide = () => {
+      pendingFullScreenHides.delete(window);
+      if (!window.isDestroyed() && !window.isFullScreen()) window.hide();
+    };
+    pendingFullScreenHides.set(window, hide);
+    window.once("leave-full-screen", hide);
+    window.setFullScreen(false);
   }
 
   function applyMainWindowZoom(window: BrowserWindow): void {
@@ -358,7 +373,7 @@ export function createMainWindowController({
       getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
       if ((process.platform === "darwin" || keepRunningInBackground()) && !isQuitting()) {
         event.preventDefault();
-        window.hide();
+        hideAfterFullScreen(window);
       }
     });
     window.on("show", () => onHiddenWhileWorking(false));
@@ -1082,6 +1097,14 @@ export function sendComputerUseHighlightPlacement(
 
 let windowsKeptHidden = false;
 let backgroundWindows = false;
+const pendingFullScreenHides = new WeakMap<BrowserWindow, () => void>();
+
+function cancelFullScreenHide(window: BrowserWindow): void {
+  const hide = pendingFullScreenHides.get(window);
+  if (!hide) return;
+  pendingFullScreenHides.delete(window);
+  window.off("leave-full-screen", hide);
+}
 
 export function openWindowsInBackground(): void {
   backgroundWindows = true;
@@ -1108,6 +1131,7 @@ export function hideWindowsForQuit(): void {
 }
 
 export function showMainWindow(window: BrowserWindow): void {
+  cancelFullScreenHide(window);
   if (windowsKeptHidden) return;
   presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
 }
