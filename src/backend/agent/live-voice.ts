@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, narrationKey, showsNarration } from "@openbot/contracts/conversation-narration";
 import type {
   AgentEvent,
   AgentProviderId,
@@ -209,6 +209,7 @@ interface LiveSession {
   readonly onExit: (error: Error) => void;
   readonly speech: Semaphore.Semaphore;
   readonly answeredTurns: Set<string>;
+  readonly spokenUpdates: Map<string, Set<string>>;
   readonly tasks: Set<Fiber.Fiber<void>>;
   readonly updates: Map<string, DeliveryUpdates>;
   readonly readUpdates: Set<string>;
@@ -275,6 +276,7 @@ export class LiveVoice {
       onExit: () => this.#end(session, sourceText("error.voice.live.disconnected")),
       speech: Semaphore.makeUnsafe(1),
       answeredTurns: new Set(),
+      spokenUpdates: new Map(),
       tasks: new Set(),
       updates: new Map(),
       readUpdates: new Set(),
@@ -363,7 +365,10 @@ export class LiveVoice {
       if (session.agentId !== event.agentId || !session.threadId) continue;
       if (session.answeredTurns.has(event.turnId)) continue;
       const answer = this.#hooks.answer(event.agentId, event.threadId, event.turnId);
-      if (answer) this.#sayAnswer(session, { success: true, text: answer, turnId: event.turnId });
+      if (!answer) continue;
+      for (const deliveryId of [...session.updates.keys()])
+        if (this.#hooks.turn(deliveryId) === event.turnId) this.#dropUpdates(session, deliveryId);
+      this.#sayAnswer(session, { success: true, text: answer, turnId: event.turnId });
     }
   }
 
@@ -518,7 +523,13 @@ export class LiveVoice {
     const { turnId } = reply;
     if (turnId && session.answeredTurns.has(turnId)) return;
     if (turnId) session.answeredTurns.add(turnId);
-    this.#say(session, this.#speech(session.agentId, reply));
+    const speech = this.#speech(session.agentId, reply);
+    this.#say(
+      session,
+      turnId
+        ? Effect.suspend(() => (spokeAsUpdate(session, turnId, reply.text) ? Effect.succeed({ text: "" }) : speech))
+        : speech,
+    );
   }
 
   #sayUpdates(snapshot: ConversationSnapshot): void {
@@ -540,7 +551,9 @@ export class LiveVoice {
           session.readUpdates.add(message.id);
           if (Date.parse(message.createdAt) < updates.since || !showsNarration(message.text, updates.texts)) continue;
           const text = speechTextFromMarkdown(this.#hooks.redact(message.text));
-          const fiber = this.#say(session, Effect.succeed({ text }));
+          const fiber = this.#say(session, Effect.succeed({ text }), true, () =>
+            noteSpokenUpdate(session, turnId, message.text),
+          );
           updates.speech.add(fiber);
           fiber.addObserver(() => updates.speech.delete(fiber));
         }
@@ -577,7 +590,7 @@ export class LiveVoice {
     );
   }
 
-  #say(session: LiveSession, speech: Effect.Effect<SpokenLine>, ordered = true): Fiber.Fiber<void> {
+  #say(session: LiveSession, speech: Effect.Effect<SpokenLine>, ordered = true, said?: () => void): Fiber.Fiber<void> {
     const say = speech.pipe(
       Effect.flatMap((line) => {
         const threadId = session.threadId;
@@ -589,6 +602,7 @@ export class LiveVoice {
           .pipe(
             Effect.match({
               onSuccess: () => {
+                said?.();
                 if (line.label === "Long answer") return;
                 session.agentSpeech.push(requestWords(text));
                 if (session.agentSpeech.length > HEARD_LINE_LIMIT) session.agentSpeech.shift();
@@ -749,6 +763,18 @@ function trackTranscript(session: LiveSession, role: LiveVoiceLine["role"], fina
     session.userLine = null;
     Deferred.doneUnsafe(pending.changed, Effect.void);
   }
+}
+
+function noteSpokenUpdate(session: LiveSession, turnId: string, text: string): void {
+  const said = session.spokenUpdates.get(turnId) ?? new Set<string>();
+  said.add(narrationKey(text));
+  session.spokenUpdates.set(turnId, said);
+}
+
+function spokeAsUpdate(session: LiveSession, turnId: string, text: string): boolean {
+  const said = session.spokenUpdates.get(turnId);
+  session.spokenUpdates.delete(turnId);
+  return said?.has(narrationKey(text)) === true;
 }
 
 function takePartial(session: LiveSession, pending: OpenUserLine | null): LiveVoiceLine | null {

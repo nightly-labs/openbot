@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
+  type GeminiLiveEvent,
   NO_ANSWER_NOTICE_ITEM_TYPE,
   PLAN_CONTINUATION_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
@@ -310,10 +311,14 @@ function openService() {
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     finishCheck: true,
     agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
+    geminiLiveKey: () => "gemini-test-key",
+    geminiLiveFetch: async () => Response.json({ name: "auth_tokens/plan-continuation" }),
   });
   const events: AgentEvent[] = [];
   service.on("event", (event) => events.push(event));
-  return { database, store, mailbox, service, events };
+  const voiceEvents: GeminiLiveEvent[] = [];
+  service.on("geminiLive", (event) => voiceEvents.push(event));
+  return { database, store, mailbox, service, events, voiceEvents };
 }
 
 let current = openService();
@@ -1976,6 +1981,42 @@ try {
       return { slowMs };
     },
   );
+
+  await check("a voice call hears one answer, after a slow finish check and its continuation", async () => {
+    const agent = await createAgent("Voice");
+    const voice = await runCauseEffect(current.service.startGeminiLive(agent.id));
+    const answers = () =>
+      current.voiceEvents.flatMap((event) =>
+        event.type === "answer" && event.sessionId === voice.sessionId ? [event.text] : [],
+      );
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    await runCauseEffect(
+      current.service.askGeminiLive({
+        sessionId: voice.sessionId,
+        callId: "fix-files",
+        request: `Fix a.ts and b.ts. ${verdicts(
+          { verdict: "continue", missing: "Fix b.ts.", delayMs: 3_000 },
+          { verdict: "done" },
+        )} ${plan(
+          { steps: [], commands: ["fix a.ts"], answer: "I fixed a.ts." },
+          { steps: [], commands: ["fix b.ts"], answer: "I fixed b.ts." },
+        )}`,
+        heard: [],
+      }),
+    );
+    await waitFor("the slow check", () => loggedChecks().length > checks);
+    assert.ok(
+      current.service.listQueue(agent.id).deliveries.some((delivery) => delivery.status === "completed"),
+      "The request shows as done while the check runs.",
+    );
+    assert.deepEqual(answers(), [], "The voice waits while the check runs.");
+    await waitFor("the voice answer", () => answers().length > 0);
+    assert.equal(turnsSince(mark).length, 2, "The continuation turn ran before the voice answer.");
+    assert.deepEqual(answers(), ["I fixed b.ts."], "The voice hears only the final answer.");
+    await runCauseEffect(current.service.stopGeminiLive(voice.sessionId));
+    return { answers: answers() };
+  });
 
   await check("the finish check keeps a long list request going while each turn makes progress", async () => {
     const agent = await createAgent("Persistent");
