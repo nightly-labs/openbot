@@ -331,6 +331,7 @@ export interface TurnHooks {
   emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void;
   emitRuntimeSnapshot(): void;
   scheduleDrain(agentId: string): void;
+  taskTurnEnded(agentId: string, taskId: string, selfStarted: boolean): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<void>;
   dropRefusedSession(
     agentId: string,
@@ -4066,6 +4067,12 @@ export class TurnLifecycle {
         const sideThreadId = taskTurn ? snapshot.threadId : null;
         yield* this.#hooks.conversationTurnEnded(agentId, sideThreadId, counts, memoryCommitted);
       }
+      if (laneTaskId !== null)
+        this.#hooks.taskTurnEnded(
+          agentId,
+          laneTaskId,
+          outcome !== "interrupted" && running?.unprompted === true && deliveries.length === 0,
+        );
       if (shouldCompact) yield* this.#compaction.request(agentId, threadId);
       else this.#hooks.scheduleDrain(agentId);
     },

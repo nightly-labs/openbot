@@ -229,6 +229,7 @@ export class DrainScheduler {
   readonly #requeuedAtLimit = new Set<string>();
   readonly #settingsHolds = new Map<string, number>();
   readonly #providerTurnHolds = new Set<string>();
+  readonly #taskTurnPasses = new Map<string, Set<string>>();
   readonly #busyRetries = new Map<string, SessionRetry>();
   readonly #stoppedTurnRechecks = new Map<string, object>();
   readonly #drainCalls = new Map<string, number>();
@@ -439,7 +440,11 @@ export class DrainScheduler {
     if (ownTaskId !== null) {
       if (this.#tasks.threadId(ownTaskId) === null) return "task-closed";
       const extraChannelTurns = Math.max(0, this.#runningChannelTurns(agentId, null) - 1);
-      if (this.#runningTasks(agentId, ownTaskId) + extraChannelTurns >= this.#tasks.limit(agentId)) return "task-limit";
+      if (
+        this.#runningTasks(agentId, ownTaskId) + extraChannelTurns >= this.#tasks.limit(agentId) &&
+        !this.#passesTaskLimit(lane)
+      )
+        return "task-limit";
     }
     const agent = this.#store.get(agentId);
     if (
@@ -475,6 +480,21 @@ export class DrainScheduler {
     if (taskId === null && this.#nextRunsOnMainThread(agentId) && this.#hooks.waitsForStoppedTurn(agentId))
       return "stopped-turn";
     return null;
+  }
+
+  #passesTaskLimit(lane: Lane): boolean {
+    const pass = this.#taskTurnPasses.get(laneKey(lane));
+    if (!pass) return false;
+    const head = this.#mailbox.nextQueued(lane.agentId, lane.taskId)?.delivery.id;
+    return head !== undefined && pass.has(head);
+  }
+
+  taskTurnEnded(agentId: string, taskId: string, selfStarted: boolean): void {
+    const key = laneKey({ agentId, taskId });
+    const queued = this.#mailbox.laneQueuedIds(agentId, taskId);
+    const pass = selfStarted ? queued : queued.filter((id) => this.#taskTurnPasses.get(key)?.has(id));
+    if (pass.length > 0) this.#taskTurnPasses.set(key, new Set(pass));
+    else this.#taskTurnPasses.delete(key);
   }
 
   #reportHold(lane: Lane, reason: string): void {
@@ -716,6 +736,7 @@ export class DrainScheduler {
     for (const keys of [this.#drainingLanes, this.#scheduledDrains, this.#slotWaiters, this.#providerTurnHolds])
       for (const key of [...keys]) if (ofAgent(key)) keys.delete(key);
     for (const key of [...this.#reportedHolds.keys()]) if (ofAgent(key)) this.#reportedHolds.delete(key);
+    for (const key of [...this.#taskTurnPasses.keys()]) if (ofAgent(key)) this.#taskTurnPasses.delete(key);
     for (const key of [...this.#turnModels.keys()]) if (ofAgent(key)) this.#turnModels.delete(key);
     this.#requeuedAtLimit.delete(agentId);
     this.#drainCalls.delete(agentId);
@@ -728,6 +749,7 @@ export class DrainScheduler {
   dispose(): void {
     this.#startRetry.dispose();
     this.#busyRetries.clear();
+    this.#taskTurnPasses.clear();
     this.#stoppedTurnRechecks.clear();
     this.#drainingLanes.clear();
     this.#scheduledDrains.clear();
