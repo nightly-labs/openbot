@@ -1996,8 +1996,10 @@ account's usage is then an empty row with `unreportedReason: "otherAddress"`
 (`otherAddressUsageLimit`), for the own sign-in in `ProviderRuntime` and for each pool account in
 `ProviderAccounts`. The usage panel, the rail ring and the iPhone limits screen say that the Codex
 settings send requests to another address, in place of "No limit reported" (#30528). The row has no
-reading, so pooling and the composer work as before. A read on the OpenAI address clears the reason,
-with no restart.
+reading, so pooling and the composer work as before. A read on the OpenAI address, or a reading that
+Codex sends, clears the reason with no app restart. While OpenBot has stopped an idle Codex, it does
+not read the usage, so the reason stays until Codex starts again, for example when the providers
+refresh or an agent uses Codex.
 
 Joined clients get the reason with `usage-other-address-v1`, on the usage route, the `usage-changed`
 event and the pool account usage route (an optional field). A peer without it gets no row for that

@@ -1594,6 +1594,7 @@ export class ProviderRuntime implements ProviderPort {
     const limit = usage.limits[0];
     if (!limit || !accountUsageHasReading(limit)) return;
     this.#usageUnreported.delete(provider);
+    this.#usageOtherAddress.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, { ...limit, id: provider });
   }
@@ -3265,6 +3266,7 @@ export class ProviderRuntime implements ProviderPort {
       ...(pushed.creditsAvailable === undefined ? {} : { creditsAvailable: pushed.creditsAvailable }),
     };
     this.#usageUnreported.delete(provider);
+    this.#usageOtherAddress.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, limit);
     this.#noteCredits(source, limit);

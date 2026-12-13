@@ -28,7 +28,9 @@ export function PlanLimitsScreen() {
   const lowest = lowestPlanLimitsFirst(rows);
   return (
     <SettingsContent>
-      {!loading && lowest.length === 0 ? <SettingsNote>{t("mobile.server.planLimits.empty")}</SettingsNote> : null}
+      {!loading && lowest.length === 0 && otherAddress.length === 0 ? (
+        <SettingsNote>{t("mobile.server.planLimits.empty")}</SettingsNote>
+      ) : null}
       {lowest.map((row) => (
         <SettingsSection key={`${row.provider}-${row.accountId ?? ""}`}>
           <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
