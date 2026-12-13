@@ -298,13 +298,14 @@ const EMPTY_SHOWN_TAIL: ShownTail = { text: "", thought: "" };
 
 const ACP_STOPPED_OUTPUT_MS = 30_000;
 
+const ACP_STALL_CHECK_MS = 60_000;
+
 const ACP_SYSTEM_SLEEP_MIN_MS = 1_000;
 
 function sleepMeasuringSystemSleep(ms: number): Effect.Effect<number> {
   return Effect.suspend(() => {
-    const wallStart = Date.now();
-    const awakeStart = performance.now();
-    return Effect.sleep(ms).pipe(Effect.map(() => Date.now() - wallStart - (performance.now() - awakeStart)));
+    const startedAt = Date.now();
+    return Effect.sleep(ms).pipe(Effect.map(() => Date.now() - startedAt - ms));
   });
 }
 
@@ -4668,7 +4669,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (this.#flavor.promptOpenForBackgroundTasks) {
         const silentFor = Date.now() - Math.max(turn.lastActivityAt, answeredAt);
         if (silentFor < limit) {
-          const asleep = yield* sleepMeasuringSystemSleep(limit - silentFor);
+          const asleep = yield* sleepMeasuringSystemSleep(Math.min(limit - silentFor, ACP_STALL_CHECK_MS));
           turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
           if (answeredAt > 0) answeredAt = skipSystemSleep(answeredAt, asleep);
           continue;
@@ -4681,7 +4682,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const silentFor = Date.now() - turn.lastActivityAt;
       const silenceLimit = this.#silenceLimit(turn, limit);
       if (silentFor < silenceLimit) {
-        const asleep = yield* sleepMeasuringSystemSleep(Math.min(silenceLimit - silentFor, limit));
+        const asleep = yield* sleepMeasuringSystemSleep(Math.min(silenceLimit - silentFor, limit, ACP_STALL_CHECK_MS));
         turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
         continue;
       }
