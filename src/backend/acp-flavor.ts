@@ -135,6 +135,7 @@ export interface AcpFlavor {
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
   sessionProcesses?: true;
+  detachedHelper?: (args: readonly string[]) => boolean;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
   computerUseSessionProcesses?: true;
