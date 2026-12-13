@@ -145,6 +145,43 @@ export interface DeliveryPromptSources {
   externalChat?: boolean;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
+  openThreads?: readonly OpenThreadNote[];
+  shownReports?: readonly ShownReport[];
+}
+
+export interface ShownReport {
+  id: string;
+  taskId: string;
+  title: string;
+  text: string;
+}
+
+export interface OpenThreadNote {
+  taskId: string;
+  title: string;
+  state: "working" | "done" | "failed" | "stopped" | "idle";
+}
+
+function openThreadsNote(threads: readonly OpenThreadNote[]): string {
+  const list = threads
+    .map((thread) => `"${tagLine(thread.title, TAG_TITLE_LIMIT)}" (taskId ${thread.taskId}, ${thread.state})`)
+    .join("; ");
+  return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.`;
+}
+
+function shownReportsNote(reports: readonly ShownReport[]): string {
+  const list = reports
+    .map(
+      (report) =>
+        `Thread "${tagLine(report.title, TAG_TITLE_LIMIT)}" (taskId ${report.taskId}):\n${cutShownReport(report.text)}`,
+    )
+    .join("\n\n");
+  return `OpenBot note, not from the user: since your last turn, your threads reported these results. OpenBot showed each one to the user in your main chat, so do not repeat them. When a text ends with "${TASK_REPORT_CUT_MARK}", openbot.history_read with its taskId gives the rest.\n\n${list}`;
+}
+
+function cutShownReport(text: string): string {
+  if (text.length <= SHOWN_REPORT_NOTE_LIMIT) return text;
+  return `${text.slice(0, SHOWN_REPORT_NOTE_LIMIT)}\n${TASK_REPORT_CUT_MARK}`;
 }
 
 export interface SkippedRoutineRuns {
@@ -188,6 +225,7 @@ export interface TagReferenceSource {
 const TAG_TITLE_LIMIT = 80;
 const TAG_URL_LIMIT = 60;
 const TAG_DETAIL_LIMIT = 300;
+const SHOWN_REPORT_NOTE_LIMIT = 2000;
 
 function tagLine(text: string, limit: number): string {
   const line = redactText(text).replace(/\s+/gu, " ").replaceAll('"', "'").trim();
@@ -719,6 +757,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.openThreads?.length)
+    text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
+  if (sources.shownReports?.length) text = `${shownReportsNote(sources.shownReports)}\n\n${text}`;
   return [
     { type: "text", text },
     ...managedAttachments.map(
@@ -800,14 +841,22 @@ function continuationCountLines(position: ContinuationPosition): string[] {
   ];
 }
 
+const BRIEFED_THREAD_ANSWER_LINE =
+  "OpenBot shows only the last answer of this thread to the user. End with your complete final answer, in the form that the brief asks for, also when this work changes nothing. Do not mention this note or a check.";
+
 const CONTINUATION_STOP_RULE =
   "If a step fails, check what happened. Correct the cause or try another permitted method. Respect refusals and required approvals. Finish independent work before you stop. If you must wait or need the user, say what you tried and what you still need.";
 
-export function planContinuationPrompt(steps: readonly ConversationPlanStep[], position: ContinuationPosition): string {
+export function planContinuationPrompt(
+  steps: readonly ConversationPlanStep[],
+  position: ContinuationPosition,
+  briefedThread: boolean,
+): string {
   return [
     "OpenBot note, not a message from the user. Your last turn ended while your plan still had open steps:",
     ...steps.map((step) => `- [${step.status === "inProgress" ? "in progress" : "pending"}] ${step.text}`),
     "Continue the work now, from where you stopped. Do not repeat finished work or restate the plan. Keep the plan current and mark each step done when you finish it. If a step is already done, mark it done; if it no longer applies, remove it. Do not ask whether to continue. This note does not approve a risky action.",
+    ...(briefedThread ? [BRIEFED_THREAD_ANSWER_LINE] : []),
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),
@@ -824,32 +873,43 @@ export function restatedContinuationInput(request: readonly DeliveryInputItem[],
   );
 }
 
-export function nextStepContinuationPrompt(position: ContinuationPosition): string {
+export function nextStepContinuationPrompt(position: ContinuationPosition, briefedThread: boolean): string {
   return [
     "OpenBot note, not a message from the user. Your last turn ended before the next step: you named the step or asked whether to continue, but you did not do it.",
-    "Do the next step now, and continue until the request is done. Do not repeat finished work or restate earlier answers. Do not ask whether to continue. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn.",
+    briefedThread
+      ? `Do the next step now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. This note does not approve a risky action. ${BRIEFED_THREAD_ANSWER_LINE}`
+      : "Do the next step now, and continue until the request is done. Do not repeat finished work or restate earlier answers. Do not ask whether to continue. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn.",
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),
   ].join("\n");
 }
 
-export function finishCheckContinuationPrompt(gap: string, position: ContinuationPosition): string {
+const SHOWN_ANSWER_LINE =
+  "The user already sees your last answer. Do not write it again, also not in different words. At the end, write only what this work found or changed. The user does not see this note or the check: do not mention them, and do not say that a check or a verification is right or wrong. If this work confirms your last answer, or the request is already done, tell the user in one short line that you checked again and your last answer stays correct, and end your turn.";
+
+export function finishCheckContinuationPrompt(
+  gap: string,
+  position: ContinuationPosition,
+  briefedThread: boolean,
+): string {
   return [
     "OpenBot note, not a message from the user. A check of your last turn found that the request is not finished yet:",
     gap,
     "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result. This note does not approve a risky action.",
-    "The user already sees your last answer. Do not write it again, also not in different words. At the end, write only what this work found or changed. The user does not see this note or the check: do not mention them, and do not say that a check or a verification is right or wrong. If this work confirms your last answer, or the request is already done, tell the user in one short line that you checked again and your last answer stays correct, and end your turn.",
+    briefedThread ? BRIEFED_THREAD_ANSWER_LINE : SHOWN_ANSWER_LINE,
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),
   ].join("\n");
 }
 
-export function compactionContinuationPrompt(): string {
+export function compactionContinuationPrompt(briefedThread: boolean): string {
   return [
     "OpenBot note, not a message from the user. Your last turn stopped because the connection failed while your context was compacted.",
-    "Continue the work now, from where you stopped. Do not repeat finished work or restate earlier answers. Check the result of an action that was interrupted before you do it again. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn.",
+    briefedThread
+      ? `Continue the work now, from where you stopped. Do not repeat finished work. Check the result of an action that was interrupted before you do it again. This note does not approve a risky action. ${BRIEFED_THREAD_ANSWER_LINE}`
+      : "Continue the work now, from where you stopped. Do not repeat finished work or restate earlier answers. Check the result of an action that was interrupted before you do it again. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn.",
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
   ].join("\n");

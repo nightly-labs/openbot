@@ -92,6 +92,7 @@ import {
   PushNotificationSendFailure,
   PushNotificationService,
   type PushNotificationViewer,
+  type TaskReportSource,
   type WorkflowNoticeSource,
   type WorkflowPushDetail,
   type WorkflowPushNeed,
@@ -287,6 +288,7 @@ interface HostServiceOptions {
   hostComputerInUse?: (event: AgentEvent | null, awayAfterMs: number) => boolean;
   signInWaits?: ConstructorParameters<typeof PushNotificationService>[0]["signInWaits"];
   workflowNotices?: WorkflowNoticeSource;
+  taskReports?: TaskReportSource;
   awayAfterMs?: number;
   verifyRemoteSessionTicket?: (ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>;
   endRemoteSession?: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
@@ -478,6 +480,7 @@ export class HostService extends EventEmitter<HostEvents> {
             agents: options.agents,
             ...(options.signInWaits === undefined ? {} : { signInWaits: options.signInWaits }),
             ...(options.workflowNotices === undefined ? {} : { workflowNotices: options.workflowNotices }),
+            ...(options.taskReports === undefined ? {} : { taskReports: options.taskReports }),
             workflowDetail: (workflowId) => this.#workflowDetail(workflowId),
             workflowAllows: (viewer, graph, need) => this.#workflowAllows(viewer, graph, need),
             store: pushNotificationStore,

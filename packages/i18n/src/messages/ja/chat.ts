@@ -163,6 +163,7 @@ export const messages = {
   "chat.marker.openRoutine": "ルーティン {name} を開く",
   "chat.marker.openRoutineThread": "スレッドを開く",
   "chat.marker.openRoutineThreadOf": "{name} のスレッドを開く",
+  "chat.marker.openThread": "スレッド {name} を開く",
   "chat.marker.unavailable": "利用不可",
   "chat.marker.contextReset": "新しいチャットを開始しました",
   "chat.marker.instructionsView": "表示",
