@@ -227,6 +227,22 @@ async function main(): Promise<void> {
         installedVersion: 1,
       });
 
+      const otherRevision = await read({ skillId: "openbot-curated-skill-notes", revision: 2 });
+      assert.ok(Exit.isFailure(otherRevision));
+      assert.ok(String(otherRevision.cause).includes("Skill not found."));
+
+      await rm(join(readerWorkspace, ".agents/skills/notes/SKILL.md"));
+      const repair = await read({ skillId: "openbot-curated-skill-notes" });
+      assert.ok(Exit.isSuccess(repair));
+      assert.deepEqual(repair.value, {
+        id: "openbot-curated-skill-notes",
+        name: "notes",
+        origin: "marketplace",
+        enabled: true,
+        state: "needs-repair",
+        installedVersion: 1,
+      });
+
       const missing = await read({ skillId: "openbot-curated-skill-missing" });
       assert.ok(Exit.isFailure(missing));
       assert.ok(String(missing.cause).includes("Skill not found."));

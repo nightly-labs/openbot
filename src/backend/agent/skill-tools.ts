@@ -108,7 +108,8 @@ export const LOCAL_SKILL_TOOL_DEFINITIONS = [
 
 export function installedSkillFile(skill: InstalledSkill): string | undefined {
   if (isFolderSkill(skill)) return skill.location ? `${skill.location}/SKILL.md` : undefined;
-  return isSkillEnabled(skill) ? `${MANAGED_SKILL_FOLDERS[0]}/${skill.slug}/SKILL.md` : undefined;
+  if (!isSkillEnabled(skill) || skill.state === "needs-repair") return undefined;
+  return `${MANAGED_SKILL_FOLDERS[0]}/${skill.slug}/SKILL.md`;
 }
 
 function installedSkillRead(skill: InstalledSkill) {
@@ -168,7 +169,11 @@ export const runLocalSkillTool = Effect.fn("SkillTools.run")(function* (
     case "read_local_skill": {
       const input = yield* toolStep(() => readSkillToolSchema.parse(args));
       if (!LOCAL_SKILL_ID.test(input.skillId)) {
-        const installed = (yield* api.listInstalled(agentId)).find((skill) => skill.skillId === input.skillId);
+        const installed = (yield* api.listInstalled(agentId)).find(
+          (skill) =>
+            skill.skillId === input.skillId &&
+            (input.revision === undefined || input.revision === skill.installedVersion),
+        );
         if (!installed) return yield* new ToolOperationFailed({ cause: new Error(sourceText("error.skill.notFound")) });
         return installedSkillRead(installed);
       }
