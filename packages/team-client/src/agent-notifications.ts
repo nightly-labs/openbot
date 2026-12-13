@@ -269,7 +269,7 @@ function notificationSubject(
   if (event.type !== "turn-completed" || event.quiet || event.continues) return null;
   const { agentId, threadId } = event;
   if (event.status === "completed") {
-    const reply = preview?.reply && replyPreview(preview.reply, preview.redact, REPLY_READ_LIMIT);
+    const reply = preview?.reply && replyPreview(preview.reply, preview.redact);
     return { body: reply || translate("notification.finished"), agentId, threadId };
   }
   if (event.status === "failed") return { body: translate("notification.failed"), agentId, threadId };
@@ -280,11 +280,10 @@ export function plainPreview(text: string): string | null {
   return previewText(markdownPreviewText(messageSummary(text, SUMMARY_LIMIT)));
 }
 
-function replyPreview(reply: string, redact: (text: string) => string, readLimit?: number): string | null {
+function replyPreview(reply: string, redact: (text: string) => string): string | null {
   const html = htmlReplyText(reply);
   if (html !== null) return previewText(hideRedactionMarks(redact(html)));
-  const text = redact(reply);
-  return plainPreview(readLimit === undefined ? text : text.slice(0, readLimit));
+  return plainPreview(redact(reply).slice(0, REPLY_READ_LIMIT));
 }
 
 function previewText(text: string): string | null {
