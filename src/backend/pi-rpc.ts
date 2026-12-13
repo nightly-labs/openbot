@@ -68,9 +68,13 @@ async function runsMcpServer(pid: number): Promise<boolean> {
   return ` ${command.trim()} `.includes(` ${MCP_SERVER_ENTRY} `);
 }
 
+function exitedBeforeRead(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 async function runsBackgroundChild(parent: number): Promise<boolean> {
   const children = liveChildren(await commandOutput("ps", ["-A", "-o", "pid=,ppid=,stat="]), parent);
-  for (const child of children) if (!(await runsMcpServer(child).catch(() => true))) return true;
+  for (const child of children) if (!(await runsMcpServer(child).catch(exitedBeforeRead))) return true;
   return false;
 }
 

@@ -251,6 +251,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   deferredMcpTools = (id: string): boolean => this.#threads.get(id)?.deferredMcp ?? false;
   canReleaseProcess = (): boolean =>
     [...this.#threads.values()].every((thread) => thread.turn === null && thread.workSince === null);
+  runsBackgroundWork = (): boolean => this.backgroundWorkThreads().length > 0;
+  backgroundWorkThreads = (): string[] =>
+    [...this.#threads.values()].filter((thread) => thread.workSince !== null).map((thread) => thread.id);
   notify(): void {}
   respond(id: RequestId, value: unknown): void {
     this.#requests.resolve(id, value);
@@ -360,13 +363,20 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly releaseIdleThreads = Effect.fn("PiAgentClient.releaseIdleThreads")(function* (this: PiAgentClient) {
-    for (const thread of [...this.#threads.values()]) yield* this.#releaseIdle(thread, true);
+    for (const thread of [...this.#threads.values()]) {
+      if (thread.workSince !== null)
+        logger.warn("Memory is low, so OpenBot stops a Pi process with running background work.", {
+          provider: this.provider,
+          threadId: thread.id,
+        });
+      yield* this.#releaseIdle(thread, true);
+    }
   });
 
   readonly #holdsWork = Effect.fn("PiAgentClient.holdsWork")(function* (this: PiAgentClient, thread: PiThread) {
     const now = Date.now();
     if (thread.workSince !== null && now - thread.workSince >= PI_WORK_HOLD_MAX_MS) {
-      logger.warn("Stopped a Pi process whose background work ran past the hold limit.", {
+      logger.warn("Pi background work ran past the hold limit, so OpenBot stops the Pi process.", {
         provider: this.provider,
         threadId: thread.id,
       });
@@ -423,7 +433,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     thread.workSince = null;
     this.#armIdle(thread);
     const idle = [...this.#threads.values()]
-      .filter((candidate) => candidate.turn === null && candidate.idleSince > 0)
+      .filter((candidate) => candidate.turn === null && candidate.idleSince > 0 && candidate.workSince === null)
       .sort((left, right) => left.idleSince - right.idleSince);
     for (const candidate of idle.slice(0, Math.max(0, idle.length - PI_IDLE_THREAD_LIMIT)))
       yield* this.#releaseIdle(candidate);
