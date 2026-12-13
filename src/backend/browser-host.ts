@@ -79,7 +79,13 @@ import { refuseCookieBanners, stopCookieBanners } from "./browser-consent";
 import { BrowserControlSessions } from "./browser-control-sessions";
 import { browserViewCursor } from "./browser-cursor";
 import { BrowserDiagnostics } from "./browser-diagnostics";
-import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
+import {
+  type BrowserOperationError,
+  browserCall,
+  browserFailure,
+  browserSync,
+  SECURE_SUBMIT_ASKED,
+} from "./browser-effects";
 import { BrowserElementNotePicker } from "./browser-element-notes";
 import {
   type BrowserHostTab,
@@ -443,6 +449,7 @@ export interface PreparedBrowserSecret {
   vaultFillable: boolean;
   withCode: boolean;
   submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
+  pageAlerts?(): readonly string[];
   cancel(): void;
 }
 
@@ -1860,6 +1867,7 @@ export class BrowserHost {
         ),
       );
     const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
+    let pageAlerts: readonly string[] = [];
     tab.secret = protection;
     this.#elementNotes.secretChanged(tab);
     stopCookieBanners(tab.contents);
@@ -1959,6 +1967,7 @@ export class BrowserHost {
             this.#invalidateViews(tab);
             protection.running = true;
             this.#syncAttachedView();
+            const dialogs = tab.engine.watchSecureSubmitDialogs(secrets);
             let kept = false;
             let shown = false;
             let leaked = false;
@@ -1977,20 +1986,24 @@ export class BrowserHost {
                 args.tabId,
                 (_tab, keepQueueBlocked) =>
                   Effect.gen({ self: this }, function* () {
-                    yield* boundEngineOperation(
-                      tab,
-                      entry.enter(values, vault, () => {
-                        submitSent = true;
-                      }),
-                      10_000,
-                      "Authentication submission timed out.",
-                      keepQueueBlocked,
-                    ).pipe(
-                      Effect.catch((error) =>
-                        submitSent && protection.replaced && isTimeoutError(error.cause)
-                          ? Effect.void
-                          : Effect.fail(error),
+                    yield* Effect.raceFirst(
+                      boundEngineOperation(
+                        tab,
+                        entry.enter(values, vault, () => {
+                          submitSent = true;
+                          dialogs.sent();
+                        }),
+                        10_000,
+                        "Authentication submission timed out.",
+                        keepQueueBlocked,
+                      ).pipe(
+                        Effect.catch((error) =>
+                          submitSent && protection.replaced && isTimeoutError(error.cause)
+                            ? Effect.void
+                            : Effect.fail(error),
+                        ),
                       ),
+                      dialogs.asked.pipe(Effect.andThen(Effect.fail(browserFailure(new Error(SECURE_SUBMIT_ASKED))))),
                     );
                     if (!protection.replaced && !leaked) {
                       yield* Effect.callback<void>((resume) => {
@@ -2042,6 +2055,8 @@ export class BrowserHost {
               Effect.ensuring(
                 Effect.sync(() => {
                   contents.off("will-frame-navigate", blockLeak);
+                  dialogs.end();
+                  pageAlerts = dialogs.alerts();
                   protection.running = false;
                   tab.diagnostics.clearDiagnostics();
                   if (protection.replaced) {
@@ -2062,6 +2077,7 @@ export class BrowserHost {
             );
             return !leaked && (protection.replaced || kept) ? "submitted" : "takeover";
           }),
+        pageAlerts: () => pageAlerts,
       };
     }).pipe(
       Effect.catch((error) =>
