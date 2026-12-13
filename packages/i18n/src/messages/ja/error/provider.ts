@@ -555,7 +555,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini のログインページは、Gemini を実行しているコンピューターでしか表示できません。「コードでログイン」を選び、任意のデバイスでリンクを開いてから、コードを貼り付けてください。",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini のログインページは、Gemini を実行しているコンピューターでしか表示できません。そのコンピューターでこのアカウントを追加してください。",
+    "Gemini のログインページは、Gemini を実行しているコンピューターでしか表示できません。「コードでアカウントを追加」を選び、任意のデバイスでリンクを開いてから、コードを貼り付けてください。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini はサインインページを開けませんでした。ブラウザーと xdg-utils をインストールしてから、このホストのデスクトップセッションで接続してください。デスクトップのないサーバーではこのサインインを完了できません。",
   "error.provider.geminiBrowserOpenFailed":

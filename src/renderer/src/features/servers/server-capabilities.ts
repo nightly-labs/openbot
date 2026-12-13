@@ -124,6 +124,7 @@ export function serverSupportsCapability(
       capability === "codex-api-key-v1" ||
       capability === "mistral-code-sign-in-v1" ||
       capability === "antigravity-code-sign-in-v1" ||
+      capability === "antigravity-account-code-sign-in-v1" ||
       capability === "host-personality-v1" ||
       capability === "host-shared-instructions-v1" ||
       capability === "agent-access-v1" ||

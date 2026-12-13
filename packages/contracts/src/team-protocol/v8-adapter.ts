@@ -49,7 +49,7 @@ import { OPEN_PROVIDER_ID } from "./provider-aware-codec";
 import { decodeQueueEditRequest, isQueueEditRoute } from "./queue-edit-v1";
 import { withQueueHold } from "./queue-hold-v1";
 import { withQueueWelcome } from "./queue-welcome-v1";
-import { TEAM_REASONING_EFFORTS } from "./reasoning-efforts-v1";
+import { TEAM_REASONING_EFFORTS_V2 } from "./reasoning-efforts-v2";
 import {
   decodeRemoteDesktopSetupRequest,
   decodeRemoteDesktopSetupResponse,
@@ -410,7 +410,7 @@ function decodeFrozenResponse(
 }
 
 const V8_AGENT_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/[\],=-]{0,159}$/u;
-const V8_REASONING_EFFORTS = TEAM_REASONING_EFFORTS;
+const V8_REASONING_EFFORTS = TEAM_REASONING_EFFORTS_V2;
 
 function decodeAgentCreateModel(value: unknown): TeamProtocolV8BaseJsonObject {
   if (!isDynamicRecord(value)) throw new Error("Invalid agent creation request.");

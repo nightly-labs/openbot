@@ -688,6 +688,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
               connection.connectAccountWithCode(provider, accountId),
             pasteCodeSignIn: serverSupportsCapability(options.server(), "providers-v3"),
+            antigravityCodeSignIn: serverSupportsCapability(options.server(), "antigravity-account-code-sign-in-v1"),
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id === id

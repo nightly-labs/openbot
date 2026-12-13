@@ -510,7 +510,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. اختر «تسجيل الدخول برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
   "error.provider.geminiOtherDeviceAccount":
-    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. أضف هذا الحساب على ذلك الكمبيوتر.",
+    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. اختر «إضافة حساب برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
   "error.provider.geminiBrowserUnavailable":
     "تعذّر على Gemini فتح صفحة تسجيل الدخول. ثبّت متصفحًا وxdg-utils، ثم اتصل من جلسة سطح مكتب على هذا المضيف. لا يمكن لخادم بلا سطح مكتب إكمال تسجيل الدخول هذا.",
   "error.provider.geminiBrowserOpenFailed":

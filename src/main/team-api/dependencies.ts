@@ -733,7 +733,7 @@ export type TeamApiNearWallet = Pick<
   | "receiveSignature"
 >;
 
-export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
+export type TeamApiLiveVoice = Pick<AgentService, "prepareVoiceAgent" | "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
 

@@ -182,6 +182,7 @@ export const messages = defineMessages("provider", {
   "provider.effort.xhigh": "Extra high",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistent",
 
   "provider.museKey.title": "Meta API key for Muse",
   "provider.museKey.description": "Save a Meta API key on the host, or use the Muse CLI to sign in.",

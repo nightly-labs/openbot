@@ -851,6 +851,8 @@ export const messages = {
   "settings.voice.pause.description":
     "En una conversación de voz, OpenBot envía tus palabras cuando dejas de hablar durante este tiempo. Elige una pausa más larga si hablas despacio o te detienes a pensar. La voz en directo de Codex detecta el final por sí misma.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personalizada",
+  "settings.voice.pause.range": "Introduce un valor de {min} a {max} segundos.",
   "settings.voice.loadFailed": "No se pudieron leer los modelos de voz.",
   "settings.voice.saveFailed": "No se pudo guardar el ajuste de voz. Inténtalo de nuevo.",
   "settings.voice.downloadFailed": "No se pudo iniciar la descarga. Inténtalo de nuevo.",

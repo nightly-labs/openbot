@@ -822,6 +822,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
   setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
+  prepareVoiceAgent: (agentId: string, serverId: string) => Promise<void>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;
@@ -917,7 +918,12 @@ export interface MobileWorkspaceContextValue {
   askSideQuestion: (input: AskSideQuestionInput, serverId: string) => Promise<string>;
   respondToTaskPrompt: (input: RespondToPromptInput, serverId: string) => Promise<void>;
   loadConversation: (agentId: string, serverId?: string, openingChat?: boolean) => Promise<ConversationSnapshot>;
-  loadConversationAround: (agentId: string, messageId: string, serverId?: string) => Promise<boolean>;
+  loadConversationAround: (
+    agentId: string,
+    messageId: string,
+    serverId: string,
+    stillFocused: () => boolean,
+  ) => Promise<boolean>;
   loadLatestMessages: (agentId: string, serverId?: string) => Promise<void>;
   loadOlderMessages: (agentId: string, serverId?: string) => Promise<void>;
   respondToPrompt: (agentId: string, input: RespondToPromptInput) => Promise<void>;

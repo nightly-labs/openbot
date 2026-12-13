@@ -67,8 +67,9 @@ but you must check for private information before you send it. People with acces
 chat and the agent's model provider can receive that text.
 
 The account service at `https://api.openbot.run` or the service you select handles sign-in and
-connection tickets. Signal sets up the WebRTC connection. Traffic to the host is encrypted,
-including when it goes through a TURN relay.
+connection tickets. Signal sets up WebRTC. A TURN relay can carry the encrypted traffic.
+If WebRTC is slow to connect and both ends support the Team relay, the plugin can use
+an encrypted WebSocket connection through Signal.
 Only **Copy** writes a message to the clipboard. The plugin does not read the clipboard.
 The plugin does not collect analytics. See [Privacy](../../PRIVACY.md#obsidian-plugin) for
 local storage, account records and server data use.

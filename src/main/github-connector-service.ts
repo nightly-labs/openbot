@@ -934,6 +934,7 @@ export class GitHubConnectorService {
     }
     const proxy = new GitHubMcpProxy({
       upstreamUrl: GITHUB_CONNECTOR_MCP_SERVER_URL,
+      fetch: this.#fetch,
       secret: () => this.#mcpProxySecret,
       userToken: () => this.accessToken(),
       botToken: (owner, name) => this.#botTokens.forRepository(owner, name),

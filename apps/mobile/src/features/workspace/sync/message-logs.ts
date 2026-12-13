@@ -129,7 +129,7 @@ function mobileConversationPage(page: ConversationPage): ConversationPage {
     activeTurnId: page.activeTurnId,
     revision: page.revision,
     messages: page.messages,
-    pageInfo: { hasOlder: page.pageInfo.hasOlder, olderCursor: page.pageInfo.olderCursor },
+    pageInfo: page.pageInfo,
     references: page.references,
   };
 }

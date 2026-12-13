@@ -125,7 +125,7 @@ export async function bundleProcesses(): Promise<Array<{ uid: number; pid: numbe
   if (!output) throw new Error("Process scan returned no processes.");
   const processes: Array<{ uid: number; pid: number; main: boolean }> = [];
   for (const line of output.split("\n")) {
-    const [, pid, uid, executable] = /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(line) ?? [];
+    const [, pid, uid, executable] = /^\s*(\d+)\s+(-?\d+)\s+(.+)$/.exec(line) ?? [];
     if (executable === undefined) throw new Error("Invalid process scan.");
     if (executable.startsWith(`${SHARED_APP}/`))
       processes.push({

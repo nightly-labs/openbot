@@ -542,7 +542,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. Bu hesabı o bilgisayarda ekleyin.",
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla hesap ekle”yi seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini oturum açma sayfasını açamadı. Bir tarayıcı ve xdg-utils yükleyin, ardından bu ana makinede bir masaüstü oturumundan bağlanın. Masaüstü olmayan bir sunucu bu oturum açma işlemini tamamlayamaz.",
   "error.provider.geminiBrowserOpenFailed":

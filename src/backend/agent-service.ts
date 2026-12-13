@@ -1408,6 +1408,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       redactMcp: (text) => this.#mcp.redact(text),
       reportMcpSignIn: (provider, server, signInText) => this.#mcp.reportSignInFailure(provider, server, signInText),
       recordMcpStartFailure: (config) => this.#mcp.recordFailedStart(config),
+      mcpAwaitsSignIn: (config) => this.#mcp.awaitsSignIn(config),
     });
     this.#endpoints = new CustomEndpoints({
       store,
@@ -1464,7 +1465,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       emitError: (code, error, agentId, context) => this.#emitError(code, error, agentId, context),
       scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
       rotateSession: (agentId, client, threadId) => this.#threads.rotateProviderSession(agentId, client, threadId),
-      loadSession: (agentId, client, threadId) => this.#threads.loadSessionForCompaction(agentId, client, threadId),
+      loadSession: (agentId, client, threadId) =>
+        this.#conversation.openClientFor(threadId) === client
+          ? Effect.succeed(true)
+          : this.#threads.loadExistingSession(agentId, client, threadId),
       rotatesSession: (agentId, threadId) => this.#threads.rotatesSession(agentId, threadId),
       runningCompactionMode: (agent) =>
         this.#providers.agentClientRunning(agent) ? this.#compactionMode(agent) : undefined,
@@ -2250,15 +2254,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return agent;
       },
       relay: (agent) => this.#liveVoiceRelay(agent),
+      prepare: (agentId) => this.prepareVoiceAgent(agentId),
       send: (agentId, relayed, sender) => this.#sendLiveVoiceRequest(agentId, relayed, sender),
       reply: (agentId, deliveryId) => this.#liveVoiceReply(agentId, deliveryId),
       turn: (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.turnId ?? null,
-      busy: (agentId) => this.#drain.ownChatHold(agentId) !== null,
+      busy: (agentId) => this.#drain.busyWithOtherWork(agentId, null),
       answer: (agentId, threadId, turnId) =>
         this.#store.get(agentId)?.threadId === threadId ? this.#turnAnswer(agentId, turnId) : null,
       summarize: (agentId, prompt) => this.#liveVoiceSummary(agentId, prompt),
       emit: (event, memberId) => this.emit("liveVoice", event, memberId),
       redact: (text) => this.#mcp.redact(text),
+      redactForAgent: (text) => this.#mcp.redactForAgent(text),
       otherAccounts: (agentId) =>
         this.#providers.otherCodexAccounts(
           this.#liveVoiceAccountId(this.#store.get(agentId)) ?? DEFAULT_PROVIDER_ACCOUNT_ID,
@@ -3068,6 +3074,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   resumeRoutines(): void {
     this.#routineTimer.resume();
+  }
+
+  recheckProviderSignInsAfterWake(): void {
+    this.#providers.recheckSignInsAfterWake();
   }
 
   holdRoutines(): void {
@@ -5767,6 +5777,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return { result: undefined, snapshot };
       }),
     );
+    this.#turn.fileHistory.forgetThread(target.threadId);
     yield* this.#store
       .clearPreview(agentId)
       .pipe(
@@ -7397,6 +7408,45 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   stopGeminiLive(sessionId: string, memberId: string | null = null): Effect.Effect<void> {
     return this.#geminiLive.stop(sessionId, memberId);
   }
+
+  readonly prepareVoiceAgent = Effect.fn("AgentService.prepareVoiceAgent")(function* (
+    this: AgentService,
+    agentId: string,
+  ) {
+    const agent = this.#store.get(agentId);
+    if (this.#stopping || agent?.provider !== "codex" || agent.pendingRuntime || !agent.threadId) return;
+    const client = this.#providers.runningAgentClient(agent);
+    if (!client || !this.#memoryHold.mayDrain(agentId)) return;
+    const session = this.#store.activeProviderSession(agentId);
+    if (!session) return;
+    const threadId = session.externalSessionId;
+    const owner = this.#conversation.openClientFor(threadId);
+    if (owner && owner !== client) return;
+    if (
+      this.#drain.taskFor(agentId) ||
+      !this.#drain.mayDrain(agentId) ||
+      this.#threads.providerContextBusy(agent) ||
+      this.#mailbox.hasUnfinishedDelivery(agentId)
+    )
+      return;
+    if (this.#conversation.loadedClientFor(threadId) === client) {
+      this.#codexIdleSessions.idle(threadId, client);
+      return;
+    }
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => this.#drain.holdSessionSettings(agentId)),
+      () =>
+        this.#threads.loadExistingSession(agentId, client, threadId).pipe(
+          Effect.tap((loaded) =>
+            Effect.sync(() => {
+              if (loaded) this.#codexIdleSessions.idle(threadId, client);
+            }),
+          ),
+          Effect.ignore,
+        ),
+      (release) => Effect.sync(release),
+    );
+  }).bind(this);
 
   #sendLiveVoiceRequest(
     agentId: string,

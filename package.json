@@ -406,7 +406,7 @@
     "test:workflow-step-settings": "bun scripts/workflow-step-settings-e2e.ts",
     "test:workflow-team-api": "bun scripts/workflow-team-api-e2e.ts",
     "test:instance-transfer": "bun scripts/instance-transfer-everything-e2e.ts && bun scripts/instance-transfer-mcp-address-e2e.ts",
-    "test:discord-github-files": "bun scripts/discord-github-files-e2e.ts",
+    "test:discord-github-files": "bun scripts/discord-github-files-e2e.ts && bun run test:github-proxy",
     "test:antigravity-accounts": "bun scripts/antigravity-accounts-e2e.ts",
     "test:antigravity-usage-metering": "bun scripts/antigravity-usage-metering-e2e.ts",
     "test:antigravity-quota-failover": "bun scripts/antigravity-quota-failover-e2e.ts",
@@ -667,6 +667,7 @@
     "test:apns-failure-log": "bun apps/auth-api/scripts/apns-failure-log-e2e.ts",
     "test:apns-provider-token": "node apps/auth-api/scripts/apns-provider-token-e2e.ts",
     "test:github-installation-tokens": "node apps/auth-api/scripts/github-installation-tokens-e2e.ts",
+    "test:github-proxy": "bun scripts/github-proxy-e2e.ts",
     "test:wear-push": "bun apps/auth-api/scripts/wear-push-e2e.ts",
     "test:host-replica-reads": "bun apps/auth-api/scripts/host-replica-reads-e2e.ts",
     "test:d1-replica-reads-all": "bun apps/auth-api/scripts/d1-replica-reads-all-e2e.ts",
@@ -882,6 +883,7 @@
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
     "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
@@ -910,11 +912,17 @@
     "@react-native/dev-middleware": {
       "ws": "7.5.14"
     },
+    "app-builder-lib": {
+      "tar": "8.1.6"
+    },
     "metro": {
       "ws": "7.5.14"
     },
     "miniflare": {
       "ws": "8.23.0"
+    },
+    "node-gyp": {
+      "tar": "8.1.6"
     },
     "react-devtools-core": {
       "ws": "7.5.14"

@@ -33,6 +33,8 @@ const reactionPattern = readFileSync(
 const licenses = [
   "LICENSE",
   "node_modules/effect/LICENSE",
+  "node_modules/@noble/ciphers/LICENSE",
+  "node_modules/@noble/curves/LICENSE",
   "node_modules/@noble/ed25519/LICENSE",
   "node_modules/@noble/hashes/LICENSE",
   "node_modules/emoji-test-regex-pattern/LICENSE",

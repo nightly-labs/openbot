@@ -6,6 +6,7 @@ const MODELS = {
   currentModelId: "gemini-3-flash",
 };
 let sessions = 0;
+const signInUnread = existsSync(process.env.FAKE_NEW_PROCESS_REFUSED ?? "");
 
 if (process.argv.includes("--version")) {
   process.stdout.write("1.5.4\n");
@@ -17,7 +18,7 @@ serveFakeAcpAgent({
     peer.reply(request, { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true } });
   },
   "session/new": (request, peer) => {
-    if (existsSync(process.env.FAKE_TOKEN_REFUSED ?? "")) {
+    if (signInUnread || existsSync(process.env.FAKE_TOKEN_REFUSED ?? "")) {
       logEntry({ method: request.method, pid: process.pid, refused: true });
       peer.fail(request, { code: -32000, message: "Authentication required" });
       return;

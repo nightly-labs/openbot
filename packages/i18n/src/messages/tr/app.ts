@@ -32,7 +32,6 @@ export const messages = {
   "app.provider.restartFailed": "{name} yeniden başlatılırken hata oluştu",
   "app.provider.included": "{name}, OpenBot'a dahildir.",
   "app.clipboard.copyFailed": "Metin panoya kopyalanamadı.",
-  "app.voice.tooLong": "Ses kayıtları 10 dakika ile sınırlıdır.",
   "app.avatar.type": "Bir PNG, JPEG, GIF veya WebP görseli seçin.",
   "app.avatar.size": "Boyutu 10 MB'ın altında bir görsel seçin.",
   "app.avatar.processingUnavailable": "Görsel işleme mevcut değil.",

@@ -8,7 +8,7 @@ import {
   type DecideWorkflowStepInput,
   fillWorkflowTemplate,
   graphAgentIds,
-  isReasoningEffort,
+  isWorkflowReasoningEffort,
   nodeAgentId,
   parseWorkflowCheck,
   type QueueDeliveryStatus,
@@ -666,7 +666,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             const request: WorkflowTextRequest = {
               provider: isAgentProvider(node.fields.provider) ? node.fields.provider : null,
               model: fieldText(node, "model") || null,
-              effort: isReasoningEffort(node.fields.effort) ? node.fields.effort : null,
+              effort: isWorkflowReasoningEffort(node.fields.effort) ? node.fields.effort : null,
               prompt: fields.length > 0 ? `${prompt}\n\n${modelAnswerAsk(fields)}` : prompt,
               images: images.success,
               ...(fields.length > 0 ? { outputSchema: workflowAnswerJsonSchema(fields) } : {}),

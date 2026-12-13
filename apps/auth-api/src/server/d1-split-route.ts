@@ -54,6 +54,17 @@ export function forgetD1SplitTruth(split: D1Database): void {
   truthCache.delete(split);
 }
 
+export function settledD1SplitTruth(split: D1Database, now = Date.now()): boolean {
+  const cached = truthCache.get(split);
+  return (
+    cached !== undefined &&
+    cached.truth === "split" &&
+    cached.ttl === SETTLED_TRUTH_TTL_MS &&
+    now >= cached.at &&
+    now - cached.at < cached.ttl
+  );
+}
+
 class D1SplitRoute {
   #truth: Promise<D1SplitTruth> | null = null;
   #truthAt = 0;
