@@ -429,8 +429,10 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   readonly #markIdle = Effect.fn("PiAgentClient.markIdle")(function* (this: PiAgentClient, thread: PiThread) {
     if (thread.turn || this.#threads.get(thread.id) !== thread) return;
+    const runs = yield* thread.rpc.runsBackgroundChild();
+    if (thread.turn || this.#threads.get(thread.id) !== thread) return;
     thread.idleSince = Date.now();
-    thread.workSince = null;
+    thread.workSince = runs ? thread.idleSince : null;
     this.#armIdle(thread);
     const idle = [...this.#threads.values()]
       .filter((candidate) => candidate.turn === null && candidate.idleSince > 0 && candidate.workSince === null)
