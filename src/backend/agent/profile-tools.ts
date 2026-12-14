@@ -236,14 +236,15 @@ export function restrictionInput(
 
 const UNSUPPORTED_PROFILE_FIELDS = "Remove unsupported profile fields.";
 const NAMED_REFUSED_FIELDS = 5;
-const REFUSED_FIELD_NAME_CHARS = 64;
+const NAMEABLE_FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
 function refusedFieldsText(keys: readonly string[]): string {
   const named = keys
-    .slice(0, NAMED_REFUSED_FIELDS)
-    .map((key) => (key.length > REFUSED_FIELD_NAME_CHARS ? `${key.slice(0, REFUSED_FIELD_NAME_CHARS)}…` : key));
-  const more = keys.length > named.length ? ` and ${keys.length - named.length} more` : "";
-  return redactSecrets(`Refused fields: ${named.join(", ")}${more}.`);
+    .filter((key) => NAMEABLE_FIELD.test(key) && redactSecrets(key) === key)
+    .slice(0, NAMED_REFUSED_FIELDS);
+  const others = keys.length - named.length;
+  if (named.length === 0) return `Refused fields: ${others} (names hidden).`;
+  return `Refused fields: ${named.join(", ")}${others > 0 ? ` and ${others} more` : ""}.`;
 }
 
 export function profileToolErrorMessage(

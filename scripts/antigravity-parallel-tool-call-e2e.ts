@@ -60,7 +60,8 @@ async function createAgents(sessionId) {
   await mcp(server, "initialize", 1, { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake-agy", version: "1" } });
   const call = (id, args) => mcp(server, "tools/call", id, { name: "tool_call", arguments: { name: "openbot.create_agent", arguments: args } });
   const parallel = await Promise.all(Array.from({ length: PARALLEL_AGENTS }, (_, index) => call(10 + index, helper(index))));
-  const unknownKey = await call(99, { ...helper(PARALLEL_AGENTS), fallbackModels: ["gemini-flash"] });
+  const tokenKey = "ghp_" + "a1".repeat(18);
+  const unknownKey = await call(99, { ...helper(PARALLEL_AGENTS), fallbackModels: ["gemini-flash"], [tokenKey]: true });
   fs.appendFileSync(CALL_LOG, JSON.stringify({ parallel, unknownKey }) + NL);
 }
 async function prompt(message) {
@@ -201,8 +202,12 @@ try {
   assert.ok(report.unknownKey?.isError, "A key that create_agent does not take is still refused.");
   assert.match(
     report.unknownKey?.text ?? "",
-    /Remove unsupported profile fields\. create_agent takes only: .* Refused fields: fallbackModels\./,
+    /Remove unsupported profile fields\. create_agent takes only: .* Refused fields: fallbackModels and 1 more\./,
     "The refusal names the refused key.",
+  );
+  assert.ok(
+    !report.unknownKey?.text.includes("ghp_"),
+    "The refusal does not show a field name that looks like a secret.",
   );
   report.passed = true;
 } catch (error) {
