@@ -692,13 +692,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "ลบเซิร์ฟเวอร์เสียงไม่สำเร็จ",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot สตรีมเสียงพูดของคุณไปยัง ElevenLabs ด้วยโทเค็นแบบใช้ครั้งเดียว และ ElevenLabs จะเรียกเก็บเงินจากบัญชีของคุณ คีย์จะอยู่บนโทรศัพท์เครื่องนี้",
-  "mobile.settings.agents.title": "เอเจนต์",
-  "mobile.settings.agents.serversFooter": "เลือกเซิร์ฟเวอร์ ที่นี่จะแสดงเฉพาะเซิร์ฟเวอร์ที่คุณเป็นเจ้าของหรือผู้ดูแล",
   "mobile.settings.agents.offline": "เชื่อมต่อกับเซิร์ฟเวอร์นี้เพื่อเปลี่ยนการตั้งค่าเอเจนต์",
   "mobile.settings.agents.loadFailed": "อ่านข้อมูลเอเจนต์ไม่สำเร็จ",
   "mobile.settings.agents.defaults": "ค่าเริ่มต้น",
-  "mobile.settings.agents.defaultsFooter": "เอเจนต์จะใช้ค่าเริ่มต้นเหล่านี้ เว้นแต่คุณจะเปลี่ยนสำหรับเอเจนต์นั้น",
-  "mobile.settings.agents.value": "ค่าเริ่มต้น: {value}",
   "mobile.settings.agents.on": "เปิด",
   "mobile.settings.agents.off": "ปิด",
   "mobile.settings.agents.count": "เปิด {on} จาก {total}",

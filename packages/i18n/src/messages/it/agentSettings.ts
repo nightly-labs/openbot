@@ -255,6 +255,9 @@ export const messages = {
     many: "{count} di impostate",
     other: "{count} impostate",
   },
+  "agentSettings.checkIn.label": "Si fa sentire da solo",
+  "agentSettings.checkIn.routineName": "Controllo",
+  "agentSettings.checkIn.failed": "Impossibile modificare il controllo. Riprova.",
   "agentSettings.runtime.workspaceNote":
     "Solo workspace limita le scritture al workspace di questo agente, alla cartella condivisa e alle cartelle temporanee. Lettura e rete restano disponibili.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Un comando che deve scrivere all'esterno te lo chiede prima.",

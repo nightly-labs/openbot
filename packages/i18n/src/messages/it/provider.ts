@@ -345,6 +345,11 @@ export const messages = {
     "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Premi Tab per usarlo. Ogni suggerimento usa una breve richiesta al modello in più.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
+  "provider.settings.voice": "Voce",
+  "provider.settings.voiceAudio": "Invia la voce come audio",
+  "provider.settings.voiceAudioDescription":
+    "In una conversazione vocale, il modello ascolta la tua registrazione, non solo la trascrizione. La registrazione parte con la trascrizione, così il modello può correggere gli errori della trascrizione.",
+  "provider.settings.voiceAudioLoadFailed": "Impossibile caricare l'impostazione vocale di questo server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usa la mia configurazione di Claude Code",
   "provider.settings.claudeUserSetupDescription":

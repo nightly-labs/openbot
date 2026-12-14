@@ -33,6 +33,7 @@ interface ScreenAskOptions {
   available: boolean;
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
   shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
+  heldByAnotherApp: (shortcut: ScreenAskShortcut) => boolean;
   captureDisplay: (displayId: string) => Effect.Effect<ScreenCaptureImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
   presentMainWindow: (window: BrowserWindow) => void;
@@ -157,6 +158,7 @@ export class ScreenAskWindowController {
     let registered = false;
     try {
       if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
+      if (this.#options.heldByAnotherApp(workspace.shortcut)) return "taken";
       registered = this.#options.shortcuts.register(accelerator, () => {
         if (this.#selection?.sending) return;
         if (this.#selection && !this.#selection.target) this.close();

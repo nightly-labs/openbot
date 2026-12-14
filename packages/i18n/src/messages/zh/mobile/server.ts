@@ -619,6 +619,7 @@ export const messages = {
   "mobile.server.settings.turnLimitDescription": "此服务器上可以同时运行的助手话题数。话题越多，占用的内存越多。",
   "mobile.server.settings.turnLimitAutomatic": "自动（{count}）",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "自动（无限制）",
+  "mobile.server.settings.turnLimitAutomaticShort": "自动",
   "mobile.server.settings.turnLimitUnlimited": "无限制",
   "mobile.server.settings.turnLimitsLoadFailed": "无法加载此服务器的话题数限制。",
   "mobile.server.settings.turnLimitsSaveFailed": "无法保存话题数限制，请重试。",

@@ -620,6 +620,7 @@ export const messages = {
   "mobile.server.settings.turnLimitDescription": "此伺服器上可以同時執行的助手討論串數。討論串越多，佔用的記憶體越多。",
   "mobile.server.settings.turnLimitAutomatic": "自動（{count}）",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "自動（無限制）",
+  "mobile.server.settings.turnLimitAutomaticShort": "自動",
   "mobile.server.settings.turnLimitUnlimited": "無限制",
   "mobile.server.settings.turnLimitsLoadFailed": "無法載入此伺服器的討論串數限制。",
   "mobile.server.settings.turnLimitsSaveFailed": "無法儲存討論串數限制，請重試。",

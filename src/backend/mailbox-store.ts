@@ -297,6 +297,17 @@ interface EnqueueInput {
   idempotencyKey?: string;
 }
 
+interface FileIndex {
+  byId: Map<string, IndexedFile[]>;
+  count: number;
+}
+
+interface IndexedFile {
+  attachment: StoredGeneratedAttachment;
+  message: StoredMessage | null;
+  order: number;
+}
+
 export interface MailboxStoredFile {
   attachment: AttachmentSummary;
   path: string;
@@ -309,6 +320,7 @@ export interface MailboxStoredFile {
 export interface DeliveryContext {
   delivery: QueueDelivery;
   managedAttachments: Array<AttachmentSummary & { path: string }>;
+  voiceMessage?: AttachmentSummary & { path: string };
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
   channelId?: string;
@@ -392,6 +404,8 @@ export class MailboxStore {
   #keptAnsweredKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptAgentReplyKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptExecutionMessageIds: KeptIndex<StoredMessage, Set<string>> | undefined;
+  #keptMessageFiles: KeptIndex<StoredMessage, FileIndex> | undefined;
+  #keptGeneratedFiles: KeptIndex<StoredGeneratedAttachment, FileIndex> | undefined;
   #keptMessagesById: KeptIndex<StoredMessage, Map<string, StoredMessage>> | undefined;
   #keptDeliveriesByRecipient: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
   #keptDeliveriesById: KeptIndex<StoredDelivery, Map<string, StoredDelivery>> | undefined;
@@ -799,7 +813,7 @@ export class MailboxStore {
           throw new Error("Invalid voice recording draft.");
       }
       const sourcePaths = [...drafts.map((draft) => draft.path), ...(input.sourcePaths ?? [])];
-      if (!text && sourcePaths.length === 0) throw new Error(sourceText("error.backend.messageEmpty"));
+      if (!text && sourcePaths.length === 0 && !voiceDraft) throw new Error(sourceText("error.backend.messageEmpty"));
       if (sourcePaths.length > MAX_ATTACHMENTS) {
         throw new Error(sourceText("error.backend.attachLimit", { limit: MAX_ATTACHMENTS }));
       }
@@ -3602,6 +3616,7 @@ export class MailboxStore {
                 return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
               });
               message.attachments = replacementAttachments;
+              this.#keptMessageFiles = undefined;
               if (message.sender.kind === "user") setSenderMember(message, sender);
               if (editId) {
                 delete delivery.editId;
@@ -3632,6 +3647,7 @@ export class MailboxStore {
           const error = updated.failure.cause;
           message.text = previous.text;
           message.attachments = previous.attachments;
+          this.#keptMessageFiles = undefined;
           setSenderMember(message, previous.senderMember);
           if (editId) {
             delivery.editId = editId;
@@ -3702,6 +3718,7 @@ export class MailboxStore {
     const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
     message.text = text;
     message.attachments = [...message.attachments, ...added];
+    this.#keptMessageFiles = undefined;
     message.messaging = {
       ...origin,
       mergedMessageIds: [...(origin.mergedMessageIds ?? []), input.platformMessageId],
@@ -3715,6 +3732,7 @@ export class MailboxStore {
     } catch (cause) {
       message.text = previous.text;
       message.attachments = previous.attachments;
+      this.#keptMessageFiles = undefined;
       if (previous.messaging) message.messaging = previous.messaging;
       this.forgetIdempotencyKey(input.idempotencyKey);
       yield* this.#files.removeAttachmentDirectories(added.map((attachment) => attachment.path)).pipe(Effect.ignore);
@@ -4105,58 +4123,67 @@ export class MailboxStore {
         return yield* this.#files
           .resolveDraft(draft)
           .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      for (const message of this.#state.messages) {
-        const attachment = messageFiles(message).find((candidate) => candidate.id === id);
-        if (attachment)
-          return attachment.deletedAt
-            ? null
-            : yield* this.#files
-                .resolveTransfer(attachment)
-                .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      }
-      const generated = this.#state.generatedAttachments.find((candidate) => candidate.id === id);
-      if (generated)
-        return generated.deletedAt
-          ? null
-          : yield* this.#files
-              .resolveTransfer(generated)
-              .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      return null;
+      const attachment = this.#storedFile(id, true)?.attachment;
+      if (!attachment || attachment.deletedAt) return null;
+      return yield* this.#files
+        .resolveTransfer(attachment)
+        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
 
-  listStoredFiles(): MailboxStoredFile[] {
-    const firstRecipient = new Map<string, string>();
-    for (const delivery of this.#state.deliveries)
-      if (!firstRecipient.has(delivery.messageId)) firstRecipient.set(delivery.messageId, delivery.recipientAgentId);
+  #storedFile(id: string, includeDeleted = false): IndexedFile | undefined {
+    const matches = (file: IndexedFile) => includeDeleted || !file.attachment.deletedAt;
+    this.#keptMessageFiles = extendKeptIndex(
+      this.#keptMessageFiles,
+      this.#state.messages,
+      createFileIndex,
+      (index, message) => {
+        for (const attachment of messageFiles(message)) indexFile(index, attachment, message);
+      },
+    );
+    const sent = this.#keptMessageFiles.index.byId.get(id)?.find(matches);
+    if (sent) return sent;
+    this.#keptGeneratedFiles = extendKeptIndex(
+      this.#keptGeneratedFiles,
+      this.#state.generatedAttachments,
+      createFileIndex,
+      (index, attachment) => indexFile(index, attachment, null),
+    );
+    return this.#keptGeneratedFiles.index.byId.get(id)?.find(matches);
+  }
+
+  listStoredFiles(ids?: Iterable<string>): MailboxStoredFile[] {
     const files: MailboxStoredFile[] = [];
-    for (const message of this.#state.messages) {
-      const agentId =
-        message.sender.kind === "agent" ? message.sender.agentId : (firstRecipient.get(message.id) ?? null);
-      for (const attachment of messageFiles(message)) {
-        if (attachment.deletedAt) continue;
-        files.push({
-          attachment: toAttachmentSummary(attachment),
-          path: attachment.path,
-          source: "attachment",
-          messageId: message.id,
-          agentId,
-          createdAt: message.createdAt,
-        });
-      }
-    }
-    for (const attachment of this.#state.generatedAttachments) {
-      if (attachment.deletedAt) continue;
+    const add = (attachment: StoredGeneratedAttachment, message: StoredMessage | null) => {
+      if (attachment.deletedAt) return;
+      const agentId = message
+        ? message.sender.kind === "agent"
+          ? message.sender.agentId
+          : this.#deliveriesOfMessage(message.id)[0]?.recipientAgentId
+        : attachment.ownerAgentId;
       files.push({
         attachment: toAttachmentSummary(attachment),
         path: attachment.path,
-        source: "generated",
-        messageId: null,
-        agentId: attachment.ownerAgentId ?? null,
-        createdAt: null,
+        source: message ? "attachment" : "generated",
+        messageId: message?.id ?? null,
+        agentId: agentId ?? null,
+        createdAt: message?.createdAt ?? null,
       });
+    };
+    if (ids) {
+      const selected: IndexedFile[] = [];
+      for (const id of ids) {
+        const file = this.#storedFile(id);
+        if (file) selected.push(file);
+      }
+      selected.sort((left, right) => Number(!left.message) - Number(!right.message) || left.order - right.order);
+      for (const file of selected) add(file.attachment, file.message);
+    } else {
+      for (const message of this.#state.messages)
+        for (const attachment of messageFiles(message)) add(attachment, message);
+      for (const attachment of this.#state.generatedAttachments) add(attachment, null);
     }
     return files;
   }
@@ -4332,13 +4359,13 @@ export class MailboxStore {
   attachmentSha256(attachmentId: string): string | null {
     const staged = this.#stagedGeneratedAttachments.get(attachmentId);
     if (staged) return staged.sha256;
-    return this.#fileRecords().find((record) => record.id === attachmentId && !record.deletedAt)?.sha256 ?? null;
+    return this.#storedFile(attachmentId)?.attachment.sha256 ?? null;
   }
 
   attachmentPath(attachmentId: string): string | null {
     const staged = this.#stagedGeneratedAttachments.get(attachmentId);
     if (staged) return staged.path;
-    return this.#fileRecords().find((record) => record.id === attachmentId && !record.deletedAt)?.path ?? null;
+    return this.#storedFile(attachmentId)?.attachment.path ?? null;
   }
 
   knownAttachmentSizes(attachmentIds: ReadonlySet<string>): Map<string, ImageSize> {
@@ -4360,12 +4387,11 @@ export class MailboxStore {
       if (!record.deletedAt && attachmentIds.has(record.id) && !paths.has(record.id)) paths.set(record.id, record.path);
     };
     for (const draft of this.#state.drafts) take(draft);
-    for (const message of this.#state.messages) {
-      if (paths.size === attachmentIds.size) return paths;
-      for (const record of message.attachments) take(record);
-      if (message.voiceRecording) take(message.voiceRecording);
+    for (const id of attachmentIds) {
+      if (paths.has(id)) continue;
+      const file = this.#storedFile(id)?.attachment;
+      if (file) paths.set(id, file.path);
     }
-    for (const record of this.#state.generatedAttachments) take(record);
     return paths;
   }
 
@@ -4502,6 +4528,9 @@ export class MailboxStore {
         ...toAttachmentSummary(attachment),
         path: attachment.path,
       })),
+      ...(heardVoiceRecording(message)
+        ? { voiceMessage: { ...toAttachmentSummary(message.voiceRecording), path: message.voiceRecording.path } }
+        : {}),
     };
   }
 
@@ -5108,6 +5137,25 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
 
 function voiceRecordingTransferId(messageId: string): string {
   return `voice-${messageId}`;
+}
+
+function heardVoiceRecording(message: StoredMessage): message is StoredMessage & { voiceRecording: StoredAttachment } {
+  return (
+    message.voiceRecording !== undefined &&
+    !message.voiceRecording.deletedAt &&
+    message.voiceRecording.mimeType === "audio/wav"
+  );
+}
+
+function createFileIndex(): FileIndex {
+  return { byId: new Map(), count: 0 };
+}
+
+function indexFile(index: FileIndex, attachment: StoredGeneratedAttachment, message: StoredMessage | null): void {
+  const file = { attachment, message, order: index.count++ };
+  const existing = index.byId.get(attachment.id);
+  if (existing) existing.push(file);
+  else index.byId.set(attachment.id, [file]);
 }
 
 function messageFiles(message: StoredMessage): StoredAttachment[] {

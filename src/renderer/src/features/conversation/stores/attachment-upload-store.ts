@@ -24,6 +24,7 @@ export function createAttachmentUploadStore() {
       setState((draft) => {
         const upload = draft.uploads.find((candidate) => candidate.requestId === requestId);
         if (upload) {
+          upload.files = files;
           upload.sent = null;
           upload.error = null;
         } else draft.uploads.push({ requestId, target, files, sent: null, error: null });

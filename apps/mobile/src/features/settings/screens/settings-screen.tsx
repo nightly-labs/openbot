@@ -1,7 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
 import Bell from "lucide-react-native/icons/bell";
-import Bot from "lucide-react-native/icons/bot";
 import CreditCard from "lucide-react-native/icons/credit-card";
 import Gift from "lucide-react-native/icons/gift";
 import Info from "lucide-react-native/icons/info";
@@ -22,11 +21,9 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import { agentDefaultsServers } from "@/features/settings/model/agent-defaults";
 import { useBillingState } from "@/features/settings/model/billing";
 import { useCreditsState } from "@/features/settings/model/credits";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
@@ -36,7 +33,6 @@ const CREDITS_FRESH_MS = 30_000;
 export function SettingsScreen() {
   const { session } = useMobileSession();
   const { t, format } = useText();
-  const managesAgents = useMobileWorkspaceSelector((workspace) => agentDefaultsServers(workspace).length > 0);
   const displayName = session ? mobileUserName(session.user) : t("mobile.settings.home.profile");
   const apiUrl = session?.apiUrl ?? "";
   const cloudServersOn = useRefreshedMobileFeature(apiUrl, "cloudServers");
@@ -132,11 +128,6 @@ export function SettingsScreen() {
         {shortcutsSupported ? (
           <SettingsRow leading={<RowIcon icon={Layers2} />} onPress={() => router.push("/settings/shortcuts")}>
             <Typography.Paragraph>{t("mobile.settings.shortcuts.title")}</Typography.Paragraph>
-          </SettingsRow>
-        ) : null}
-        {managesAgents ? (
-          <SettingsRow leading={<RowIcon icon={Bot} />} onPress={() => router.push("/settings/agents")}>
-            <Typography.Paragraph>{t("mobile.settings.agents.title")}</Typography.Paragraph>
           </SettingsRow>
         ) : null}
       </SettingsSection>

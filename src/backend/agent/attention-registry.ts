@@ -544,6 +544,10 @@ function vaultFailure(action: "save" | "delete", failure: PasswordVaultError): D
   );
 }
 
+function vaultArgumentsError(failure: AttentionOperationFailed): DynamicToolResult {
+  return browserTakeoverError(redactText(String(failure.cause)));
+}
+
 function vaultResult(value: { status: string } & VaultAgentResult): DynamicToolResult {
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
@@ -2165,7 +2169,11 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     params: DynamicToolCallParams,
   ) {
-    const call = yield* attentionStep(() => parseBrowserToolCall("list_vault_items", params.arguments));
+    const parsed = yield* Effect.result(
+      attentionStep(() => parseBrowserToolCall("list_vault_items", params.arguments)),
+    );
+    if (Result.isFailure(parsed)) return vaultArgumentsError(parsed.failure);
+    const call = parsed.success;
     if (call.tool !== "list_vault_items")
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid Vault list request.") });
     const agentId = params.ownerAgentId;
@@ -2426,7 +2434,9 @@ export class AttentionRegistry {
       const secret = twoStepKeySecret(rawKey.value.twoStepKey);
       if (secret) registerSecretValue(secret);
     }
-    const call = yield* attentionStep(() => parseBrowserToolCall("save_vault_item", params.arguments));
+    const parsed = yield* Effect.result(attentionStep(() => parseBrowserToolCall("save_vault_item", params.arguments)));
+    if (Result.isFailure(parsed)) return vaultArgumentsError(parsed.failure);
+    const call = parsed.success;
     if (call.tool !== "save_vault_item")
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid Vault save request.") });
     if (call.args.password !== undefined) {
@@ -2473,7 +2483,11 @@ export class AttentionRegistry {
     request: AppServerRequest,
     params: DynamicToolCallParams,
   ) {
-    const call = yield* attentionStep(() => parseBrowserToolCall("request_vault_item", params.arguments));
+    const parsed = yield* Effect.result(
+      attentionStep(() => parseBrowserToolCall("request_vault_item", params.arguments)),
+    );
+    if (Result.isFailure(parsed)) return vaultArgumentsError(parsed.failure);
+    const call = parsed.success;
     if (call.tool !== "request_vault_item")
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid Vault request.") });
     if (!this.#vaultItems?.ready()) return browserTakeoverError(vaultClosedText(this.#vaultItems?.status()));
@@ -2491,7 +2505,11 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     params: DynamicToolCallParams,
   ) {
-    const call = yield* attentionStep(() => parseBrowserToolCall("delete_vault_item", params.arguments));
+    const parsed = yield* Effect.result(
+      attentionStep(() => parseBrowserToolCall("delete_vault_item", params.arguments)),
+    );
+    if (Result.isFailure(parsed)) return vaultArgumentsError(parsed.failure);
+    const call = parsed.success;
     if (call.tool !== "delete_vault_item")
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid Vault delete request.") });
     const vault = this.#vaultItems;
@@ -2554,7 +2572,9 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     params: DynamicToolCallParams,
   ) {
-    const call = yield* attentionStep(() => parseBrowserToolCall("list_logins", params.arguments));
+    const parsed = yield* Effect.result(attentionStep(() => parseBrowserToolCall("list_logins", params.arguments)));
+    if (Result.isFailure(parsed)) return vaultArgumentsError(parsed.failure);
+    const call = parsed.success;
     if (call.tool !== "list_logins")
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid login list request.") });
     const { tabId } = call.args;
