@@ -1141,6 +1141,26 @@ Two helpers select the database: `hostTruthPrimary(dependencies, current)` gives
 `entitlementReads(dependencies)` does the same for `EntitlementDatabases`. Without the option, each
 statement is the same SQL on the same database as before.
 
+These functions of `RemoteControlPlane` write their host rows to `HOST_DB` in `write` mode:
+`createInvite`, `revokeInvite`, `setHostLogo`, `setHostAppearance`, `handOverHostKey`,
+`issueTelegramLinkCode`, `setHostHidden`, `#storeSignalHome`, `issueHostTicket`,
+`registerWebhookRoute` and `issueIngressTickets`. Each statement is host-only, so the SQL does not
+change. The reads that decide these writes also read the `HOST_DB` primary:
+
+- The invite read of `revokeInvite`.
+- The `#host` read of `setHostLogo` (the old logo key that the function returns) and of
+  `setHostAppearance`.
+- The handover reads of `handOverHostKey` (`#handoverStored`, `#keyHandovers`) and its `#host`
+  read after a batch that wrote nothing.
+- The read of the stored home after a lost race in `#storeSignalHome`.
+- The read of an existing route in `registerWebhookRoute`.
+- The ingress home row of `issueIngressTickets` (`#ingressHomeRow`). In `write` mode it reads the
+  `HOST_DB` primary also with `TRUTH_ADD_BACK_CUTS=ingress`. The route cache stays as before.
+
+Two more helpers select the database: `hostRowWrites(dependencies)` gives `hostTruthDatabase` in
+`write` mode and the main D1 without the option, as `registerHost` does. `hostRowReads(dependencies)`
+gives `primary` reads for `#host` in `write` mode and `request` reads without the option.
+
 `bun run test:host-d1-write-stale-reads` (`apps/auth-api/scripts/host-d1-write-stale-reads-e2e.ts`)
 runs each function with two databases. The main copy of the host rows is old or missing, so each
 check fails when the read uses the main D1. Without the option, the test runs the same functions,
@@ -1149,21 +1169,31 @@ sees no statement and no session on the host database, and compares the main SQL
 checks that no write path opens a `first-unconstrained` session on `HOST_DB`. The report is
 `.openbot-build/host-d1-write-stale-reads/report.json`.
 
+`bun run test:host-d1-write-host-writes` (`apps/auth-api/scripts/host-d1-write-host-writes-e2e.ts`)
+runs the 11 functions with two databases. The host rows are only on `HOST_DB`, and the main D1
+has no host rows. With the option, each check fails when a host row goes to the main D1, when the
+row is not on `HOST_DB`, or when a read that decides the write reads a `HOST_DB` replica. Two race
+checks write a parallel change on `HOST_DB` before the batch of `handOverHostKey` and before the
+`UPDATE` of `#storeSignalHome`. Without the option, the test runs the same functions, sees no
+statement on the host database, and compares the main SQL with
+`host-d1-write-host-writes.unset.json`. `--write-baseline` writes that file again. The report is
+`.openbot-build/host-d1-write-host-writes/report.json`.
+
 Still blocked:
 
 - `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
   `applyAppsHostChanges`, see above.
 - `#serversChanged` and `#activeMembersChanged` write the apps changes with an `INSERT ... SELECT`
   from `remote_memberships` on the main D1. A split of this statement needs the host apps changes
-  outbox, so this change does not move it. `#handoverStored` also reads on the main D1.
-- The functions that this change does not move still read and write host rows on the main D1:
-  `createInvite`, `revokeInvite`, `setHostLogo`, `setHostAppearance`, `handOverHostKey`,
-  `issueTelegramLinkCode`, `setHostHidden`, `#storeSignalHome`, `issueHostTicket`,
-  `registerWebhookRoute` and `issueIngressTickets`. The `write` step moves each one with its
-  writes.
+  outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
+  `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
+  `#activeMembersChanged`.
 - The read-only functions that read host tables on the main D1: `pendingOwnerTransfer`,
-  `issueTelegramRoute`, the server and member lists, the Discord guild reads and the invite list
-  of `listInvites`. They decide no write, so an old row gives an old view only.
+  `issueTelegramRoute`, the server and member lists, the Discord guild reads, the invite list
+  of `listInvites`, the invite and key handover reads of `previewInvite`, the route reads of
+  `issueIngressTickets` and the route lookup of `routeHost`. They decide no write, so an old row
+  gives an old view only. In `write` mode, a webhook route that `registerWebhookRoute` writes to
+  `HOST_DB` is not in these reads until they read `HOST_DB`.
 - The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
   `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
   each mode. The mode switch changes this wiring.
