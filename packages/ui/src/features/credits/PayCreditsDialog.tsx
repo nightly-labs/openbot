@@ -1,5 +1,11 @@
 import type { BillingCurrency } from "@openbot/contracts/billing";
-import { chargesVat, isWithdrawalConsumer, VAT_TAX_RATE, vatAmount } from "@openbot/contracts/billing-details";
+import {
+  type BillingDetails,
+  chargesVat,
+  isWithdrawalConsumer,
+  VAT_TAX_RATE,
+  vatAmount,
+} from "@openbot/contracts/billing-details";
 import { type CreditStop, creditRegularPrice, creditStopPrice, creditTier } from "@openbot/contracts/credits";
 import {
   Alert,
@@ -19,6 +25,7 @@ import { useText } from "../../text";
 import {
   type BillingDetailsCalls,
   BillingDetailsFields,
+  billingDetailsDraft,
   billingDetailsRequest,
   createBillingDetailsForm,
 } from "../billing/BillingDetailsFields";
@@ -41,13 +48,17 @@ export interface PayCreditsDialogProps {
   onClose: () => void;
 }
 
+function savedDetailsIncomplete(saved: BillingDetails | null): boolean {
+  return saved?.country == null || billingDetailsRequest(billingDetailsDraft(saved)) === null;
+}
+
 export function PayCreditsDialog(props: PayCreditsDialogProps): JSX.Element {
   const { t, format } = useText();
   const consentId = `credit-confirm-early-start-${createUniqueId()}`;
   const details = createBillingDetailsForm(() => props.billingDetails);
   const [earlyStart, setEarlyStart] = createSignal(false);
   const askDetails = createMemo(
-    () => props.billingDetails !== undefined && details.known() && untrack(details.saved)?.country == null,
+    () => props.billingDetails !== undefined && details.known() && savedDetailsIncomplete(untrack(details.saved)),
   );
   const request = () => billingDetailsRequest(details.draft());
   const detailsMissing = () => props.billingDetails !== undefined && request() === null;
