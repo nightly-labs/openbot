@@ -136,7 +136,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Deshacer",
   "conversation.sidePanel.pane.settings": "Ajustes del agente",
   "conversation.sidePanel.pane.question": "Pregunta aparte",
-  "conversation.sidePanel.pane.voice": "Voz",
   "conversation.sidePanel.pane.subagent": "Subagente",
   "conversation.sideQuestion.emptyTitle": "Pregunta sobre este chat",
   "conversation.sideQuestion.emptyBody": "{name} lee este chat para responder. Nada de aquí vuelve al chat.",
