@@ -6008,6 +6008,13 @@ function mcpToolCallTarget(
     const server = serverNames.find((candidate) => candidate.toLowerCase() === given) ?? input.ServerName;
     return { server, tool: input.ToolName, input: input.Arguments };
   }
+  const cursorCall = cursorMcpTitle(toolCall.title?.trim() ?? "");
+  const cursorServer =
+    cursorCall && serverNames.find((candidate) => candidate.toLowerCase() === cursorCall.server.toLowerCase());
+  if (cursorCall && cursorServer) {
+    const callInput = input && isString(input.toolName) && Object.hasOwn(input, "args") ? input.args : input;
+    return { server: cursorServer, tool: cursorCall.tool, input: callInput };
+  }
   const named = ACP_MCP_PERMISSION_TITLE.exec(toolCall.title?.trim() ?? "")?.[1];
   if (!named) return null;
   const lowered = named.toLowerCase();
@@ -6015,6 +6022,15 @@ function mcpToolCallTarget(
     .filter((candidate) => lowered.startsWith(`${candidate.toLowerCase()}_`) && named.length > candidate.length + 1)
     .sort((a, b) => b.length - a.length)[0];
   return server ? { server, tool: named.slice(server.length + 1), input: toolCall.rawInput } : null;
+}
+
+function cursorMcpTitle(title: string): { server: string; tool: string } | null {
+  const split = title.lastIndexOf(": ");
+  if (split < 0) return null;
+  const tool = title.slice(split + 2);
+  const name = title.slice(0, split);
+  const server = name.slice(0, -(tool.length + 1));
+  return tool && server && name === `${server}-${tool}` ? { server, tool } : null;
 }
 
 function readableToolName(tool: string, server: string): string {
@@ -6055,6 +6071,7 @@ function namesBridgeTool(title: string, namespace: string, tool: string): boolea
     `Run mcp_${namespace}_${tool}`,
     `mcp__${namespace}__${tool}`,
     `mcp_${namespace}.${tool}`,
+    `${namespace}-${tool}: ${tool}`,
   ].includes(title);
 }
 
