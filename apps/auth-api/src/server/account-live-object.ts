@@ -369,7 +369,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #remoteControlPlane(): RemoteControlPlane {
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
-      ticketTruth: null,
+      localTicketAccount: {
+        owns: (userId) => this.env.ACCOUNT_LIVE?.idFromName(userId).equals(this.ctx.id) ?? false,
+        read: (input, now) => this.#sessionTruth().ticketRead(input, now),
+      },
     });
     return this.#remote;
   }

@@ -289,7 +289,8 @@ prune and the support queries read D1 as before. D1 has each write in this step.
 
 - A user with more than 500 open web sessions: the snapshot has the newest 500, so an older session
   is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
-- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
+- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path. The `/v1/live`
+  ticket uses the same ticket truth as the HTTP ticket route.
 
 ## Activity truth
 
