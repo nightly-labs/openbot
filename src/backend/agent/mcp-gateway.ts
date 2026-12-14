@@ -95,7 +95,7 @@ export interface McpGatewayOptions {
   credentials: ProviderClientContext;
   computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
-  agents?: () => ReadonlyArray<{ id: string; name: string }>;
+  agents?: () => ReadonlyArray<{ id: string; name: string; provider?: AgentProvider }>;
   logger: Logger;
   hooks: McpGatewayHooks;
 }
@@ -130,7 +130,8 @@ export class McpGateway {
     this.#logger = options.logger;
     this.#hooks = options.hooks;
     const oauth = this.#oauth;
-    const agents = options.agents;
+    const agentOf = (agentKey: string) =>
+      options.agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey);
     this.#proxy = new McpOAuthProxy({
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
@@ -138,15 +139,15 @@ export class McpGateway {
       scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
       signInEnded: (url) => !oauth?.signedIn(url),
       googleAppsStopped: (agentKey, stop) => {
-        const agentId = agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.id;
+        const agentId = agentOf(agentKey)?.id;
         if (agentId) this.#hooks.googleAppsStopped?.(agentId, stop);
       },
+      hidesElicitation: (agentKey) => agentOf(agentKey)?.provider === "opencode",
       ...(credentials.appVersion
         ? {
             client: {
               version: credentials.appVersion,
-              agentName: (agentKey) =>
-                agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.name ?? null,
+              agentName: (agentKey) => agentOf(agentKey)?.name ?? null,
             },
           }
         : {}),

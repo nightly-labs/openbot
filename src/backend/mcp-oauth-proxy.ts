@@ -32,6 +32,7 @@ const FORWARDED_REQUEST_HEADERS = [
 ];
 const FORWARDED_REQUEST_HEADER_PREFIX = "mcp-param-";
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "cache-control", "mcp-session-id", "mcp-protocol-version"];
+const CLIENT_CAPABILITIES_META = "io.modelcontextprotocol/clientCapabilities";
 
 export interface McpOAuthProxySettings {
   port: number | null;
@@ -57,6 +58,7 @@ export interface McpOAuthProxyOptions {
   scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
   signInEnded: (url: string) => boolean;
   googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
+  hidesElicitation?: (agentKey: string) => boolean;
   client?: McpOAuthProxyClient;
 }
 
@@ -240,7 +242,11 @@ export class McpOAuthProxy {
     const target = yield* this.#options.target(route);
     if (!target) return refuseRequests(response, method, read, sourceText("error.backend.mcpOAuthSignInNeeded"));
     const client = this.#options.client;
-    const body = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
+    const named = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
+    const body =
+      named && agentKey && this.#options.hidesElicitation?.(agentKey)
+        ? yield* mcpSync(() => withoutElicitation(named, request))
+        : named;
     const tools = target.meter ? toolCallNames(body) : [];
     const overLimit = target.meter && tools.length > 0 ? yield* target.meter.take(tools) : null;
     if (overLimit) {
@@ -377,6 +383,43 @@ function initializeRequest(body: Buffer, request: IncomingMessage): DynamicRecor
     return null;
   }
   return isDynamicRecord(parsed) && parsed.method === "initialize" ? parsed : null;
+}
+
+function withoutElicitation(body: Buffer, request: IncomingMessage): Buffer {
+  if (!request.headers["content-type"]?.toLowerCase().includes("json") || !body.includes('"elicitation"')) return body;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body.toString("utf8"));
+  } catch {
+    return body;
+  }
+  const messages: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+  if (!messages.every(isDynamicRecord)) return body;
+  const stripped = messages.map(messageWithoutElicitation);
+  if (stripped.every((message, index) => message === messages[index])) return body;
+  return Buffer.from(JSON.stringify(Array.isArray(parsed) ? stripped : stripped[0]));
+}
+
+function messageWithoutElicitation(message: DynamicRecord): DynamicRecord {
+  if (!isDynamicRecord(message.params)) return message;
+  let params = message.params;
+  if (message.method === "initialize" && hasElicitation(params.capabilities))
+    params = { ...params, capabilities: capabilitiesWithoutElicitation(params.capabilities) };
+  const meta = params._meta;
+  if (isDynamicRecord(meta) && hasElicitation(meta[CLIENT_CAPABILITIES_META]))
+    params = {
+      ...params,
+      _meta: { ...meta, [CLIENT_CAPABILITIES_META]: capabilitiesWithoutElicitation(meta[CLIENT_CAPABILITIES_META]) },
+    };
+  return params === message.params ? message : { ...message, params };
+}
+
+function hasElicitation(capabilities: unknown): capabilities is DynamicRecord {
+  return isDynamicRecord(capabilities) && Object.hasOwn(capabilities, "elicitation");
+}
+
+function capabilitiesWithoutElicitation(capabilities: DynamicRecord): DynamicRecord {
+  return Object.fromEntries(Object.entries(capabilities).filter(([key]) => key !== "elicitation"));
 }
 
 function withClientInfo(
