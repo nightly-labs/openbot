@@ -641,13 +641,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "تعذّرت إزالة خادم الصوت.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "يبث OpenBot كلامك إلى ElevenLabs باستخدام رمز مميز للاستخدام مرة واحدة، وتُصدر ElevenLabs الفاتورة على حسابك. يبقى المفتاح على هذا الهاتف.",
-  "mobile.settings.agents.title": "الوكلاء",
-  "mobile.settings.agents.serversFooter": "اختر خادمًا. تظهر هنا فقط الخوادم التي أنت مالكها أو مشرف فيها.",
   "mobile.settings.agents.offline": "اتصل بهذا الخادم لتغيير إعدادات وكلائه.",
   "mobile.settings.agents.loadFailed": "تعذّرت قراءة الوكلاء.",
   "mobile.settings.agents.defaults": "الإعدادات الافتراضية",
-  "mobile.settings.agents.defaultsFooter": "يتبع الوكلاء هذه الإعدادات الافتراضية، ما لم تغيّرها لوكيل.",
-  "mobile.settings.agents.value": "الافتراضي: {value}",
   "mobile.settings.agents.on": "مفعّل",
   "mobile.settings.agents.off": "متوقف",
   "mobile.settings.agents.count": "{on} من {total} مفعّل",

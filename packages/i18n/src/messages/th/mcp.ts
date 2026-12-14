@@ -63,6 +63,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "ใส่เฉพาะโปรแกรม การเปิดใช้ไม่ได้อ่านช่องนี้เป็นบรรทัดคำสั่ง ดังนั้นคำอย่าง serve-sqlite ให้ใส่ในอาร์กิวเมนต์ด้านล่าง",
   "mcp.panel.arguments": "อาร์กิวเมนต์",
+  "mcp.panel.argumentsDescription":
+    "ใส่อาร์กิวเมนต์แต่ละตัวในแถวของตัวเอง เช่น ใส่ -y ในแถวหนึ่งและชื่อแพ็กเกจในแถวถัดไป ส่วนพาธโฟลเดอร์ที่มีช่องว่างให้อยู่ในแถวเดียว",
   "mcp.panel.addArgument": "เพิ่มอาร์กิวเมนต์",
   "mcp.panel.argument": "อาร์กิวเมนต์ {position}",
   "mcp.panel.removeArgument": "ลบอาร์กิวเมนต์ {position}",
