@@ -1039,6 +1039,8 @@ export const messages = {
     "你的「給自己發訊息」聊天和你允許的人可以聯絡 OpenBot。其他人會收到一個程式碼，需要把它交給你。",
   "mobile.server.connectors.whatsapp.helpLoggedOut": "WhatsApp 已把這台伺服器從已關聯的裝置中移除。請重新關聯該號碼。",
   "mobile.server.connectors.whatsapp.helpError": "OpenBot 無法透過該號碼連線 WhatsApp。請重新連線，或斷開該號碼。",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot 與 WhatsApp 的連線已斷開，正在自動重新連線。助手的訊息會等待幾分鐘。",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable": "OpenBot 無法讀取該號碼已儲存的金鑰。請重新關聯該號碼。",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp 要求 OpenBot 等待，將於 {time} 重試。",
   "mobile.server.connectors.whatsapp.linkAgain": "重新關聯",

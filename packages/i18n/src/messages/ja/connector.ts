@@ -331,12 +331,14 @@ export const messages = {
     "WhatsApp の番号をこのサーバーにリンクします。WhatsApp Orchestrator が適切なエージェントに依頼して回答します。",
   "connector.whatsapp.statusConnected": "接続済み",
   "connector.whatsapp.statusAttention": "対応が必要",
+  "connector.whatsapp.statusReconnecting": "再接続中",
   "connector.whatsapp.summaryConnected": {
     other: "番号 {count} 件 · WhatsApp Orchestrator が回答します",
   },
   "connector.whatsapp.summaryNoAgent": {
     other: "番号 {count} 件 · 回答するエージェントはまだいません",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot が WhatsApp に再接続しています",
   "connector.whatsapp.attentionTitle": {
     other: "{count} 件の番号に対応が必要です",
   },
@@ -355,6 +357,8 @@ export const messages = {
     "WhatsApp がこのサーバーをリンク済みデバイスから削除しました。番号をもう一度リンクしてください。",
   "connector.whatsapp.helpError":
     "OpenBot はこの番号で WhatsApp に接続できません。再接続するか、番号を切断してください。",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot は WhatsApp との接続が切れたため、自動で再接続しています。エージェントの投稿は数分間待機します。",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot はこの番号の保存済みキーを読み取れません。番号をもう一度リンクしてください。",
   "connector.whatsapp.retryAt": "WhatsApp から待機するよう求められました。{time} に再試行します。",

@@ -331,6 +331,7 @@ export const messages = {
     "Koppel een WhatsApp-nummer aan deze server. De WhatsApp Orchestrator vraagt de juiste agent en antwoordt.",
   "connector.whatsapp.statusConnected": "Verbonden",
   "connector.whatsapp.statusAttention": "Aandacht nodig",
+  "connector.whatsapp.statusReconnecting": "Verbindt opnieuw",
   "connector.whatsapp.summaryConnected": {
     one: "{count} nummer · WhatsApp Orchestrator antwoordt",
     other: "{count} nummers · WhatsApp Orchestrator antwoordt",
@@ -339,6 +340,7 @@ export const messages = {
     one: "{count} nummer · Nog geen agent antwoordt",
     other: "{count} nummers · Nog geen agent antwoordt",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot maakt opnieuw verbinding met WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} nummer heeft aandacht nodig",
     other: "{count} nummers hebben aandacht nodig",
@@ -358,6 +360,8 @@ export const messages = {
     "WhatsApp heeft deze server uit de gekoppelde apparaten verwijderd. Koppel het nummer opnieuw.",
   "connector.whatsapp.helpError":
     "OpenBot kan WhatsApp op dit nummer niet bereiken. Verbind opnieuw of koppel het nummer los.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot is de verbinding met WhatsApp kwijt en maakt zelf opnieuw verbinding. Berichten van agents wachten een paar minuten.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot kan de opgeslagen sleutels van dit nummer niet lezen. Koppel het nummer opnieuw.",
   "connector.whatsapp.retryAt": "WhatsApp vroeg OpenBot te wachten. Het probeert het opnieuw om {time}.",

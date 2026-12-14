@@ -1151,6 +1151,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.helpLoggedOut": "WhatsApp นำเซิร์ฟเวอร์นี้ออกจากอุปกรณ์ที่ลิงก์แล้ว ลิงก์หมายเลขอีกครั้ง",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot เข้าถึง WhatsApp บนหมายเลขนี้ไม่ได้ เชื่อมต่อใหม่ หรือยกเลิกการเชื่อมต่อหมายเลข",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot ขาดการเชื่อมต่อกับ WhatsApp และกำลังเชื่อมต่ออีกครั้งเอง โพสต์ของเอเจนต์จะรอสักครู่",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable": "OpenBot ไม่สามารถอ่านคีย์ที่บันทึกไว้ของหมายเลขนี้ได้ ลิงก์หมายเลขอีกครั้ง",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp ขอให้ OpenBot รอ OpenBot จะลองอีกครั้งเวลา {time}",
   "mobile.server.connectors.whatsapp.linkAgain": "ลิงก์อีกครั้ง",

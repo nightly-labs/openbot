@@ -124,7 +124,17 @@ export function whatsappStatus(
   agents: readonly { id: string }[],
 ): ConnectorStatus {
   if (whatsappAttentionCount(connections, agents) > 0) return "attention";
-  return connections.length === 0 ? "idle" : pausedOrConnected(connections);
+  if (connections.length === 0) return "idle";
+  return whatsappReconnectingIds(connections) ? "attention" : pausedOrConnected(connections);
+}
+
+export const WHATSAPP_RECONNECT_OFFER_MS = 30_000;
+
+export function whatsappReconnectingIds(connections: readonly MessagingConnection[]): string {
+  return connections
+    .filter((connection) => connection.state === "reconnecting")
+    .map((connection) => connection.workspaceId)
+    .join(" ");
 }
 
 export function whatsappPhoneNumber(digits: string): string {
