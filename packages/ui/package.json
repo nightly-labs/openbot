@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/primitives.css",
+    "./assets/onboarding/robot-hand-free.webp": "./src/assets/onboarding/robot-hand-free.webp",
     "./settings": "./src/settings.tsx",
     "./user-avatar": "./src/user-avatar.tsx",
     "./dynamic-island": "./src/dynamic-island.tsx",
