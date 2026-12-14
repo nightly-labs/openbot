@@ -319,10 +319,11 @@ run sends 0 billing and 0 copy statements to the main D1.
 
 ## Billing hot reads
 
-Status: `read` in production (`BILLING_OBJECT_MODE`, stage 4) since 2026-12-15. Before that,
-`compare` from 2026-12-11, with `BILLING_OBJECT_COMPARE_SAMPLE` 1 (stage 3; 10 before, in stage 2).
-The stage 3 day started after the stale mark (#30668) went live on 2026-12-14 at 03:36Z, and
-`billing.compare.different` stayed 0 for that day. `off` in `env.preview`. `compare` in `env.test` (`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
+Status: production sets `read` (`BILLING_OBJECT_MODE`, stage 4). Before that, `compare` from
+2026-12-11, with `BILLING_OBJECT_COMPARE_SAMPLE` 1 (stage 3; 10 before, in stage 2). The gate for
+stage 4 is 1 day of stage 3 after the stale mark (#30668) went live on 2026-12-14 at 03:36Z, with no
+new `billing.compare.different`. The switch merges only after that gate passes. The measured counts
+and the date of the switch are not confirmed here. `off` in `env.preview`. `compare` in `env.test` (`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
 billing truth database (the main D1, or `BILLING_DB` in `write`). Only the personal wallet of
 `GET /v1/me/credits` can come from a copy.
 
