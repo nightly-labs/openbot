@@ -210,6 +210,8 @@ migrations to a local main D1 and a local `openbot-hosts`, and writes
 - In `read`, a host write goes to the main D1 only, and `hostD1` reads it at once. The server usage
   read (`recordServerUsage` with `hostD1DisplayReads`) does not find the new host before the next
   cron copy, and finds it after the copy. Then the outbox is empty.
+- In `read`, when a `HOST_DB` display read fails, the main D1 answers the same read, and the next
+  call of `hostD1DisplayReads` gives the main D1 handle.
 - In `read`, while one host table is not backfilled for the current epoch, `hostD1DisplayReads`
   gives the main D1 handle.
 - Mode `off` after `read` turns the capture off. A later write gives 0 change rows, and the run
@@ -368,9 +370,12 @@ There are two handles:
 
 - `hostD1(bindings)` gives `DB` in each mode. Each moved read in [Statement moves](#statement-moves)
   uses it, except the reads in the table below.
-- `hostD1DisplayReads(bindings)` gives `observedD1(HOST_DB)` in mode `read` while the copy is
-  settled, else `DB`. Thus its reads go through the `HOST_DB` request session and its bookmark (see
-  [Bookmarks for each database](#bookmarks-for-each-database)).
+- `hostD1DisplayReads(bindings)` gives a `HOST_DB` read handle in mode `read` while the copy is
+  settled, else `DB`. The handle is `d1SplitSettledReads` in `d1-split-reads.ts`, the same read
+  wrapper as the Apps D1 and billing reads. Its reads go through `observedD1(HOST_DB)`, the
+  `HOST_DB` request session and its bookmark (see
+  [Bookmarks for each database](#bookmarks-for-each-database)). When a `HOST_DB` read fails, the
+  main D1 answers the same read, and the wrapper clears the readiness of that isolate.
 
 Reads that use `hostD1DisplayReads`:
 
@@ -403,7 +408,9 @@ seconds. This check adds no main D1 query.
 
 Limits of `read`:
 
-- A failed `HOST_DB` display read fails the request. It is not done again on the main D1.
+- A failed `HOST_DB` display read is done again on the main D1, so the request does not fail. The
+  next display reads in that isolate use the main D1 until the next state read finds the copy
+  settled.
 - The readiness check is 1 `HOST_DB` primary query each 5 seconds in each isolate that serves a
   display read.
 - `read` moves few reads, so it removes little main D1 load. It mainly checks the `HOST_DB` path

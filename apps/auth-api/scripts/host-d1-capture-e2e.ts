@@ -91,6 +91,17 @@ function countingD1(database: D1Database, counter: { calls: number }): D1Databas
   };
 }
 
+function failingReadsD1(database: D1Database): D1Database {
+  return {
+    prepare: (query) =>
+      database.prepare(query.includes("_d1_state") ? query : "SELECT host_id FROM host_d1_missing_table"),
+    batch: (statements) => database.batch(statements),
+    exec: (query) => database.exec(query),
+    withSession: (constraintOrBookmark) => database.withSession(constraintOrBookmark),
+    dump: () => database.dump(),
+  };
+}
+
 const work = await mkdtemp(join(tmpdir(), "host-d1-capture-e2e-"));
 const state = join(work, "state");
 const config = join(work, "wrangler.jsonc");
@@ -785,6 +796,16 @@ try {
       usageAfterCopy === true &&
       (await changes()).length === 0,
     { queued: readWrites, onMain, onHostD1, beforeCopy, usageBeforeCopy, tick: copyTick, afterCopy, usageAfterCopy },
+  );
+
+  const failing = readBindings(failingReadsD1(hosts));
+  const failingReads = await settledHandle(failing);
+  const failedName = await hostName(failingReads.handle, "host-read");
+  const afterFailure = hostD1DisplayReads(failing);
+  check(
+    "in read, when a HOST_DB display read fails, the main D1 answers the same read, and the next display read keeps the main D1 handle",
+    failingReads.handle !== main && failedName === "Host" && afterFailure === main,
+    { failedName, afterFailureIsMain: afterFailure === main },
   );
 
   await hosts.prepare("UPDATE host_d1_backfill SET phase = 'copy' WHERE table_name = 'remote_hosts'").run();

@@ -1,9 +1,8 @@
 import { Effect } from "effect";
 import { tickD1Split } from "./d1-split-copy";
 import { d1SplitMain, d1SplitMode, positiveSetting } from "./d1-split-mode";
-import { d1SplitSettled } from "./d1-split-reads";
+import { d1SplitSettledReads } from "./d1-split-reads";
 import { HOST_D1, hostD1QueryTables } from "./host-d1-tables";
-import { observedD1 } from "./observed-d1";
 import { truthAddBackHostD1Mode } from "./truth-add-back-cuts";
 import type { WorkerBindings } from "./types";
 
@@ -25,8 +24,8 @@ export function hostD1(bindings: Pick<WorkerBindings, "DB">): D1Database {
 
 export function hostD1DisplayReads(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBindings): D1Database {
   const split = bindings.HOST_DB;
-  if (!split || hostD1Mode(bindings) !== "read" || !d1SplitSettled(HOST_D1, split)) return bindings.DB;
-  return observedD1(split);
+  if (!split || hostD1Mode(bindings) !== "read") return bindings.DB;
+  return d1SplitSettledReads(HOST_D1, split, bindings.DB);
 }
 
 function hostD1Setting(bindings: HostD1ModeBindings): string | undefined {

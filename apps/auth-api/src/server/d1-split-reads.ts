@@ -62,7 +62,7 @@ interface SettledCheck {
 
 const settledByDatabase = new WeakMap<D1Database, SettledCheck>();
 
-export function d1SplitSettled(split: D1Split, binding: D1Database): boolean {
+function d1SplitSettled(split: D1Split, binding: D1Database): boolean {
   const now = Date.now();
   const check = settledByDatabase.get(binding) ?? { checkedAt: 0, startedAt: 0, running: false, ready: false };
   settledByDatabase.set(binding, check);
@@ -135,6 +135,7 @@ class SplitReadsDatabase implements D1Database {
     readonly database: D1Database,
     readonly main: D1Database,
     readonly replicaReads: boolean,
+    readonly settled = false,
   ) {}
 
   read<T>(sql: string, call: (database: ReadTarget) => Promise<T>): Promise<T> {
@@ -146,13 +147,14 @@ class SplitReadsDatabase implements D1Database {
   }
 
   async #preferSplit<T>(call: (database: ReadTarget) => Promise<T>): Promise<T> {
-    if (!(await splitReady(this.split, this.binding, this.database))) return call(this.main);
+    if (!this.settled && !(await splitReady(this.split, this.binding, this.database))) return call(this.main);
     try {
       return await call(this.#splitTarget());
     } catch (error) {
       const prefix = this.split.prefix;
       console.warn(`${prefix} reads: ${prefix.toUpperCase()}_DB read failed, main answers`, d1FailureClass(error));
       readinessByDatabase.delete(this.binding);
+      settledByDatabase.delete(this.binding);
       return call(this.main);
     }
   }
@@ -188,4 +190,15 @@ export function d1SplitReadsDatabase(
   replicaReads: boolean,
 ): D1Database {
   return new SplitReadsDatabase(split, database, observedD1(database), main, replicaReads);
+}
+
+const settledReadsByDatabase = new WeakMap<D1Database, SplitReadsDatabase>();
+
+export function d1SplitSettledReads(split: D1Split, database: D1Database, main: D1Database): D1Database {
+  if (!d1SplitSettled(split, database)) return main;
+  const known = settledReadsByDatabase.get(database);
+  if (known && known.main === main) return known;
+  const reads = new SplitReadsDatabase(split, database, observedD1(database), main, false, true);
+  settledReadsByDatabase.set(database, reads);
+  return reads;
 }
