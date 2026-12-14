@@ -15,7 +15,7 @@ const logger = createOpenBotLogger("dev-remote");
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const USAGE = [
   "Usage: bun run dev:remote <ssh host> [issue number | branch | remote worktree path] [--root=<remote worktree folder>] [--dry-run]",
-  "       bun run dev:remote <ssh host> --prune [--root=<remote worktree folder>] [--dry-run]",
+  "       bun run dev:remote <ssh host> --prune [--dry-run]",
 ].join("\n");
 const DEFAULT_REMOTE_ROOT = "~/.t3/worktrees/openbot";
 const T3_STATE_DATABASE = '"file:$HOME/.t3/userdata/statev2.sqlite?mode=ro"';
@@ -89,7 +89,7 @@ interface RemoteWorktree {
   branch: string;
 }
 
-export function parseRemoteInvocation(args: string[]): RemoteInvocation {
+function parseRemoteInvocation(args: string[]): RemoteInvocation {
   const positional = args.filter((argument) => !argument.startsWith("--"));
   const unknown = args.find(
     (argument) =>
@@ -135,13 +135,13 @@ function runRemote(host: string, command: string): string {
   return outputAfterMarker(result.stdout);
 }
 
-export function outputAfterMarker(stdout: string): string {
+function outputAfterMarker(stdout: string): string {
   const start = stdout.indexOf(`${OUTPUT_MARKER}\n`);
   if (start < 0) throw new Error("The remote command returned no output.");
   return stdout.slice(start + OUTPUT_MARKER.length + 1);
 }
 
-export function parseWorktrees(porcelain: string): RemoteWorktree[] {
+function parseWorktrees(porcelain: string): RemoteWorktree[] {
   return porcelain.split(/\n\n+/u).flatMap((block) => {
     const path = /^worktree (.+)$/mu.exec(block)?.[1];
     const branch = /^branch refs\/heads\/(.+)$/mu.exec(block)?.[1];
@@ -149,7 +149,7 @@ export function parseWorktrees(porcelain: string): RemoteWorktree[] {
   });
 }
 
-export function selectWorktree(worktrees: RemoteWorktree[], selector: string): RemoteWorktree {
+function selectWorktree(worktrees: RemoteWorktree[], selector: string): RemoteWorktree {
   const issueNumber = /^#?(\d+)$/u.exec(selector)?.[1];
   const matches = issueNumber
     ? worktrees.filter((worktree) => worktree.branch.endsWith(`-${issueNumber}`))
@@ -184,7 +184,7 @@ function readOpenThreads(host: string): z.infer<typeof openThreadsSchema> | null
   }
 }
 
-export function worktreeChoices(
+function worktreeChoices(
   worktrees: RemoteWorktree[],
   threads: z.infer<typeof openThreadsSchema> | null,
 ): WorktreeChoice[] {
@@ -196,7 +196,7 @@ export function worktreeChoices(
   return rows.map((row) => ({ label: `${basename(row.path).padEnd(width)} | ${row.detail}`, path: row.path }));
 }
 
-export function visibleWindow(count: number, selected: number, height: number): { start: number; end: number } {
+function visibleWindow(count: number, selected: number, height: number): { start: number; end: number } {
   const size = Math.max(1, Math.min(count, height));
   const start = Math.min(Math.max(0, selected - size + 1), Math.max(0, count - size), selected);
   return { start, end: start + size };
@@ -290,17 +290,10 @@ function runLocal(command: string, args: string[], cwd: string, failure: string)
   if (result.status !== 0) throw new Error(failure);
 }
 
-export function mirrorRoot(
-  platform: NodeJS.Platform = process.platform,
-  environment: NodeJS.ProcessEnv = process.env,
-  home = homedir(),
-): string {
-  if (platform === "darwin") return join(home, "Library", "Caches", "OpenBot", "dev-remote");
-  if (platform === "win32") {
-    return join(environment.LOCALAPPDATA?.trim() || join(home, "AppData", "Local"), "OpenBot", "dev-remote");
-  }
-  const cache = environment.XDG_CACHE_HOME?.trim();
-  return join(cache && isAbsolute(cache) ? cache : join(home, ".cache"), "openbot", "dev-remote");
+function mirrorRoot(): string {
+  if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "OpenBot", "dev-remote");
+  const cache = process.env.XDG_CACHE_HOME?.trim();
+  return join(cache && isAbsolute(cache) ? cache : join(homedir(), ".cache"), "openbot", "dev-remote");
 }
 
 function mirrorFolder(host: string): string {
@@ -420,7 +413,7 @@ function prepareMirrorWorktree(host: string, worktree: string, mirror: string): 
   );
 }
 
-export function ignoredPathExcludes(output: string): string[] {
+function ignoredPathExcludes(output: string): string[] {
   return output
     .split("\0")
     .filter(Boolean)
