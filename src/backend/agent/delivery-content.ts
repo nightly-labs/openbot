@@ -25,6 +25,7 @@ import { QUIET_ANSWER } from "../messaging/messaging-prompt";
 import { userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
+import { localClock } from "./local-clock";
 import {
   OPENBOT_EXTERNAL_CHAT_VOICE_RULE,
   ROUTINE_LANGUAGE_LINE,
@@ -421,27 +422,8 @@ function escapeRegExp(value: string): string {
 export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
   const date = new Date(scheduledFor);
   if (!timeZone || Number.isNaN(date.getTime())) return [];
-  let parts: Intl.DateTimeFormatPart[];
-  try {
-    parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      weekday: "long",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZoneName: "longOffset",
-    }).formatToParts(date);
-  } catch {
-    return [];
-  }
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
-  const local = `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
-  return [
-    `Local time of this run: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
-  ];
+  const clock = localClock(date, timeZone);
+  return clock === null ? [] : [`Local time of this run: ${clock}. Read dates such as today on this clock.`];
 }
 
 function taskReportFraming(taskId: string, report: TaskReportState | null, waiting: readonly string[]): string[] {

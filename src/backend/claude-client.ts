@@ -2428,7 +2428,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     const turn = this.#beginTurn(runtime, turnId, false);
-    this.#turnContext.noteStop(threadId, params);
+    this.#turnContext.noteTurn(threadId, params);
     const context = this.#turnContext.take(threadId, text.startsWith("/"));
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {

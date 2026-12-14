@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import { isTurnContextBlock } from "../src/backend/agent/developer-instructions";
+import { isTurnContextBlock, withoutTurnContext } from "../src/backend/agent/developer-instructions";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { ClaudeCliInfo } from "../src/backend/cli";
@@ -174,6 +174,7 @@ interface TurnReport {
   sessionId: string;
   contextCharacters: number;
   memoryBlock: "full" | "update" | null;
+  localTime: string | null;
 }
 
 interface RunReport {
@@ -239,6 +240,7 @@ function describe(name: string, message: LoggedMessage): TurnReport {
     sessionId: message.sessionId,
     contextCharacters: context.reduce((total, block) => total + block.length, 0),
     memoryBlock: !memory ? null : memory.startsWith("<openbot_saved_memories_update>") ? "update" : "full",
+    localTime: context.find((block) => block.startsWith("<openbot_local_time>\n")) ?? null,
   };
 }
 
@@ -249,7 +251,9 @@ async function run(release: "before" | "after"): Promise<void> {
   const database = new OpenBotDatabase(userData);
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+  let timezone = "Europe/Madrid";
   const agents = new AgentService({
+    timezone: () => timezone,
     store,
     mailbox,
     browser,
@@ -262,10 +266,10 @@ async function run(release: "before" | "after"): Promise<void> {
     !agents
       .listQueue(agentId)
       .deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
-  const turn = async (agentId: string, name: string, text: string | null) => {
+  const turn = async (agentId: string, name: string, text: string | null, senderTimezone?: string) => {
     const before = logged().length;
     if (text !== null) {
-      const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
+      const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }, undefined, senderTimezone));
       const deliveryId = receipt.deliveries[0]?.id;
       assert.ok(deliveryId, `${name}: no delivery`);
       const status = await waitFor(`${name} to end`, () => {
@@ -309,11 +313,28 @@ async function run(release: "before" | "after"): Promise<void> {
       withMemories.memoryBlock !== null && withMemories.contextCharacters > MEMORIES * memoryText(0).length,
       `${release}: the turn after new memories sends them`,
     );
+    assert.match(
+      withMemories.localTime ?? "",
+      /Local time now: \w+day, \d{4}-\d{2}-\d{2} \d{2}:\d{2} in Europe\/Madrid \(GMT[+-]\d{2}:\d{2}\)\./u,
+    );
+    assert.equal(
+      withoutTurnContext(`${withMemories.localTime}\n\nRead the memories.`),
+      "Read the memories.",
+      `${release}: the chat history hides the local time block`,
+    );
+    timezone = "America/Los_Angeles";
     const same = await turn(agent.id, "turn with the same memories", "Say one word.");
     assert.equal(same.memoryBlock, null, `${release}: the same memories are not sent again`);
+    assert.ok(
+      same.localTime?.includes(" in America/Los_Angeles ("),
+      `${release}: each turn reads the current time zone`,
+    );
+    const member = await turn(agent.id, "turn from a client in another time zone", "Say a word.", "Asia/Tokyo");
+    assert.ok(member.localTime?.includes(" in Asia/Tokyo ("), `${release}: a client time zone replaces the server one`);
     await runCauseEffect(agents.refreshAgentRuntime(agent.id));
     const refreshed = await turn(agent.id, "turn after a runtime refresh", "Say one more word.");
     assert.ok(refreshed.resumed, `${release}: the turn after the refresh resumes the session`);
+    assert.ok(refreshed.localTime, `${release}: the turn after the refresh gets the local time`);
     assert.equal(refreshed.sessionId, same.sessionId, `${release}: the resumed session is the same conversation`);
     if (release === "before") assert.equal(refreshed.memoryBlock, "full", "before: the old release sends all again");
     else assert.equal(refreshed.memoryBlock, null, "after: the resumed session gets no memory block again");
