@@ -371,6 +371,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。按 Tab 鍵即可使用。每條建議會多使用一次簡短的模型請求。",
   "provider.settings.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
+  "provider.settings.voice": "語音",
+  "provider.settings.voiceAudio": "以音訊傳送語音",
+  "provider.settings.voiceAudioDescription":
+    "在語音對話中，模型會聽到你的錄音，而不只是轉寫文字。訊息會立即傳送，轉寫文字隨後補上。",
+  "provider.settings.voiceAudioLoadFailed": "無法載入此伺服器的語音設定。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
   "provider.settings.claudeUserSetupDescription":

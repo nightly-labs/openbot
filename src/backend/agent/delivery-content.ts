@@ -234,6 +234,14 @@ const COLLABORATOR_SEPARATOR = "--- collaborator message ---";
 const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
+
+const VOICE_MESSAGE_NOTE =
+  "The user sent a voice message. Listen to the attached audio: it is the user's request. Answer in the language that the user speaks.";
+const VOICE_TRANSCRIPT_HEADER = "An automatic transcript, which can have errors:";
+
+function voiceMessagePrompt(transcript: string): string {
+  return transcript ? `${VOICE_MESSAGE_NOTE} ${VOICE_TRANSCRIPT_HEADER}\n${transcript}` : VOICE_MESSAGE_NOTE;
+}
 const NO_ANSWER_FROM = "No answer comes from ";
 const RESULT_FORMAT =
   "Reply in three lines: Status: done | partial | blocked, Result: <concrete outcome>, Evidence: <file, test, command, or none>.";
@@ -449,7 +457,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     fileHeadings: true,
     tags: fromTeammate ? undefined : sources.tags,
   });
-  let text = sources.executionText ?? (displayText || "The user shared attached local files.");
+  let text =
+    sources.executionText ??
+    (context.voiceMessage ? voiceMessagePrompt(displayText) : displayText || "The user shared attached local files.");
   if (delivery.sender.kind === "user" && delivery.replyToMessageId) {
     const referenced = snapshot.messages.find((message) => message.id === delivery.replyToMessageId);
     text = [
@@ -727,6 +737,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           ? { type: "localImage", path: attachment.path }
           : { type: "mention", name: attachment.name, path: attachment.path },
     ),
+    ...(context.voiceMessage
+      ? [{ type: "mention" as const, name: context.voiceMessage.name, path: context.voiceMessage.path }]
+      : []),
   ];
 }
 

@@ -1,4 +1,4 @@
-import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
+import { agentHearsAudio, isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
 import {
   type FileQuoteTarget,
   fileQuoteId,
@@ -3047,6 +3047,12 @@ export function createConversationViewScope(props: ConversationProps) {
       agentId,
       serverId: props.server?.id ?? "local",
       voice: conversationRuntime(props).voice,
+      agent: conversationRuntime(props).agent,
+      hearsAudio: () => {
+        if (actions.composerAnswersPrompt()) return false;
+        const agent = props.agent?.id === agentId ? props.agent : props.agents.find((item) => item.id === agentId);
+        return agent !== undefined && agentHearsAudio(agent, props.modelOptions);
+      },
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
       serverOnline: () => props.server?.kind !== "remote" || props.server.state === "online",

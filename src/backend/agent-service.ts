@@ -146,6 +146,7 @@ import type {
   VoiceLiveEvent,
   VoiceLiveSession,
   VoiceLiveStart,
+  VoiceRecordingFormat,
   WithdrawFeedbackInput,
   WithdrawFeedbackResult,
   WorkflowBuilderSession,
@@ -7629,9 +7630,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(Effect.mapError((failure) => ({ cause: failure.cause })));
   }).bind(this);
 
-  prepareVoiceRecording(audio: Uint8Array): Effect.Effect<DraftAttachment[], AgentLifecycleFailed> {
+  prepareVoiceRecording(
+    audio: Uint8Array,
+    format: VoiceRecordingFormat = "webm",
+  ): Effect.Effect<DraftAttachment[], AgentLifecycleFailed> {
     return this.#mailbox
-      .prepareImportedAttachments([], [{ name: "voice.webm", mimeType: "audio/webm", bytes: audio }], {
+      .prepareImportedAttachments([], [{ name: `voice.${format}`, mimeType: `audio/${format}`, bytes: audio }], {
         voiceRecording: true,
       })
       .pipe(

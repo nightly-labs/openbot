@@ -343,6 +343,11 @@ export const messages = {
     "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.voice": "Sprache",
+  "provider.settings.voiceAudio": "Sprache als Audio senden",
+  "provider.settings.voiceAudioDescription":
+    "In einem Sprachgespräch hört das Modell deine Aufnahme, nicht nur das Transkript. Die Nachricht wird sofort gesendet, das Transkript folgt danach.",
+  "provider.settings.voiceAudioLoadFailed": "Die Spracheinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":

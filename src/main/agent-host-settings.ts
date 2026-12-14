@@ -43,6 +43,7 @@ import { AgentNotFoundError } from "./agent-admin-settings";
 import type { AgentDefaultsPreferenceStore } from "./agent-defaults-preference-store";
 import type { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
 import type { McpAccessControl } from "./mcp-access-store";
+import type { VoiceAudioControl } from "./voice-audio-preference-store";
 
 export class MemorySourceAccountError extends Error {}
 
@@ -54,6 +55,7 @@ export interface AgentHostSettingsDependencies {
   busyMessageMode: Pick<BusyMessageModePreferenceStore, "get">;
   agentDefaults: Pick<AgentDefaultsPreferenceStore, "get">;
   mcpAccess: Pick<McpAccessControl, "get" | "set" | "revision">;
+  voiceAudio: Pick<VoiceAudioControl, "enabled">;
 }
 
 export interface AgentHostSettingsService {
@@ -84,6 +86,7 @@ export interface AgentHostSettingsService {
   updateSpeed(input: UpdateAgentSpeedInput): Effect.Effect<AgentSpeedSettings, AgentHostSettingsFailure>;
   listSpeedModels(): AgentFastModel[];
   listSteeringModels(): AgentSteeringModel[];
+  listAudioModels(): AgentSteeringModel[];
 }
 
 export function createAgentHostSettings({
@@ -91,6 +94,7 @@ export function createAgentHostSettings({
   busyMessageMode,
   agentDefaults,
   mcpAccess,
+  voiceAudio,
 }: AgentHostSettingsDependencies): AgentHostSettingsService {
   function requireAgent(agentId: string): AgentSummary {
     const agent = agents.listAgents().find((candidate) => candidate.id === agentId);
@@ -324,6 +328,12 @@ export function createAgentHostSettings({
         ),
     listSteeringModels: () =>
       agents.listModels().flatMap(({ provider, id, steersTurns }) => (steersTurns ? [{ provider, id }] : [])),
+    listAudioModels: () =>
+      agents
+        .listModels()
+        .flatMap(({ provider, id, hearsAudio }) =>
+          hearsAudio && voiceAudio.enabled(provider) ? [{ provider, id }] : [],
+        ),
   };
 }
 

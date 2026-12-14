@@ -758,12 +758,14 @@ import type {
   GeminiLiveStop,
   HostVoiceModel,
   HostVoiceModelChange,
+  SetVoiceAudioInput,
   SpeechApiKeyInput,
   SpeechAudio,
   SpeechInput,
   SpeechModelStatus,
   SpeechSettings,
   VoiceApiKeyInput,
+  VoiceAudioSetting,
   VoiceLiveEvent,
   VoiceLiveSession,
   VoiceLiveStart,
@@ -1489,6 +1491,8 @@ export const IPC_ENDPOINTS = {
     setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
       "host-admin:set-prompt-suggestions",
     ),
+    getVoiceAudio: scopedQuery<VoiceAudioSetting, "required">()("host-admin:get-voice-audio"),
+    setVoiceAudio: scopedRequest<SetVoiceAudioInput, VoiceAudioSetting, "required">()("host-admin:set-voice-audio"),
     getMediaApprovalCredits: scopedQuery<MediaApprovalCreditsSetting, "required">()(
       "host-admin:get-media-approval-credits",
     ),

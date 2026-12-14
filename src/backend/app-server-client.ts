@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { agentProviderName } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -656,8 +657,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       return params;
     this.#turnContext.noteStop(params.threadId, params);
     const blocks = this.#turnContext.take(params.threadId);
-    if (blocks.length === 0) return params;
-    return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...params.input] };
+    const input =
+      isString(params.model) && hearingModels.has(params.model)
+        ? params.input.map((item) => (isAudioMention(item) ? { type: "localAudio", path: item.path } : item))
+        : params.input;
+    if (blocks.length === 0) return input === params.input ? params : { ...params, input };
+    return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...input] };
   }
 
   #trackTurnContext(method: string, params: unknown, result: unknown): void {
@@ -1237,12 +1242,31 @@ function withListedModelIds(response: DynamicRecord): DynamicRecord {
   return { ...response, data: response.data.map((item) => (isRecord(item) ? withListedModelId(item) : item)) };
 }
 
+const hearingModels = new Set<string>();
+
+function hearsAudio(item: DynamicRecord): boolean {
+  return Array.isArray(item.inputModalities) && item.inputModalities.includes("audio");
+}
+
+function isAudioMention(item: unknown): item is { type: "mention"; path: string } {
+  return (
+    isRecord(item) &&
+    item.type === "mention" &&
+    isString(item.path) &&
+    attachmentMimeTypeForName(item.path).startsWith("audio/")
+  );
+}
+
 function withListedModelId(item: DynamicRecord): DynamicRecord {
   const model = isString(item.model) ? item.model.trim() : "";
   const listed = model && encodedAfterProvider(model);
   const named = isString(item.displayName) && item.displayName.trim() !== "";
+  const hearing = listed !== "" && hearsAudio(item);
+  if (hearing) hearingModels.add(listed);
+  else if (listed) hearingModels.delete(listed);
   return {
     ...item,
+    ...(hearing ? { hearsAudio: true } : {}),
     ...(listed === model ? {} : { model: listed, ...(named ? {} : { displayName: model }) }),
     ...(isString(item.upgrade) && item.upgrade ? { upgrade: encodedAfterProvider(item.upgrade) } : {}),
   };

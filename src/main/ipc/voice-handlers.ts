@@ -67,6 +67,7 @@ import {
   parseVoiceStream,
   parseVoiceStreamAudio,
   parseVoiceTranscription,
+  voiceRecordingFormat,
 } from "./voice-inputs";
 
 export interface VoiceIpcDependencies {
@@ -251,7 +252,7 @@ export function voiceIpcHandlers({
         },
       }),
       keepRecording: payloadHandler(parseVoiceRecording, async ({ audio }): Promise<DraftAttachment> => {
-        const [draft] = await runCauseEffect(service.prepareVoiceRecording(audio));
+        const [draft] = await runCauseEffect(service.prepareVoiceRecording(audio, voiceRecordingFormat(audio)));
         if (!draft) throw new Error(sourceText("error.voice.recordingNotKept"));
         return draft;
       }),
