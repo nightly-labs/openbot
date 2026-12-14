@@ -21,6 +21,7 @@ export function awaitingReplies(
   const lastUserIndex = messages.findLastIndex((message) => message.author === "user");
   const lastRequestIndex = lastRequestIndexByRecipient(messages);
   const rows: AwaitingReply[] = [];
+  const waitHolders = new Map<string, AwaitingReply>();
   const shown = new Set<string>();
   messages.forEach((message, index) => {
     const exchange = message.exchange;
@@ -48,10 +49,19 @@ export function awaitingReplies(
       const state = deliveryState(delivery.status);
       const superseded = index < lastUserIndex || index < (lastRequestIndex.get(delivery.recipientAgentId) ?? index);
       if (!state || (state === "failed" && superseded)) continue;
-      const wait = state === "failed" ? null : (waits[delivery.recipientAgentId] ?? null);
-      rows.push({ id, agentId: delivery.recipientAgentId, state, preview: null, deliveryId: null, wait });
+      const row: AwaitingReply = {
+        id,
+        agentId: delivery.recipientAgentId,
+        state,
+        preview: null,
+        deliveryId: null,
+        wait: null,
+      };
+      rows.push(row);
+      if (state !== "failed") claimWait(waitHolders, row);
     }
   });
+  for (const [agentId, row] of waitHolders) row.wait = waits[agentId] ?? null;
   for (const reply of replies) {
     if (shown.has(reply.id) || reply.sender.kind !== "agent") continue;
     rows.push({
@@ -64,6 +74,11 @@ export function awaitingReplies(
     });
   }
   return [...rows.filter((row) => row.wait), ...rows.filter((row) => !row.wait)];
+}
+
+function claimWait(holders: Map<string, AwaitingReply>, row: AwaitingReply): void {
+  const held = holders.get(row.agentId);
+  if (!held || row.state === "working" || held.state !== "working") holders.set(row.agentId, row);
 }
 
 function lastRequestIndexByRecipient(messages: readonly ConversationMessage[]): Map<string, number> {

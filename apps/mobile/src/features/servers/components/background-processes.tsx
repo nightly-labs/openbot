@@ -8,7 +8,8 @@ import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { AgentDefaultsAvatar } from "@/features/settings/components/agent-defaults-parts";
+import { AgentDefaultsAvatar } from "@/features/servers/components/agent-defaults-parts";
+import { HostSettingLinkRow } from "@/features/servers/components/host-setting-pages";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
@@ -23,14 +24,10 @@ import { useText } from "@/shared/lib/text";
 const ICON_SIZE = 26;
 const STARTED_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
-export function BackgroundProcessesSection({ serverId, online }: { serverId: string; online: boolean }) {
-  const { t, format, errorMessage } = useText();
+export function useBackgroundProcesses(serverId: string, online: boolean) {
   const queryScope = useQueryScope();
-  const queryClient = useQueryClient();
-  const { loadBackgroundProcesses, stopBackgroundProcess } = useMobileWorkspaceActions();
+  const { loadBackgroundProcesses } = useMobileWorkspaceActions();
   const available = useMobileWorkspaceSelector((workspace) => workspace.canManageBackgroundProcesses(serverId));
-  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
-  const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const queryKey = queryKeys.backgroundProcesses(queryScope, serverId);
   const query = useQuery({
     queryKey,
@@ -39,9 +36,33 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
     staleTime: 0,
     queryFn: () => loadBackgroundProcesses(serverId),
   });
+  return { queryKey, query, shown: available && query.data !== null };
+}
+
+export function BackgroundProcessesRow({ serverId, online }: { serverId: string; online: boolean }) {
+  const { t, format } = useText();
+  const { query } = useBackgroundProcesses(serverId, online);
+  return (
+    <HostSettingLinkRow
+      icon={Server}
+      title={t("mobile.settings.agents.processes.title")}
+      value={query.data ? format.number(query.data.length) : undefined}
+      serverId={serverId}
+      setting="backgroundProcesses"
+    />
+  );
+}
+
+export function BackgroundProcessesSection({ serverId, online }: { serverId: string; online: boolean }) {
+  const { t, format, errorMessage } = useText();
+  const queryClient = useQueryClient();
+  const { stopBackgroundProcess } = useMobileWorkspaceActions();
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+  const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
+  const { queryKey, query, shown } = useBackgroundProcesses(serverId, online);
   const [stopping, setStopping] = useState<readonly string[]>([]);
 
-  if (!available || query.data === null) return null;
+  if (!shown) return null;
 
   const agentOf = (process: BackgroundProcess) =>
     process.agentId === null
@@ -103,10 +124,7 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
           : t("mobile.settings.agents.processes.empty");
 
   return (
-    <SettingsSection
-      title={t("mobile.settings.agents.processes.title")}
-      footer={t("mobile.settings.agents.processes.description")}
-    >
+    <SettingsSection footer={t("mobile.settings.agents.processes.description")}>
       {loadFailed ? (
         <View className="px-4 py-2">
           <RetryLine

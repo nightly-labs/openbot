@@ -3,6 +3,7 @@ import { createSignal, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { ComposerUploadFile } from "../conversation/ComposerAttachmentRow";
+import { composerFilePreview } from "../conversation/composer-file-preview";
 
 export interface EmailFileHost {
   addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
@@ -56,6 +57,7 @@ export function createEmailFiles(options: {
         key: `${uploadId}:${index}`,
         uploadId,
         name: file.name,
+        preview: composerFilePreview(file),
         size: file.size,
         sent: null,
         error: null,

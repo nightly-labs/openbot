@@ -13,6 +13,7 @@ const native = requireOptionalNativeModule<PushKeysModule>("OpenBotPushKeys");
 export const KEYS_FILE = "push-notifications.json";
 export const UNOPENED_FILE = "push-notification-failures.json";
 export const TAKEN_UNOPENED_FILE = "push-notification-failures.taken.json";
+export const BADGE_FILE = "push-notification-badge.json";
 
 export function writeKeysFile(file: File, text: string): void {
   if (file.exists && file.textSync() === text) return;

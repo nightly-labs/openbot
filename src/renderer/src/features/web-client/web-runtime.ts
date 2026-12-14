@@ -306,7 +306,7 @@ import {
 import {
   createRemoteTeamPeer,
   type RemoteDownloadWatch,
-  type RemoteFileUpload,
+  type RemoteFileUploadSource,
   type RemoteLargeDownload,
   type RemoteTeamCommandResult,
   type RemoteTeamConnectionUpdate,
@@ -993,7 +993,7 @@ export function createWebWorkspaceRuntime(
     method: string,
     path: string,
     body: TeamProtocolV2Json = {},
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
     largeDownload?: RemoteLargeDownload,
     download?: RemoteDownloadWatch,
   ) {
@@ -1046,7 +1046,7 @@ export function createWebWorkspaceRuntime(
     path: string,
     decode: (value: unknown) => T,
     body?: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
   ): Promise<T> {
     const routines = method === "GET" && upload === undefined ? syncedRead((state) => state.routinesFor(path)) : null;
     if (routines) return decode(routines);
@@ -1057,7 +1057,7 @@ export function createWebWorkspaceRuntime(
     path: string,
     decode: (value: unknown) => T,
     body?: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
   ): Promise<T> {
     return decode(await request(method, path, body, upload, WEB_FILE_DOWNLOAD));
   }
@@ -1946,7 +1946,8 @@ export function createWebWorkspaceRuntime(
         uploadAttachmentDraft(teamApi, {
           name: file.name,
           mimeType,
-          base64: bytesToBase64(bytes),
+          base64: "",
+          bytes,
           maxBytes: WEB_FILE_BYTES,
         }).pipe(Effect.mapError((error) => error.cause)),
       );

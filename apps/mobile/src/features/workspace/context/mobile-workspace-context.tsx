@@ -237,6 +237,7 @@ import {
 } from "@/features/chat/model/location-always-allowed";
 import { deleteServerSideQuestions } from "@/features/chat/model/side-questions";
 import { useLiveActivity } from "@/features/live-activity/use-live-activity";
+import { AppBadgeSync } from "@/features/push-notifications/app-badge-sync";
 import { NotificationAvatarSync } from "@/features/push-notifications/notification-avatar-sync";
 import {
   removePushNotificationInboxForServer,
@@ -2315,6 +2316,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return;
       }
       syncEventQueries(queryClient, queryScope, serverId, event);
+      if (event.type === "agent-task-conversation-delta") return;
       if (event.type === "channels-changed") channelStore.changed(serverId, event.channelId);
       if (
         event.type === "channels-changed" ||
@@ -2349,6 +2351,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           const next = reduceAgentActivity(previous, chatEvent);
           return next === previous ? current : { ...current, [serverId]: next };
         });
+      }
+      if (event.type === "conversation-delta") {
+        conversationStore.enqueue(event);
+        return;
       }
       liveState.update("promptSuggestionsByServer", (current) => {
         const previous = current[serverId] ?? NO_PROMPT_SUGGESTIONS;
@@ -2398,8 +2404,6 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           conversationStore.invalidate(agentId)
         )
           void loadConversation(agentId, serverId, true).catch(() => undefined);
-      } else if (event.type === "conversation-delta") {
-        conversationStore.enqueue(event);
       } else if (event.type === "conversation-page") {
         const readState = event.page.readState;
         if (readState) {
@@ -3741,6 +3745,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             preferences={visiblePreferences}
           />
           <WidgetSync
+            servers={orderedServers}
+            serversReady={serverDirectoryState === "ready"}
+            agents={directoryAgents}
+            preferences={visiblePreferences}
+          />
+          <AppBadgeSync
             servers={orderedServers}
             serversReady={serverDirectoryState === "ready"}
             agents={directoryAgents}
