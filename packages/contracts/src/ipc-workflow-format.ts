@@ -1,6 +1,7 @@
 import {
   WORKFLOW_INPUT_FIELD,
   workflowAnswerSources,
+  workflowAnswerSpecKey,
   workflowFarTriggerSources,
   workflowNodeAnswerNames,
 } from "./ipc-workflow-answers";
@@ -53,7 +54,8 @@ function readsTriggerFields(graph: WorkflowGraph, node: WorkflowNode): boolean {
 
 function readsFarTriggerFields(graph: WorkflowGraph, node: WorkflowNode): boolean {
   const spec = node.fields[WORKFLOW_INPUT_FIELD];
-  if (node.kind === "trigger") return typeof spec === "string" && spec.trim().length > 0;
+  if (node.kind === "trigger")
+    return workflowAnswerSpecKey(node) === WORKFLOW_INPUT_FIELD && typeof spec === "string" && spec.trim().length > 0;
   return workflowFarTriggerSources(graph, node).length > 0;
 }
 

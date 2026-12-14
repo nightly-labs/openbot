@@ -520,16 +520,18 @@ export function workflowFarTriggerSources(
   scope: WorkflowAnswerScope = WORKFLOW_HOST_ANSWER_SCOPE,
 ): WorkflowAnswerSource[] {
   if (!scope.farTriggerFields) return [];
+  const used = workflowNodeAnswerNames(node);
+  if (used.length === 0) return [];
   const near = workflowAnswerSources(graph, node.id, graph.edges, scope);
   if (!near.some((source) => !source.builtIn)) return [];
   const given = new Set(near.flatMap((source) => source.fields.map((field) => field.name)));
-  const missing = new Set(workflowNodeAnswerNames(node).filter((name) => !given.has(name)));
+  const missing = new Set(used.filter((name) => !given.has(name)));
   if (missing.size === 0) return [];
   const sources = ancestorTriggers(graph, node.id).flatMap((trigger) => {
     const declared = workflowAnswerFieldsOf(trigger);
     const fields = declared.length > 0 ? declared : scope.triggerFields ? workflowTriggerFields(trigger) : [];
-    const used = fields.filter((field) => missing.has(field.name));
-    return used.length > 0 ? [{ node: trigger, fields: used, builtIn: declared.length === 0 }] : [];
+    const reached = fields.filter((field) => missing.has(field.name));
+    return reached.length > 0 ? [{ node: trigger, fields: reached, builtIn: declared.length === 0 }] : [];
   });
   const kinds = new Map<string, Set<string>>();
   for (const { fields } of sources)
@@ -710,10 +712,13 @@ export function workflowNodeAnswerNames(node: WorkflowNode): string[] {
   return [...new Set([...templated, ...(check?.flat().map((test) => test.name) ?? [])])];
 }
 
-export function workflowAnswerProblemText(problem: WorkflowAnswerProblem): string {
+export function workflowAnswerProblemText(
+  problem: WorkflowAnswerProblem,
+  specKey: string = WORKFLOW_ANSWER_FIELD,
+): string {
   switch (problem.code) {
     case "spec":
-      return specProblemText(problem.spec);
+      return specProblemText(problem.spec, specKey);
     case "check":
       return 'check is not valid. Write tests like: priority = high, count > 2, urgent, not done, title contains "refund"; join them with and / or.';
     case "field":
@@ -735,17 +740,17 @@ export function workflowLiteralTemplateText(problem: { field: string; name: stri
   return `${problem.field} uses {{${problem.name}}}, but no connected step before it gives that field in its answer. No step before it declares answer fields, so the step runs and gets {{${problem.name}}} as literal text. To fill it, add ${problem.name} to the answer of a step that connects before it.`;
 }
 
-function specProblemText(problem: WorkflowAnswerSpecProblem): string {
+function specProblemText(problem: WorkflowAnswerSpecProblem, key: string): string {
   switch (problem.code) {
     case "name":
-      return `answer line "${problem.line}" has no valid field name. Use letters, digits and _ (up to 40), then ": type".`;
+      return `${key} line "${problem.line}" has no valid field name. Use letters, digits and _ (up to 40), then ": type".`;
     case "type":
-      return `answer field ${problem.name} has the unknown type "${problem.type}". Use text, number, yes/no, list, or labels like high|normal|low.`;
+      return `${key} field ${problem.name} has the unknown type "${problem.type}". Use text, number, yes/no, list, or labels like high|normal|low.`;
     case "labels":
-      return `answer field ${problem.name} needs two or more labels, like high|low.`;
+      return `${key} field ${problem.name} needs two or more labels, like high|low.`;
     case "duplicate":
-      return `answer field ${problem.name} is there twice.`;
+      return `${key} field ${problem.name} is there twice.`;
     case "many":
-      return `an answer has at most ${WORKFLOW_ANSWER_MAX_FIELDS} fields.`;
+      return `${key} has at most ${WORKFLOW_ANSWER_MAX_FIELDS} fields.`;
   }
 }

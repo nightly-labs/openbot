@@ -96,6 +96,8 @@ interface Fixture {
   replies?: string[];
   steps: Record<string, string> | "refused";
   posts?: string[];
+  input?: string;
+  outputs?: Record<string, string>;
 }
 
 const TRIGGER = node("start", "trigger", 0, { trigger: "manual" });
@@ -472,7 +474,9 @@ const FIXTURES: Fixture[] = [
       [edge("start", "rate"), edge("rate", "tell")],
     ),
     replies: ['{"priority":"high"}'],
+    input: '{"issue":"I-1","project":"WKC"}',
     steps: { rate: "done", tell: "done" },
+    outputs: { tell: "high: I-1 in WKC" },
   },
 ];
 
@@ -611,7 +615,7 @@ try {
       saved.ok ? reopened.graph : saved,
     );
     modelReplies = [...(fixture.replies ?? [])];
-    const start = a.startRun({ workflowId: opened.summary.id, requestId: crypto.randomUUID() });
+    const start = a.startRun({ workflowId: opened.summary.id, requestId: crypto.randomUUID() }, fixture.input);
     if (fixture.steps === "refused") {
       const refused = await Effect.runPromise(Effect.result(start));
       check(
@@ -635,6 +639,10 @@ try {
     );
     if (fixture.posts)
       check(`${fixture.title}: each output step sends its post`, same([...posts].sort(), fixture.posts), posts);
+    if (fixture.outputs) {
+      const outputs = Object.fromEntries(Object.keys(fixture.outputs).map((id) => [id, stepOf(detail, id)?.output]));
+      check(`${fixture.title}: each step gives its output`, same(outputs, fixture.outputs), outputs);
+    }
     report.fixtures.push({
       title: fixture.title,
       pr: fixture.pr,

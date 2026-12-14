@@ -261,7 +261,8 @@ export function runInputProblems(trigger: WorkflowNode, input: string): Workflow
 
 export function withRunAnswerSpec(node: WorkflowNode, runNode: WorkflowNode | undefined): WorkflowNode {
   if (!runNode || runNode.kind !== node.kind) return node;
-  const key = workflowAnswerSpecKey(node) ?? WORKFLOW_ANSWER_FIELD;
+  const key = workflowAnswerSpecKey(runNode) ?? WORKFLOW_ANSWER_FIELD;
+  if (key !== (workflowAnswerSpecKey(node) ?? WORKFLOW_ANSWER_FIELD)) return node;
   const spec = runNode.fields[key];
   const fields = Object.fromEntries(Object.entries(node.fields).filter(([name]) => name !== key));
   return { ...node, fields: spec === undefined ? fields : { ...fields, [key]: spec } };
