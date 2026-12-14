@@ -82,6 +82,7 @@ export interface AcpFlavor {
     permitted(request: { _meta?: unknown; title?: string | null }): GeneratedMediaKind | null;
   };
   clientInfo?: { name: string; title: string; version: string };
+  clientCapabilities?: { _meta?: { parameterizedModelPicker?: true } };
   sessionNotFound?(error: RequestError, sessionId: string): boolean | null;
   authRequiredSignsOut?: boolean;
   turnFailure?(
@@ -624,6 +625,7 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,
   serverToolTitle: true,
+  clientCapabilities: { _meta: { parameterizedModelPicker: true } },
 };
 
 const KIMI_CODE_TOOL_CALL_TURN = /^\d+:/u;
