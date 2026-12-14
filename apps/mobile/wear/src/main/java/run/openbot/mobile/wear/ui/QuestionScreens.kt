@@ -26,7 +26,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import run.openbot.mobile.wear.R
 import run.openbot.mobile.wear.core.TextKey
 import run.openbot.mobile.wear.core.WatchAgent
@@ -71,7 +70,7 @@ fun TransformingLazyColumnScope.questionContent(
   fullText: TextLines?,
 ) {
   val first = wait.questions.firstOrNull() ?: return
-  item { QuestionHeading(wait, 0) }
+  roundItem(spec) { QuestionHeading(wait, 0) }
   if (fullText != null) {
     longText(spec, fullText, "question", first.question)
   } else {
@@ -88,7 +87,7 @@ fun TransformingLazyColumnScope.questionContent(
       val canAct = LocalWatchState.current.canAct
       Button(
         onClick = act { store.answer(agent, wait.requestId, mapOf(single.id to listOf(option))) },
-        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+        modifier = listButtonModifier(spec),
         enabled = canAct && armed,
         colors = tonalColors(),
         transformation = SurfaceTransformation(spec),
@@ -171,6 +170,7 @@ private fun QuestionStep(
   val text = watchText
   val canAct = LocalWatchState.current.canAct
   val dictate = rememberDictation { value -> record(question, listOf(value)) }
+  val lines = rememberTextLines()
   ColorBackdrop(agent.color) {
     WatchScreen(
       edgeButton =
@@ -188,16 +188,9 @@ private fun QuestionStep(
           null
         },
     ) { spec ->
-      item { DetailTitle(agent.name) }
-      item { QuestionHeading(wait, index) }
-      item {
-        Text(
-          question.question,
-          style = MaterialTheme.typography.bodyMedium,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        )
-      }
+      roundItem(spec) { DetailTitle(agent.name) }
+      roundItem(spec) { QuestionHeading(wait, index) }
+      longText(spec, lines, "question-$index", question.question)
       items(question.options.size, key = { "option-$index-$it" }) { position ->
         val option = question.options[position]
         val armed = rememberArmed("${wait.requestId}/${question.id}")
@@ -205,7 +198,7 @@ private fun QuestionStep(
           CheckboxButton(
             checked = option in checked,
             onCheckedChange = { on -> onChecked(if (on) checked + option else checked - option) },
-            modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+            modifier = listButtonModifier(spec),
             enabled = canAct && armed,
             transformation = SurfaceTransformation(spec),
             label = { Text(option, maxLines = 3, overflow = TextOverflow.Ellipsis) },
@@ -213,7 +206,7 @@ private fun QuestionStep(
         } else {
           Button(
             onClick = { record(question, listOf(option)) },
-            modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+            modifier = listButtonModifier(spec),
             enabled = canAct && armed,
             colors = tonalColors(),
             transformation = SurfaceTransformation(spec),
@@ -251,11 +244,11 @@ private fun QuestionSummary(
         }
       },
     ) { spec ->
-      item { DetailTitle(agent.name) }
+      roundItem(spec) { DetailTitle(agent.name) }
       items(wait.questions.size, key = { "answer-$it" }) { position ->
         val question = wait.questions[position]
         Column(
-          Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+          Modifier.fillMaxWidth().then(roundTextModifier(spec)).padding(horizontal = 12.dp, vertical = 2.dp),
           verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
           Text(

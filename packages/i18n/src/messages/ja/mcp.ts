@@ -71,6 +71,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "プログラムだけを入力します。このフィールドはコマンドラインとして読まれないため、serve-sqlite などの語は下の「引数」に入力してください。",
   "mcp.panel.arguments": "引数",
+  "mcp.panel.argumentsDescription":
+    "引数は 1 行に 1 つずつ入力します。たとえば -y を 1 行目に、パッケージ名を次の行に入力します。スペースを含むフォルダーのパスは 1 行のままにします。",
   "mcp.panel.addArgument": "引数を追加",
   "mcp.panel.argument": "引数 {position}",
   "mcp.panel.removeArgument": "引数 {position} を削除",
