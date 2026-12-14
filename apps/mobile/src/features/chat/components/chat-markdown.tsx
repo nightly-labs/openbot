@@ -64,7 +64,7 @@ import {
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
 import type { BubbleTone } from "../model/bubble-tone";
-import { chatChartScrolls, chatChartSource, chatChartTable, closedChatChart } from "../model/chat-chart-table";
+import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
 import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
@@ -899,6 +899,22 @@ function MarkdownTable({
   );
 }
 
+function ChatChartTable({
+  token,
+  spec,
+  presentation,
+  inList,
+}: {
+  token: Tokens.Code;
+  spec: ChatChartSpec;
+  presentation: TextPresentation;
+  inList: boolean;
+}) {
+  const { format } = useText();
+  const tokens = useMemo(() => chatChartTableTokens(spec, token.raw, format.number), [spec, token.raw, format]);
+  return <MarkdownBlocks tokens={tokens} presentation={presentation} inList={inList} />;
+}
+
 function ChatChart({
   token,
   spec,
@@ -959,7 +975,7 @@ function ChatChart({
           source={source}
           title={title}
           height={CHAT_CHART_HEIGHT}
-          scroll={chatChartScrolls(spec.type)}
+          scroll={false}
           unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
         />
       </Animated.View>
@@ -1183,7 +1199,8 @@ const MarkdownBlock = memo(function MarkdownBlock({
   }
   if (tokenIs(token, "code")) {
     const chart = closedChatChart(token);
-    if (chart) return <ChatChart token={token} spec={chart} presentation={presentation} />;
+    if (chart && presentation.outside) return <ChatChart token={token} spec={chart} presentation={presentation} />;
+    if (chart) return <ChatChartTable token={token} spec={chart} presentation={presentation} inList={inList} />;
     const preview = chatPreviewKind(token.lang);
     return (
       <StreamingBlock enabled={presentation.animateTail}>

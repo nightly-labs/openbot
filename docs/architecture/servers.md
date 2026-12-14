@@ -186,7 +186,8 @@ or the shared UI styles. `bun run test:mobile-chart-view` draws each chart type 
 The chat uses the same view (`apps/mobile/src/shared/components/chart-view.tsx`) for a closed chart
 block in a message, with the title and an open button above the chart and the table copy actions below
 it. The open button shows the chart on the full-screen preview page, with Preview and Code views, as for
-HTML and Mermaid blocks.
+HTML and Mermaid blocks. A chart block inside a bubble, a list or a quote, and in other surfaces that
+use the chat Markdown, shows as its title and a table.
 
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST

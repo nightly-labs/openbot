@@ -260,7 +260,7 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
 
 async function checkMobileCharts(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
   const { parseChatMarkdownDocument } = await import("../apps/mobile/src/features/chat/model/chat-markdown-parser");
-  const { chatChartSource, chatChartTable, closedChatChart } = await import(
+  const { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } = await import(
     "../apps/mobile/src/features/chat/model/chat-chart-table"
   );
   const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
@@ -281,15 +281,20 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
     viewClosed: shownClosed?.type ?? null,
     viewTyped: shownTyped?.type ?? null,
     firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
+    inBubble:
+      closed && closedSpec
+        ? chatChartTableTokens(closedSpec, closed.raw, formatNumber).map((token) => token.type)
+        : null,
   };
   check(
-    "mobile draws a closed chart block with the chart view, keeps an open one as code, and copies its values as a table",
+    "mobile draws a closed chart block with the chart view, shows it as a title and a table inside a bubble, keeps an open one as code, and copies its values as a table",
     detail.closed === "pie" &&
       detail.open === null &&
       detail.typedFence === "gauge" &&
       detail.viewClosed === "pie" &&
       detail.viewTyped === "gauge" &&
-      detail.firstRow?.join() === "Scout,42,000",
+      detail.firstRow?.join() === "Scout,42,000" &&
+      detail.inBubble?.join() === "paragraph,table",
     detail,
   );
 }

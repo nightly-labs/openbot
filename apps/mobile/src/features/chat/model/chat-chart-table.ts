@@ -30,7 +30,7 @@ export function closedChatChart(token: Token): ChatChartSpec | null {
   if (!isCode(token) || !isChatChartLanguage(token.lang) || !CLOSED_FENCE.test(token.raw.trimEnd())) return null;
   const known = parsedCharts.get(token);
   if (known !== undefined) return known;
-  const spec = parseChatChart(token.text, token.lang);
+  const spec = parseChatChart(chatChartSource(token.text, token.lang));
   parsedCharts.set(token, spec);
   return spec;
 }
@@ -51,6 +51,16 @@ function textToken(text: string): Tokens.Text {
 
 function tableCell(text: string, header: boolean, align: CellAlign): Tokens.TableCell {
   return { text, tokens: [textToken(text)], header, align };
+}
+
+function titleToken(title: string): Tokens.Paragraph {
+  const strong: Tokens.Strong = { type: "strong", raw: `**${title}**`, text: title, tokens: [textToken(title)] };
+  return { type: "paragraph", raw: title, text: title, tokens: [strong] };
+}
+
+export function chatChartTableTokens(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Token[] {
+  const table = chatChartTable(spec, raw, formatNumber);
+  return spec.title === "" ? [table] : [titleToken(spec.title), table];
 }
 
 export function chatChartTable(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Tokens.Table {

@@ -494,8 +494,8 @@ function ChartPreview({
   const { t } = useText();
   const sides = useSafeAreaInsets();
   const screen = useWindowDimensions();
-  const spec = useMemo(() => parseChatChart(source, language), [source, language]);
   const shownSource = useMemo(() => chatChartSource(source, language), [source, language]);
+  const spec = useMemo(() => parseChatChart(shownSource), [shownSource]);
   const width = screen.width - sides.left - sides.right - CHART_SIDE_SPACE * 2;
   const room = screen.height - insets.top - insets.bottom - CHART_SIDE_SPACE * 2;
   const height = Math.max(CHART_MIN_HEIGHT, Math.min(room, Math.round(width * CHART_HEIGHT_SHARE)));
