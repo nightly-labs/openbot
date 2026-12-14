@@ -942,18 +942,18 @@
 
 [data-code-token="kwd"],
 [data-code-token="section"] {
-  color: var(--openbot-accent-text);
+  color: var(--message-code-keyword, var(--openbot-accent-text));
 }
 
 [data-code-token="str"],
 [data-code-token="insert"] {
-  color: var(--openbot-success);
+  color: var(--message-code-string, var(--openbot-success));
 }
 
 [data-code-token="num"],
 [data-code-token="bool"],
 [data-code-token="class"] {
-  color: var(--openbot-warning);
+  color: var(--message-code-number, var(--openbot-warning));
 }
 
 [data-code-token="func"],
@@ -968,7 +968,7 @@
 
 [data-code-token="err"],
 [data-code-token="deleted"] {
-  color: var(--openbot-danger);
+  color: var(--message-code-error, var(--openbot-danger));
 }
 
 @media (prefers-reduced-motion: reduce) {
