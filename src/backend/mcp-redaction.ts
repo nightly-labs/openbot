@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { MASKED_VALUE } from "@openbot/contracts/masked-text";
 import {
   isSecretName,
   type LogValue,
@@ -11,7 +12,7 @@ import {
 } from "@openbot/logging";
 import { mcpEnvironment } from "./mcp-provider-shapes";
 
-const MASK = "•••";
+const MASK = MASKED_VALUE;
 
 export function redactMcpSecrets(text: string, config: McpServerConfig): string {
   return redactMcpValues(text, mcpSecretValues([config]));
