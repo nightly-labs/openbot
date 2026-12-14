@@ -215,7 +215,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.appearance.messageColorSaturation": "Saturation",
   "mobile.settings.appearance.messageColorLightness": "Lightness",
   "mobile.settings.appearance.messageColorFooter":
-    "With Agent color, your messages in an agent chat use the color of that agent. With Custom color, your messages in all chats use the color that you select. The text color changes so that it stays readable.",
+    "With Agent color, your messages in an agent chat use the color of that agent. With Custom color, your messages in all chats use the color that you select. The custom color is your account chat color: your other devices and the people on your servers see it too. The text color changes so that it stays readable.",
   "mobile.settings.appearance.bubbleStyle": "Bubble style",
   "mobile.settings.appearance.bubbleStyleSolid": "Solid",
   "mobile.settings.appearance.bubbleStyleTint": "Tint",

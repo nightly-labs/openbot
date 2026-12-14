@@ -85,6 +85,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "Esta conexión no puede mostrar las colas de todos los agentes.",
   "error.team.routinesOnceUnsupported": "Esta conexión no puede guardar rutinas que se ejecutan una vez.",
   "error.team.routineRunCommandUnsupported": "Esta conexión no puede dar el comando de ejecución de una rutina.",
+  "error.team.routineCalendarUnsupported": "Esta conexión no puede cargar el calendario de rutinas.",
+  "error.team.routineCalendarInvalid": "La solicitud del calendario de rutinas no es válida.",
   "error.team.threadQueueUnsupported": "Esta conexión no puede mostrar la cola de un hilo lateral.",
   "error.team.threadRequestsUnsupported":
     "Esta conexión no puede mostrar las solicitudes de un hilo lateral a otros agentes.",

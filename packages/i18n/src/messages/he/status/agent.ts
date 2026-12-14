@@ -8,6 +8,7 @@ export const messages = {
   "status.agent.instructionsChanged": "עדכן את ההוראות שלו",
   "status.agent.modelSwitchedForLimit": "הגעת למכסת השימוש. עבר אל {model}.",
   "status.agent.modelReturnedAfterLimit": "מכסת השימוש התאפסה. חזר אל {model}.",
+  "status.agent.modelTriedAfterLimit": "חזר אל {model} כדי לנסות שוב. הספק לא הראה אם מכסת השימוש התאפסה.",
   "status.agent.routineSkippedRunOpen": "דולגה ריצה: הריצה הקודמת עוד לא הסתיימה",
   "status.agent.routineSkippedUsageLimit": "דולגה ריצה: הגעת למכסת השימוש",
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",

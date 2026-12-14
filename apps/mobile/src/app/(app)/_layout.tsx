@@ -29,6 +29,7 @@ import type { QuickActionTarget } from "@/features/quick-actions/model/quick-act
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
 import { setQuickActionNavigator } from "@/features/quick-actions/quick-actions-native";
 import { chatPerfProbe } from "@/features/screen-metrics/chat-perf-probe";
+import { routinesPerfProbe } from "@/features/screen-metrics/routines-perf-probe";
 import { screenOpenProbe } from "@/features/screen-metrics/screen-open-probe";
 import { requestHomeSearch } from "@/features/search/model/home-search-request";
 import { AppDrawerShell, useAppDrawer } from "@/features/servers/components/app-drawer-shell";
@@ -192,6 +193,8 @@ function AuthenticatedStack() {
   const workspace = useMobileWorkspaceReader();
   useEffect(() => screenOpenProbe?.readWorkspace(workspace), [workspace]);
   useEffect(() => chatPerfProbe?.readWorkspace(workspace), [workspace]);
+  const probeQueryScope = useQueryScope();
+  useEffect(() => routinesPerfProbe?.readWorkspace(workspace, probeQueryScope), [workspace, probeQueryScope]);
   const showsAgent = useCallback(
     (agentId: string, serverId: string | null) => {
       const current = shown.current;

@@ -2217,6 +2217,17 @@ jobs:
           path: .openbot-build/host-d1-capture-writes/report.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Run the host D1 auth event outbox E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-auth-event-outbox
+      - name: Upload the host D1 auth event outbox report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-auth-event-outbox-report
+          path: .openbot-build/host-d1-auth-event-outbox/report.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Run the host D1 ordered writes E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:host-d1-ordered-writes
@@ -2248,6 +2259,17 @@ jobs:
         with:
           name: host-d1-mobile-revoke-order-report
           path: .openbot-build/host-d1-mobile-revoke-order/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 main guard E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-main-guard
+      - name: Upload the host D1 main guard report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-main-guard-report
+          path: .openbot-build/host-d1-main-guard/report.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 bookmarks E2E test

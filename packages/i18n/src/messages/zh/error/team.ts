@@ -81,6 +81,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "此连接无法显示所有智能体的队列。",
   "error.team.routinesOnceUnsupported": "当前连接无法保存只运行一次的自动化任务。",
   "error.team.routineRunCommandUnsupported": "当前连接无法提供自动化任务的运行命令。",
+  "error.team.routineCalendarUnsupported": "此连接无法加载例行任务日程。",
+  "error.team.routineCalendarInvalid": "例行任务日程请求无效。",
   "error.team.threadQueueUnsupported": "当前连接无法显示支线对话的队列。",
   "error.team.threadRequestsUnsupported": "当前连接无法显示支线对话发给其他智能体的请求。",
   "error.team.hostTurnLimitsUnsupported": "此连接无法显示或更改服务器的话题数限制。",
