@@ -1,7 +1,8 @@
-import type { AgentDockAgent, AgentStatus, ScreenAskRect } from "@openbot/contracts/ipc";
+import type { AgentStatus, ScreenAskRect } from "@openbot/contracts/ipc";
 import { createSignal, onSettled, Show } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { dockAgent } from "../src/features/agent-dock/agent-dock-presentation";
 import { hostSetupProviderProps } from "../src/features/onboarding/host-setup-provider-props";
 import { ServerOnboarding } from "../src/features/onboarding/ServerOnboarding";
 import { ScreenSelection } from "../src/features/screen-ask/ScreenSelection";
@@ -26,7 +27,7 @@ const research = requireFixture(
   STORY_AGENTS.find((agent) => agent.id === "research"),
   "Research",
 );
-const agent: AgentDockAgent = { ...research, avatarColor: research.avatarColor ?? null };
+const agent = dockAgent(research);
 
 const providerStatus: AgentStatus = {
   ...lazyProviderAgentStatus,
