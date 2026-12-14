@@ -129,7 +129,9 @@ if (failures.length > 0) {
 logger.info(`The built preload exposes ${exposed.size} methods, and each one matches its endpoint.`);
 
 function pageRelay(script: unknown): PageRelay {
-  if (!isPlainObject(script) || !("args" in script) || !Array.isArray(script.args)) return { kind: "invalid" };
+  if (!isPlainObject(script)) return { kind: "invalid" };
+  if (!("args" in script) || script.args === undefined) return { kind: "none" };
+  if (!Array.isArray(script.args)) return { kind: "invalid" };
   const relay = script.args[1];
   if (relay === undefined || relay === null) return { kind: "none" };
   if (typeof relay !== "function") return { kind: "invalid" };
