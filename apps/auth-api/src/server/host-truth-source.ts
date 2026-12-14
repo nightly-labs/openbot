@@ -49,7 +49,7 @@ type SourceEnded =
   | { readonly state: "deleted" | "missing" | "foreign" | "forbidden" | "protected" }
   | Unavailable;
 
-export interface SourceHostSessions {
+interface SourceHostSessions {
   readonly host: SourceHost;
   readonly sessions: ReadonlyMap<string, SourceSession>;
 }
