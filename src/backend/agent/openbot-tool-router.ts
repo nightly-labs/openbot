@@ -400,7 +400,7 @@ const LISTED_DESCRIPTION_LENGTH = 300;
 const READ_IMAGE_TIMEOUT_SECONDS = 60;
 const READ_IMAGE_STALLED = `The image file did not open in ${READ_IMAGE_TIMEOUT_SECONDS} seconds. The disk or a sync app can be slow. Copy the file into the workspace, or try again later.`;
 const READ_IMAGE_STILL_STALLED =
-  "The last read of this image file has not finished. Copy the file into the workspace, or try again later.";
+  "An earlier image read has not finished, so the disk or a sync app is still slow. Copy the file into the workspace, or try again later.";
 
 const MARKETPLACE_APP_PLATFORMS: Readonly<Record<string, readonly string[]>> = {
   whatsapp: ["whatsapp", "whatsapp-agent"],
@@ -730,7 +730,7 @@ export class OpenBotToolRouter {
   readonly #screenCapture: ScreenCaptureHost | null;
   readonly #videoReader: VideoReaderHost | null;
   readonly #fitImage: ImageFitter | null;
-  readonly #imageReads = new Map<string, { stalled: boolean }>();
+  readonly #stalledImageReads = new Map<string, number>();
   readonly #creditMediaTools: CreditMediaTools | null;
   readonly #avatarDecoder: AvatarImageDecoder | null;
   readonly #mcpServers: AgentMcpServers | null;
@@ -3534,15 +3534,13 @@ export class OpenBotToolRouter {
     if (!parsed.success) return openBotToolFailure(profileToolErrorMessage(parsed.error));
     const fitImage = this.#fitImage;
     if (!fitImage) return openBotToolFailure("This OpenBot cannot open images.");
-    const path = parsed.data.path;
-    const readKey = JSON.stringify([senderAgentId, path]);
-    if (this.#imageReads.get(readKey)?.stalled) return openBotToolFailure(READ_IMAGE_STILL_STALLED);
-    const read = { stalled: false };
-    this.#imageReads.set(readKey, read);
-    const reading = yield* this.#readImageBytes(senderAgentId, path).pipe(
+    if (this.#stalledImageReads.has(senderAgentId)) return openBotToolFailure(READ_IMAGE_STILL_STALLED);
+    const read = { finished: false, stalled: false };
+    const reading = yield* this.#readImageBytes(senderAgentId, parsed.data.path).pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          if (this.#imageReads.get(readKey) === read) this.#imageReads.delete(readKey);
+          read.finished = true;
+          if (read.stalled) this.#changeStalledImageReads(senderAgentId, -1);
         }),
       ),
       Effect.forkDetach,
@@ -3550,7 +3548,9 @@ export class OpenBotToolRouter {
     const bytes = yield* Fiber.join(reading).pipe(
       Effect.onInterrupt(() =>
         Effect.sync(() => {
+          if (read.finished || read.stalled) return;
           read.stalled = true;
+          this.#changeStalledImageReads(senderAgentId, 1);
         }),
       ),
       Effect.timeoutOption(Duration.seconds(READ_IMAGE_TIMEOUT_SECONDS)),
@@ -3570,6 +3570,12 @@ export class OpenBotToolRouter {
       ],
     } satisfies DynamicToolResult;
   });
+
+  #changeStalledImageReads(agentId: string, change: number): void {
+    const count = (this.#stalledImageReads.get(agentId) ?? 0) + change;
+    if (count > 0) this.#stalledImageReads.set(agentId, count);
+    else this.#stalledImageReads.delete(agentId);
+  }
 
   readonly #readImageBytes = Effect.fn("OpenBotToolRouter.readImageBytes")(function* (
     this: OpenBotToolRouter,
