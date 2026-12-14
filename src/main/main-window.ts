@@ -72,7 +72,13 @@ import type { RemoteWorkflowError } from "./remote-service-effects";
 import { sendToRenderer } from "./renderer-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 import type { UpdateService } from "./update-service";
-import { followAppearance, followWindowGlass, glassWindowOptions, windowBackgroundColor } from "./window-appearance";
+import {
+  followAppearance,
+  followNativeFrameTheme,
+  followWindowGlass,
+  glassWindowOptions,
+  windowBackgroundColor,
+} from "./window-appearance";
 import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
 
 const MAIN_WINDOW_DARK_BACKGROUND = "#0b0d0e";
@@ -349,6 +355,7 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
+    followNativeFrameTheme(window);
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
@@ -505,6 +512,7 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
+    followNativeFrameTheme(window);
     window.once("ready-to-show", () => window.show());
     window.on("closed", options.onClosed);
     window.webContents.on("render-process-gone", () => {
@@ -975,6 +983,7 @@ export function createComputerUsePermissionHelpWindow(
   });
   window.setAlwaysOnTop(true, "floating");
   followAppearance(window, MAIN_WINDOW_DARK_BACKGROUND);
+  followNativeFrameTheme(window);
   followWindowButtonSide(window, getLayoutDirection);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
