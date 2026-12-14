@@ -13,6 +13,7 @@ import {
   type WorkflowMediaSpecs,
   type WorkflowNode,
   type WorkflowStepSource,
+  workflowAnswerSpecKey,
   workflowLoopEdges,
 } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
@@ -35,7 +36,9 @@ export function walksAlike(left: WorkflowGraph, right: WorkflowGraph, fromNodeId
 function walkKey(graph: WorkflowGraph, reached: ReadonlySet<string>): string {
   const nodes = graph.nodes
     .filter((node) => isWorkflowStepKind(node.kind) && reached.has(node.id))
-    .map((node) => [node.id, node.kind, node.fields[WORKFLOW_ANSWER_FIELD] ?? ""].join("\u0000"))
+    .map((node) =>
+      [node.id, node.kind, node.fields[workflowAnswerSpecKey(node) ?? WORKFLOW_ANSWER_FIELD] ?? ""].join("\u0000"),
+    )
     .sort();
   const edges = graph.edges
     .filter((edge) => reached.has(edge.from) || reached.has(edge.to))

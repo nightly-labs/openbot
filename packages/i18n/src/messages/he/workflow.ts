@@ -259,6 +259,7 @@ export const messages = {
   "workflow.condition.taken": "נבחר",
   "workflow.answer.title": "שדות תשובה",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput": "סוכן ממלא את השדות האלה כשהוא מריץ את תהליך העבודה. בהרצה מהקנבס השדות נשארים ריקים.",
   "workflow.answer.type.text": "טקסט",
   "workflow.answer.type.number": "מספר",
   "workflow.answer.type.integer": "מספר שלם",

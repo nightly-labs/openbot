@@ -250,6 +250,8 @@ export const messages = {
   "workflow.condition.taken": "Gevolgd",
   "workflow.answer.title": "Antwoordvelden",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Een agent vult deze velden in wanneer hij deze workflow voor je uitvoert. Een uitvoering vanaf het canvas laat ze leeg.",
   "workflow.answer.type.text": "Tekst",
   "workflow.answer.type.number": "Getal",
   "workflow.answer.type.integer": "Geheel getal",

@@ -1,4 +1,9 @@
-import { type WORKFLOW_ANSWER_FIELD, WORKFLOW_CHECK_FIELD, type WorkflowAnswerProblem } from "@openbot/contracts/ipc";
+import {
+  type WORKFLOW_ANSWER_FIELD,
+  WORKFLOW_CHECK_FIELD,
+  WORKFLOW_INPUT_FIELD,
+  type WorkflowAnswerProblem,
+} from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
 import { ListChecks, Popover, Textarea, TriangleAlert } from "@openbot/ui";
 import { createSignal, For, Show, untrack } from "solid-js";
@@ -7,7 +12,7 @@ import { AnswerRows, answerRows } from "./workflow-answer-rows";
 import { useBoard } from "./workflow-board";
 import { asString, ToolAction, useField } from "./workflow-node-parts";
 
-type AnswerKey = typeof WORKFLOW_ANSWER_FIELD | typeof WORKFLOW_CHECK_FIELD;
+type AnswerKey = typeof WORKFLOW_ANSWER_FIELD | typeof WORKFLOW_INPUT_FIELD | typeof WORKFLOW_CHECK_FIELD;
 
 export function answerProblemText(t: AppTranslate, problem: WorkflowAnswerProblem): string {
   switch (problem.code) {
@@ -96,6 +101,9 @@ export function AnswerAction(props: { id: string; field: AnswerKey; locked: bool
             </Show>
             <Show when={names().length > 0}>
               <p class="wfn-answer-names">{t("workflow.check.fields", { names: names().join(", ") })}</p>
+            </Show>
+            <Show when={props.field === WORKFLOW_INPUT_FIELD}>
+              <p class="wfn-answer-names">{t("workflow.answer.runInput")}</p>
             </Show>
           </Popover.Content>
         </Popover.Portal>

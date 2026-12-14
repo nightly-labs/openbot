@@ -1,3 +1,4 @@
+import { WORKFLOW_FAR_TRIGGER_FIELDS_FORMAT, WORKFLOW_INPUT_FIELD } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
 import {
   type RoutineScheduleDraft,
@@ -187,6 +188,9 @@ export function TriggerNode(props: {
         <NodeToolbar id={props.id} name={t("workflow.trigger.name")} locked={locked()} onLock={setLocked}>
           <Show when={trigger() === "webhook"}>
             <AnswerAction id={props.id} field="answer" locked={locked()} />
+          </Show>
+          <Show when={trigger() === "manual" && (board.features()?.format ?? 1) >= WORKFLOW_FAR_TRIGGER_FIELDS_FORMAT}>
+            <AnswerAction id={props.id} field={WORKFLOW_INPUT_FIELD} locked={locked()} />
           </Show>
         </NodeToolbar>
       }

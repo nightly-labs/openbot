@@ -260,6 +260,7 @@ export const messages = {
   "workflow.condition.taken": "已采用",
   "workflow.answer.title": "回答字段",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput": "助手替你运行该工作流时会填写这些字段。从画布运行时，这些字段为空。",
   "workflow.answer.type.text": "文本",
   "workflow.answer.type.number": "数字",
   "workflow.answer.type.integer": "整数",

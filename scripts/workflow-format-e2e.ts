@@ -459,6 +459,21 @@ const FIXTURES: Fixture[] = [
     steps: { answer: "done", mail: "done" },
     posts: ["email"],
   },
+  {
+    title: "Trigger fields behind a step",
+    pr: "#31199",
+    format: 6,
+    graph: graphOf(
+      [
+        node("start", "trigger", 0, { trigger: "manual", inputFields: "issue\nproject" }),
+        node("rate", "llm", 300, { prompt: "Rate the issue.", answer: "priority: high|low" }),
+        node("tell", "output", 600, { target: "notify", message: "{{priority}}: {{issue}} in {{project}}" }),
+      ],
+      [edge("start", "rate"), edge("rate", "tell")],
+    ),
+    replies: ['{"priority":"high"}'],
+    steps: { rate: "done", tell: "done" },
+  },
 ];
 
 const LINKED_TITLES = ["Discord, Telegram and Slack", "Email"];

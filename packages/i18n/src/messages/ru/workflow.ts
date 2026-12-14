@@ -287,6 +287,8 @@ export const messages = {
   "workflow.condition.taken": "Выбрана",
   "workflow.answer.title": "Поля ответа",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Агент заполняет эти поля, когда запускает этот рабочий процесс за вас. При запуске с холста они остаются пустыми.",
   "workflow.answer.type.text": "Текст",
   "workflow.answer.type.number": "Число",
   "workflow.answer.type.integer": "Целое число",

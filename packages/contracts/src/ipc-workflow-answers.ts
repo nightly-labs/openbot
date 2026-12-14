@@ -6,6 +6,7 @@ import { parseJsonValue } from "./json-value";
 import { type DynamicRecord, isDynamicRecord } from "./runtime-values";
 
 export const WORKFLOW_ANSWER_FIELD = "answer";
+export const WORKFLOW_INPUT_FIELD = "inputFields";
 export const WORKFLOW_CHECK_FIELD = "check";
 export const WORKFLOW_ANSWER_MAX_FIELDS = 20;
 export type WorkflowAnswerType = "text" | "number" | "integer" | "yes/no" | "list" | "choice";
@@ -108,16 +109,21 @@ function answerType(text: string): { type: WorkflowAnswerType; labels: readonly 
 }
 
 export function workflowAnswerFieldsOf(node: WorkflowNode): WorkflowAnswerField[] {
-  if (!givesWorkflowAnswer(node)) return [];
-  return parseWorkflowAnswerSpec(fieldString(node, WORKFLOW_ANSWER_FIELD)).fields;
+  const spec = answerSpecOf(node);
+  return spec.trim() ? parseWorkflowAnswerSpec(spec).fields : [];
 }
 
-export function canGiveWorkflowAnswer(node: Pick<WorkflowNode, "kind" | "fields">): boolean {
-  return node.kind === "agent" || node.kind === "llm" || (node.kind === "trigger" && node.fields.trigger === "webhook");
+export function workflowAnswerSpecKey(node: Pick<WorkflowNode, "kind" | "fields">): string | null {
+  if (node.kind === "agent" || node.kind === "llm") return WORKFLOW_ANSWER_FIELD;
+  if (node.kind !== "trigger") return null;
+  const trigger = node.fields.trigger ?? "manual";
+  if (trigger === "webhook") return WORKFLOW_ANSWER_FIELD;
+  return trigger === "manual" ? WORKFLOW_INPUT_FIELD : null;
 }
 
-function givesWorkflowAnswer(node: WorkflowNode): boolean {
-  return canGiveWorkflowAnswer(node) && fieldString(node, WORKFLOW_ANSWER_FIELD).trim().length > 0;
+function answerSpecOf(node: Pick<WorkflowNode, "kind" | "fields">): string {
+  const key = workflowAnswerSpecKey(node);
+  return key ? fieldString(node, key) : "";
 }
 
 function fieldString(node: Pick<WorkflowNode, "fields">, name: string): string {
@@ -477,9 +483,10 @@ export interface WorkflowAnswerSource {
 
 export interface WorkflowAnswerScope {
   triggerFields: boolean;
+  farTriggerFields: boolean;
 }
 
-export const WORKFLOW_HOST_ANSWER_SCOPE: WorkflowAnswerScope = { triggerFields: true };
+export const WORKFLOW_HOST_ANSWER_SCOPE: WorkflowAnswerScope = { triggerFields: true, farTriggerFields: true };
 
 export function workflowAnswerSources(
   graph: WorkflowGraph,
@@ -506,6 +513,49 @@ export function workflowAnswerSources(
   visit(nodeId);
   return sources;
 }
+
+export function workflowFarTriggerSources(
+  graph: WorkflowGraph,
+  node: WorkflowNode,
+  scope: WorkflowAnswerScope = WORKFLOW_HOST_ANSWER_SCOPE,
+): WorkflowAnswerSource[] {
+  if (!scope.farTriggerFields) return [];
+  const near = workflowAnswerSources(graph, node.id, graph.edges, scope);
+  if (!near.some((source) => !source.builtIn)) return [];
+  const given = new Set(near.flatMap((source) => source.fields.map((field) => field.name)));
+  const missing = new Set(workflowNodeAnswerNames(node).filter((name) => !given.has(name)));
+  if (missing.size === 0) return [];
+  const sources = ancestorTriggers(graph, node.id).flatMap((trigger) => {
+    const declared = workflowAnswerFieldsOf(trigger);
+    const fields = declared.length > 0 ? declared : scope.triggerFields ? workflowTriggerFields(trigger) : [];
+    const used = fields.filter((field) => missing.has(field.name));
+    return used.length > 0 ? [{ node: trigger, fields: used, builtIn: declared.length === 0 }] : [];
+  });
+  const kinds = new Map<string, Set<string>>();
+  for (const { fields } of sources)
+    for (const field of fields) kinds.set(field.name, (kinds.get(field.name) ?? new Set()).add(fieldKind(field)));
+  return sources
+    .map((source) => ({ ...source, fields: source.fields.filter((field) => kinds.get(field.name)?.size === 1) }))
+    .filter((source) => source.fields.length > 0);
+}
+
+function ancestorTriggers(graph: WorkflowGraph, nodeId: string): WorkflowNode[] {
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const seen = new Set<string>([nodeId]);
+  const waiting = [nodeId];
+  const triggers: WorkflowNode[] = [];
+  for (let id = waiting.pop(); id !== undefined; id = waiting.pop())
+    for (const edge of graph.edges) {
+      if (edge.to !== id || edge.type !== "text" || seen.has(edge.from)) continue;
+      seen.add(edge.from);
+      const from = nodes.get(edge.from);
+      if (from?.kind === "trigger") triggers.push(from);
+      else if (from) waiting.push(from.id);
+    }
+  return triggers;
+}
+
+const fieldKind = (field: WorkflowAnswerField) => `${numberKind(field.type)}:${field.labels.join("|")}`;
 
 export function workflowInputAnswerFields(
   graph: WorkflowGraph,
@@ -551,8 +601,8 @@ function answerProblemsOf(
   forward: readonly WorkflowEdge[] | null,
 ): WorkflowAnswerProblem[] {
   const problems: WorkflowAnswerProblem[] = [];
-  const spec = fieldString(node, WORKFLOW_ANSWER_FIELD);
-  if (spec.trim() && canGiveWorkflowAnswer(node))
+  const spec = answerSpecOf(node);
+  if (spec.trim())
     for (const problem of parseWorkflowAnswerSpec(spec).problems)
       problems.push({ nodeId: node.id, code: "spec", spec: problem });
   const templated = WORKFLOW_TEMPLATE_FIELDS[node.kind] ?? [];
@@ -565,9 +615,14 @@ function answerProblemsOf(
   const fieldOf = (name: string): WorkflowAnswerField | null | undefined => {
     const options = available.get(name);
     if (!options) return undefined;
-    const kinds = new Set(options.map((option) => `${numberKind(option.type)}:${option.labels.join("|")}`));
+    const kinds = new Set(options.map(fieldKind));
     return kinds.size === 1 ? (options[0] ?? null) : null;
   };
+  const far = new Map(
+    workflowFarTriggerSources(graph, node, scope).flatMap(({ fields }) =>
+      fields.map((field) => [field.name, field] as const),
+    ),
+  );
   const conflicts = new Set<string>();
   const known = (name: string): WorkflowAnswerField | undefined => {
     const field = fieldOf(name);
@@ -578,17 +633,17 @@ function answerProblemsOf(
     return field ?? undefined;
   };
   for (const { field, name } of names)
-    if (!available.has(name)) problems.push({ nodeId: node.id, code: "template", name, field });
-    else known(name);
+    if (available.has(name)) known(name);
+    else if (!far.has(name)) problems.push({ nodeId: node.id, code: "template", name, field });
   const parsed = check ? parseWorkflowCheck(check) : null;
   if (check && !parsed) problems.push({ nodeId: node.id, code: "check" });
   const tests = parsed?.flat() ?? [];
   for (const test of tests) {
-    if (!available.has(test.name)) {
+    if (!available.has(test.name) && !far.has(test.name)) {
       problems.push({ nodeId: node.id, code: "field", name: test.name });
       continue;
     }
-    const field = known(test.name);
+    const field = available.has(test.name) ? known(test.name) : far.get(test.name);
     if (field && !testFits(test, field)) problems.push({ nodeId: node.id, code: "test", name: test.name });
   }
   const reached = [...new Set([...names.map(({ name }) => name), ...tests.map(({ name }) => name)])].filter(

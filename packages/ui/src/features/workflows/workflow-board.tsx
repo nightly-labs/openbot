@@ -2,6 +2,7 @@ import {
   type AgentStepActivity,
   type RoutineSchedule,
   type StoredFileRow,
+  WORKFLOW_FAR_TRIGGER_FIELDS_FORMAT,
   WORKFLOW_TRIGGER_FIELDS_FORMAT,
   type WorkflowAnswerProblem,
   type WorkflowAnswerScope,
@@ -718,6 +719,7 @@ export function createBoard(options: BoardOptions) {
 
   const answerScope = (): WorkflowAnswerScope => ({
     triggerFields: (options.features?.()?.format ?? 1) >= WORKFLOW_TRIGGER_FIELDS_FORMAT,
+    farTriggerFields: (options.features?.()?.format ?? 1) >= WORKFLOW_FAR_TRIGGER_FIELDS_FORMAT,
   });
   const answerProblemsByNode = createMemo(
     () => {

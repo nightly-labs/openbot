@@ -261,6 +261,7 @@ export const messages = {
   "workflow.condition.taken": "已採用",
   "workflow.answer.title": "回答欄位",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput": "助手替你執行該工作流時會填寫這些欄位。從畫布執行時，這些欄位為空。",
   "workflow.answer.type.text": "文字",
   "workflow.answer.type.number": "數字",
   "workflow.answer.type.integer": "整數",
