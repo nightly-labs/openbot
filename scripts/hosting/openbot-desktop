@@ -1,5 +1,7 @@
 #!/bin/bash
 set -uo pipefail
+[ -z "${OPENBOT_DISPLAY_EGL_VENDOR:-}" ] || unset __EGL_VENDOR_LIBRARY_FILENAMES
+unset OPENBOT_DISPLAY_EGL_VENDOR
 
 desktop=${BASH_SOURCE[0]%/*}/desktop
 if command -v hsetroot >/dev/null && [ -r "$desktop/openbot-logo.png" ]; then
