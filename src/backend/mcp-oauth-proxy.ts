@@ -54,7 +54,7 @@ export interface McpOAuthProxyOptions {
   settings: McpOAuthProxySettingsStore | null;
   target: (route: string) => Effect.Effect<McpOAuthProxyTarget | null, McpOperationError>;
   refresh: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
-  scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
+  scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<boolean, McpOperationError>;
   signInEnded: (url: string) => boolean;
   googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
   client?: McpOAuthProxyClient;
@@ -262,9 +262,11 @@ export class McpOAuthProxy {
       const scope = insufficientScopeChallenge(upstream.headers.get("www-authenticate") ?? "");
       if (scope !== undefined) {
         yield* discard(upstream);
-        yield* this.#options.scopeRefused(target.url, token, scope);
-        logger.warn("The MCP server asked for more access than the sign-in of this computer gives.");
-        return refuseRequests(response, method, body, sourceText("error.backend.mcpOAuthScopeNeeded"));
+        const signInCanGrant = yield* this.#options.scopeRefused(target.url, token, scope);
+        logger.warn("The MCP server asked for more access than the sign-in of this computer gives.", {
+          signInCanGrant,
+        });
+        return refuseRequests(response, method, body, sourceText(scopeRefusalText(signInCanGrant)));
       }
     }
     if (!(upstream instanceof Response)) {
@@ -537,8 +539,12 @@ function challengeError(answer: Response): string | null {
 export function insufficientScopeChallenge(challenge: string): string | null | undefined {
   if (!/(?:^|,)\s*bearer\b/iu.test(challenge) || !/\berror\s*=\s*"?insufficient_scope\b/iu.test(challenge))
     return undefined;
-  const scope = /(?:^|[\s,])scope\s*=\s*(?:"([^"]{0,512})"|([^\s,"]{1,512})(?=[\s,]|$))/iu.exec(challenge);
+  const scope = /(?:^|[\s,])scope\s*=\s*(?:"([^"]*)"|([^\s,"]+)(?=[\s,]|$))/iu.exec(challenge);
   return (scope?.[1] ?? scope?.[2])?.trim() || null;
+}
+
+export function scopeRefusalText(signInCanGrant: boolean) {
+  return signInCanGrant ? "error.backend.mcpOAuthScopeNeeded" : "error.backend.mcpOAuthScopeNotGrantable";
 }
 
 function refuseRequests(response: ServerResponse, method: string, body: Buffer | null, message: string): void {

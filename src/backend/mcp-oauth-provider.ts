@@ -163,7 +163,7 @@ const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 const MCP_REVOCATION_TIMEOUT_MS = 5_000;
 
-const MAX_NEEDED_SCOPE_LENGTH = 1_024;
+const MAX_NEEDED_SCOPE_LENGTH = 16_384;
 
 export type McpSignInOffer = "none" | "offered" | "refused";
 
@@ -193,7 +193,11 @@ export interface McpOAuthAuthority {
   accessToken: (url: string) => Effect.Effect<string | null, McpOperationError>;
   refreshAccessToken: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
   endRefusedSignIn: (url: string, rejected: string) => Effect.Effect<boolean, McpOperationError>;
-  recordScopeRefusal: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
+  recordScopeRefusal: (
+    url: string,
+    rejected: string,
+    scope: string | null,
+  ) => Effect.Effect<boolean, McpOperationError>;
   signIn: (url: string, open?: McpSignInOpener, deepLinkRedirectUrl?: string) => McpSignIn | null;
   cancelSignIn: (url: string) => boolean;
   signInLink: (url: string) => string | null;
@@ -297,13 +301,15 @@ export class McpOAuth implements McpOAuthAuthority {
     url: string,
     rejected: string,
     scope: string | null,
-  ): Effect.fn.Return<void, McpOperationError> {
+  ): Effect.fn.Return<boolean, McpOperationError> {
     const key = mcpOAuthAccountKey(url);
     const stored = key === null ? null : yield* mcpSync(() => this.#options.storage.read(key));
-    if (key === null || stored?.tokens?.access_token !== rejected) return;
-    const union = scopeUnion(stored.neededScope, scope);
-    const neededScope = union.length <= MAX_NEEDED_SCOPE_LENGTH ? union : (stored.neededScope ?? "");
+    if (key === null || stored?.tokens?.access_token !== rejected) return true;
+    const neededScope = scopeUnion(stored.neededScope, scopeNotGranted(scope, stored.tokens.scope));
+    if (!neededScope) return false;
+    if (neededScope.length > MAX_NEEDED_SCOPE_LENGTH) return Boolean(stored.neededScope);
     if (neededScope !== stored.neededScope) yield* this.#options.storage.write(key, { ...stored, neededScope });
+    return true;
   }).bind(this);
 
   readonly #end = Effect.fn("McpOAuth.end")(function* (this: McpOAuth, key: string, rejected: string) {
@@ -443,7 +449,7 @@ export class McpOAuth implements McpOAuthAuthority {
           if (cancelled || abandoned || (stored?.tokens && !needsNewGrant(stored))) return false;
           const controller = new AbortController();
           const fetchFn = provider.watchRegistration(this.#fetch(key, controller.signal));
-          const serverLookup = stored?.neededScope === undefined ? lookup : "this-server-or-origin";
+          const serverLookup = stored?.neededScope ? "this-server-or-origin" : lookup;
           return yield* withTimeout(
             Effect.gen(function* () {
               if (!(yield* namesAuthorizationServer(resource, fetchFn, serverLookup))) return false;
@@ -1597,11 +1603,18 @@ function scopeUnion(...scopes: ReadonlyArray<string | null | undefined>): string
   return [...new Set(scopes.flatMap((scope) => scope?.split(/\s+/).filter(Boolean) ?? []))].join(" ");
 }
 
+function scopeNotGranted(challenged: string | null, granted: string | undefined): string {
+  const held = new Set(scopeUnion(granted).split(" "));
+  return scopeUnion(challenged)
+    .split(" ")
+    .filter((scope) => !held.has(scope))
+    .join(" ");
+}
+
 function withNeededScope(authorizationUrl: URL, needed: string | undefined, granted: string | undefined): URL {
-  const base = authorizationUrl.searchParams.get("scope") || granted;
-  if (!needed || !base) return authorizationUrl;
+  if (!needed) return authorizationUrl;
   const url = new URL(authorizationUrl);
-  url.searchParams.set("scope", scopeUnion(base, needed));
+  url.searchParams.set("scope", scopeUnion(authorizationUrl.searchParams.get("scope"), granted, needed));
   return url;
 }
 
@@ -1988,7 +2001,7 @@ function errorKind(error: unknown): string {
 }
 
 function needsNewGrant(record: McpOAuthRecord): boolean {
-  return record.neededScope !== undefined || record.renewalFailedAt !== undefined;
+  return Boolean(record.neededScope) || record.renewalFailedAt !== undefined;
 }
 
 function expiringSoon(record: McpOAuthRecord, marginMs = TOKEN_REFRESH_MARGIN_MS): boolean {

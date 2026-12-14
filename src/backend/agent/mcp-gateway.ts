@@ -31,7 +31,13 @@ import {
   mcpOAuthAccountKey,
   normalizeResource,
 } from "../mcp-oauth-provider";
-import { McpOAuthProxy, type McpOAuthProxyTarget, mcpOAuthProxyAgentKey, mcpOAuthProxyRoute } from "../mcp-oauth-proxy";
+import {
+  McpOAuthProxy,
+  type McpOAuthProxyTarget,
+  mcpOAuthProxyAgentKey,
+  mcpOAuthProxyRoute,
+  scopeRefusalText,
+} from "../mcp-oauth-proxy";
 import {
   callMcpServerTool,
   hasCredentialHeader,
@@ -135,7 +141,8 @@ export class McpGateway {
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
       refresh: (url, rejected) => (oauth ? oauth.refreshAccessToken(url, rejected) : Effect.succeed(null)),
-      scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
+      scopeRefused: (url, rejected, scope) =>
+        oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.succeed(true),
       signInEnded: (url) => !oauth?.signedIn(url),
       googleAppsStopped: (agentKey, stop) => {
         const agentId = agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.id;
@@ -512,8 +519,10 @@ export class McpGateway {
     }
     const refusedScope = "refusedScope" in outcome ? outcome.refusedScope : undefined;
     if (refusedScope === undefined || !stored || sent.token === null) return outcome;
-    yield* stored.recordScopeRefusal(config.url, sent.token, refusedScope).pipe(toMcpGatewayFailed);
-    return { error: sourceText("error.backend.mcpOAuthScopeNeeded") };
+    const signInCanGrant = yield* stored
+      .recordScopeRefusal(config.url, sent.token, refusedScope)
+      .pipe(toMcpGatewayFailed);
+    return { error: sourceText(scopeRefusalText(signInCanGrant)) };
   });
 
   readonly signIn = Effect.fnUntraced(function* (
