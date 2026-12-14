@@ -488,6 +488,14 @@
   transition: opacity var(--openbot-duration-fast) var(--openbot-ease-out);
 }
 
+.voice-pill-error-action {
+  margin-inline-start: var(--openbot-space-1-5);
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+
 .voice-pill-dock[data-closing] > .voice-pill-error {
   opacity: 0;
 }
