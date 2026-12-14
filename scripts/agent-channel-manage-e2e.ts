@@ -306,6 +306,28 @@ async function callLead(name: string, channelId: string, leadId: string, tool: s
   return { success: entry.result?.success === true, text };
 }
 
+interface SendToChannelArgs {
+  channelId: string;
+  text: string;
+  recipientAgentIds: string[];
+}
+
+async function callDirect(name: string, agentId: string, tool: string, args: SendToChannelArgs) {
+  const before = toolLogs().length;
+  await runCauseEffect(
+    agents.sendMessage({ agentId, text: `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: tool, ...args })}ARGS>>` }),
+  );
+  const entry = await waitFor(`${name} tool result`, () => toolLogs()[before]);
+  await waitFor(`the ${name} turn to end`, () =>
+    agents
+      .listQueue(agentId)
+      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+  );
+  const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? JSON.stringify(entry.error);
+  report.calls.push({ name, turnId: entry.turnId, success: entry.result?.success ?? null, text });
+  return { failedResult: entry.result?.success === false, text };
+}
+
 function lastNote(channelId: string): ChannelMessage | undefined {
   return notes(channelId).at(-1);
 }
@@ -349,6 +371,22 @@ try {
       },
       PERSON,
     ),
+  );
+
+  const messagesBeforeMisaddressed = channels().store.messages(channelId).length;
+  const misaddressed = await callDirect("send to a non-member", lead.id, "send_to_channel", {
+    channelId,
+    text: "Check the release notes.",
+    recipientAgentIds: [`${tester.id}-typo`],
+  });
+  pass(
+    "A send_to_channel recipient that is not a member gives the reason as a failed tool result",
+    misaddressed.failedResult && misaddressed.text.includes("Select an available member of this channel."),
+    misaddressed.text,
+  );
+  pass(
+    "A send_to_channel to a recipient that is not a member posts nothing",
+    channels().store.messages(channelId).length === messagesBeforeMisaddressed,
   );
 
   const added = await callTool("add member", channelId, lead.id, "channel_add_member", { agentId: writer.id });
