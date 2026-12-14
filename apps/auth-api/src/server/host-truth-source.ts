@@ -61,6 +61,7 @@ export interface HostTruthSourceStore {
     hostId: string,
     sessionIds: readonly string[],
     now: number,
+    trusted?: (host: SourceHost) => boolean,
   ) => Effect.Effect<SourceHostSessions | null>;
   readonly start: (input: HostTruthStartInput) => Effect.Effect<SourceStarted>;
   readonly end: (input: HostTruthEndInput) => Effect.Effect<SourceEnded>;
@@ -259,6 +260,7 @@ export function hostTruthSourceStore(
     hostId: string,
     sessionIds: readonly string[],
     now: number,
+    trusted?: (host: SourceHost) => boolean,
   ): Effect.fn.Return<SourceHostSessions | null> {
     const unsupportedUntil = joinedReadUnsupported.get(namespace);
     if (unsupportedUntil !== undefined && now < unsupportedUntil) return null;
@@ -272,6 +274,7 @@ export function hostTruthSourceStore(
     const missed: ObjectReply<never> = { state: reply.state === "slow" ? "slow" : "failed" };
     const hostAnswer = yield* settleHost(hostId, joined?.host ?? missed, now);
     const sessions = new Map<string, SourceSession>();
+    if (trusted && !trusted(hostAnswer)) return { host: hostAnswer, sessions };
     for (const [index, sessionId] of uniqueIds.entries()) {
       sessions.set(sessionId, yield* settleSession(hostId, sessionId, joined?.sessions[index] ?? missed, now));
     }

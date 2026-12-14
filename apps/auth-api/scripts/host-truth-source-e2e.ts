@@ -584,6 +584,15 @@ try {
     },
   );
 
+  const unreadSession = "never-read-session";
+  const wrongTokenRead = await hostSession(OBJECT, "h-joined", unreadSession, "joined", { token: "token-wrong" });
+  const afterWrongToken = await hostSession({ source: "object", object: "down" }, "h-joined", unreadSession, "joined");
+  check(
+    "joined read: a wrong host credential keeps no session answer, so the object outage after it gives a retryable 503",
+    wrongTokenRead.status === 401 && !afterWrongToken.ok && afterWrongToken.status === 503,
+    { wrongToken: summary(wrongTokenRead), afterOutage: summary(afterWrongToken) },
+  );
+
   const batchHosts = ["h-joined", "h-quiet"];
   const batchSessions: ProbeClaimSession[] = [
     { hostId: "h-joined", sessionId: sessionA },

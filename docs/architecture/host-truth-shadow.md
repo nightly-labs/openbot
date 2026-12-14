@@ -496,7 +496,9 @@ one inline sync for `unsynced` and `stale`, and the cached answer when the objec
 The push routes keep their order of answers: 401 for a bad credential, then 503 when the relay is
 off, 429 for the rate limit, and 410 when the session is not open. The joined read happens before
 the rate limit check. The sign-in check (`#objectSessionsLive`) still happens after the rate limit
-check, so a sign-in revoke between the read and the send still refuses.
+check, so a sign-in revoke between the read and the send still refuses. A push keeps the session
+answers in the answer cache only when the host answer is valid and the credential matches. A bad
+credential thus cannot fill the cache with session IDs that the caller selects.
 
 The objects Worker is deployed before the account Worker. An account Worker can still call an
 objects Worker that does not have the method, for example during a rollback of the objects Worker.

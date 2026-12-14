@@ -6145,7 +6145,12 @@ export class RemoteControlPlane {
       const now = dependencies.now();
       const joined =
         source && !this.#hostCredentials.accepts(hostId, provided, now)
-          ? yield* source.hostSessions(hostId, [sessionId], now)
+          ? yield* source.hostSessions(
+              hostId,
+              [sessionId],
+              now,
+              (host) => host.state === "valid" && machineTokenMatches(host.host, provided),
+            )
           : null;
       if (!joined) {
         yield* this.#assertHostHash(hostId, provided);
