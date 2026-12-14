@@ -1,6 +1,5 @@
 import { AppLogo } from "@openbot/brand";
-import ChevronDown from "lucide-solid/icons/chevron-down";
-import Rss from "lucide-solid/icons/rss";
+import { ChevronDown, Rss } from "@openbot/ui/icons";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
   formatClock,

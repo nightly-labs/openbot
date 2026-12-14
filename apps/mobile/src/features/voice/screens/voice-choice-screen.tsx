@@ -2,9 +2,6 @@ import { CODEX_LIVE_VOICES, type CodexLiveVoice, SPEECH_VOICES } from "@openbot/
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import Play from "lucide-react-native/icons/play";
-import Square from "lucide-react-native/icons/square";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -16,6 +13,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Check, Play, Square } from "@/shared/ui/icons";
 import { useVoicePreview } from "../components/use-voice-preview";
 import { elevenLabsVoiceParts } from "../model/elevenlabs";
 import { loadElevenLabsVoices, useElevenLabsVoices } from "../model/elevenlabs-voices";

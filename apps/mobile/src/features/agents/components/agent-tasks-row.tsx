@@ -1,7 +1,6 @@
 import { useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
-import ListChecks from "lucide-react-native/icons/list-checks";
 import { useOpenAgentTasks } from "@/features/chat/components/use-open-agent-tasks";
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -9,6 +8,7 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { ListChecks } from "@/shared/ui/icons";
 
 const TASKS_ROUTE = "server-tasks";
 

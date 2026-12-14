@@ -14,11 +14,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import { Typography } from "heroui-native";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronUp from "lucide-react-native/icons/chevron-up";
-import Plus from "lucide-react-native/icons/plus";
-import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -40,6 +35,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Plus, Trash2 } from "@/shared/ui/icons";
 
 interface BackupModelOption {
   key: string;

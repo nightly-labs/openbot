@@ -6,9 +6,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
-import Globe from "lucide-react-native/icons/globe";
-import Plus from "lucide-react-native/icons/plus";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -30,6 +27,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Check, Globe, Plus } from "@/shared/ui/icons";
 
 function useChoiceLabel() {
   const { t } = useText();

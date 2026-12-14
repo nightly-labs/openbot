@@ -12,6 +12,7 @@ import {
 } from "../../lib/brand-assets";
 import { BRAND_ROUTE } from "../../lib/brand-page";
 import { LandingFooter } from "../landing/LandingFooter";
+import { LandingIcon } from "../landing/LandingIcon";
 import { SiteHeader } from "../landing/SiteHeader";
 import { copyBrandSvg, saveBrandPng, saveBrandZip } from "./brand-files";
 
@@ -67,10 +68,10 @@ function DownloadAllButton() {
     <button
       type="button"
       class="landing-button landing-button-primary landing-button-md"
-      data-icon="download"
       disabled={busy()}
       onClick={() => void download()}
     >
+      <LandingIcon name="download" />
       {busy() ? "Preparing files…" : "Download all"}
     </button>
   );
@@ -143,18 +144,18 @@ function BrandAssetCard(props: { asset: BrandAsset }) {
         <div class="brand-card-actions">
           <a
             class="landing-button landing-button-secondary landing-button-sm"
-            data-icon="download"
             href={brandAssetPath(props.asset)}
             download={`${props.asset.file}.svg`}
           >
+            <LandingIcon name="download" />
             SVG
           </a>
           <button
             type="button"
             class="landing-button landing-button-secondary landing-button-sm"
-            data-icon="download"
             onClick={() => void saveBrandPng(props.asset).catch(() => undefined)}
           >
+            <LandingIcon name="download" />
             PNG
           </button>
           <CopySvgButton asset={props.asset} />
@@ -179,12 +180,8 @@ function CopySvgButton(props: { asset: BrandAsset }) {
   };
   onSettled(() => () => clearTimeout(timer));
   return (
-    <button
-      type="button"
-      class="landing-button landing-button-secondary landing-button-sm"
-      data-icon={copied() ? "check" : "copy"}
-      onClick={() => void copy()}
-    >
+    <button type="button" class="landing-button landing-button-secondary landing-button-sm" onClick={() => void copy()}>
+      <LandingIcon name={copied() ? "check" : "copy"} />
       {copied() ? "Copied" : "Copy SVG"}
     </button>
   );

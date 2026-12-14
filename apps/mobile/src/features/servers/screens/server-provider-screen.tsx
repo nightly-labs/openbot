@@ -21,29 +21,6 @@ import {
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Chip, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
-import Clock from "lucide-react-native/icons/clock";
-import Download from "lucide-react-native/icons/download";
-import Globe from "lucide-react-native/icons/globe";
-import KeyRound from "lucide-react-native/icons/key-round";
-import Layers from "lucide-react-native/icons/layers";
-import LogIn from "lucide-react-native/icons/log-in";
-import LogOut from "lucide-react-native/icons/log-out";
-import Minimize2 from "lucide-react-native/icons/minimize-2";
-import Package from "lucide-react-native/icons/package";
-import Power from "lucide-react-native/icons/power";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import Scale from "lucide-react-native/icons/scale";
-import Smartphone from "lucide-react-native/icons/smartphone";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Star from "lucide-react-native/icons/star";
-import UserPlus from "lucide-react-native/icons/user-plus";
-import UserRound from "lucide-react-native/icons/user-round";
-import Users from "lucide-react-native/icons/users";
-import Variable from "lucide-react-native/icons/variable";
-import X from "lucide-react-native/icons/x";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -90,6 +67,31 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import {
+  CircleArrowUp,
+  Clock,
+  Download,
+  Globe,
+  KeyRound,
+  Layers,
+  LogIn,
+  LogOut,
+  Minimize2,
+  type OpenBotIcon,
+  Package,
+  Power,
+  RefreshCw,
+  RotateCcw,
+  Scale,
+  Smartphone,
+  Sparkles,
+  Star,
+  UserPlus,
+  UserRound,
+  Users,
+  Variable,
+  X,
+} from "@/shared/ui/icons";
 
 type RuntimeAction = "cancel" | "update" | "retry" | "download" | "check";
 
@@ -99,7 +101,7 @@ const RUNTIME_ACTION_ICONS = {
   retry: RotateCcw,
   download: Download,
   check: RefreshCw,
-} as const satisfies Record<RuntimeAction, LucideIcon>;
+} as const satisfies Record<RuntimeAction, OpenBotIcon>;
 
 const VERSION_SOURCE_KEYS = {
   system: "mobile.server.providers.versionInstalledByUser",

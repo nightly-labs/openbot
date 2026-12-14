@@ -1746,7 +1746,7 @@ fieldset.wfn-picker-group {
   align-items: center;
 }
 
-.wfn-step-source-head > .lucide {
+.wfn-step-source-head > .openbot-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
 }

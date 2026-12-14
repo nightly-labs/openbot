@@ -9,11 +9,6 @@ import {
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Bot from "lucide-react-native/icons/bot";
-import Globe from "lucide-react-native/icons/globe";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import PackageSearch from "lucide-react-native/icons/package-search";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -51,6 +46,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { Bot, Globe, HardDrive, PackageSearch, Trash2 } from "@/shared/ui/icons";
 
 const HEADER_NAME_LIMIT = 128;
 

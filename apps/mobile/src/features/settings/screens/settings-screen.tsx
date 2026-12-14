@@ -1,20 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
-import Bell from "lucide-react-native/icons/bell";
-import CreditCard from "lucide-react-native/icons/credit-card";
-import Gift from "lucide-react-native/icons/gift";
-import Info from "lucide-react-native/icons/info";
-import Languages from "lucide-react-native/icons/languages";
-import Layers2 from "lucide-react-native/icons/layers-2";
-import Lock from "lucide-react-native/icons/lock";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import Mic from "lucide-react-native/icons/mic";
-import Palette from "lucide-react-native/icons/palette";
-import Shield from "lucide-react-native/icons/shield";
-import SquareMenu from "lucide-react-native/icons/square-menu";
-import Vibrate from "lucide-react-native/icons/vibrate";
-import WandSparkles from "lucide-react-native/icons/wand-sparkles";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -27,6 +12,23 @@ import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
+import {
+  Bell,
+  CreditCard,
+  Gift,
+  Info,
+  Languages,
+  Layers2,
+  Lock,
+  MessageCircleQuestionMark,
+  MessagesSquare,
+  Mic,
+  Palette,
+  Shield,
+  SquareMenu,
+  Vibrate,
+  WandSparkles,
+} from "@/shared/ui/icons";
 
 const CREDITS_FRESH_MS = 30_000;
 

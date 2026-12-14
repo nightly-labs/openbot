@@ -1,5 +1,4 @@
 import { ListGroup, Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Children, type PropsWithChildren, type ReactNode, useState } from "react";
 import {
   type AccessibilityActionEvent,
@@ -15,6 +14,7 @@ import { useFontScale } from "@/shared/lib/font-scale";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight } from "@/shared/ui/icons";
 
 export function SettingsContent({
   children,

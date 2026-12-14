@@ -7,12 +7,6 @@ import {
 import type { EventFilter } from "@openbot/contracts/ipc-events";
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
-import Bot from "lucide-react-native/icons/bot";
-import Check from "lucide-react-native/icons/check";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Copy from "lucide-react-native/icons/copy";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -23,6 +17,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Bot, Check, ChevronDown, ChevronRight, Copy, RefreshCw } from "@/shared/ui/icons";
 
 const POINTER_PLACEHOLDER = "/action";
 const VALUE_PLACEHOLDER = "opened";

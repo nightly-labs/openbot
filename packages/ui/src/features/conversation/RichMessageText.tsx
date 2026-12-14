@@ -1,7 +1,7 @@
 import { type ChatTagKind, chatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { AppWindow, Blocks, Button, Puzzle, Split, TextQuote } from "@openbot/ui";
+import { AppWindow, ArrowUp, Blocks, Button, Puzzle, Split, TextQuote } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { usesTouchLayout } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
@@ -267,7 +267,7 @@ export function RichMessageText(props: RichMessageTextProps) {
                 </span>
                 <span class="message-citation-ref-host">{citation.host ?? citationHost(citation.url)}</span>
                 <span class="message-citation-arrow" aria-hidden="true">
-                  <CitationArrowIcon />
+                  <ArrowUp />
                 </span>
               </a>
             )}
@@ -538,14 +538,6 @@ function citationHost(value: string): string {
   } catch {
     return value;
   }
-}
-
-function CitationArrowIcon() {
-  return (
-    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
-    </svg>
-  );
 }
 
 interface AgentTagMatcher {

@@ -1,11 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Cloud from "lucide-react-native/icons/cloud";
-import Mail from "lucide-react-native/icons/mail";
-import Monitor from "lucide-react-native/icons/monitor";
 import { View } from "react-native";
 import { GlassChoice } from "@/features/onboarding/components/onboarding-glass";
 import { glassAfter, type OnboardingMotion, STAGGER_MS } from "@/features/onboarding/components/onboarding-motion";
@@ -15,10 +10,11 @@ import { useBloubStageRequest } from "@/shared/components/bloub-stage/bloub-stag
 import { BLOUB_PRIORITY } from "@/shared/components/bloub-stage/bloub-stage-store";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight, Cloud, Mail, Monitor, type OpenBotIcon } from "@/shared/ui/icons";
 
 interface ServerOption {
   id: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   title: string;
   description: string;
   onPress: () => void;

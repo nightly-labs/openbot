@@ -1,1 +1,3 @@
-export { default as ImportedGlyph } from "lucide-solid/icons/imported-glyph";
+export { IconTypes } from "solid-icons";
+
+export const DefinedGlyph = interfaceIcon("defined-glyph", () => null);

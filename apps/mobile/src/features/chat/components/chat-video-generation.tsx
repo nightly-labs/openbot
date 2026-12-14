@@ -1,9 +1,9 @@
 import type { AttachmentSummary, ImageGenerationAspectRatio, VideoGenerationInfo } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import X from "lucide-react-native/icons/x";
 import { useWindowDimensions, View } from "react-native";
 import { useText } from "@/shared/lib/text";
+import { X } from "@/shared/ui/icons";
 import { attachmentFrame, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { playbackTime } from "../model/playback-time";
 import { ChatAttachmentView } from "./chat-attachment";

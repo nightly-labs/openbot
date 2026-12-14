@@ -5,15 +5,6 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
-import ClipboardList from "lucide-react-native/icons/clipboard-list";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Keyboard from "lucide-react-native/icons/keyboard";
-import KeyboardOff from "lucide-react-native/icons/keyboard-off";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
@@ -48,6 +39,17 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  CircleQuestionMark,
+  ClipboardList,
+  Ellipsis,
+  Keyboard,
+  KeyboardOff,
+} from "@/shared/ui/icons";
 import { menuIcon } from "../model/menu-icons";
 import {
   endRemoteDesktopSession,

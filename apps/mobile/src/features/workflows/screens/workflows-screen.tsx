@@ -1,7 +1,6 @@
 import type { WorkflowSummary } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { View } from "react-native";
 import { SettingsSection } from "@/features/settings/components/settings-content";
 import { WorkflowRow } from "@/features/workflows/components/workflow-row";
@@ -16,6 +15,7 @@ import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { Plus } from "@/shared/ui/icons";
 
 const NO_IDS: readonly string[] = [];
 

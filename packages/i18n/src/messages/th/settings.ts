@@ -27,6 +27,8 @@ export const messages = {
   "settings.backgroundBlur.description": "เบลอด้านหลังเมนูและกล่องโต้ตอบ จะปิดไว้ตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
   "settings.movingFaces.title": "ใบหน้าเอเจนต์เคลื่อนไหว",
   "settings.movingFaces.description": "ใบหน้าเอเจนต์กะพริบตาและเคลื่อนไหว จะหยุดนิ่งตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
+  "settings.iconAnimations.title": "ภาพเคลื่อนไหวของไอคอน",
+  "settings.iconAnimations.description": "ไอคอนจะเด้งเมื่อคุณเลื่อนตัวชี้ไปเหนือส่วนควบคุม",
   "settings.startupAnimation.title": "แอนิเมชันตอนเริ่มต้น",
   "settings.startupAnimation.description": "แสดงแอนิเมชันเอเจนต์ระหว่างที่ OpenBot กำลังเปิด",
   "settings.logoColor.title": "สีโลโก้",

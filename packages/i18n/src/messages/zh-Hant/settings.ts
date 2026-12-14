@@ -28,6 +28,8 @@ export const messages = {
   "settings.backgroundBlur.description": "選單和對話方塊背後的模糊效果。在沒有 GPU 的電腦上預設關閉。",
   "settings.movingFaces.title": "動態智慧體面孔",
   "settings.movingFaces.description": "智慧體面孔會眨眼和移動。在沒有 GPU 的電腦上預設靜止。",
+  "settings.iconAnimations.title": "圖示動畫",
+  "settings.iconAnimations.description": "將指標移到控制元件上時，圖示會彈跳。",
   "settings.startupAnimation.title": "啟動動畫",
   "settings.startupAnimation.description": "在 OpenBot 開啟時顯示智慧體動畫。",
   "settings.logoColor.title": "徽標顏色",

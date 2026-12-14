@@ -1,23 +1,25 @@
 import { errorReference } from "@openbot/user-errors";
 import { Button, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import BellOff from "lucide-react-native/icons/bell-off";
-import Camera from "lucide-react-native/icons/camera";
-import CircleAlert from "lucide-react-native/icons/circle-alert";
-import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
-import ImageOff from "lucide-react-native/icons/image-off";
-import Lock from "lucide-react-native/icons/lock";
-import MapPinOff from "lucide-react-native/icons/map-pin-off";
-import MicOff from "lucide-react-native/icons/mic-off";
-import WifiOff from "lucide-react-native/icons/wifi-off";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { ErrorReference } from "@/shared/components/error-reference";
 import type { StatePermission } from "@/shared/components/states/state-layer-store";
 import { useText } from "@/shared/lib/text";
+import {
+  BellOff,
+  Camera,
+  CircleAlert,
+  CircleArrowUp,
+  ImageOff,
+  Lock,
+  MapPinOff,
+  MicOff,
+  type OpenBotIcon,
+  WifiOff,
+} from "@/shared/ui/icons";
 
-export const PERMISSION_ICON: Record<StatePermission, LucideIcon> = {
+export const PERMISSION_ICON: Record<StatePermission, OpenBotIcon> = {
   camera: Camera,
   microphone: MicOff,
   photos: ImageOff,
@@ -35,7 +37,7 @@ const PERMISSION_TITLE = {
 
 export type UnavailableCause = "permission" | "update" | "offline";
 
-const CAUSE_ICON: Record<UnavailableCause, LucideIcon> = {
+const CAUSE_ICON: Record<UnavailableCause, OpenBotIcon> = {
   permission: Lock,
   update: CircleArrowUp,
   offline: WifiOff,
@@ -72,7 +74,7 @@ export function InlineAction({
   );
 }
 
-function StateTile({ icon: Icon }: { icon: LucideIcon }) {
+function StateTile({ icon: Icon }: { icon: OpenBotIcon }) {
   const muted = String(useCSSVariable("--openbot-text-muted") ?? "#979797");
   return (
     <View className="size-16 items-center justify-center rounded-3xl bg-control">
@@ -88,7 +90,7 @@ function CenteredState({
   footer,
   action,
 }: {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   title: string;
   message?: string | null;
   footer?: ReactNode;
@@ -126,7 +128,7 @@ export function LoadFailedView({
   error?: unknown;
   onRetry?: () => void;
   retrying?: boolean;
-  icon?: LucideIcon;
+  icon?: OpenBotIcon;
 }) {
   const { t } = useText();
   return (

@@ -1763,7 +1763,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.wfn-hud-version .wfn-hud-button > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.wfn-hud-version .wfn-hud-button > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

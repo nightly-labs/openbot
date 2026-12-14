@@ -1,6 +1,5 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import {
@@ -26,6 +25,7 @@ import { SettingsSwitch } from "@/features/settings/components/settings-controls
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
+import { GitCommitHorizontal } from "@/shared/ui/icons";
 
 export function ServerAgentDefaultsSections({ serverId }: { serverId: string }) {
   const { t, format, errorMessage } = useText();
