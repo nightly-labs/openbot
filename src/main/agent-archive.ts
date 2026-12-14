@@ -11,7 +11,12 @@ import { Effect, Exit, Schema } from "effect";
 import { strFromU8, zipSync } from "fflate";
 import { isPathInside } from "../backend/path-containment";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveResult, archiveSync } from "./archive-effects";
-import { inspectArchive, isUnsafeArchivePath, MAX_BYTES as SKILL_MAX_BYTES } from "./skill-package";
+import {
+  inspectArchive,
+  isUnsafeArchivePath,
+  quotedSkillMarkdown,
+  MAX_BYTES as SKILL_MAX_BYTES,
+} from "./skill-package";
 
 export interface ArchiveLimits {
   files: number;
@@ -123,7 +128,12 @@ export const readSkillEffect = Effect.fn("Archive.readSkill")(function* (
     files.map(([, entry]) => entry.name),
     SKILL_MAX_BYTES,
   );
-  const read = files.map(([name, entry]) => [name, data[entry.name] ?? new Uint8Array()] as const);
+  const read = yield* archiveSync(() =>
+    files.map(([name, entry]) => {
+      const bytes = data[entry.name] ?? new Uint8Array();
+      return [name, name === "SKILL.md" ? (quotedSkillMarkdown(bytes) ?? bytes) : bytes] as const;
+    }),
+  );
   const slug = yield* archiveSync(() => inspectArchive(zipSync(Object.fromEntries(read))).slug);
   return { files: read, slug };
 });

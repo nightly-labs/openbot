@@ -41,7 +41,7 @@ import { causeHelpers } from "../backend/effect-boundary";
 import { toArrayBuffer } from "./agent-marketplace-service";
 import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
-import { isLocalSkillId, type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
+import { isLocalSkillId, type LocalSkillLibrary } from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
 import {
@@ -53,6 +53,7 @@ import {
   isRuntimeCacheFolder,
   isSkillSlugOfName,
   normalizedFiles,
+  quotedSkillMarkdown,
   readSkillArchive,
 } from "./skill-package";
 

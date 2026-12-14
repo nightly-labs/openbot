@@ -24,8 +24,10 @@ import {
   inspectSkillMarkdown,
   isUnsafeArchivePath,
   MAX_BYTES,
+  quotedSkillMarkdown,
   SKILL_FRONTMATTER,
   skillZippable,
+  withQuotedFrontmatter,
 } from "./skill-package";
 
 const API = "https://api.github.com";
@@ -204,7 +206,12 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
     if (id.length > GITHUB_SKILL_ID_MAX_LENGTH) return null;
     const bytes = yield* raw(address, address.path ? `${address.path}/SKILL.md` : "SKILL.md");
     const text = new TextDecoder("utf-8").decode(bytes);
-    const metadata = yield* Effect.result(sync(() => inspectSkillMarkdown(text)));
+    const metadata = yield* Effect.result(
+      sync(() => {
+        const markdown = new TextEncoder().encode(text);
+        return inspectSkillMarkdown(new TextDecoder("utf-8").decode(quotedSkillMarkdown(markdown) ?? markdown));
+      }),
+    );
     if (Result.isFailure(metadata)) return null;
     const skill: GithubSkill = {
       id,
@@ -293,7 +300,9 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
         { concurrency: CONCURRENCY },
       );
       const executable = new Set(own.filter((file) => file.executable).map((file) => file.path));
-      const bundle = yield* sync(() => zipSync(skillZippable(Object.fromEntries(contents), executable), { level: 6 }));
+      const bundle = yield* sync(() =>
+        withQuotedFrontmatter(zipSync(skillZippable(Object.fromEntries(contents), executable), { level: 6 })),
+      );
       const detail: MarketplaceSkillDetail = {
         ...githubSkillDetail(
           { ...address, committedAt: new Date(0).toISOString(), skills: [skill] },
