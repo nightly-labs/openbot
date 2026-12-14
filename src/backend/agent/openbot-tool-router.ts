@@ -1544,7 +1544,7 @@ export class OpenBotToolRouter {
     if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
     if (
       this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)) ||
-      this.#mailbox.answersMessagingRequest(agentId, params.turnId)
+      this.#mailbox.turnServesExternalChat(agentId, params.turnId)
     )
       return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
     const plan = yield* this.#email.planSend(params.arguments, {
@@ -3044,7 +3044,7 @@ export class OpenBotToolRouter {
     if (EMAIL_TOOL_NAMES.has(params.tool)) {
       if (
         this.#messaging.store.linkForThread(executionThreadId) ||
-        this.#mailbox.answersMessagingRequest(senderAgentId, params.turnId)
+        this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
       const workspace = this.#conversation.requireKnownAgent(senderAgentId).workspacePath;
