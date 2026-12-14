@@ -131,7 +131,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "التشبع",
   "mobile.settings.appearance.messageColorLightness": "الإضاءة",
   "mobile.settings.appearance.messageColorFooter":
-    "مع لون الوكيل، تستخدم رسائلك في دردشة وكيل لون ذلك الوكيل. مع اللون المخصص، تستخدم رسائلك في كل الدردشات اللون الذي تختاره. يتغير لون النص ليبقى سهل القراءة.",
+    "مع لون الوكيل، تستخدم رسائلك في دردشة وكيل لون ذلك الوكيل. مع اللون المخصص، تستخدم رسائلك في كل الدردشات اللون الذي تختاره. اللون المخصص هو لون الدردشة في حسابك: تراه أجهزتك الأخرى والأشخاص على خوادمك أيضًا. يتغير لون النص ليبقى سهل القراءة.",
   "mobile.settings.appearance.bubbleStyle": "نمط الفقاعات",
   "mobile.settings.appearance.bubbleStyleSolid": "مصمت",
   "mobile.settings.appearance.bubbleStyleTint": "خفيف",
@@ -641,13 +641,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "تعذّرت إزالة خادم الصوت.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "يبث OpenBot كلامك إلى ElevenLabs باستخدام رمز مميز للاستخدام مرة واحدة، وتُصدر ElevenLabs الفاتورة على حسابك. يبقى المفتاح على هذا الهاتف.",
-  "mobile.settings.agents.title": "الوكلاء",
-  "mobile.settings.agents.serversFooter": "اختر خادمًا. تظهر هنا فقط الخوادم التي أنت مالكها أو مشرف فيها.",
   "mobile.settings.agents.offline": "اتصل بهذا الخادم لتغيير إعدادات وكلائه.",
   "mobile.settings.agents.loadFailed": "تعذّرت قراءة الوكلاء.",
   "mobile.settings.agents.defaults": "الإعدادات الافتراضية",
-  "mobile.settings.agents.defaultsFooter": "يتبع الوكلاء هذه الإعدادات الافتراضية، ما لم تغيّرها لوكيل.",
-  "mobile.settings.agents.value": "الافتراضي: {value}",
   "mobile.settings.agents.on": "مفعّل",
   "mobile.settings.agents.off": "متوقف",
   "mobile.settings.agents.count": "{on} من {total} مفعّل",

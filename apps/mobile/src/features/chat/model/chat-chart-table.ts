@@ -1,6 +1,7 @@
 import {
   type ChatChartCell,
   type ChatChartSpec,
+  chatChartFenceType,
   isChatChartLanguage,
   parseChatChart,
 } from "@openbot/contracts/chat-chart";
@@ -16,9 +17,20 @@ function isCode(token: Token): token is Tokens.Code {
   return token.type === "code";
 }
 
+const parsedCharts = new WeakMap<Tokens.Code, ChatChartSpec | null>();
+
 export function closedChatChart(token: Token): ChatChartSpec | null {
   if (!isCode(token) || !isChatChartLanguage(token.lang) || !CLOSED_FENCE.test(token.raw.trimEnd())) return null;
-  return parseChatChart(token.text, token.lang);
+  const known = parsedCharts.get(token);
+  if (known !== undefined) return known;
+  const spec = parseChatChart(chatChartSource(token.text, token.lang));
+  parsedCharts.set(token, spec);
+  return spec;
+}
+
+export function chatChartSource(text: string, language: string | undefined): string {
+  const fenceType = chatChartFenceType(language);
+  return fenceType ? `type: ${fenceType}\n${text}` : text;
 }
 
 function cellText(cell: ChatChartCell, formatNumber: FormatNumber): string {
@@ -39,7 +51,12 @@ function titleToken(title: string): Tokens.Paragraph {
   return { type: "paragraph", raw: title, text: title, tokens: [strong] };
 }
 
-function chartTable(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Tokens.Table {
+export function chatChartTableTokens(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Token[] {
+  const table = chatChartTable(spec, raw, formatNumber);
+  return spec.title === "" ? [table] : [titleToken(spec.title), table];
+}
+
+export function chatChartTable(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Tokens.Table {
   const align = spec.columns.map(
     (_, index): CellAlign => (spec.rows.every((row) => typeof row[index] !== "string") ? "right" : null),
   );
@@ -52,14 +69,4 @@ function chartTable(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber
       row.map((cell, index) => tableCell(cellText(cell, formatNumber), false, align[index] ?? null)),
     ),
   };
-}
-
-export function withChatChartTables(tokens: Token[], formatNumber: FormatNumber): Token[] {
-  if (!tokens.some((token) => closedChatChart(token) !== null)) return tokens;
-  return tokens.flatMap((token) => {
-    const spec = closedChatChart(token);
-    if (!spec) return [token];
-    const table = chartTable(spec, token.raw, formatNumber);
-    return spec.title === "" ? [table] : [titleToken(spec.title), table];
-  });
 }

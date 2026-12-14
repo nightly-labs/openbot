@@ -95,6 +95,7 @@ export function createProviderRow(option: () => ProviderPickerOption, host: Prov
     }
   };
   const cancelSignIn = () => {
+    codeFallback.cancel();
     setConnectError(null);
     void Promise.resolve(host.onCancelProviderSignIn?.(option().id)).catch((error: unknown) =>
       setConnectError(errorMessage(error, t("provider.connecting.cancelFailed", { name: option().name }))),

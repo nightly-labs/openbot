@@ -841,7 +841,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get providerAvailableVersions() {
       return runtimes.providerAvailableVersions();
     },
-    onDownloadProvider: (provider) => runtimes.downloadProviderRuntime(provider),
+    onDownloadProvider: runtimes.downloadProviderRuntime,
     onCancelProviderDownload: (provider) => runtimes.cancelProviderRuntimeDownload(provider),
     onUpdateProvider: (provider) => runtimes.startProviderUpdate(provider),
     get customProviders() {

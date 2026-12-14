@@ -116,7 +116,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "飽和度",
   "mobile.settings.appearance.messageColorLightness": "亮度",
   "mobile.settings.appearance.messageColorFooter":
-    "選擇助手顏色時，助手對話中你的訊息使用該助手的顏色。選擇自定義顏色時，所有對話中你的訊息使用你選的顏色。文字顏色會自動調整，保持清晰可讀。",
+    "選擇助手顏色時，助手對話中你的訊息使用該助手的顏色。選擇自定義顏色時，所有對話中你的訊息使用你選的顏色。自定義顏色就是你帳戶的聊天顏色，你的其他裝置和你伺服器上的人也會看到它。文字顏色會自動調整，保持清晰可讀。",
   "mobile.settings.appearance.bubbleStyle": "氣泡樣式",
   "mobile.settings.appearance.bubbleStyleSolid": "純色",
   "mobile.settings.appearance.bubbleStyleTint": "淡色",
@@ -591,13 +591,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "無法移除語音伺服器。",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot 使用一次性令牌將你的語音流式傳輸給 ElevenLabs，費用由 ElevenLabs 從你的帳戶扣除。金鑰儲存在此手機上。",
-  "mobile.settings.agents.title": "助手",
-  "mobile.settings.agents.serversFooter": "選擇一台伺服器。這裡只顯示你是所有者或管理員的伺服器。",
   "mobile.settings.agents.offline": "連線該伺服器以更改其助手設定。",
   "mobile.settings.agents.loadFailed": "無法讀取助手。",
   "mobile.settings.agents.defaults": "預設值",
-  "mobile.settings.agents.defaultsFooter": "助手會遵循這些預設值，除非你為某個助手單獨更改。",
-  "mobile.settings.agents.value": "預設：{value}",
   "mobile.settings.agents.on": "開",
   "mobile.settings.agents.off": "關",
   "mobile.settings.agents.count": "{total} 箇中有 {on} 個已開啟",

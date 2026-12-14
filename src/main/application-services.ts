@@ -4053,6 +4053,7 @@ export async function createApplicationServices({
     agents: service,
     signInWaits: service.signInWaits,
     workflowNotices,
+    taskReports: service,
     agentsReady: () => agentInitialization.awaitRoster(),
     events,
     skills,

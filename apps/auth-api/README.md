@@ -217,11 +217,11 @@ is missing, out of date, or belongs to no article.
 The home page beam is a SolidJS port of
 [LaserFlow from React Bits](https://reactbits.dev/animations/laser-flow). Its license lets the
 website use it, but does not let this public repository contain it. The port is in the private
-`nightly-labs/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
+`openbot-hub/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
 builds a home page with no beam. To see the beam locally, clone it into that path:
 
 ```bash
-git clone git@github.com:nightly-labs/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
+git clone git@github.com:openbot-hub/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
 ```
 
 CI checks it out with the read-only deploy key in the `LASER_FLOW_DEPLOY_KEY` secret. Pull request

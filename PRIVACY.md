@@ -497,8 +497,9 @@ when there is no install ID.
   attempt that fails after a connection also sends the last step that finished. It also sends the short
   name of the OpenBot Signal machine that the connection used, as the connection ticket names it. The server ID, address, session, ticket and keys are not sent.
 - **Turn times.** When a turn completes, the host sends how long the message waited in the queue, how
-  long the provider took to start the turn and, when it had to start, its process, and how long until
-  the first output. These are times only; the messages are not sent.
+  long the provider took to start the turn and, when it had to start, its process, how long until
+  the first output, and how the provider session was ready for the turn (open, reopened, resumed or
+  new, with the reason). These are times and states only; the messages are not sent.
 - **Token counts.** When a turn completes, the host sends the token counts that the provider
   reported for that turn: uncached input, cached input, cache write, output, and their total. These
   come from the same records as the Usage view. When the provider reported no usage, the host sends

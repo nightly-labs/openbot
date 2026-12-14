@@ -621,6 +621,11 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "Waarmee moet deze agent helpen?",
   "mobile.agent.add.descriptionPlaceholder": "Reizen plannen, opties vergelijken of helpen met dagelijks werk.",
   "mobile.agent.add.nameRequired": "Voer een naam in voor deze agent.",
+  "mobile.agent.add.providerSetupTitle": "Stel eerst een aanbieder in",
+  "mobile.agent.add.providerSetupManage": "Open Aanbieders om hem in te stellen en maak de agent daarna opnieuw.",
+  "mobile.agent.add.providerSetupAsk":
+    "Vraag de eigenaar van de server hem in te stellen en probeer het daarna opnieuw.",
+  "mobile.agent.add.openProviders": "Aanbieders openen",
   "mobile.agent.edit.loading": "Agent laden…",
   "mobile.agent.edit.gone": "Deze agent is niet meer beschikbaar op deze host.",
   "mobile.agent.edit.failed": "OpenBot kan deze agent niet bijwerken.",

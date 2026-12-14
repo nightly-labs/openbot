@@ -119,7 +119,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Saturação",
   "mobile.settings.appearance.messageColorLightness": "Luminosidade",
   "mobile.settings.appearance.messageColorFooter":
-    "Com Cor do agente, suas mensagens no chat de um agente usam a cor dele. Com Cor personalizada, suas mensagens em todos os chats usam a cor que você escolher. A cor do texto muda para continuar legível.",
+    "Com Cor do agente, suas mensagens no chat de um agente usam a cor dele. Com Cor personalizada, suas mensagens em todos os chats usam a cor que você escolher. A cor personalizada é a cor de chat da sua conta: seus outros dispositivos e as pessoas dos seus servidores também a veem. A cor do texto muda para continuar legível.",
   "mobile.settings.appearance.bubbleStyle": "Estilo dos balões",
   "mobile.settings.appearance.bubbleStyleSolid": "Sólido",
   "mobile.settings.appearance.bubbleStyleTint": "Suave",
@@ -632,15 +632,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Não foi possível remover o servidor de voz.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "O OpenBot transmite sua fala para a ElevenLabs com um token de uso único, e a ElevenLabs cobra na sua conta. A chave fica neste celular.",
-  "mobile.settings.agents.title": "Agentes",
-  "mobile.settings.agents.serversFooter":
-    "Escolha um servidor. Aqui aparecem só os servidores em que você é proprietário ou administrador.",
   "mobile.settings.agents.offline": "Conecte-se a este servidor para alterar as configurações dos agentes.",
   "mobile.settings.agents.loadFailed": "Não foi possível ler os agentes.",
   "mobile.settings.agents.defaults": "Padrões",
-  "mobile.settings.agents.defaultsFooter":
-    "Os agentes seguem estes padrões, a menos que você os altere para um agente.",
-  "mobile.settings.agents.value": "Padrão: {value}",
   "mobile.settings.agents.on": "Ligado",
   "mobile.settings.agents.off": "Desligado",
   "mobile.settings.agents.count": "Ligado para {on} de {total}",

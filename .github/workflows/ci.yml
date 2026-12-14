@@ -2017,7 +2017,7 @@ jobs:
         if: steps.beam.outputs.present == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false
@@ -2217,6 +2217,61 @@ jobs:
           path: .openbot-build/host-d1-capture-writes/report.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Run the host D1 auth event outbox E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-auth-event-outbox
+      - name: Upload the host D1 auth event outbox report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-auth-event-outbox-report
+          path: .openbot-build/host-d1-auth-event-outbox/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 ordered writes E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-ordered-writes
+      - name: Upload the host D1 ordered writes report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-ordered-writes-report
+          path: .openbot-build/host-d1-ordered-writes/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 truth copy order E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-truth-copy-order
+      - name: Upload the host D1 truth copy order report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-truth-copy-order-report
+          path: .openbot-build/host-d1-truth-copy-order/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 mobile revoke order E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-mobile-revoke-order
+      - name: Upload the host D1 mobile revoke order report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-mobile-revoke-order-report
+          path: .openbot-build/host-d1-mobile-revoke-order/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 main guard E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-main-guard
+      - name: Upload the host D1 main guard report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-main-guard-report
+          path: .openbot-build/host-d1-main-guard/report.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Run the host D1 bookmarks E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:host-d1-bookmarks
@@ -2226,6 +2281,50 @@ jobs:
         with:
           name: host-d1-bookmarks-report
           path: .openbot-build/host-d1-bookmarks/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 statements E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-statements
+      - name: Upload the host D1 statements report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-statements-report
+          path: .openbot-build/host-d1-statements/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write stale reads E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-stale-reads
+      - name: Upload the host D1 write stale reads report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-stale-reads-report
+          path: .openbot-build/host-d1-write-stale-reads/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write host writes E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-host-writes
+      - name: Upload the host D1 write host writes report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-host-writes-report
+          path: .openbot-build/host-d1-write-host-writes/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write host reads E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-host-reads
+      - name: Upload the host D1 write host reads report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-host-reads-report
+          path: .openbot-build/host-d1-write-host-reads/report.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -2425,7 +2524,7 @@ jobs:
         if: steps.order.outputs.landing == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false

@@ -7,10 +7,13 @@ import {
   CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
   type ConversationTraceStep,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { strToU8, zlibSync } from "fflate";
+import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import type { AgentStore } from "../src/backend/agent-store";
+import { ChannelRoutineStore } from "../src/backend/channel-routine-store";
 import { ChannelStore } from "../src/backend/channel-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { MailboxStore } from "../src/backend/mailbox-store";
@@ -23,6 +26,7 @@ export interface SeedScale {
   attachments: number;
   tools: number;
   outputLines: number;
+  routines: number;
 }
 
 export const NO_SCALE: SeedScale = {
@@ -33,6 +37,7 @@ export const NO_SCALE: SeedScale = {
   attachments: 0,
   tools: 0,
   outputLines: 0,
+  routines: 0,
 };
 
 const SCALE_KEYS: readonly (keyof SeedScale)[] = [
@@ -43,6 +48,7 @@ const SCALE_KEYS: readonly (keyof SeedScale)[] = [
   "attachments",
   "tools",
   "outputLines",
+  "routines",
 ];
 
 const SCALE_LIMITS: Record<keyof SeedScale, number> = {
@@ -53,6 +59,7 @@ const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   attachments: 200,
   tools: CONVERSATION_TRACE_STEP_LIMIT,
   outputLines: 5_000,
+  routines: 20,
 };
 
 export function parseSeedScale(raw: string): SeedScale {
@@ -71,6 +78,11 @@ export function parseSeedScale(raw: string): SeedScale {
     if (name === "channelMessages") channelMessagesSet = true;
   }
   if (!channelMessagesSet) scale.channelMessages = scale.messages;
+  if (scale.routines > 0 && scale.agents === 0 && scale.channels === 0) {
+    throw new Error(
+      "--scale routines go into the scaled agents and channels, so agents or channels must be at least 1.",
+    );
+  }
   if (scale.attachments > 0 && scale.agents === 0) {
     throw new Error("--scale attachments go into the first scaled agent, so agents must be at least 1.");
   }
@@ -472,6 +484,85 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       const slice = messages.slice(start, start + 200);
       const sliceTasks = tasks.filter((task) => slice.some((message) => message.id === task.requestMessageId));
       channel = store.update(channel, { messages: slice, tasks: sliceTasks }, `dev-seed:${channelId}:${start}`);
+    }
+  }
+  seedScaledRoutines(agentStore, scale, now);
+}
+
+const SCALED_SCHEDULES: readonly RoutineSchedule[] = [
+  { kind: "daily", time: "08:30" },
+  { kind: "weekdays", time: "09:15" },
+  { kind: "weekly", weekday: 3, time: "14:00" },
+  { kind: "hourly", minute: 20 },
+  { kind: "daily", time: "18:45" },
+  { kind: "monthly", day: 12, time: "11:00" },
+];
+const SCALED_RUN_HISTORY = 6;
+const SCALED_RUN_STATUSES = ["succeeded", "succeeded", "failed", "succeeded", "cancelled", "succeeded"] as const;
+
+function scaledSchedule(index: number): RoutineSchedule {
+  return SCALED_SCHEDULES[index % SCALED_SCHEDULES.length] ?? { kind: "daily", time: "09:00" };
+}
+
+function scaledRunTimes(schedule: RoutineSchedule, now: number): string[] {
+  const step = schedule.kind === "hourly" ? 60 * 60_000 : 24 * 60 * 60_000;
+  return Array.from({ length: SCALED_RUN_HISTORY }, (_, index) =>
+    new Date(Math.floor(now / step) * step - (index + 1) * step).toISOString(),
+  );
+}
+
+function seedScaledRoutines(agentStore: AgentStore, scale: SeedScale, now: number): void {
+  if (scale.routines === 0) return;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const agentRoutines = new AgentRoutineStore(agentStore.database);
+  const channelRoutines = new ChannelRoutineStore(agentStore.database);
+  const created = new Date(now - 30 * 24 * 60 * 60_000);
+  for (let agent = 0; agent < scale.agents; agent += 1) {
+    const agentId = scaleAgentId(agent);
+    for (let index = 0; index < scale.routines; index += 1) {
+      const schedule = scaledSchedule(agent + index);
+      const routine = agentRoutines.create(
+        {
+          agentId,
+          name: `Scale routine ${agent + 1}.${index + 1}`,
+          instruction: "Write a short status note.",
+          active: false,
+          timezone,
+          schedule,
+        },
+        created,
+      );
+      scaledRunTimes(schedule, now).forEach((scheduledFor, position) => {
+        const run = agentRoutines.createRun(routine, routine.trigger.id, "scheduled", scheduledFor);
+        agentRoutines.updateRunStatus(
+          run.id,
+          SCALED_RUN_STATUSES[position % SCALED_RUN_STATUSES.length] ?? "succeeded",
+        );
+      });
+    }
+  }
+  for (let channel = 0; channel < scale.channels; channel += 1) {
+    const channelId = scaleChannelId(channel);
+    for (let index = 0; index < scale.routines; index += 1) {
+      const schedule = scaledSchedule(channel + index + 1);
+      const routine = channelRoutines.create(
+        {
+          channelId,
+          name: `Scale channel routine ${channel + 1}.${index + 1}`,
+          instruction: "Write a short status note.",
+          active: false,
+          timezone,
+          schedule,
+        },
+        created,
+      );
+      scaledRunTimes(schedule, now).forEach((scheduledFor, position) => {
+        const run = channelRoutines.createRun(routine, routine.trigger.id, "scheduled", scheduledFor);
+        channelRoutines.updateRunStatus(
+          run.id,
+          SCALED_RUN_STATUSES[position % SCALED_RUN_STATUSES.length] ?? "succeeded",
+        );
+      });
     }
   }
 }

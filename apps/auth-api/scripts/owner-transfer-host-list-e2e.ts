@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { decodeIncomingOwnerTransfers, decodeListedOwnerTransfers } from "@openbot/contracts/owner-transfer";
 import { Effect, Exit } from "effect";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import type { HostStateStore } from "../src/server/host-state";
 import { observedD1 } from "../src/server/observed-d1";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
@@ -15,6 +16,7 @@ const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const NOW = Date.parse("2026-11-28T10:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECIPIENT_EMAIL = "recipient@example.test";
+const HOST_TABLE = new RegExp(`\\b(?:${HOST_D1_TABLES.map((table) => table.name).join("|")})\\b`, "u");
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -80,6 +82,15 @@ function countedD1(database: DatabaseSync, counts: D1Counts): D1Database {
       };
     },
     dump: () => source.dump(),
+  };
+}
+
+function databaseCounts(counts: D1Counts) {
+  return {
+    statements: counts.statements,
+    batches: counts.batches,
+    host: counts.queries.filter((query) => HOST_TABLE.test(query)).length,
+    main: counts.queries.filter((query) => !HOST_TABLE.test(query)).length,
   };
 }
 
@@ -179,7 +190,7 @@ async function main() {
 
   const listed = await Effect.runPromise(plane.listHostsWithTransfers(recipient));
   const listedBody = JSON.parse(JSON.stringify(listed));
-  const listedCounts = { statements: counts.statements, batches: counts.batches };
+  const listedCounts = databaseCounts(counts);
   const transferQuery = counts.queries.find((query) => query.includes("t.to_email = ?"));
   check("the host list has the joined server", listed.hosts.map((host) => host.hostId).join(",") === "host-joined", {
     hosts: listed.hosts.map((host) => host.hostId),
@@ -196,8 +207,8 @@ async function main() {
     listedTransfers?.[0],
   );
   check(
-    "the host list and the transfers take one D1 statement",
-    listedCounts.batches === 0 && listedCounts.statements === 1,
+    "the host list and the transfers take one host statement, then one main statement for the senders and one for the payments",
+    listedCounts.batches === 0 && listedCounts.statements === 3 && listedCounts.host === 1 && listedCounts.main === 2,
     listedCounts,
   );
   const plan = transferQuery
@@ -225,10 +236,15 @@ async function main() {
 
   resetCounts(counts);
   const hostsOnly = await Effect.runPromise(plane.listHosts("user-recipient"));
+  const hostsOnlyCounts = databaseCounts(counts);
   check(
-    "the host list without transfers still takes one D1 statement",
-    hostsOnly.length === 1 && counts.statements === 1 && counts.batches === 0,
-    { statements: counts.statements, batches: counts.batches },
+    "the host list without transfers takes one host statement and one main statement",
+    hostsOnly.length === 1 &&
+      hostsOnlyCounts.statements === 2 &&
+      hostsOnlyCounts.batches === 0 &&
+      hostsOnlyCounts.host === 1 &&
+      hostsOnlyCounts.main === 1,
+    hostsOnlyCounts,
   );
 
   const oldDecoderHosts = Array.isArray(listedBody.hosts) ? listedBody.hosts.length : null;

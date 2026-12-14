@@ -445,6 +445,8 @@ export const messages = {
     "{provider} 因其安全规则拦截了此消息。如果 {provider} 也拦截你后续的消息，请开始新对话。",
   "error.provider.codexAudioRefused":
     "此模型无法收听音频，因此未接受此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。要继续，请重新发送你的请求，并让智能体在不使用声音的情况下工作。要检查声音，请在智能体的模型菜单中选择一个可以收听音频的模型。",
+  "error.provider.codexAudioUnreadable":
+    "模型无法读取此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。请重试。如果你发送了音频文件，请换一个文件。",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex 无法加载你的 ChatGPT 账户设置，因此助手已停止。请重试。如果它再次停止，请在“服务器设置 → 服务商”中为 ChatGPT 选择“重新连接”。",
   "error.provider.imageTooSmall":

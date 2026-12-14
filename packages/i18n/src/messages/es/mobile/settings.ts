@@ -122,7 +122,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Saturación",
   "mobile.settings.appearance.messageColorLightness": "Luminosidad",
   "mobile.settings.appearance.messageColorFooter":
-    "Con Color del agente, tus mensajes en el chat de un agente usan su color. Con Color personalizado, tus mensajes en todos los chats usan el color que elijas. El color del texto cambia para que siga siendo legible.",
+    "Con Color del agente, tus mensajes en el chat de un agente usan su color. Con Color personalizado, tus mensajes en todos los chats usan el color que elijas. El color personalizado es el color de chat de tu cuenta: tus otros dispositivos y las personas de tus servidores también lo ven. El color del texto cambia para que siga siendo legible.",
   "mobile.settings.appearance.bubbleStyle": "Estilo de burbuja",
   "mobile.settings.appearance.bubbleStyleSolid": "Sólido",
   "mobile.settings.appearance.bubbleStyleTint": "Tenue",
@@ -639,14 +639,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "No se pudo quitar el servidor de voz.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot transmite tu voz a ElevenLabs con un token de un solo uso, y ElevenLabs lo cobra en tu cuenta. La clave se queda en este teléfono.",
-  "mobile.settings.agents.title": "Agentes",
-  "mobile.settings.agents.serversFooter":
-    "Elige un servidor. Aquí solo aparecen los servidores en los que eres propietario o administrador.",
   "mobile.settings.agents.offline": "Conéctate a este servidor para cambiar los ajustes de sus agentes.",
   "mobile.settings.agents.loadFailed": "No se pudieron leer los agentes.",
   "mobile.settings.agents.defaults": "Predeterminados",
-  "mobile.settings.agents.defaultsFooter": "Los agentes siguen estos valores, salvo que los cambies para un agente.",
-  "mobile.settings.agents.value": "Predeterminado: {value}",
   "mobile.settings.agents.on": "Activado",
   "mobile.settings.agents.off": "Desactivado",
   "mobile.settings.agents.count": "Activado para {on} de {total}",

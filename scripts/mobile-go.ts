@@ -15,7 +15,8 @@ function currentBranch(): string {
 
 function sessionName(branch: string): string | undefined {
   const issueNumber = /-(\d+)$/.exec(branch)?.[1];
-  return issueNumber ? `Issue #${issueNumber}` : undefined;
+  if (issueNumber) return `Issue #${issueNumber}`;
+  return branch && branch !== "HEAD" ? branch : undefined;
 }
 
 const name = process.env.OPENBOT_EXPO_SESSION_NAME || sessionName(currentBranch());

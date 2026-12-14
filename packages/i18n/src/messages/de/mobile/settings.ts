@@ -122,7 +122,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Sättigung",
   "mobile.settings.appearance.messageColorLightness": "Helligkeit",
   "mobile.settings.appearance.messageColorFooter":
-    "Mit Agentenfarbe verwenden deine Nachrichten in einem Agentenchat die Farbe dieses Agenten. Mit eigener Farbe verwenden deine Nachrichten in allen Chats die gewählte Farbe. Die Textfarbe passt sich an, damit der Text lesbar bleibt.",
+    "Mit Agentenfarbe verwenden deine Nachrichten in einem Agentenchat die Farbe dieses Agenten. Mit eigener Farbe verwenden deine Nachrichten in allen Chats die gewählte Farbe. Die eigene Farbe ist die Chatfarbe deines Kontos: Deine anderen Geräte und die Personen auf deinen Servern sehen sie auch. Die Textfarbe passt sich an, damit der Text lesbar bleibt.",
   "mobile.settings.appearance.bubbleStyle": "Blasenstil",
   "mobile.settings.appearance.bubbleStyleSolid": "Voll",
   "mobile.settings.appearance.bubbleStyleTint": "Getönt",
@@ -643,15 +643,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Der Sprachserver konnte nicht entfernt werden.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot streamt deine Sprache mit einem Einmal-Token an ElevenLabs, und ElevenLabs rechnet über dein Konto ab. Der Schlüssel bleibt auf diesem Telefon.",
-  "mobile.settings.agents.title": "Agenten",
-  "mobile.settings.agents.serversFooter":
-    "Wähle einen Server. Hier stehen nur die Server, auf denen du Eigentümer oder Admin bist.",
   "mobile.settings.agents.offline": "Verbinde dich mit diesem Server, um seine Agenteneinstellungen zu ändern.",
   "mobile.settings.agents.loadFailed": "Die Agenten konnten nicht gelesen werden.",
   "mobile.settings.agents.defaults": "Standardwerte",
-  "mobile.settings.agents.defaultsFooter":
-    "Agenten folgen diesen Standardwerten, außer du änderst sie für einen Agenten.",
-  "mobile.settings.agents.value": "Standard: {value}",
   "mobile.settings.agents.on": "An",
   "mobile.settings.agents.off": "Aus",
   "mobile.settings.agents.count": "{on} von {total} an",

@@ -5,6 +5,7 @@ import { LEGACY_MEMBER_LIMITS } from "@openbot/contracts/billing";
 import { HOST_KEY_HANDOVER_LIMIT } from "@openbot/contracts/host-key-handover";
 import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { Effect } from "effect";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { observedD1 } from "../src/server/observed-d1";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
@@ -15,6 +16,7 @@ const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const NOW = Date.parse("2026-11-27T13:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VIEWER = "user-viewer";
+const HOST_TABLE = new RegExp(`\\b(?:${HOST_D1_TABLES.map((table) => table.name).join("|")})\\b`, "u");
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -30,29 +32,42 @@ async function migratedDatabase() {
 
 interface CallCounts {
   calls: number;
+  host: number;
+  main: number;
+}
+
+function resetCalls(counts: CallCounts) {
+  counts.calls = 0;
+  counts.host = 0;
+  counts.main = 0;
 }
 
 function countedD1(database: DatabaseSync, counts: CallCounts): D1Database {
   const source = sqliteD1(database);
-  const counted = (statement: D1PreparedStatement): D1PreparedStatement => {
+  const counted = (statement: D1PreparedStatement, query: string): D1PreparedStatement => {
     const { bind, first, all, run } = statement;
-    statement.bind = (...values: unknown[]) => counted(bind(...values));
-    statement.first = <T>(column?: string) => {
+    const call = () => {
       counts.calls += 1;
+      if (HOST_TABLE.test(query)) counts.host += 1;
+      else counts.main += 1;
+    };
+    statement.bind = (...values: unknown[]) => counted(bind(...values), query);
+    statement.first = <T>(column?: string) => {
+      call();
       return column === undefined ? first<T>() : first<T>(column);
     };
     statement.all = <T>() => {
-      counts.calls += 1;
+      call();
       return all<T>();
     };
     statement.run = <T>() => {
-      counts.calls += 1;
+      call();
       return run<T>();
     };
     return statement;
   };
   return {
-    prepare: (query: string) => counted(source.prepare(query)),
+    prepare: (query: string) => counted(source.prepare(query), query),
     batch: (statements) => {
       counts.calls += statements.length;
       return source.batch(statements);
@@ -61,7 +76,7 @@ function countedD1(database: DatabaseSync, counts: CallCounts): D1Database {
     withSession: (constraintOrBookmark) => {
       const session = source.withSession(constraintOrBookmark);
       return {
-        prepare: (query: string) => counted(session.prepare(query)),
+        prepare: (query: string) => counted(session.prepare(query), query),
         batch: (statements) => {
           counts.calls += statements.length;
           return session.batch(statements);
@@ -161,7 +176,7 @@ async function main() {
   const ticketKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const publicJwk = await crypto.subtle.exportKey("jwk", ticketKeys.publicKey);
   const privateJwk = await crypto.subtle.exportKey("jwk", ticketKeys.privateKey);
-  const counts: CallCounts = { calls: 0 };
+  const counts: CallCounts = { calls: 0, host: 0, main: 0 };
   const plane = new RemoteControlPlane(
     {
       DB: observedD1(countedD1(database, counts)),
@@ -208,13 +223,19 @@ async function main() {
       licensedHandovers.at(-1)?.publicKey === "key-0",
     { first: licensedHandovers[0]?.publicKey, last: licensedHandovers.at(-1)?.publicKey },
   );
-  check("four servers take one D1 statement", counts.calls === 1, { calls: counts.calls });
+  check("four servers take one host statement and one main statement", counts.host === 1 && counts.main === 1, {
+    ...counts,
+  });
 
-  counts.calls = 0;
+  resetCalls(counts);
   const single = await Effect.runPromise(plane.listHosts("owner-default"));
-  check("one server also takes one D1 statement", single.length === 1 && counts.calls === 1, { calls: counts.calls });
+  check(
+    "one server also takes one host statement and one main statement",
+    single.length === 1 && counts.host === 1 && counts.main === 1,
+    { ...counts },
+  );
 
-  counts.calls = 0;
+  resetCalls(counts);
   const none = await Effect.runPromise(plane.listHosts("user-unknown"));
   check("an account with no servers reads the replica, then the primary", none.length === 0 && counts.calls === 2, {
     calls: counts.calls,

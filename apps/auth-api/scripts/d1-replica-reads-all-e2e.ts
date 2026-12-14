@@ -1382,14 +1382,19 @@ async function measure() {
     const list = answer.body[field];
     return Array.isArray(list) ? list.map((entry) => (isDynamicRecord(entry) ? entry.transferId : null)) : null;
   };
-  const transferReads = (answer: Answer) => answer.statements.filter((entry) => /\bfrom_email\b/u.test(entry.sql));
+  const transferReads = (answer: Answer) =>
+    answer.statements.filter((entry) => /\bincoming_owner_transfers\b/u.test(entry.sql));
+  const senderReads = (answer: Answer) =>
+    answer.statements.filter((entry) => /^SELECT id, email, name FROM users WHERE id IN/u.test(entry.sql));
+  const replicaReads = (entries: readonly Statement[]) =>
+    entries.length === 1 && entries.every((entry) => entry.instance === "replica" && !entry.write);
   const listedWithTransfers = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
   const listedTransferReads = transferReads(listedWithTransfers);
   const listedFirstTransfer = Array.isArray(listedWithTransfers.body.pendingIncomingTransfers)
     ? listedWithTransfers.body.pendingIncomingTransfers[0]
     : null;
   check(
-    "a host list reads the servers and the pending owner transfers in one replica statement",
+    "a host list reads the servers and the pending owner transfers in one replica host statement, and the senders in one replica main statement",
     listedWithTransfers.status === 200 &&
       Array.isArray(listedWithTransfers.body.hosts) &&
       listedWithTransfers.body.hosts.some((host) => isDynamicRecord(host) && host.hostId === HOST_ID) &&
@@ -1402,7 +1407,8 @@ async function measure() {
       listedTransferReads.length === 1 &&
       listedTransferReads.every(
         (entry) => entry.instance === "replica" && /\bremote_memberships\b/u.test(entry.sql) && !entry.write,
-      ),
+      ) &&
+      replicaReads(senderReads(listedWithTransfers)),
     {
       status: listedWithTransfers.status,
       body: listedWithTransfers.body,
@@ -1421,14 +1427,14 @@ async function measure() {
   await catchUp();
   const serverlessList = serverless.token ? await send("/v2/remote/hosts", { token: serverless.token }) : null;
   check(
-    "a host list of an account with no server answers its pending transfer from the same statement",
+    "a host list of an account with no server answers its pending transfer from the same host statement and one sender read",
     serverlessList?.status === 200 &&
       Array.isArray(serverlessList.body.hosts) &&
       serverlessList.body.hosts.length === 0 &&
       JSON.stringify(transferIds(serverlessList, "pendingIncomingTransfers")) ===
         JSON.stringify(["transfer-serverless"]) &&
-      transferReads(serverlessList).length === 1 &&
-      transferReads(serverlessList).every((entry) => entry.instance === "replica" && !entry.write),
+      replicaReads(transferReads(serverlessList)) &&
+      replicaReads(senderReads(serverlessList)),
     {
       status: serverlessList?.status,
       body: serverlessList?.body,

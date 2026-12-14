@@ -25,6 +25,10 @@ export function setD1SplitDefer(defer: (work: Promise<void>) => void): void {
   deferWork = defer;
 }
 
+export function deferD1SplitWork(work: Promise<void>): void {
+  deferWork(work);
+}
+
 const DEFAULT_COMPARE_SAMPLE = 100;
 const MAX_PENDING_COMPARES = 500;
 
