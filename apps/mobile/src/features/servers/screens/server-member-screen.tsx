@@ -112,7 +112,7 @@ export function ServerMemberScreen() {
           footer={
             manageable
               ? t("mobile.server.members.roleHint")
-              : member.role === "owner"
+              : member.role === "owner" && !transfersOwnership
                 ? t("mobile.server.members.ownerHint")
                 : undefined
           }
@@ -195,7 +195,7 @@ export function ServerMemberScreen() {
           </SettingsSection>
         ) : null}
         {transfersOwnership ? (
-          <SettingsSection>
+          <SettingsSection footer={t("mobile.server.ownerTransfer.lede")}>
             <SettingsRow
               onPress={() => router.push({ pathname: "/server-settings/owner-transfer", params: { serverId } })}
             >
