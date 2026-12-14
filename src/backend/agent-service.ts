@@ -8947,7 +8947,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       }
     }
     const lostOwner =
-      !mayStop && !executionThreadId && (yield* this.#providers.agentProcessLost(agent))
+      !mayStop && !executionThreadId && (yield* this.#providers.agentProcessLost(agent, this.#turn.turnClient(turnId)))
         ? this.#conversation.snapshotWithTurn(agentId, turnId)
         : undefined;
     if (lostOwner) {

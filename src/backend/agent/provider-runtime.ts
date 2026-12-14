@@ -2867,10 +2867,19 @@ export class ProviderRuntime implements ProviderPort {
   readonly agentProcessLost = Effect.fn("ProviderRuntime.agentProcessLost")(function* (
     this: ProviderRuntime,
     agent: AgentSummary,
+    turnClient: AgentClient | undefined,
   ) {
     yield* this.#awaitConfinedStart(agent.id);
-    return !this.#confined.has(agent.id) && this.#ownProcessFor(agent) !== null;
+    if (this.#confined.has(agent.id) || this.#ownProcessFor(agent) === null) return false;
+    return turnClient === undefined || !this.#tracksClient(turnClient);
   }).bind(this);
+
+  #tracksClient(client: AgentClient): boolean {
+    return (
+      [...this.#clients.values()].includes(client) ||
+      [...this.#confined.values()].some((confined) => confined.client === client)
+    );
+  }
 
   readonly #awaitConfinedStart = Effect.fn("ProviderRuntime.awaitConfinedStart")(function* (
     this: ProviderRuntime,
