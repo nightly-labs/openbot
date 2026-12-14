@@ -3763,6 +3763,10 @@ export class TurnLifecycle {
           (running?.startedBackgroundWork === true &&
             (yield* (running.client.wakesAfterBackgroundWork?.(threadId) ?? Effect.succeed(false)).pipe(
               Effect.orElseSucceed(() => false),
+            ))) ||
+          (running !== undefined &&
+            (yield* (running.client.wakesAfterBackgroundWorkOf?.(threadId, requestTurns) ?? Effect.succeed(false)).pipe(
+              Effect.orElseSucceed(() => false),
             ))))
           ? "no"
           : planMode;

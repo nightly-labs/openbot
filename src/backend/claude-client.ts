@@ -1122,6 +1122,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return this.holdsBackgroundWork(threadId);
   }
 
+  wakesAfterBackgroundWorkOf(
+    threadId: string,
+    turnIds: ReadonlySet<string>,
+  ): Effect.Effect<boolean, ProviderClientOperationError> {
+    return Effect.sync(() => {
+      const thread = this.#threads.get(threadId);
+      if (!thread) return false;
+      const startedByTurns = (origin: string | typeof SUBAGENT_OWNED_TASK | null | undefined) =>
+        isString(origin) && turnIds.has(origin);
+      return (
+        (thread.backgroundTasks > 0 &&
+          thread.backgroundRoster.some((task) => startedByTurns(thread.taskTurns.get(task.id)))) ||
+        (thread.awaitsResultTurn && thread.endedTaskTurns.some(startedByTurns))
+      );
+    });
+  }
+
   readonly wakeAfterLostWork = Effect.fn("ClaudeAgentClient.wakeAfterLostWork")(function* (
     this: ClaudeAgentClient,
     threadId: string,
