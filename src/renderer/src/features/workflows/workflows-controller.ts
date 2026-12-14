@@ -493,8 +493,11 @@ export function createWorkflowsController(
     setEmpty(false);
     const known = cached(workflowId);
     if (known) show(known);
-    const opened = await readOpening(workflowId, ticket, listed);
-    if (!opened && !disposed && ticket === opens && stored() === undefined) showEmpty();
+    try {
+      await readOpening(workflowId, ticket, listed);
+    } finally {
+      if (!disposed && ticket === opens && stored() === undefined) showEmpty();
+    }
   };
 
   const loadAfterWrites = (task: () => Promise<unknown>) => {
