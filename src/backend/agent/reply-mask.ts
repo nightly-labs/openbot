@@ -20,8 +20,7 @@ export interface FinishedReply extends ReplyOwner {
 }
 
 interface MaskedStream extends ReplyOwner {
-  raw: string;
-  settledRaw: number;
+  pending: string;
   settledText: string;
 }
 
@@ -34,13 +33,13 @@ export class ReplyMask {
   }
 
   append(owner: ReplyOwner, messageId: string, shown: string, delta: string): string {
-    const stream = this.#streams.get(messageId) ?? { ...owner, raw: shown, settledRaw: 0, settledText: "" };
+    const stream = this.#streams.get(messageId) ?? { ...owner, pending: shown, settledText: "" };
     this.#streams.set(messageId, stream);
-    stream.raw += delta;
+    stream.pending += delta;
     const textMask = this.#textMask();
     settle(stream, textMask.mask);
-    const tail = textMask.mask(stream.raw.slice(stream.settledRaw));
-    return stream.settledText + tail.slice(0, lastSpaceEnd(tail, 0, tail.length - textMask.holdBack));
+    const tail = textMask.mask(stream.pending);
+    return stream.settledText + tail.slice(0, lastSpaceEnd(tail, tail.length - textMask.holdBack));
   }
 
   complete(messageId: string, text: string): string {
@@ -57,7 +56,7 @@ export class ReplyMask {
       threadId: stream.threadId,
       turnId: stream.turnId,
       messageId,
-      text: stream.settledText + this.#textMask().mask(stream.raw.slice(stream.settledRaw)),
+      text: stream.settledText + this.#textMask().mask(stream.pending),
     };
   }
 
@@ -76,32 +75,35 @@ export class ReplyMask {
   }
 }
 
-function settle(stream: MaskedStream, mask: (text: string) => string): void {
-  const boundary = settledBoundary(stream.raw, stream.settledRaw);
-  if (boundary <= stream.settledRaw) return;
-  const settled = mask(stream.raw.slice(stream.settledRaw, boundary));
-  const forced = stream.raw.length - stream.settledRaw > LONGEST_PEM_BLOCK;
-  const keepsMatches = settled + mask(stream.raw.slice(boundary)) === mask(stream.raw.slice(stream.settledRaw));
-  if (!forced && !keepsMatches) return;
-  stream.settledText += settled;
-  stream.settledRaw = boundary;
+export function copyReplyFragment(text: string): string {
+  return Buffer.from(text, "utf16le").toString("utf16le");
 }
 
-function settledBoundary(raw: string, settled: number): number {
+function settle(stream: MaskedStream, mask: (text: string) => string): void {
+  const boundary = settledBoundary(stream.pending);
+  if (boundary <= 0) return;
+  const settled = mask(stream.pending.slice(0, boundary));
+  const tail = stream.pending.slice(boundary);
+  if (stream.pending.length <= LONGEST_PEM_BLOCK && settled + mask(tail) !== mask(stream.pending)) return;
+  stream.settledText += copyReplyFragment(settled);
+  stream.pending = tail;
+}
+
+function settledBoundary(raw: string): number {
   const distant = raw.length - SETTLED_DISTANCE;
-  const limit = settleLimit(raw, settled, distant);
-  const boundary = lastSpaceEnd(raw, settled, limit);
-  if (boundary > settled || limit < distant || raw.length - settled <= LONGEST_TAIL) return boundary;
+  const limit = settleLimit(raw, distant);
+  const boundary = lastSpaceEnd(raw, limit);
+  if (boundary > 0 || limit < distant || raw.length <= LONGEST_TAIL) return boundary;
   return distant;
 }
 
-function lastSpaceEnd(raw: string, settled: number, limit: number): number {
-  for (let index = limit; index > settled; index -= 1) if (SPACE.test(raw.charAt(index - 1))) return index;
-  return settled;
+function lastSpaceEnd(raw: string, limit: number): number {
+  for (let index = limit; index > 0; index -= 1) if (SPACE.test(raw.charAt(index - 1))) return index;
+  return 0;
 }
 
-function settleLimit(raw: string, settled: number, distant: number): number {
-  let start = raw.indexOf(PEM_START, settled);
+function settleLimit(raw: string, distant: number): number {
+  let start = raw.indexOf(PEM_START);
   while (start !== -1 && start < distant) {
     const endLine = raw.indexOf(PEM_END, start);
     const close = endLine === -1 ? -1 : raw.indexOf(PEM_DASHES, endLine + PEM_END.length);
