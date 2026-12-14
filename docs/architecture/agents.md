@@ -1410,8 +1410,8 @@ model or an unsupported effort is an error that names the valid values; OpenBot 
 it creates the agent. Without a provider and a model, the new agent starts on the calling agent's
 provider, model, reasoning effort and account, so a team that one agent creates runs where that agent
 runs. OpenBot finds the caller's model in the models of the caller's account, so a model that only a
-second account serves is inherited too (#31175). A request that names the caller's own provider and
-model also gets the caller's account. For every other named model, the account choice is the
+second account serves is inherited too (#31175). A request that names the caller's own model, with
+no provider or with the caller's provider, also gets the caller's account. For every other named model, the account choice is the
 same as before: the provider's own sign-in, or an account of its pool.
 When the caller's provider no longer lists its model, the new agent starts on the user's default only
 when that default is the caller's provider. When it is another provider, when the caller's provider

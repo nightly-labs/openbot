@@ -629,6 +629,7 @@ try {
   };
   const inheritedTeammate = await createdBy("Inherited teammate", {});
   const namedTeammate = await createdBy("Named teammate", { provider: "codex", model: ACCOUNT_MODEL });
+  const modelTeammate = await createdBy("Model teammate", { model: ACCOUNT_MODEL });
   pass(
     "create_agent with no provider and no model gives the caller's model, effort and account",
     inheritedTeammate.call.success &&
@@ -646,7 +647,15 @@ try {
       namedTeammate.agent.providerAccountId === second.id,
     `${namedTeammate.call.text}\n${JSON.stringify(namedTeammate.agent ?? null)}`,
   );
-  for (const teammate of [inheritedTeammate.agent, namedTeammate.agent]) {
+  pass(
+    "create_agent with only the caller's own model gives the caller's account",
+    modelTeammate.call.success &&
+      modelTeammate.agent?.provider === "codex" &&
+      modelTeammate.agent.model === ACCOUNT_MODEL &&
+      modelTeammate.agent.providerAccountId === second.id,
+    `${modelTeammate.call.text}\n${JSON.stringify(modelTeammate.agent ?? null)}`,
+  );
+  for (const teammate of [inheritedTeammate.agent, namedTeammate.agent, modelTeammate.agent]) {
     if (!teammate) continue;
     await waitFor(`${teammate.name}'s first turn to end`, () => idle(teammate.id));
     await runCauseEffect(agents.deleteAgent(teammate.id));
