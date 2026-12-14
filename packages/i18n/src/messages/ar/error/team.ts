@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "إخفاء الوكلاء غير مدعوم في هذا الاتصال.",
   "error.team.agentColorsUnsupported": "هذا الاتصال لا يدعم ألوان الوكلاء.",
   "error.team.agentVoicesUnsupported": "هذا الاتصال لا يدعم أصوات الوكلاء.",
+  "error.team.voiceAudioUnsupported": "لا يمكن لهذا الاتصال إرسال التسجيلات الصوتية إلى النماذج.",
   "error.team.chatColorsUnsupported": "ألوان الدردشة غير مدعومة في هذا الاتصال.",
   "error.team.routineRunPlaceUnsupported": "لا يمكن لهذا الاتصال تغيير مكان تشغيل المهمة الدورية.",
   "error.team.routinePauseReasonsUnsupported": "لا يمكن لهذا الاتصال عرض سبب إيقاف المهمة الدورية مؤقتًا.",
