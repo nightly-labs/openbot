@@ -56,6 +56,7 @@ function WaitSummary(props: ChannelMessageWaitListProps) {
   const [open, setOpen] = createSignal(false);
   const expanded = () => (open() ? "true" : "false");
   const panelId = createUniqueId();
+  const controls = () => (open() ? panelId : undefined);
   const agent = (agentId: string) => props.agents.find((candidate) => candidate.id === agentId);
   const agentIds = createMemo(() => [...new Set(props.waits.map((wait) => wait.agentId))]);
   const faces = () => agentIds().slice(0, SUMMARY_FACES);
@@ -71,19 +72,21 @@ function WaitSummary(props: ChannelMessageWaitListProps) {
         size="xs"
         class="channel-message-wait channel-wait-summary"
         aria-expanded={expanded()}
-        aria-controls={panelId}
+        aria-controls={controls()}
         onClick={() => {
           setOpen((current) => !current);
         }}
       >
         <Hourglass aria-hidden="true" />
-        <span role="status">{t("channel.conversation.waitingCount", { count: props.waits.length })}</span>
+        <span>{t("channel.conversation.waitingCount", { count: props.waits.length })}</span>
         <span class="channel-wait-faces" aria-hidden="true">
           <For each={faces()}>
             {(agentId) => <AgentAvatar agent={agent(agentId)} seed={agent(agentId)?.avatarSeed ?? agentId} />}
           </For>
           <Show when={hiddenFaces() > 0}>
-            <span class="channel-wait-faces-count">+{hiddenFaces()}</span>
+            <span class="channel-wait-faces-count">
+              {t("channel.conversation.moreWaiting", { count: hiddenFaces() })}
+            </span>
           </Show>
         </span>
         <ChevronDown class="channel-wait-chevron" aria-hidden="true" />

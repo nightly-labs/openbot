@@ -34,6 +34,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "사용 한도에 도달했어요",
   "channel.conversation.waitReasonLimitReset": "{reset}까지 사용 한도에 도달했어요",
   "channel.conversation.workingNow": "작업 중: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "삭제된 채널이에요. 미리보기만 가능해요.",
   "channel.composer.label": "채널에 메시지 보내기",
   "channel.composer.placeholder": "{name}에 메시지 보내기",

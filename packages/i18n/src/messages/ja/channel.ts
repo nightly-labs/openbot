@@ -33,6 +33,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "使用上限に達しています",
   "channel.conversation.waitReasonLimitReset": "{reset} まで使用上限に達しています",
   "channel.conversation.workingNow": "作業中: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "削除済みのチャンネルです。プレビューのみです。",
   "channel.composer.label": "チャンネルへのメッセージ",
   "channel.composer.placeholder": "{name} へのメッセージ",

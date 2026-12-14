@@ -34,6 +34,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "Kullanım sınırına ulaştı",
   "channel.conversation.waitReasonLimitReset": "{reset} saatine kadar kullanım sınırında",
   "channel.conversation.workingNow": "Şu an çalışanlar: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "Silinen kanal. Yalnızca önizleme.",
   "channel.composer.label": "Kanal için mesaj",
   "channel.composer.placeholder": "{name} için mesaj yazın",

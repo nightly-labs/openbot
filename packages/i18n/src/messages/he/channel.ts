@@ -33,6 +33,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "הגיע למגבלת השימוש",
   "channel.conversation.waitReasonLimitReset": "הגיע למגבלת השימוש עד {reset}",
   "channel.conversation.workingNow": "עובדים עכשיו: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "הערוץ נמחק. תצוגה בלבד.",
   "channel.composer.label": "הודעה לערוץ",
   "channel.composer.placeholder": "הודעה אל {name}",

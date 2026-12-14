@@ -41,6 +41,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "وصل إلى حد الاستخدام",
   "channel.conversation.waitReasonLimitReset": "وصل إلى حد الاستخدام حتى {reset}",
   "channel.conversation.workingNow": "يعمل الآن: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "قناة محذوفة. معاينة فقط.",
   "channel.composer.label": "رسالة إلى القناة",
   "channel.composer.placeholder": "راسل {name}",

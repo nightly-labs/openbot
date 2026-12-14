@@ -33,6 +33,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "已達到使用額度",
   "channel.conversation.waitReasonLimitReset": "已達到使用額度，{reset} 恢復",
   "channel.conversation.workingNow": "正在工作：{names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "頻道已刪除。僅可預覽。",
   "channel.composer.label": "發給頻道的訊息",
   "channel.composer.placeholder": "給 {name} 發訊息",

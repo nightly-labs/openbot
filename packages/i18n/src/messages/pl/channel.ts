@@ -39,6 +39,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "Osiągnął limit użycia",
   "channel.conversation.waitReasonLimitReset": "Osiągnął limit użycia do {reset}",
   "channel.conversation.workingNow": "Teraz pracują: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "Usunięty kanał. Tylko podgląd.",
   "channel.composer.label": "Wiadomość do kanału",
   "channel.composer.placeholder": "Wiadomość do: {name}",

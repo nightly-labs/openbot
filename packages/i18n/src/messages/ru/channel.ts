@@ -39,6 +39,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "Достиг лимита использования",
   "channel.conversation.waitReasonLimitReset": "Достиг лимита использования до {reset}",
   "channel.conversation.workingNow": "Сейчас работают: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "Канал удалён. Доступен только просмотр.",
   "channel.composer.label": "Написать в канал",
   "channel.composer.placeholder": "Сообщение для {name}",

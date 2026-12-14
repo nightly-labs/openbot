@@ -32,6 +32,7 @@ export const messages = {
   "channel.conversation.waitReasonLimit": "已达到使用额度",
   "channel.conversation.waitReasonLimitReset": "已达到使用额度，{reset} 恢复",
   "channel.conversation.workingNow": "正在工作：{names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "频道已删除。仅可预览。",
   "channel.composer.label": "发给频道的消息",
   "channel.composer.placeholder": "给 {name} 发消息",

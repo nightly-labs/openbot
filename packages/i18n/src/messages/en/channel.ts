@@ -33,6 +33,7 @@ export const messages = defineMessages("channel", {
   "channel.conversation.waitReasonLimit": "Is at its usage limit",
   "channel.conversation.waitReasonLimitReset": "Is at its usage limit until {reset}",
   "channel.conversation.workingNow": "Working now: {names}",
+  "channel.conversation.moreWaiting": "+{count}",
   "channel.conversation.archivedNotice": "Deleted channel. Preview only.",
   "channel.composer.label": "Message to channel",
   "channel.composer.placeholder": "Message {name}",
