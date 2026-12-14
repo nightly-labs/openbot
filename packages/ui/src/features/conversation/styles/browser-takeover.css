@@ -312,10 +312,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Shorten the motion tokens instead of setting transition-duration on every element.
-     transition-property defaults to all, so a universal transition-duration turns every
-     style change on every element into a transition, and a page switch spends most of
-     its time in layout. Transitions stay above 0s so transitionend still fires. */
   :root {
     --openbot-duration-fast: 0.01ms;
     --openbot-duration-dialog: 0.01ms;
