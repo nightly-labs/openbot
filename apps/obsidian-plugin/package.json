@@ -19,7 +19,7 @@
     "emoji-test-regex-pattern": "2.6.0",
     "esbuild": "0.28.2",
     "fflate": "catalog:",
-    "obsidian": "1.14.4",
+    "obsidian": "1.16.0",
     "typescript": "catalog:"
   }
 }
