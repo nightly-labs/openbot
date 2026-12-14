@@ -1998,12 +1998,17 @@ export function createConversationViewScope(props: ConversationProps) {
         setActiveRightPanel("browser");
         return;
       }
-      if (!sidePanelMaximized() && threadSearchOpen() && sideThreadOpen()) {
+      if (sidePanelMaximized()) {
+        event.preventDefault();
+        hideBrowserPanel();
+        return;
+      }
+      if (threadSearchOpen() && sideThreadOpen()) {
         event.preventDefault();
         threadSearch.closeChatSearch();
         return;
       }
-      if (!sidePanelMaximized() && chatSearchOpen() && !sideThreadOpen()) {
+      if (chatSearchOpen() && !sideThreadOpen()) {
         event.preventDefault();
         closeChatSearch();
         return;

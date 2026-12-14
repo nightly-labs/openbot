@@ -232,6 +232,13 @@
     > :is(.settings-panel, .browser-panel) {
     background: var(--window-glass-card);
   }
+
+  :root[data-openbot-window-glass]
+    .chat-backdrop
+    + .app-window
+    > .app-frame-edge[data-window-page-kind="settings"]::before {
+    background: var(--window-glass-surface-raised);
+  }
 }
 
 :root[data-openbot-window-glass] .app-window > .app-frame-edge > .sidebar,
