@@ -340,6 +340,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Browsertabblad {name} tonen",
   "mobile.chat.markdown.openFile": "Bestand {name} openen",
   "mobile.chat.markdown.openFileFailed": "Kan bestand niet openen",
+  "mobile.chat.markdown.dashboardPage": "Dashboardpagina {name}",
+  "mobile.chat.markdown.dashboardPageOnComputer": "Open deze pagina in OpenBot op een computer of in de web-app.",
   "mobile.chat.markdown.folderLink":
     "Deze link verwijst naar een map. De telefoon kan alleen bestanden openen. Vraag de agent om een link naar een bestand in de map.",
   "mobile.chat.message.reply": "Antwoorden",

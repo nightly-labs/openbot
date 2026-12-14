@@ -458,6 +458,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "إظهار علامة تبويب المتصفح {name}",
   "mobile.chat.markdown.openFile": "فتح الملف {name}",
   "mobile.chat.markdown.openFileFailed": "تعذر فتح الملف",
+  "mobile.chat.markdown.dashboardPage": "صفحة لوحة المعلومات {name}",
+  "mobile.chat.markdown.dashboardPageOnComputer": "افتح هذه الصفحة في OpenBot على حاسوب أو في تطبيق الويب.",
   "mobile.chat.markdown.folderLink":
     "يشير هذا الرابط إلى مجلد. يمكن للهاتف فتح الملفات فقط. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
   "mobile.chat.message.reply": "رد",

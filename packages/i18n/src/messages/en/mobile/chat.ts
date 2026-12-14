@@ -375,6 +375,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.markdown.openBrowserTab": "Show browser tab {name}",
   "mobile.chat.markdown.openFile": "Open file {name}",
   "mobile.chat.markdown.openFileFailed": "Could not open file",
+  "mobile.chat.markdown.dashboardPage": "Dashboard page {name}",
+  "mobile.chat.markdown.dashboardPageOnComputer": "Open this page in OpenBot on a computer or in the web app.",
   "mobile.chat.markdown.folderLink":
     "This link points to a folder. The phone can open only files. Ask the agent for a link to a file in the folder.",
   "mobile.chat.message.reply": "Reply",

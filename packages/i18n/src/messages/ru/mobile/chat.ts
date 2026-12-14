@@ -441,6 +441,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Показать вкладку браузера {name}",
   "mobile.chat.markdown.openFile": "Открыть файл {name}",
   "mobile.chat.markdown.openFileFailed": "Не удалось открыть файл",
+  "mobile.chat.markdown.dashboardPage": "Страница панели {name}",
+  "mobile.chat.markdown.dashboardPageOnComputer": "Откройте эту страницу в OpenBot на компьютере или в веб-приложении.",
   "mobile.chat.markdown.folderLink":
     "Эта ссылка ведёт на папку. Телефон может открывать только файлы. Попросите агента дать ссылку на файл в этой папке.",
   "mobile.chat.message.reply": "Ответить",

@@ -7,6 +7,7 @@ import {
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
+import { dashboardPageLinkId } from "@openbot/contracts/ipc";
 import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
@@ -17,10 +18,12 @@ import Check from "lucide-react-native/icons/check";
 import Copy from "lucide-react-native/icons/copy";
 import FileText from "lucide-react-native/icons/file-text";
 import Globe from "lucide-react-native/icons/globe";
+import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import type { Token, Tokens } from "marked";
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   type ColorValue,
   Platform,
   Pressable,
@@ -225,6 +228,8 @@ const FILE_TONE_COLORS: Record<FileReferenceTone, [string, string]> = {
   default: ["--openbot-file-default", "--openbot-file-default-soft"],
 };
 
+const DASHBOARD_PAGE_TONE: [string, string] = ["--openbot-file-blue", "--openbot-file-blue-soft"];
+
 function CodeFileReference({
   text,
   presentation,
@@ -281,6 +286,33 @@ function LinkFileReference({
   );
 }
 
+function DashboardPageReference({
+  token,
+  presentation,
+  inRow = false,
+}: {
+  token: Tokens.Link;
+  presentation: TextPresentation;
+  inRow?: boolean;
+}) {
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text));
+  return (
+    <ReferenceChip
+      tone={DASHBOARD_PAGE_TONE}
+      badge={(color, soft) => (
+        <View className="h-4 min-w-4 items-center justify-center rounded px-0.5" style={{ backgroundColor: soft }}>
+          <LayoutDashboard size={11} color={color} />
+        </View>
+      )}
+      label={label}
+      actionLabel={presentation.t("mobile.chat.markdown.dashboardPage", { name: label })}
+      open={() => Alert.alert(label, currentText().t("mobile.chat.markdown.dashboardPageOnComputer"))}
+      presentation={presentation}
+      inRow={inRow}
+    />
+  );
+}
+
 function FileReference({
   name,
   label,
@@ -294,13 +326,43 @@ function FileReference({
   presentation: TextPresentation;
   inRow: boolean;
 }) {
-  const [color, soft] = useCSSVariable(FILE_TONE_COLORS[fileReferenceTone(name)]);
+  return (
+    <ReferenceChip
+      tone={FILE_TONE_COLORS[fileReferenceTone(name)]}
+      badge={(color, soft) => <FileBadge name={name} color={color} soft={soft} />}
+      label={label}
+      actionLabel={presentation.t("mobile.chat.markdown.openFile", { name })}
+      open={open}
+      presentation={presentation}
+      inRow={inRow}
+    />
+  );
+}
+
+function ReferenceChip({
+  tone,
+  badge,
+  label,
+  actionLabel,
+  open,
+  presentation,
+  inRow,
+}: {
+  tone: [string, string];
+  badge: (color: string, soft: string) => ReactNode;
+  label: string;
+  actionLabel: string;
+  open: (() => void) | null;
+  presentation: TextPresentation;
+  inRow: boolean;
+}) {
+  const [color, soft] = useCSSVariable(tone);
   const small = presentation.type === "body-sm";
   const Chip = open ? Pressable : View;
   const control = open
     ? {
         accessibilityRole: "button" as const,
-        accessibilityLabel: presentation.t("mobile.chat.markdown.openFile", { name }),
+        accessibilityLabel: actionLabel,
         onPress: open,
       }
     : null;
@@ -314,7 +376,7 @@ function FileReference({
           accessible={false}
           {...(control ? { onPress: control.onPress } : null)}
         >
-          <FileBadge name={name} color={String(color)} soft={String(soft)} />
+          {badge(String(color), String(soft))}
         </Chip>
         <Text style={{ color: String(color), fontWeight: "600", ...(small ? { fontSize: 12 } : null) }} {...control}>
           {`${WORD_JOINER}${label}`}
@@ -329,7 +391,7 @@ function FileReference({
       style={inlineChipStyle(presentation, small ? 16 : CHAT_TEXT_STYLES[presentation.type].lineHeight, inRow)}
       {...control}
     >
-      <FileBadge name={name} color={String(color)} soft={String(soft)} />
+      {badge(String(color), String(soft))}
       <Text
         selectable={presentation.selectable}
         numberOfLines={1}
@@ -625,6 +687,8 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
         ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
+        if (tokenIs(token, "link") && dashboardPageLinkId(token.href) !== null)
+          return <DashboardPageReference key={offset} token={token} presentation={presentation} />;
         if (isFileLink(token))
           return <LinkFileReference key={offset} href={token.href} token={token} presentation={presentation} />;
         return <Fragment key={offset}>{label}</Fragment>;
@@ -657,6 +721,10 @@ function isFileLink(token: Token): token is Tokens.Link {
   return tokenIs(token, "link") && isMessageFileLink(token.href);
 }
 
+function isDashboardPageLink(token: Token): token is Tokens.Link {
+  return tokenIs(token, "link") && dashboardPageLinkId(token.href) !== null;
+}
+
 function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation: TextPresentation }) {
   let run: Token[] = [];
   let line: Token[][] = [run];
@@ -667,7 +735,7 @@ function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation
       run = [];
       line = [run];
       lines.push(line);
-    } else if (tokenIs(token, "codespan") || isFileLink(token)) {
+    } else if (tokenIs(token, "codespan") || isFileLink(token) || isDashboardPageLink(token)) {
       run = [];
       line.push([token], run);
     } else if (tokenIs(token, "text") && !token.tokens) {
@@ -695,6 +763,9 @@ function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation
             if (!token) return null;
             if (tokenIs(token, "codespan")) {
               return <CodeSpan key={offset} text={token.text} presentation={presentation} row={direction} />;
+            }
+            if (isDashboardPageLink(token)) {
+              return <DashboardPageReference key={offset} token={token} presentation={presentation} inRow />;
             }
             if (isFileLink(token)) {
               return (
@@ -1024,7 +1095,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
     if (
       inList &&
       Platform.OS !== "android" &&
-      token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
+      token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child) || isDashboardPageLink(child))
     ) {
       return <ListParagraph tokens={token.tokens} presentation={presentation} />;
     }
