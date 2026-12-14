@@ -418,12 +418,16 @@ async function sweepKeepsValidSessions() {
   const goneHash = await hash("token-gone");
   seedRemoteSession([state.host], "rs-gone", USER, goneHash);
   seedRemoteSession([state.host], "rs-wrong-user", OTHER, state.tokenHash);
+  const expiredHash = await hash("token-expired");
+  seedAuthSession(state.main, "as-expired", USER, expiredHash);
+  state.main.prepare("UPDATE auth_sessions SET expires_at = ? WHERE id = 'as-expired'").run(NOW - 1);
+  seedRemoteSession([state.host], "rs-expired", USER, expiredHash);
   state.main.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'as-a2'").run(NOW);
   await run(deliverDueRemoteAuthEvents(state.bindings, NOW, state.signal.fetch, state.hostD1));
   check(
-    "the sweep ends only sessions whose account session is revoked, gone or of another user, and keeps valid and legacy sessions open",
+    "the sweep ends only sessions whose account session is revoked, expired, gone or of another user, and keeps valid and legacy sessions open",
     same(openSessions(state.host), ["rs-a", "rs-a-legacy", "rs-b"]) &&
-      same(endedIds(state.signal.sent), ["rs-a2", "rs-gone", "rs-wrong-user"]),
+      same(endedIds(state.signal.sent), ["rs-a2", "rs-expired", "rs-gone", "rs-wrong-user"]),
     { open: openSessions(state.host), delivered: endedIds(state.signal.sent) },
   );
 }

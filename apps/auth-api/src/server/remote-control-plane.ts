@@ -8013,11 +8013,9 @@ const sweepRevokedAccountRemoteSessions = Effect.fn("RemoteControlPlane.sweepRev
       ? []
       : ((yield* remoteCall(() =>
           primaryD1(main)
-            .prepare(
-              "SELECT token_hash, user_id FROM auth_sessions WHERE token_hash IN (SELECT value FROM json_each(?)) AND revoked_at IS NULL",
-            )
-            .bind(JSON.stringify(hashes))
-            .all<{ token_hash: string; user_id: string }>(),
+            .prepare(ACCOUNT_SESSION_OWNERS_SQL)
+            .bind(JSON.stringify(hashes), now)
+            .all<AccountSessionOwner>(),
         )).results ?? []);
   const owners = new Map(live.map((session) => [session.token_hash, session.user_id]));
   const ended = open.flatMap((session) =>
