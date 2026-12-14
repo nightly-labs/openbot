@@ -190,9 +190,11 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       teach={full() ? teach() : undefined}
       onPickElements={elementPicker()}
       dock={
-        <Show when={full()}>
-          <BrowserDockAdapter tab={activeBrowserTab()} overlay={!props.runtime && props.server?.kind === "local"} />
-        </Show>
+        full()
+          ? () => (
+              <BrowserDockAdapter tab={activeBrowserTab()} overlay={!props.runtime && props.server?.kind === "local"} />
+            )
+          : undefined
       }
       dialogs={
         <Show when={full() && localSignIn.state()}>

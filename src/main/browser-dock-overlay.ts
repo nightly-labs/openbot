@@ -6,7 +6,12 @@ import type {
   BrowserDockGlass,
   BrowserDockPresentation,
 } from "@openbot/contracts/ipc";
-import { BROWSER_DOCK_LIMITS, BROWSER_DOCK_OVERLAY_WIDTH, IPC_ENDPOINTS } from "@openbot/contracts/ipc";
+import {
+  BROWSER_DOCK_LIMITS,
+  BROWSER_DOCK_OVERLAY_WIDTH,
+  BROWSER_DOCK_STRIP_HEIGHT,
+  IPC_ENDPOINTS,
+} from "@openbot/contracts/ipc";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Effect, Schema, Semaphore } from "effect";
 import {
@@ -60,10 +65,11 @@ export function browserDockLayout(
   const zoom = page.zoomFactor > 0 ? page.zoomFactor : 1;
   const wanted = Math.round((anchor?.width ?? BROWSER_DOCK_OVERLAY_WIDTH) * zoom);
   const width = Math.min(wanted, page.bounds.width);
-  const overlayHeight = Math.min(Math.round(height * zoom), page.bounds.height);
+  const reach = page.bounds.height + Math.round(BROWSER_DOCK_STRIP_HEIGHT * zoom);
+  const overlayHeight = Math.min(Math.round(height * zoom), reach);
   const overlay = {
     x: page.bounds.x + Math.round((page.bounds.width - width) / 2),
-    y: page.bounds.y + page.bounds.height - overlayHeight,
+    y: page.bounds.y + reach - overlayHeight,
     width,
     height: overlayHeight,
   };
