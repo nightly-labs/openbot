@@ -23,6 +23,7 @@ export interface SeedScale {
   attachments: number;
   tools: number;
   outputLines: number;
+  quietAnswers: number;
 }
 
 export const NO_SCALE: SeedScale = {
@@ -33,6 +34,7 @@ export const NO_SCALE: SeedScale = {
   attachments: 0,
   tools: 0,
   outputLines: 0,
+  quietAnswers: 0,
 };
 
 const SCALE_KEYS: readonly (keyof SeedScale)[] = [
@@ -43,6 +45,7 @@ const SCALE_KEYS: readonly (keyof SeedScale)[] = [
   "attachments",
   "tools",
   "outputLines",
+  "quietAnswers",
 ];
 
 const SCALE_LIMITS: Record<keyof SeedScale, number> = {
@@ -53,6 +56,7 @@ const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   attachments: 200,
   tools: CONVERSATION_TRACE_STEP_LIMIT,
   outputLines: 5_000,
+  quietAnswers: 100,
 };
 
 export function parseSeedScale(raw: string): SeedScale {
@@ -146,6 +150,7 @@ function scaledMessages(
   count: number,
   tools: number,
   outputLines: number,
+  quietAnswers: number,
   now: number,
 ): ConversationMessage[] {
   const messages: ConversationMessage[] = [];
@@ -155,6 +160,10 @@ function scaledMessages(
     const turnId = tools > 0 ? `${prefix}-turn-${index - (index % 2)}` : undefined;
     if (author === "assistant" && turnId !== undefined) {
       messages.push(...toolTurnMessages(turnId, index, tools, outputLines, createdAt - 59_000, createdAt));
+      continue;
+    }
+    if (author === "assistant" && quietAnswers > 0) {
+      messages.push(...quietAnswerMessages(prefix, index, quietAnswers, createdAt));
       continue;
     }
     messages.push({
@@ -168,6 +177,17 @@ function scaledMessages(
     });
   }
   return messages;
+}
+
+function quietAnswerMessages(prefix: string, index: number, count: number, createdAt: number): ConversationMessage[] {
+  return Array.from({ length: count }, (_, answer) => ({
+    id: `${prefix}-${index}-quiet-${answer}`,
+    author: "assistant",
+    source: "assistant",
+    text: "",
+    createdAt: new Date(createdAt + answer + 1).toISOString(),
+    status: "completed",
+  }));
 }
 
 const NARRATIONS = [
@@ -393,7 +413,7 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       }),
     );
     const threadId = await runCauseEffect(agentStore.ensureThreadId(agentId));
-    const messages = scaledMessages(agentId, scale.messages, scale.tools, scale.outputLines, now);
+    const messages = scaledMessages(agentId, scale.messages, scale.tools, scale.outputLines, scale.quietAnswers, now);
     if (index === 0) {
       for (let image = 0; image < scale.attachments; image += 1) {
         const attachment: AttachmentSummary = await runCauseEffect(
