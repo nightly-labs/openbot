@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXPECTED_SCHEMA_FINGERPRINT } from "@muse-code/sdk";
@@ -18,6 +18,15 @@ const path = require("node:path");
 const readline = require("node:readline");
 const send = (entry) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...entry }) + "\\n");
 const items = new Map();
+const decided = new Set();
+const lateApprovalTurns = new Map();
+const lateApproval = (sessionId, approvalId) => ({
+  sessionId, approvalId,
+  currentRequirementId: { approvalId, sourceIndex: 0 },
+  availableChoices: [{ choiceId: "allow-once", decision: "approved", scope: "once", label: "Allow" },
+    { choiceId: "deny", decision: "denied", scope: "once", label: "Deny" }],
+  subject: { kind: "mcpTool" },
+});
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
   const p = message.params || {};
@@ -48,6 +57,27 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return send({ method: "item/completed",
       params: { sessionId: p.sessionId, item: { itemId: "compaction", kind: "compaction", status: 5 } } });
   }
+  if (message.method === "approval/decide") {
+    fs.appendFileSync(path.join(process.env.HOME, "decisions.jsonl"), JSON.stringify(p.approvalId) + "\\n");
+    if (decided.has(p.approvalId)) {
+      return send({ id: message.id, error: { code: -32054, message: "approval already resolved",
+        data: { kind: "approvalAlreadyResolved" } } });
+    }
+    decided.add(p.approvalId);
+    result({ approvalId: p.approvalId, commandId: p.commandId, status: "accepted", terminal: true });
+    const { sessionId } = p;
+    const turnId = lateApprovalTurns.get(sessionId);
+    send({ method: "approval/resolved", params: { sessionId, approvalId: p.approvalId, decision: "approved",
+      itemId: "tool", policyResult: "allow", resolvedBy: "user", stageEvidence: [] } });
+    send({ method: "approval/updated", params: { ...lateApproval(sessionId, p.approvalId),
+      change: { kind: "reviewCompleted" } } });
+    return setTimeout(() => {
+      const reply = { itemId: turnId + "-reply", turnId, kind: "agentMessage", revision: 1, status: "completed", text: "OK" };
+      items.set(sessionId, [reply]);
+      send({ method: "item/completed", params: { sessionId, item: reply } });
+      send({ method: "turn/completed", params: { sessionId, turnId, terminal: "completed" } });
+    }, 300);
+  }
   if (message.method !== "turn/start") {
     return send({ id: message.id, error: { code: -32601, message: "unexpected " + message.method } });
   }
@@ -55,6 +85,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const turnId = p.commandId;
   const sessionId = p.sessionId;
   result({ commandId: turnId, status: "accepted", turnId });
+  if (said.includes("late-approval")) {
+    lateApprovalTurns.set(sessionId, turnId);
+    return send({ method: "approval/requested", params: lateApproval(sessionId, "approval-" + turnId) });
+  }
   if (said.includes("crash-now")) {
     const half = { itemId: turnId + "-half", turnId, kind: "agentMessage", revision: 1, status: "completed", text: "half" };
     items.set(sessionId, [half]);
@@ -93,11 +127,22 @@ interface Report {
   errors: { chat: string; message: string }[];
   archived: string[];
   clientExits: number;
+  approvalRequests: number;
+  approvalDecisions: string[];
   runningAfterDrop: boolean | null;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-muse-chat-drop-e2e-"));
-const report: Report = { passed: false, steps: [], errors: [], archived: [], clientExits: 0, runningAfterDrop: null };
+const report: Report = {
+  passed: false,
+  steps: [],
+  errors: [],
+  archived: [],
+  clientExits: 0,
+  approvalRequests: 0,
+  approvalDecisions: [],
+  runningAfterDrop: null,
+};
 const clients: AgentClient[] = [];
 
 try {
@@ -120,6 +165,11 @@ try {
   client.start();
   client.on("exit", () => {
     report.clientExits += 1;
+  });
+  client.on("request", (request) => {
+    if (request.method !== "item/commandExecution/requestApproval") return;
+    report.approvalRequests += 1;
+    client.respond(request.id, { decision: "accept" });
   });
   const names = new Map<string, string>();
   client.on("notification", (notification) => {
@@ -180,6 +230,17 @@ try {
   assert.equal((await turn(first, "five")).status, "completed", "The other chat keeps working.");
   await runCauseEffect(client.request("thread/resume", { threadId: second, ...params }, (value) => value));
   assert.equal((await turn(second, "six")).status, "completed", "The chat resumes after the unreadable approval.");
+
+  const archivedBefore = report.archived.length;
+  assert.equal(
+    (await turn(first, "late-approval")).status,
+    "completed",
+    "A review update that comes after the approval decision does not stop the chat.",
+  );
+  report.approvalDecisions = (await readFile(join(home, "decisions.jsonl"), "utf8")).trim().split("\n");
+  assert.equal(report.approvalRequests, 1, "OpenBot asks once for one approval.");
+  assert.equal(report.approvalDecisions.length, 1, "OpenBot decides the approval once.");
+  assert.equal(report.archived.length, archivedBefore, "The chat stays loaded.");
   assert.equal(report.clientExits, 0, "The Muse client never exits.");
   report.passed = true;
 } finally {
