@@ -1,5 +1,6 @@
 import { type ChatTagKind, chatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { isMaskedLinkTarget } from "@openbot/contracts/masked-text";
 import type { AppTextKey } from "@openbot/i18n";
 import { AppWindow, Blocks, Button, Puzzle, Split, TextQuote } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
@@ -520,6 +521,7 @@ export function linkTitle(text: string, url: string): string | undefined {
 }
 
 export function safeBrowserUrl(value: string): string | null {
+  if (isMaskedLinkTarget(value)) return null;
   try {
     const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;

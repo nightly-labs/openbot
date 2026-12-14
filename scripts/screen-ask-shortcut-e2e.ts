@@ -16,6 +16,8 @@ assert.ok(service === "app" || service === "test-client", "Use --service=app or 
 const name = `screen-ask-shortcut-${service}`;
 const expectConflict = process.argv.includes("--default-in-use");
 const testMenuBar = process.argv.includes("--menu-bar");
+const testWelcome = process.argv.includes("--welcome");
+assert.ok(!testWelcome || process.platform === "darwin", "--welcome requires macOS.");
 assert.ok(!testMenuBar || process.platform === "darwin", "--menu-bar requires macOS.");
 const client = await connectChannelE2e(name, service);
 const { page } = client;
@@ -27,6 +29,7 @@ const report = {
   recorded: false,
   preventedReassignment: false,
   restoredAfterReload: false,
+  welcome: testWelcome ? false : null,
   menuBarWithShortcutOff: testMenuBar ? false : null,
   reset: expectConflict ? null : false,
   conflictKeptPrevious: expectConflict ? false : null,
@@ -36,9 +39,16 @@ const report = {
 };
 const enableKey = "openbot:screen-ask-shortcut";
 const shortcutsKey = "openbot:keyboard-shortcuts";
-const keys = [enableKey, shortcutsKey, "openbot:screen-ask-taken-shown"];
+const welcomeKey = "openbot:screen-ask-welcome";
+const keys = [enableKey, shortcutsKey, "openbot:screen-ask-taken-shown", welcomeKey];
 const saved = await page.evaluate((names) => names.map((key) => ({ key, value: localStorage.getItem(key) })), keys);
 const t = translateFor(resolveLocale("system", await page.evaluate(() => document.documentElement.lang)));
+const platform = process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux";
+const developmentShortcut = shortcutText(
+  defaultShortcut("askScreen", { platform, browser: false, development: true }),
+  platform,
+  t,
+);
 const title = t("agent.screenAsk.title");
 const record = page.getByRole("button", { name: t("settings.shortcuts.change", { command: title }), exact: true });
 const toggle = page.getByRole("switch", { name: title, exact: true });
@@ -85,11 +95,9 @@ async function startRecording() {
 }
 
 async function checkDefaultConflict() {
-  const platform = process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux";
-  const shortcut = shortcutText(defaultShortcut("askScreen", { platform, browser: false }), platform, t);
   await page
     .getByRole("alert")
-    .filter({ hasText: t("agent.screenAsk.taken", { shortcut }) })
+    .filter({ hasText: t("agent.screenAsk.taken", { shortcut: developmentShortcut }) })
     .waitFor();
 }
 
@@ -119,6 +127,47 @@ async function checkMenuBar() {
   } finally {
     if (!picker.isClosed()) await picker.close();
   }
+}
+
+async function checkWelcome() {
+  await closeSettings.click();
+  const target = await page.evaluate(async (key) => {
+    localStorage.removeItem(key);
+    const server = (await window.openbot.servers.list()).find((item) => item.active);
+    if (!server) throw new Error("Select the development server.");
+    const [agent] = await window.openbot.agent.listAgents(server.id);
+    if (!agent) throw new Error("Create a development agent.");
+    return { serverId: server.id, agentId: agent.id };
+  }, welcomeKey);
+  const initial = await binding();
+  const key = initial.shortcut?.code === "KeyJ" ? "u" : "j";
+  const code = `Key${key.toUpperCase()}`;
+  for (const first of [true, false]) {
+    const [picker] = await Promise.all([
+      page.context().waitForEvent("page", { predicate: (popup) => popup.url().includes("surface=screen-ask") }),
+      page.evaluate((target) => window.openbot.screenAsk.open(target), target),
+    ]);
+    try {
+      const change = picker.getByRole("button", { name: t("settings.shortcuts.change", { command: title }) });
+      if (first) {
+        if (!initial.shortcut) await picker.getByText(developmentShortcut, { exact: true }).waitFor();
+        await change.click();
+        await picker.keyboard.press("Escape");
+        await change.getByText(t("settings.shortcuts.recording")).waitFor({ state: "hidden" });
+        assert.deepEqual(await binding(), initial);
+        await change.click();
+        await picker.keyboard.press(`Control+Alt+Shift+${key}`);
+        const saved = await savedBinding(true, code);
+        assert.deepEqual(saved.shortcut, { code, ctrl: true, alt: true, shift: true, meta: false });
+        await picker.getByRole("button", { name: t("agent.screenAsk.startSelection"), exact: true }).click();
+      }
+      await picker.getByRole("button", { name: t("common.cancel"), exact: true }).waitFor();
+      assert.equal(await change.count(), 0);
+    } finally {
+      if (!picker.isClosed()) await picker.close();
+    }
+  }
+  assert.equal((await binding()).shortcut?.code, code);
 }
 
 try {
@@ -175,6 +224,7 @@ try {
   } else {
     const reset = await savedBinding(true, null);
     assert.equal(reset.shortcut, undefined);
+    await page.getByText(developmentShortcut, { exact: true }).waitFor();
     report.reset = true;
     await startRecording();
     await page.keyboard.press(`Control+Alt+Shift+${key}`);
@@ -212,6 +262,10 @@ try {
     }
     report.conflictNoticeReturned = true;
   }
+  if (testWelcome) {
+    await checkWelcome();
+    report.welcome = true;
+  }
 } finally {
   try {
     await page.evaluate((items) => {
@@ -230,6 +284,7 @@ try {
   } finally {
     report.passed =
       report.preferencesRestored &&
+      report.welcome !== false &&
       report.resetAll &&
       (report.reset === true || (report.conflictKeptPrevious === true && report.conflictNoticeReturned === true));
     process.stdout.write(`${writeReport(name, report)}\n`);

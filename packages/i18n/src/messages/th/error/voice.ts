@@ -16,6 +16,7 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "การถอดเสียงหมดเวลา",
   "error.voice.prepareRequired": "การถอดเสียงในเครื่องใช้งานไม่ได้ เรียกใช้ `bun run voice:prepare` แล้วรีสตาร์ต OpenBot",
   "error.voice.transcriptionFailed": "OpenBot ถอดเสียงจากการบันทึกนี้ไม่สำเร็จ",
+  "error.voice.notUnderstood": "OpenBot ฟังการบันทึกนี้ไม่เข้าใจ พูดอีกครั้ง หรือตรวจสอบภาษาและโมเดลรู้จำเสียงพูดใน การตั้งค่า → เสียง",
   "error.voice.videoModelMissing": "ยังไม่ได้ตั้งค่าโมเดลรู้จำเสียงพูดสำหรับการบันทึกใน การตั้งค่า → เสียง",
   "error.voice.videoModelMissingServer":
     "ยังไม่ได้ตั้งค่าโมเดลรู้จำเสียงพูดบนเซิร์ฟเวอร์นี้ เจ้าของหรือผู้ดูแลตั้งค่าโมเดลได้ในการตั้งค่าเซิร์ฟเวอร์ ที่หัวข้อการรู้จำเสียงพูด",
