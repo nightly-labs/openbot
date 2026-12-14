@@ -74,6 +74,7 @@ import {
   toWireTeamProtocolV1ClientEvent,
 } from "@openbot/contracts/team-protocol/v1-adapter";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
+import { addVoiceRecordings } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import {
   WORKFLOW_SPOT_CONTROL,
   type WorkflowSpotControl,
@@ -2237,6 +2238,7 @@ export function createRemoteTeamPeer(
           addSkillSuggestionNames(decoded.event, frame.payload);
           addPromptQuestionDetails(decoded.event, frame.payload);
         }
+        addVoiceRecordings(decoded.event, frame.payload);
         addAttachmentDimensions(decoded.event, frame.payload);
         const event = state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY)
           ? yield* peerDecode(() => withQueueEventWelcome(decoded.event, frame.payload))
@@ -3261,6 +3263,7 @@ function sendsBlockExtensions(state: PeerState): boolean {
 }
 
 function withWireAttachmentDimensions<T>(decoded: T, wire: unknown): T {
+  addVoiceRecordings(decoded, wire);
   addAttachmentDimensions(decoded, wire);
   return decoded;
 }

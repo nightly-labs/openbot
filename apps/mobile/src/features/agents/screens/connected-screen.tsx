@@ -131,7 +131,6 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
-  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -592,7 +591,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
+    const aside = chatOrder === "unread-group" ? unread : null;
     return [
       ...mobileWaitingItems(
         layout,
@@ -896,6 +895,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
             {
               id: "sort",
               title: t("mobile.agent.home.sort.title"),
+              image: "arrow.up.arrow.down",
               subactions: MOBILE_CHAT_ORDERS.map(
                 (order): MenuAction => ({
                   id: `sort:${order}`,
@@ -907,12 +907,17 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
             {
               id: "mark-all-read",
               title: t("mobile.agent.home.markAllRead"),
+              image: "envelope.open",
               attributes: { disabled: !canMarkAllRead },
-            },
+            } satisfies MenuAction,
           ]
         : []),
-      ...(hasHiddenChats ? [{ id: "hidden-chats", title: t("mobile.agent.hidden.title") }] : []),
-      ...(hasDeletedChannels ? [{ id: "deleted-chats", title: t("mobile.app.route.deletedChannels") }] : []),
+      ...(hasHiddenChats
+        ? [{ id: "hidden-chats", title: t("mobile.agent.hidden.title"), image: "eye.slash" } satisfies MenuAction]
+        : []),
+      ...(hasDeletedChannels
+        ? [{ id: "deleted-chats", title: t("mobile.app.route.deletedChannels"), image: "trash" } satisfies MenuAction]
+        : []),
     ];
     return [
       {
@@ -920,9 +925,19 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         title: "",
         displayInline: true,
         subactions: [
-          { id: "add-agent", title: t("mobile.agent.home.addAgent") },
-          ...(sidebar?.layout ? [{ id: "add-section", title: t("mobile.agent.sectionForm.newTitle") }] : []),
-          ...(channels.supported ? [{ id: "add-channel", title: t("mobile.agent.home.newChannel") }] : []),
+          { id: "add-agent", title: t("mobile.agent.home.addAgent"), image: "plus.circle" } satisfies MenuAction,
+          ...(sidebar?.layout
+            ? [
+                {
+                  id: "add-section",
+                  title: t("mobile.agent.sectionForm.newTitle"),
+                  image: "folder.badge.plus",
+                } satisfies MenuAction,
+              ]
+            : []),
+          ...(channels.supported
+            ? [{ id: "add-channel", title: t("mobile.agent.home.newChannel"), image: "number" } satisfies MenuAction]
+            : []),
         ],
       },
       ...(chatActions.length > 0 ? [{ id: "chats", title: "", displayInline: true, subactions: chatActions }] : []),

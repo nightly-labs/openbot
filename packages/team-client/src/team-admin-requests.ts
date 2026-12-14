@@ -149,6 +149,7 @@ import {
   decodeSignInRelayFlow,
   decodeSignInRelayStatus,
   decodeStorageUsage,
+  decodeVoiceAudioSetting,
   type GetStorageUsageInput,
   type GitHubConnectorRepositories,
   type GithubSkillSource,
@@ -274,6 +275,7 @@ import {
   type SetProviderAccountPoolInput,
   type SetProviderApiKeyInput,
   type SetRoutineResultDestinationInput,
+  type SetVoiceAudioInput,
   type SetWhatsAppGroupEveryMessageInput,
   type SetWhatsAppOwnNumberInput,
   type SetWhatsAppSenderReadOnlyInput,
@@ -300,6 +302,7 @@ import {
   type VaultSaveInput,
   type VaultState,
   type VaultTwoStepCodes,
+  type VoiceAudioSetting,
   type WhatsAppAgentOverview,
   type WhatsAppAgentWorkspaceInput,
   type WhatsAppEveryMessageList,
@@ -490,6 +493,7 @@ import { VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VOICE_MESSAGE_AUDIO_ROUTES } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
@@ -1245,6 +1249,22 @@ export function setHostPromptSuggestions(
 ): Effect.Effect<PromptSuggestionsSetting, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", PROMPT_SUGGESTION_ROUTES.update, decodePromptSuggestionsResponse, { enabled }),
+  );
+}
+
+export function getHostVoiceAudio(request: TeamApiRequest): Effect.Effect<VoiceAudioSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", VOICE_MESSAGE_AUDIO_ROUTES.settings, decodeVoiceAudioSetting, {}));
+}
+
+export function setHostVoiceAudio(
+  request: TeamApiRequest,
+  change: SetVoiceAudioInput,
+): Effect.Effect<VoiceAudioSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", VOICE_MESSAGE_AUDIO_ROUTES.update, decodeVoiceAudioSetting, {
+      provider: change.provider,
+      enabled: change.enabled,
+    }),
   );
 }
 

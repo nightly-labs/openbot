@@ -569,7 +569,6 @@ export const messages = {
   "mobile.server.members.removeBody": "Perderà l’accesso a {server}. Servirà un nuovo invito per rientrare.",
   "mobile.server.members.expires": "Scade",
   "mobile.server.members.revokeInvitation": "Revoca invito",
-  "mobile.server.settings.yourRole": "Il tuo ruolo",
   "mobile.server.settings.memberCount": { one: "{count} di {limit}", other: "{count} di {limit}" },
   "mobile.server.settings.aiSection": "IA e strumenti",
   "mobile.server.settings.dataSection": "Dati",

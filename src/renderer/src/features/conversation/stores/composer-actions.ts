@@ -786,7 +786,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       if (claimDictatedSend(target)) forgetDictatedMessage(target);
       if (voice?.recordingDraftId)
         void conversationRuntime(deps.props)
-          .agent.discardDraftAttachment(voice.recordingDraftId, LOCAL_SERVER_ID)
+          .agent.discardDraftAttachment(voice.recordingDraftId, target.serverId)
           .catch(() => {});
       stopTeamTyping();
       deps.setComposerError(null, target);
@@ -794,7 +794,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.clearSubmittedDraft(target, submittedSnapshot ?? draft);
       return true;
     }
-    if (!agentId || !target || deps.submitting() || (!text.trim() && draft.attachments.length === 0)) return false;
+    if (
+      !agentId ||
+      !target ||
+      deps.submitting() ||
+      (!text.trim() && draft.attachments.length === 0 && !voice?.recordingDraftId)
+    )
+      return false;
     const provider =
       deps.props.agent?.id === agentId
         ? deps.props.agent.provider
@@ -901,7 +907,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (current.text.trim() || current.attachments.length > 0) return;
     const removed = deps.pendingSends.remove(target, clientMessageId);
     if (!removed) return;
-    discardVoiceRecording(removed);
+    discardVoiceRecording(removed, target.serverId);
     deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: removed.draft }));
     deps.setComposerFocusRequest((value) => value + 1);
   }
@@ -912,13 +918,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const removed = deps.pendingSends.remove(target, clientMessageId);
     for (const attachment of removed?.draft.attachments ?? [])
       void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, target.serverId);
-    if (removed) discardVoiceRecording(removed);
+    if (removed) discardVoiceRecording(removed, target.serverId);
   }
 
-  function discardVoiceRecording(send: PendingSend): void {
+  function discardVoiceRecording(send: PendingSend, serverId: string): void {
     if (send.voiceRecordingDraftId)
       void conversationRuntime(deps.props)
-        .agent.discardDraftAttachment(send.voiceRecordingDraftId, LOCAL_SERVER_ID)
+        .agent.discardDraftAttachment(send.voiceRecordingDraftId, serverId)
         .catch(() => {});
   }
 

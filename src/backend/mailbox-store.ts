@@ -320,6 +320,7 @@ export interface MailboxStoredFile {
 export interface DeliveryContext {
   delivery: QueueDelivery;
   managedAttachments: Array<AttachmentSummary & { path: string }>;
+  voiceMessage?: AttachmentSummary & { path: string };
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
   channelId?: string;
@@ -812,7 +813,7 @@ export class MailboxStore {
           throw new Error("Invalid voice recording draft.");
       }
       const sourcePaths = [...drafts.map((draft) => draft.path), ...(input.sourcePaths ?? [])];
-      if (!text && sourcePaths.length === 0) throw new Error(sourceText("error.backend.messageEmpty"));
+      if (!text && sourcePaths.length === 0 && !voiceDraft) throw new Error(sourceText("error.backend.messageEmpty"));
       if (sourcePaths.length > MAX_ATTACHMENTS) {
         throw new Error(sourceText("error.backend.attachLimit", { limit: MAX_ATTACHMENTS }));
       }
@@ -4527,6 +4528,9 @@ export class MailboxStore {
         ...toAttachmentSummary(attachment),
         path: attachment.path,
       })),
+      ...(heardVoiceRecording(message)
+        ? { voiceMessage: { ...toAttachmentSummary(message.voiceRecording), path: message.voiceRecording.path } }
+        : {}),
     };
   }
 
@@ -5133,6 +5137,14 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
 
 function voiceRecordingTransferId(messageId: string): string {
   return `voice-${messageId}`;
+}
+
+function heardVoiceRecording(message: StoredMessage): message is StoredMessage & { voiceRecording: StoredAttachment } {
+  return (
+    message.voiceRecording !== undefined &&
+    !message.voiceRecording.deletedAt &&
+    message.voiceRecording.mimeType === "audio/wav"
+  );
 }
 
 function createFileIndex(): FileIndex {

@@ -518,7 +518,7 @@ export class HostedServerService {
       d1Cuts: hostedServerD1Cuts(bindings),
       lifecycleCut: truthAddBackCuts(bindings).has("hosted-lifecycle"),
       absence: hostedAbsenceCache(bindings),
-      listCache: hostedListCache(bindings),
+      listCache: hostedListCache(bindings, (options.hostTruth ?? null) !== null),
     });
   }
 

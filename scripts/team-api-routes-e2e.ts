@@ -730,6 +730,10 @@ import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-pr
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
+import {
   VOICE_AGENT_PREPARE_CAPABILITY,
   VOICE_AGENT_PREPARE_ROUTE,
 } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
@@ -898,6 +902,7 @@ import {
   createPromptSuggestionsPreferenceStore,
   promptSuggestionsControl,
 } from "../src/main/prompt-suggestions-preference-store";
+import { createVoiceAudioPreferenceStore, voiceAudioControl } from "../src/main/voice-audio-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -1183,6 +1188,15 @@ const FAST_MODE_MODELS: AgentModelOption[] = [
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["medium"],
     steersTurns: true,
+  },
+  {
+    provider: "acp",
+    id: "hearing-agent/default",
+    name: "Hearing agent",
+    description: "",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["medium"],
+    hearsAudio: true,
   },
   {
     provider: "acp",
@@ -2213,6 +2227,7 @@ const fakeAgents: TeamApiAgents = {
       ],
       readState: { unreadCount: 0, firstUnreadMessageId: null, throughMessageId: "quiet-report" },
     }),
+  readConversationMetadataFor: unused("readConversationMetadataFor"),
   readConversationPageFor: (agentId, memberId, anchor, limit, options, purpose) => {
     record("readConversationPageFor", agentId, memberId, anchor, limit, options, purpose);
     const shown = anchor?.type === "around" && anchor.messageId !== "message-gone";
@@ -2289,7 +2304,14 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
-  sendMessage: unused("sendMessage"),
+  sendMessage: (input, sender) =>
+    Effect.sync(() => {
+      record("sendMessage", input, sender);
+      return {
+        messageId: "message-voice",
+        deliveries: [{ id: "delivery-voice", recipientAgentId: input.agentId, status: "queued", position: 1 }],
+      };
+    }),
   setMessageReaction: (input, sender) =>
     Effect.sync(() => {
       record("setMessageReaction", input, sender);
@@ -3849,6 +3871,11 @@ try {
         };
       }),
   };
+  const voiceAudio = voiceAudioControl(
+    createVoiceAudioPreferenceStore(join(root, "voice-audio.json")),
+    () => FAST_MODE_MODELS,
+    () => record("voiceAudioChanged"),
+  );
   const googleAppsAllowance = new GoogleAppsAllowance({
     path: join(root, "google-apps-usage.json"),
     now: () => googleAppsNow,
@@ -3955,6 +3982,7 @@ try {
         },
         busyMessageMode: { get: () => ({ mode: "queue" }) },
         agentDefaults: { get: () => DEFAULT_AGENT_DEFAULTS },
+        voiceAudio,
         mcpAccess: {
           revision: () => 0,
           get: (mcpServerId) => memorySourceAccess.get(mcpServerId) ?? DEFAULT_MCP_SERVER_ACCESS,
@@ -4086,6 +4114,7 @@ try {
       promptSuggestions: promptSuggestionsControl(
         createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
       ),
+      voiceAudio,
       claudeCompactWindow,
       contextCompactionSizes,
       mediaApprovalCredits: mediaApprovalCreditsControl(
@@ -9971,6 +10000,180 @@ try {
       "the channel delete route on a host without channels gets 400 channelsUnsupported",
       errorIs(channel, 400, sourceText("error.team.channelsUnsupported")),
       summary(channel),
+    );
+  }
+
+  {
+    const voiceCapabilities = [AGENT_HIDDEN_CAPABILITY, VOICE_MESSAGE_AUDIO_CAPABILITY];
+    const voiceV10 = { capabilities: voiceCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const voiceSender = { id: bobId, name: "Bob" };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const unsupported = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, {
+      token: bobToken,
+      json: {},
+      capabilities: [AGENT_HIDDEN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the host advertises voice-message-audio-v1 to a protocol 10 peer only, and a client without it gets 400",
+      list(field(compatibility.body, "capabilities")).includes(VOICE_MESSAGE_AUDIO_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(VOICE_MESSAGE_AUDIO_CAPABILITY) &&
+        errorIs(unsupported, 400, sourceText("error.team.voiceAudioUnsupported")),
+      [summary(compatibility), summary(older), summary(unsupported)],
+    );
+    agents.splice(0, 1, agent("agent-ada", "Ada", "acp", "hearing-agent/default"));
+    const hearingOff = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, { token: bobToken, json: {}, ...voiceV10 });
+    const sendsWhileOff = callsOf("sendMessage").length;
+    const offSend = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "Hello", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    check(
+      "the host refuses a voice recording while the switch of the agent's provider is off, and sends nothing",
+      errorIs(offSend, 400, sourceText("error.team.voiceAudioUnsupported")) &&
+        callsOf("sendMessage").length === sendsWhileOff,
+      summary(offSend),
+    );
+    const settingBefore = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      ...voiceV10,
+    });
+    const memberSettings = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.settings, {
+      token: bobToken,
+      json: {},
+      ...voiceV10,
+    });
+    const memberUpdate = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.update, {
+      token: bobToken,
+      json: { provider: "acp", enabled: true },
+      ...voiceV10,
+    });
+    const badUpdate = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "acp", enabled: true, extra: 1 },
+      ...voiceV10,
+    });
+    const changesBefore = callsOf("voiceAudioChanged").length;
+    const turnedOn = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "acp", enabled: true },
+      ...voiceV10,
+    });
+    const savedVoiceAudio = parseJson(readFileSync(join(root, "voice-audio.json"), "utf8"));
+    check(
+      "voice as audio is off by default, only an admin reads or sets it (403 for a member, 400 for an unknown field), and the host saves the change and reports it",
+      hearingOff.status === 200 &&
+        isDeepStrictEqual(hearingOff.body, { models: [] }) &&
+        isDeepStrictEqual(settingBefore.body, { available: ["acp"], enabled: [] }) &&
+        memberSettings.status === 403 &&
+        memberUpdate.status === 403 &&
+        badUpdate.status === 400 &&
+        isDeepStrictEqual(turnedOn.body, { available: ["acp"], enabled: ["acp"] }) &&
+        isDeepStrictEqual(savedVoiceAudio, { version: 1, providers: ["acp"] }) &&
+        callsOf("voiceAudioChanged").length === changesBefore + 1,
+      [
+        summary(hearingOff),
+        summary(settingBefore),
+        summary(memberSettings),
+        summary(memberUpdate),
+        summary(badUpdate),
+        summary(turnedOn),
+      ],
+    );
+    const hearing = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, { token: bobToken, json: {}, ...voiceV10 });
+    const released = await call("GET", TEAM_API_ROUTES.agents.models, { token: bobToken, ...voiceV10 });
+    check(
+      "a member reads only the models that hear audio, and the released model list does not carry hearsAudio",
+      hearing.status === 200 &&
+        isDeepStrictEqual(hearing.body, { models: [{ provider: "acp", id: "hearing-agent/default" }] }) &&
+        released.status === 200 &&
+        list(released.body).some((model) => field(model, "id") === "hearing-agent/default") &&
+        list(released.body).every((model) => field(model, "hearsAudio") === undefined),
+      [summary(hearing), summary(released)],
+    );
+    const voiceSends = () => callsOf("sendMessage").slice(sendsBefore);
+    const sendsBefore = callsOf("sendMessage").length;
+    const sent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: {
+        agentId: "agent-ada",
+        text: "Hello from my voice",
+        voiceRecordingDraftId: "draft-voice",
+        clientMessageId: "client-voice",
+      },
+      ...voiceV10,
+    });
+    const audioOnly = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "", voiceRecordingDraftId: "draft-voice-only" },
+      ...voiceV10,
+    });
+    check(
+      "a member sends a voice recording with its transcript, or with no text, as the sender",
+      sent.status === 202 &&
+        field(sent.body, "messageId") === "message-voice" &&
+        audioOnly.status === 202 &&
+        isDeepStrictEqual(voiceSends(), [
+          [
+            {
+              agentId: "agent-ada",
+              text: "Hello from my voice",
+              attachmentDraftIds: [],
+              replyToMessageId: null,
+              voiceRecordingDraftId: "draft-voice",
+              clientMessageId: "client-voice",
+            },
+            voiceSender,
+          ],
+          [
+            {
+              agentId: "agent-ada",
+              text: "",
+              attachmentDraftIds: [],
+              replyToMessageId: null,
+              voiceRecordingDraftId: "draft-voice-only",
+            },
+            voiceSender,
+          ],
+        ]),
+      [summary(sent), summary(audioOnly), voiceSends()],
+    );
+    const missing = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-none", text: "", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    const hiddenAgent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-pi", text: "Hello", voiceRecordingDraftId: "draft-voice" },
+      capabilities: voiceCapabilities,
+      protocol: 6,
+    });
+    accessLevels = { revision: 6, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewOnly = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    accessLevels = { revision: 7, everyone: {}, roles: [] };
+    const deafAgent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-oc", text: "Hello", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    agents.splice(0, 1, agent("agent-ada", "Ada", "claude", "claude-sonnet-4-5"));
+    check(
+      "an unknown agent and an agent that the client protocol does not show get 404, a view-only member gets 403, and an agent whose model does not hear audio gets 400",
+      errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
+        errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
+        errorIs(viewOnly, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
+        voiceSends().length === 2,
+      [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
     );
   }
 
