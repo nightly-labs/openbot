@@ -239,7 +239,8 @@ Each snapshot also looks for a bot check (`browser-challenge.ts`). It reads the 
 in an isolated world: vendor markers of the interstitial page (Cloudflare, DataDome, PerimeterX,
 Imperva, Akamai, AWS WAF) and, only on a short page, captcha frames and phrases such as "verify you
 are human". A long page that only mentions a captcha does not count. Akamai markers also count only
-on a short page, because Akamai can leave them, hidden, on the normal page after its check passed. A check that passes by itself
+when they are visible on a short page, because Akamai can leave them, hidden, on the normal page after its
+check passed, and an empty view of a web app (such as a mail search with no results) is short too. A check that passes by itself
 (`non-interactive`) makes the tab read wait: it reads the page again every second for up to 15
 seconds, and stops at once when the tab closes, a person takes control, or the tab holds a secret.
 All reads of one document share the 15 seconds: a read with a shorter timeout, such as `navigate`,

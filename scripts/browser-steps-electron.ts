@@ -535,6 +535,13 @@ async function main(): Promise<void> {
     assert.equal(longInterstitial.page.url, `${origin}/form`, "The snapshot did not wait for a long interstitial.");
     assert.equal(longInterstitial.page.challenge?.status, "cleared");
     recordCases("snapshot-waits-for-long-interstitial");
+    const akamaiCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-challenge` });
+    assert.equal(akamaiCheck.page.url, `${origin}/form`, "The snapshot did not wait for a visible Akamai check.");
+    assert.equal(akamaiCheck.page.challenge?.status, "cleared");
+    const akamaiLeftover = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-leftover` });
+    assert.equal(akamaiLeftover.page.challenge, undefined, "Hidden Akamai check elements read as a check.");
+    assert(akamaiLeftover.ms < 5_000, `A page with hidden Akamai check elements waited: ${akamaiLeftover.ms} ms.`);
+    recordCases("snapshot-waits-for-visible-akamai-check", "snapshot-ignores-hidden-akamai-elements");
     const redirected = await readPage("open", { url: `${origin}/redirect-during-read` });
     assert.equal(redirected.page.url, `${origin}/form`, "`open` did not read the page after the redirect.");
     await call("close_tab", { tabId: redirected.page.tabId });
@@ -906,6 +913,14 @@ const PAGES: Record<string, string> = {
     <p>Verifying the security of your connection.</p>
     <div role="dialog"><p>${"This site uses cookies to improve your experience. ".repeat(200)}</p></div>
     <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-challenge": `<!doctype html><meta charset="utf-8"><title>Challenge Validation</title>
+    <div class="sec-container"><div id="sec-if-cpt-container"><p>Your request is being processed.</p>
+    <iframe id="sec-cpt-if" style="width:400px;height:240px;border:0"></iframe></div></div>
+    <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-leftover": `<!doctype html><meta charset="utf-8"><title>Mail</title>
+    <nav>Inbox Sent Drafts</nav><label>Search<input value="Construcenter"></label>
+    <p>No messages match your search.</p>
+    <div id="sec-container" style="display:none"><div id="sec-if-cpt-container"><iframe id="sec-cpt-if"></iframe></div></div>`,
   "/redirect-during-read": `<!doctype html><meta charset="utf-8"><title>Redirect</title><p>One moment.</p>
     <script>setTimeout(() => location.replace("/form"), 100);</script>`,
   "/stuck-challenge": `<!doctype html><meta charset="utf-8"><title>Just a moment...</title>

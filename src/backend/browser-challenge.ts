@@ -96,7 +96,7 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
   if (short && frame(/_Incapsula_Resource/)) return found("imperva", "interactive", "incapsula-frame");
   if (/^access denied/i.test(title) && /reference #\s*\d+\.[0-9a-f]+/i.test(text))
     return found("akamai", "block", "akamai-reference");
-  if (short && has("#sec-if-cpt-container, #sec-cpt-if, #sec-container"))
+  if (short && [...document.querySelectorAll("#sec-if-cpt-container, #sec-cpt-if, #sec-container")].some(visible))
     return found("akamai", "non-interactive", "akamai-sec-cpt");
   if (has("html:has(head > script[src*='.awswaf.com/'][src$='/captcha.js']) > body > #captcha-container"))
     return found("aws-waf", "interactive", "aws-waf-captcha");
