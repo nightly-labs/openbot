@@ -187,6 +187,7 @@
     "dev:status": "bun scripts/dev-stack.ts status",
     "dev:verify": "bun scripts/dev-verify.ts",
     "dev:mobile": "bun scripts/dev-mobile.ts",
+    "dev:remote": "bun scripts/dev-remote.ts",
     "dev:stop": "bun scripts/dev-stack.ts stop",
     "dev:forget": "bun scripts/dev-stack.ts forget",
     "dev:restart-client": "bun scripts/dev-stack.ts restart-client",
