@@ -5,9 +5,10 @@ description: Triage an OpenBot issue number, GitHub URL, or pasted report. Check
 
 # Triage
 
-Work directly with the team. Fix a confirmed bug unless the user asks for
-a diagnosis only. For a feature request, give a recommendation and stop.
-Do not wait for a label or a review.
+Work directly with the team. Fix a confirmed, unresolved bug unless it
+is a duplicate or the user asks for a diagnosis only. For a feature
+request, give a recommendation and stop. No contributor review or label
+is needed for triage.
 
 ## What changes for the person using the app?
 
@@ -86,10 +87,10 @@ Distinguish a confirmed problem, a local fix, and a released fix.
    on `origin/main`, related issues, PRs, and history. Find what the user
    tried to do and what happened. Check what they can do in the app
    without a terminal, logs, or help.
-4. Only call it a duplicate if an open issue or PR covers the same cause
-   or the same feature and solution. For a possible fix, verify it on
-   `origin/main` and find the first release that includes it. Say if it
-   has no release yet. A closed issue alone does not prove a fix.
+4. If `origin/main` already contains a fix, give the first release that
+   includes it or say it is not released yet, then stop. A closed issue
+   alone does not prove a fix. If another open issue or PR covers the same
+   cause or the same feature and solution, link to it and stop.
 5. If the behavior is clear and correct, give the shortest steps in the
    app. If a product rule prevents the change, explain why. If the app
    fails silently or leaves users stuck, investigate that as a bug even
@@ -124,11 +125,13 @@ the evidence yourself before you put the recommendations in order.
    a focused check, or a reproduction in this worktree's app. Use the
    `smoke` skill for app checks. Never repeat a payment, write, or send
    to reproduce a fault. If you cannot confirm the cause, say so and stop.
-3. For diagnosis only, describe the effect on users and stop. Otherwise, make the
-   smallest fix that lets the user finish the task or recover in the app.
-   Follow the repository rules for user data, released protocols, security,
-   and tests. Ask only if a required decision is missing.
-4. Repeat the original check. Run the relevant checks one at a time as
+3. For diagnosis only, describe the effect on users and stop. Get the
+   team's decision before changing a database migration, a released Team
+   API adapter, a wire protocol, the renderer-to-main trust boundary, or
+   a security test. Ask only if the decision is missing.
+4. Make the smallest fix that lets the user finish the task or recover in
+   the app. If the intended behavior is unclear, ask the team first.
+5. Repeat the original check. Run the relevant checks one at a time as
    specified in `AGENTS.md`. Add release notes and commit only the fix.
    Include `Fixes #<n>` in the commit body for a GitHub issue.
 
