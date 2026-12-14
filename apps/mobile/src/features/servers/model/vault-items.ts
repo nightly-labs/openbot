@@ -247,6 +247,11 @@ function whole(value: string): number | null {
   return /^\d{1,4}$/u.test(value.trim()) ? Number(value.trim()) : null;
 }
 
+function cardYear(value: string): number | null {
+  const year = whole(value);
+  return year !== null && value.trim().length === 2 ? 2000 + year : year;
+}
+
 export function vaultAgentsSummary(
   scope: readonly string[],
   agents: readonly { id: string; name: string }[],
@@ -286,7 +291,7 @@ function vaultItemInput(kind: VaultItemKind, id: string | null, draft: VaultDraf
     }
     case "card": {
       const expMonth = whole(draft.expMonth);
-      const expYear = whole(draft.expYear);
+      const expYear = cardYear(draft.expYear);
       if (expMonth === null || expYear === null || (id === null && !draft.number.trim())) return null;
       return {
         kind,
