@@ -25,7 +25,8 @@ export function openTurnActivity(
   conversation: { activeTurnId: string | null; messages: readonly { turnId?: string | null }[] } | undefined,
 ): MobileAgentActivity | undefined {
   const turnId = activity?.turnId;
-  if (!turnId || !conversation || conversation.activeTurnId === turnId) return activity;
+  if (!turnId) return activity?.background ? undefined : activity;
+  if (!conversation || conversation.activeTurnId === turnId) return activity;
   return conversation.messages.some((message) => message.turnId === turnId) ? undefined : activity;
 }
 
