@@ -364,6 +364,7 @@ import { relaunchApp } from "./linux-appimage-relaunch";
 import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import {
   aboveAppsWindowKind,
+  inWaylandSession,
   ozonePlatformArguments,
   setAboveAppsXWayland,
   waylandLayerShellAvailable,
@@ -520,7 +521,7 @@ import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import type { UncleanExitProperties } from "./run-marker";
-import { ScreenAskWindowController } from "./screen-ask-window";
+import { type ScreenAskFailure, ScreenAskWindowController } from "./screen-ask-window";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
 import { SERVER_AUDIT_FILE, ServerAuditStore, serverAuditNames } from "./server-audit-store";
@@ -1428,6 +1429,7 @@ export async function createApplicationServices({
     screenAccess: () => systemPreferences.getMediaAccessStatus("screen"),
     displays: () => screen.getAllDisplays(),
     primaryDisplayId: () => screen.getPrimaryDisplay().id,
+    waylandSession: inWaylandSession(process.env),
     getSources: (options) => desktopCapturer.getSources(options),
   });
   const screenAsk = new ScreenAskWindowController({
@@ -1466,7 +1468,7 @@ export async function createApplicationServices({
       showScreenAskFailure(reason);
     },
   });
-  function showScreenAskFailure(reason: "permission" | "capture" | "send"): void {
+  function showScreenAskFailure(reason: ScreenAskFailure): void {
     const t = language.translate;
     const permission = reason === "permission";
     void dialog
@@ -1477,7 +1479,9 @@ export async function createApplicationServices({
             ? "agent.screenAsk.permission"
             : reason === "send"
               ? "chat.errorStatus.send"
-              : "error.agent.screenCaptureFailed",
+              : reason === "monitor"
+                ? "error.agent.screenCaptureMonitorUnknown"
+                : "error.agent.screenCaptureFailed",
         ),
         ...(permission && {
           buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],

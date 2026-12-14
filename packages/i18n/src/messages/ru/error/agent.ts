@@ -229,6 +229,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows вернула пустое изображение. Попросите пользователя разблокировать компьютер и закрыть защищённое содержимое. Снимки экрана также может запрещать политика организации.",
   "error.agent.screenCaptureFailed": "Не удалось сделать снимок экрана. Повторите попытку.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot не может определить, какой монитор сняла система. Вместо этого прикрепите снимок экрана к чату.",
   "error.agent.terminalNoAgent": "Папки этого агента нет на этом компьютере.",
   "error.agent.terminalFailed": "Не удалось запустить терминал.",
   "error.agent.retryUnavailable": "Этот ход сейчас нельзя повторить.",

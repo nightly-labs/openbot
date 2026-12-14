@@ -208,6 +208,7 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows 返回了空图像。请让用户解锁电脑并关闭受保护的内容。组织的策略也可能阻止屏幕截取。",
   "error.agent.screenCaptureFailed": "屏幕截取失败。请重试。",
+  "error.agent.screenCaptureMonitorUnknown": "OpenBot 无法判断系统截取的是哪个显示器。请改为将截图附加到对话中。",
   "error.agent.terminalNoAgent": "此助手的文件夹不在这台电脑上。",
   "error.agent.terminalFailed": "无法启动终端。",
   "error.agent.retryUnavailable": "现在无法重试此轮。",
