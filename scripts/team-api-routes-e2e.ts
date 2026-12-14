@@ -927,6 +927,7 @@ import { TeamStore } from "../src/main/team-store";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 import { VoiceOperationError } from "../src/main/voice-model-service";
+import { visibleWatchChannels } from "../src/main/watch-relay-commands";
 import { emptyInstanceTransferService } from "./instance-transfer-e2e-fixture";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/team-api-routes-e2e");
@@ -15088,6 +15089,50 @@ try {
         field(alertRow, "unreadCount") === 1 &&
         logged.slice(alertLogStart).every((line) => !line.includes("Team API request failed")),
       [heldSequence, shownSequence, summary(readAfterDelete), summary(readPastHistory), field(alertRow, "unreadCount")],
+    );
+    const mixedChannel = pictures.store.create("channel-mixed-access", {
+      name: "mixed-access",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+      leadAgentId: null,
+    });
+    pictures.store.update(mixedChannel);
+    const postMixed = (id: string, author: ChannelMessage["author"]) =>
+      pictures.store.commit(`mixed:${id}`, {
+        channel: pictures.store.get(mixedChannel.id),
+        messages: [{ ...alert(id, author), channelId: mixedChannel.id }],
+        tasks: [],
+        assignments: [],
+      });
+    postMixed("mixed-member-ask", alertMember);
+    postMixed("mixed-hidden-question", { kind: "agent", id: "agent-ada", name: "Ada" });
+    const mixedPreview = async (token: typeof bobToken) =>
+      field(
+        list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
+          (row) => field(row, "id") === mixedChannel.id,
+        ),
+        "lastMessage",
+      );
+    accessLevels = { revision: 10, everyone: { "agent-ada": "none" }, roles: [] };
+    const memberPreview = await mixedPreview(bobToken);
+    const adminPreview = await mixedPreview(adaToken);
+    const watchPreview = visibleWatchChannels(
+      {
+        listChannels: (memberId) => pictures.store.list(memberId),
+        channelHiddenAgentIds: () => new Set(["agent-ada"]),
+        latestChannelPreview: (id, hidden) => pictures.store.latestPreviewWithoutAgents(id, hidden),
+      },
+      { id: "member-bob", role: "member" },
+    ).find((channel) => channel.id === mixedChannel.id)?.lastMessage;
+    accessLevels = { revision: 11, everyone: {}, roles: [] };
+    check(
+      "a member who cannot see one agent of a channel gets the newest message that they can see as its preview, on the list and the watch, and an admin gets the agent's message",
+      field(memberPreview, "text") === "mixed-member-ask" &&
+        watchPreview?.text === "mixed-member-ask" &&
+        watchPreview.author?.id === alertMember.id &&
+        field(adminPreview, "text") === "mixed-hidden-question",
+      [memberPreview, watchPreview, adminPreview],
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",

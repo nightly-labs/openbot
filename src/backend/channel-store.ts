@@ -7,6 +7,7 @@ import {
   type ChannelDraft,
   type ChannelMessage,
   type ChannelPage,
+  type ChannelPreview,
   type ChannelSummary,
   type ChannelTask,
   type ChannelThread,
@@ -48,15 +49,24 @@ function verbatimJsonPart(value: string): string {
     .reduce((longest, part) => (part.length > longest.length ? part : longest), "");
 }
 
+const PREVIEW_MESSAGE_SQL = `${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'`;
+
 const CHANNEL_SUMMARY_SELECT = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
     WHERE m.channel_id = c.channel_id
-      AND ${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
-      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
-      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
-      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
+      AND ${PREVIEW_MESSAGE_SQL}
     ORDER BY m.sequence DESC, m.message_id DESC LIMIT 1) AS latest_json
   FROM projection_channels AS c`;
+
+const LATEST_PREVIEW_WITHOUT_AGENTS_SQL = `SELECT m.message_json AS latest_json FROM projection_channel_messages AS m
+  WHERE m.channel_id = ?
+    AND ${PREVIEW_MESSAGE_SQL}
+    AND NOT (json_extract(m.message_json, '$.author.kind') = 'agent'
+      AND json_extract(m.message_json, '$.author.id') IN (SELECT value FROM json_each(?)))
+  ORDER BY m.sequence DESC, m.message_id DESC LIMIT 1`;
 
 const CHANNEL_SUMMARY_ROWS_SQL = `${CHANNEL_SUMMARY_SELECT} ORDER BY c.rowid`;
 
@@ -416,20 +426,23 @@ export class ChannelStore {
         unreadCount: this.#unreadCount(channel.id, memberId, excludedId, keepsCounts),
         activeTasks: tasks.running,
         openTasks: tasks.open,
-        lastMessage: latest
-          ? {
-              authorName: latest.author.name,
-              author: { kind: latest.author.kind, id: latest.author.id },
-              status: latest.message.status,
-              text: previewText(latest),
-              at: latest.message.createdAt,
-            }
-          : null,
+        lastMessage: latest ? channelPreview(latest) : null,
         threads: (threads.get(channel.id) ?? []).filter((thread) =>
           channel.members.some((item) => item.agentId === thread.agentId),
         ),
       };
     });
+  }
+
+  latestPreviewWithoutAgents(channelId: string, agentIds: ReadonlySet<string>): ChannelPreview | null {
+    const row = databaseRow(
+      cachedStatement(this.database.connection, LATEST_PREVIEW_WITHOUT_AGENTS_SQL).get(
+        channelId,
+        JSON.stringify([...agentIds]),
+      ),
+    );
+    const latest = row ? listedChannelMessage(row.latest_json) : undefined;
+    return latest ? channelPreview(latest) : null;
   }
 
   create(channelId: string, draft: ChannelDraft): Channel {
@@ -1446,6 +1459,16 @@ function channelRoutineIds(db: DatabaseSync, channelId: string): string[] {
 }
 
 const CHANNEL_PREVIEW_SOURCE_LIMIT = CHANNEL_PREVIEW_LIMIT * 16;
+
+function channelPreview(entry: ChannelMessage): ChannelPreview {
+  return {
+    authorName: entry.author.name,
+    author: { kind: entry.author.kind, id: entry.author.id },
+    status: entry.message.status,
+    text: previewText(entry),
+    at: entry.message.createdAt,
+  };
+}
 
 function previewText(entry: ChannelMessage): string {
   const text = markdownPreviewText(entry.message.text.slice(0, CHANNEL_PREVIEW_SOURCE_LIMIT));
