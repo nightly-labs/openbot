@@ -2664,7 +2664,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const result = yield* remoteCall(() =>
-      dependencies.database.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
+      dependencies.hosts.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
     );
     return yield* this.#withCopiedListings(result.results ?? []);
   });
@@ -2830,7 +2830,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, userId, ["owner", "admin"], "replica");
       const result = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT invite_id, email, role, expires_at, used_at, revoked_at, max_uses, use_count
          FROM remote_invites WHERE host_id = ? ORDER BY created_at DESC`,
@@ -3011,7 +3011,7 @@ export class RemoteControlPlane {
       );
       const now = dependencies.now();
       const invite = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT i.invite_id, i.host_id, i.email, i.role, i.expires_at, i.used_at, i.revoked_at,
                 i.max_uses, i.use_count, h.name, h.device_public_key
@@ -3033,7 +3033,7 @@ export class RemoteControlPlane {
         emailBound: Boolean(invite.email),
         permanent: invite.max_uses === null,
         devicePublicKey: invite.device_public_key,
-        keyHandovers: yield* this.#keyHandovers(dependencies.database, invite.host_id),
+        keyHandovers: yield* this.#keyHandovers(dependencies.hosts, invite.host_id),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3589,7 +3589,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, user.id, ["owner", "admin"], "replica");
       const row = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT transfer_id FROM remote_owner_transfers
            WHERE host_id = ? AND status = 'pending' AND expires_at > ? LIMIT 1`,
@@ -5177,7 +5177,7 @@ export class RemoteControlPlane {
                   )
                   .bind(route.routeId);
       const read = (database: D1Database) => remoteCall(() => statement(database).first<{ host_id: string }>());
-      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
+      const row = (yield* read(replicaD1(dependencies.hosts))) ?? (yield* read(primaryD1(dependencies.hosts)));
       if (row) yield* this.#compareHostTruth(row.host_id, "route-host", { host: {} });
       const hostId = row?.host_id ?? null;
       if (cache) yield* cache.store<CachedRouteHost>(key, { hostId }, startedAt);
@@ -5446,7 +5446,7 @@ export class RemoteControlPlane {
       }
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             "SELECT guild_id, connected_at FROM discord_guild_routes WHERE host_id = ? ORDER BY connected_at DESC LIMIT ?",
           )
@@ -5467,7 +5467,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       if (input.guilds.length === 0) return [];
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare("SELECT guild_id, connected_at FROM discord_guild_routes WHERE host_id = ?")
           .bind(input.hostId)
           .all<{ guild_id: string; connected_at: number }>(),
@@ -5726,7 +5726,7 @@ export class RemoteControlPlane {
       if (!signer || !dependencies.telegram) return yield* telegramNotConfigured();
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             "SELECT bot_id, chat_id, linked_at FROM telegram_chat_routes WHERE host_id = ? ORDER BY linked_at DESC LIMIT ?",
           )
@@ -5775,15 +5775,13 @@ export class RemoteControlPlane {
       const cut = dependencies.addBackCuts.has("ingress");
       const hostWrittenRoutes = reads.every((route) => route === "webhook" || route === "telegram");
       const routeReads: Pick<D1Database, "prepare" | "batch"> =
-        cut && hostWrittenRoutes
-          ? (clientReplicaD1(dependencies.database) ?? dependencies.database)
-          : dependencies.database;
+        cut && hostWrittenRoutes ? (clientReplicaD1(dependencies.hosts) ?? dependencies.hosts) : dependencies.hosts;
       const statements = reads.map((route) =>
         cut
           ? routeReads
               .prepare(INGRESS_OWNER_ROUTE_QUERIES[route])
               .bind(...ingressOwnerRouteBindings(route, hostId, host.owner_user_id))
-          : dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
+          : dependencies.hosts.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
       const [results, homeRow] = yield* Effect.all(
         [
