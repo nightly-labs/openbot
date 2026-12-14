@@ -1445,6 +1445,7 @@ try {
     await writeFile(stopped, "");
     await waitFor("the held line after the work is lost", () => lost.reached("lost-wait"));
     await lost.settledAll();
+    assert.equal(lost.woke("lost-wait"), 1, "The held line wakes the lead once.");
     return { finalWakes: ok.woke("build-ok"), heldAfterLoss: lost.woke("lost-wait") };
   });
 

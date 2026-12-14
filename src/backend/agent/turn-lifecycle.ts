@@ -983,7 +983,11 @@ export class TurnLifecycle {
   }
 
   forgetBackgroundWork(externalThreadId: string): void {
-    if (this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
+    const work = this.#waitingThreads.get(externalThreadId);
+    if (!work) return;
+    this.#waitingThreads.delete(externalThreadId);
+    this.#forkHeldLaterResult(this.#heldResultsKey(work.agentId, externalThreadId));
+    this.#hooks.emitRuntimeSnapshot();
   }
 
   forgetDeletedThreadWork(externalThreadId: string): void {
@@ -1052,7 +1056,7 @@ export class TurnLifecycle {
 
   #loseBackgroundWork(threadId: string, agentId: string, waker: AgentClient | null = null): void {
     this.#waitingThreads.delete(threadId);
-    this.#forkHeldLaterResult(`${agentId}\u0000${this.#conversation.publicThreadId(agentId, threadId)}`);
+    this.#forkHeldLaterResult(this.#heldResultsKey(agentId, threadId));
     const taskId = this.#taskForThread(agentId, threadId);
     if (taskId !== null && this.#hooks.taskOpen(taskId)) this.#hooks.taskBackgroundLost(taskId);
     else if (taskId === null && waker?.wakeAfterLostWork)
@@ -3984,6 +3988,7 @@ export class TurnLifecycle {
           else yield* this.#relayLaterResults(resultsKey, agentId, turnId, answerText, running.startedBackgroundWork);
         }
       }
+      if (this.#heldLaterResults.get(resultsKey)?.turnId !== turnId) yield* this.#sendHeldLaterResult(resultsKey);
       if (latestAssistant && !markerAnswer && !this.#conversation.isExecutionThread(snapshot.threadId)) {
         yield* this.#store
           .updatePreview(agentId, withDashboardPageLinkTitles(latestAssistant.text))
@@ -4684,6 +4689,10 @@ export class TurnLifecycle {
       });
     else this.#lastResults.delete(resultsKey);
   });
+
+  #heldResultsKey(agentId: string, externalThreadId: string): string {
+    return `${agentId}\u0000${this.#conversation.publicThreadId(agentId, externalThreadId)}`;
+  }
 
   #holdLaterResult(resultsKey: string, agentId: string, turnId: string, text: string): void {
     const last = this.#lastResults.get(resultsKey);
