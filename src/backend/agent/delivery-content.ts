@@ -135,6 +135,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  sendsVoiceAudio?: boolean;
   sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
@@ -488,6 +489,7 @@ const FROM_CHROME_NOTE =
 export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryPromptSources): DeliveryInputItem[] {
   const { delivery, managedAttachments } = context;
   const { agentNames, snapshot } = sources;
+  const voiceMessage = sources.sendsVoiceAudio ? context.voiceMessage : undefined;
   const fromTeammate = delivery.sender.kind === "agent" && delivery.sender.agentId !== delivery.recipientAgentId;
   const answersRequest = Boolean(delivery.replyToMessageId) && sources.followsUpOwnAnswer !== true;
   const repeatsResult = answersRequest && sources.repeatsHandledResult === true;
@@ -497,7 +499,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   });
   let text =
     sources.executionText ??
-    (context.voiceMessage ? voiceMessagePrompt(displayText) : displayText || "The user shared attached local files.");
+    (voiceMessage ? voiceMessagePrompt(displayText) : displayText || "The user shared attached local files.");
   if (delivery.sender.kind === "user" && delivery.replyToMessageId) {
     const referenced = snapshot.messages.find((message) => message.id === delivery.replyToMessageId);
     text = [
@@ -778,12 +780,12 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           ? { type: "localImage", path: attachment.path }
           : { type: "mention", name: attachment.name, path: attachment.path },
     ),
-    ...(context.voiceMessage
+    ...(voiceMessage
       ? [
           {
             type: "mention" as const,
-            name: context.voiceMessage.name,
-            path: context.voiceMessage.path,
+            name: voiceMessage.name,
+            path: voiceMessage.path,
             voice: true as const,
           },
         ]

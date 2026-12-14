@@ -2705,6 +2705,7 @@ export async function createApplicationServices({
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
+    sendsVoiceAudio: (provider) => voiceAudioPreference.get().providers.includes(provider),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
         startToolRuntimes: () => {
