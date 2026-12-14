@@ -253,12 +253,15 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
       setReconnectSince(new Map(workspaceIds ? workspaceIds.split(" ").map((id) => [id, earlier.get(id) ?? at]) : []));
     },
   );
-  createEffect(reconnectSince, (since) => {
-    const waits = [...since.values()].map((at) => at + RECONNECT_OFFER_MS - Date.now()).filter((wait) => wait > 0);
-    if (waits.length === 0) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
-    return () => clearTimeout(timer);
-  });
+  createEffect(
+    () => ({ since: reconnectSince(), checked: now() }),
+    ({ since }) => {
+      const waits = [...since.values()].map((at) => at + RECONNECT_OFFER_MS - Date.now()).filter((wait) => wait > 0);
+      if (waits.length === 0) return;
+      const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
+      return () => clearTimeout(timer);
+    },
+  );
   const offersReconnect = (connection: MessagingConnection) => {
     const since = reconnectSince().get(connection.workspaceId);
     return connection.state === "reconnecting" && since !== undefined && now() - since >= RECONNECT_OFFER_MS;

@@ -52,21 +52,24 @@ function useReconnectOffers(connections: readonly MessagingConnection[]) {
     setSince(
       (earlier) => new Map(reconnecting ? reconnecting.split(" ").map((id) => [id, earlier.get(id) ?? at]) : []),
     );
+    if (at) setNow(at);
   }, [reconnecting, ready]);
   useEffect(() => {
-    const waits = [...since.values()]
-      .map((at) => at + WHATSAPP_RECONNECT_OFFER_MS - Date.now())
-      .filter((wait) => wait > 0);
+    const waits = [...since.values()].map((at) => at + WHATSAPP_RECONNECT_OFFER_MS - now).filter((wait) => wait > 0);
     if (waits.length === 0) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
     return () => clearTimeout(timer);
-  }, [since]);
+  }, [since, now]);
   return {
     offers: (workspaceId: string) => {
       const at = since.get(workspaceId);
       return at !== undefined && now - at >= WHATSAPP_RECONNECT_OFFER_MS;
     },
-    restart: (workspaceId: string) => setSince((earlier) => new Map(earlier).set(workspaceId, Date.now())),
+    restart: (workspaceId: string) => {
+      const at = Date.now();
+      setNow(at);
+      setSince((earlier) => new Map(earlier).set(workspaceId, at));
+    },
   };
 }
 
