@@ -615,6 +615,30 @@ if (!OPTION_SET) {
     { retried, active: value(host, "SELECT active FROM company_sign_in_users WHERE user_id = ?", scimId) },
   );
 
+  await flow("SCIM activate before sign-in race", () => service.scimSetActive(connection, scimId, true));
+  let raced = 0;
+  host.function("sign_in_finished_in_window", () => {
+    raced += 1;
+    main
+      .prepare(
+        "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES ('race-session', ?, 'race-token-hash', ?, ?, ?)",
+      )
+      .run(scimId, NOW + 86_400_000, NOW, NOW);
+    return 0;
+  });
+  host.exec(
+    "CREATE TRIGGER sign_in_race BEFORE UPDATE ON company_sign_in_users WHEN NEW.active = 0 BEGIN SELECT sign_in_finished_in_window(); END",
+  );
+  const racedDeactivate = await flow("SCIM deactivate with a sign-in in the window", () =>
+    service.scimSetActive(connection, scimId, false),
+  );
+  host.exec("DROP TRIGGER sign_in_race");
+  check(
+    "a session that a sign-in makes before the HOST_DB inactive write is revoked by the same SCIM deactivate",
+    racedDeactivate.ok && raced === 1 && liveSessions(SCIM_PERSON) === 0,
+    { racedDeactivate, raced, liveSessions: liveSessions(SCIM_PERSON) },
+  );
+
   host.exec(
     "CREATE TRIGGER fail_company_user_insert BEFORE INSERT ON company_sign_in_users BEGIN SELECT RAISE(ABORT, 'host write failed'); END",
   );

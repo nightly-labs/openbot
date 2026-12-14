@@ -715,7 +715,10 @@ export class CompanySignInService {
     if (active) return yield* this.#join(connection.hostId, userId, { restore: true });
     yield* this.#revokeUserAccess(connection, userId, now);
     yield* this.#flushSessionRevocations();
-    if (this.#hostTruth) yield* this.#writeCompanyUserActive(connection.hostId, userId, false, now);
+    if (!this.#hostTruth) return;
+    yield* this.#writeCompanyUserActive(connection.hostId, userId, false, now);
+    yield* this.#revokeUserSessions(userId, now);
+    yield* this.#flushSessionRevocations();
   });
 
   readonly #writeCompanyUserActive = Effect.fn("CompanySignIn.writeCompanyUserActive")(function* (
@@ -743,6 +746,24 @@ export class CompanySignInService {
     userId: string,
     now: number,
   ): Effect.fn.Return<void, CompanySignInFailure> {
+    yield* this.#revokeUserSessions(userId, now);
+    const membership = yield* storeCall(() =>
+      this.#hosts
+        .prepare(
+          `SELECT membership_id FROM remote_memberships
+           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
+        )
+        .bind(connection.hostId, userId)
+        .first<{ membership_id: string }>(),
+    );
+    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
+  });
+
+  readonly #revokeUserSessions = Effect.fn("CompanySignIn.revokeUserSessions")(function* (
+    this: CompanySignInService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* storeCall(() =>
       this.#database.batch([
         this.#database
@@ -760,16 +781,6 @@ export class CompanySignInService {
       ]),
     );
     if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId], now);
-    const membership = yield* storeCall(() =>
-      this.#hosts
-        .prepare(
-          `SELECT membership_id FROM remote_memberships
-           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
-        )
-        .bind(connection.hostId, userId)
-        .first<{ membership_id: string }>(),
-    );
-    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
   });
 
   readonly #completeFlow = Effect.fn("CompanySignIn.completeFlow")(function* (

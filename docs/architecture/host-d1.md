@@ -772,8 +772,11 @@ Order of each split, with the option:
 - SCIM deactivate (`scimSetActive` with `active` false): consume the sign-in challenges, then revoke
   the sessions, the exchange codes and the email challenges in one batch on the main D1. Then read
   the active membership on `HOST_DB` and revoke it through `changeMembership` (one batch on
-  `HOST_DB`). Then flush the session revocations. Then write the inactive company user on `HOST_DB`
-  as the last step. When this last write fails, the sessions and the membership are revoked, the
+  `HOST_DB`). Then flush the session revocations. Then write the inactive company user on `HOST_DB`.
+  Then revoke the sessions and the exchange codes on the main D1 again, and flush again. A company
+  sign-in can read the company user as active before the inactive write and make a code or a
+  session after the first revoke; the second revoke stops it, so a SCIM deactivate that succeeds
+  leaves no live session. When the inactive write fails, the sessions and the membership are revoked, the
   company user stays active on `HOST_DB`, and the SCIM call fails. The SCIM user read then shows the
   user as active, so the next SCIM change from the provider calls `scimSetActive` again
   (`company-sign-in-scim.ts` compares the request with the `HOST_DB` value). Each step can run
@@ -804,6 +807,7 @@ that file again. With the option, the host rows are only on `HOST_DB`, and the t
   on the `HOST_DB` primary.
 - The SCIM deactivate revokes on the main D1 before it writes the inactive company user on
   `HOST_DB`.
+- A session that a sign-in makes before the inactive write is revoked by the same SCIM deactivate.
 - A failed inactive write leaves the sessions revoked and the company user active. The SCIM read
   shows the user as active, and a retry writes the inactive company user.
 - A failed company user write of `scimCreate` keeps the user without a company user, and a retry
