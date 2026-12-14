@@ -159,7 +159,12 @@ import { ChatFileActionsContext, type OpenMessageFile, useMessageFileOpener } fr
 import { ChatImageGallery } from "./chat-image-gallery";
 import { ChatImageGeneration, imageGenerationStatus } from "./chat-image-generation";
 import { ChatImageViewerProvider, isStackImage, isViewableImage } from "./chat-image-viewer";
-import { ChatMessageActionsButton, ChatMessageReactions, useMessageActions } from "./chat-message-actions";
+import {
+  ChatMessageActionsButton,
+  ChatMessageReactions,
+  confirmMessageDelete,
+  useMessageActions,
+} from "./chat-message-actions";
 import { ChatMessageGesture } from "./chat-message-gesture";
 import { ChatOutboxStatus, OutboxMessageMenu, type OutboxRowStatus } from "./chat-outbox-status";
 import { ChatSelectableText } from "./chat-selectable-text";
@@ -386,6 +391,7 @@ interface ChatMessageListProps {
   onReply?: (message: ChatBubbleMessage) => void;
   onBranch?: (message: ChatBubbleMessage) => void;
   onDeleteMessage?: (message: ChatBubbleMessage) => Promise<void>;
+  onDeleteMessageIds?: (messageIds: readonly string[]) => Promise<void>;
   deletesAnyMessage?: boolean;
   onMarkUnread?: (message: ChatBubbleMessage) => void;
   markUnreadMessageIds?: ReadonlySet<string>;
@@ -439,6 +445,7 @@ interface MessageRowShared {
   canReply: boolean;
   canReact: boolean;
   canDelete: boolean;
+  canDeleteIds: boolean;
   deletesAny: boolean;
   canMarkUnread: boolean;
   canPin: boolean;
@@ -465,6 +472,7 @@ interface MessageRowShared {
     selectQuestion: (messageId: string) => void;
     react: (message: ChatBubbleMessage, emoji: string | null) => Promise<void>;
     delete: (message: ChatBubbleMessage) => Promise<void>;
+    deleteIds: (messageIds: readonly string[]) => Promise<void>;
     markUnread: (message: ChatBubbleMessage) => void;
     togglePin: (message: ChatBubbleMessage, pinned: boolean) => Promise<void>;
     marksUnread: (message: ChatBubbleMessage) => boolean;
@@ -1375,6 +1383,12 @@ const ChatRowBody = memo(function ChatRowBody({
   const timeReveal = useContext(ChatTimeRevealContext);
   const turnId = turn?.turnId;
   const openTurn = useMemo(() => (onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined), [onOpenTurn, turnId]);
+  const stepIds =
+    message.kind === "thinking" && turn && shared.canDeleteIds && shared.deletesAny
+      ? message.steps.map((step) => step.id)
+      : [];
+  const deleteSteps =
+    stepIds.length > 0 ? () => confirmMessageDelete(() => shared.actions.deleteIds(stepIds)) : undefined;
   const messageRow =
     message.kind === "thinking" ? null : (
       <MessageRow
@@ -1410,7 +1424,9 @@ const ChatRowBody = memo(function ChatRowBody({
         </Typography.Paragraph>
       ) : null}
       {unreadLine ? <UnreadLineRow rowId={message.id} color={unreadLine.color} animated={unreadLine.animated} /> : null}
-      {turn ? <ChatTurnStepsRow summary={turn} muted={shared.themeMuted} onPress={openTurn} /> : null}
+      {turn ? (
+        <ChatTurnStepsRow summary={turn} muted={shared.themeMuted} onPress={openTurn} onLongPress={deleteSteps} />
+      ) : null}
       {message.kind === "message" && timeReveal ? (
         <MessageWithTime createdAt={message.createdAt} reveal={timeReveal.offset}>
           {messageRow}
@@ -1770,6 +1786,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onReply,
   onBranch,
   onDeleteMessage,
+  onDeleteMessageIds,
   deletesAnyMessage = false,
   onMarkUnread,
   markUnreadMessageIds,
@@ -2022,6 +2039,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     onBranch,
     onReact,
     onDeleteMessage,
+    onDeleteMessageIds,
     onMarkUnread,
     markUnreadMessageIds,
     onTogglePin,
@@ -2037,6 +2055,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       selectQuestion: (messageId) => actionHandlers.current.onSelectQuestion?.(messageId),
       react: async (message, emoji) => actionHandlers.current.onReact?.(message, emoji),
       delete: async (message) => actionHandlers.current.onDeleteMessage?.(message),
+      deleteIds: async (messageIds) => actionHandlers.current.onDeleteMessageIds?.(messageIds),
       markUnread: (message) => actionHandlers.current.onMarkUnread?.(message),
       togglePin: async (message, pinned) => actionHandlers.current.onTogglePin?.(message, pinned),
       marksUnread: (message) => actionHandlers.current.markUnreadMessageIds?.has(message.id) ?? true,
@@ -2076,6 +2095,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   const canReply = Boolean(onReply);
   const canReact = Boolean(onReact);
   const canDelete = Boolean(onDeleteMessage);
+  const canDeleteIds = Boolean(onDeleteMessageIds);
   const canMarkUnread = Boolean(onMarkUnread);
   const canPin = Boolean(onTogglePin);
   const shownPinnedIds = onTogglePin ? pinnedMessageIds : NO_IDS;
@@ -2129,6 +2149,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canReply,
       canReact,
       canDelete,
+      canDeleteIds,
       deletesAny: deletesAnyMessage,
       canMarkUnread,
       canPin,
@@ -2169,6 +2190,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canReply,
       canReact,
       canDelete,
+      canDeleteIds,
       deletesAnyMessage,
       canMarkUnread,
       canPin,

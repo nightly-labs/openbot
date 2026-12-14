@@ -4,11 +4,13 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Badge } from "../../badge";
 import { Button } from "../../button";
+import { DropdownMenu } from "../../complex";
 import type { AgentStep, AgentStepsFacts, TraceSpan } from "../../data";
-import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
+import { Brain, ChevronRight, Puzzle, Sparkles, Trash2 } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { ActivityShine } from "./ActivityShine";
+import { MoreIcon } from "./ConversationIcons";
 import { useDuration } from "./Subagents";
 import { type TraceKeyboard, TraceWaterfallDialog } from "./TraceWaterfall";
 
@@ -211,6 +213,7 @@ export function AgentStepsDisclosure(props: {
   trace?: AgentStepsTrace | undefined;
   facts?: AgentStepsFacts | undefined;
   list?: boolean | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const text = useText();
   const duration = useDuration();
@@ -292,6 +295,26 @@ export function AgentStepsDisclosure(props: {
           <Button type="button" variant="ghost" class="agent-steps-trace" aria-haspopup="dialog" onClick={openTrace}>
             {text.t("chat.trace.title")}
           </Button>
+        </Show>
+        <Show when={props.onDelete}>
+          {(onDelete) => (
+            <DropdownMenu.Root placement="bottom-start" gutter={6}>
+              <DropdownMenu.Trigger
+                class="message-action-button agent-steps-more"
+                aria-label={text.t("chat.actions.more")}
+              >
+                <MoreIcon />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content aria-label={text.t("chat.actions.more")}>
+                  <DropdownMenu.Item class="ui-action-menu-danger" textValue="" onSelectAfterClose={onDelete()}>
+                    <Trash2 aria-hidden="true" />
+                    <span>{text.t("chat.menu.delete")}</span>
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          )}
         </Show>
       </div>
       <Show when={traceUsed() && props.trace}>

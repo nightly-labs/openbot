@@ -17,10 +17,12 @@ export function ChatTurnStepsRow({
   summary,
   muted,
   onPress,
+  onLongPress,
 }: {
   summary: TurnStepsSummary;
   muted: ColorValue;
   onPress: (() => void) | undefined;
+  onLongPress?: (() => void) | undefined;
 }) {
   const text = useText();
   const steps = text.t("mobile.chat.thinking.steps", { count: summary.steps });
@@ -33,6 +35,7 @@ export function ChatTurnStepsRow({
       accessibilityLabel={duration === null ? steps : text.t("mobile.chat.thinking.summary", { duration, steps })}
       accessibilityHint={onPress ? text.t("mobile.chat.thinking.openHint") : undefined}
       onPress={onPress}
+      onLongPress={onLongPress}
     />
   );
 }

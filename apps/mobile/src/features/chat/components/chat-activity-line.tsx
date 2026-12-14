@@ -49,6 +49,7 @@ export function ChatActivityLine({
   accessibilityState,
   trailing,
   onPress,
+  onLongPress,
 }: {
   icon: ReactNode;
   label?: string;
@@ -60,6 +61,7 @@ export function ChatActivityLine({
   accessibilityState?: AccessibilityState;
   trailing?: ReactNode;
   onPress?: () => void;
+  onLongPress?: (() => void) | undefined;
 }) {
   const colors = useActivityColors();
   const reducedMotion = useReducedMotion();
@@ -101,7 +103,7 @@ export function ChatActivityLine({
       {trailing ?? (onPress ? <ChevronRight size={CHEVRON_SIZE} color={colors.dim} style={MIRROR_IN_RTL} /> : null)}
     </>
   );
-  if (!onPress)
+  if (!onPress && !onLongPress)
     return (
       <View
         accessible
@@ -120,10 +122,15 @@ export function ChatActivityLine({
       hitSlop={8}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      onPress={() => {
-        void haptics.selection();
-        onPress();
-      }}
+      onPress={
+        onPress
+          ? () => {
+              void haptics.selection();
+              onPress();
+            }
+          : undefined
+      }
+      onLongPress={onLongPress}
       className="max-w-full self-start"
     >
       <Animated.View

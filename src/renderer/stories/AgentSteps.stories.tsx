@@ -113,6 +113,14 @@ export const FinishedOpen: Story = {
   ),
 };
 
+export const LeftoverAfterReplyDeleted: Story = {
+  render: () => (
+    <div style={{ width: "640px" }}>
+      <AgentStepsDisclosure steps={STEPS} defaultOpen={false} onDelete={() => undefined} />
+    </div>
+  ),
+};
+
 export const MemoryCountOnly: Story = {
   render: () => (
     <div style={{ width: "640px" }}>
