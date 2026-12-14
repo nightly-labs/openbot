@@ -33,6 +33,8 @@ export const messages = {
   "error.agent.settingsLocalOnly": "智能体设置只能在运行该智能体的电脑上更改。",
   "error.agent.skillsLocalOnly": "技能只能在运行该智能体的电脑上更改。",
   "error.agent.addLocalOnly": "助手只能添加在运行它们的电脑上。",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
   "error.agent.joinedServerUpdate": "无法在这里更新已加入服务器上的助手。",
   "error.agent.searchQueryRequired": "需要搜索关键词。",
   "error.agent.searchTimedOut": "搜索用时过长。请使用更具体的词语后重试。",

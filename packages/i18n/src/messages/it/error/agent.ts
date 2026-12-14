@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.skillsLocalOnly":
     "Le skill possono essere modificate solo sul computer su cui è in esecuzione l’agente.",
   "error.agent.addLocalOnly": "Gli agenti possono essere aggiunti solo sul computer su cui sono in esecuzione.",
+  "error.agent.agentImportUnavailable": "L'importazione agenti non è disponibile su questo host.",
+  "error.agent.agentImportDeclined": "L'utente ha rifiutato l'importazione. Non è stato importato nulla.",
   "error.agent.joinedServerUpdate": "Un agente su un server a cui sei collegato non può essere aggiornato da qui.",
   "error.agent.searchQueryRequired": "Serve un testo di ricerca.",
   "error.agent.searchTimedOut": "La ricerca ha richiesto troppo tempo. Usa parole più precise e riprova.",

@@ -74,6 +74,9 @@ export const messages = {
   "status.agent.addFolders": "Permitir que {agent} cambie archivos en {folders}.",
   "status.agent.newAgentFolders": "Crear el agente {agent} y permitirle cambiar archivos en {folders}.",
   "status.agent.feedbackSending": "Enviando tus comentarios al equipo de OpenBot…",
+  "status.agent.agentImportApply":
+    "Import {count} agents from a {source} export: {names}. Their skills, routines, memories and workspace files come with them.",
+  "status.agent.agentImportChannels": " Group chats: {names}.",
   "status.agent.workflowDelete":
     "Eliminar el flujo de trabajo {title} con sus ejecuciones y versiones. Sus pasos abiertos se detienen.",
   "status.agent.deleteAgents": "Eliminar {agents} con sus chats y archivos. No se puede deshacer.",

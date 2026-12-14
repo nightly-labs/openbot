@@ -72,6 +72,9 @@ export const messages = {
   "status.agent.addFolders": "{agent}이(가) {folders}의 파일을 변경하도록 허용합니다.",
   "status.agent.newAgentFolders": "에이전트 {agent}을(를) 만들고 {folders}의 파일을 변경하도록 허용합니다.",
   "status.agent.feedbackSending": "피드백을 OpenBot 팀에 보내는 중…",
+  "status.agent.agentImportApply":
+    "Import {count} agents from a {source} export: {names}. Their skills, routines, memories and workspace files come with them.",
+  "status.agent.agentImportChannels": " Group chats: {names}.",
   "status.agent.workflowDelete":
     "워크플로 {title}을(를) 실행 기록 및 버전과 함께 삭제합니다. 진행 중인 단계는 중지됩니다.",
   "status.agent.deleteAgents": "{agents}을(를) 채팅 및 파일과 함께 삭제합니다. 되돌릴 수 없습니다.",

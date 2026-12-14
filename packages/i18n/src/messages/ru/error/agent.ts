@@ -34,6 +34,8 @@ export const messages = {
   "error.agent.settingsLocalOnly": "Настройки агента можно изменить только на компьютере, где он запущен.",
   "error.agent.skillsLocalOnly": "Навыки можно изменить только на компьютере, где запущен агент.",
   "error.agent.addLocalOnly": "Агентов можно добавлять только на компьютере, где они запускаются.",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
   "error.agent.joinedServerUpdate": "Отсюда нельзя обновить агента, который находится на подключённом сервере.",
   "error.agent.searchQueryRequired": "Требуется текст поискового запроса.",
   "error.agent.searchTimedOut":

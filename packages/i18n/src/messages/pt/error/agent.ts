@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.settingsLocalOnly": "As configurações do agente só podem ser alteradas no computador em que ele roda.",
   "error.agent.skillsLocalOnly": "As habilidades só podem ser alteradas no computador em que o agente roda.",
   "error.agent.addLocalOnly": "Agentes só podem ser adicionados no computador em que eles rodam.",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
   "error.agent.joinedServerUpdate": "Um agente de um servidor em que você entrou não pode ser atualizado daqui.",
   "error.agent.searchQueryRequired": "É preciso informar uma consulta de pesquisa.",
   "error.agent.searchTimedOut": "A busca demorou demais. Use palavras mais específicas e tente de novo.",

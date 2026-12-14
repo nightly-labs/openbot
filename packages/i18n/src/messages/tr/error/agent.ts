@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.settingsLocalOnly": "Ajanın ayarlarını yalnızca ajanı çalıştıran bilgisayardan değiştirebilirsiniz.",
   "error.agent.skillsLocalOnly": "Becerileri yalnızca ajanı çalıştıran bilgisayardan değiştirebilirsiniz.",
   "error.agent.addLocalOnly": "Ajanları yalnızca onları çalıştıran bilgisayardan ekleyebilirsiniz.",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
   "error.agent.joinedServerUpdate": "Katıldığınız bir sunucudaki ajan buradan güncellenemez.",
   "error.agent.searchQueryRequired": "Bir arama sorgusu gerekli.",
   "error.agent.searchTimedOut": "Arama çok uzun sürdü. Daha belirgin kelimeler kullanıp yeniden deneyin.",
