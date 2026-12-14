@@ -1,8 +1,10 @@
+import { deferD1SplitWork } from "./d1-split-mode";
 import type { D1Split } from "./d1-split-tables";
 import { d1FailureClass, isReadOnlySql, observedD1, observedD1Session } from "./observed-d1";
 
 const READY_CHECK_MS = 5_000;
 const SYNC_STALE_MS = 3 * 60_000;
+const SETTLED_TRUST_MS = 30_000;
 
 function readySql(prefix: string): string {
   return `SELECT s.synced_at,
@@ -49,6 +51,34 @@ function splitReady(split: D1Split, binding: D1Database, database: D1Database): 
   const ready = readReady(split, database);
   readinessByDatabase.set(binding, { checkedAt: now, ready });
   return ready;
+}
+
+interface SettledCheck {
+  checkedAt: number;
+  startedAt: number;
+  running: boolean;
+  ready: boolean;
+}
+
+const settledByDatabase = new WeakMap<D1Database, SettledCheck>();
+
+export function d1SplitSettled(split: D1Split, binding: D1Database): boolean {
+  const now = Date.now();
+  const check = settledByDatabase.get(binding) ?? { checkedAt: 0, startedAt: 0, running: false, ready: false };
+  settledByDatabase.set(binding, check);
+  if (now - check.startedAt >= (check.running ? SETTLED_TRUST_MS : READY_CHECK_MS)) {
+    check.running = true;
+    check.startedAt = now;
+    deferD1SplitWork(
+      readReady(split, binding).then((ready) => {
+        if (check.startedAt !== now) return;
+        check.ready = ready;
+        check.checkedAt = now;
+        check.running = false;
+      }),
+    );
+  }
+  return check.ready && now - check.checkedAt <= SETTLED_TRUST_MS;
 }
 
 type ReadTarget = D1Database | D1DatabaseSession;

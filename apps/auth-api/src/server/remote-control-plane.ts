@@ -1131,16 +1131,25 @@ function accountSessionLive(
   ).pipe(Effect.map((row) => row !== null));
 }
 
+function hostSideRead(databases: EntitlementDatabases, read: HostCopyRead): HostCopyRead {
+  return databases.hosts === databases.database ? read : "first-primary";
+}
+
+function mainBookmark(databases: EntitlementDatabases, rows: SessionRows<unknown>): string | null {
+  return databases.hosts === databases.database ? rows.bookmark : null;
+}
+
 function hostCopyRows(
   databases: { readonly database: D1Database; readonly hosts: D1Database },
   read: HostCopyRead,
   misses: HostCopyMisses,
   now: number,
 ): Effect.Effect<HostCopyRows, RemoteFailure> {
+  const hostRead = hostSideRead(databases, read);
   return Effect.all(
     [
-      sessionRows<RemoteHostRow>(databases.hosts, read, HOST_COPY_CREDENTIALS_SQL, idsBind(misses.hosts)),
-      sessionRows<HostCopySessionRow>(databases.hosts, read, HOST_COPY_SESSIONS_SQL, idsBind(misses.sessions)),
+      sessionRows<RemoteHostRow>(databases.hosts, hostRead, HOST_COPY_CREDENTIALS_SQL, idsBind(misses.hosts)),
+      sessionRows<HostCopySessionRow>(databases.hosts, hostRead, HOST_COPY_SESSIONS_SQL, idsBind(misses.sessions)),
       hostListingRows(databases, read, misses.listings),
     ],
     { concurrency: "unbounded" },
@@ -1161,10 +1170,9 @@ function hostCopyRows(
               auth_live: signedIn.has(session.session_id) ? 1 : 0,
             })),
             listings: listings.rows,
-            bookmark: [hosts, sessions, listings, owners].reduce<string | null>(
-              (latest, read) => newerAccountBookmark(latest, read.bookmark),
-              null,
-            ),
+            bookmark: [mainBookmark(databases, hosts), mainBookmark(databases, sessions), listings.bookmark].reduce<
+              string | null
+            >((latest, bookmark) => newerAccountBookmark(latest, bookmark), owners.bookmark),
           };
         }),
       ),
@@ -1177,7 +1185,12 @@ function hostListingRows(
   read: HostCopyRead,
   hostIds: readonly string[],
 ): Effect.Effect<SessionRows<HostListingRow>, RemoteFailure> {
-  return sessionRows<HostListingSource>(databases.hosts, read, HOST_COPY_LISTINGS_SQL, idsBind(hostIds)).pipe(
+  return sessionRows<HostListingSource>(
+    databases.hosts,
+    hostSideRead(databases, read),
+    HOST_COPY_LISTINGS_SQL,
+    idsBind(hostIds),
+  ).pipe(
     Effect.flatMap((sources) =>
       sessionRows<ServerPaymentRow>(
         databases.database,
@@ -1187,7 +1200,7 @@ function hostListingRows(
       ).pipe(
         Effect.map((payments) => ({
           rows: sources.rows.map((source) => ({ host_id: source.host_id, ...hostStateListing(source, payments.rows) })),
-          bookmark: newerAccountBookmark(sources.bookmark, payments.bookmark),
+          bookmark: newerAccountBookmark(mainBookmark(databases, sources), payments.bookmark),
         })),
       ),
     ),

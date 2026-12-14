@@ -14,6 +14,7 @@ const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const PROBE_WORKER = join(APP, "scripts", "host-state-object-worker.ts");
 const MIGRATIONS = join(APP, "migrations");
+const HOST_MIGRATIONS = join(APP, "migrations-hosts");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 
 type Mode = "off" | "write" | "read";
@@ -43,6 +44,7 @@ interface ProbeResult {
   hosts?: ListedHost[];
   rowsRead: number;
   d1: D1Call[];
+  hostD1: D1Call[];
 }
 
 function tokenHash(token: string): string {
@@ -85,6 +87,12 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
           database_id: `host-state-${input.name}`,
           migrations_dir: MIGRATIONS,
         },
+        {
+          binding: "HOST_DB",
+          database_name: "openbot-hosts",
+          database_id: `host-state-hosts-${input.name}`,
+          migrations_dir: HOST_MIGRATIONS,
+        },
       ],
       durable_objects: {
         bindings: [
@@ -99,6 +107,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
   await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await wrangler(["d1", "migrations", "apply", "openbot-hosts", "--local", "--persist-to", state, "-c", config]);
   const seed = join(work, "seed.sql");
   await writeFile(seed, input.seed);
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
@@ -118,11 +127,15 @@ function caller(worker: Unstable_DevWorker, clock: { now: number }) {
     broken = false,
     failInvalidate = false,
     laggingReplica = false,
+    hostReads = false,
   ): Promise<ProbeResult> => {
     const response = await worker.fetch("http://probe.test/", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica }, request }),
+      body: JSON.stringify({
+        options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica, hostReads },
+        request,
+      }),
     });
     const text = await response.text();
     if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -144,6 +157,7 @@ const OWNER = { id: "owner", email: "owner@example.test", name: "Owner" };
 const AUTH_USER = { ...OWNER, avatarUrl: null, analyticsEnabled: null, chatColor: null };
 const LISTER = "lister";
 const BOOKMARK_HOST = "h-bookmark";
+const SPLIT_HOST = "h-split";
 const PRIMARY_SESSIONS: readonly string[] = ["primary", "first-primary"];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -166,6 +180,7 @@ function seedSql(start: number, periodEnd: number): string {
     "h-retry",
     "h-broken",
     BOOKMARK_HOST,
+    SPLIT_HOST,
   ];
   const members = new Map<string, string[]>([
     ...Object.values(TICKET_HOSTS).map((hostId): [string, string[]] => [hostId, MEMBERS]),
@@ -174,6 +189,7 @@ function seedSql(start: number, periodEnd: number): string {
     ["h-retry", ["m0"]],
     ["h-broken", MEMBERS],
     [BOOKMARK_HOST, ["m0", "m1"]],
+    [SPLIT_HOST, ["m0"]],
   ]);
   const rows = users.flatMap((userId) => [
     `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
@@ -246,6 +262,15 @@ const credentialCopyReads = (result: ProbeResult) =>
     )
     .map(readTarget);
 const onlyReads = (reads: string[], target: string) => reads.length > 0 && reads.every((read) => read === target);
+const ownerReads = (result: ProbeResult) =>
+  result.d1.filter((call) => call.sql.startsWith("SELECT token_hash, user_id FROM auth_sessions")).map(readTarget);
+const hostCopyReads = (result: ProbeResult) => ({
+  hostSessions: sessionCopyReads({ ...result, d1: result.hostD1 }),
+  mainSessions: sessionCopyReads(result),
+  hostCredentials: credentialCopyReads({ ...result, d1: result.hostD1 }),
+  mainCredentials: credentialCopyReads(result),
+  owners: ownerReads(result),
+});
 
 const same = (left: ProbeResult, right: ProbeResult) => JSON.stringify(answer(left)) === JSON.stringify(answer(right));
 
@@ -641,6 +666,47 @@ try {
       hostLagging: { ok: hostLagging.ok, reads: credentialCopyReads(hostLagging) },
       removedBookmark,
       hostAfterRemoval: { ok: hostAfterRemoval.ok, reads: credentialCopyReads(hostAfterRemoval) },
+    },
+  );
+
+  const splitSession = await startSession("read", "m0", SPLIT_HOST);
+  const copied = await call("read", { op: "copy-to-hosts", hostId: SPLIT_HOST });
+  const splitCall = (request: ProbeRequest) => call("read", request, false, false, false, true);
+  const splitOpen = () => splitCall({ op: "session-open", hostId: SPLIT_HOST, sessionId: splitSession.sessionId });
+  const splitState = async () => (await splitCall({ op: "state", hostId: SPLIT_HOST })).bookmark ?? null;
+  await splitState();
+  const splitFill = await splitOpen();
+  const splitBookmark = await splitState();
+  clock.now += 11 * MINUTE;
+  const splitRefill = await splitOpen();
+  const splitTicket = await splitCall({ op: "ticket", hostId: SPLIT_HOST, token: hostToken(SPLIT_HOST) });
+  const splitResults = [splitFill, splitRefill, splitTicket];
+  const hostBookmarkSessions = splitResults.flatMap((result) =>
+    result.hostD1.filter((entry) => isAccountBookmark(entry.session)),
+  );
+  check(
+    "host D1 read: the copy fill reads the host rows on the HOST_DB primary and the owners on the main D1, the kept bookmark is the main D1 bookmark, and HOST_DB never opens a session with it",
+    copied.ok &&
+      splitFill.open === true &&
+      onlyReads(hostCopyReads(splitFill).hostSessions, "first-primary") &&
+      hostCopyReads(splitFill).mainSessions.length === 0 &&
+      onlyReads(hostCopyReads(splitFill).owners, "first-primary") &&
+      isAccountBookmark(splitBookmark) &&
+      splitRefill.open === true &&
+      onlyReads(hostCopyReads(splitRefill).hostSessions, "first-primary") &&
+      hostCopyReads(splitRefill).mainSessions.length === 0 &&
+      onlyReads(hostCopyReads(splitRefill).owners, "bookmark") &&
+      splitTicket.ok &&
+      onlyReads(hostCopyReads(splitTicket).hostCredentials, "first-primary") &&
+      hostCopyReads(splitTicket).mainCredentials.length === 0 &&
+      hostBookmarkSessions.length === 0,
+    {
+      copied: copied.ok,
+      fill: { open: splitFill.open ?? null, reads: hostCopyReads(splitFill) },
+      splitBookmark,
+      refill: { open: splitRefill.open ?? null, reads: hostCopyReads(splitRefill) },
+      ticket: { ok: splitTicket.ok, code: splitTicket.code ?? null, reads: hostCopyReads(splitTicket) },
+      hostBookmarkSessions,
     },
   );
 
