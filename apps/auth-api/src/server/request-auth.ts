@@ -688,7 +688,10 @@ export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePre
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
-    repository: new D1AuthRepository(bindings.DB, { signin: signinStore(bindings) }),
+    repository: new D1AuthRepository(bindings.DB, {
+      signin: signinStore(bindings),
+      hostTruth: hostD1WriteTruth(bindings),
+    }),
     now: () => Date.now(),
     allowSourceIp: sourceIpAllowances(bindings).contact,
     delivery: () => createContactMessageDelivery(bindings, accountAnalytics(bindings)),
@@ -802,6 +805,7 @@ export function githubRouteErrorResponse(error: unknown): Response {
 export function requestSlackApp(): SlackAppService {
   const bindings = requireWorkerBindings(env);
   return new SlackAppService(bindings, {
+    hostTruth: hostD1WriteTruth(bindings),
     flushAuthEvents: flushRemoteAuthEvents(bindings),
   });
 }
@@ -814,6 +818,7 @@ export function slackAppErrorResponse(error: unknown): Response {
 export function requestDiscordApp(): DiscordAppService {
   const bindings = requireWorkerBindings(env);
   return new DiscordAppService(bindings, {
+    hostTruth: hostD1WriteTruth(bindings),
     flushAuthEvents: flushRemoteAuthEvents(bindings),
   });
 }
