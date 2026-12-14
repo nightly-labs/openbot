@@ -3,7 +3,7 @@ import { readFile, statfs } from "node:fs/promises";
 import { cpus, freemem, totalmem } from "node:os";
 import type { MachineMetrics } from "@openbot/contracts/ipc";
 import { Deferred, Effect } from "effect";
-import { readCgroupRoot, readLinuxMemory } from "./server-memory";
+import { isMemoryLow, readCgroupRoot, readLinuxMemory } from "./server-memory";
 
 const VM_STAT_TIMEOUT_MS = 5_000;
 const CPU_FIRST_SAMPLE_MS = 1_000;
@@ -211,3 +211,9 @@ function darwinMemory(text: string, totalBytes: number): MemoryReading | null {
   if (!Number.isFinite(used) || used < 0 || totalBytes <= 0) return null;
   return { availableBytes: Math.max(0, Math.round(totalBytes - used)), totalBytes };
 }
+
+export const desktopMemoryLow = readMemory(process.platform).pipe(
+  Effect.map(
+    (memory) => memory !== null && isMemoryLow({ total: memory.totalBytes, available: memory.availableBytes }),
+  ),
+);

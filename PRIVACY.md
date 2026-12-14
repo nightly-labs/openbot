@@ -482,9 +482,10 @@ The local host also records how the agents are used:
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
   key, target or position); and the computer's memory and processor class, architecture, and whether
-  it is a server. Memory is rounded to 50 MB. Process IDs, program names, command lines and paths
-  are not sent. A day that ends while analytics is off is sent with the install ID, and is not sent
-when there is no install ID.
+  it is a server. The summary includes the 95th percentile and the largest sample of the used
+  JavaScript heap in the main process. The report excludes heap contents. Memory is rounded to 50 MB.
+  Process IDs, program names, command lines and paths are not sent. A day that ends while analytics
+  is off is sent with the install ID, and is not sent when there is no install ID.
 - **Startup time.** Once per start, the host sends how long the start took, rounded: until the
   window could show, until the services were ready, and until the workspace loaded; the name of the
   slowest startup step from a fixed list, and how long each step of that list took; and whether it was the first start since the computer
@@ -1423,10 +1424,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   cleanly sends one product analytics event: the phase, the previous app version, a coarse uptime
   class, the dump count, whether the computer slept or started again, and whether it is a server.
 - `~/Library/Application Support/OpenBot/logs/resources.ndjson` holds one line a minute: the memory
-  and CPU use of each OpenBot process group and provider id, the heap sizes and DOM node count of
-  the app windows, the main process delay and its phase, the number of
-  agent database statements, active turns and browser tabs. It holds no process IDs, program names,
-  command lines or paths. It is kept to two files of 1 MB each and is never sent.
+  and CPU use of each OpenBot process group and provider id, the used JavaScript heap size
+  of the main process, the heap sizes and DOM node count of the app windows, the main process delay
+  and its phase, the number of agent database statements, active turns and browser tabs. It holds
+  no process IDs, program names, command lines or paths. It is kept to two files of 1 MB each and is never sent.
   `~/Library/Application Support/OpenBot/openbot-resource-summary-v1.json` holds the totals of
   today and of the previous day for the daily analytics summary and the diagnostics export.
 - `~/Library/Application Support/OpenBot/logs/stall-profiles.ndjson` holds one line for a minute in
