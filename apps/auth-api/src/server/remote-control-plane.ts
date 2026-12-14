@@ -213,6 +213,7 @@ import {
 } from "./signal-route-cache";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import {
+  type LocalTicketAccount,
   pickTruth,
   readSessionDirectory,
   startDifferences,
@@ -2217,6 +2218,7 @@ export class RemoteControlPlane {
       hostState?: HostStateStore | null;
       hostTruth?: HostTruthStore | null;
       ticketTruth?: TicketTruth | null;
+      localTicketAccount?: LocalTicketAccount;
       truthSource?: HostTruthSourceStore | null;
       membershipTruth?: MembershipTruth | null;
       hostTruthDatabase?: D1Database | null;
@@ -2265,6 +2267,7 @@ export class RemoteControlPlane {
               schedule,
               repairHost: (hostId) => schedule(Effect.suspend(() => hostTruth.sync([hostId], now(), false))),
               repairUser: (userId) => schedule(sessions.changedNow([userId], now())),
+              localAccount: options.localTicketAccount,
             })
           : null;
     const truthSource =

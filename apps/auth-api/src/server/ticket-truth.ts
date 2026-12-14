@@ -255,11 +255,17 @@ export const pickTruth = Effect.fn("TicketTruth.pick")(function* <T, R, E, D>(
   return { truth: null, row: yield* Fiber.join(selectFiber) };
 });
 
+export interface LocalTicketAccount {
+  readonly owns: (userId: string) => boolean;
+  readonly read: (input: SessionTruthTicketInput, now: number) => SessionTruthTicketRead;
+}
+
 export interface TicketTruthOptions {
   readonly schedule: TicketTruthSchedule;
   readonly repairHost: (hostId: string) => void;
   readonly repairUser: (userId: string) => void;
   readonly random?: () => number;
+  readonly localAccount?: LocalTicketAccount | undefined;
 }
 
 export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthOptions): TicketTruth | null {
@@ -276,8 +282,11 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   const count = (kind: string, now: number) => options.schedule(countLater(bindings, database, now, kind));
   const hostStub = (hostId: string) => hosts.get(hosts.idFromName(hostId));
   const accountStub = (userId: string) => accounts.get(accounts.idFromName(userId));
+  const local = options.localAccount;
   const askAccount = (userId: string, input: SessionTruthTicketInput, now: number) =>
-    objectCall<SessionTruthTicketRead>(async () => await accountStub(userId).sessionTruthTicket(input, now));
+    local?.owns(userId)
+      ? objectCall<SessionTruthTicketRead>(async () => local.read(input, now))
+      : objectCall<SessionTruthTicketRead>(async () => await accountStub(userId).sessionTruthTicket(input, now));
   const repair = (place: string, hostId: string, userId: string, host: string, account: string, now: number) => {
     if ((host === "unsynced" || host === "stale") && claimRepair(`host:${hostId}`, now)) options.repairHost(hostId);
     if ((account === "unsynced" || account === "stale" || place === "changed") && claimRepair(`user:${userId}`, now)) {

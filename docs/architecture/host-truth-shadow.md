@@ -512,7 +512,8 @@ ignores them, and `on` does not select them:
   main D1 read: the account read on a replica and on the primary, the session host read and the
   sign-in owner read do not run. The usual answer rules apply: a revoke in the change feed, an ended
   session, an inactive membership or another user refuses. When the objects do not answer, the
-  ticket uses the old object path (`#signedInFromObject`).
+  ticket uses the old object path (`#signedInFromObject`). The `/v1/live` ticket in AccountLive uses
+  the same path; AccountLive reads its own session copy for its user without a call to its stub.
 - **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
   a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
   such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no
