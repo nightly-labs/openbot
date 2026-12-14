@@ -434,6 +434,7 @@ import {
 } from "./conversation-search";
 import type { CrmHandle } from "./crm/crm";
 import { crmChangedEvent } from "./crm/crm-changed-event";
+import type { ConversationPageOptions } from "./database/conversation-queries";
 import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
@@ -1008,8 +1009,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : loaded.messages;
         const threadId = sideThreadId ?? this.#store.get(agentId)?.threadId;
         return threadId
-          ? this.#store.database.readConversationPage(agentId, threadId, { type: "latest" }, MEMORY_REVIEW_MESSAGES)
-              .messages
+          ? this.#store.database.readLatestConversation(agentId, threadId, MEMORY_REVIEW_MESSAGES).messages
           : [];
       },
       turnActive: (agentId, sideThreadId) =>
@@ -3581,8 +3581,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           : this.#conversation.loadedExecutionSnapshot(taskThreadId);
       const messages =
         loaded?.messages ??
-        this.#store.database.readConversationPage(agent.id, threadId, { type: "latest" }, SIDE_QUESTION_CHAT_MESSAGES)
-          .messages;
+        this.#store.database.readLatestConversation(agent.id, threadId, SIDE_QUESTION_CHAT_MESSAGES).messages;
       const client = this.#providers.createProfileClient(agent.provider, agent.providerAccountId);
       return yield* this.#profileClients
         .run(client, (cancelled) =>
@@ -7277,12 +7276,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  readConversationMetadataFor(agentId: string, memberId: string, options: ConversationMarkerExclusions) {
+    return this.#reader
+      .readMetadataFor(agentId, memberId, options)
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "readConversationMetadataFor", cause: failure.cause }),
+        ),
+      );
+  }
+
   readConversationPageFor(
     agentId: string,
     memberId: string,
     anchor?: ConversationPageAnchor,
     limit?: number,
-    options?: ConversationMarkerExclusions,
+    options?: ConversationPageOptions,
     purpose: "chat" | "background" = "background",
   ): Effect.Effect<ConversationPage, AgentLifecycleFailed> {
     return this.#reader.readPageFor(agentId, memberId, anchor, limit, options).pipe(
@@ -7763,17 +7772,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       conversation: { agentId: input.agentId, threadId, activeTurnId: null, revision: 0, messages: [] },
       hasOlder,
     });
-    if (input.limit === 0)
-      return none(database.conversationCountBefore(threadId, input.beforeMessageId, exclusions) > 0);
+    if (input.limit === 0) return none(database.conversationHasBefore(threadId, input.beforeMessageId, exclusions));
     const cursor = database.conversationCursorAt(threadId, input.beforeMessageId);
     if (!cursor) return none(false);
-    const page = database.readConversationPage(
-      input.agentId,
-      threadId,
-      { type: "before", cursor },
-      input.limit,
-      exclusions,
-    );
+    const page = database.readConversationPage(input.agentId, threadId, { type: "before", cursor }, input.limit, {
+      ...exclusions,
+      history: "cursor",
+    });
     return {
       conversation: {
         agentId: input.agentId,
@@ -7795,7 +7800,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       threadId,
       { type: "around", messageId: input.messageId },
       input.limit,
-      exclusions,
+      { ...exclusions, history: "cursor" },
     );
     const last = page.messages.at(-1);
     return {
