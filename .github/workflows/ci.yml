@@ -1652,6 +1652,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-step-note-e2e.ts
 
+      - name: Check Pi empty replies and OpenRouter spending limits
+        if: matrix.shard == 1 || matrix.shard == 0
+        run: bun scripts/pi-empty-answer-e2e.ts
+
       - name: Run the Pi idle release E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
@@ -1736,6 +1740,7 @@ jobs:
             .openbot-build/grok-partial-model-list-e2e/
             .openbot-build/pi-steer-e2e/
             .openbot-build/pi-step-note-e2e/
+            .openbot-build/pi-empty-answer-e2e/
             .openbot-build/pi-idle-release-e2e/
             .openbot-build/muse-instructions-once-e2e/
             .openbot-build/provider-conformance-e2e/
