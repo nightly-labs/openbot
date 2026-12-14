@@ -2,7 +2,7 @@ import { Typography } from "heroui-native";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { type ReactNode, useState } from "react";
-import { type AccessibilityState, Pressable, View } from "react-native";
+import { type AccessibilityActionInfo, type AccessibilityState, Pressable, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import { haptics } from "@/shared/lib/haptics";
@@ -37,6 +37,8 @@ export function useActivityColors(): ActivityColors {
     running: String(running),
   };
 }
+
+const LONG_PRESS_ACTIONS: AccessibilityActionInfo[] = [{ name: "longpress" }];
 
 export function ChatActivityLine({
   icon,
@@ -115,10 +117,14 @@ export function ChatActivityLine({
     );
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
+      accessibilityActions={onLongPress ? LONG_PRESS_ACTIONS : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "longpress") onLongPress?.();
+      }}
       hitSlop={8}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}

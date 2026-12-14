@@ -517,11 +517,16 @@ function AgentTaskChat({
   );
   const deleteTaskMessageIds = useCallback(
     async (messageIds: readonly string[]) => {
-      for (const messageId of messageIds) {
-        await removeMessage?.(messageId);
-        forgetOlderMessage(messageId);
+      try {
+        for (const messageId of messageIds) {
+          await removeMessage?.(messageId);
+          forgetOlderMessage(messageId);
+        }
+      } finally {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId),
+        });
       }
-      await queryClient.invalidateQueries({ queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId) });
     },
     [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );

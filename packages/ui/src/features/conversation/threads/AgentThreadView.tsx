@@ -633,7 +633,11 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     const remove = props.onDeleteMessage;
     if (!remove) return;
     const row = props.messages.find((message) => message.id === messageId);
-    for (const id of row?.kind === "thinking" ? (row.itemIds ?? []) : [messageId]) await remove(id);
+    const memoryChangeIds = props.messages.flatMap((message) =>
+      message.kind === "memory-changes" && message.turnId === row?.turnId ? [message.id] : [],
+    );
+    const ids = row?.kind === "thinking" ? [...(row.itemIds ?? []), ...memoryChangeIds] : [messageId];
+    for (const id of ids) await remove(id);
   };
   const title = () => props.task?.title ?? t("conversation.threads.new");
   const placeholder = () =>

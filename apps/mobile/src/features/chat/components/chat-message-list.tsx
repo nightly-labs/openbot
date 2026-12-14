@@ -456,6 +456,7 @@ interface MessageRowShared {
   listWidth: number;
   fileAgentId: string | undefined;
   turnAttachments: (turnId: string, speakerId: string | undefined) => AttachmentSummary[];
+  turnMemoryChangeIds: (turnId: string) => string[];
   chatAttachments: () => AttachmentSummary[];
   openSubagents: ((messageId: string) => void) | undefined;
   openMemoryChanges: ((messageId: string) => void) | undefined;
@@ -1385,7 +1386,7 @@ const ChatRowBody = memo(function ChatRowBody({
   const openTurn = useMemo(() => (onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined), [onOpenTurn, turnId]);
   const stepIds =
     message.kind === "thinking" && turn && shared.canDeleteIds && shared.deletesAny
-      ? message.steps.map((step) => step.id)
+      ? [...message.steps.map((step) => step.id), ...shared.turnMemoryChangeIds(turn.turnId)]
       : [];
   const deleteSteps =
     stepIds.length > 0 ? () => confirmMessageDelete(() => shared.actions.deleteIds(stepIds)) : undefined;
@@ -2115,6 +2116,11 @@ export const ChatMessageList = memo(function ChatMessageList({
       ),
     [latestMessages],
   );
+  const turnMemoryChangeIds = useCallback(
+    (turnId: string) =>
+      latestMessages.current.flatMap((row) => (row.kind === "memory-changes" && row.turnId === turnId ? [row.id] : [])),
+    [latestMessages],
+  );
   const chatAttachments = useCallback(
     () =>
       latestMessages.current.flatMap((row) =>
@@ -2160,6 +2166,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
       turnAttachments,
+      turnMemoryChangeIds,
       chatAttachments,
       openSubagents: onOpenSubagents,
       openMemoryChanges: onOpenMemoryChanges,
@@ -2201,6 +2208,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       listWidth,
       target.id,
       turnAttachments,
+      turnMemoryChangeIds,
       chatAttachments,
       onOpenSubagents,
       onOpenMemoryChanges,
