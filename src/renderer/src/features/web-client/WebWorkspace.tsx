@@ -1259,6 +1259,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => serverAgentTemplatePublishCalls(server(), runtime.admin),
   );
   const publishAllowed = () => runtime.admin !== undefined && serverCanAdminister(server(), "agent-publish-v1");
+  const publishAgentHandler = () => (publishAllowed() ? sidebarPublishAgent.open : undefined);
   const [searchRoutineList, setSearchRoutineList] = createSignal<GlobalSearchRoutine[]>([]);
   const [searchRoutinesLoading, setSearchRoutinesLoading] = createSignal(false);
   let searchRoutinesRequest = 0;
@@ -4112,7 +4113,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       duplicatingAgentIds={new Set(workspace.state.duplicatingAgentIds)}
                       onDuplicateAgent={workspace.duplicateAgent}
-                      onPublishAgent={publishAllowed() ? sidebarPublishAgent.open : undefined}
+                      onPublishAgent={publishAgentHandler()}
                       deleteSupported={agentDeleteAllowed()}
                       marketplaceSupported={workspace.state.status === "online"}
                       onDeleteAgent={workspace.deleteAgent}

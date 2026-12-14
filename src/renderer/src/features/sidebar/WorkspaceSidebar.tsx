@@ -73,6 +73,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     () => serverAgentTemplatePublishCalls(activeServer()),
   );
   const publishAllowed = () => !platform.landingPreview && serverCanAdminister(activeServer(), "agent-publish-v1");
+  const publishAgentHandler = () => (publishAllowed() ? publishAgent.open : undefined);
   const [chatWindows, setChatWindows] = createSignal<ChatWindowTarget[]>([]);
   onSettled(() => {
     const unsubscribe = appPort().onChatWindows(setChatWindows);
@@ -382,7 +383,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         duplicateSupported={activeServerSupportsCapability("agent-duplication")}
         duplicatingAgentIds={duplicatingAgentIds()}
         onDuplicateAgent={duplicateAgent}
-        onPublishAgent={publishAllowed() ? publishAgent.open : undefined}
+        onPublishAgent={publishAgentHandler()}
         onDeleteAgent={deleteAgent}
         userHiddenAgents={userHiddenAgents()}
         userHiddenAgentsWork={userHiddenAgentsWork()}
