@@ -116,7 +116,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "רוויה",
   "mobile.settings.appearance.messageColorLightness": "בהירות",
   "mobile.settings.appearance.messageColorFooter":
-    "עם צבע הסוכן, ההודעות שלך בצ'אט עם סוכן משתמשות בצבע של הסוכן. עם צבע מותאם, ההודעות שלך בכל הצ'אטים משתמשות בצבע שבחרת. צבע הטקסט משתנה כדי שיישאר קריא.",
+    "עם צבע הסוכן, ההודעות שלך בצ'אט עם סוכן משתמשות בצבע של הסוכן. עם צבע מותאם, ההודעות שלך בכל הצ'אטים משתמשות בצבע שבחרת. הצבע המותאם הוא צבע הצ'אט של החשבון שלך: גם המכשירים האחרים שלך והאנשים בשרתים שלך רואים אותו. צבע הטקסט משתנה כדי שיישאר קריא.",
   "mobile.settings.appearance.bubbleStyle": "סגנון הבועות",
   "mobile.settings.appearance.bubbleStyleSolid": "מלא",
   "mobile.settings.appearance.bubbleStyleTint": "גוון",

@@ -118,7 +118,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Verzadiging",
   "mobile.settings.appearance.messageColorLightness": "Lichtheid",
   "mobile.settings.appearance.messageColorFooter":
-    "Met Agentkleur gebruiken je berichten in een agentchat de kleur van die agent. Met Eigen kleur gebruiken je berichten in alle chats de kleur die je kiest. De tekstkleur past zich aan, zodat de tekst leesbaar blijft.",
+    "Met Agentkleur gebruiken je berichten in een agentchat de kleur van die agent. Met Eigen kleur gebruiken je berichten in alle chats de kleur die je kiest. De eigen kleur is de chatkleur van je account: je andere apparaten en de mensen op je servers zien hem ook. De tekstkleur past zich aan, zodat de tekst leesbaar blijft.",
   "mobile.settings.appearance.bubbleStyle": "Ballonstijl",
   "mobile.settings.appearance.bubbleStyleSolid": "Vol",
   "mobile.settings.appearance.bubbleStyleTint": "Tint",
