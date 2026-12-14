@@ -41,15 +41,6 @@ export const DECISION_MODELS: readonly DecisionModelOption[] = [
   },
   {
     provider: "opencode-go",
-    id: "jev-1.13-free",
-    name: "Jev 1.13 Free",
-    questionTypes: ["noul", "choice", "score"],
-    media: [],
-    inputPerMillion: 0,
-    privacy: "OpenCode Go, free for a limited time",
-  },
-  {
-    provider: "opencode-go",
     id: "gemini-decision-1",
     name: "Gemini Decision 1",
     questionTypes: ["noul", "choice", "score"],

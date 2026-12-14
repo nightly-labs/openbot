@@ -15,7 +15,6 @@ Authorization: Bearer <OpenCode Go key>
 | Model | ID | Notes |
 | --- | --- | --- |
 | Jev 1.14 | `jev-1.14` | Default; $0.042 per 1M input tokens |
-| Jev 1.13 Free | `jev-1.13-free` | Free for a limited time |
 | Gemini Decision 1 | `gemini-decision-1` | Accepts images, audio, video and PDFs |
 | GPT 6 Luna Decision | `gpt-6-luna-decision` | Accepts text and images |
 
