@@ -40,6 +40,7 @@ import {
   mcpModelTextValues,
   mcpSecretValues,
   mcpShownServerOrigins,
+  redactMcpModelText,
   redactMcpValues,
 } from "./mcp-redaction";
 import {
@@ -112,6 +113,10 @@ interface MuseTurn {
   items: Map<string, MuseItem>;
   deltaPending: Map<string, string>;
   summaryParts: Map<string, number>;
+}
+interface MuseTextMask {
+  values: string[];
+  text(value: string): string;
 }
 interface MuseThread {
   id: string;
@@ -869,11 +874,12 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   });
 
   #publicItem(item: MuseItem, turn?: MuseTurn): ThreadItem {
-    const values = this.#itemTextValues(item);
+    const masks = this.#itemTextMask(item);
     const redact = (text: string, field: string): string => {
-      if (!turn || item.status !== "inProgress") return this.#redact(text, values(field));
+      const mask = masks(field);
+      if (!turn || item.status !== "inProgress") return mask.text(text);
       turn.deltaPending.delete(`${item.itemId}:${field}`);
-      return this.#streamDelta(turn, item.itemId, field, text, values(field));
+      return this.#streamDelta(turn, item.itemId, field, text, mask);
     };
     return museThreadItem({
       ...item,
@@ -889,15 +895,22 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     });
   }
 
-  #itemTextValues(item: MuseItem): (field: string) => string[] {
-    return (field) => (isModelText(item, field) ? this.#modelTextValues() : this.#redactionValues());
+  #itemTextMask(item: MuseItem): (field: string) => MuseTextMask {
+    return (field) => {
+      if (!isModelText(item, field)) {
+        const values = this.#redactionValues();
+        return { values, text: (value) => this.#redact(value, values) };
+      }
+      const values = this.#modelTextValues();
+      return { values, text: (value) => redactMcpModelText(value, values) };
+    };
   }
 
-  #streamDelta(turn: MuseTurn, itemId: string, field: string, delta: string, values: string[]): string {
+  #streamDelta(turn: MuseTurn, itemId: string, field: string, delta: string, mask: MuseTextMask): string {
     const key = `${itemId}:${field}`;
-    const text = this.#redact((turn.deltaPending.get(key) ?? "") + delta, values);
+    const text = mask.text((turn.deltaPending.get(key) ?? "") + delta);
     let held = 0;
-    for (const secret of values) {
+    for (const secret of mask.values) {
       for (let length = Math.min(secret.length - 1, text.length); length > held; length--) {
         if (secret.startsWith(text.slice(-length))) {
           held = length;
@@ -1107,7 +1120,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         item.itemId,
         field === "visibleOutput" ? "output" : field,
         delta,
-        this.#itemTextValues(item)(field),
+        this.#itemTextMask(item)(field),
       );
       if (safeDelta)
         this.#emit(event, { threadId: thread.id, turnId: thread.turn.id, itemId, delta: safeDelta, summaryIndex: 0 });
