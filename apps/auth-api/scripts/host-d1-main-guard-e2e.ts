@@ -3,11 +3,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqlite";
 import { HOSTED_PLAN_SIZE } from "@openbot/contracts/hosted-servers";
-import { Effect, Exit } from "effect";
+import { Cause, Effect, Exit } from "effect";
+import { BillingError } from "../src/server/billing-errors";
 import { BillingService } from "../src/server/billing-service";
 import { sha256 } from "../src/server/crypto";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { HostedServerService, OPERATOR_HOST_DATA_KEPT_MS } from "../src/server/hosted-server-service";
+import { RemoteControlPlane, RemoteControlPlaneError } from "../src/server/remote-control-plane";
+import { PERSISTENT_SESSION_EXPIRES_AT } from "../src/server/session-policy";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -25,6 +28,16 @@ const CLAIM = "claim-token-of-the-test-server";
 const ACTIVITY_TOKEN = "activity-session-token";
 const STALE_SESSION = "sess_stale";
 const HOST_TABLES = new Set(HOST_D1_TABLES.map((table) => table.name));
+const MACHINE_TOKEN = "machine-token-of-the-test-host";
+const PREVIOUS_TOKEN = "previous-session-token-of-the-test-host";
+const ticketKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const TICKET_PRIVATE_JWK = JSON.stringify({
+  ...(await crypto.subtle.exportKey("jwk", ticketKeys.privateKey)),
+  kid: "ticket-1",
+});
+const TICKET_PUBLIC_JWKS = JSON.stringify({
+  keys: [{ ...(await crypto.subtle.exportKey("jwk", ticketKeys.publicKey)), kid: "ticket-1" }],
+});
 
 type Row = Record<string, SQLOutputValue>;
 type Pause = (query: string) => Promise<void>;
@@ -50,6 +63,8 @@ interface World {
   readonly main: DatabaseSync;
   readonly host: DatabaseSync;
   readonly service: HostedServerService;
+  readonly plans: BillingService;
+  readonly remote: RemoteControlPlane;
   readonly billing: EndedPlans;
   readonly notices: { flushes: number };
   readonly mainQueries: string[];
@@ -141,11 +156,38 @@ function world(ordered: boolean): World {
       ...(hostTruth ? { hostTruth } : {}),
     },
   );
+  const plans = new BillingService({
+    database: mainD1,
+    billing: mainD1,
+    secretKey: "sk_test_none",
+    webhookSecret: null,
+    fetch: async () => Response.json({ error: { type: "api_error" } }, { status: 500 }),
+    now: () => NOW,
+    ...(hostTruth ? { hostTruth } : {}),
+  });
+  const remote = new RemoteControlPlane(
+    {
+      DB: mainD1,
+      REMOTE_TICKET_PRIVATE_JWK: TICKET_PRIVATE_JWK,
+      REMOTE_TICKET_PUBLIC_JWKS: TICKET_PUBLIC_JWKS,
+      REMOTE_TICKET_KEY_ID: "ticket-1",
+    },
+    {
+      now: () => NOW,
+      hostTruth: null,
+      ticketTruth: null,
+      truthSource: null,
+      membershipTruth: null,
+      ...(hostTruth ? { hostTruthD1: hostTruth } : {}),
+    },
+  );
   return {
     ordered,
     main,
     host,
     service,
+    plans,
+    remote,
     billing,
     notices,
     mainQueries,
@@ -267,6 +309,62 @@ function serverRow(state: World, serverId: string): Row {
   return rows(state.host, "SELECT * FROM hosted_servers WHERE server_id = ?", serverId)[0] ?? {};
 }
 
+function failureCode(exit: Exit.Exit<unknown, unknown>): string | null {
+  if (Exit.isSuccess(exit)) return null;
+  const failure = Cause.squash(exit.cause);
+  return failure instanceof RemoteControlPlaneError || failure instanceof BillingError ? failure.code : "other";
+}
+
+function newId(id: SQLOutputValue): SQLOutputValue {
+  return typeof id === "string" && !id.startsWith("sess_") && !id.startsWith("rs_") ? "new" : id;
+}
+
+function liveNewSessions(state: World): number {
+  return rows(
+    state.main,
+    "SELECT id FROM auth_sessions WHERE id NOT LIKE 'sess_%' AND revoked_at IS NULL AND expires_at > ?",
+    NOW,
+  ).length;
+}
+
+function remoteSnapshot(state: World) {
+  const accounts = snapshot(state);
+  return {
+    transfers: rows(state.host, "SELECT transfer_id, status, host_session_id FROM remote_owner_transfers").map(
+      (row): Row => ({ ...row, host_session_id: sessionState(state, row.host_session_id) }),
+    ),
+    remoteSessions: rows(state.host, "SELECT * FROM remote_sessions ORDER BY started_at, session_id").map(
+      (row): Row => ({ ...row, session_id: newId(row.session_id ?? null) }),
+    ),
+    known: rows(
+      state.main,
+      "SELECT id FROM auth_sessions WHERE id LIKE 'sess_%' AND id <> ? ORDER BY id",
+      STALE_SESSION,
+    ).map((row) => sessionState(state, row.id)),
+    liveNew: liveNewSessions(state),
+    sessions: accounts.sessions,
+    directory: accounts.directory,
+  };
+}
+
+function planSnapshot(state: World) {
+  return {
+    servers: rows(state.host, "SELECT server_id, move_requested_at FROM hosted_servers ORDER BY server_id"),
+    subscriptions: rows(state.main, "SELECT stripe_subscription_id, status FROM billing_subscriptions ORDER BY 1"),
+  };
+}
+
+function remoteHost(state: World, hostId: string, machineHash: string | null = null) {
+  insert(state.host, "remote_hosts", {
+    host_id: hostId,
+    owner_user_id: OWNER,
+    name: hostId,
+    machine_token_hash: machineHash,
+    created_at: NOW - DAY,
+    updated_at: NOW - DAY,
+  });
+}
+
 function same(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -300,6 +398,10 @@ function staleMainCopies(state: World) {
     )
     .run(STALE_SESSION, LATER, LATER, LATER);
   state.main.prepare("UPDATE operator_hosts SET assign_token_hash = 'stale-assign', seen_at = NULL").run();
+  copyToMain(state, "remote_hosts");
+  copyToMain(state, "remote_owner_transfers");
+  state.main.prepare("UPDATE remote_hosts SET machine_token_hash = 'stale-machine', name = 'stale-name'").run();
+  state.main.prepare("UPDATE remote_owner_transfers SET host_session_id = ?, status = 'cancelled'").run(STALE_SESSION);
 }
 
 function mainCopies(state: World) {
@@ -318,7 +420,11 @@ function run(effect: Effect.Effect<unknown, unknown>) {
 
 const tick: Act = (state) => run(state.service.tick(NOW));
 
-async function parity(name: string, seed: (state: World) => void, act: Act) {
+function parity(name: string, seed: (state: World) => void, act: Act) {
+  return compare(name, seed, act, snapshot);
+}
+
+async function compare<View>(name: string, seed: (state: World) => void, act: Act, view: (state: World) => View) {
   const batch = world(false);
   const ordered = world(true);
   for (const state of [batch, ordered]) {
@@ -329,8 +435,8 @@ async function parity(name: string, seed: (state: World) => void, act: Act) {
   const batchExit = await act(batch);
   ordered.mainQueries.length = 0;
   const orderedExit = await act(ordered);
-  const expected = snapshot(batch);
-  const actual = snapshot(ordered);
+  const expected = view(batch);
+  const actual = view(ordered);
   check(`${name}: the ordered path gives the same rows as the batch path`, same(expected, actual), {
     expected,
     actual,
@@ -1114,6 +1220,360 @@ async function hostTableScanWorks() {
   state.close();
 }
 
+async function requestPlanMove() {
+  const seed = (status: string) => (state: World) => {
+    insert(state.host, "operator_hosts", {
+      host_id: "leaseweb:3",
+      location: "AMS-01",
+      product: "VPS01",
+      added_at: NOW - DAY,
+      seen_at: NOW - MINUTE,
+    });
+    server(state, "m1", {
+      plan: "standard",
+      size: HOSTED_PLAN_SIZE.standard,
+      provider_template: null,
+      operator_host: "leaseweb:3",
+    });
+    subscription(state, "m1", status, { plan: "standard" });
+  };
+  const move = (state: World) => run(state.plans.requestPlanMove(OWNER, { subscriptionId: "sub_m1" }));
+  const expected = await compare("requestPlanMove", seed("active"), move, planSnapshot);
+  check("requestPlanMove: the move request is written", expected.servers[0]?.move_requested_at === NOW, expected);
+  const refused = await compare(
+    "requestPlanMove with a canceled subscription",
+    seed("canceled"),
+    async (state) => {
+      const exit = await move(state);
+      check(
+        `requestPlanMove with a canceled subscription: refused (${state.ordered ? "ordered" : "batch"})`,
+        failureCode(exit) === "plan_change_unavailable",
+      );
+      return exit;
+    },
+    planSnapshot,
+  );
+  check(
+    "requestPlanMove with a canceled subscription: nothing is written",
+    refused.servers[0]?.move_requested_at === null,
+  );
+  for (const [step, side, text] of [
+    ["before the main read", "main", "SELECT server_id FROM billing_subscriptions"],
+    ["before the host write", "host", "move_requested_at = COALESCE"],
+  ] as const) {
+    const state = await ordered(seed("active"));
+    state.hooks[side] = stopAt(text);
+    const exit = await move(state);
+    const unchanged = serverRow(state, "m1").move_requested_at === null;
+    state.hooks[side] = null;
+    const retry = await move(state);
+    check(
+      `requestPlanMove: when the Worker stops ${step}, nothing is written and a retry writes the request`,
+      Exit.isFailure(exit) && unchanged && Exit.isSuccess(retry) && serverRow(state, "m1").move_requested_at === NOW,
+    );
+    state.close();
+  }
+  const raced = await ordered(seed("active"));
+  raced.hooks.host = async (query) => {
+    if (!query.includes("move_requested_at = COALESCE")) return;
+    raced.hooks.host = null;
+    raced.main
+      .prepare("UPDATE billing_subscriptions SET status = 'canceled' WHERE stripe_subscription_id = 'sub_m1'")
+      .run();
+  };
+  const racedExit = await move(raced);
+  check(
+    "requestPlanMove: a cancel between the main read and the host write acts as a cancel just after the request",
+    Exit.isSuccess(racedExit) && serverRow(raced, "m1").move_requested_at === NOW,
+  );
+  raced.close();
+  const handedOn = await ordered(seed("active"));
+  handedOn.hooks.host = async (query) => {
+    if (!query.includes("move_requested_at = COALESCE")) return;
+    handedOn.hooks.host = null;
+    handedOn.host.prepare("UPDATE hosted_servers SET owner_user_id = 'other' WHERE server_id = 'm1'").run();
+  };
+  const handedOnExit = await move(handedOn);
+  check(
+    "requestPlanMove: an owner change between the main read and the host write writes no move request",
+    Exit.isFailure(handedOnExit) && serverRow(handedOn, "m1").move_requested_at === null,
+    { failure: failureCode(handedOnExit) },
+  );
+  handedOn.close();
+}
+
+async function issueTransferredOwnerSession() {
+  const machineHash = await Effect.runPromise(sha256(MACHINE_TOKEN));
+  const previousHash = await Effect.runPromise(sha256(PREVIOUS_TOKEN));
+  const seed = (state: World) => {
+    insert(state.main, "users", {
+      id: "from",
+      identity_key: "email:from@example.test",
+      email: "from@example.test",
+      created_at: 1,
+      updated_at: 1,
+    });
+    remoteHost(state, "h1", machineHash);
+    session(state, "sess_old", { user_id: "from" });
+    session(state, "sess_prev", { token_hash: previousHash });
+    session(state, "sess_keep");
+    insert(state.host, "remote_owner_transfers", {
+      transfer_id: "t1",
+      host_id: "h1",
+      from_user_id: "from",
+      to_email: `${OWNER}@example.test`,
+      to_user_id: OWNER,
+      status: "accepted",
+      created_at: NOW - HOUR,
+      expires_at: NOW + DAY,
+      updated_at: NOW - MINUTE,
+      host_session_id: "sess_old",
+    });
+  };
+  const issue = (state: World) => run(state.remote.issueTransferredOwnerSession("h1", MACHINE_TOKEN, PREVIOUS_TOKEN));
+  const expected = await compare("issueTransferredOwnerSession", seed, issue, remoteSnapshot);
+  check(
+    "issueTransferredOwnerSession: the old sessions are revoked and the transfer names the one new live session",
+    same(expected.known, ["sess_keep:live", "sess_old:revoked", "sess_prev:revoked"]) &&
+      expected.transfers[0]?.host_session_id === "new:live" &&
+      expected.liveNew === 1,
+    expected,
+  );
+  for (const [step, side, text] of [
+    ["after step 1", "host", "UPDATE remote_owner_transfers SET host_session_id"],
+    ["after step 2", "main", "UPDATE auth_sessions SET expires_at = ?"],
+  ] as const) {
+    const state = await ordered(seed);
+    state.hooks[side] = stopAt(text);
+    const exit = await issue(state);
+    const between = remoteSnapshot(state);
+    state.hooks[side] = null;
+    const retry = await issue(state);
+    const after = remoteSnapshot(state);
+    check(
+      `issueTransferredOwnerSession: when the Worker stops ${step}, no new session is live and a retry issues one`,
+      Exit.isFailure(exit) &&
+        between.liveNew === 0 &&
+        between.known[1] === "sess_old:revoked" &&
+        Exit.isSuccess(retry) &&
+        after.transfers[0]?.host_session_id === "new:live" &&
+        after.liveNew === 1,
+      { between, after },
+    );
+    state.close();
+  }
+  const stale = await ordered(seed);
+  let newer: Promise<Exit.Exit<unknown, unknown>> | null = null;
+  stale.hooks.host = async (query) => {
+    if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
+    stale.hooks.host = null;
+    newer = issue(stale);
+    await newer;
+  };
+  const older = await issue(stale);
+  const newerExit = newer ? await newer : null;
+  const staleState = remoteSnapshot(stale);
+  check(
+    "issueTransferredOwnerSession: a stale call gets 409 and the newer session stays live",
+    failureCode(older) === "owner_session_superseded" &&
+      newerExit !== null &&
+      Exit.isSuccess(newerExit) &&
+      staleState.transfers[0]?.host_session_id === "new:live" &&
+      staleState.liveNew === 1,
+    staleState,
+  );
+  stale.close();
+  const carol = (state: World) =>
+    insert(state.main, "users", {
+      id: "carol",
+      identity_key: "email:carol@example.test",
+      email: "carol@example.test",
+      created_at: 1,
+      updated_at: 1,
+    });
+  const secondTransfer = (state: World) =>
+    insert(state.host, "remote_owner_transfers", {
+      transfer_id: "t2",
+      host_id: "h1",
+      from_user_id: OWNER,
+      to_email: "carol@example.test",
+      to_user_id: "carol",
+      status: "accepted",
+      created_at: NOW - MINUTE,
+      expires_at: NOW + DAY,
+      updated_at: NOW,
+      host_session_id: null,
+    });
+  const handedOn = await ordered((state) => {
+    seed(state);
+    carol(state);
+    secondTransfer(state);
+    state.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
+  });
+  handedOn.main
+    .prepare("UPDATE remote_hosts SET owner_user_id = ?, machine_token_hash = ? WHERE host_id = 'h1'")
+    .run(OWNER, machineHash);
+  const handedOnExit = await issue(handedOn);
+  const handedOnState = remoteSnapshot(handedOn);
+  const handedOnTransfers = Object.fromEntries(
+    handedOnState.transfers.map((row) => [String(row.transfer_id), row.host_session_id]),
+  );
+  check(
+    "issueTransferredOwnerSession: after A to B and then B to C, with the main D1 still saying B, the session goes to C",
+    Exit.isSuccess(handedOnExit) &&
+      handedOnTransfers.t2 === "new:live" &&
+      handedOnTransfers.t1 === "sess_old:live" &&
+      handedOnState.liveNew === 1 &&
+      rows(
+        handedOn.main,
+        "SELECT user_id FROM auth_sessions WHERE id NOT LIKE 'sess_%' AND revoked_at IS NULL AND expires_at > ?",
+        NOW,
+      )[0]?.user_id === "carol",
+    { handedOnState, handedOnExit },
+  );
+  handedOn.close();
+  const moved = await ordered((state) => {
+    seed(state);
+    carol(state);
+  });
+  moved.hooks.host = async (query) => {
+    if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
+    moved.hooks.host = null;
+    secondTransfer(moved);
+    moved.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
+  };
+  const movedExit = await issue(moved);
+  const between = remoteSnapshot(moved);
+  const movedRetry = await issue(moved);
+  const movedAfter = remoteSnapshot(moved);
+  const movedTransfers = Object.fromEntries(
+    movedAfter.transfers.map((row) => [String(row.transfer_id), row.host_session_id]),
+  );
+  check(
+    "issueTransferredOwnerSession: a B to C change before the host write gets 409 for B, and a retry gives the session to C",
+    failureCode(movedExit) === "owner_session_superseded" &&
+      between.liveNew === 0 &&
+      Exit.isSuccess(movedRetry) &&
+      movedTransfers.t1 === "sess_old:revoked" &&
+      movedTransfers.t2 === "new:live" &&
+      movedAfter.liveNew === 1,
+    { between, movedAfter },
+  );
+  moved.close();
+}
+
+async function startSession() {
+  const seed = (fields: Record<string, SQLInputValue>) => (state: World) => {
+    remoteHost(state, "h2");
+    insert(state.host, "remote_memberships", {
+      membership_id: "mem_s",
+      host_id: "h2",
+      user_id: OWNER,
+      role: "owner",
+      status: "active",
+      created_at: NOW - DAY,
+      updated_at: NOW - DAY,
+    });
+    session(state, "sess_s", fields);
+    insert(state.host, "remote_sessions", {
+      session_id: "rs_old",
+      host_id: "h2",
+      user_id: OWNER,
+      membership_id: "mem_s",
+      started_at: NOW - DAY,
+      expires_at: NOW - HOUR,
+      auth_session_hash: "hash-other",
+    });
+  };
+  const start = (state: World) => run(state.remote.startSession(OWNER, "h2", "hash-sess_s"));
+  const activeRows = (state: World) =>
+    rows(
+      state.host,
+      "SELECT session_id, expires_at FROM remote_sessions WHERE ended_at IS NULL AND auth_session_hash = 'hash-sess_s'",
+    );
+  const expected = await compare("startSession", seed({}), start, remoteSnapshot);
+  check(
+    "startSession: the expired row is ended and one new session starts",
+    expected.remoteSessions.length === 2 &&
+      expected.remoteSessions[0]?.session_id === "rs_old" &&
+      expected.remoteSessions[0]?.ended_at === NOW &&
+      expected.remoteSessions[1]?.session_id === "new" &&
+      expected.remoteSessions[1]?.ended_at === null &&
+      expected.remoteSessions[1]?.expires_at === PERSISTENT_SESSION_EXPIRES_AT,
+    expected.remoteSessions,
+  );
+  const revoked = await compare(
+    "startSession with a revoked account session",
+    seed({ revoked_at: NOW - HOUR }),
+    async (state) => {
+      const exit = await start(state);
+      check(
+        `startSession with a revoked account session: 401 (${state.ordered ? "ordered" : "batch"})`,
+        failureCode(exit) === "auth_session_revoked",
+      );
+      return exit;
+    },
+    remoteSnapshot,
+  );
+  check(
+    "startSession with a revoked account session: no session starts",
+    revoked.remoteSessions.every((row) => row.session_id === "rs_old"),
+    revoked.remoteSessions,
+  );
+  const raced = await ordered(seed({}));
+  raced.hooks.host = async (query) => {
+    if (!query.includes("INSERT OR IGNORE INTO remote_sessions")) return;
+    raced.hooks.host = null;
+    raced.main.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'sess_s'").run(NOW);
+  };
+  const racedExit = await start(raced);
+  const racedRows = rows(raced.host, "SELECT ended_at FROM remote_sessions WHERE session_id <> 'rs_old'");
+  check(
+    "startSession: a revoke between the main read and the host insert ends the new row and gives 401",
+    failureCode(racedExit) === "auth_session_revoked" && racedRows.length === 1 && racedRows[0]?.ended_at === NOW,
+    racedRows,
+  );
+  raced.close();
+  const stops = await ordered(seed({}));
+  stops.hooks.host = stopAt("INSERT OR IGNORE INTO remote_sessions");
+  const stopped = await start(stops);
+  const none = activeRows(stops).length === 0;
+  stops.hooks.host = null;
+  const retried = await start(stops);
+  check(
+    "startSession: when the Worker stops before the host insert, no session starts and a retry starts one",
+    Exit.isFailure(stopped) && none && Exit.isSuccess(retried) && activeRows(stops).length === 1,
+  );
+  stops.close();
+  const late = await ordered(seed({}));
+  let inserted = false;
+  late.hooks.host = async (query) => {
+    if (query.includes("INSERT OR IGNORE INTO remote_sessions")) inserted = true;
+  };
+  late.hooks.main = async (query) => {
+    if (inserted && query.includes("SELECT 1 AS live FROM auth_sessions")) throw new Error("Worker stopped");
+  };
+  const lateExit = await start(late);
+  const kept = activeRows(late);
+  late.hooks.host = null;
+  late.hooks.main = null;
+  const lateRetry = await start(late);
+  check(
+    "startSession: when the Worker stops before the second main check, a retry returns the same live session",
+    Exit.isFailure(lateExit) &&
+      kept.length === 1 &&
+      Exit.isSuccess(lateRetry) &&
+      same(lateRetry.value, {
+        sessionId: kept[0]?.session_id,
+        hostId: "h2",
+        expiresAt: PERSISTENT_SESSION_EXPIRES_AT,
+      }) &&
+      activeRows(late).length === 1,
+    { kept, lateRetry },
+  );
+  late.close();
+}
+
 await hostTableScanWorks();
 await keepScheduledServer();
 await deleteScheduled();
@@ -1128,6 +1588,9 @@ await assignPoolMachine();
 await redeemClaim();
 await reuseUnpaid();
 await reportActivity();
+await requestPlanMove();
+await issueTransferredOwnerSession();
+await startSession();
 
 const failed = checks.filter((entry) => !entry.passed);
 await mkdir(OUT, { recursive: true });

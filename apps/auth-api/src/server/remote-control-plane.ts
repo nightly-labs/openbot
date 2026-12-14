@@ -1974,6 +1974,7 @@ class RemoteDependencies extends Context.Service<
   {
     database: D1Database;
     hosts: D1Database;
+    hostTruthD1: D1Database | null;
     hostTruthDatabase: D1Database | null;
     signer: RemoteTicketSigner;
     routeSigner: RouteSigner | null;
@@ -2074,6 +2075,7 @@ export class RemoteControlPlane {
       hostCredentials?: HostCredentialCache;
       hostState?: HostStateStore | null;
       hostTruth?: HostTruthStore | null;
+      hostTruthD1?: D1Database | null;
       ticketTruth?: TicketTruth | null;
       truthSource?: HostTruthSourceStore | null;
       membershipTruth?: MembershipTruth | null;
@@ -2134,7 +2136,8 @@ export class RemoteControlPlane {
           : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
       database: this.#database,
-      hosts: hostD1(bindings),
+      hosts: options.hostTruthD1 ?? hostD1(bindings),
+      hostTruthD1: options.hostTruthD1 ?? null,
       hostTruthDatabase: options.hostTruthDatabase ?? null,
       signer: this.#signer,
       routeSigner,
@@ -3792,8 +3795,9 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
       const now = dependencies.now();
+      const hostTruthD1 = dependencies.hostTruthD1;
       const transfer = yield* remoteCall(() =>
-        dependencies.database
+        (hostTruthD1 ?? dependencies.database)
           .prepare(
             `SELECT transfer_id, from_user_id, host_session_id FROM remote_owner_transfers
            WHERE host_id = ? AND status = 'accepted' AND to_user_id = ?
@@ -3826,44 +3830,56 @@ export class RemoteControlPlane {
         binds: [transfer.transfer_id, sessionId],
       };
       this.#authEvents().unleased = true;
-      const [claimed] = yield* remoteCall(() =>
-        dependencies.database.batch([
-          dependencies.database
-            .prepare(
-              `UPDATE remote_owner_transfers SET host_session_id = ?
-             WHERE transfer_id = ? AND host_session_id IS ?`,
-            )
-            .bind(sessionId, transfer.transfer_id, transfer.host_session_id),
-          dependencies.database
-            .prepare(
-              `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
-             SELECT ?, ?, ?, ?, ?, ? WHERE ${issued.sql}`,
-            )
-            .bind(
+      const [claimed] = hostTruthD1
+        ? [
+            yield* this.#issueOrderedOwnerSession(hostTruthD1, {
+              transfer,
+              hostId,
+              ownerUserId: host.owner_user_id,
               sessionId,
-              host.owner_user_id,
               sessionTokenHash,
-              PERSISTENT_SESSION_EXPIRES_AT,
-              now,
-              now,
-              ...issued.binds,
-            ),
-          dependencies.database
-            .prepare(
-              `UPDATE auth_sessions SET revoked_at = ?
-             WHERE revoked_at IS NULL AND ${issued.sql} AND (id IS ? OR (token_hash IS ? AND user_id IN (?, ?)))`,
-            )
-            .bind(
-              now,
-              ...issued.binds,
-              transfer.host_session_id,
               previousHash,
-              transfer.from_user_id,
-              host.owner_user_id,
-            ),
-          sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
-        ]),
-      );
+              now,
+            }),
+          ]
+        : yield* remoteCall(() =>
+            dependencies.database.batch([
+              dependencies.database
+                .prepare(
+                  `UPDATE remote_owner_transfers SET host_session_id = ?
+             WHERE transfer_id = ? AND host_session_id IS ?`,
+                )
+                .bind(sessionId, transfer.transfer_id, transfer.host_session_id),
+              dependencies.database
+                .prepare(
+                  `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+             SELECT ?, ?, ?, ?, ?, ? WHERE ${issued.sql}`,
+                )
+                .bind(
+                  sessionId,
+                  host.owner_user_id,
+                  sessionTokenHash,
+                  PERSISTENT_SESSION_EXPIRES_AT,
+                  now,
+                  now,
+                  ...issued.binds,
+                ),
+              dependencies.database
+                .prepare(
+                  `UPDATE auth_sessions SET revoked_at = ?
+             WHERE revoked_at IS NULL AND ${issued.sql} AND (id IS ? OR (token_hash IS ? AND user_id IN (?, ?)))`,
+                )
+                .bind(
+                  now,
+                  ...issued.binds,
+                  transfer.host_session_id,
+                  previousHash,
+                  transfer.from_user_id,
+                  host.owner_user_id,
+                ),
+              sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
+            ]),
+          );
       if (!d1Wrote(claimed)) {
         return yield* new RemoteControlPlaneError(
           409,
@@ -4017,36 +4033,50 @@ export class RemoteControlPlane {
       if (current) return started(current.sessionId, current.expiresAt);
       const sessionId = crypto.randomUUID();
       const expiresAt = PERSISTENT_SESSION_EXPIRES_AT;
-      const [, insert] = yield* remoteCall(() =>
-        dependencies.database.batch([
-          dependencies.database
-            .prepare(
-              "UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND expires_at <= ?",
-            )
-            .bind(now, hostId, userId, now),
-          dependencies.database
-            .prepare(
-              `INSERT OR IGNORE INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+      const hostTruthD1 = dependencies.hostTruthD1;
+      const [, insert] = hostTruthD1
+        ? [
+            null,
+            yield* this.#startOrderedSession(hostTruthD1, {
+              sessionId,
+              hostId,
+              userId,
+              membershipId: membership.membership_id,
+              expiresAt,
+              authSessionHash,
+              now,
+            }),
+          ]
+        : yield* remoteCall(() =>
+            dependencies.database.batch([
+              dependencies.database
+                .prepare(
+                  "UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND expires_at <= ?",
+                )
+                .bind(now, hostId, userId, now),
+              dependencies.database
+                .prepare(
+                  `INSERT OR IGNORE INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
            SELECT ?, ?, ?, ?, ?, ?, ?
             WHERE EXISTS(
               SELECT 1 FROM auth_sessions
                WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?
             )`,
-            )
-            .bind(
-              sessionId,
-              hostId,
-              userId,
-              membership.membership_id,
-              now,
-              expiresAt,
-              authSessionHash,
-              authSessionHash,
-              userId,
-              now,
-            ),
-        ]),
-      );
+                )
+                .bind(
+                  sessionId,
+                  hostId,
+                  userId,
+                  membership.membership_id,
+                  now,
+                  expiresAt,
+                  authSessionHash,
+                  authSessionHash,
+                  userId,
+                  now,
+                ),
+            ]),
+          );
       if (d1Wrote(insert)) {
         yield* this.#hostTruthChanged([hostId]);
         return started(sessionId, expiresAt);
@@ -4068,6 +4098,104 @@ export class RemoteControlPlane {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #startOrderedSession = Effect.fn("RemoteControlPlane.startOrderedSession")(function* (
+    hostTruthD1: D1Database,
+    start: {
+      sessionId: string;
+      hostId: string;
+      userId: string;
+      membershipId: string;
+      expiresAt: number;
+      authSessionHash: string;
+      now: number;
+    },
+  ): Effect.fn.Return<D1Result | null, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const { sessionId, hostId, userId, now, authSessionHash } = start;
+    const live = yield* accountSessionLive(dependencies.database, authSessionHash, userId, now);
+    const endExpired = hostTruthD1
+      .prepare(
+        "UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND expires_at <= ?",
+      )
+      .bind(now, hostId, userId, now);
+    if (!live) {
+      yield* remoteCall(() => endExpired.run());
+      return null;
+    }
+    const [, insert] = yield* remoteCall(() =>
+      hostTruthD1.batch([
+        endExpired,
+        hostTruthD1
+          .prepare(
+            `INSERT OR IGNORE INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(sessionId, hostId, userId, start.membershipId, now, start.expiresAt, authSessionHash),
+      ]),
+    );
+    if (!insert || !d1Wrote(insert)) return null;
+    if (yield* accountSessionLive(dependencies.database, authSessionHash, userId, now)) return insert;
+    yield* remoteCall(() =>
+      hostTruthD1
+        .prepare("UPDATE remote_sessions SET ended_at = ? WHERE session_id = ? AND ended_at IS NULL")
+        .bind(now, sessionId)
+        .run(),
+    );
+    return null;
+  });
+
+  readonly #issueOrderedOwnerSession = Effect.fn("RemoteControlPlane.issueOrderedOwnerSession")(function* (
+    hostTruthD1: D1Database,
+    issue: {
+      transfer: { transfer_id: string; from_user_id: string; host_session_id: string | null };
+      hostId: string;
+      ownerUserId: string;
+      sessionId: string;
+      sessionTokenHash: string;
+      previousHash: string | null;
+      now: number;
+    },
+  ): Effect.fn.Return<D1Result | null, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const { transfer, ownerUserId, sessionId, sessionTokenHash, now } = issue;
+    yield* remoteCall(() =>
+      dependencies.database.batch([
+        dependencies.database
+          .prepare(
+            `UPDATE auth_sessions SET revoked_at = ?
+             WHERE revoked_at IS NULL AND (id IS ? OR (token_hash IS ? AND user_id IN (?, ?)))`,
+          )
+          .bind(now, transfer.host_session_id, issue.previousHash, transfer.from_user_id, ownerUserId),
+        dependencies.database
+          .prepare(
+            `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(sessionId, ownerUserId, sessionTokenHash, now, now, now),
+      ]),
+    );
+    const claimed = yield* remoteCall(() =>
+      hostTruthD1
+        .prepare(
+          `UPDATE remote_owner_transfers SET host_session_id = ?
+           WHERE transfer_id = ? AND host_session_id IS ?
+             AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ? AND owner_user_id = to_user_id)`,
+        )
+        .bind(sessionId, transfer.transfer_id, transfer.host_session_id, issue.hostId)
+        .run(),
+    );
+    if (!d1Wrote(claimed)) return null;
+    const [activated] = yield* remoteCall(() =>
+      dependencies.database.batch([
+        dependencies.database
+          .prepare("UPDATE auth_sessions SET expires_at = ? WHERE id = ? AND revoked_at IS NULL AND expires_at = ?")
+          .bind(PERSISTENT_SESSION_EXPIRES_AT, sessionId, now),
+        sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
+      ]),
+    );
+    return activated ?? null;
+  });
 
   readonly endSession = Effect.fn("RemoteControlPlane.endSession")(
     function* (
@@ -6691,7 +6819,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<RemoteHostRow | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     return yield* remoteCall(() =>
-      readsFrom(dependencies.database, reads)
+      readsFrom(dependencies.hosts, reads)
         .prepare(`SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote_hosts WHERE host_id = ? LIMIT 1`)
         .bind(hostId)
         .first<RemoteHostRow>(),

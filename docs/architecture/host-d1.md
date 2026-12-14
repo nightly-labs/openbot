@@ -790,24 +790,38 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 
 #### Main guard writes in `write` mode
 
-The `hostTruth` option of `HostedServerService` gates these writes, as in
-[Ordered writes in `write` mode](#ordered-writes-in-write-mode). No code sets it yet. Without it,
-each statement is the same SQL as before on the main D1, so production does not change. With it,
+The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthD1` option
+of `RemoteControlPlane`, gate these writes, as in
+[Ordered writes in `write` mode](#ordered-writes-in-write-mode). The name `hostTruth` of
+`RemoteControlPlane` is already the host truth store. No code sets these options yet. Without them,
+each statement is the same SQL as before on the main D1, so production does not change. With them,
 each function reads the main row first (`auth_sessions` or `billing_subscriptions`), then writes the
 host row on `HOST_DB` with the read values as parameters. Each host-only guard (state, lifecycle
-token and lease, `updated_at`, claim hash, owner) stays in the host statement. With the option,
-each statement of the service that names only host tables also runs on `HOST_DB`: the lifecycle
-claim and release (`#claimLifecycle`, `#releaseLifecycle`), the claim hash lookup of `redeemClaim`,
-`#extendLease`, `#requireRow`, the idempotency key write of `#reuseUnpaid`, the `tick` reads and writes, the pool machine statements and
-`hosting_webhook_deliveries`. The D1 session targets of the host reads (`replicaD1`, `primaryD1`,
-`statusReadTarget`, `requestRechecksOnPrimary` and the list cache bookmarks) also use `HOST_DB`.
-Without the option, `hostD1(bindings)` gives `bindings.DB`, the same object as the main D1, so these
-statements do not change. No main D1 statement of the ordered path names a host table.
+token and lease, `updated_at`, claim hash, owner, transfer session) stays in the host statement.
+With `hostTruth`, each statement of `HostedServerService` that names only host tables also runs on
+`HOST_DB`: the lifecycle claim and release (`#claimLifecycle`, `#releaseLifecycle`), the claim
+hash lookup of `redeemClaim`, `#extendLease`, `#requireRow`, the idempotency key write of `#reuseUnpaid`, the `tick` reads and writes, the pool
+machine statements and `hosting_webhook_deliveries`. The D1 session targets of its host reads
+(`replicaD1`, `primaryD1`, `statusReadTarget`, `requestRechecksOnPrimary` and the list cache
+bookmarks) also use `HOST_DB`. Without the option, `hostD1(bindings)` gives `bindings.DB`, the same
+object as the main D1, so these statements do not change. No main D1 statement of the ordered path
+names a host table.
 
-Write-mode blockers outside this service: `billing-service.ts` (`requestPlanMove`, in a separate PR,
-and `#syncCustomServer`, which writes `custom_server_offers` on the main D1) and
-`remote-control-plane.ts` (`deleteHost` through `removeHost`, see
-[Host removal and owner change](#host-removal-and-owner-change)).
+With `hostTruthD1`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
+`authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
+`hostD1(bindings)`, the same object as the main D1. The other host statements of `BillingService`
+and `RemoteControlPlane` still use the main D1; the `write` step moves them.
+
+Write-mode blockers outside these paths:
+
+- `billing-service.ts` (`#syncCustomServer`, which writes `custom_server_offers` on the main D1).
+- `remote-control-plane.ts` (`deleteHost` through `removeHost`, see
+  [Host removal and owner change](#host-removal-and-owner-change)).
+- The account session revoke sweep blocks `write` mode for `startSession` (`#startOrderedSession`).
+  `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) reads and ends the remote sessions of a
+  revoked account session only on the main D1. In `write` mode, a revoke that runs after the second
+  main read of `startSession` does not end the new `HOST_DB` row. The auth event outbox (PR #30811,
+  not done) must move this sweep to `HOST_DB` first.
 
 `checkout` has no main guard statement. Its server write is in `#provision` or
 `#assignPoolMachine`, which run after the payment sync.
@@ -903,6 +917,53 @@ Failure and retry for each function:
   revoke runs between the two steps, the activity of that one report is written; the next report is
   refused. When a step fails, no row changes and the server reports again.
 
+- `requestPlanMove` (`billing-service.ts`): read the `server_id` of the active subscription of the
+  user on the main D1. With no row, the request is refused (`plan_change_unavailable`). Then set
+  `move_requested_at` on `HOST_DB` with the owner, the live operator machine and the move
+  conditions in the host statement. When a step fails, no row changes and the user can send the
+  request again. The write is idempotent (`COALESCE`). When the subscription stops being active
+  between the two steps, the move request is written. This is the same result as a cancel that
+  arrives just after the request.
+- `issueTransferredOwnerSession` (`remote-control-plane.ts`): read the host (owner and machine
+  token) and the accepted transfer to that owner on `HOST_DB`, then:
+  1. On the main D1, in one batch: revoke the session that the transfer has and the previous
+     session of the host (`token_hash` of the given token, of the old or the new owner), and write a
+     pending session of the new owner (`expires_at` equal to the request time).
+  2. On `HOST_DB`: set `host_session_id` of the transfer to the new session id when it is still the
+     session id that the read found, and the host owner is still the `to_user_id` of the transfer.
+  3. On the main D1, in one batch: activate the pending session when it is still pending and not
+     revoked, and write its session directory entry.
+
+  The call returns the token only after step 3. When step 1 fails, no row changes. When the Worker
+  stops after step 1, the old sessions are revoked and the pending session stays expired; the host
+  calls again and gets a new session. When the Worker stops after step 2, the transfer has the
+  pending session; the next call revokes it and writes a new session. When step 2 changes no row
+  (another call changed the transfer first), the call returns 409 `owner_session_superseded`, and
+  the session of the other call stays live. The order fails closed: the revoke comes first, and only
+  the last call that changes the transfer gets a live session, as in the batch path. The batch path
+  revokes only when its transfer write changes a row. The ordered path also revokes for a stale
+  call, but these sessions are the old sessions that the newer call revokes too. When a newer owner
+  change (B to C) is written between the read and step 2, step 2 changes no row and the call
+  returns 409; the next call reads owner C and the transfer to C.
+
+  A 409 after step 1 does not call `sessionTruth.changedNow`. So the session caches can keep the
+  sessions that step 1 revoked until their TTL ends. The other call, which changed the transfer,
+  calls `changedNow` for the same users when it succeeds. When no other call succeeds (a newer owner
+  change), the window stays until the TTL ends. The `write` step must send this notice on the 409, or
+  accept the window. The test has no session truth, so it does not check the notice.
+- `startSession` (`remote-control-plane.ts`, the insert of a new remote session): read on the main
+  D1 if the account session is live. If not, only end the expired remote sessions of the user on
+  `HOST_DB`; the call returns 401 `auth_session_revoked`, as in the batch path. If live, end the
+  expired sessions and insert the new remote session on `HOST_DB` in one batch. Then read on the
+  main D1 again. When the account session was revoked between the two reads, end the new row on
+  `HOST_DB` and return 401. When the Worker stops before the host batch, no row changes and a retry
+  starts a session. When the Worker stops after the host batch, the row stays active with a live
+  account session, and a retry returns that same session. `startSession` checks the account
+  session again before it returns an active row (`accountSessionLive`). A revoke that runs after
+  the second read does not go through this function: the revoke path ends the row (see the auth
+  event outbox row in [All kept writes](#all-kept-writes)). This is a `write` mode blocker, see
+  above.
+
 A subscription can become open between the main read and the host delete. The batch path has the
 same window with a sync that arrives after the delete: the sync then cancels the subscription of
 the deleted server.
@@ -911,7 +972,9 @@ the deleted server.
 functions on two separate local D1 databases (`node:sqlite`, no `ATTACH`), with `hostTruth` set to
 the `HOST_DB` one, and the batch path on one main D1. The main D1 of the ordered path keeps stale
 copies of the host tables: each `hosted_servers` copy names a live session that no host row names,
-and has other claim, lifecycle, deletion and lease values. `hosted_server_archives` has no copy. So
+and has other claim, lifecycle, deletion and lease values. Each `remote_hosts` copy has another
+machine token, and each `remote_owner_transfers` copy is cancelled and names that session.
+`hosted_server_archives` has no copy. So
 a main D1 read of a host table gives a wrong result. A pause in the local D1 adapter stops the
 Worker before a step, or changes a row between the main read and the host write. It checks that:
 
@@ -930,11 +993,15 @@ Worker before a step, or changes a row between the main read and the host write.
 - A session that the server gets at the host write of `#finishDelete` is revoked.
 - The `redeemClaim` stops leave no live session and send the revoke notice once, and a retry leaves
   one live session. A step 2 that changes no row also sends the notice.
+- A refused `requestPlanMove` writes no row, and a cancel between the two steps keeps the request.
+- The `issueTransferredOwnerSession` stops leave no live new session and a retry leaves one. A stale
+  call gets 409 and the newer session stays live. After A to B and then B to C, with the main D1
+  still saying B, the session goes to C. A B to C change at the host write gives 409, and a retry
+  gives the session to C.
+- A revoke between the two main reads of `startSession` ends the new row and gives 401. A stop
+  after the host batch and a retry give the same live session.
 
 It writes `.openbot-build/host-d1-main-guard/report.json`.
-
-`billing-service.ts` (`requestPlanMove`) and `remote-control-plane.ts` (`issueTransferredOwnerSession`,
-the start compare) are in a separate PR.
 
 #### Auth event outbox in `write` mode
 
@@ -1072,7 +1139,6 @@ Open points for the step that sets the option:
   step first, a stop before the host step leaves open remote sessions, and nothing retries it. These
   need a sweep that ends the remote sessions of revoked account sessions. The batch shares its SQL
   with `endUserSessions`, so the scan entry has no `writeModeTest`.
-- `issueTransferredOwnerSession`: it reads `auth_sessions` as a main guard. See the main guard plan.
 - `host-truth-outbox.ts`: the truth copy writes its end events on the main D1 with fixed event ids.
   See [Truth copy in `write` mode](#truth-copy-in-write-mode).
 
@@ -1110,8 +1176,7 @@ It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
 | --- | --- |
 | Done: the host rows and their event in one batch on `HOST_DB`. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endSession`, `endUserSessions`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `revokeHostCredential`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`) |
 | Auth event outbox, not done: the account session revoke and the remote session ends need a sweep first. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) |
-| Done: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. Test: `test:host-d1-main-guard`. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#deleteExpired`, `deleteForRefund`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`) |
-| Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
+| Done: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. Test: `test:host-d1-main-guard`. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#deleteExpired`, `deleteForRefund`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, `startSession`) |
 | Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
 | Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
 | Done: revoke the link on the host, then the sessions on the main D1, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`revokeMobileConnectLink`) |
@@ -1222,9 +1287,11 @@ Each step is a separate PR. Each production switch needs the developer's approva
      `pruneDeliveredHostAuthEvents`; move the reads in
      [Blockers for `write` mode](#blockers-for-write-mode); and the sweep for the account session
      revoke.
-   - Main guard writes for `hosted-server-service.ts`: done, see
+   - Main guard writes for `hosted-server-service.ts`, `requestPlanMove`,
+     `issueTransferredOwnerSession` and `startSession`: done, see
      [Main guard writes in `write` mode](#main-guard-writes-in-write-mode). Test:
-     `test:host-d1-main-guard`.
+     `test:host-d1-main-guard`. `startSession` also needs the account session revoke sweep on
+     `HOST_DB` (see [Left on the main D1](#left-on-the-main-d1)).
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).
