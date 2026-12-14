@@ -30,6 +30,12 @@ interface ReminderProps extends LicenseActions {
 export function LicenseReminder(props: ReminderProps) {
   const [offer, setOffer] = createSignal<LicenseState | null>(null);
   createEffect(
+    () => props.accountId,
+    () => {
+      setOffer(null);
+    },
+  );
+  createEffect(
     () => ({
       id: props.accountId,
       email: props.email,
@@ -38,7 +44,6 @@ export function LicenseReminder(props: ReminderProps) {
       readHistory: props.readHistory,
     }),
     ({ id, email, license, serverId, readHistory }) => {
-      setOffer(null);
       if (!id || !serverId) return;
       const controller = new AbortController();
       const { signal } = controller;

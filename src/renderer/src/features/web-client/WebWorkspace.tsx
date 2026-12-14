@@ -4204,19 +4204,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       </Loading>
                     )}
                   </Show>
-                  <Show
-                    when={
-                      !loadingCover() &&
-                      workspace.state.status === "online" &&
-                      !props.start &&
-                      !props.billingReturn &&
-                      !phone()
-                    }
-                  >
+                  <Show when={!props.start && !props.billingReturn && !phone()}>
                     <LicenseReminder
                       accountId={props.accountId}
                       email={props.accountEmail ?? ""}
-                      serverId={workspace.state.host?.hostId ?? ""}
+                      serverId={
+                        !loadingCover() && workspace.state.status === "online"
+                          ? (workspace.state.host?.hostId ?? "")
+                          : ""
+                      }
                       readHistory={readMemberMessageStats}
                       license={licenseCalls}
                       billing={billingCalls}

@@ -233,7 +233,7 @@ export function AppAccessGate() {
           <LicenseReminder
             accountId={account().id}
             email={account().email}
-            serverId={activeServerId()}
+            serverId={scope.loaded() ? activeServerId() : ""}
             readHistory={(serverId) => appPort().agent.getMemberMessageStats(serverId)}
             license={appPort().license}
             billing={appPort().billing}

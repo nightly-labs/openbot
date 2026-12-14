@@ -4,6 +4,7 @@ import {
   decodeServerRecap,
   type HostAnalytics,
   type HostAnalyticsInput,
+  type SentMessageStats,
   type ServerRecap,
 } from "@openbot/contracts/ipc";
 import { decodeMemberMessageStats } from "@openbot/contracts/team-protocol/member-message-stats-v1";
@@ -23,10 +24,7 @@ const workerPermits = Semaphore.makeUnsafe(2);
 
 const readInWorker = <Report>(
   source: UsageReportWorkerSource,
-  request:
-    | { readonly senderIds: readonly string[] }
-    | { readonly input: HostAnalyticsInput }
-    | { readonly recap: ServerRecapQuery },
+  request: { readonly messages: true } | { readonly input: HostAnalyticsInput } | { readonly recap: ServerRecapQuery },
   decode: (report: unknown) => Report,
 ) =>
   workerPermits.withPermits(1)(
@@ -59,8 +57,16 @@ export const readUsageReportInWorker = (
   input: HostAnalyticsInput,
 ): Effect.Effect<HostAnalytics, UsageReportWorkerFailed> => readInWorker(source, { input }, decodeHostAnalytics);
 
-export const readMemberMessageStatsInWorker = (source: UsageReportWorkerSource, senderIds: readonly string[]) =>
-  readInWorker(source, { senderIds }, decodeMemberMessageStats);
+export const readMemberMessageStatsInWorker = (source: UsageReportWorkerSource) =>
+  readInWorker(source, { messages: true }, (report) => {
+    if (!(report instanceof Map)) throw new Error("The usage report worker returned no message totals.");
+    const totals = new Map<string, SentMessageStats>();
+    for (const [id, stats] of report) {
+      if (typeof id !== "string") throw new Error("Invalid message sender.");
+      totals.set(id, decodeMemberMessageStats(stats));
+    }
+    return totals;
+  });
 
 export const readServerRecapInWorker = (
   source: UsageReportWorkerSource,

@@ -18,7 +18,6 @@ import {
   databaseRow,
   databaseRows,
   optionalNumberColumn,
-  optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
@@ -32,23 +31,44 @@ export function usageCollectionStartedAt(connection: DatabaseSync): string {
   return requiredStringColumn(row, "applied_at");
 }
 
-export function readMemberMessageStats(connection: DatabaseSync, senderIds: readonly string[]): SentMessageStats {
-  const row = databaseRow(
+export function readMemberMessageStats(connection: DatabaseSync): Map<string, SentMessageStats> {
+  const rows = databaseRows(
     connection
-      .prepare(`SELECT MIN(created_at) AS first_sent_at, COUNT(*) AS sent_count
+      .prepare(`SELECT json_extract(message_json, '$.senderMember.id') AS sender_id,
+      MIN(created_at) AS first_sent_at, COUNT(*) AS sent_count
     FROM projection_thread_messages
     WHERE author = 'user' AND COALESCE(item_type, '') NOT IN ('routine', 'agent_welcome')
       AND thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)
       AND thread_id NOT IN (SELECT thread_id FROM projection_messaging_threads)
-      AND json_extract(message_json, '$.senderMember.id') IN (SELECT value FROM json_each(?))
-      AND COALESCE(json_extract(message_json, '$.source'), 'user') = 'user'`)
-      .get(JSON.stringify(senderIds)),
+      AND json_type(message_json, '$.senderMember.id') = 'text'
+      AND COALESCE(json_extract(message_json, '$.source'), 'user') = 'user'
+    GROUP BY sender_id`)
+      .all(),
   );
-  if (!row) return { firstSentAt: null, sentCount: 0 };
-  return {
-    firstSentAt: optionalStringColumn(row, "first_sent_at"),
-    sentCount: requiredNumberColumn(row, "sent_count"),
-  };
+  return new Map(
+    rows.map((row) => [
+      requiredStringColumn(row, "sender_id"),
+      {
+        firstSentAt: requiredStringColumn(row, "first_sent_at"),
+        sentCount: requiredNumberColumn(row, "sent_count"),
+      },
+    ]),
+  );
+}
+
+export function memberMessageStats(
+  totals: ReadonlyMap<string, SentMessageStats>,
+  senderIds: readonly string[],
+): SentMessageStats {
+  let firstSentAt: string | null = null;
+  let sentCount = 0;
+  for (const id of new Set(senderIds)) {
+    const stats = totals.get(id);
+    if (!stats) continue;
+    sentCount += stats.sentCount;
+    if (stats.firstSentAt && (!firstSentAt || stats.firstSentAt < firstSentAt)) firstSentAt = stats.firstSentAt;
+  }
+  return { firstSentAt, sentCount };
 }
 
 export function readUsageReport(connection: DatabaseSync, raw: HostAnalyticsInput): HostAnalytics {

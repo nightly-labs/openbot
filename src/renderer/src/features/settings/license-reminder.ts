@@ -97,7 +97,11 @@ export async function includeLicenseReminderHistory(
     const current = usage(accountId);
     if (!current || current.servers?.[serverId]?.included) return;
     const history = await read(serverId);
-    if (history) updateUsage(accountId, serverId, history);
+    if (!history) return;
+    const latest = usage(accountId);
+    if (!latest || latest.servers?.[serverId]?.included) return;
+    if (latest.servers?.[serverId]?.sent !== current.servers?.[serverId]?.sent) return;
+    updateUsage(accountId, serverId, history);
   } catch {
     return;
   }

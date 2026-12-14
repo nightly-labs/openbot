@@ -8,7 +8,7 @@ import { readMemberMessageStats, readUsageReport } from "./usage-report";
 const BUSY_TIMEOUT_MS = 5_000;
 
 type WorkerReport =
-  | { kind: "messages"; senderIds: string[] }
+  | { kind: "messages" }
   | { kind: "usage"; input: HostAnalyticsInput }
   | { kind: "recap"; query: ServerRecapQuery };
 
@@ -50,8 +50,7 @@ function readRecapQuery(value: unknown): ServerRecapQuery {
 function readRequest(value: unknown): { databasePath: string; report: WorkerReport } {
   if (!isDynamicRecord(value) || typeof value.databasePath !== "string")
     throw new Error("The usage report worker received no database path.");
-  if (Array.isArray(value.senderIds) && value.senderIds.every(isString))
-    return { databasePath: value.databasePath, report: { kind: "messages", senderIds: value.senderIds } };
+  if (value.messages === true) return { databasePath: value.databasePath, report: { kind: "messages" } };
   return {
     databasePath: value.databasePath,
     report:
@@ -67,7 +66,7 @@ try {
   connection.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   parentPort?.postMessage(
     request.report.kind === "messages"
-      ? readMemberMessageStats(connection, request.report.senderIds)
+      ? readMemberMessageStats(connection)
       : request.report.kind === "usage"
         ? readUsageReport(connection, request.report.input)
         : readServerRecaps(connection, request.report.query),

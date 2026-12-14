@@ -345,8 +345,8 @@ export class AgentUsage {
     return readUsageReport(this.#core.connection, raw);
   }
 
-  readMemberMessageStats(senderIds: readonly string[]) {
-    return readMemberMessageStats(this.#core.connection, senderIds);
+  readMemberMessageStats() {
+    return readMemberMessageStats(this.#core.connection);
   }
 
   readRecaps(query: ServerRecapQuery): ServerRecap[] {

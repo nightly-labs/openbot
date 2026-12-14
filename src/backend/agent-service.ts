@@ -438,6 +438,7 @@ import { crmChangedEvent } from "./crm/crm-changed-event";
 import type { ConversationPageOptions } from "./database/conversation-queries";
 import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
+import { memberMessageStats } from "./database/usage-report";
 import {
   readMemberMessageStatsInWorker,
   readServerRecapInWorker,
@@ -719,6 +720,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     string,
     { readAt: number; people: readonly ServerRecapPerson[]; recaps: Map<string, ServerRecap> }
   >();
+  #messageTotals?: { readAt: number; totals: Map<string, SentMessageStats> };
+  readonly #messageReads = Semaphore.makeUnsafe(1);
   readonly #serverRecapReads = Semaphore.makeUnsafe(1);
   readonly #backfillProviderHistory = coalescedPasses(() =>
     this.#boot.backfillProviderHistory().pipe(
@@ -2718,10 +2721,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     senderIds: readonly string[],
   ) {
-    const workerPath = this.#usageReportWorkerPath;
-    return yield* workerPath
-      ? readMemberMessageStatsInWorker({ databasePath: this.#store.database.path, workerPath }, senderIds)
-      : lifecycleStep("read member message stats", () => this.#store.database.usage.readMemberMessageStats(senderIds));
+    const service = this;
+    return yield* this.#messageReads.withPermits(1)(
+      Effect.gen(function* () {
+        const cached = service.#messageTotals;
+        if (cached && Date.now() - cached.readAt < 30_000) return memberMessageStats(cached.totals, senderIds);
+        const workerPath = service.#usageReportWorkerPath;
+        const totals = yield* workerPath
+          ? readMemberMessageStatsInWorker({ databasePath: service.#store.database.path, workerPath })
+          : lifecycleStep("read member message stats", () => service.#store.database.usage.readMemberMessageStats());
+        service.#messageTotals = { readAt: Date.now(), totals };
+        return memberMessageStats(totals, senderIds);
+      }),
+    );
   }).bind(this);
 
   readonly getServerRecap = Effect.fn("AgentService.getServerRecap")(function* (

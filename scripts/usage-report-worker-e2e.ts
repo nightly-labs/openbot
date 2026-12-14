@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import type { HostAnalyticsInput } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { build } from "esbuild";
+import { memberMessageStats } from "../src/backend/database/usage-report";
 import { readMemberMessageStatsInWorker, readUsageReportInWorker } from "../src/backend/database/usage-report-reader";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -169,9 +170,11 @@ async function main(): Promise<void> {
     }
     const ids = ["member", "local-user:account"];
     const expected = { firstSentAt: first, sentCount: 2 };
-    assert.deepEqual(database.usage.readMemberMessageStats(ids), expected);
-    assert.deepEqual(await Effect.runPromise(readMemberMessageStatsInWorker(source, ids)), expected);
-    assert.deepEqual(await Effect.runPromise(readMemberMessageStatsInWorker(source, ["new"])), {
+    const totals = await Effect.runPromise(readMemberMessageStatsInWorker(source));
+    assert.deepEqual(totals, database.usage.readMemberMessageStats());
+    assert.deepEqual(memberMessageStats(totals, ids), expected);
+    assert.deepEqual(memberMessageStats(totals, ["other"]), { firstSentAt: earlier, sentCount: 1 });
+    assert.deepEqual(memberMessageStats(totals, ["new"]), {
       firstSentAt: null,
       sentCount: 0,
     });
