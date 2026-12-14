@@ -9,6 +9,8 @@ import { encodeBase64Url } from "../src/server/crypto";
 import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import type { HostStateStore } from "../src/server/host-state";
+import type { HostTruthStore } from "../src/server/host-truth";
+import type { HostTruthSourceStore } from "../src/server/host-truth-source";
 import { sampledD1, setReplicaRoute } from "../src/server/observed-d1";
 import {
   RemoteControlPlane,
@@ -38,6 +40,13 @@ const ROUTE_LINKED_AT = NOW + 500;
 const INVITE_EMAIL = "guest@example.test";
 const OWNER_HOSTS_READ = "SELECT host_id FROM remote_hosts WHERE owner_user_id = ?";
 const REPLICA_SESSION = "first-unconstrained";
+const END_SESSION = "session-write-reads-end";
+const TICKET_SESSION = "session-write-reads-ticket";
+const SESSION_HOST_READ = "SELECT host_id FROM remote_sessions WHERE session_id = ? LIMIT 1";
+const SESSION_CANDIDATES_READ = "SELECT host_id, 1 AS copied FROM remote_sessions";
+const CREDENTIALS_READ = "FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))";
+const HOMED_ELSEWHERE_READ = "SELECT host_id, signal_home FROM remote_hosts";
+const INGRESS_HOME_READ = "SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1";
 const SIGNAL_BINDINGS = {
   REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal",
   REMOTE_SIGNAL_HOMES: "a=wss://signal-a.test/v1/signal, b=wss://signal-b.test/v1/signal",
@@ -129,6 +138,8 @@ interface PlaneOptions {
   readonly cuts?: string;
   readonly copiedHosts?: boolean;
   readonly hostState?: HostStateStore;
+  readonly hostTruth?: HostTruthStore;
+  readonly truthSource?: HostTruthSourceStore;
 }
 
 interface World {
@@ -192,6 +203,8 @@ function world(): World {
           ...(options.write ? { hostTruthDatabase: hostTruth } : {}),
           ...(options.copiedHosts ? { hostState: copiedHostState } : {}),
           ...(options.hostState ? { hostState: options.hostState } : {}),
+          ...(options.hostTruth ? { hostTruth: options.hostTruth } : {}),
+          ...(options.truthSource ? { truthSource: options.truthSource } : {}),
         },
       ),
   };
@@ -703,6 +716,239 @@ async function ingressRoutesReadHost({ target, machineToken }: Prepared, cuts?: 
   );
 }
 
+interface SourceCalls {
+  readonly sessions: string[];
+  readonly ended: string[];
+}
+
+function recordingTruthSource(calls: SourceCalls): HostTruthSourceStore {
+  return {
+    host: () => Effect.succeed({ state: "deleted" }),
+    session: (hostId) =>
+      Effect.sync(() => {
+        calls.sessions.push(hostId);
+        return { state: "missing" };
+      }),
+    start: () => Effect.succeed({ state: "deleted" }),
+    end: (input) =>
+      Effect.sync(() => {
+        calls.ended.push(input.host_id);
+        return { state: "missing" };
+      }),
+    copy: () => Effect.void,
+  };
+}
+
+function truthOfHost(database: DatabaseSync): HostTruthStore {
+  const row = database
+    .prepare(
+      "SELECT owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home FROM remote_hosts WHERE host_id = ?",
+    )
+    .get(HOST);
+  const host = {
+    owner_user_id: String(row?.owner_user_id),
+    auth_epoch: Number(row?.auth_epoch),
+    machine_token_hash: row?.machine_token_hash === null ? null : String(row?.machine_token_hash),
+    device_public_key: row?.device_public_key === null ? null : String(row?.device_public_key),
+    signal_home: row?.signal_home === null ? null : String(row?.signal_home),
+  };
+  return {
+    mode: "read",
+    sync: () => Effect.void,
+    compare: () => Effect.void,
+    readHost: () => Effect.succeed({ host, background: Effect.void }),
+    forget: () => Effect.void,
+  };
+}
+
+function seedSession(database: DatabaseSync, sessionId: string) {
+  database
+    .prepare(
+      `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(sessionId, HOST, OWNER.id, "membership-owner", NOW, NOW + 86_400_000, `hash-${sessionId}`);
+}
+
+function seedSignalHomes(database: DatabaseSync) {
+  database.prepare("UPDATE remote_hosts SET signal_home = 'b', ingress_signal_home = 'b' WHERE host_id = ?").run(HOST);
+}
+
+function staleHostReplica(target: World, fill?: (replica: DatabaseSync) => void): string[] {
+  const replica = new DatabaseSync(":memory:");
+  migrate(replica, HOST_MIGRATIONS);
+  fill?.(replica);
+  const replicaSql: string[] = [];
+  setReplicaRoute(
+    target.hostTruth,
+    sqliteD1(replica, async (query) => {
+      replicaSql.push(query);
+    }),
+  );
+  return replicaSql;
+}
+
+function countOf(statements: readonly string[], fragment: string): number {
+  return statements.filter((statement) => statement.includes(fragment)).length;
+}
+
+interface ReadCounts {
+  readonly main: number;
+  readonly host: number;
+  readonly hostReplica: number;
+}
+
+async function countedReads<A>(
+  target: World,
+  fragment: string,
+  operation: () => Promise<Traced<A>>,
+): Promise<{ trace: Traced<A>; reads: ReadCounts }> {
+  const mainStart = target.mainSql.length;
+  const hostStart = target.hostSql.length;
+  const replicaStart = target.hostReplicaSql.length;
+  const trace = await operation();
+  return {
+    trace,
+    reads: {
+      main: countOf(target.mainSql.slice(mainStart), fragment),
+      host: countOf(target.hostSql.slice(hostStart), fragment),
+      hostReplica: countOf(target.hostReplicaSql.slice(replicaStart), fragment),
+    },
+  };
+}
+
+async function signalHostsReadHost({ target }: Prepared) {
+  seedSignalHomes(target.host);
+  const { trace: found, reads } = await countedReads(target, HOMED_ELSEWHERE_READ, () =>
+    traced(target, () => target.plane({ write: true }).signalHostsHomedElsewhere("a", [HOST])),
+  );
+  check(
+    "signalHostsHomedElsewhere: the Signal home comes from a HOST_DB replica and the HOST_DB primary",
+    hostRead(found) &&
+      found.result.ok &&
+      found.result.value.join() === HOST &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 2,
+    { ...evidence(found), reads, hostIds: found.result.ok ? found.result.value : null },
+  );
+  const staleSql = staleHostReplica(target, (replica) => {
+    copyHostRows(target.host, replica);
+    seedSignalHomes(replica);
+  });
+  target.host.prepare("UPDATE remote_hosts SET signal_home = 'a' WHERE host_id = ?").run(HOST);
+  const moved = await traced(target, () => target.plane({ write: true }).signalHostsHomedElsewhere("a", [HOST]));
+  check(
+    "signalHostsHomedElsewhere: a home that only a stale HOST_DB replica shows is checked again on the HOST_DB primary",
+    moved.result.ok && moved.result.value.length === 0 && moved.mainHostReads.length === 0 && staleSql.length === 1,
+    { ...evidence(moved), hostIds: moved.result.ok ? moved.result.value : null, replicaReads: staleSql.length },
+  );
+}
+
+async function ingressHomeReadsHost({ target }: Prepared) {
+  seedSignalHomes(target.host);
+  const { trace: found, reads } = await countedReads(target, INGRESS_HOME_READ, () =>
+    traced(target, () => target.plane({ write: true }).ingressHome(HOST)),
+  );
+  check(
+    "ingressHome: the ingress home comes from a HOST_DB replica",
+    hostRead(found) && found.result.ok && found.result.value?.id === "b" && reads.main === 0 && reads.hostReplica === 1,
+    { ...evidence(found), reads, home: found.result.ok ? (found.result.value?.id ?? null) : null },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await traced(target, () => target.plane({ write: true }).ingressHome(HOST));
+  check(
+    "ingressHome: a host that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    hostRead(fallback) && fallback.result.ok && fallback.result.value?.id === "b" && staleSql.length === 1,
+    {
+      ...evidence(fallback),
+      home: fallback.result.ok ? (fallback.result.value?.id ?? null) : null,
+      replicaReads: staleSql.length,
+    },
+  );
+}
+
+async function endSessionReadsHostPrimary({ target }: Prepared) {
+  seedSession(target.host, END_SESSION);
+  const staleSql = staleHostReplica(target);
+  const calls: SourceCalls = { sessions: [], ended: [] };
+  const { trace: ended, reads } = await countedReads(target, SESSION_HOST_READ, () =>
+    traced(
+      target,
+      () => target.plane({ write: true, truthSource: recordingTruthSource(calls) }).endSession(OWNER.id, END_SESSION),
+      "request-replica",
+    ),
+  );
+  check(
+    "endSession with the host truth source: the session host comes from the HOST_DB primary only",
+    hostRead(ended) &&
+      calls.ended.join() === HOST &&
+      reads.main === 0 &&
+      reads.host === 1 &&
+      reads.hostReplica === 0 &&
+      staleSql.length === 0,
+    { ...evidence(ended), reads, ended: calls.ended, replicaReads: staleSql.length },
+  );
+}
+
+async function sessionTicketReadsHost({ target }: Prepared) {
+  seedSession(target.host, TICKET_SESSION);
+  const ticket = async () => {
+    const calls: SourceCalls = { sessions: [], ended: [] };
+    const counted = await countedReads(target, SESSION_CANDIDATES_READ, () =>
+      traced(target, () =>
+        target
+          .plane({ write: true, truthSource: recordingTruthSource(calls) })
+          .issueSessionTicket(OWNER.id, TICKET_SESSION, "client-key"),
+      ),
+    );
+    return { ...counted, asked: calls.sessions };
+  };
+  const asked = (trace: Traced<unknown>) =>
+    !trace.result.ok &&
+    trace.result.code === "session_inactive" &&
+    trace.mainHostReads.length === 0 &&
+    trace.hostReads > 0;
+  const first = await ticket();
+  check(
+    "issueSessionTicket with the host truth source: the session host comes from a HOST_DB replica",
+    asked(first.trace) && first.asked.join() === HOST && first.reads.main === 0 && first.reads.hostReplica === 1,
+    { ...evidence(first.trace), reads: first.reads, asked: first.asked },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await ticket();
+  check(
+    "issueSessionTicket with the host truth source: a session that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    asked(fallback.trace) && fallback.asked.join() === HOST && staleSql.length === 1,
+    { ...evidence(fallback.trace), asked: fallback.asked, replicaReads: staleSql.length },
+  );
+}
+
+async function truthHostCredentialsReadHost({ target }: Prepared) {
+  const claims = hostResumeClaims(target.host);
+  const plane = () => target.plane({ write: true, copiedHosts: true, hostTruth: truthOfHost(target.host) });
+  const { trace: validated, reads } = await countedReads(target, CREDENTIALS_READ, () =>
+    traced(target, () => plane().validateResumeClaimsBatch([claims])),
+  );
+  check(
+    "validateResumeClaimsBatch with the host truth: the host credentials come from a HOST_DB replica",
+    hostRead(validated) &&
+      validated.result.ok &&
+      validated.result.value.join() === "true" &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 1,
+    { ...evidence(validated), reads, valid: validated.result.ok ? validated.result.value : null },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await traced(target, () => plane().validateResumeClaimsBatch([claims]));
+  check(
+    "validateResumeClaimsBatch with the host truth: a host that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    hostRead(fallback) && fallback.result.ok && fallback.result.value.join() === "true" && staleSql.length === 1,
+    { ...evidence(fallback), valid: fallback.result.ok ? fallback.result.value : null, replicaReads: staleSql.length },
+  );
+}
+
 async function unsetFlow() {
   const target = world();
   const plane = target.plane();
@@ -766,6 +1012,20 @@ async function unsetFlow() {
   );
   const invalidated: string[] = [];
   await run(target.plane({ hostState: recordedHostState(invalidated) }).licenseChanged(OWNER.id));
+  seedSignalHomes(target.main);
+  seedSession(target.main, END_SESSION);
+  seedSession(target.main, TICKET_SESSION);
+  const homedElsewhere = await run(plane.signalHostsHomedElsewhere("a", [HOST]));
+  const ingressHome = await run(plane.ingressHome(HOST));
+  const calls: SourceCalls = { sessions: [], ended: [] };
+  const sourced = target.plane({ truthSource: recordingTruthSource(calls) });
+  await run(sourced.endSession(OWNER.id, END_SESSION));
+  const ticket = await attempt(sourced.issueSessionTicket(OWNER.id, TICKET_SESSION, "client-key"));
+  const truthResumed = await run(
+    target
+      .plane({ copiedHosts: true, hostTruth: truthOfHost(target.main) })
+      .validateResumeClaimsBatch([hostResumeClaims(target.main)]),
+  );
   const found =
     preview.hostName === HOST_NAME &&
     preview.keyHandovers.length === 1 &&
@@ -784,7 +1044,14 @@ async function unsetFlow() {
     webhook.routes.join() === WEBHOOK_ROUTE &&
     webhookRoutes.join() === WEBHOOK_ROUTE &&
     telegramChats.length === 1 &&
-    invalidated.join() === HOST;
+    invalidated.join() === HOST &&
+    homedElsewhere.join() === HOST &&
+    ingressHome?.id === "b" &&
+    calls.ended.join() === HOST &&
+    calls.sessions.join() === HOST &&
+    !ticket.ok &&
+    ticket.code === "session_inactive" &&
+    truthResumed.join() === "true";
   check(
     "option unset: the functions read the host rows from the main D1 and send nothing to HOST_DB",
     found && target.hostSql.length === 0,
@@ -832,6 +1099,11 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["webhook routes", webhookRouteReadsHost],
   ["validateTelegramRoute", telegramValidationReadsHost],
   ["licenseChanged", ownerHostsReadHostPrimary],
+  ["signalHostsHomedElsewhere", signalHostsReadHost],
+  ["ingressHome", ingressHomeReadsHost],
+  ["endSession (host truth source)", endSessionReadsHostPrimary],
+  ["issueSessionTicket (host truth source)", sessionTicketReadsHost],
+  ["validateResumeClaimsBatch (host truth)", truthHostCredentialsReadHost],
 ];
 
 await mkdir(OUT, { recursive: true });
