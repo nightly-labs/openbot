@@ -237,7 +237,13 @@ const DRAW_SCREENS = 1;
 const PRELOAD_ROWS = 16;
 const PRELOAD_CHARACTERS = 6000;
 
-function useNearbyMarkdown(rows: VisibleMessage[], enabled: boolean, listRef: ChatMotion["listRef"]) {
+function useNearbyMarkdown(
+  rows: VisibleMessage[],
+  listRows: VisibleMessage[],
+  enabled: boolean,
+  listRef: ChatMotion["listRef"],
+) {
+  const latestRows = useLatest(rows);
   useEffect(() => {
     if (!enabled) return;
     const list = listRef.current;
@@ -250,9 +256,16 @@ function useNearbyMarkdown(rows: VisibleMessage[], enabled: boolean, listRef: Ch
       const next = () => {
         while (step < PRELOAD_ROWS * 2) {
           const distance = Math.floor(step / 2) + 1;
-          const row = rows[step % 2 === 0 ? start - distance : end + distance];
+          const index = step % 2 === 0 ? start - distance : end + distance;
+          const row = latestRows.current[index];
           step += 1;
-          if (row?.kind !== "message" || row.status !== "completed" || row.body.length > PRELOAD_CHARACTERS) continue;
+          if (
+            row?.kind !== "message" ||
+            row.id !== listRows[index]?.id ||
+            row.status !== "completed" ||
+            row.body.length > PRELOAD_CHARACTERS
+          )
+            continue;
           if (!preloadChatMarkdown(row.body)) continue;
           idle = requestIdleCallback(next);
           return;
@@ -272,7 +285,7 @@ function useNearbyMarkdown(rows: VisibleMessage[], enabled: boolean, listRef: Ch
       stop();
       if (idle !== undefined) cancelIdleCallback(idle);
     };
-  }, [rows, enabled, listRef]);
+  }, [latestRows, listRows, enabled, listRef]);
 }
 
 const OPENING_DRAW_SCREENS = 0.1;
@@ -2435,7 +2448,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
   }, [historyVisible, online, startListRef, startReached]);
-  useNearbyMarkdown(listRows, historyVisible && isFocused && appActive, startListRef);
+  useNearbyMarkdown(rows, listRows, historyVisible && isFocused && appActive, startListRef);
   const olderPageFrom = useRef<string | number | null>(null);
   useEffect(() => {
     if (olderLoading) {
