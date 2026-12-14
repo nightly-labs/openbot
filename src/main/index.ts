@@ -171,6 +171,7 @@ import {
 } from "./main-window";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
+import { pauseNetworkServiceRepair } from "./network-service-repair";
 import { recoverFromNewerDatabase } from "./newer-database-recovery";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
 import { forwardOwnerTransferReloads } from "./owner-transfer-reloads";
@@ -754,6 +755,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   window.on("query-session-end", () => {
     systemSessionEnding = true;
     windowsGpu.setSessionEnding(true);
+    pauseNetworkServiceRepair(true);
     isQuitting = true;
     if (systemSessionEndFlushStarted) return;
     systemSessionEndFlushStarted = true;
@@ -770,6 +772,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
     if (quitStarted || !systemSessionEnding || wParam.some((byte) => byte !== 0)) return;
     systemSessionEnding = false;
     windowsGpu.setSessionEnding(false);
+    pauseNetworkServiceRepair(false);
     systemSessionEndFlushStarted = false;
     isQuitting = false;
     services?.updater.resume();
@@ -778,6 +781,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
     recordExit("session_end");
     systemSessionEnding = true;
     windowsGpu.setSessionEnding(true);
+    pauseNetworkServiceRepair(true);
     isQuitting = true;
     quitStarted = true;
     hideExceptionErrorBox();
@@ -2315,6 +2319,7 @@ app.on("before-quit", (event) => {
   hideExceptionErrorBox();
   isQuitting = true;
   quitStarted = true;
+  pauseNetworkServiceRepair(true);
   if (systemSessionEnding) {
     if (services) void Effect.runPromise(services.updater.stop());
     if (services)

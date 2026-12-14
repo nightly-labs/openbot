@@ -101,6 +101,7 @@ import {
 import {
   describeBrowserTarget,
   isCommittedNavigationTimeout,
+  isUncommittedNavigationTimeout,
   type NavigationEnd,
   navigateAndWait,
   waitForLoading,
@@ -660,6 +661,7 @@ export class BrowserHost {
   >();
   readonly #memoryLow: () => boolean;
   readonly #memoryCritical: () => boolean;
+  readonly #repairNetworkService: (probe: Session) => Effect.Effect<boolean>;
   readonly #tabLimit: () => number;
   readonly #idleTabSweep: NodeJS.Timeout;
   #pageChangeTimer: NodeJS.Timeout | null = null;
@@ -679,6 +681,7 @@ export class BrowserHost {
       recordingMaxAggregateBytes?: number;
       memoryLow?: () => boolean;
       memoryCritical?: () => boolean;
+      repairNetworkService?: (probe: Session) => Effect.Effect<boolean>;
       tabLimit?: () => number;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
@@ -711,6 +714,7 @@ export class BrowserHost {
     }
     this.#memoryLow = options.memoryLow ?? (() => false);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
+    this.#repairNetworkService = options.repairNetworkService ?? (() => Effect.succeed(false));
     this.#tabLimit = options.tabLimit ?? (() => INPUT_LIMITS.browserTabs);
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
@@ -1265,7 +1269,9 @@ export class BrowserHost {
             const certificateFailure = closeOnFailure ? operationFailure : certificateLoadFailure(operationFailure);
             if (certificateFailure !== operationFailure) return yield* certificateFailure;
             return yield* browserFailure(
-              new Error(sourceText("error.backend.browserOpenFailed", { url: normalizedUrl, reason: String(error) })),
+              new Error(sourceText("error.backend.browserOpenFailed", { url: normalizedUrl, reason: String(error) }), {
+                cause: error,
+              }),
             );
           }),
         ),
@@ -2788,16 +2794,20 @@ export class BrowserHost {
     open: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
         const startedAt = Date.now();
-        const tab = yield* this.#open(
-          args.url,
-          params.threadId,
-          params.ownerAgentId ?? null,
-          false,
-          true,
-          AGENT_OPEN_LOAD_TIMEOUT_MS,
-          "agent",
-          undefined,
-          "ready",
+        const openTab = () =>
+          this.#open(
+            args.url,
+            params.threadId,
+            params.ownerAgentId ?? null,
+            false,
+            true,
+            AGENT_OPEN_LOAD_TIMEOUT_MS,
+            "agent",
+            undefined,
+            "ready",
+          );
+        const tab = yield* openTab().pipe(
+          Effect.catchIf(stalledOpenFailure, (failure) => this.#reopenAfterNetworkRepair(failure, openTab)),
         );
         this.#controls.updateTab(params, tab.id);
         yield* this.#enqueue(tab.id, (current) =>
@@ -3135,6 +3145,17 @@ export class BrowserHost {
     request_link_payment: rejectTakeoverTool,
     request_near_payment: rejectTakeoverTool,
   };
+
+  #reopenAfterNetworkRepair<A>(
+    failure: BrowserOperationError,
+    reopen: () => Effect.Effect<A, BrowserOperationError>,
+  ): Effect.Effect<A, BrowserOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      if (this.#destroying || this.#memoryCritical() || this.#activeDownloads > 0) return yield* Effect.fail(failure);
+      if (!(yield* this.#repairNetworkService(this.#session))) return yield* Effect.fail(failure);
+      return yield* reopen();
+    });
+  }
 
   #siteRecall(params: DynamicToolCallParams) {
     const agentId = params.ownerAgentId;
@@ -5598,4 +5619,8 @@ function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): 
     const candidate = join(root, suffix === 1 ? name : `${stem} (${suffix})${extension}`);
     if (!reserved.has(candidate) && !existsSync(candidate)) return candidate;
   }
+}
+
+function stalledOpenFailure(failure: BrowserOperationError): boolean {
+  return failure.cause instanceof Error && isUncommittedNavigationTimeout(failure.cause.cause);
 }
