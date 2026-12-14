@@ -1116,7 +1116,7 @@ interface HostCopyReads {
 }
 
 interface HostCopyReplicaReads {
-  account: D1SessionBookmark;
+  account: HostCopyRead;
   hosts: D1SessionBookmark;
 }
 
@@ -1259,15 +1259,19 @@ function snapshotReads(
   snapshot: HostStateSnapshot | null | undefined,
 ): HostCopyReplicaReads | null {
   const account = snapshot?.bookmark ?? null;
-  if (!account) return null;
-  if (!databases.hostTruthDatabase) return { account, hosts: account };
+  if (!databases.hostTruthDatabase) return account ? { account, hosts: account } : null;
   const hosts = snapshot?.hostBookmark ?? null;
-  return hosts ? { account, hosts } : null;
+  return hosts ? { account: account ?? "first-primary", hosts } : null;
+}
+
+function newerHostCopyRead(current: HostCopyRead | null, next: HostCopyRead): HostCopyRead {
+  if (current === "first-primary" || next === "first-primary") return "first-primary";
+  return newerAccountBookmark(current, next) ?? next;
 }
 
 function newerReplicaReads(current: HostCopyReplicaReads | null, next: HostCopyReplicaReads): HostCopyReplicaReads {
   return {
-    account: newerAccountBookmark(current?.account ?? null, next.account) ?? next.account,
+    account: newerHostCopyRead(current?.account ?? null, next.account),
     hosts: newerAccountBookmark(current?.hosts ?? null, next.hosts) ?? next.hosts,
   };
 }

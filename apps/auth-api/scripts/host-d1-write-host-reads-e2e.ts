@@ -1067,6 +1067,30 @@ async function hostCopyBookmarksStaySeparate() {
   );
 }
 
+async function credentialCopyReadsHostReplica() {
+  const { target } = await hostOnly(true);
+  const hostState = keptHostState();
+  const claims = [hostResumeClaims(target.host)];
+  const plane = () => target.plane({ write: true, hostState });
+  const filled = await attempt(plane().validateResumeClaimsBatch(claims));
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const hostBefore = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length;
+  const replica = await attempt(plane().validateResumeClaimsBatch(claims));
+  const hostReplica = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length - hostBefore;
+  const hostOnMain = bookmarksOutside(target.mainBookmarks, MAIN_BOOKMARK_RANGE);
+  check(
+    "host copy in write mode with only a host credential: the recheck reads the HOST_DB replica from the stored HOST_DB bookmark",
+    filled.ok && replica.ok && hostReplica > 0 && hostOnMain.length === 0,
+    {
+      filled: filled.ok ? filled.value : filled.code,
+      replica: replica.ok ? replica.value : replica.code,
+      hostOpened: target.hostBookmarks?.opened ?? [],
+      mainOpened: target.mainBookmarks?.opened ?? [],
+      hostOnMain,
+    },
+  );
+}
+
 async function unsetFlow() {
   const target = world();
   const plane = target.plane();
@@ -1226,6 +1250,7 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
 
 const separateScenarios: [string, () => Promise<void>][] = [
   ["host copy bookmarks (write mode)", hostCopyBookmarksStaySeparate],
+  ["host credential copy replica read (write mode)", credentialCopyReadsHostReplica],
 ];
 
 await mkdir(OUT, { recursive: true });
