@@ -1,6 +1,9 @@
 import { Effect } from "effect";
 import { decodeJwt } from "jose";
+import { setD1SplitDefer } from "../src/server/d1-split-mode";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
+import { hostD1DisplayReads } from "../src/server/host-d1";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { type HostStateStore, hostStateStore } from "../src/server/host-state";
 import { HostState, type HostStateSnapshot } from "../src/server/host-state-object";
 import {
@@ -47,6 +50,7 @@ export class SlowHostState extends HostState {
 
 interface ProbeEnv {
   DB: D1Database;
+  HOST_DB?: D1Database;
   HOST_STATE?: DurableObjectNamespace<MeasuredHostState>;
   BROKEN_HOST_STATE?: DurableObjectNamespace<BrokenHostState>;
   SLOW_HOST_STATE?: DurableObjectNamespace<SlowHostState>;
@@ -81,7 +85,9 @@ export type ProbeRequest =
   | { op: "validate-batch"; claims: RemoteResumeClaims[] }
   | { op: "session-open"; hostId: string; sessionId: string }
   | { op: "list-hosts"; userId: string }
-  | { op: "license-changed"; ownerUserId: string; users: number };
+  | { op: "license-changed"; ownerUserId: string; users: number }
+  | { op: "copy-to-hosts"; hostId: string }
+  | { op: "host-db-rows"; hostId: string; membershipId: string; sessionId: string };
 
 interface ProbeOptions {
   mode: string;
@@ -89,6 +95,7 @@ interface ProbeOptions {
   clock: number;
   failInvalidate?: boolean;
   laggingReplica?: boolean;
+  hostReads?: boolean;
 }
 
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
@@ -188,6 +195,49 @@ export function countedDatabase(
     },
     dump: () => database.dump(),
   };
+}
+
+const HOST_COPY_TABLES = ["remote_hosts", "remote_memberships", "remote_sessions"] as const;
+
+async function copyToHosts(env: ProbeEnv, hosts: D1Database, hostId: string) {
+  for (const table of HOST_COPY_TABLES) {
+    const [columns, ...rows] = await env.DB.prepare(`SELECT * FROM ${table} WHERE host_id = ?`)
+      .bind(hostId)
+      .raw({ columnNames: true });
+    const insert = `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`;
+    for (const row of rows)
+      await hosts
+        .prepare(insert)
+        .bind(...row)
+        .run();
+  }
+  const now = Date.now();
+  await hosts.batch([
+    hosts.prepare("UPDATE host_d1_state SET synced_at = ? WHERE id = 1").bind(now),
+    ...HOST_D1_TABLES.map((table) =>
+      hosts
+        .prepare(
+          "INSERT OR REPLACE INTO host_d1_backfill (table_name, epoch, phase, done_at, updated_at) SELECT ?, epoch, 'done', ?, ? FROM host_d1_state WHERE id = 1",
+        )
+        .bind(table.name, now, now),
+    ),
+  ]);
+}
+
+const HOST_DB_ROWS_SQL = `SELECT (SELECT count(*) FROM remote_hosts WHERE host_id = ?1) AS hosts,
+       (SELECT count(*) FROM remote_memberships WHERE membership_id = ?2 AND status = 'active') AS memberships,
+       (SELECT count(*) FROM remote_sessions WHERE session_id = ?3) AS sessions`;
+
+const hostCalls: D1Call[] = [];
+const hostCount: D1Count = { rowsRead: 0 };
+const countedHosts = new WeakMap<D1Database, D1Database>();
+
+function countedHostDatabase(hosts: D1Database): D1Database {
+  const known = countedHosts.get(hosts);
+  if (known) return known;
+  const counted = countedDatabase(hosts, hostCalls, hostCount, false);
+  countedHosts.set(hosts, counted);
+  return counted;
 }
 
 function hostStateBinding(env: ProbeEnv, options: ProbeOptions) {
@@ -332,6 +382,18 @@ async function run(
       const result = await outcome(plane.listHosts(request.userId));
       return result.ok ? { ok: true, hosts: result.value } : result;
     }
+    case "copy-to-hosts": {
+      if (!env.HOST_DB) return { ok: false, code: "no_binding" };
+      await copyToHosts(env, env.HOST_DB, request.hostId);
+      return { ok: true };
+    }
+    case "host-db-rows": {
+      if (!env.HOST_DB) return { ok: false, code: "no_binding" };
+      const rows = await env.HOST_DB.prepare(HOST_DB_ROWS_SQL)
+        .bind(request.hostId, request.membershipId, request.sessionId)
+        .first<{ hosts: number; memberships: number; sessions: number }>();
+      return { ok: true, hostDbRows: rows };
+    }
     case "license-changed": {
       await env.DB.prepare("UPDATE licenses SET users = ?, updated_at = updated_at + 1 WHERE user_id = ?")
         .bind(request.users, request.ownerUserId)
@@ -367,6 +429,13 @@ export default {
     const count: D1Count = { rowsRead: 0 };
     const database = countedDatabase(env.DB, calls, count, body.options.laggingReplica === true);
     const hostState = hostStateBinding(env, body.options);
+    const hostReads = body.options.hostReads === true && env.HOST_DB ? countedHostDatabase(env.HOST_DB) : null;
+    const deferred: Promise<void>[] = [];
+    if (hostReads) setD1SplitDefer((work) => deferred.push(work));
+    hostCalls.length = 0;
+    const hostDisplay = hostReads
+      ? hostD1DisplayReads({ DB: database, HOST_DB: hostReads, HOST_D1_MODE: "read" }) !== database
+      : false;
     const plane = new RemoteControlPlane(
       {
         DB: database,
@@ -376,6 +445,7 @@ export default {
         REMOTE_SIGNAL_URL: "wss://signal.probe.test",
         ...(hostState ? { HOST_STATE: hostState } : {}),
         HOST_STATE_MODE: body.options.mode,
+        ...(hostReads ? { HOST_DB: hostReads, HOST_D1_MODE: "read" } : {}),
       },
       {
         now: () => body.options.clock,
@@ -386,6 +456,7 @@ export default {
       },
     );
     const result = await run(plane, body.request, env, body.options, database);
-    return Response.json({ ...result, d1: calls, rowsRead: count.rowsRead });
+    await Promise.all(deferred);
+    return Response.json({ ...result, d1: calls, hostD1: [...hostCalls], hostDisplay, rowsRead: count.rowsRead });
   },
 };
