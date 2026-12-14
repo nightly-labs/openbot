@@ -563,7 +563,6 @@ export const messages = {
     "Essa pessoa perde o acesso a {server}. Ela precisará de um novo convite para entrar de novo.",
   "mobile.server.members.expires": "Expira",
   "mobile.server.members.revokeInvitation": "Revogar convite",
-  "mobile.server.settings.yourRole": "Sua função",
   "mobile.server.settings.memberCount": { one: "{count} de {limit}", other: "{count} de {limit}" },
   "mobile.server.settings.aiSection": "IA e ferramentas",
   "mobile.server.settings.dataSection": "Dados",

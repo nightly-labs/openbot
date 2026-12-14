@@ -560,7 +560,6 @@ export const messages = {
   "mobile.server.members.removeBody": "{server} erişimini kaybeder. Yeniden katılmak için yeni bir davet gerekir.",
   "mobile.server.members.expires": "Sona erer",
   "mobile.server.members.revokeInvitation": "Daveti iptal et",
-  "mobile.server.settings.yourRole": "Rolünüz",
   "mobile.server.settings.memberCount": { one: "{count} / {limit}", other: "{count} / {limit}" },
   "mobile.server.settings.aiSection": "Yapay zekâ ve araçlar",
   "mobile.server.settings.dataSection": "Veriler",

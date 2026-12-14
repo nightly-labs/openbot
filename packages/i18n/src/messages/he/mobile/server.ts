@@ -564,7 +564,6 @@ export const messages = {
   "mobile.server.members.removeBody": "הגישה ל-{server} תיחסם. כדי להצטרף שוב יהיה צורך בהזמנה חדשה.",
   "mobile.server.members.expires": "תפוגה",
   "mobile.server.members.revokeInvitation": "ביטול ההזמנה",
-  "mobile.server.settings.yourRole": "התפקיד שלך",
   "mobile.server.settings.memberCount": {
     one: "{count} מתוך {limit}",
     two: "{count} מתוך {limit}",

@@ -544,7 +544,6 @@ export const messages = {
   "mobile.server.members.removeBody": "{server}에 대한 접근 권한을 잃어요. 다시 참여하려면 새 초대가 필요해요.",
   "mobile.server.members.expires": "만료",
   "mobile.server.members.revokeInvitation": "초대 취소",
-  "mobile.server.settings.yourRole": "내 역할",
   "mobile.server.settings.memberCount": { other: "{count}/{limit}" },
   "mobile.server.settings.aiSection": "AI 및 도구",
   "mobile.server.settings.dataSection": "데이터",

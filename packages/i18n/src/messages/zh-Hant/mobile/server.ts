@@ -549,7 +549,6 @@ export const messages = {
   "mobile.server.members.removeBody": "對方將失去對 {server} 的存取權限，之後需要新的邀請才能再次加入。",
   "mobile.server.members.expires": "過期時間",
   "mobile.server.members.revokeInvitation": "收回邀請",
-  "mobile.server.settings.yourRole": "你的身份",
   "mobile.server.settings.memberCount": { other: "{count} / {limit}" },
   "mobile.server.settings.aiSection": "AI 和工具",
   "mobile.server.settings.dataSection": "資料",

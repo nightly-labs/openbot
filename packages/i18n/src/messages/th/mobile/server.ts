@@ -533,7 +533,6 @@ export const messages = {
   "mobile.server.members.removeBody": "บุคคลนี้จะเสียสิทธิ์เข้าถึง {server} และต้องได้รับคำเชิญใหม่เพื่อเข้าร่วมอีกครั้ง",
   "mobile.server.members.expires": "หมดอายุ",
   "mobile.server.members.revokeInvitation": "เพิกถอนคำเชิญ",
-  "mobile.server.settings.yourRole": "บทบาทของคุณ",
   "mobile.server.settings.memberCount": { other: "{count} จาก {limit}" },
   "mobile.server.settings.aiSection": "AI และเครื่องมือ",
   "mobile.server.settings.dataSection": "ข้อมูล",

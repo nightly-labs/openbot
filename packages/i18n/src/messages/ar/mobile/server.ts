@@ -631,7 +631,6 @@ export const messages = {
   "mobile.server.members.removeBody": "سيفقد الوصول إلى {server}. ويحتاج إلى دعوة جديدة للانضمام مجددًا.",
   "mobile.server.members.expires": "تنتهي الصلاحية",
   "mobile.server.members.revokeInvitation": "إلغاء الدعوة",
-  "mobile.server.settings.yourRole": "دورك",
   "mobile.server.settings.memberCount": {
     zero: "{count} من {limit}",
     one: "{count} من {limit}",

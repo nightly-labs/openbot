@@ -554,7 +554,6 @@ export const messages = {
   "mobile.server.members.removeBody": "{server} にアクセスできなくなります。再び参加するには新しい招待が必要です。",
   "mobile.server.members.expires": "有効期限",
   "mobile.server.members.revokeInvitation": "招待を取り消す",
-  "mobile.server.settings.yourRole": "あなたのロール",
   "mobile.server.settings.memberCount": { other: "{count} / {limit}" },
   "mobile.server.settings.aiSection": "AI とツール",
   "mobile.server.settings.dataSection": "データ",

@@ -547,7 +547,6 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.members.removeBody": "They lose access to {server}. They need a new invitation to join again.",
   "mobile.server.members.expires": "Expires",
   "mobile.server.members.revokeInvitation": "Revoke invitation",
-  "mobile.server.settings.yourRole": "Your role",
   "mobile.server.settings.memberCount": { other: "{count} of {limit}" },
   "mobile.server.settings.aiSection": "AI and tools",
   "mobile.server.settings.dataSection": "Data",
