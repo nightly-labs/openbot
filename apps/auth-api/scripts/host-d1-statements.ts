@@ -36,7 +36,7 @@ const APPS_ROWS =
 
 export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/auth-event-push.ts#statement:14c2da4a20d3", reason: AUTH_EVENTS },
-  { key: "src/server/billing-service.ts#statement:9a6d3d687bb4", reason: MAIN_GUARD },
+  { key: "src/server/billing-service.ts#statement:9a6d3d687bb4", reason: MAIN_GUARD, writeModeTest: MAIN_GUARD_TEST },
   {
     key: "src/server/company-sign-in.ts#batch:b01a8eed0e01",
     reason: COMPANY_USERS,
@@ -169,7 +169,7 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: MAIN_GUARD,
     writeModeTest: MAIN_GUARD_TEST,
   },
-  { key: "src/server/remote-control-plane.ts#batch:0ff19bcde675", reason: MAIN_GUARD },
+  { key: "src/server/remote-control-plane.ts#batch:0ff19bcde675", reason: MAIN_GUARD, writeModeTest: MAIN_GUARD_TEST },
   { key: "src/server/remote-control-plane.ts#batch:135d339e0068", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#batch:3396fc055d53", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#batch:47104fb47488", reason: AUTH_EVENTS },
@@ -194,7 +194,11 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/remote-control-plane.ts#statement:a3cc43c1275f", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#statement:aaacacb671f6", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#statement:b6753fa7bb68", reason: AUTH_EVENTS },
-  { key: "src/server/remote-control-plane.ts#statement:c406d0830806", reason: MAIN_GUARD },
+  {
+    key: "src/server/remote-control-plane.ts#statement:c406d0830806",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
   { key: "src/server/remote-control-plane.ts#statement:cae82adaa177", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#statement:cc7b7a166125", reason: AUTH_EVENTS },
   { key: "src/server/remote-control-plane.ts#statement:e5c43f5c49e4", reason: AUTH_EVENTS },
