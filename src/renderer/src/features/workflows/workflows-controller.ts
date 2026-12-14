@@ -410,7 +410,7 @@ export function createWorkflowsController(
   const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
     const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
-    const details = workflowId === current ? readDetail(workflowId) : undefined;
+    const details = workflowId !== "" && workflowId === current ? readDetail(workflowId) : undefined;
     details?.catch(() => undefined);
     const list = listed ?? (await host.workflows.list());
     if (disposed) return;
@@ -493,7 +493,8 @@ export function createWorkflowsController(
     setEmpty(false);
     const known = cached(workflowId);
     if (known) show(known);
-    await readOpening(workflowId, ticket, listed);
+    const opened = await readOpening(workflowId, ticket, listed);
+    if (!opened && !disposed && ticket === opens && stored() === undefined) showEmpty();
   };
 
   const loadAfterWrites = (task: () => Promise<unknown>) => {
@@ -630,6 +631,18 @@ export function createWorkflowsController(
     const known = new Set(list.map((summary) => summary.id));
     const kept = untrack(tabIds).filter((id) => id === current || known.has(id));
     if (kept.length !== untrack(tabIds).length) keepTabs(kept);
+  };
+  const showEmpty = (list?: readonly WorkflowSummary[]) => {
+    current = "";
+    setStored(undefined);
+    if (list) {
+      library = list;
+      setSummaries(list);
+      pruneTabs(list);
+      const entry = hostKey === undefined ? undefined : cache.get(hostKey);
+      if (entry) entry.library = list;
+    }
+    setEmpty(true);
   };
   createEffect(
     () => stored()?.detail.summary.id,
@@ -952,9 +965,7 @@ export function createWorkflowsController(
       await load(found.id, list);
       return;
     }
-    current = "";
-    setStored(undefined);
-    setEmpty(true);
+    showEmpty(list);
   };
   void Promise.resolve()
     .then(openFirst)
@@ -1196,15 +1207,8 @@ export function createWorkflowsController(
           await load(next);
           return;
         }
-        keepTabs(untrack(tabIds).filter((id) => id !== workflowId));
-        library = rest;
-        setSummaries(rest);
-        const entry = hostKey === undefined ? undefined : cache.get(hostKey);
-        if (entry) entry.library = rest;
         opens += 1;
-        current = "";
-        setStored(undefined);
-        setEmpty(true);
+        showEmpty(rest);
       });
     },
   };
