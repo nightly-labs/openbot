@@ -26,6 +26,7 @@ interface RoutineHistoryDeliveries {
 interface RoutineRunHistoryProps {
   runs: RoutineRunFields[];
   onOpenRun?: ((messageId: string) => void) | undefined;
+  queuedRunNote?: ((run: RoutineRunFields) => string | null) | undefined;
   activity?: RoutineHistoryActivity | undefined;
   deliveries?: RoutineHistoryDeliveries | undefined;
 }
@@ -120,11 +121,11 @@ export function RoutineRunHistory(props: RoutineRunHistoryProps) {
                   {(run) => (
                     <Show
                       when={props.deliveries?.items.find((delivery) => delivery.runId === run().id)}
-                      fallback={<RunRow run={run()} onOpenRun={props.onOpenRun} />}
+                      fallback={<RunRow run={run()} onOpenRun={props.onOpenRun} queuedNote={props.queuedRunNote} />}
                     >
                       {(delivery) => (
                         <div class="agent-routine-run-entry">
-                          <RunRow run={run()} onOpenRun={props.onOpenRun} />
+                          <RunRow run={run()} onOpenRun={props.onOpenRun} queuedNote={props.queuedRunNote} />
                           <DeliveryRow delivery={delivery()} onResend={resendDelivery} />
                         </div>
                       )}
@@ -166,7 +167,11 @@ export function RoutineRunHistory(props: RoutineRunHistoryProps) {
   );
 }
 
-function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string) => void) | undefined }) {
+function RunRow(props: {
+  run: RoutineRunFields;
+  onOpenRun?: ((messageId: string) => void) | undefined;
+  queuedNote?: ((run: RoutineRunFields) => string | null) | undefined;
+}) {
   const text = useText();
   const { t } = text;
   const label = () => {
@@ -178,10 +183,12 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
   };
   const late = () => lateStart(props.run);
   const failure = () => (props.run.status === "failed" && props.run.error ? text.sourceText(props.run.error) : null);
+  const waiting = () => (props.run.status === "queued" ? (props.queuedNote?.(props.run) ?? null) : null);
+  const reason = () => failure() ?? waiting();
   const reasonId = createUniqueId();
   const content = (
     <>
-      <Show when={late() || failure()} fallback={<span>{label()}</span>}>
+      <Show when={late() || reason()} fallback={<span>{label()}</span>}>
         <span class="agent-routine-run-text">
           <span>{label()}</span>
           <Show when={late()}>
@@ -191,10 +198,10 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
               </span>
             )}
           </Show>
-          <Show when={failure()}>
-            {(reason) => (
-              <span id={reasonId} class="agent-routine-run-note" title={reason()}>
-                {reason()}
+          <Show when={reason()}>
+            {(note) => (
+              <span id={reasonId} class="agent-routine-run-note" title={note()}>
+                {note()}
               </span>
             )}
           </Show>
@@ -214,7 +221,7 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
           type="button"
           class="agent-routine-run-row agent-routine-run-link"
           aria-label={t("routine.history.openRun", { run: label() })}
-          aria-describedby={failure() ? reasonId : undefined}
+          aria-describedby={reason() ? reasonId : undefined}
           data-cuelume-tap="navigate"
           onClick={() => props.onOpenRun?.(messageId())}
         >
