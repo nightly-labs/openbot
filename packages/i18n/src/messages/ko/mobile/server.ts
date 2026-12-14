@@ -1333,6 +1333,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
+  "mobile.server.providers.promptSuggestions": "다음 메시지 제안",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "mobile.server.providers.compactWindow": "채팅 압축 크기",
   "mobile.server.providers.compactWindowHint":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
@@ -1513,6 +1517,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time} 초기화",
   "mobile.server.planLimits.empty": "한도를 보고한 제공자가 아직 없어요.",
   "mobile.server.planLimits.notReported": "사용량 정보 없음",
+  "mobile.server.planLimits.readFailed": "사용량을 읽지 못함",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "한도",
   "mobile.server.planLimits.window.weekly": "주간",
@@ -1901,6 +1906,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "위로 이동",
   "mobile.server.dashboard.moveDown": "아래로 이동",
   "mobile.server.dashboard.chartUnavailable": "차트를 표시할 수 없습니다.",
+  "mobile.server.dashboard.up": "상승",
+  "mobile.server.dashboard.down": "하락",
+  "mobile.server.dashboard.flat": "변화 없음",
+  "mobile.server.dashboard.trend": "추세",
   "mobile.server.dashboard.autoUpdate": "자동으로 업데이트돼요",
   "mobile.server.dashboard.autoUpdateFailed": "마지막 자동 업데이트에 실패했어요",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -1923,6 +1932,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google 앱 호출이 중지됐어요. 서버에 남은 크레딧이 없어요.",
   "mobile.server.googleApps.pricing":
     "이 서버의 모든 Google 앱은 매월 {free}회의 무료 호출을 함께 써요. 그 후에는 1 크레딧 = {perCredit}회 호출이에요. 검색은 {search}회 호출로 계산돼요.",
+  "mobile.server.googleApps.tierNotice":
+    "Google은 {date}에 이 앱들의 정책을 변경합니다. 그날부터 무료 호출 수와 가격이 바뀔 수 있습니다.",
   "mobile.server.googleApps.usageSection": "이번 달",
   "mobile.server.googleApps.freeCalls": "무료 호출",
   "mobile.server.googleApps.ofFree": "{free}회 중 {used}회",

@@ -54,7 +54,7 @@ export const messages = {
   "provider.action.signIn": "ลงชื่อเข้าใช้",
   "provider.action.apiKey": "คีย์ API",
   "provider.action.signInWithCode": "เข้าสู่ระบบด้วยรหัส",
-  "provider.action.signInMainlandChina": "ลงชื่อเข้าใช้ด้วย {site} (จีน)",
+  "provider.action.signInWithCodeAt": "เข้าสู่ระบบด้วยรหัส ({site})",
   "provider.action.pasteAddress": "วางที่อยู่",
   "provider.aria.download": "ดาวน์โหลด {name}",
   "provider.aria.cancel": "ยกเลิก {name}",
@@ -108,6 +108,10 @@ export const messages = {
   "provider.useApp.description":
     "การลงชื่อเข้าใช้ {name} จะกลับไปยังคอมพิวเตอร์ที่เริ่มต้น และแท็บเบราว์เซอร์รับไม่ได้ เชื่อมต่อ {name} ในแอป OpenBot แอปจะลงชื่อเข้าใช้ให้เสร็จเอง",
   "provider.useApp.download": "รับแอป",
+  "provider.region.title": "บัญชี {name} ของคุณอยู่บนเว็บไซต์ใด",
+  "provider.region.description": "เลือกเว็บไซต์ที่คุณสร้างบัญชี {name}",
+  "provider.region.mainlandChina": "{site} (จีน)",
+  "provider.region.global": "{site} (สากล)",
   "provider.picker.noEndpoints": "ยังไม่มีปลายทาง",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "โมเดลของเอเจนต์",
@@ -173,6 +177,7 @@ export const messages = {
   "provider.effort.xhigh": "สูงพิเศษ",
   "provider.effort.max": "สูงสุด",
   "provider.effort.ultra": "อัลตรา",
+  "provider.effort.persistent": "ต่อเนื่อง",
   "provider.museKey.title": "คีย์ API ของ Meta สำหรับ Muse",
   "provider.museKey.description": "บันทึกคีย์ API ของ Meta บนโฮสต์ หรือใช้ Muse CLI เพื่อลงชื่อเข้าใช้",
   "provider.museKey.label": "คีย์ API ของ Meta",
@@ -360,6 +365,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปไม่มีความเคลื่อนไหวโดยใช้แคช 1 ชั่วโมง เอเจนต์จะย่อบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "provider.settings.cacheExpiryCompactionLoadFailed": "โหลดการตั้งค่าการย่อบริบทของเซิร์ฟเวอร์นี้ไม่สำเร็จ",
+  "provider.settings.suggestions": "คำแนะนำ",
+  "provider.settings.promptSuggestions": "แนะนำข้อความถัดไป",
+  "provider.settings.promptSuggestionsDescription":
+    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+  "provider.settings.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "ใช้การตั้งค่า Claude Code ของฉัน",
   "provider.settings.claudeUserSetupDescription":

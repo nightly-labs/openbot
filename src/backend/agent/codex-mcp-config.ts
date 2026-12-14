@@ -38,10 +38,11 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
       cause: new Error(sourceText("error.provider.mcpConfig")),
     });
   }
-  const saved = getRecord(getRecord(userLayer, "config"), "mcp_servers");
+  const layerServers = getRecord(getRecord(userLayer, "config"), "mcp_servers");
   const edits = new Map<string, { keyPath: string; value: DynamicRecord | null; mergeStrategy: "replace" }>();
   const edit = (name: string, value: DynamicRecord | null) =>
     edits.set(name, { keyPath: `mcp_servers.${name}`, value, mergeStrategy: "replace" });
+  const saved = layerServers && withPlaceholdersDisabled(layerServers, edit);
   const placeholders = plainKeyPlaceholders(saved, own);
   const removed = new Set(placeholders.map(([from]) => from));
   const moves = placeholders.filter(([, to]) => !saved || !Object.hasOwn(saved, to));
@@ -81,6 +82,28 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
   }
   return yield* client.request("config/read", { includeLayers: true }, decodeRecordResponse);
 }, registrationLock.withPermit);
+
+function withPlaceholdersDisabled(
+  servers: DynamicRecord,
+  edit: (name: string, value: DynamicRecord) => void,
+): DynamicRecord {
+  return Object.fromEntries(
+    Object.entries(servers).map(([name, entry]) => {
+      if (!isEnabledPlaceholder(entry)) return [name, entry];
+      const disabled = { ...entry, enabled: false };
+      edit(name, disabled);
+      return [name, disabled];
+    }),
+  );
+}
+
+function isEnabledPlaceholder(entry: unknown): entry is DynamicRecord {
+  return (
+    isRecord(entry) &&
+    entry.enabled !== false &&
+    (entry.command === CODEX_PLACEHOLDER_COMMAND || entry.url === CODEX_PLACEHOLDER_URL)
+  );
+}
 
 function plainKeyPlaceholders(saved: DynamicRecord | null, own: CodexOwnTransports): Array<[string, string]> {
   return Object.keys(saved ?? {}).flatMap((name): Array<[string, string]> => {

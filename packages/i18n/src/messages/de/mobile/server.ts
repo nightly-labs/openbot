@@ -1424,6 +1424,11 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "mobile.server.providers.promptSuggestions": "Nächste Nachricht vorschlagen",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
   "mobile.server.providers.compactWindowHint":
     "Claude Code fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
@@ -1612,6 +1617,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Wird am {time} zurückgesetzt",
   "mobile.server.planLimits.empty": "Noch kein Anbieter hat seine Limits gemeldet.",
   "mobile.server.planLimits.notReported": "Keine Nutzungsdaten",
+  "mobile.server.planLimits.readFailed": "Nutzung nicht lesbar",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Wöchentlich",
@@ -2018,6 +2024,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Nach oben verschieben",
   "mobile.server.dashboard.moveDown": "Nach unten verschieben",
   "mobile.server.dashboard.chartUnavailable": "Das Diagramm kann nicht angezeigt werden.",
+  "mobile.server.dashboard.up": "Gestiegen",
+  "mobile.server.dashboard.down": "Gesunken",
+  "mobile.server.dashboard.flat": "Unverändert",
+  "mobile.server.dashboard.trend": "Verlauf",
   "mobile.server.dashboard.autoUpdate": "Aktualisiert sich automatisch",
   "mobile.server.dashboard.autoUpdateFailed": "Die letzte automatische Aktualisierung ist fehlgeschlagen",
   "mobile.server.dashboard.source": "{agent} · „{request}“",
@@ -2043,6 +2053,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google-App-Aufrufe sind gestoppt. Der Server hat keine Credits mehr.",
   "mobile.server.googleApps.pricing":
     "Alle Google-Apps auf diesem Server teilen sich {free} kostenlose Aufrufe pro Monat. Danach gilt: 1 Credit = {perCredit} Aufrufe. Eine Suche zählt als {search} Aufrufe.",
+  "mobile.server.googleApps.tierNotice":
+    "Google ändert am {date} seine Richtlinie für diese Apps. Ab diesem Datum können sich die kostenlosen Aufrufe und die Preise ändern.",
   "mobile.server.googleApps.usageSection": "Dieser Monat",
   "mobile.server.googleApps.freeCalls": "Kostenlose Aufrufe",
   "mobile.server.googleApps.ofFree": "{used} von {free}",

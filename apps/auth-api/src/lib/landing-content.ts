@@ -102,14 +102,6 @@ export const LANDING_WORKFLOW_EDGES: readonly (readonly [LandingWorkflowStepId, 
   ["charts", "approval"],
 ];
 
-export const LANDING_NETWORK_AGENTS: readonly { teammate: LandingTeammate; provider: ProviderLogoVariant }[] = [
-  { teammate: ADA, provider: "codex" },
-  { teammate: LINUS, provider: "claude" },
-  { teammate: GRACE, provider: "antigravity" },
-];
-
-export const LANDING_NETWORK_HUB = "OpenBot";
-
 export interface LandingProvider {
   provider: ProviderLogoVariant;
   name: string;

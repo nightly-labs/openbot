@@ -85,7 +85,7 @@ const kindName: AdminDecoder = (value) => {
 const details: AdminDecoder = (value) => {
   if (!isDynamicRecord(value) || Object.keys(value).length > 16) throw new Error("Invalid CRM details.");
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => {
+    Object.entries(value).map(([key, item]): [string, string | number | null] => {
       if (key.length > 48) throw new Error("Invalid CRM details.");
       if (item === null || (typeof item === "number" && Number.isFinite(item))) return [key, item];
       if (isString(item) && item.length <= 4_000) return [key, item];

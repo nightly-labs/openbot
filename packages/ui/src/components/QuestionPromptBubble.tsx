@@ -8,7 +8,11 @@ import { Bubble, BubbleContent, Button, Kbd, Questionnaire, Spinner, X } from "@
 import { useText } from "@openbot/ui/text";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
-import { MarkdownInlineText, markdownPlainText } from "../features/conversation/MarkdownMessageText";
+import {
+  MarkdownInlineText,
+  MarkdownMessageText,
+  markdownPlainText,
+} from "../features/conversation/MarkdownMessageText";
 import { isSendShortcutKey, type SendShortcut, sendShortcutAriaKey } from "../features/conversation/send-shortcut";
 
 export interface QuestionPromptComposerAnswer {
@@ -86,6 +90,18 @@ function summaryResolution(questions: AgentPromptQuestion[], answers: Record<str
 function QuestionText(props: { question: string; onOpenLink: (url: string) => void }) {
   return (
     <MarkdownInlineText body={props.question} agents={[]} onSelectAgent={() => {}} onOpenLink={props.onOpenLink} />
+  );
+}
+
+function isBlockQuestion(question: string): boolean {
+  return question.trim().includes("\n");
+}
+
+function QuestionBody(props: { question: string; onOpenLink: (url: string) => void }) {
+  return (
+    <div class="question-prompt-body">
+      <MarkdownMessageText body={props.question} agents={[]} onSelectAgent={() => {}} onOpenLink={props.onOpenLink} />
+    </div>
   );
 }
 
@@ -341,7 +357,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     }
     if (moveChoiceFocus(event)) return;
     if (event.key.length !== 1) return;
-    const optionIndex = shortcutOptionIndex(event.key);
+    const optionIndex = event.key.toUpperCase().charCodeAt(0) - 65;
     const option = options[optionIndex];
     if (option) {
       event.preventDefault();
@@ -406,9 +422,14 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           </ul>
         </Show>
         <header class="question-prompt-header">
-          <Questionnaire.Title class="question-prompt-title">
-            <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
-          </Questionnaire.Title>
+          <Show
+            when={!isBlockQuestion(question().question)}
+            fallback={<QuestionBody question={question().question} onOpenLink={props.onOpenLink} />}
+          >
+            <Questionnaire.Title class="question-prompt-title">
+              <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
+            </Questionnaire.Title>
+          </Show>
           <Show when={detail(question())}>
             {(text) => <Questionnaire.Description class="question-prompt-detail">{text()}</Questionnaire.Description>}
           </Show>
@@ -530,9 +551,14 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           <For each={props.questions}>
             {(question) => (
               <section class="question-prompt-section" aria-label={markdownPlainText(question.question)}>
-                <h2 class="question-prompt-title">
-                  <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
-                </h2>
+                <Show
+                  when={!isBlockQuestion(question.question)}
+                  fallback={<QuestionBody question={question.question} onOpenLink={props.onOpenLink} />}
+                >
+                  <h2 class="question-prompt-title">
+                    <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
+                  </h2>
+                </Show>
                 <Show when={resolution()?.status === "answered"} fallback={<ClosedOptions question={question} />}>
                   <Show
                     when={summaryRows(question)}
@@ -688,11 +714,6 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | undefined {
 }
 
 const CHOICE_FOCUS_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-
-function shortcutOptionIndex(key: string): number {
-  if (key >= "1" && key <= "9") return Number(key) - 1;
-  return key.toUpperCase().charCodeAt(0) - 65;
-}
 
 function moveChoiceFocus(event: KeyboardEvent): boolean {
   const step = CHOICE_FOCUS_STEP[event.key];

@@ -1357,6 +1357,10 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Elke suggestie gebruikt één extra korte modelaanvraag.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "mobile.server.providers.compactWindow": "Chats comprimeren bij",
   "mobile.server.providers.compactWindowHint":
     "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
@@ -1543,6 +1547,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Herstelt {time}",
   "mobile.server.planLimits.empty": "Nog geen aanbieder heeft zijn limieten gemeld.",
   "mobile.server.planLimits.notReported": "Geen gebruiksgegevens",
+  "mobile.server.planLimits.readFailed": "Gebruik niet leesbaar",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limiet",
   "mobile.server.planLimits.window.weekly": "Wekelijks",
@@ -1943,6 +1948,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Omhoog",
   "mobile.server.dashboard.moveDown": "Omlaag",
   "mobile.server.dashboard.chartUnavailable": "De grafiek kan niet worden getoond.",
+  "mobile.server.dashboard.up": "Gestegen",
+  "mobile.server.dashboard.down": "Gedaald",
+  "mobile.server.dashboard.flat": "Ongewijzigd",
+  "mobile.server.dashboard.trend": "Verloop",
   "mobile.server.dashboard.autoUpdate": "Wordt automatisch bijgewerkt",
   "mobile.server.dashboard.autoUpdateFailed": "De laatste automatische update is mislukt",
   "mobile.server.dashboard.source": "{agent} · ‘{request}’",
@@ -1967,6 +1976,8 @@ export const messages = {
     "Aanroepen naar Google-apps zijn gestopt. De server heeft geen credits meer.",
   "mobile.server.googleApps.pricing":
     "Alle Google-apps op deze server delen {free} gratis aanroepen per maand. Daarna geldt: 1 credit = {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+  "mobile.server.googleApps.tierNotice":
+    "Google wijzigt op {date} zijn beleid voor deze apps. Vanaf die datum kunnen de gratis aanroepen en de prijzen veranderen.",
   "mobile.server.googleApps.usageSection": "Deze maand",
   "mobile.server.googleApps.freeCalls": "Gratis aanroepen",
   "mobile.server.googleApps.ofFree": "{used} van {free}",

@@ -318,6 +318,10 @@
   transition-timing-function: var(--openbot-ease-out);
 }
 
+.voice-pause-actions .voice-segment-control {
+  padding-inline: var(--openbot-space-2);
+}
+
 .voice-segment-control:hover {
   color: var(--openbot-text-primary);
 }
@@ -342,6 +346,51 @@
   font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-medium);
   white-space: nowrap;
+}
+
+.settings-modal-row.voice-pause-row {
+  flex-wrap: wrap;
+  row-gap: var(--openbot-space-3);
+}
+
+.voice-pause-row .ui-item-content {
+  flex-basis: 36ch;
+}
+
+.voice-pause-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.ui-popover-menu-surface.voice-pause-popover {
+  display: grid;
+  width: 248px;
+  gap: var(--openbot-space-2);
+  padding: var(--openbot-space-3);
+  border: 1px solid var(--openbot-border-strong);
+  box-shadow: none;
+}
+
+.voice-pause-title {
+  margin: 0;
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.voice-pause-range {
+  margin: 0;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+}
+
+.voice-pause-popover [aria-invalid="true"] + .voice-pause-range {
+  color: var(--openbot-danger);
+}
+
+.voice-pause-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openbot-space-2);
 }
 
 .ui-dialog-overlay.voice-model-sheet-backdrop {

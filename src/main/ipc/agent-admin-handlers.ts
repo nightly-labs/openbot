@@ -5,6 +5,7 @@ import {
   agentFastModeSettings,
   agentSpeed,
   type BrowserComputerSharing,
+  type ComputerAccessSetting,
   decodeAgentAdminSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBrowserProfile,
@@ -18,6 +19,7 @@ import {
   decodeBrowserProfileSummary,
   decodeBrowserProxyList,
   decodeBrowserProxySummary,
+  decodeComputerAccessSetting,
   decodeHostAddedAgent,
   decodeHostAgentTemplatePreview,
   decodeHostAgentTemplatePublication,
@@ -127,6 +129,8 @@ interface AgentAdminRemoteServers {
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
   browserComputerSharing(serverId: string): BrowserComputerSharing | null;
   setBrowserComputerSharing(serverId: string, sharing: boolean): Effect.Effect<void, RemoteWorkflowError>;
+  computerAccess(serverId: string): ComputerAccessSetting | null;
+  setComputerAccess(serverId: string, setting: ComputerAccessSetting): Effect.Effect<void, RemoteWorkflowError>;
   request<T>(
     serverId: string,
     path: string,
@@ -333,6 +337,16 @@ export function agentAdminIpcHandlers({
           throw new Error(sourceText("error.team.agentSettingsUnsupported"));
         },
         remote: ({ sharing }, serverId) => runCauseEffect(remoteServers.setBrowserComputerSharing(serverId, sharing)),
+      }),
+      getComputerAccess: scopedQueryHandler({
+        local: () => null,
+        remote: (serverId) => remoteServers.computerAccess(serverId),
+      }),
+      setComputerAccess: scopedHandler(decodeComputerAccessSetting, {
+        local: () => {
+          throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+        },
+        remote: (setting, serverId) => runCauseEffect(remoteServers.setComputerAccess(serverId, setting)),
       }),
       listBrowserTabProfiles: scopedQueryHandler({
         local: () => browserProfiles.tabProfiles(),

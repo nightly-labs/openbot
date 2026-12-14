@@ -119,6 +119,7 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
@@ -214,7 +215,6 @@ const ESTIMATED_ROW_SIZE = 150;
 const DRAW_SCREENS = 1;
 const OPENING_DRAW_SCREENS = 0.1;
 const ADAPTIVE_RENDER = { enterVelocity: 1.5, exitVelocity: 0.5 };
-const KEEP_VISIBLE_POSITION = { data: true, size: true };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
 
 const USER_MESSAGE_ENTRANCE = FadeInDown.duration(240)
@@ -285,6 +285,7 @@ interface ChatMessageListProps {
   onKeepWorking?: () => void;
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   activityAccessory?: ReactNode;
   approvals?: readonly PendingApproval[];
   browserRequests?: readonly BrowserTakeoverRequest[];
@@ -369,6 +370,7 @@ interface MessageRowShared {
   sendChannels: readonly { id: string; name: string }[];
   canSelectText: boolean;
   canSelectQuestion: boolean;
+  selectableQuestionIds: ReadonlySet<string> | undefined;
   listWidth: number;
   fileAgentId: string | undefined;
   turnAttachments: (turnId: string, speakerId: string | undefined) => AttachmentSummary[];
@@ -892,7 +894,11 @@ const MessageRow = memo(function MessageRow({
         uiBlock={message.uiBlock}
         controller={questionForm}
         canSend={canAnswer}
-        onActivate={shared.canSelectQuestion ? () => actions.selectQuestion(message.id) : undefined}
+        onActivate={
+          shared.canSelectQuestion && (shared.selectableQuestionIds?.has(message.id) ?? true)
+            ? () => actions.selectQuestion(message.id)
+            : undefined
+        }
       />
     ) : (
       <Animated.View
@@ -1658,6 +1664,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onKeepWorking,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   activityAccessory,
   approvals = NO_APPROVALS,
   browserRequests = NO_BROWSER_REQUESTS,
@@ -1791,7 +1798,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const { arriving: arrivals, entrances } = useMessageArrivals(replySession.key, messages, watchesArrivals);
   const messageColorMode = useMessageColor((state) => state.mode);
-  const customMessageColor = useMessageColor((state) => state.customColor);
+  const customMessageColor = useCustomMessageColor();
   const messageColorStyle = useMessageColor((state) => state.style);
   const backdropBubbleColor = useChatBackdrop((state) =>
     state.choice === "agent" ? state.agentPage?.bubbles?.yours : undefined,
@@ -1877,15 +1884,19 @@ export const ChatMessageList = memo(function ChatMessageList({
   const [highlightShown] = useState(() => new Set<string>());
   const highlightColor = String(useCSSVariable("--openbot-accent"));
   useEffect(() => {
+    if (focusUnread && motion.userScrolled && placedFocus === null) {
+      focusHandlers.current.onFocusPlaced?.();
+      return;
+    }
     if (!focusId || !motion.listPlaced || placedFocus === focusId) return;
     setPlacedFocus(focusId);
     void focusHandlers.current.openAt(focusIndex, focusUnread).then(() => {
       if (!focusUnread) setHighlightedRowId(focusId);
       focusHandlers.current.onFocusPlaced?.();
     });
-  }, [focusId, focusIndex, focusUnread, motion.listPlaced, placedFocus, focusHandlers]);
+  }, [focusId, focusIndex, focusUnread, motion.listPlaced, motion.userScrolled, placedFocus, focusHandlers]);
   const unreadRowMissing = focusUnread && Boolean(focusMessageId) && historyState === "ready" && focusIndex < 0;
-  const shownWithoutUnread = focusUnread && motion.historyVisible && placedFocus === null;
+  const shownWithoutUnread = focusUnread && !online && !focusId && motion.historyVisible && placedFocus === null;
   useEffect(() => {
     if (unreadRowMissing || shownWithoutUnread) focusHandlers.current.onFocusPlaced?.();
   }, [unreadRowMissing, shownWithoutUnread, focusHandlers]);
@@ -2044,6 +2055,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sendChannels: shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
       turnAttachments,
@@ -2083,6 +2095,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       target.id,
       turnAttachments,
@@ -2397,6 +2410,19 @@ export const ChatMessageList = memo(function ChatMessageList({
     onScrollEndDrag,
   } = motion;
   const followArrival = motion.followArrival;
+  const firstRowId = useLatest(listRows[0]?.id);
+  const keepPosition = useMemo(
+    () => ({
+      data: true,
+      size: true,
+      shouldRestorePosition: () => {
+        const first = firstRowId.current;
+        const state = listRef.current?.getState();
+        return !state || !first || state.start > 0 || state.indexByKey(first) !== undefined;
+      },
+    }),
+    [firstRowId, listRef],
+  );
   const lastRowId = useRef<string | null>(null);
   useLayoutEffect(() => {
     const previousId = lastRowId.current;
@@ -2424,7 +2450,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         experimental_hideItemsUntilMeasured
         initialScrollAtEnd={listStartsAtEnd}
         anchoredEndSpace={anchoredEndSpace}
-        maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
+        maintainVisibleContentPosition={keepPosition}
         maintainScrollAtEnd={followsEnd ? FOLLOW_END : false}
         sharedValues={sharedValues}
         contentInsetEndAdjustment={composerHeight}
@@ -2454,6 +2480,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     [
       listRef,
       listRows,
+      keepPosition,
       dataKey,
       routineRowType,
       emptyReplySize,
@@ -2500,13 +2527,15 @@ export const ChatMessageList = memo(function ChatMessageList({
       ) : null}
       {historyState === "connecting" || historyState === "loading" ? (
         <View
-          className="flex-1"
+          className="h-13 items-center justify-center"
           accessible
           accessibilityLabel={
             historyState === "connecting" ? t("mobile.chat.history.connecting") : t("mobile.chat.history.loading")
           }
           accessibilityState={{ busy: true }}
-        />
+        >
+          <Spinner size="sm" color={themeMuted} />
+        </View>
       ) : historyState === "error" ? (
         <LoadFailedView title={t("mobile.chat.history.loadFailed")} onRetry={onRetryHistory} />
       ) : null}

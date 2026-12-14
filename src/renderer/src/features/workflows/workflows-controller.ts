@@ -39,6 +39,7 @@ import { mergeWorkflowGraphs } from "@openbot/ui/features/workflows/workflow-mer
 import type {
   WorkflowChannel,
   WorkflowDiscordServer,
+  WorkflowEmailMailbox,
   WorkflowPlace,
   WorkflowSlackWorkspace,
   WorkflowTelegramChat,
@@ -55,6 +56,7 @@ import { agentAskedHere } from "../../agent-requests";
 import type { DesktopAnalyticsScope, WorkflowAnalyticsAction } from "../../analytics";
 import { webhookFailureCode } from "../../webhook-failure-code";
 import { createGitHubConnector } from "../connectors/github-connector";
+import { unavailableGitHubConnectorPort } from "../connectors/github-connector-port";
 import { workflowCache as cache, type StoredWorkflow } from "./workflow-cache";
 import type { WorkflowHost } from "./workflows-port";
 
@@ -230,6 +232,7 @@ export function createWorkflowsController(
   const [discord, setDiscord] = createSignal<readonly WorkflowDiscordServer[]>([]);
   const [telegram, setTelegram] = createSignal<readonly WorkflowTelegramChat[]>([]);
   const [slack, setSlack] = createSignal<readonly WorkflowSlackWorkspace[]>([]);
+  const [email, setEmail] = createSignal<readonly WorkflowEmailMailbox[]>([]);
   const [libraryPictures, setPictures] = createSignal<readonly StoredFileRow[]>([]);
   let picturesWanted = false;
   const [levels, setLevels] = createSignal<AgentAccessLevels | null>(hostCache?.levels ?? null);
@@ -360,8 +363,9 @@ export function createWorkflowsController(
       ? host.workflows.githubHistory(workflowId).catch(() => EMPTY_GITHUB_HISTORY)
       : Promise.resolve(EMPTY_GITHUB_HISTORY);
 
+  const unavailableGitHub = unavailableGitHubConnectorPort();
   const connector = createGitHubConnector(
-    () => host.githubConnector,
+    () => (host.githubManageSupported() ? host.githubConnector : unavailableGitHub),
     () => host.hostName(),
   );
   const [githubCatalog, setGitHubCatalog] = createSignal<WorkflowGitHubCatalog>();
@@ -371,7 +375,7 @@ export function createWorkflowsController(
   const askedOptions = new Set<string>();
   let catalogRead = 0;
   const readGitHubCatalog = () => {
-    if (!host.githubSupported()) return;
+    if (!host.githubManageSupported()) return;
     const request = ++catalogRead;
     host.workflows.githubCatalog().then(
       (next) => {
@@ -723,6 +727,9 @@ export function createWorkflowsController(
     host.slackWorkspaces().then((next) => {
       if (!disposed) setSlack(next);
     }, report);
+    host.emailMailboxes().then((next) => {
+      if (!disposed) setEmail(next);
+    }, report);
     if (picturesWanted) readPictures();
   };
   const readPictures = () => {
@@ -1006,7 +1013,7 @@ export function createWorkflowsController(
     options: (repository) => {
       const key = repository.toLowerCase();
       const known = githubOptions().get(key);
-      if (known || askedOptions.has(key) || !host.githubSupported()) return known;
+      if (known || askedOptions.has(key) || !host.githubManageSupported()) return known;
       askedOptions.add(key);
       host.workflows.githubOptions({ repository }).then(
         (next) => {
@@ -1205,6 +1212,7 @@ export function createWorkflowsController(
     discord,
     telegram,
     slack,
+    email,
     pictures,
     uploadPicture,
     downloadMedia,

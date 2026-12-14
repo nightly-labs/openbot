@@ -1,10 +1,23 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { ACCOUNT_BOOKMARK_HEADER, isAccountBookmark, newerAccountBookmark } from "@openbot/contracts/account-bookmark";
+import {
+  ACCOUNT_BOOKMARK_HEADER,
+  ACCOUNT_HOST_BOOKMARK_HEADER,
+  isAccountBookmark,
+  newerAccountBookmark,
+} from "@openbot/contracts/account-bookmark";
 
 const READ_METHODS = new Set(["GET", "HEAD"]);
 const REFUSALS_TO_RECHECK = new Set([403, 404]);
 
 type RequestReads = "replica" | "primary" | "recheck";
+type BookmarkHeader = typeof ACCOUNT_BOOKMARK_HEADER | typeof ACCOUNT_HOST_BOOKMARK_HEADER;
+
+interface RequestDatabase {
+  readonly source: D1Database;
+  readonly header: BookmarkHeader;
+  readonly bookmark: D1SessionBookmark | null;
+  readonly unbookmarked: D1SessionConstraint;
+}
 
 function emptyResult(result: unknown): boolean {
   if (result === null) return true;
@@ -88,7 +101,12 @@ class D1RequestSession {
     readonly reads: RequestReads,
     readonly bookmark: D1SessionBookmark | null,
     readonly clientBookmark: D1SessionBookmark | null = bookmark,
+    readonly unbookmarked: D1SessionConstraint = "first-unconstrained",
   ) {}
+
+  get showsClientWrites(): boolean {
+    return this.reads === "recheck" || this.bookmark !== null || this.unbookmarked === "first-primary";
+  }
 
   get replicaMissedRow(): boolean {
     return this.#replicaMissedRow;
@@ -128,7 +146,7 @@ class D1RequestSession {
 
   #sharedStart(): D1SessionConstraint | D1SessionBookmark {
     if (this.reads === "recheck") return "first-primary";
-    return this.bookmark ?? "first-unconstrained";
+    return this.bookmark ?? this.unbookmarked;
   }
 
   #track(session: D1DatabaseSession): D1DatabaseSession {
@@ -137,82 +155,138 @@ class D1RequestSession {
   }
 }
 
-const requestSessions = new AsyncLocalStorage<D1RequestSession>();
+const requestSessions = new AsyncLocalStorage<readonly D1RequestSession[]>();
 
-function requestBookmark(request: Request): D1SessionBookmark | null {
-  const value = request.headers.get(ACCOUNT_BOOKMARK_HEADER);
+function sessionOf(source: D1Database): D1RequestSession | null {
+  return requestSessions.getStore()?.find((session) => session.source === source) ?? null;
+}
+
+function requestBookmark(request: Request, header: BookmarkHeader): D1SessionBookmark | null {
+  const value = request.headers.get(header);
   return isAccountBookmark(value) ? value : null;
 }
 
 export function d1RequestTarget(source: D1Database): D1DatabaseSession | null {
-  const session = requestSessions.getStore();
-  return session?.source === source ? session.target() : null;
+  return sessionOf(source)?.target() ?? null;
 }
 
 export function d1RequestReplicaTarget(source: D1Database): D1DatabaseSession | null {
-  const session = requestSessions.getStore();
-  return session?.source === source ? session.replicaTarget() : null;
+  return sessionOf(source)?.replicaTarget() ?? null;
 }
 
 export function d1RequestClientReplicaTarget(source: D1Database): D1DatabaseSession | null {
-  const session = requestSessions.getStore();
-  return session?.source === source ? session.clientReplicaTarget() : null;
+  return sessionOf(source)?.clientReplicaTarget() ?? null;
 }
 
 export function d1RequestClientBookmark(source: D1Database): D1SessionBookmark | null {
-  const session = requestSessions.getStore();
-  return session?.source === source ? session.clientBookmark : null;
+  return sessionOf(source)?.clientBookmark ?? null;
 }
 
 export function d1RequestLatestBookmark(source: D1Database): D1SessionBookmark | null {
-  const session = requestSessions.getStore();
-  return session?.source === source ? session.latestBookmark() : null;
+  return sessionOf(source)?.latestBookmark() ?? null;
 }
 
 export function d1RequestRechecks(source: D1Database): boolean {
-  const session = requestSessions.getStore();
-  return session?.source === source && session.reads === "recheck";
+  return sessionOf(source)?.reads === "recheck";
 }
 
 export function d1RequestShowsClientWrites(source: D1Database): boolean {
-  const session = requestSessions.getStore();
-  return session?.source === source && (session.reads === "recheck" || session.bookmark !== null);
+  return sessionOf(source)?.showsClientWrites ?? false;
+}
+
+function requestDatabases(request: Request, source: D1Database, host: D1Database | undefined): RequestDatabase[] {
+  const main = requestBookmark(request, ACCOUNT_BOOKMARK_HEADER);
+  const databases: RequestDatabase[] = [
+    { source, header: ACCOUNT_BOOKMARK_HEADER, bookmark: main, unbookmarked: "first-unconstrained" },
+  ];
+  if (host === undefined) return databases;
+  databases.push({
+    source: host,
+    header: ACCOUNT_HOST_BOOKMARK_HEADER,
+    bookmark: requestBookmark(request, ACCOUNT_HOST_BOOKMARK_HEADER),
+    unbookmarked: main === null ? "first-unconstrained" : "first-primary",
+  });
+  return databases;
 }
 
 export async function withD1RequestSession(
   request: Request,
   source: D1Database | undefined,
   handle: () => Promise<Response>,
+  host?: D1Database,
 ): Promise<Response> {
   if (!source) return handle();
+  const databases = requestDatabases(request, source, host);
   if (!READ_METHODS.has(request.method)) {
-    const session = new D1RequestSession(source, "primary", null, requestBookmark(request));
-    return withBookmark(request, await requestSessions.run(session, handle), session.latestBookmark());
+    const sessions = databases.map(
+      (database) => new D1RequestSession(database.source, "primary", null, database.bookmark),
+    );
+    const response = await requestSessions.run(sessions, handle);
+    return withBookmarks(
+      request,
+      response,
+      databases,
+      sessions.map((session) => session.latestBookmark()),
+    );
   }
-  const replica = new D1RequestSession(source, "replica", requestBookmark(request));
-  const response = await requestSessions.run(replica, handle);
-  if (!replica.replicaMissedRow || !REFUSALS_TO_RECHECK.has(response.status))
-    return withBookmark(request, response, replica.latestBookmark());
-  await response.body?.cancel();
-  const recheck = new D1RequestSession(source, "recheck", null);
-  const confirmed = await requestSessions.run(recheck, handle);
-  return withBookmark(request, confirmed, newerAccountBookmark(replica.latestBookmark(), recheck.latestBookmark()));
+  const { value, bookmarks } = await replicaReads(databases, handle, async (response) => {
+    if (!REFUSALS_TO_RECHECK.has(response.status)) return false;
+    await response.body?.cancel();
+    return true;
+  });
+  return withBookmarks(request, value, databases, bookmarks);
 }
 
 export async function withD1ReplicaReads<T>(
   source: D1Database,
   bookmark: D1SessionBookmark | null,
   handle: () => Promise<T>,
+  shouldRecheck?: (value: T) => boolean | Promise<boolean>,
 ): Promise<{ readonly value: T; readonly bookmark: D1SessionBookmark | null }> {
-  const session = new D1RequestSession(source, "replica", bookmark);
-  const value = await requestSessions.run(session, handle);
-  return { value, bookmark: session.latestBookmark() };
+  const { value, bookmarks } = await replicaReads(
+    [{ source, header: ACCOUNT_BOOKMARK_HEADER, bookmark, unbookmarked: "first-unconstrained" }],
+    handle,
+    shouldRecheck,
+  );
+  return { value, bookmark: bookmarks[0] ?? null };
 }
 
-function withBookmark(request: Request, response: Response, bookmark: D1SessionBookmark | null): Response {
-  if (bookmark === null || response.status < 200 || !sentByAccountClient(request)) return response;
+async function replicaReads<T>(
+  databases: readonly RequestDatabase[],
+  handle: () => Promise<T>,
+  shouldRecheck?: (value: T) => boolean | Promise<boolean>,
+): Promise<{ readonly value: T; readonly bookmarks: readonly (D1SessionBookmark | null)[] }> {
+  const sessions = databases.map(
+    (database) =>
+      new D1RequestSession(database.source, "replica", database.bookmark, database.bookmark, database.unbookmarked),
+  );
+  const value = await requestSessions.run(sessions, handle);
+  if (sessions.some((session) => session.replicaMissedRow) && shouldRecheck && (await shouldRecheck(value))) {
+    const rechecks = databases.map((database) => new D1RequestSession(database.source, "recheck", null));
+    const confirmed = await requestSessions.run(rechecks, handle);
+    return {
+      value: confirmed,
+      bookmarks: sessions.map((session, index) =>
+        newerAccountBookmark(session.latestBookmark(), rechecks[index]?.latestBookmark() ?? null),
+      ),
+    };
+  }
+  return { value, bookmarks: sessions.map((session) => session.latestBookmark()) };
+}
+
+function withBookmarks(
+  request: Request,
+  response: Response,
+  databases: readonly RequestDatabase[],
+  bookmarks: readonly (D1SessionBookmark | null)[],
+): Response {
+  if (bookmarks.every((bookmark) => bookmark === null) || response.status < 200 || !sentByAccountClient(request))
+    return response;
   const marked = new Response(response.body, response);
-  marked.headers.set(ACCOUNT_BOOKMARK_HEADER, bookmark);
+  databases.forEach((database, index) => {
+    const bookmark = bookmarks[index];
+    if (bookmark) marked.headers.set(database.header, bookmark);
+  });
   return marked;
 }
 
@@ -220,6 +294,7 @@ function sentByAccountClient(request: Request): boolean {
   return (
     request.headers.has("Authorization") ||
     request.headers.has("X-OpenBot-Browser") ||
-    request.headers.has(ACCOUNT_BOOKMARK_HEADER)
+    request.headers.has(ACCOUNT_BOOKMARK_HEADER) ||
+    request.headers.has(ACCOUNT_HOST_BOOKMARK_HEADER)
   );
 }

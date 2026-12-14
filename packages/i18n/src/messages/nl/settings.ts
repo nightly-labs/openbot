@@ -98,7 +98,7 @@ export const messages = {
   "settings.keepRunning.title": "Laat OpenBot op de achtergrond draaien",
   "settings.keepRunning.description": "Laat actieve taken doorlopen nadat je het venster sluit.",
   "settings.menuBar.title": "OpenBot in de menubalk tonen",
-  "settings.menuBar.description": "Open of stop OpenBot via een symbool in de menubalk.",
+  "settings.menuBar.description": "Stel een vraag over het scherm of open OpenBot via de menubalk.",
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",
@@ -714,9 +714,9 @@ export const messages = {
     "OpenBot start opnieuw met een gedownloade update wanneer de agents inactief zijn. Leden van je servers worden kort losgekoppeld.",
   "settings.updates.idleRestart.title": "OpenBot opnieuw starten",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot start opnieuw wanneer geen agent werkt. Routines blijven tot dan draaien.",
+    "OpenBot start opnieuw op als geen enkele agent aan het werk is. Routines blijven tot dan draaien.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installeert {target} wanneer geen agent werkt. Routines blijven tot dan draaien.",
+    "OpenBot installeert {target} als geen enkele agent aan het werk is. Routines blijven tot dan draaien.",
   "settings.updates.idleRestart.relaunch": "Herstart bij inactiviteit",
   "settings.updates.idleRestart.update": "Installeer bij inactiviteit",
   "settings.updates.allowRemote.title": "Sta updates van serverleden toe",
@@ -836,6 +836,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In een spraakgesprek verstuurt OpenBot je woorden als je zo lang niet spreekt. Kies een langere pauze als je langzaam spreekt of stopt om na te denken. Codex live spraak vindt het einde zelf.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Aangepast",
+  "settings.voice.pause.range": "Voer een waarde van {min} tot {max} seconden in.",
   "settings.voice.loadFailed": "Kan de spraakmodellen niet lezen.",
   "settings.voice.saveFailed": "Kan de spraakinstelling niet opslaan. Probeer het opnieuw.",
   "settings.voice.downloadFailed": "Kan de download niet starten. Probeer het opnieuw.",
@@ -878,13 +880,13 @@ export const messages = {
   "settings.voice.speech.sample": "Hallo. Zo klinken je antwoorden.",
   "settings.voice.speech.listenFailed": "Kan het voorbeeld niet afspelen.",
   "settings.voice.live.section": "Live spraak",
-  "settings.voice.talk.section": "Spraakgesprek",
-  "settings.voice.talkKey.title": "Toets om te praten",
-  "settings.voice.talkKey.description": "Houd deze toetsen ingedrukt om te praten in een spraakgesprek.",
-  "settings.voice.talkKey.change": "Toets om te praten wijzigen",
-  "settings.voice.talkKey.recording": "Druk op de toetsen",
-  "settings.voice.talkKey.refused": "Voeg nog een toets toe",
-  "settings.voice.talkKey.reset": "Herstellen",
+  "settings.voice.talk.section": "Gesproken gesprek",
+  "settings.voice.talkKey.title": "Praattoets",
+  "settings.voice.talkKey.description": "Houd deze toetsen ingedrukt om in een spraakgesprek te praten.",
+  "settings.voice.talkKey.change": "De toets om te praten wijzigen",
+  "settings.voice.talkKey.recording": "Druk de toetsen in",
+  "settings.voice.talkKey.refused": "Voeg een extra toets toe",
+  "settings.voice.talkKey.reset": "Opnieuw instellen",
   "settings.tab.keyboard.title": "Toetsenbord",
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
   "settings.shortcuts.section": "Sneltoetsen",
@@ -1132,4 +1134,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Per app",
   "settings.googleApps.apps.description": "Alle Google-accounts en leden op deze server.",
   "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
+  "settings.googleApps.tierNotice":
+    "Google wijzigt op {date} zijn beleid voor deze apps. Vanaf die datum kunnen de gratis aanroepen en de prijzen veranderen.",
 } as const satisfies PartialTranslation<typeof source>;

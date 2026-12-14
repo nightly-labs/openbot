@@ -30,7 +30,7 @@ export function MoreProvidersDialog(props: MoreProvidersDialogProps) {
     const text = query().trim().toLowerCase();
     if (!text || !searchable()) return props.providers;
     return props.providers.filter((provider) =>
-      `${provider.name} ${provider.description ?? ""}`.toLowerCase().includes(text),
+      `${provider.name} ${provider.description ?? ""} ${provider.id}`.toLowerCase().includes(text),
     );
   };
   const close = () => {

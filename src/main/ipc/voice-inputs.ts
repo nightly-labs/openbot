@@ -218,7 +218,17 @@ export function parseSpeechInput(input: unknown): SpeechInput {
     throw new Error("Speech needs text and a known language.");
   if (input.text.length > SPEECH_LIMITS.maximumTextLength) throw new Error("The speech text is too long.");
   if (input.voice !== undefined && !isSpeechVoice(input.voice)) throw new Error("Speech needs a known voice.");
-  return { text: input.text, language: input.language, ...(input.voice ? { voice: input.voice } : {}) };
+  if (input.localOnly !== undefined && typeof input.localOnly !== "boolean")
+    throw new Error("The local speech flag must be a boolean.");
+  if (input.startOfVoiceReply !== undefined && typeof input.startOfVoiceReply !== "boolean")
+    throw new Error("The voice reply flag must be a boolean.");
+  return {
+    text: input.text,
+    language: input.language,
+    ...(input.voice ? { voice: input.voice } : {}),
+    ...(input.startOfVoiceReply === true ? { startOfVoiceReply: true } : {}),
+    ...(input.localOnly === true ? { localOnly: true } : {}),
+  };
 }
 
 export function parseVoiceServerConnection(input: unknown): VoiceServerConnection {

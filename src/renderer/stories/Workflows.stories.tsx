@@ -832,6 +832,28 @@ export const Trigger: Story = {
   ),
 };
 
+export const EmailTrigger: Story = {
+  render: () => (
+    <NodeGallery
+      selected="support"
+      fields={{
+        support: {
+          trigger: "email",
+          connectionId: "story-mail-support",
+          folder: "INBOX",
+          from: "@acme-logistics.com",
+          text: "order",
+          files: "only",
+        },
+        empty: { trigger: "email", connectionId: "", folder: "", from: "", text: "", files: "any" },
+      }}
+    >
+      <TriggerNode id="support" trigger="email" />
+      <TriggerNode id="empty" trigger="email" />
+    </NodeGallery>
+  ),
+};
+
 export const Condition: Story = {
   render: () => (
     <NodeGallery
@@ -885,6 +907,45 @@ export const Output: Story = {
       <OutputNode id="label" target="github" />
       <TriggerNode id="docs" trigger="github" />
       <OutputNode id="review" target="github" />
+    </NodeGallery>
+  ),
+};
+
+export const EmailOutput: Story = {
+  render: () => (
+    <NodeGallery
+      selected="reply"
+      edges={[
+        { id: "source>reply:text", from: "source", to: "reply", type: "text" },
+        { id: "source>brief:text", from: "source", to: "brief", type: "text" },
+      ]}
+      fields={{
+        start: {
+          trigger: "email",
+          connectionId: "story-mail-support",
+          folder: "INBOX",
+          from: "",
+          text: "",
+          files: "any",
+        },
+        reply: { target: "email", connectionId: "trigger", action: "reply", mode: "send", to: "" },
+        brief: {
+          target: "email",
+          connectionId: "story-mail-billing",
+          action: "send",
+          mode: "draft",
+          to: "team@northwind.studio",
+          title: "Morning brief",
+        },
+      }}
+      results={{
+        reply: [{ id: "email-result", at: todayAt(9, 46), value: "Replied to jonas.weber@acme-logistics.com." }],
+      }}
+    >
+      <TriggerNode id="start" trigger="email" />
+      <PromptNode id="source" text={RESULT} />
+      <OutputNode id="reply" target="email" />
+      <OutputNode id="brief" target="email" />
     </NodeGallery>
   ),
 };

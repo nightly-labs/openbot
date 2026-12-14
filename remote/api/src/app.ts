@@ -29,6 +29,8 @@ import {
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  SIGNAL_MESSAGE_BYTES_LIMIT,
+  SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
@@ -330,7 +332,16 @@ export function createRemoteApiApp(
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
     return entry.isEntry ? "keep" : "unavailable";
   };
-  const app = new Elysia()
+  const app = new Elysia({
+    websocket: {
+      idleTimeout: 120,
+      maxPayloadLength: SIGNAL_MESSAGE_BYTES_LIMIT,
+      backpressureLimit: 1024 * 1024,
+      closeOnBackpressureLimit: true,
+      perMessageDeflate: false,
+      sendPings: true,
+    },
+  })
     .get("/health/live", () => ({ service: "openbot-remote-api", status: "live", commit: config.sourceCommit }))
     .get("/health/ready", () => ({ service: "openbot-remote-api", status: "ready" }))
     .get("/health/turn", async ({ set }) => {
@@ -747,13 +758,21 @@ export function createRemoteApiApp(
       },
       { parse: "none" },
     )
+    .ws(SIGNAL_TEAM_RELAY_PATH, {
+      open(ws) {
+        signal.openTeamRelay(
+          ws,
+          signalClientIp(ws.remoteAddress, ws.data.request.headers.get("x-forwarded-for"), config.trustProxy),
+        );
+      },
+      message(ws, message) {
+        signal.teamRelays.receive(ws.id, message);
+      },
+      close(ws) {
+        signal.teamRelays.disconnect(ws.id);
+      },
+    })
     .ws("/v1/signal", {
-      idleTimeout: 120,
-      maxPayloadLength: 64 * 1024,
-      backpressureLimit: 1024 * 1024,
-      closeOnBackpressureLimit: true,
-      perMessageDeflate: false,
-      sendPings: true,
       open(ws) {
         signal.connect(socketAdapter(ws, config.trustProxy));
       },
@@ -1162,6 +1181,10 @@ export function prometheusMetrics(
       : []),
     "# TYPE openbot_remote_turn_relay_available gauge",
     ...relays.map((relay) => `openbot_remote_turn_relay_available{host="${relay.host}"} ${relay.available ? 1 : 0}`),
+    "# TYPE openbot_remote_team_relay_pairs gauge",
+    `openbot_remote_team_relay_pairs ${signal.teamRelays.reservedPairs}`,
+    "# TYPE openbot_remote_team_relay_bytes_total counter",
+    `openbot_remote_team_relay_bytes_total ${signal.teamRelays.forwardedBytes}`,
     "# TYPE openbot_remote_signal_sockets gauge",
     `openbot_remote_signal_sockets ${metrics.activeSockets}`,
     "# TYPE openbot_remote_peer_connections gauge",

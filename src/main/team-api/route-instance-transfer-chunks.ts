@@ -7,6 +7,10 @@ import {
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import {
+  INSTANCE_TRANSFER_LARGE_CAPABILITY,
+  INSTANCE_TRANSFER_LARGE_ROUTES,
+} from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiInstanceTransfer } from "./dependencies";
@@ -19,7 +23,9 @@ import { sendFile } from "./route-files";
 const ROUTES: ReadonlySet<string> = new Set([
   ...Object.values(INSTANCE_TRANSFER_CHUNKS_ROUTES),
   ...Object.values(INSTANCE_TRANSFER_FULL_COPY_ROUTES),
+  ...Object.values(INSTANCE_TRANSFER_LARGE_ROUTES),
 ]);
+const LARGE_ROUTES: ReadonlySet<string> = new Set(Object.values(INSTANCE_TRANSFER_LARGE_ROUTES));
 
 function queryIndex(value: string | null): number {
   if (value === null || !/^\d{1,4}$/u.test(value)) throw new HttpError(400, "index is required.");
@@ -44,15 +50,23 @@ export async function routeInstanceTransferChunks(
     !capabilities.has(INSTANCE_TRANSFER_FULL_COPY_CAPABILITY)
   )
     throw new HttpError(400, sourceText("error.team.instanceTransferUnsupported"));
+  const large = LARGE_ROUTES.has(url.pathname);
+  if (large && !capabilities.has(INSTANCE_TRANSFER_LARGE_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.instanceTransferUnsupported"));
   requireAdmin(member);
   const { chunks } = instanceTransfer;
+  const size = large ? "large" : "v1";
 
   switch (url.pathname) {
+    case INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin:
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin: {
       const body = await readJson(request);
-      const size = typeof body.size === "number" ? body.size : 0;
+      const bytes = typeof body.size === "number" ? body.size : 0;
       const sha256 = stringField(body, "sha256", false, 64);
-      return json(200, await answer(() => runCauseEffect(chunks.beginUpload({ size, sha256 }, member.id)), 400));
+      return json(
+        200,
+        await answer(() => runCauseEffect(chunks.beginUpload({ size: bytes, sha256 }, member.id, size)), 400),
+      );
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadChunk: {
       const uploadId = url.searchParams.get("uploadId");
@@ -81,6 +95,7 @@ export async function routeInstanceTransferChunks(
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadAbort:
       await runCauseEffect(chunks.abortUpload(stringField(await readJson(request), "uploadId"), member.id));
       return json(200, {});
+    case INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin:
     case INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin:
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin: {
       let input: ReturnType<typeof parseExportInstanceInput>;
@@ -89,7 +104,7 @@ export async function routeInstanceTransferChunks(
       } catch (error) {
         throw new HttpError(400, error instanceof Error ? error.message : "Invalid export.");
       }
-      return json(200, await answer(() => runCauseEffect(chunks.beginExport(input, member.id)), 400));
+      return json(200, await answer(() => runCauseEffect(chunks.beginExport(input, member.id, size)), 400));
     }
     case INSTANCE_TRANSFER_CHUNKS_ROUTES.exportChunk: {
       const body = await readJson(request);

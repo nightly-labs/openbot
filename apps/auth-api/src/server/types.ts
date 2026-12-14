@@ -26,6 +26,10 @@ export interface WorkerBindings {
   APPS_D1_COMPARE_SAMPLE?: string;
   APPS_D1_BACKFILL_ROWS?: string;
   APPS_D1_REPLICA_READS?: string;
+  HOST_DB?: D1Database;
+  HOST_D1_MODE?: string;
+  HOST_D1_COMPARE_SAMPLE?: string;
+  HOST_D1_BACKFILL_ROWS?: string;
   SIGNIN_DB?: D1Database;
   SIGNIN_D1_MODE?: string;
   SIGNIN_D1_MAIN_READS?: string;
@@ -161,6 +165,7 @@ export interface WorkerBindings {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   RESEND_WEBHOOK_SECRET?: string;
+  SES_EVENTS_TOPIC_ARN?: string;
   VIES_REQUESTER_VAT_ID?: string;
   LICENSE_TRIAL_END?: string;
   BILLING_COUNTRY_REQUIRED?: string;
@@ -266,6 +271,7 @@ export interface MobileAuthDevice {
   connectedAt: number;
   lastActiveAt: number;
   via: "code" | "link";
+  connectLinkHostId?: string;
 }
 
 export interface MobileAuthDeviceIdentity {
@@ -275,14 +281,11 @@ export interface MobileAuthDeviceIdentity {
 }
 
 export interface EmailCodeDelivery {
-  send(
-    message: {
-      email: string;
-      code: string;
-      expiresAt: number;
-    },
-    options?: { resend: boolean },
-  ): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
+  send(message: {
+    email: string;
+    code: string;
+    expiresAt: number;
+  }): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
 }
 
 export interface OwnerTransferEmailDelivery {

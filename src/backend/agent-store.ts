@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { type CopyOptions, createReadStream, promises as nodeFsPromises } from "node:fs";
+import { type CopyOptions, createReadStream } from "node:fs";
 import {
   copyFile,
   cp,
@@ -15,7 +15,6 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { avatarFileExtension, isAvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -83,6 +82,7 @@ import { ProfileCreationRecovery } from "./agent/profile-creation-recovery";
 import { isEmptyStoredFile, isHeldTargetError, parseStoredJson, writeFileAtomically } from "./atomic-json-file";
 import { automationRoot } from "./automation-command";
 import type { AgentModelChange } from "./database/agent-roster";
+import { fsPromisesWithoutAsarArchives } from "./fs-without-asar-archives";
 import { type OpenBotDatabase, type ProviderSession, stableThreadId } from "./openbot-database";
 import { isPathInside } from "./path-containment";
 import { isRecord } from "./protocol";
@@ -147,7 +147,7 @@ const LEGACY_AVATAR_COLORS = [
 
 const NEW_AGENT_PREVIEW = "No messages yet";
 const AGENT_PREVIEW_MAX_LENGTH = 180;
-const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6-luna";
+const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6.3-astra";
 export const DEFAULT_AGENT_PROVIDER: AgentProviderId = "codex";
 const DEFAULT_REASONING_EFFORT: AgentReasoningEffort = "low";
 
@@ -157,10 +157,6 @@ const LEGACY_AGENTS_IMPORT_COMMAND_ID = "legacy-import:bots:v1";
 const CLAUDE_FAST_MODE_RESET_COMMAND_ID = "agent-fast-mode:claude-reset:v1";
 
 const logger = createOpenBotLogger("agent-store");
-
-const fsPromisesWithoutAsarArchives: typeof nodeFsPromises = process.versions.electron
-  ? createRequire(import.meta.url)("original-fs").promises
-  : nodeFsPromises;
 
 const { rm } = fsPromisesWithoutAsarArchives;
 
@@ -1522,12 +1518,24 @@ export class AgentStore {
     id: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
-      this.#requireAgent(id).preview = "";
-      this.#persist("agent.preview-updated");
+      const apply = this.stageDeletedPreview(id, "");
+      apply?.();
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
+
+  stageDeletedPreview(id: string, replacement: string, expected?: string): (() => void) | undefined {
+    const agent = this.#requireAgent(id);
+    if (expected !== undefined && agent.preview !== expected.slice(0, AGENT_PREVIEW_MAX_LENGTH)) return;
+    const preview = replacement.slice(0, AGENT_PREVIEW_MAX_LENGTH);
+    if (preview === agent.preview) return;
+    const agents = this.#state.agents.map((item) => (item === agent ? { ...agent, preview } : item));
+    this.#database.replaceAgents(`agents:agent.preview-updated:${randomUUID()}`, agents, "agent.preview-updated");
+    return () => {
+      agent.preview = preview;
+    };
+  }
 
   #readStateEffect = Effect.fn("AgentStore.readState")(function* (
     this: AgentStore,

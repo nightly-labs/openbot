@@ -92,6 +92,19 @@ export const messages = {
     "この出力は実行を開始した Slack メッセージに対して動作します。Slack のメンションから実行を開始するか、「チャンネルに投稿」を選んでください。",
   "error.workflow.telegramNoMessage":
     "この出力は実行を開始した Telegram メッセージに対して動作します。Telegram のメンションから実行を開始するか、「チャットに投稿」を選んでください。",
+  "error.workflow.emailNoMessage":
+    "この出力は実行を開始したメールに返信します。このメールボックスの新着メールから実行を開始するか、「新規メール」を選んでください。",
+  "error.workflow.emailNoRecipient": "宛先にアドレスを追加してください。",
+  "error.workflow.emailNoSubject": "メールの件名を追加してください。",
+  "error.workflow.emailMailboxGone":
+    "この出力のメールボックスは削除されています。メールボックスをもう一度選んでください。",
+  "error.workflow.emailOff":
+    "OpenBot は現在メールボックスに接続できません。「メール」でメールボックスを確認してから、もう一度お試しください。",
+  "error.workflow.emailRefused": "メールサーバーがメールを拒否しました。アドレスとメールのサイズを確認してください。",
+  "error.workflow.emailUncertain":
+    "メールが送信の途中で止まりました。送信済みの可能性があります。もう一度試す前に「送信済み」フォルダーを確認してください。",
+  "error.workflow.emailDisabled":
+    "このサーバーではメールがオフです。オーナーまたは管理者がサーバー設定でオンにできます。",
   "error.workflow.outputConnectionOff":
     "この出力のメッセージング接続はオフか、削除されています。投稿先をもう一度選んでください。",
   "error.workflow.outputNotRunning":

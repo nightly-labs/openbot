@@ -27,6 +27,10 @@ export class TurnSlots {
   }
 
   mayStart(lane: string): boolean {
+    return this.round(() => this.#mayStart(lane));
+  }
+
+  #mayStart(lane: string): boolean {
     const limit = this.#options.limit();
     if (limit === null) return true;
     const lanes = this.#lanes();

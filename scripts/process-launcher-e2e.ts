@@ -31,7 +31,10 @@ function runElectron(): Promise<number | null> {
   };
   delete env.ELECTRON_RUN_AS_NODE;
   return new Promise((resolveExit, reject) => {
-    const child = spawn(ELECTRON, [BUNDLE], { env, stdio: ["ignore", "inherit", "inherit"] });
+    const child = spawn(ELECTRON, [...(process.platform === "linux" ? ["--no-sandbox"] : []), BUNDLE], {
+      env,
+      stdio: ["ignore", "inherit", "inherit"],
+    });
     const deadline = setTimeout(() => child.kill("SIGKILL"), 120_000);
     child.once("error", reject);
     child.once("exit", (code) => {
@@ -67,6 +70,17 @@ const stopsAtExit = (stop: OrphanPipeStop) =>
   stop.exit !== null && stop.holderAliveAtStop && stop.stopMs < stop.holdMs / 3 && stop.closedAfterHolder;
 
 interface Report {
+  pending: Record<
+    "launcher" | "fallback",
+    {
+      timedOut: boolean;
+      closed: boolean;
+      expiredSignal: string | null;
+      cancelledSignal: string | null;
+      started: number;
+      retryOutput: string;
+    }
+  >;
   failure?: string;
   hostStarts: number;
   echo: Outcome;
@@ -77,8 +91,25 @@ interface Report {
   afterHostLoss: Outcome;
   fallback: Outcome;
   output: OutputReport;
-  orphanPipe: { launcher: OrphanPipeStop; direct: OrphanPipeStop };
+  orphanPipe: {
+    launcher: OrphanPipeStop;
+    direct: OrphanPipeStop;
+    read: OrphanPipeRead;
+    fallbackRead: OrphanPipeRead;
+    cancelled: OrphanPipeRead;
+    pi: { holderAlive: boolean; exits: number; diagnostic: boolean; closed: boolean };
+  };
   timing: { launcher: Timing; direct: Timing };
+}
+
+interface OrphanPipeRead {
+  pipesClosed: boolean;
+  holderAlive: boolean;
+  intact: boolean;
+}
+
+function releasedOutput(read: OrphanPipeRead) {
+  return read.pipesClosed && read.holderAlive && read.intact;
 }
 
 rmSync(OUTPUT, { recursive: true, force: true });
@@ -107,7 +138,32 @@ const checks: Array<[string, boolean]> = [
   ["a host that cannot start falls back to a direct start", report.fallback.stdout === "FALLBACK"],
   ["a stop ends at the program exit while an orphan holds its output", stopsAtExit(report.orphanPipe.launcher)],
   ["a direct start also ends at the program exit", stopsAtExit(report.orphanPipe.direct)],
+  [
+    "the launcher retains the final output and releases both pipes while the holder runs",
+    releasedOutput(report.orphanPipe.read),
+  ],
+  ["the direct fallback releases inherited pipes", releasedOutput(report.orphanPipe.fallbackRead)],
+  ["cancelling the read after exit releases both pipes", releasedOutput(report.orphanPipe.cancelled)],
+  [
+    "Pi delivers the last reply and diagnostic and fails the pending request once",
+    report.orphanPipe.pi.holderAlive &&
+      report.orphanPipe.pi.exits === 1 &&
+      report.orphanPipe.pi.diagnostic &&
+      report.orphanPipe.pi.closed,
+  ],
 ];
+
+for (const [path, pending] of Object.entries(report.pending)) {
+  checks.push([
+    `Only the retry starts after timeout and cancellation on the ${path} path`,
+    pending.timedOut &&
+      pending.closed &&
+      pending.expiredSignal === "SIGTERM" &&
+      pending.cancelledSignal === "SIGKILL" &&
+      pending.started === 1 &&
+      pending.retryOutput === "x",
+  ]);
+}
 
 for (const [name, passed, details] of outputChecks(report.output)) {
   checks.push([name, passed]);

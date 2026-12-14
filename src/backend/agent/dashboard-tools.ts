@@ -1,11 +1,15 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  DASHBOARD_CHANGE_DIRECTIONS,
+  DASHBOARD_CHANGE_TONES,
   DASHBOARD_LIMITS,
+  DASHBOARD_PROGRESS_SHAPES,
   type DashboardCard,
   type DashboardCardBody,
   type DashboardChange,
   type DashboardRefreshChange,
   type DashboardSnapshot,
+  type DashboardStatBody,
   dashboardChartSource,
   dashboardChartType,
   dashboardNearestSize,
@@ -33,6 +37,31 @@ export const dashboardToolSchema = z.strictObject({
   chart: z.string().max(DASHBOARD_LIMITS.chartSource).optional(),
   number: z.string().max(DASHBOARD_LIMITS.statValue).optional(),
   caption: z.string().max(DASHBOARD_LIMITS.statCaption).optional(),
+  change: z
+    .strictObject({
+      text: z.string().max(DASHBOARD_LIMITS.statChange),
+      direction: z.enum(DASHBOARD_CHANGE_DIRECTIONS),
+      tone: z.enum(DASHBOARD_CHANGE_TONES),
+    })
+    .optional(),
+  trend: z.array(z.number()).min(2).max(DASHBOARD_LIMITS.trendPoints).optional(),
+  progress: z
+    .strictObject({
+      value: z.number().min(0),
+      max: z.number().positive(),
+      shape: z.enum(DASHBOARD_PROGRESS_SHAPES).optional(),
+    })
+    .optional(),
+  numbers: z
+    .array(
+      z.strictObject({
+        value: z.string().max(DASHBOARD_LIMITS.statValue),
+        label: z.string().max(DASHBOARD_LIMITS.numberLabel),
+      }),
+    )
+    .min(2)
+    .max(DASHBOARD_LIMITS.numberItems)
+    .optional(),
   text: z.string().max(DASHBOARD_LIMITS.text).optional(),
   cols: gridArgument(DASHBOARD_LIMITS.columns).optional(),
   rows: gridArgument(DASHBOARD_LIMITS.rows).optional(),
@@ -51,13 +80,31 @@ type DashboardToolArguments = z.infer<typeof dashboardToolSchema>;
 
 const SAVE_FAILED = "OpenBot could not save the Dashboard.";
 
+function listedStat(body: DashboardStatBody) {
+  return {
+    number: body.value,
+    ...(body.caption === undefined ? {} : { caption: body.caption }),
+    ...(body.change === undefined ? {} : { change: body.change }),
+    ...(body.trend === undefined ? {} : { trend: body.trend }),
+    ...(body.progress === undefined ? {} : { progress: body.progress }),
+  };
+}
+
+function listedContent(body: DashboardCardBody, withSource: boolean) {
+  switch (body.kind) {
+    case "chart":
+      return { chartType: dashboardChartType(body), ...(withSource ? { chart: body.source } : {}) };
+    case "stat":
+      return listedStat(body);
+    case "numbers":
+      return { numbers: body.items };
+    case "text":
+      return { text: body.text };
+  }
+}
+
 function listedCard(card: DashboardCard, agentId: string, withSource: boolean) {
-  const content =
-    card.body.kind === "chart"
-      ? { chartType: dashboardChartType(card.body), ...(withSource ? { chart: card.body.source } : {}) }
-      : card.body.kind === "stat"
-        ? { number: card.body.value, ...(card.body.caption === undefined ? {} : { caption: card.body.caption }) }
-        : { text: card.body.text };
+  const content = listedContent(card.body, withSource);
   return {
     cardId: card.id,
     title: card.title,
@@ -91,7 +138,7 @@ function refreshFailureText(outcome: Exclude<DashboardRefreshOutcome, "ok">) {
     case "timeout":
       return "The command did not end in 20 seconds.";
     case "output":
-      return "The command output did not fit the card: a chart needs chart block lines, a number its value on the first line and an optional caption on the second line.";
+      return "The command output did not fit the card: a chart needs chart block lines, a number its value on the first line and an optional caption on the second line, or one JSON object with the fields of number or numbers.";
     case "start":
       return "The command could not start.";
   }
@@ -112,19 +159,30 @@ function listDashboard(snapshot: DashboardSnapshot, agentId: string, cardId: str
 
 type BodyResult = { body: DashboardCardBody } | { error: string } | null;
 
+function statFrom(number: string, args: DashboardToolArguments): DashboardStatBody {
+  return {
+    kind: "stat",
+    value: number,
+    ...(args.caption === undefined ? {} : { caption: args.caption }),
+    ...(args.change === undefined ? {} : { change: args.change }),
+    ...(args.trend === undefined ? {} : { trend: args.trend }),
+    ...(args.progress === undefined
+      ? {}
+      : { progress: { value: args.progress.value, max: args.progress.max, shape: args.progress.shape ?? "bar" } }),
+  };
+}
+
 function bodyFrom(args: DashboardToolArguments): BodyResult {
-  const given = [args.chart, args.number, args.text].filter((value) => value !== undefined).length;
-  if (args.caption !== undefined && args.number === undefined) return { error: "Give caption only with number." };
+  const given = [args.chart, args.number, args.numbers, args.text].filter((value) => value !== undefined).length;
+  const numberParts = [args.caption, args.change, args.trend, args.progress].some((value) => value !== undefined);
+  if (numberParts && args.number === undefined)
+    return { error: "Give caption, change, trend and progress only with number." };
+  if (args.trend !== undefined && args.progress !== undefined) return { error: "Give trend or progress, not both." };
   if (given === 0) return null;
-  if (given > 1) return { error: "Give exactly one of chart, number or text." };
+  if (given > 1) return { error: "Give exactly one of chart, number, numbers or text." };
   if (args.chart !== undefined) return { body: { kind: "chart", source: dashboardChartSource(args.chart) } };
-  if (args.number !== undefined)
-    return {
-      body:
-        args.caption === undefined
-          ? { kind: "stat", value: args.number }
-          : { kind: "stat", value: args.number, caption: args.caption },
-    };
+  if (args.number !== undefined) return { body: statFrom(args.number, args) };
+  if (args.numbers !== undefined) return { body: { kind: "numbers", items: args.numbers } };
   return { body: { kind: "text", text: args.text ?? "" } };
 }
 
@@ -169,7 +227,7 @@ function changeFor(
   const needsCardId = { error: `${args.action} needs cardId.` };
   switch (args.action) {
     case "add": {
-      if (!body) return { error: "add needs one of chart, number or text." };
+      if (!body) return { error: "add needs one of chart, number, numbers or text." };
       if (args.title === undefined) return { error: "add needs title." };
       if (args.refresh === null) return { error: "add takes refresh only as an object." };
       return {
@@ -193,7 +251,7 @@ function changeFor(
     case "update": {
       if (args.cardId === undefined) return needsCardId;
       if (!body && args.title === undefined && args.request === undefined && args.refresh === undefined)
-        return { error: "update needs title, request, refresh, or one of chart, number or text." };
+        return { error: "update needs title, request, refresh, or one of chart, number, numbers or text." };
       return {
         ...(body ? { body: body.body } : {}),
         change: {

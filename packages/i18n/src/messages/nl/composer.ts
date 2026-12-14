@@ -106,6 +106,10 @@ export const messages = {
   "composer.placeholder.reply": "Antwoorden…",
   "composer.placeholder.message": "Bericht aan {name}",
   "composer.placeholder.messageAgent": "Bericht aan agent",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Voorgesteld bericht gebruiken",
+  "composer.suggestion.description":
+    "Voorgesteld bericht: {text}. Druk op Tab om het te gebruiken of op Esc om het te verwijderen.",
   "composer.add.label": "Toevoegen aan prompt",
   "composer.add.files": "Bestanden bijvoegen",
   "composer.add.teach": "Een taak aanleren",

@@ -21,6 +21,7 @@ export const messages = defineMessages("menu", {
     "If you quit OpenBot, the agents stop. Keep it running to let them finish. To show the window again, open OpenBot.",
   "menu.closeKeepRunning": "Keep Running",
   "menu.trayOpen": "Open OpenBot",
+  "menu.trayToggle": "Toggle OpenBot",
   "menu.trayQuit": "Quit OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Computer Use",

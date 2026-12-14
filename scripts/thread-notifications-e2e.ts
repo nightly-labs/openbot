@@ -54,6 +54,7 @@ import {
   outsideDestination,
   sideThreadDestination,
 } from "../apps/mobile/src/features/workspace/model/outside-target";
+import type { ShownTaskReport } from "../src/backend/agent-tasks/agent-tasks";
 import { LiveActivityPushService } from "../src/main/live-activity-push";
 import { PushNotificationStore } from "../src/main/push-notification-store";
 import { type NotificationRelayRequest, PushNotificationService } from "../src/main/push-notifications";
@@ -87,6 +88,15 @@ const readOptions = {
 };
 
 const events = new EventEmitter<{ event: [AgentEvent] }>();
+const shownReports = new EventEmitter<{ taskReportShown: [ShownTaskReport] }>();
+const shownTurns = new Set<string>();
+const taskReports = {
+  on: (_name: "taskReportShown", listener: (report: ShownTaskReport) => void) =>
+    shownReports.on("taskReportShown", listener),
+  off: (_name: "taskReportShown", listener: (report: ShownTaskReport) => void) =>
+    shownReports.off("taskReportShown", listener),
+  taskReportShownInMainChat: (taskId: string, turnId: string) => shownTurns.has(`${taskId}:${turnId}`),
+};
 const state: {
   unread: number;
   workTurn: string | null;
@@ -230,6 +240,7 @@ let memberRules: NotificationRules | null = null;
 function notificationService(from: PushNotificationStore): PushNotificationService {
   return new PushNotificationService({
     agents,
+    taskReports,
     store: from,
     send: (request) =>
       Effect.sync(() => {
@@ -517,6 +528,37 @@ try {
     ]);
     return { said, questions };
   });
+
+  await step(
+    "a side thread answer that shows in the main chat notifies each phone as a reply of the chat",
+    async () => {
+      phones.setThreadReplies(NEW_PHONE, true);
+      const from = sent.length;
+      const turnId = "side-turn-shown";
+      const answer = "The thread answer shows in the main chat.";
+      const messageId = `task-report:${SIDE_TASK}:${turnId}`;
+      shownTurns.add(`${SIDE_TASK}:${turnId}`);
+      events.emit("event", sideTurn(turnId));
+      shownReports.emit("taskReportShown", {
+        agentId: AGENT,
+        threadId: MAIN_THREAD,
+        turnId,
+        messageId,
+        text: answer,
+        createdAt: new Date().toISOString(),
+      });
+      const said = await sendsUntilPrompt(from, OLD_PHONE, 5);
+      assert.deepEqual(said, [`${NEW_PHONE} reply ${MAIN_THREAD}`, `${OLD_PHONE} reply ${MAIN_THREAD}`]);
+      const bodies = sent
+        .slice(from)
+        .map(opened)
+        .filter((content) => content.kind === "reply")
+        .map((content) => content.body);
+      assert.deepEqual(bodies, [answer, answer]);
+      phones.setThreadReplies(NEW_PHONE, false);
+      return { said, bodies };
+    },
+  );
 
   await step("a phone with notification rules keeps its old thread choice until the member saves rules", async () => {
     registerAndroid(RULES_PHONE, new Set(teamCapabilitiesForProtocol(10)));

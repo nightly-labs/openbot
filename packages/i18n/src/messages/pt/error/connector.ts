@@ -2,18 +2,18 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "Esta versão do OpenBot não tem um GitHub App.",
+  "error.connector.githubUnavailable": "Esta versão do OpenBot não tem um app do GitHub.",
   "error.connector.githubDenied": "O login no GitHub foi recusado.",
-  "error.connector.githubCodeExpired": "O código do GitHub expirou. Conecte o GitHub novamente.",
+  "error.connector.githubCodeExpired": "O código do GitHub expirou. Conecte o GitHub de novo.",
   "error.connector.githubDeviceFlowDisabled": "O GitHub App não permite login por dispositivo.",
-  "error.connector.githubClientUnknown": "O GitHub não reconhece o Client ID deste GitHub App.",
-  "error.connector.githubUnexpected": "O GitHub enviou uma resposta inesperada: {detail}",
-  "error.connector.githubUnreachable": "O OpenBot não consegue acessar o GitHub: {detail}",
+  "error.connector.githubClientUnknown": "O GitHub não reconhece o Client ID deste app do GitHub.",
+  "error.connector.githubUnexpected": "Resposta inesperada do GitHub: {detail}",
+  "error.connector.githubUnreachable": "O OpenBot não consegue se comunicar com o GitHub: {detail}",
   "error.connector.githubOffline":
     "O OpenBot não consegue acessar o GitHub. Verifique a conexão com a internet e as configurações de DNS do computador ou servidor que executa o OpenBot e tente de novo.",
-  "error.connector.githubExpired": "A conexão com o GitHub expirou. Conecte o GitHub novamente.",
-  "error.connector.githubFileUnreadable": "O arquivo de conexão com o GitHub não pode ser lido.",
-  "error.connector.githubFileTooLarge": "O arquivo de conexão com o GitHub é muito grande.",
+  "error.connector.githubExpired": "A conexão com o GitHub expirou. Conecte o GitHub de novo.",
+  "error.connector.githubFileUnreadable": "O arquivo de conexão do GitHub está ilegível.",
+  "error.connector.githubFileTooLarge": "O arquivo de conexão do GitHub é grande demais.",
   "error.connector.nearSignIn": "Entre no OpenBot para usar a carteira cripto.",
   "error.connector.nearServiceUnavailable":
     "O serviço da carteira cripto não está disponível. Tente novamente mais tarde.",

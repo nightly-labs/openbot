@@ -420,6 +420,7 @@ const MCP_TOOL_CONSENT_UNANSWERABLE = {
 const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or list_tabs.";
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
+const TAKEOVER_LOGIN_CHECK_LIMIT_MS = 15_000;
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const CLOSED_QUESTION_CHAT_LIMIT = 200;
@@ -767,6 +768,7 @@ export class AttentionRegistry {
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
   readonly #handedOverCalls = new Set<RequestId>();
+  readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
   readonly #scriptSkippedLogins = new Map<string, string>();
 
   constructor(options: AttentionRegistryOptions) {
@@ -1856,6 +1858,51 @@ export class AttentionRegistry {
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
+  readonly #checkLoginBeforeTakeover = Effect.fn("AttentionRegistry.checkLoginBeforeTakeover")(function* (
+    this: AttentionRegistry,
+    tab: BrowserTab,
+    params: DynamicToolCallParams,
+    answerBeforeMs: number | undefined,
+  ) {
+    const vault = this.#passwordVault;
+    const url = websiteUrl(tab.url);
+    if (!vault?.connected() || !url || !isWebProtocol(url) || tab.httpSignIn || !tab.ownerAgentId) return null;
+    const { turnId, threadId } = params;
+    const previous = this.#loginChecks.get(tab.id);
+    if (previous?.threadId === threadId && previous.turnId === turnId && previous.origin === url.origin)
+      return previous.pending ? browserTakeoverError("A saved login check is in progress. Wait for its result.") : null;
+    const check = { threadId, turnId, origin: url.origin, pending: true };
+    this.#loginChecks.set(tab.id, check);
+    const listed = yield* Effect.result(vault.loginsFor(url.origin, tab.ownerAgentId)).pipe(
+      Effect.timeoutOrElse({
+        duration: Math.min(answerBeforeMs ?? Infinity, TAKEOVER_LOGIN_CHECK_LIMIT_MS),
+        orElse: () => Effect.succeed(null),
+      }),
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
+    );
+    const current = this.#browser.listTabs().find((candidate) => candidate.id === tab.id);
+    if (
+      this.#loginChecks.get(tab.id) !== check ||
+      !current ||
+      current.ownerAgentId !== tab.ownerAgentId ||
+      websiteUrl(current.url)?.origin !== url.origin ||
+      !this.#browser.toolCanUseTab(params, tab.id)
+    )
+      return browserTakeoverError("The tab or turn changed. Check the current tab before you continue.");
+    if ([...this.#takeovers.values()].some((pending) => pending.request.tabId === tab.id))
+      return browserTakeoverError(TAKEOVER_ALREADY_WAITING);
+    if (!listed || current.httpSignIn) return null;
+    const logins = Result.isFailure(listed) ? listed.failure.logins : listed.success;
+    if (!logins?.length) return null;
+    return browserTakeoverError(
+      "No takeover started. This site has saved logins. For a sign-in, call openbot_browser.list_logins on this tab now. Use only the account for the task. Type its username and call submit_secret with its exact id as loginId for a password or authenticator code. Check the result and continue. If the step needs a person, such as a passkey, call request_takeover again.",
+    );
+  }).bind(this);
+
   readonly surfaceBrowserTakeover = Effect.fn("AttentionRegistry.surfaceBrowserTakeover")(function* (
     this: AttentionRegistry,
     client: AgentClient,
@@ -1881,6 +1928,7 @@ export class AttentionRegistry {
       this.#heldTakeoverResults.delete(heldKey);
       if (held.turnId === turnId) return held.result;
     }
+    let answerBeforeMs = request.answerBeforeMs;
     const waiting = [...this.#takeovers].find(([, pending]) => pending.request.tabId === tabId);
     if (waiting) {
       const [waitingId, pending] = waiting;
@@ -1898,7 +1946,7 @@ export class AttentionRegistry {
         else delete pending.subagent;
         this.#routines.markNeedsAttention(turnId);
         this.#emitRuntimeSnapshot();
-        return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+        return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
       }
       if (
         !pending.detached ||
@@ -1912,13 +1960,31 @@ export class AttentionRegistry {
       pending.providerRequestId = request.id;
       pending.resolve = call.resolve;
       delete pending.detached;
-      return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+      return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
     }
     if (params.tool === "request_takeover" && this.#messagingRequestTurn(agentId, turnId))
       return browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED);
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
     const reason = getString(args, "reason");
+    if (params.tool === "submit_secret") {
+      const url = websiteUrl(tab.url);
+      if (url) this.#loginChecks.set(tabId, { threadId: publicThreadId, turnId, origin: url.origin });
+    } else if (tab.ownerAgentId === agentId && !isOneOf(BROWSER_TAKEOVER_REASONS, reason)) {
+      const started = Date.now();
+      const next = yield* this.#checkLoginBeforeTakeover(
+        tab,
+        {
+          ...params,
+          threadId: publicThreadId,
+          ownerAgentId: agentId,
+        },
+        answerBeforeMs,
+      );
+      if (answerBeforeMs !== undefined) answerBeforeMs = Math.max(0, answerBeforeMs - (Date.now() - started));
+      if (next) return next;
+      if (request.signal?.aborted || !client.running) return browserTakeoverExpiredResult();
+    }
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,
@@ -2018,20 +2084,20 @@ export class AttentionRegistry {
         }
       }
     });
-    return yield* this.#awaitBrowserTakeover(requestId, pending, request, call.completion, show);
+    return yield* this.#awaitBrowserTakeover(requestId, pending, answerBeforeMs, call.completion, show);
   }).bind(this);
 
   #awaitBrowserTakeover<E, R>(
     requestId: RequestId,
     pending: PendingBrowserTakeover,
-    request: AppServerRequest,
+    answerBeforeMs: number | undefined,
     completion: Deferred.Deferred<DynamicToolResult>,
     show: Effect.Effect<void, E, R>,
   ): Effect.Effect<DynamicToolResult, E, R> {
     const detach =
-      request.answerBeforeMs === undefined
+      answerBeforeMs === undefined
         ? undefined
-        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), request.answerBeforeMs);
+        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), answerBeforeMs);
     const release = setTimeout(
       () => this.#releaseBrowserTakeover(requestId, pending),
       Math.max(0, pending.releaseAt - Date.now()),
@@ -2480,10 +2546,19 @@ export class AttentionRegistry {
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
     if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
+    const url = websiteUrl(tab.url);
+    const check = { threadId: params.threadId, turnId: params.turnId, origin: url?.origin ?? "", pending: true };
+    if (url) this.#loginChecks.set(tabId, check);
     const listed = yield* Effect.result(
       this.#passwordVault
         ? this.#passwordVault.loginsFor(tab.url, tab.ownerAgentId ?? undefined)
         : Effect.succeed(null),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
     );
     const unreadable = Result.isFailure(listed) ? listed.failure.sources : undefined;
     if (Result.isFailure(listed) && !unreadable) {
@@ -2790,6 +2865,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const [tabId, check] of this.#loginChecks) {
+      if (check.turnId === turnId) this.#loginChecks.delete(tabId);
+    }
     for (const [requestId, pending] of this.#prompts) {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
@@ -3117,6 +3195,9 @@ export class AttentionRegistry {
     }
     for (const [key, held] of this.#heldTakeoverResults) {
       if (!tabs.some((tab) => tab.id === held.tabId)) this.#heldTakeoverResults.delete(key);
+    }
+    for (const tabId of this.#loginChecks.keys()) {
+      if (!tabs.some((tab) => tab.id === tabId)) this.#loginChecks.delete(tabId);
     }
     for (const tabId of this.#scriptSkippedLogins.keys()) {
       if (!tabs.some((tab) => tab.id === tabId)) this.#scriptSkippedLogins.delete(tabId);

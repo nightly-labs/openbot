@@ -343,7 +343,13 @@ export class ExtensionSignInService {
     );
     const now = this.#now();
     if (!row) return { status: "expired" };
-    if (row.status === "pending") return { status: row.expires_at > now ? "pending" : "expired" };
+    if (row.status === "pending") {
+      if (row.expires_at <= now) return { status: "expired" };
+      if (row.user_id !== null) {
+        yield* this.#notify.pending(row.user_id, row.id, requestBookmarkD1(this.#database), now);
+      }
+      return { status: "pending" };
+    }
     if (row.status !== "approved") return { status: row.status };
     if (row.user_id === null || row.code_issued_at !== null || row.expires_at + CODE_PICKUP_MS <= now) {
       return { status: "expired" };

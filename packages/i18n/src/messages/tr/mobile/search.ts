@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/search";
 
 export const messages = {
-  "mobile.search.clear": "Aramayı temizle",
+  "mobile.search.clear": "Aramayı sil",
   "mobile.search.close": "Aramayı kapat",
   "mobile.search.goTo": "Git",
   "mobile.search.placeholder": "Ara veya dizi başlatmak için @ yaz",
@@ -34,14 +34,14 @@ export const messages = {
   "mobile.search.clearFilter": "Filtreyi temizle",
   "mobile.search.seeAll": "Tümünü gör",
   "mobile.search.seeAllLabel": "Tümünü gör: {section}",
-  "mobile.search.emptyTitle": "Eşleşen sonuç yok",
-  "mobile.search.emptyBody": "Farklı bir arama deneyin.",
+  "mobile.search.emptyTitle": "Sonuç bulunamadı",
+  "mobile.search.emptyBody": "Başka bir arama deneyin.",
   "mobile.search.hintTitle": "Mesajlarda ara",
   "mobile.search.hintBody": "Bir ajan sohbetindeki bir mesajdan bir sözcük yazın.",
   "mobile.search.loading": "Aranıyor…",
   "mobile.search.failedTitle": "Tüm sonuçlar yüklenemedi",
-  "mobile.search.errorBody": "Bu bilgisayarla olan bağlantıyı kontrol edin, ardından tekrar deneyin.",
-  "mobile.search.showMore": "Daha fazla mesaj göster",
+  "mobile.search.errorBody": "Bu bilgisayarla bağlantıyı kontrol edip tekrar deneyin.",
+  "mobile.search.showMore": "Daha çok mesaj göster",
   "mobile.search.showMoreFiles": "Daha fazla dosya göster",
   "mobile.search.youWrote": "Siz: {text}",
   "mobile.search.authorText": "{author}: {text}",

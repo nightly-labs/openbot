@@ -224,7 +224,11 @@ async function startHost(): Promise<Host> {
   const preference = createCrmPreferenceStore(crmPreferencePath);
   await Effect.runPromise(preference.load());
   const crm = await Effect.runPromise(
-    createCrm({ database, settings: crmSettingsStore(preference), changed: () => agents.notifyCrmChanged() }),
+    createCrm({
+      database,
+      settings: crmSettingsStore(preference),
+      changed: (customerIds) => agents.notifyCrmChanged(customerIds),
+    }),
   );
   const server = new TeamApiServer({
     store: team,

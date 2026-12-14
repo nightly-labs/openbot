@@ -307,6 +307,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Anuluj odpowiedź",
   "mobile.chat.composer.messageAgent": "Wiadomość do: {name}",
   "mobile.chat.composer.pasteFailed": "Nie udało się załączyć wklejonego tekstu",
+  "mobile.chat.composer.suggestionUse": "Spacja, aby użyć",
+  "mobile.chat.composer.suggestionHint": "Sugerowana wiadomość: {text}. Wpisz spację, aby jej użyć.",
   "mobile.chat.voice.listening": "Słucham…",
   "mobile.chat.liveVoice.start": "Rozpocznij rozmowę głosową",
   "mobile.chat.liveVoice.status": "{name} · {phase}",
