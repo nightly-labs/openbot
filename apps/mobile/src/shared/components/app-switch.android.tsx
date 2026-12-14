@@ -12,10 +12,10 @@ export function AppSwitch({ value, onValueChange, label, disabled }: SwitchProps
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
-      className="min-h-12 min-w-0 flex-1 flex-row items-center gap-3"
+      className="min-w-0 flex-row items-center gap-3"
       onPress={() => onValueChange(!value)}
     >
-      <Typography.Paragraph className="min-w-0 flex-1">{label}</Typography.Paragraph>
+      <Typography.Paragraph className="min-w-0 shrink grow">{label}</Typography.Paragraph>
       <Switch
         accessible={false}
         importantForAccessibility="no-hide-descendants"
