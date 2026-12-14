@@ -1134,7 +1134,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       return (
         (thread.backgroundTasks > 0 &&
           thread.backgroundRoster.some((task) => startedByTurns(thread.taskTurns.get(task.id)))) ||
-        (thread.awaitsResultTurn && thread.endedTaskTurns.some(startedByTurns))
+        thread.endedTaskTurns.some(startedByTurns)
       );
     });
   }

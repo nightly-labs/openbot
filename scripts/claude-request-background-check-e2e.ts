@@ -23,7 +23,8 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
-mkdirSync(home, { recursive: true });
+process.env.CLAUDE_CONFIG_DIR = join(home, ".claude");
+mkdirSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
