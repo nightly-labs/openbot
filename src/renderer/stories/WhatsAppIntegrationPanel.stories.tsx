@@ -120,6 +120,8 @@ export const Paused: Story = { args: args([number({ enabled: false, state: "paus
 
 export const LoggedOut: Story = { args: args([number({ state: "invalid_token" })], [PERSONAL]) };
 
+export const Reconnecting: Story = { args: args([number({ state: "reconnecting" })], [PERSONAL]) };
+
 type DialogStory = StoryObj<typeof WhatsAppLinkDialog>;
 
 const LINK_QR: WhatsAppLinkState = {
