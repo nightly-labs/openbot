@@ -523,6 +523,7 @@ async function ingressRoutesReadHost({ target, machineToken }: Prepared, cuts?: 
     { ...evidence(issued), found },
   );
   if (!cuts) return;
+  const replicaStart = target.hostReplicaSql.length;
   const ownerRoutes = await traced(
     target,
     () =>
@@ -531,15 +532,21 @@ async function ingressRoutesReadHost({ target, machineToken }: Prepared, cuts?: 
         .issueIngressTickets(HOST, machineToken, new Set(["webhook", "telegram"]), "keep"),
     "request-replica",
   );
+  const hostReplicaRoutes = hostTableReads(target.hostReplicaSql.slice(replicaStart)).filter((statement) =>
+    /\b(webhook_routes|telegram_chat_routes)\b/.test(statement),
+  );
   const owned = ownerRoutes.result.ok ? ownerRoutes.result.value.routes : null;
   const ownedFound = {
     telegram: owned?.telegram && "chats" in owned.telegram ? owned.telegram.chats.join() : null,
     webhook: owned?.webhook && "routes" in owned.webhook ? owned.webhook.routes.join() : null,
   };
   check(
-    `issueIngressTickets with TRUTH_ADD_BACK_CUTS=${cuts} and only webhook and Telegram routes: the routes come from HOST_DB`,
-    hostRead(ownerRoutes) && ownedFound.telegram === TELEGRAM_CHAT && ownedFound.webhook === WEBHOOK_ROUTE,
-    { ...evidence(ownerRoutes), found: ownedFound },
+    `issueIngressTickets with TRUTH_ADD_BACK_CUTS=${cuts} and only webhook and Telegram routes: the routes come from a HOST_DB replica session`,
+    hostRead(ownerRoutes) &&
+      hostReplicaRoutes.length > 0 &&
+      ownedFound.telegram === TELEGRAM_CHAT &&
+      ownedFound.webhook === WEBHOOK_ROUTE,
+    { ...evidence(ownerRoutes), hostReplicaRoutes, found: ownedFound },
   );
 }
 
