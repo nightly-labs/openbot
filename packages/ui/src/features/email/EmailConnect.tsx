@@ -69,7 +69,7 @@ function SecuritySelect(props: { value: EmailSecurity; onChange: (value: EmailSe
         <SelectTrigger size="sm" class="email-connect-select" aria-labelledby={labelId}>
           <SelectValue<EmailSecurity>>{() => text(props.value)}</SelectValue>
         </SelectTrigger>
-        <SelectContent />
+        <SelectContent class="email-security-menu" />
       </Select>
     </div>
   );
