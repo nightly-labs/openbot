@@ -71,6 +71,10 @@ export class AgentWaits {
     this.#changed(agentId);
   }
 
+  hasOpenWaitInChat(agentId: string, chat: string | null): boolean {
+    return this.#store.list(agentId).some((wait) => this.#requestChatOf(wait) === chat);
+  }
+
   sideThreadOfWait(agentId: string, waitId: string): string | null {
     const wait = this.#store.get(agentId, waitId);
     if (!wait || (wait.wakeDeliveryId && this.#isPending(wait.wakeDeliveryId))) return null;
