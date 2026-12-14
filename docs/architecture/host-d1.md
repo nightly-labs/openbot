@@ -825,11 +825,9 @@ Write-mode blockers outside these paths:
 - `billing-service.ts` (`#syncCustomServer`, which writes `custom_server_offers` on the main D1).
 - `remote-control-plane.ts` (`deleteHost` through `removeHost`, see
   [Host removal and owner change](#host-removal-and-owner-change)).
-- The account session revoke sweep blocks `write` mode for `startSession` (`#startOrderedSession`).
-  `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) reads and ends the remote sessions of a
-  revoked account session only on the main D1. In `write` mode, a revoke that runs after the second
-  main read of `startSession` does not end the new `HOST_DB` row. The auth event outbox (PR #30811,
-  not done) must move this sweep to `HOST_DB` first.
+- `startSession` (`#startOrderedSession`): in `write` mode, a revoke that runs after the second main
+  read of `startSession` does not see the new `HOST_DB` row. The account revoke sweep ends that row
+  at a later cron tick, see [Account session revoke in `write` mode](#account-session-revoke-in-write-mode).
 
 `checkout` has no main guard statement. Its server write is in `#provision` or
 `#assignPoolMachine`, which run after the payment sync.
@@ -1213,12 +1211,6 @@ Open points for the step that sets the option:
 
 ##### Left on the main D1
 
-- `endAccountSession` and `#revokeEndingRemoteSessions` of `D1AuthRepository`: the batch revokes the
-  account session on the main D1 and ends its remote sessions on `HOST_DB`. With the host step
-  first, a new remote session can start on the account session that is still valid. With the main
-  step first, a stop before the host step leaves open remote sessions, and nothing retries it. These
-  need a sweep that ends the remote sessions of revoked account sessions. The batch shares its SQL
-  with `endUserSessions`, so the scan entry has no `writeModeTest`.
 - `host-truth-outbox.ts`: the truth copy writes its end events on the main D1 with fixed event ids.
   See [Truth copy in `write` mode](#truth-copy-in-write-mode).
 
@@ -1250,12 +1242,111 @@ batch path on the same split databases. It checks that:
 
 It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
 
+#### Account session revoke in `write` mode
+
+These functions revoke an account session and end its remote sessions:
+
+- `revokeSession`, `revokeMobileSession`, `revokeAccountSession`, `closeAccount` and
+  `revokeMobileAuthDevice` of `D1AuthRepository` (`#revokeEndingRemoteSessions`).
+- `endAccountSession` of `RemoteControlPlane` (`#endPushedSessions`).
+
+Without the option (`hostTruth` of `D1AuthRepository`, `hostTruthDatabase` of `RemoteControlPlane`),
+each function runs its current batch on the main D1 with the same SQL, so production does not
+change.
+
+With the option, the order is:
+
+1. Revoke the account session on the main D1. This step decides the result of the call. When it
+   fails, nothing changes on `HOST_DB`.
+2. Read the user and the token hash of each revoked account session on the primary of the main D1.
+3. End the open remote sessions of these account sessions on `HOST_DB`, in one batch with their end
+   events in `host_auth_events`. With `AUTH_EVENT_PUSH`, the push sends the events first, as on the
+   other host paths.
+
+The main step is first, so a new remote session cannot start on an account session that the call
+revokes: `startSession` reads the account session on the main D1. When the host step fails, the
+call logs a warning without the cause and returns the main result. The open remote sessions stay
+open on `HOST_DB` until the sweep ends them.
+
+The main trigger `auth_session_revokes_remote_sessions` (migration 0018) still ends the old main copy
+of the remote sessions and writes events to `remote_auth_events`. These events are for sessions
+that the host step also ends. Signal applies each event by its content, so a second copy changes
+nothing.
+
+##### Sweep
+
+`sweepRevokedAccountRemoteSessions` (`remote-control-plane.ts`) ends open `HOST_DB` remote sessions
+whose account session is revoked or deleted on the main D1. `deliverDueRemoteAuthEvents` runs it in
+the cron (each minute) only when it gets the host outbox. Production does not pass the host outbox
+yet, so the sweep does not run. Each tick:
+
+1. Reads the cursor from `host_account_revoke_sweep`.
+2. Reads at most `ACCOUNT_REVOKE_SWEEP_LIMIT` (50) open remote sessions after the cursor, in
+   `session_id` order. The read uses the partial index `remote_sessions_open_sweep`.
+3. Reads the live account sessions of these token hashes on the primary of the main D1
+   (the unique index on `token_hash`).
+4. Ends each remote session whose account session is not live or has another user, in one batch
+   with its end events in `host_auth_events` and the new cursor. After a page with fewer than 50
+   rows, the cursor goes back to the start.
+
+A sweep failure does not stop the host outbox drain. One pass over all open remote sessions takes
+one tick for each 50 open sessions. Remote sessions without `auth_session_hash` (from before
+migration 0018) have no account session to check, so the sweep keeps them open.
+
+`apps/auth-api/migrations-hosts/0004_host_account_revoke_sweep.sql` adds the cursor table
+`host_account_revoke_sweep` (one row) and the index `remote_sessions_open_sweep` on
+`remote_sessions(session_id, user_id, auth_session_hash) WHERE ended_at IS NULL`. The migration only
+adds objects. The cursor table is not in `HOST_D1_TABLES`.
+
+##### Auth checks on the main D1
+
+Remote session auth checks the account session on the main D1. Thus an open `HOST_DB` remote session
+of a revoked account session does not give access while it waits for the sweep:
+
+- `validateResumeClaims` and the batch validation call `sessionsSignedIn`, which checks the account
+  session through `#copiedClaimsMatch` and `#signInLive`, and `#objectSessionsLive`.
+- `startSession` checks that the account session is live (`accountSessionLive` and the `EXISTS`
+  guard).
+
+Limits of these checks:
+
+- `#signInLive` accepts a host-state copy with `auth_live = 1` for up to
+  `HOST_STATE_SIGN_IN_RECHECK_MS` (60 seconds) after it was written. When the host step fails, no
+  host truth sync changes this copy, so a resume can pass for up to 60 seconds after the revoke.
+- A remote session without `auth_session_hash` counts as signed in.
+- `#replicaTokenOwners` reads a replica of the main D1. Not confirmed: the effect of replica lag on
+  this read. Looked in `remote-control-plane.ts` only.
+
+##### Test
+
+`bun run test:host-d1-account-revoke-sweep`
+(`apps/auth-api/scripts/host-d1-account-revoke-sweep-e2e.ts`) runs each function above on a local
+main D1 and a local `HOST_DB` (two separate `node:sqlite` databases), with `AUTH_EVENT_PUSH` off and
+on. It checks that:
+
+- Without the option, each function sends no statement to `HOST_DB`, and the main statements are
+  the same as in `host-d1-account-revoke-sweep.unset.json`. The fixture comes from the code before
+  this change. `RECORD_UNSET_STATEMENTS=1` records it again.
+- With the option, the main revoke comes before the first host statement, the remote sessions end
+  on `HOST_DB`, and their events go to `host_auth_events` (push off) or to Signal (push on).
+- When the host step fails, the call still revokes the account session, and the next cron tick ends
+  the open remote sessions through the sweep. A remote session without `auth_session_hash` stays
+  open.
+- The sweep keeps the remote sessions of a live account session.
+- The sweep runs only with the host outbox.
+- With 120 open remote sessions of revoked account sessions, each tick ends at most 50, and the
+  cursor goes back to the start after the last page.
+- The sweep reads and the scope reads use indexes (`EXPLAIN QUERY PLAN` has no table scan of
+  `remote_sessions` or `auth_sessions`).
+
+It writes `.openbot-build/host-d1-account-revoke-sweep/report.json`.
+
 #### All kept writes
 
 | Plan | Statements |
 | --- | --- |
 | Done: the host rows and their event in one batch on `HOST_DB`. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endSession`, `endUserSessions`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `revokeHostCredential`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`) |
-| Auth event outbox, not done: the account session revoke and the remote session ends need a sweep first. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) |
+| Done: revoke the account session on the main D1, then end the remote sessions on `HOST_DB`; the cron sweep ends what a failed host step left open. Test: `test:host-d1-account-revoke-sweep`. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) |
 | Done: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. Test: `test:host-d1-main-guard`. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#deleteExpired`, `deleteForRefund`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, `startSession`) |
 | Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
 | Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
