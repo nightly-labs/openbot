@@ -121,6 +121,9 @@ export const messages = {
     "Deze server ondersteunt geen Codex live spraak. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.geminiLiveVoiceUnsupported":
     "Deze server ondersteunt geen Gemini live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.clientComputerUnsupported":
+    "Deze server ondersteunt geen gedeelde computers. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.clientComputerCommandUnknown": "De agent wacht niet meer op deze actie op je computer.",
   "error.team.routineFlowsUnsupported":
     "Deze server ondersteunt geen routineflows. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineCanvasTooLarge":

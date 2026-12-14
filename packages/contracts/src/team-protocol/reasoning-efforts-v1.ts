@@ -1,4 +1,5 @@
 import { type AgentReasoningEffort, isReasoningEffort, legacyReasoningEffort } from "../ipc-agent-identity";
+import { copyJsonValue } from "../json-value";
 
 export const TEAM_REASONING_EFFORTS_CAPABILITY = "reasoning-efforts-v1";
 
@@ -32,7 +33,7 @@ export function withLegacyReasoningEfforts<T>(value: T): T | JsonValue {
 
 export function withMappedReasoningEfforts<T>(value: T, mapping: TeamReasoningEffortMapping): T | JsonValue {
   if (!hasMappedReasoningEffort(value, "", mapping)) return value;
-  const json: JsonValue = JSON.parse(JSON.stringify(value));
+  const json: JsonValue = copyJsonValue(value);
   return mappedEfforts(json, mapping);
 }
 

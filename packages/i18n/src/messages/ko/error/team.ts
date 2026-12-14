@@ -117,6 +117,9 @@ export const messages = {
     "이 서버는 Codex 라이브 음성을 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
   "error.team.geminiLiveVoiceUnsupported":
     "이 서버는 Gemini 라이브 음성을 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+  "error.team.clientComputerUnsupported":
+    "이 서버는 공유 컴퓨터를 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+  "error.team.clientComputerCommandUnknown": "에이전트가 더 이상 내 컴퓨터에서 이 작업을 기다리지 않아요.",
   "error.team.routineFlowsUnsupported":
     "이 서버는 루틴 플로우를 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
   "error.team.routineCanvasTooLarge":

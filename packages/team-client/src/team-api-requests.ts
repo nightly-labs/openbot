@@ -165,6 +165,7 @@ import {
   type RoutineRunPlaceEntry,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { VOICE_AGENT_PREPARE_ROUTE } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WORKFLOW_BUILDER_ROUTES } from "@openbot/contracts/team-protocol/workflow-builder-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
@@ -291,6 +292,13 @@ export const clearAgentContext = Effect.fn("TeamClient.clearAgentContext")(funct
   agentId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", CONTEXT_RESET_ROUTES.clear, ignoreResponse, { agentId }));
+});
+
+export const prepareVoiceAgent = Effect.fn("TeamClient.prepareVoiceAgent")(function* (
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() => request("POST", VOICE_AGENT_PREPARE_ROUTE, ignoreResponse, { agentId }));
 });
 
 export const startLiveVoice = Effect.fn("TeamClient.startLiveVoice")(function* (

@@ -1,20 +1,26 @@
-# OpenBot
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/auth-api/public/email/logo-felt-light.png">
+    <img src="apps/auth-api/public/email/logo-felt-dark.png" alt="OpenBot" width="216">
+  </picture>
+</h1>
 
-[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
+<p align="center">
+  <strong>Run a team of AI agents on your computer.</strong><br>
+  Bring Codex, Claude Code, Gemini and Grok together in one local-first desktop workspace.
+</p>
 
-OpenBot is a local-first desktop workspace for persistent AI teammates. It supports the local
-[Codex App Server](https://learn.chatgpt.com/docs/app-server) and
-[Claude Code](https://code.claude.com/docs/en/overview), plus [Grok CLI](https://docs.x.ai/build/overview),
-OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
-[Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli), [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP. It gives every agent its own workspace and
-conversation, and provides local queues, file transfers, an embedded browser, and agent-to-agent
-messaging in one desktop app.
+<p align="center">
+  <a href="https://github.com/nightly-labs/openbot/releases/latest"><strong>Download</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://openbot.run/#demo">Try the demo</a>
+  &nbsp; · &nbsp;
+  <a href="docs/self-hosted-server.md#install-from-the-app">Self-host</a>
+</p>
 
-OpenBot is ready for production use. A new release ships almost every day.
+[![Atlas, Pulse and Scout plan Friday's launch in a shared OpenBot channel](apps/auth-api/public/openbot-demo.png)](https://openbot.run/#demo)
 
-**[Download the desktop app](https://github.com/nightly-labs/openbot/releases/latest)** ·
-**[Run OpenBot on your own server](docs/self-hosted-server.md#install-from-the-app)**
+<p align="center"><em>In the demo, choose where to announce Friday's launch. Atlas builds a plan with the team.</em></p>
 
 > [!WARNING]
 > Agents run with `danger-full-access` and `approvalPolicy: never`. They can read and modify files,
@@ -25,13 +31,29 @@ OpenBot is ready for production use. A new release ships almost every day.
 ## What works
 
 - Prompt-driven agent creation and editing on desktop and mobile, with editable instructions, avatar, and section review before saving.
-- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
+- Each agent keeps its own session, conversation and local workspace. OpenBot supports the local
+  [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Claude Code](https://code.claude.com/docs/en/overview),
+  plus [Grok CLI](https://docs.x.ai/build/overview), OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli),
+  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+  [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli),
+  [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
+- [Chat in Obsidian](#obsidian-plugin) with an agent. Attach a note or only the text you select.
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
 - A persistent embedded browser that agents can open, inspect, and control.
+- Ask about the screen. Press `Option+Space` on Mac or `Alt+Q` on Windows or Linux.
+  On Mac, click the OpenBot icon in the menu bar and select **Ask about the screen**.
+  To show the icon, turn on **Settings > App behavior > Show OpenBot in the menu bar**.
+  The Agent Dock chat menu has the same action. Click a highlight or drag to select an area.
+  Use the pencil to add marks or hide details. Check the agent and
+  server, then type or dictate a question. Only the marked selection goes to the main chat.
+  The reply opens in the Agent Dock when available, or in a floating chat. Press `Esc` to leave
+  the editor or cancel the selection. In **Settings > Keyboard**, click the keys beside
+  **Ask about the screen** and press a new shortcut. Press `Esc` to cancel. Use **Reset**
+  to restore the default. The switch turns off only the shortcut.
 - Optional Computer Use on macOS, Windows and Linux through the `cua-driver` binary in the release, which OpenBot starts as its own child process and gives to every provider.
 - Per-agent model, reasoning, profile, notification, browser, and panel state.
 - Local data and privacy-safe diagnostics exports from the account menu.
@@ -43,6 +65,8 @@ Kimi connects to Moonshot AI, Devin connects to Cognition, GitHub Copilot connec
 visited pages use the network, and installed plugins may connect to their own services.
 
 ## Install
+
+OpenBot is ready for production use. A new release ships almost every day.
 
 OpenBot supports macOS 13 or newer on Apple silicon or Intel, Windows 10 or newer on x64 systems, and x64
 or arm64 Linux as an AppImage.
@@ -305,7 +329,26 @@ For setup problems, data reset, and uninstall instructions, see
 [Troubleshooting](docs/TROUBLESHOOTING.md). OpenBot's data and network behavior is documented in
 [Privacy](PRIVACY.md).
 
+## Obsidian plugin
+
+Install [OpenBot for Obsidian](https://community.obsidian.md/plugins/openbot) from **Settings → Community plugins**.
+Run **OpenBot: Open chat** in the Obsidian command palette. Sign in with an email code.
+Choose a server and an agent. Type a message. Use **Attach note** or **Attach selection** to
+add text from the open Markdown note. Review the attachment before you select **Send**.
+
+You need an OpenBot account and access to a server. You can run the server on your computer
+or a VPS. Hosting and model providers can charge for use. You do not need Obsidian Sync or
+a vault API plugin.
+
+The plugin uses the account service for sign-in and server access. Signal sets up WebRTC
+or an encrypted relay connection to the server. Your agent and its provider receive the message
+and any text you attach. The plugin sends no analytics. See the [privacy notice](PRIVACY.md#obsidian-plugin)
+for server data use and the [plugin guide](apps/obsidian-plugin/README.md) for installation,
+self-hosting and testing. The [PolyForm Noncommercial License 1.0.0](LICENSE) applies.
+
 ## Development
+
+[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
 
 Development requires stable [Bun](https://bun.sh/) 1.4.2, Node.js 24 (the version in `.nvmrc`, matching
 the Node that Electron bundles - run `nvm use`), and at least one supported agent CLI.
@@ -423,6 +466,8 @@ When a dev command or the dev app does not behave as expected, read
 | `bun mobile:ios:rocketsim` | Start RocketSim and build and launch the iOS simulator app with RocketSim Connect. See [mobile setup](apps/mobile/README.md#development). |
 | `bun run mobile:go:tunnel` | Start the mobile app in Expo Go through a Metro tunnel and clear the cache. The OpenBot API and Signal still need their own reachable addresses. |
 | `bun run dev:api` | Start the TanStack Start API and its local D1 database on `127.0.0.1:3100`. |
+| `bun run --cwd apps/obsidian-plugin build` | Package the Obsidian sidebar in `apps/obsidian-plugin/dist/openbot.zip`. |
+| `bun run test:obsidian -- --obsidian=<executable> --auth-api=<local-url> --server=<name> --agent=<name> --allow-mutations` | Test the plugin in a new vault. Send a sample selection to a development agent. |
 | `bun run --cwd apps/browser-extension build` | Build the Chrome extension into `apps/browser-extension/dist`; load that folder in `chrome://extensions` with **Load unpacked**. With `-- --mode development` and `VITE_OPENBOT_API_URL=<local Auth API>`, it uses the local stack. `bun scripts/browser-extension-e2e.ts` drives it against `bun run dev`. |
 | `bun run dev:apns-key -- <AuthKey_ID.p8> [KEY_ID]` | Save an Apple Push Notification service key in ignored development state, so the local Auth API sends iPhone Live Activity updates. The local server forwards them to Apple over HTTP/2. Restart `bun run dev` after it. |
 | `bun run api:start` | Build and preview the Cloudflare Worker locally. |
@@ -462,6 +507,7 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run dev:memory` | Measure the running dev app's memory once: resident memory per process kind (main, renderer, GPU, provider CLIs and their MCP servers), with the dev tooling kept out of the app total, plus JS heap and DOM counters per page. `--label=<name>`, `--out=<name>.json` (always under `.openbot-build/dev-automation/memory/`) and `--heap-snapshot=<target-id\|url-substring>` to also write a V8 heap snapshot of one page to that directory. Read-only. Do not open views with `dev:automation` before a measurement: its Playwright script keeps detached DOM alive, which looks like a leak. Click with CDP `Runtime.evaluate` instead. |
 | `bun run dev:bench` | Run repeatable RAM and CPU scenarios on the built app (`bun run build` first). Each run seeds a bench profile of its own, starts the built app, samples the process tree every second (resident memory, macOS physical footprint and CPU per process kind, provider memory per CLI) with the main-process and page heaps, drives the scenario, and reads a settled state after garbage collection. `--scenario=<id\|prefix\|all>` (required; without it the command lists the scenarios), `--runs=<n>` (default 3; the report shows the median and range), `--label=<name>`, `--compare=<report.json>`, `--cpu-profile` (records the app window's JavaScript for 15 s after the first run settles, as a `.cpuprofile` for DevTools), `--frames` (counts frames slower than 17 ms and 50 ms while the scenario runs; the loop keeps the renderer drawing, so CPU readings rise) and `--call-counts` (V8 call counts per function while the scenario runs, top 25 in a `-call-counts.json` file; slows JavaScript). Every run also reports the startup marks (`startup.*`, ms) and the app window's layout and style recalculation counts, script and task time, and long tasks (`render.*`). Reports go to `.openbot-build/dev-automation/bench/`. Turn scenarios (`s5` to `s9`) use the real claude, opencode and grok CLIs and spend model quota. `s14-agents-100` streams 96 agents at once with a fake Codex (`scripts/dev-automation/bench-fake-codex.ts`) and spends no quota; it reports main-process CPU and event-loop delay and the app window's busy time and lag while the agents stream (`stream.*`), and with `OPENBOT_BENCH_PROFILE_STREAM=1` it writes a `.cpuprofile` of the main process and of the app window for that time. It never touches a dev instance or your own profile, and `bun run dev:stop` stops an app a failed run left behind. |
 | `bun run perf:remote` | Measure how fast a remote client gets into the workspace, and which host requests it sends before and after that point. Start `OPENBOT_DEV_SYNC_PROFILE=1 bun run dev:test-client` in this worktree first. The web runs sign in to `/app` as the dev host user and open it in a new browser context each time; the desktop run reads the cold start of the test client, and with `--allow-mutations` each further run reloads its window. `--clients=desktop-start` restarts only the test client (with `--allow-mutations`) and measures from its main process start. `--latency=<ms>` delays the web page's requests and data channel; start the stack with `OPENBOT_DEV_RTT_MS=<ms>` for the same delay in the desktop client, and with `OPENBOT_DEV_CLIENT_TRANSPORT=webrtc` to connect the test client over WebRTC as the dev host user. `--runs=<n>` (default 5), `--label=<name>`, `--clients=web,desktop,desktop-start`, `--api=<url>`, `--compare=<report.json>`, `--browser-executable=<path>`. Writes `report.json` and `waterfall.md` to `.openbot-build/remote-sync-perf/<label>/`. See [remote connect measurement](docs/architecture/servers.md#remote-connect-measurement). |
+| `bun run perf:long-transcript` | Measure the web client with a long chat in Storybook: the open time, loading all older pages with the mouse wheel, scrolling, and a reply that streams at the bottom. Start `bun run storybook` first and pass `--storybook=<url>`. `--messages=160,1000,5000` (even numbers), `--content=rich` (Markdown, code blocks, tables and turn traces; `plain` is the `perf:web` data), `--tokens=<n>` (default 2000), `--phases=history,wheel,stream` (`wheel` needs `history`), `--runs=<n>` (default 3), `--cpu=<slowdown>`, `--out=<folder>`, `--browser-executable=<path>`. Writes `report.json` to `.openbot-build/<folder>/`. |
 | `bun run check` | Run Biome, both typechecks, offline tests, the browser smoke test, and the production build. |
 | `bun run typecheck` | Check all 15 projects in parallel with a separate incremental cache for each project in this worktree. |
 | `bun run knip:check` | Find unused files, exports, and types, unused or unlisted dependencies, and unresolved imports in all workspaces. CI runs it. |
@@ -746,6 +792,8 @@ gives Synthetify Labs a license to use the contribution. Community behavior is g
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License and attribution
+
+[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
 
 Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
 

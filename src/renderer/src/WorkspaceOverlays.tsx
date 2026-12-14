@@ -7,6 +7,7 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { CLIENT_COMPUTER_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
@@ -30,6 +31,7 @@ import { createEffect, createMemo, createSignal, Loading, onCleanup, Show, untra
 import { actionToast } from "./action-toast";
 import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
+import { ProviderSignInDialogs } from "./components/ProviderSignInDialogs";
 import { useAuth } from "./features/account/account-context";
 import { ExtensionSignInPrompt } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
@@ -136,6 +138,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <LeaveServer />
       <RestartServer />
       <ServerSettings />
+      <TransferSignInDialogs />
       <AppSettings account={props.account} />
       <GlobalMessageSearch />
       <RemoteDesktop />
@@ -555,6 +558,11 @@ function RestartServer() {
       restoreFocusTarget={restartRestoreTarget()}
     />
   );
+}
+
+function TransferSignInDialogs() {
+  const { connection } = useProviders();
+  return <ProviderSignInDialogs api={connection} opener="transfer" />;
 }
 
 function ServerSettings() {
@@ -1068,7 +1076,7 @@ function ServerSettings() {
           instanceTransfer={
             server().kind === "local"
               ? {
-                  onSignIn: (provider) => void connection.connect(provider),
+                  onSignIn: (provider) => void connection.connect(provider, "transfer"),
                   history: true,
                   fullCopy: true,
                   copy: copyOptions(),
@@ -1092,6 +1100,11 @@ function ServerSettings() {
           browserProfiles={
             serverCanAdminister(server(), BROWSER_PROFILES_CAPABILITY)
               ? { store: browserProfiles(), listAgents: () => appPort().agent.listAgents(server().id) }
+              : undefined
+          }
+          computerAccess={
+            server().kind === "remote" && serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY)
+              ? { calls: window.openbot.agent, onServersChanged: window.openbot.servers.onEvent }
               : undefined
           }
           vault={vault()}

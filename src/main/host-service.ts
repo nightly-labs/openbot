@@ -92,6 +92,7 @@ import {
   PushNotificationSendFailure,
   PushNotificationService,
   type PushNotificationViewer,
+  type TaskReportSource,
   type WorkflowNoticeSource,
   type WorkflowPushDetail,
   type WorkflowPushNeed,
@@ -174,6 +175,7 @@ interface HostServiceOptions {
   geminiLive?: ForwardedApiOptions["geminiLive"];
   voiceTranscription?: ForwardedApiOptions["voiceTranscription"];
   clientBrowser?: ForwardedApiOptions["clientBrowser"];
+  clientComputer?: ForwardedApiOptions["clientComputer"];
   hostedSites?: ForwardedApiOptions["hostedSites"];
   events?: ForwardedApiOptions["events"];
   agentImport?: ForwardedApiOptions["agentImport"];
@@ -286,6 +288,7 @@ interface HostServiceOptions {
   hostComputerInUse?: (event: AgentEvent | null, awayAfterMs: number) => boolean;
   signInWaits?: ConstructorParameters<typeof PushNotificationService>[0]["signInWaits"];
   workflowNotices?: WorkflowNoticeSource;
+  taskReports?: TaskReportSource;
   awayAfterMs?: number;
   verifyRemoteSessionTicket?: (ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>;
   endRemoteSession?: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
@@ -477,6 +480,7 @@ export class HostService extends EventEmitter<HostEvents> {
             agents: options.agents,
             ...(options.signInWaits === undefined ? {} : { signInWaits: options.signInWaits }),
             ...(options.workflowNotices === undefined ? {} : { workflowNotices: options.workflowNotices }),
+            ...(options.taskReports === undefined ? {} : { taskReports: options.taskReports }),
             workflowDetail: (workflowId) => this.#workflowDetail(workflowId),
             workflowAllows: (viewer, graph, need) => this.#workflowAllows(viewer, graph, need),
             store: pushNotificationStore,
@@ -554,6 +558,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.geminiLive === undefined ? {} : { geminiLive: options.geminiLive }),
       ...(options.voiceTranscription === undefined ? {} : { voiceTranscription: options.voiceTranscription }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
+      ...(options.clientComputer === undefined ? {} : { clientComputer: options.clientComputer }),
       ...(options.hostedSites === undefined ? {} : { hostedSites: options.hostedSites }),
       ...(options.events === undefined ? {} : { events: options.events }),
       ...(options.agentImport === undefined ? {} : { agentImport: options.agentImport }),

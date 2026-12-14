@@ -372,13 +372,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "소유자와 관리자에게 CRM 페이지를 보여 주고, 에이전트가 CRM을 읽게 하며, Stripe를 동기화합니다. 끄더라도 데이터는 남습니다.",
-  "server.settings.experimentalEmail": "이메일",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "이메일",
+  "server.settings.emailDescription":
     "모든 멤버에게 이메일 페이지를 보여 주고, 메일함에서 새 메일을 확인합니다. 끄더라도 계정은 남습니다.",
-  "server.settings.experimentalEmailDefault": "기본 사서함",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "기본 사서함",
+  "server.settings.emailDefaultDescription":
     "이메일 페이지는 이 사서함으로 열립니다. 이전 릴리스의 앱에는 이 사서함만 표시됩니다.",
-  "server.settings.experimentalMailboxEmpty": "먼저 사서함을 연결하세요.",
+  "server.settings.emailMailboxEmpty": "먼저 사서함을 연결하세요.",
   "server.settings.agentDefaultsTitle": "에이전트 기본값",
   "server.settings.threadsCard": "스레드 및 시간대",
   "server.settings.creditsCard": "크레딧",
@@ -869,4 +869,32 @@ export const messages = {
   "server.settings.remoteChatContent": "채팅에서 원격 콘텐츠 불러오기",
   "server.settings.remoteChatContentDescription":
     "채팅에서 다른 웹사이트의 콘텐츠를 불러오는 그림, 사이트 아이콘, 다이어그램, 페이지를 표시합니다. 끄면 이 콘텐츠는 클릭한 후에만 불러오므로 다른 웹사이트는 채팅이 열린 것을 알 수 없습니다. 이 서버의 모든 사람에게 적용됩니다.",
+  "server.settings.computerAccessTitle": "내 컴퓨터",
+  "server.settings.computerAccess": "이 컴퓨터를 에이전트와 공유",
+  "server.settings.computerAccessDescription":
+    "요청하면 이 서버의 에이전트가 이 컴퓨터에서 명령을 실행하고, 파일을 읽고 쓰고, 페이지를 열고, 스크린샷을 찍을 수 있어요. 내 메시지만 이 기능을 쓸 수 있고, 이 컴퓨터에서 OpenBot이 열려 있을 때만 쓸 수 있어요.",
+  "server.settings.computerAccessMode": "승인",
+  "server.settings.computerAccessAsk": "매번 묻기",
+  "server.settings.computerAccessFull": "전체 접근",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot이 작업마다 먼저 물어봐요. 공유를 끄거나 OpenBot을 종료할 때까지 에이전트를 항상 허용할 수도 있어요.",
+  "server.settings.computerAccessFullDescription":
+    "에이전트가 묻지 않고 작업해요. 신뢰하는 서버에서만 사용하세요. 그 서버를 제어하는 사람이 이 컴퓨터도 제어할 수 있게 돼요.",
+  "server.settings.computerAccessLoadFailed": "컴퓨터 공유 설정을 불러오지 못했어요.",
+  "server.computer.approve.title": "에이전트가 이 컴퓨터를 사용하려고 해요",
+  "server.computer.approve.message": "{server}의 {agent}이(가) 내 컴퓨터에서 다음 작업을 하려고 해요:",
+  "server.computer.approve.run": "{folder}에서 명령 실행:\n\n{command}",
+  "server.computer.approve.readFile": "{path} 파일 읽기",
+  "server.computer.approve.writeFile": "{path} 파일 쓰기:\n\n{text}",
+  "server.computer.approve.appendFile": "{path} 파일에 텍스트 추가:\n\n{text}",
+  "server.computer.approve.listDirectory": "{path} 폴더 내용 보기",
+  "server.computer.approve.open": "{target} 열기",
+  "server.computer.approve.screenshot": "주 디스플레이 스크린샷 찍기",
+  "server.computer.approve.rename": "이 컴퓨터의 이름을 {name}(으)로 바꾸기",
+  "server.computer.approve.deny": "거부",
+  "server.computer.approve.allow": "허용",
+  "server.computer.approve.always": "이 에이전트 항상 허용",
+  "server.settings.computerName": "컴퓨터 이름",
+  "server.settings.computerNameDescription":
+    "에이전트가 이 컴퓨터를 이 이름으로 불러요. 공유하는 모든 서버에 같은 이름이 보여요. 비워 두면 시스템 이름을 사용해요.",
 } as const satisfies PartialTranslation<typeof source>;

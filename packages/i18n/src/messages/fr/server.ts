@@ -377,13 +377,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
-  "server.settings.experimentalEmailDefault": "Boîte aux lettres par défaut",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Boîte aux lettres par défaut",
+  "server.settings.emailDefaultDescription":
     "La page E-mail s'ouvre sur cette boîte. Les apps d'une version antérieure n'affichent que cette boîte.",
-  "server.settings.experimentalMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
+  "server.settings.emailMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
   "server.settings.agentDefaultsTitle": "Valeurs par défaut des agents",
   "server.settings.threadsCard": "Fils et fuseau horaire",
   "server.settings.creditsCard": "Crédits",
@@ -866,4 +866,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Charger le contenu distant dans les discussions",
   "server.settings.remoteChatContentDescription":
     "Afficher dans les discussions les images, icônes de sites, diagrammes et pages qui chargent du contenu d'autres sites. Si cette option est désactivée, ce contenu ne se charge qu'après un clic, et les autres sites ne savent donc pas quand une discussion s'ouvre. Cela s'applique à tous sur ce serveur.",
+  "server.settings.computerAccessTitle": "Votre ordinateur",
+  "server.settings.computerAccess": "Partager cet ordinateur avec les agents",
+  "server.settings.computerAccessDescription":
+    "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages et faire des captures d’écran sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l’utiliser, et seulement tant qu’OpenBot est ouvert ici.",
+  "server.settings.computerAccessMode": "Approbation",
+  "server.settings.computerAccessAsk": "Demander à chaque fois",
+  "server.settings.computerAccessFull": "Accès complet",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot vous demande avant chaque action. Vous pouvez toujours autoriser un agent jusqu’à ce que vous désactiviez le partage ou quittiez OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Les agents effectuent les actions sans poser de question. Utilisez ce mode uniquement sur un serveur de confiance : les personnes qui le contrôlent peuvent alors contrôler cet ordinateur.",
+  "server.settings.computerAccessLoadFailed": "Impossible de charger le réglage de partage de l’ordinateur.",
+  "server.computer.approve.title": "Un agent veut utiliser cet ordinateur",
+  "server.computer.approve.message": "{agent} sur {server} veut faire ceci sur votre ordinateur :",
+  "server.computer.approve.run": "Exécuter une commande dans {folder} :\n\n{command}",
+  "server.computer.approve.readFile": "Lire le fichier {path}",
+  "server.computer.approve.writeFile": "Écrire le fichier {path} :\n\n{text}",
+  "server.computer.approve.appendFile": "Ajouter du texte au fichier {path} :\n\n{text}",
+  "server.computer.approve.listDirectory": "Afficher le contenu du dossier {path}",
+  "server.computer.approve.open": "Ouvrir {target}",
+  "server.computer.approve.screenshot": "Faire une capture de l’écran principal",
+  "server.computer.approve.rename": "Renommer cet ordinateur en {name}",
+  "server.computer.approve.deny": "Refuser",
+  "server.computer.approve.allow": "Autoriser",
+  "server.computer.approve.always": "Toujours autoriser cet agent",
+  "server.settings.computerName": "Nom de l’ordinateur",
+  "server.settings.computerNameDescription":
+    "Les agents utilisent ce nom pour cet ordinateur. Tous les serveurs avec lesquels vous le partagez voient le même nom. Laissez le champ vide pour utiliser le nom du système.",
 } as const satisfies PartialTranslation<typeof source>;

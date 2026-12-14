@@ -5,7 +5,7 @@ import {
   chatMathStart,
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
-import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
+import { chatTagReferenceAt } from "@openbot/contracts/chat-tag-references";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { Marked, type Token, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
@@ -40,35 +40,26 @@ const markdown = new Marked({
       },
     },
     {
-      name: "agentMention",
+      name: "chatTag",
       level: "inline",
       start: (source) => source.indexOf("@["),
       tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "agent")
-          return { type: "agentMention", raw: source.slice(0, reference.end) };
-      },
-    },
-    {
-      name: "chatQuote",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "quote")
-          return { type: "text", raw: source.slice(0, reference.end), text: `“${reference.name}”` };
-        if (reference?.start === 0 && reference.kind === "thread")
-          return { type: "text", raw: source.slice(0, reference.end), text: reference.name };
-      },
-    },
-    {
-      name: "skillReference",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && (reference.kind === "skill" || reference.kind === "mcp"))
-          return { type: "skillMention", raw: source.slice(0, reference.end) };
+        const reference = chatTagReferenceAt(source);
+        if (!reference) return;
+        const raw = source.slice(0, reference.end);
+        switch (reference.kind) {
+          case "agent":
+            return { type: "agentMention", raw };
+          case "skill":
+          case "mcp":
+            return { type: "skillMention", raw };
+          case "tab":
+            return { type: "tabMention", raw };
+          case "quote":
+            return { type: "text", raw, text: `“${reference.name}”` };
+          case "thread":
+            return { type: "text", raw, text: reference.name };
+        }
       },
     },
     {
@@ -87,16 +78,6 @@ const markdown = new Marked({
           text: phone.text,
           tokens: [{ type: "text", raw: phone.text, text: phone.text, escaped: false }],
         };
-      },
-    },
-    {
-      name: "tabReference",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "tab")
-          return { type: "tabMention", raw: source.slice(0, reference.end) };
       },
     },
   ],

@@ -254,6 +254,7 @@ import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
@@ -462,6 +463,7 @@ import {
   listMessagePins,
   loadInstanceTransferSummary,
   markAgentThreadRead,
+  prepareVoiceAgent,
   readAgentMemories,
   readAgentMemorySelection,
   readAgentTask,
@@ -623,6 +625,7 @@ type HostRequestActions = Pick<
   | "loadAgentVoices"
   | "setAgentLiveVoice"
   | "startLiveVoice"
+  | "prepareVoiceAgent"
   | "stopLiveVoice"
   | "compactContext"
   | "deleteAgentHistory"
@@ -1999,6 +2002,10 @@ export function createHostRequestActions({
           }),
         )
       ).agents,
+    prepareVoiceAgent: async (agentId, serverId) => {
+      if (has(serverId, VOICE_AGENT_PREPARE_CAPABILITY))
+        await runTeamRequest(prepareVoiceAgent(teamApi(serverId), agentId));
+    },
     startLiveVoice: async (input, serverId) =>
       runTeamRequest(
         startLiveVoice(capabilityApi(serverId, LIVE_VOICE_CAPABILITY, "mobile.chat.liveVoice.gptUnsupported"), input),

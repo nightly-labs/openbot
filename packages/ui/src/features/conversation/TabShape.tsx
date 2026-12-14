@@ -43,7 +43,12 @@ export function TabShape(props: { selected: string; sized: string; scroller?: st
         });
     };
     const changed = (records: MutationRecord[]) => {
-      const rowRecords = records.filter((record) => record.target !== element);
+      const rowRecords = records.filter(({ target, attributeName }) => {
+        if (target === element) return false;
+        return (
+          attributeName !== "style" || !(target instanceof Element && target.classList.contains("ui-sliding-tabs-pill"))
+        );
+      });
       if (rowRecords.length === 0) return;
       if (rowRecords.some((record) => FIT_ATTRIBUTES.has(record.attributeName ?? ""))) {
         place();

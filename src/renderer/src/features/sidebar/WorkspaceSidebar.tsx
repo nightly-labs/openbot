@@ -14,7 +14,7 @@ import { sidebarChannelWaits } from "@openbot/ui/features/sidebar/sidebar-agent-
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { WrappedPromoCard } from "@openbot/ui/features/wrapped/WrappedEntry";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { type ChatHistoryEntry, chatHistoryKeys } from "../../chat-history";
 import { useLayout } from "../../layout";
@@ -228,10 +228,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       : []),
   ]);
   const communityCard = createCommunityCardVisibility();
-  const alertCards = createSidebarAlertCards(activeServer);
-  createEffect(serverSettingsOpen, (open, wasOpen) => {
-    if (!open && wasOpen) alertCards.refresh();
-  });
+  const alertCards = createSidebarAlertCards(activeServer, serverSettingsOpen);
 
   const channelsListed = () => channels.supported();
   const sidebarChannels = () =>

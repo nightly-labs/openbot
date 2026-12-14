@@ -77,9 +77,15 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
       )
       .finally(() => pending.delete(id));
   };
-  createEffect(serverId, (id) => {
-    if (id && !recaps()[id]) load(id);
-  });
+  createEffect(
+    () => {
+      const id = serverId();
+      return id && !recaps()[id] ? id : null;
+    },
+    (id) => {
+      if (id) load(id);
+    },
+  );
   const refresh = () => {
     const id = serverId();
     if (!id || openId() === id) return;

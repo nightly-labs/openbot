@@ -553,6 +553,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多可以保存 {limit} 个账户。",
   "error.provider.accountNotFound": "这台电脑上没有此 {provider} 账户。请刷新后重试。",
   "error.provider.accountAlreadyAdded": "此 {provider} 账户已连接。",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google 使用了已连接的 {provider} 账户登录。Google 会使用你在网页浏览器中登录的账户。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
   "error.provider.accountDefault": "无法移除第一个 {provider} 账户。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",

@@ -40,8 +40,9 @@ input than the added schema costs. A query word that is only in the namespace, o
 such as "read", does not make a result strong. The other results have a short description only. When a
 strong result is an `openbot_browser` tool, the results also include `openbot_browser.run_script` with its
 schema. Agents search for the single actions that they know, such as click, and otherwise do not find the
-multi-step tool (see [Browser](browser.md)). The instructions
-tell the agent to describe a tool only when no search result gave its schema. A search with ready schemas, and each
+multi-step tool (see [Browser](browser.md)). The instructions tell the agent to reuse schemas it has.
+The agent can request up to ten missing schemas in one `tool_describe` call. It can group independent
+file reads in one command or model response. Each approval stays separate. A search with ready schemas, and each
 `tool_describe` result, starts with a `call` note: the tools are not direct tools, so run them with `tool_call`.
 Claude loads its own deferred tools with a search and then calls them directly, and it called a found
 `openbot.list_workflows` as `mcp__openbot__list_workflows`. A search that names a workflow does not get the
@@ -413,6 +414,35 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
 `scripts/provider-session-reuse-e2e.ts` checks that the group ends with the Claude and Codex CLIs.
 ACP agents get no group: some leave their shell commands in the agent's group, and the group stop
 would end a server that the user started from the agent.
+
+After a command probe or the Pi process exits, OpenBot waits up to 250 ms for the last output.
+It then closes its readers if a child still holds the pipes open. This does not signal the child.
+The process launcher closes the readers in the process that owns them. An earlier command deadline
+still applies. If a command expires or is cancelled before the launcher is ready, OpenBot removes
+it from the queue. The direct fallback cannot start it later. `bun run test:process-launcher` checks
+both launch paths and the last Pi response when another process holds the pipes open.
+
+## Local turn measurements
+
+The host writes one `[provider-turn]` line per finished trace at log level `info`.
+Run `bun scripts/provider-turn-report.ts <path-to-providers.log>` to group the lines by provider,
+host operating system and end status. To include the previous log, add its path as a second argument.
+Use the `logs/providers` folder in the host's OpenBot data directory. Each optional total includes
+the number of turns that supplied a value. A zero count means the value is unknown.
+
+- Times are in milliseconds. When the delivery time is available, `elapsedMs` includes the wait
+  from submission until the turn starts. `turnMs` starts at `turn/started`. Tool time includes commands.
+  Overlapping intervals count once in each total. Only steps with both events supply time.
+  Compare `timedCommands` with `commands` and check `turnsWithLimitedSteps` for incomplete traces.
+  Command time includes the work of the command. It cannot isolate shell startup.
+- Requests count distinct Codex usage records with new tokens, Claude assistant message IDs, or
+  completed Pi assistant messages. Claude counts each ID once per turn, including background turns
+  and subagent requests. It excludes synthetic messages. Other providers can omit this count.
+  Internal retries can be invisible. The end status shows whether the turn finished. Check answer
+  quality separately.
+- Input counts separate cached reads, uncached input and cache creation. Cost totals separate
+  provider cost reports, provider list prices, local estimates and mixed sources. A provider cost
+  report alone cannot verify a subscription charge.
 
 ## Compaction ownership
 

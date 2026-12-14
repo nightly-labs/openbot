@@ -87,6 +87,19 @@ export const messages = {
     "Esta salida actúa sobre el mensaje de Slack que inició la ejecución. Inicia la ejecución desde una mención en Slack o elige Publicar en canal.",
   "error.workflow.telegramNoMessage":
     "Esta salida actúa sobre el mensaje de Telegram que inició la ejecución. Inicia la ejecución desde una mención en Telegram o elige Publicar en chat.",
+  "error.workflow.emailNoMessage":
+    "Esta salida responde al correo que inició la ejecución. Inicia la ejecución desde un correo nuevo en este buzón o elige Correo nuevo.",
+  "error.workflow.emailNoRecipient": "Añade una dirección en Para.",
+  "error.workflow.emailNoSubject": "Añade un asunto para el correo.",
+  "error.workflow.emailMailboxGone": "El buzón de esta salida se eliminó. Elige un buzón de nuevo.",
+  "error.workflow.emailOff":
+    "OpenBot no puede conectarse al buzón ahora. Revisa el buzón en Correo y vuelve a intentarlo.",
+  "error.workflow.emailRefused":
+    "El servidor de correo rechazó el correo. Revisa las direcciones y el tamaño del correo.",
+  "error.workflow.emailUncertain":
+    "El correo se detuvo por el camino. Es posible que se haya enviado. Mira en la carpeta Enviados antes de volver a intentarlo.",
+  "error.workflow.emailDisabled":
+    "El correo está desactivado en este servidor. Un propietario o administrador puede activarlo en los ajustes del servidor.",
   "error.workflow.outputConnectionOff":
     "La conexión de mensajería de esta salida está desactivada o se eliminó. Elige un lugar de nuevo.",
   "error.workflow.outputNotRunning":

@@ -6,11 +6,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  type AgentEvent,
   type ChannelSummary,
   type ConversationMessage,
   type ConversationPage,
   decodeChannelSummaries,
   isQueueSnapshot,
+  type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -29,6 +31,7 @@ import {
   decodeTeamProtocolV2EventFrame,
   type TeamProtocolV2EventFrame,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -356,6 +359,10 @@ class LoopbackLink {
   hostProbe: RpcRefusal | null = null;
   injectedCapabilitiesRequired = 0;
   #probe: { requestId: string; peerId: string; held: string | ArrayBuffer } | null = null;
+  readonly hostEvents: TeamProtocolV2EventFrame[] = [];
+  recordHostEvents = false;
+  eventGate: Promise<void> | null = null;
+  resetReceipt: Promise<void> | null = null;
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
   readonly host = new HostLoopbackBridge(this);
@@ -405,6 +412,7 @@ class LoopbackLink {
       return Effect.sync(() => queueMicrotask(() => this.host.emit("data", probe.peerId, "rpc", probe.held)));
     }
     const frame = channel === "events" ? eventFrame(data) : null;
+    if (frame && this.recordHostEvents) this.hostEvents.push(frame);
     const message = syncEvent(frame);
     if (message && this.dropSyncEvent?.(message)) {
       this.dropSyncEvent = null;
@@ -414,7 +422,11 @@ class LoopbackLink {
     if (message) this.counts.syncEvents[message.type] = (this.counts.syncEvents[message.type] ?? 0) + 1;
     if (frame?.type === "event-reset") this.counts.eventResets += 1;
     if (channel === "files") this.counts.filesFrames += 1;
-    return Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
+    const deliver = Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
+    const receipt = this.resetReceipt;
+    if (frame?.type === "event-reset" && receipt) return deliver.pipe(Effect.andThen(Effect.promise(() => receipt)));
+    const gate = channel === "events" ? this.eventGate : null;
+    return gate ? Effect.promise(() => gate).pipe(Effect.andThen(deliver)) : deliver;
   }
 
   fromClient(hostId: string, channel: Channel, sent: string | ArrayBuffer, deflate = false) {
@@ -1175,6 +1187,173 @@ try {
       };
     },
   );
+
+  await step(
+    "A slow events channel gets only the newest agent list and runtime snapshot, with no sequence gap",
+    async () => {
+      loopback.recordHostEvents = true;
+      const resetsBefore = resets();
+      const sent = () => loopback.hostEvents;
+      const payloadType = (frame: TeamProtocolV2EventFrame) =>
+        frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
+          ? frame.payload.type
+          : null;
+      const agentList = (name: string) => hostService.listAgents().map((agent) => ({ ...agent, name }));
+      const emitSnapshots = (count: number) => {
+        for (let index = 0; index < count; index += 1)
+          hostService.emit("event", { type: "runtime-snapshot", snapshot: hostService.getRuntimeSnapshot() });
+      };
+      let release = () => {};
+      loopback.eventGate = new Promise<void>((resolveGate) => {
+        release = resolveGate;
+      });
+      try {
+        hostService.emit("event", { type: "agents-changed", agents: agentList("In flight list") });
+        await until(client, () => (sent().length > 0 ? true : null));
+        hostService.emit("event", { type: "agents-changed", agents: agentList("Older list") });
+        emitSnapshots(20);
+        hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+        hostService.emit("event", { type: "agents-changed", agents: agentList("Newest list") });
+        emitSnapshots(5);
+        const answer = await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        assert.equal(answer.status, 200, "An rpc read did not answer while the events channel was held.");
+      } finally {
+        loopback.eventGate = null;
+        release();
+      }
+      const hasNewestList = () => sent().some((frame) => JSON.stringify(frame).includes("Newest list"));
+      const frames = await until(client, () => {
+        const types = sent().map(payloadType);
+        const marker = types.indexOf("browser-user-control-changed");
+        return marker !== -1 && types.lastIndexOf("runtime-snapshot") > marker && hasNewestList() ? [...sent()] : null;
+      });
+      loopback.recordHostEvents = false;
+      const types = frames.map(payloadType);
+      const sequences = frames.flatMap((frame) => (frame.type === "event" ? [frame.sequence] : []));
+      assert.equal(sequences.length, frames.length, "The host sent event-reset on a slow events channel.");
+      assert.ok(
+        sequences.slice(1).every((sequence, index) => sequence === (sequences[index] ?? 0) + 1),
+        `The event sequence has a gap: ${sequences.join(", ")}.`,
+      );
+      assert.equal(resets(), resetsBefore, "The client reported event-reset.");
+      const snapshots = types.filter((type) => type === "runtime-snapshot").length;
+      assert.ok(snapshots <= 2, `The host sent ${snapshots} of 25 runtime snapshots that newer ones replaced.`);
+      const lists = frames.map((frame, index) =>
+        types[index] === "agents-changed" || types[index] === "bots-changed" ? JSON.stringify(frame) : "",
+      );
+      assert.ok(!lists.some((list) => list.includes("Older list")), "The host sent an agent list that was replaced.");
+      const newest = lists.findIndex((list) => list.includes("Newest list"));
+      const marker = types.indexOf("browser-user-control-changed");
+      assert.ok(
+        newest > marker,
+        `The newest agent list came before an event that the host sent earlier: ${types.join(", ")}.`,
+      );
+      return {
+        emittedSnapshots: 25,
+        sentSnapshots: snapshots,
+        sentTypes: types,
+        sequences: { first: sequences[0], last: sequences.at(-1) },
+      };
+    },
+  );
+
+  await step("A partial runtime snapshot keeps an approval in an earlier unsent snapshot", async () => {
+    const gate = Promise.withResolvers<void>();
+    const snapshot = hostService.getRuntimeSnapshot();
+    const requestId = randomUUID();
+    const partial = Promise.withResolvers<void>();
+    let approvals = snapshot.pendingApprovals;
+    const receive = (id: string, event: AgentEvent | TeamRealtimeEvent) => {
+      if (id !== serverId || event.type !== "runtime-snapshot") return;
+      approvals = reconcilePendingRequests(
+        approvals,
+        event.snapshot.pendingApprovals,
+        event.snapshot.attentionComplete,
+      );
+      if (!event.snapshot.attentionComplete) partial.resolve();
+    };
+    transport.on("event", receive);
+    const frames = loopback.hostEvents;
+    frames.length = 0;
+    loopback.recordHostEvents = true;
+    loopback.eventGate = gate.promise;
+    try {
+      hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+      await until(client, () => (frames.length > 0 ? true : null));
+      hostService.emit("event", {
+        type: "runtime-snapshot",
+        snapshot: {
+          ...snapshot,
+          pendingApprovals: [
+            {
+              requestId,
+              agentId,
+              threadId: agentId,
+              turnId: randomUUID(),
+              kind: "command",
+              command: "pwd",
+              cwd: null,
+              reason: null,
+              grantRoot: null,
+              permissions: null,
+              truncated: false,
+            },
+          ],
+        },
+      });
+      hostService.emit("event", { type: "runtime-snapshot", snapshot: { ...snapshot, attentionComplete: false } });
+      await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+    } finally {
+      loopback.eventGate = null;
+      gate.resolve();
+    }
+    await partial.promise;
+    transport.off("event", receive);
+    loopback.recordHostEvents = false;
+    assert.ok(
+      approvals.some((approval) => approval.requestId === requestId),
+      "A partial snapshot removed an approval that the client did not receive.",
+    );
+    return { approvalReceived: true };
+  });
+
+  await step("A queue overflow during event reset triggers another sync", async () => {
+    const receipt = Promise.withResolvers<void>();
+    const before = resets();
+    const lost = randomUUID();
+    const drops = loopback.counts.droppedSyncEvents;
+    const subscriptions = loopback.counts.syncControls["sync-subscribe"] ?? 0;
+    loopback.resetReceipt = receipt.promise;
+    try {
+      loopback.dropSyncEvent = (message) =>
+        message.type === "sync-changes" &&
+        message.collection === CHANNELS &&
+        message.upserts.some((u) => u.key === lost);
+      await createChannel("First dropped room", lost);
+      await until(client, () => (loopback.counts.droppedSyncEvents > drops ? true : null));
+      await createChannel("Trigger recovery");
+      await until(client, () =>
+        resets() > before && (loopback.counts.syncControls["sync-subscribe"] ?? 0) > subscriptions ? true : null,
+      );
+      await createChannel("Room during recovery");
+      for (let batch = 0; batch < 22; batch += 1) {
+        for (let event = 0; event < 100; event += 1)
+          hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+      }
+    } finally {
+      loopback.resetReceipt = null;
+      receipt.resolve();
+    }
+    await createChannel("Room after recovery");
+    const expected = ids(await hostList());
+    const synced = await until(client, () => {
+      const values = client.sync.channels.values(serverId);
+      return values && isDeepStrictEqual(ids(values), expected) ? values : null;
+    });
+    assert.ok(resets() - before >= 2, "The host forgot the second reset while it sent the first.");
+    return { resets: resets() - before, channels: synced.length };
+  });
 
   report.passed = true;
 } finally {

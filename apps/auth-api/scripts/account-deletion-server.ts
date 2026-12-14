@@ -32,6 +32,7 @@ const remote = new RemoteControlPlane(
 );
 const deletion = createAccountDeletion({
   database: d1,
+  hosts: d1,
   repository,
   remote: () => remote,
   avatars: null,

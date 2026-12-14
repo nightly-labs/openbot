@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { Effect } from "effect";
+import { Effect, Fiber, Result } from "effect";
 import { app } from "electron";
-import type { LaunchedProcess, ProcessLaunchOptions } from "../src/backend/process-launch";
+import { PiProcessClosedError, PiRpc } from "../src/backend/pi-rpc";
+import type { LaunchedProcess, ProcessLaunch, ProcessLaunchOptions } from "../src/backend/process-launch";
+import { launchedProcessOutput } from "../src/backend/process-launch-output";
 import { stopWindowsProcessTree } from "../src/backend/windows-process-tree";
 import { forkProcessLauncherHost, ProcessLauncher, type ProcessLauncherHost } from "../src/main/process-launcher";
 import { runOutputCases } from "./process-launcher-e2e-output";
@@ -28,9 +30,8 @@ const ORPHAN_HOLDER = `setTimeout(() => {}, ${ORPHAN_HOLD_MS});`;
 const ORPHAN_PARENT = `
 const { spawn } = require("node:child_process");
 const holder = spawn(process.execPath, ["-e", ${JSON.stringify(ORPHAN_HOLDER)}], { stdio: "inherit", detached: true, env: process.env });
-process.stderr.write("holder:" + holder.pid);
 holder.unref();
-process.exit(0);
+process.stderr.write("holder:" + holder.pid, () => process.exit(0));
 `;
 const ORPHAN_PIPE_PROGRAM = `
 const { spawn } = require("node:child_process");
@@ -154,6 +155,117 @@ async function stopWithOrphanPipe(start: (options: ProcessLaunchOptions) => Laun
   return { exit: outcome.exit, stopMs, holderAliveAtStop, closedAfterHolder: await closed, holdMs: ORPHAN_HOLD_MS };
 }
 
+async function readWithOrphanPipe(start: ProcessLaunch, cancel = false) {
+  const probe = nodeProgram(`process.stdout.write("probe complete");\n${ORPHAN_PARENT}`);
+  const child = start(probe);
+  const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  const closed = closeWithin(child, 5_000);
+  let errorText = "";
+  child.stderr.on("data", (chunk: Buffer) => {
+    errorText += chunk.toString();
+  });
+  const read = Effect.runFork(launchedProcessOutput(() => child, { ...probe, timeoutMs: 5_000 }));
+  await exited;
+  const exitTime = performance.now();
+  const output = cancel
+    ? await Effect.runPromise(Fiber.interrupt(read)).then(() => null)
+    : await Effect.runPromise(Fiber.join(read));
+  const waitMs = Math.round(performance.now() - exitTime);
+  const pipesClosed = await closed;
+  const holder = Number(/holder:(\d+)/.exec(errorText)?.[1]);
+  const holderAlive = Number.isInteger(holder) && processAlive(holder);
+  if (holderAlive) process.kill(holder);
+  return {
+    waitMs,
+    pipesClosed,
+    holderAlive,
+    intact: cancel || (output?.stdout === "probe complete" && output.stderr === errorText),
+  };
+}
+
+async function piWithOrphanPipe() {
+  const source = `
+const commands = [];
+require("node:readline").createInterface({input:process.stdin}).on("line", (line) => {
+  commands.push(JSON.parse(line));
+  if (commands.length !== 2) return;
+  const holder = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(ORPHAN_HOLDER)}], {stdio:"inherit",detached:true});
+  holder.unref();
+  const record = {type:"response",id:commands[0].id,success:true,data:{holder:holder.pid}};
+  process.stderr.write("final diagnostic", () => process.stdout.write(JSON.stringify(record)+"\\n", () => process.exit(0)));
+});
+`;
+  const rpc = new PiRpc((text) => text);
+  const diagnostics: string[] = [];
+  let exits = 0;
+  rpc.on("diagnostic", (message) => diagnostics.push(message));
+  rpc.on("exit", () => {
+    exits += 1;
+  });
+  rpc.start({ command: process.execPath, args: ["-e", source], windowsVerbatimArguments: false }, process.cwd(), {
+    ...process.env,
+    ELECTRON_RUN_AS_NODE: "1",
+  });
+  try {
+    const [answer, pending] = await Promise.all([
+      Effect.runPromise(rpc.request({ type: "get_state" }, 5_000)),
+      Effect.runPromise(Effect.result(rpc.request({ type: "get_messages" }, 5_000))),
+    ]);
+    const holder = Number(answer.holder);
+    const holderAlive = Number.isInteger(holder) && processAlive(holder);
+    if (holderAlive) process.kill(holder);
+    return {
+      holderAlive,
+      exits,
+      diagnostic: diagnostics.some((line) => line.includes("final diagnostic")),
+      closed: Result.isFailure(pending) && pending.failure.cause instanceof PiProcessClosedError,
+    };
+  } finally {
+    await Effect.runPromise(rpc.stop());
+  }
+}
+
+async function cancelBeforeReady(fallback: boolean) {
+  const ready = Promise.withResolvers<() => void>();
+  const launcher = new ProcessLauncher(() => {
+    const host = forkProcessLauncherHost(hostPath);
+    return {
+      ...host,
+      onEvent: (listener) =>
+        host.onEvent((event) => {
+          if (event.kind === "ready") ready.resolve(() => (fallback ? host.kill() : listener(event)));
+          else listener(event);
+        }),
+    };
+  });
+  try {
+    const probe = nodeProgram(FIRST_BYTE_PROGRAM);
+    const expired = launcher.launch(probe);
+    const expiredClosed = closeWithin(expired, 5_000);
+    const timeout = await Effect.runPromise(
+      Effect.result(launchedProcessOutput(() => expired, { ...probe, timeoutMs: 20 })),
+    );
+    const cancelled = launcher.launch(probe);
+    const cancelledClosed = closeWithin(cancelled, 5_000);
+    cancelled.kill("SIGKILL");
+    const retry = launcher.launch(probe);
+    const done = Effect.runPromise(launchedProcessOutput(() => retry, { ...probe, timeoutMs: 5_000 }));
+    const start = await ready.promise;
+    start();
+    const output = await done;
+    return {
+      timedOut: Result.isFailure(timeout),
+      closed: (await expiredClosed) && (await cancelledClosed),
+      expiredSignal: expired.signalCode,
+      cancelledSignal: cancelled.signalCode,
+      started: [expired, cancelled, retry].filter((child) => child.pid !== undefined).length,
+      retryOutput: output.stdout,
+    };
+  } finally {
+    launcher.dispose();
+  }
+}
+
 async function run() {
   const hosts: ProcessLauncherHost[] = [];
   const launcher = new ProcessLauncher(() => {
@@ -196,9 +308,14 @@ async function run() {
   const fallback = await fallbackDone;
 
   const output = await runOutputCases(launcher.launch, failingLauncher.launch);
+  const pending = { launcher: await cancelBeforeReady(false), fallback: await cancelBeforeReady(true) };
   const orphanPipe = {
     launcher: await stopWithOrphanPipe(launcher.launch),
     direct: await stopWithOrphanPipe(failingLauncher.launch),
+    read: await readWithOrphanPipe(launcher.launch),
+    fallbackRead: await readWithOrphanPipe(failingLauncher.launch),
+    cancelled: await readWithOrphanPipe(launcher.launch, true),
+    pi: await piWithOrphanPipe(),
   };
 
   const launcherTiming = await measureSpawns(launcher.launch);
@@ -222,6 +339,7 @@ async function run() {
         hostLoss,
         afterHostLoss,
         fallback,
+        pending,
         output,
         orphanPipe,
         timing: { launcher: launcherTiming, direct: directTiming },

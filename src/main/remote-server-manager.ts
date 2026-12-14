@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { open } from "node:fs/promises";
+import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import { isValidAvatarImage } from "@openbot/contracts/avatar-images";
@@ -63,6 +64,7 @@ import {
   agentVoiceChangeBody,
   type BrowserComputerSharing,
   type Channel,
+  type ComputerAccessSetting,
   decodeBrowserProxyComputer,
   decodeChannel,
   decodeRemoteAgentImportPreview,
@@ -111,6 +113,13 @@ import {
   CHANNEL_PICTURE_ROUTES,
 } from "@openbot/contracts/team-protocol/channel-picture-v1";
 import { CHAT_COLORS_CAPABILITY, CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
+import {
+  CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_LIMITS,
+  type ClientComputerAccess,
+  type ClientComputerEvent,
+  clientComputerName,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   COMPUTER_ACTIVITY_CAPABILITY,
   COMPUTER_ACTIVITY_ROUTES,
@@ -254,6 +263,7 @@ interface RemoteServerEvents {
   machineAlert: [serverId: string, event: MachineAlertEvent];
   liveVoice: [serverId: string, event: LiveVoiceEvent];
   geminiLive: [serverId: string, event: GeminiLiveVoiceEvent];
+  clientComputerCommand: [serverId: string, event: ClientComputerEvent];
   syncChanged: [serverId: string, name: string];
   remoteChatContent: [serverId: string, enabled: boolean];
   attachmentDownload: [progress: AttachmentDownloadProgress];
@@ -339,6 +349,20 @@ const INSTANCE_TRANSFER_PART_TIMEOUT_MS = 3 * 60_000;
 const HOST_RESTART_RETRY_MS = 30 * 60_000;
 const REMOTE_PICTURES_DIRECTORY = "remote-pictures";
 const REMOTE_AGENTS_SYNC_WAIT_MS = 15_000;
+function savedComputerName(name: string): string | undefined {
+  try {
+    return clientComputerName(name);
+  } catch {
+    return undefined;
+  }
+}
+
+function defaultComputerName(host: string, platform: NodeJS.Platform): string {
+  const label = host.split(".")[0]?.trim() ?? "";
+  const name = platform === "darwin" ? label.replaceAll("-", " ") : label;
+  return savedComputerName(name.slice(0, CLIENT_COMPUTER_LIMITS.name)) ?? platform;
+}
+
 export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #scope = Scope.makeUnsafe();
   readonly #platform: Layer.Layer<RemoteRequest>;
@@ -554,6 +578,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       onMachineAlert: (serverId, event) => this.emit("machineAlert", serverId, event),
       onLiveVoice: (serverId, event) => this.emit("liveVoice", serverId, event),
       onGeminiLive: (serverId, event) => this.emit("geminiLive", serverId, event),
+      onClientComputerCommand: (serverId, event) => this.emit("clientComputerCommand", serverId, event),
       onOffline: (serverId) => this.#presence.markOffline(serverId),
       onChanged: () => this.#emitChanged(),
       onEventsOpen: (serverId) => this.#syncOnline(serverId),
@@ -1184,6 +1209,71 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         );
       yield* this.#store.setBrowserEgress(serverId, sharing);
       this.#emitChanged();
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  computerAccess(serverId: string): ComputerAccessSetting | null {
+    if (serverId === LOCAL_SERVER_ID || !this.#store.find(serverId)) return null;
+    if (!this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY)) return null;
+    const access = this.#store.computerSharing(serverId);
+    return { sharing: access !== null, access: access ?? "ask", name: this.computerName() };
+  }
+
+  computerId(): string {
+    return this.#store.computerId();
+  }
+
+  computerName(): string {
+    return this.#store.computerName() ?? defaultComputerName(hostname(), process.platform);
+  }
+
+  readonly renameComputer = Effect.fn("RemoteManager.renameComputer")(
+    function* (this: RemoteServerManager, name: string): Effect.fn.Return<void, RemoteWorkflowError> {
+      const trimmed = name.trim();
+      const saved = trimmed ? savedComputerName(trimmed) : null;
+      if (saved === undefined)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.requestFailed")) });
+      if (saved === this.#store.computerName()) return;
+      yield* this.#store.setComputerName(saved);
+      this.#emitChanged();
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  sharedComputerServerIds(): string[] {
+    return this.#store
+      .sharedComputerServerIds()
+      .filter((serverId) => this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY));
+  }
+
+  computerSharingAccess(serverId: string): ClientComputerAccess | null {
+    return this.computerAccess(serverId)?.sharing ? this.#store.computerSharing(serverId) : null;
+  }
+
+  readonly setComputerAccess = Effect.fn("RemoteManager.setComputerAccess")(
+    function* (
+      this: RemoteServerManager,
+      serverId: string,
+      setting: ComputerAccessSetting,
+    ): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
+      if (this.computerAccess(serverId) === null)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.clientComputerUnsupported")) });
+      yield* this.#store.setComputerSharing(serverId, setting.sharing ? setting.access : null);
+      if (setting.name !== this.computerName()) yield* this.renameComputer(setting.name);
+      this.#emitChanged();
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly postClientComputer = Effect.fn("RemoteManager.postClientComputer")(
+    function* (
+      this: RemoteServerManager,
+      serverId: string,
+      path: string,
+      body: unknown,
+    ): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
+      yield* RemoteRequest.use((service) => service.request(serverId, path, () => undefined, { method: "POST", body }));
     },
     (operation) => this.#owned(operation),
   ).bind(this);
@@ -3183,6 +3273,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     else if (event.type === "live-voice") this.emit("liveVoice", serverId, event);
     else if (event.type === "gemini-live-voice") this.emit("geminiLive", serverId, event);
     else if (event.type === "client-browser-command") return;
+    else if (event.type === "client-computer-command") this.emit("clientComputerCommand", serverId, event);
     else this.#background(this.#owned(this.#refresh.forward(serverId, event)));
   }
 

@@ -882,25 +882,28 @@ export function createAgentTasks(options: AgentTasksOptions) {
     });
   }
 
-  function markTaskRead(agentId: string, taskId: string, throughMessageId: string): void {
-    if (!readable() || readMarks.get(taskId) === throughMessageId || state.history[taskId]?.hasNewer) return;
-    readMarks.set(taskId, throughMessageId);
-    nextUnreadRequest(agentId);
-    setUnread(agentId, taskId, 0);
-    marking.add(taskId);
-    void port()
-      .markTaskRead({ agentId, taskId, throughMessageId })
-      .then((read) => {
-        if (readMarks.get(taskId) !== throughMessageId) return;
-        marking.delete(taskId);
-        if (scopeIsCurrent()) setUnread(agentId, taskId, read.unreadCount);
-      })
-      .catch(() => {
-        if (readMarks.get(taskId) !== throughMessageId) return;
-        marking.delete(taskId);
-        readMarks.delete(taskId);
-        if (scopeIsCurrent()) loadUnread(agentId);
-      });
+  function taskReadHandler(agentId: string, taskId: string) {
+    if (!readable() || state.history[taskId]?.hasNewer) return undefined;
+    return (throughMessageId: string) => {
+      if (readMarks.get(taskId) === throughMessageId) return;
+      readMarks.set(taskId, throughMessageId);
+      nextUnreadRequest(agentId);
+      setUnread(agentId, taskId, 0);
+      marking.add(taskId);
+      void port()
+        .markTaskRead({ agentId, taskId, throughMessageId })
+        .then((read) => {
+          if (readMarks.get(taskId) !== throughMessageId) return;
+          marking.delete(taskId);
+          if (scopeIsCurrent()) setUnread(agentId, taskId, read.unreadCount);
+        })
+        .catch(() => {
+          if (readMarks.get(taskId) !== throughMessageId) return;
+          marking.delete(taskId);
+          readMarks.delete(taskId);
+          if (scopeIsCurrent()) loadUnread(agentId);
+        });
+    };
   }
 
   async function taskMessages(agentId: string, taskId: string): Promise<ConversationSnapshot["messages"]> {
@@ -969,7 +972,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     await Promise.all(
       unread.map(async (task) => {
         const latestMessageId = (await taskMessages(agentId, task.id)).at(-1)?.id;
-        if (latestMessageId && scopeIsCurrent()) markTaskRead(agentId, task.id, latestMessageId);
+        if (latestMessageId && scopeIsCurrent()) taskReadHandler(agentId, task.id)?.(latestMessageId);
       }),
     );
   }
@@ -1043,7 +1046,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     deleteTask,
     canDeleteMessage,
     deleteTaskMessage,
-    markTaskRead,
+    taskReadHandler,
     markAllTasksRead,
     taskHasMessage,
     loadMessage,

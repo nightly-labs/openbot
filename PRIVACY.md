@@ -497,8 +497,9 @@ when there is no install ID.
   attempt that fails after a connection also sends the last step that finished. It also sends the short
   name of the OpenBot Signal machine that the connection used, as the connection ticket names it. The server ID, address, session, ticket and keys are not sent.
 - **Turn times.** When a turn completes, the host sends how long the message waited in the queue, how
-  long the provider took to start the turn and, when it had to start, its process, and how long until
-  the first output. These are times only; the messages are not sent.
+  long the provider took to start the turn and, when it had to start, its process, how long until
+  the first output, and how the provider session was ready for the turn (open, reopened, resumed or
+  new, with the reason). These are times and states only; the messages are not sent.
 - **Token counts.** When a turn completes, the host sends the token counts that the provider
   reported for that turn: uncached input, cached input, cache write, output, and their total. These
   come from the same records as the Usage view. When the provider reported no usage, the host sends
@@ -996,6 +997,8 @@ fails before it recognizes any speech, the phone's recognition service, Apple or
 audio. The recognized text goes into the message field and is sent
 only when you send the message. OpenBot does not store or send the audio.
 
+When you start a phone voice call with a Codex agent, the phone can send the agent ID to the host
+to load the existing chat. This request contains no audio or text from the call.
 In a mobile voice conversation, the same recognizer hears what you say, and the recognized text is
 sent to the agent as a message. The phone then reads the agent's reply aloud with the voice chosen in
 **Settings → Voice**:
@@ -1232,6 +1235,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   `~/Library/Application Support/OpenBot/openbot-github-connector-v1.json`, encrypted by the operating
   system's secret storage. It holds the GitHub access and refresh tokens, the account name, ID and
   avatar address, and the port and secret of the local GitHub MCP server.
+  The server masks secrets in GitHub tool text, metadata and structured data before it makes pages.
+  For a large GitHub reply, the server can keep the next pages in host memory for up to five minutes.
+  The cache has an 8 MiB limit. A page read checks the current account and repository credentials
+  on the host. It does not send the original operation to GitHub again. When OpenBot detects a
+  loss of access, it discards the affected pages, including search results that can contain data
+  from that repository. Disconnecting clears the cache.
   While the connection is on, `provider-state/github` in the same folder holds the access token and
   the OpenBot GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in
   agent tools. OpenBot deletes that folder when you disconnect and when the app closes; after a crash
@@ -1396,6 +1405,11 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   process: startup failures, uncaught errors, the reason that OpenBot quit, and why an update check,
   download or install failed. It is kept to two
   files of 1 MB each and is never sent.
+- `logs/providers/providers.log` in the OpenBot data directory holds provider diagnostics.
+  The local turn measurements include the time, provider, operating system, end status,
+  elapsed times, command and request counts, input token counts, cost and cost source when available.
+  They contain no command text, output, messages or agent, chat or turn IDs. OpenBot keeps two
+  log files of about 1 MB each on the host. It does not send these measurement lines to analytics.
 - OpenBot keeps crash dumps of its own processes in the `Crashpad` folder of its user data
   (`%APPDATA%\OpenBot\Crashpad` on Windows). A dump holds part of the memory of the process that
   crashed, which can include conversation text, tokens or other secrets, and cannot be redacted.
@@ -1520,6 +1534,39 @@ another device, the host sends the provider's sign-in link, and for Codex, Grok,
 one-time code, to that computer or browser, which shows them and opens the link only when the admin
 asks. The provider's CLI on the host receives the login; no token travels to the admin.
 
+## Obsidian plugin
+
+The [OpenBot plugin](apps/obsidian-plugin/README.md) reads text when you attach the open
+Markdown note or a selection. This includes unsaved changes. It keeps a copy in the panel
+until you remove it, replace it, send the message, change chats, or close the panel. It does
+not index the vault, open linked files, or change notes.
+
+When you send a message, the plugin includes the file name and the text you attached.
+It masks recognized secrets before the preview and before sending. Other private information
+can remain. The plugin sends the message to the selected agent's main chat. The
+[Remote Team API](#remote-team-api) carries the chat over an encrypted connection. The server
+stores the message in the chat. The agent's provider and other members with chat access
+can receive the text. Removing the plugin or signing out does not delete sent messages.
+
+The plugin writes to the clipboard only when you select **Copy**. It does not read the clipboard.
+
+The plugin uses `https://api.openbot.run` or the service you select. It sends an email
+address, the sign-in code, a random device ID and the device name `Obsidian` to sign in.
+It uses the account service to list servers and get connection tickets. Signal sets up WebRTC.
+A TURN relay can carry the encrypted traffic. If WebRTC is slow to connect and both ends
+support the Team relay, Signal can carry the encrypted chat over WebSocket.
+The plugin has no client analytics.
+The [account service](#data-stored-by-the-central-account-service) and server handle sign-in
+and chat activity as they do for other connected clients.
+
+The plugin puts the session token, account ID, email address and service address in
+Obsidian secret storage. It keeps the device ID and server public keys in local storage
+for that vault. It uses the service address, account ID and server ID to find each key.
+The keys let it check the server identity on later connections.
+Sign-out clears the local session and requests revocation from the account service.
+It leaves the device ID and server public keys in place. If the service is offline, revoke
+the session in the OpenBot account settings when you have a connection.
+
 ## Browser extension
 
 The OpenBot browser extension (`apps/browser-extension`) signs in through openbot.run. It opens the
@@ -1582,6 +1629,21 @@ to your server: the page text and the list of its buttons, links and fields (not
 password or payment fields), screenshots of the visible page, and addresses. Text that an agent types
 goes from your server to the page. Nothing goes to OpenBot. Your server forgets the shared tabs at the
 latest 75 seconds after the extension stops.
+
+## Sharing your computer with a joined server
+
+The desktop app can let the agents of a joined server use this computer: run commands in your shell,
+read, write and list files, open links and files in your apps, and take a screenshot of the main
+display. It is off by default, and you turn it on for each server in Server Settings > General. While
+it is on, the app tells the server a random computer id, the computer's name, its system, your home folder, your shell and
+the approval mode, through the same encrypted connection, when they change and every 30 seconds. Only
+a message that you send yourself can make an agent use your computer. In "Ask each time" mode, the app
+asks you before each action (Deny, Allow, Always allow this agent); "Always allow this agent" lasts until the app quits.
+In "Full access" mode, the app does not ask, so the people who control the server can control this
+computer. What an action returns goes to your server and to the model provider of the agent: command
+output, file contents, folder lists and screenshots. Text that an agent writes goes from your server
+to your files. Nothing goes to OpenBot. Your server forgets the computer at the latest 75 seconds after
+the app stops sharing.
 
 ## Other network connections
 
@@ -1707,6 +1769,8 @@ Network traffic can also occur when:
   `api.elevenlabs.io` or `api.x.ai` with the user's own API key, and receives the audio. Listen
   sends a short sample text. Nothing else is sent: no conversation, file or agent instruction. The
   provider handles the text and the audio under its own policy and the user's plan.
+  When a voice conversation starts, OpenBot can load the agent's existing Codex chat. For an
+  agent on a joined server, this request sends only the agent ID to the server.
   In a voice conversation, the spoken reply runs on this
   computer, also for an agent on a remote server. Speech recognition uses the model chosen in
   **Settings → Voice**: a local model runs on this computer, and ElevenLabs or Groq gets the audio as
@@ -1721,9 +1785,11 @@ Network traffic can also occur when:
   session. The app window sends a WebRTC offer to it, and it opens a realtime voice session with
   OpenAI through the user's own Codex sign-in: the agent's own Codex account for an agent on Codex,
   else the default Codex sign-in. The microphone audio then goes from this computer to OpenAI, and the
-  spoken reply comes back, until the pane closes. OpenAI also gets the short relay instructions of
-  OpenBot, with the agent's name, but not the agent's chat. Each request that the voice gives to the agent goes to the
-  agent's own provider as a text message, as for a typed message, and shows in the chat. The agent's
+  spoken reply comes back, until the pane closes. OpenAI gets the voice instructions and the agent's
+  name. OpenBot does not send the chat history to the voice. The voice can answer simple questions
+  directly. These exchanges do not appear in the chat. For work or questions about the user's chat
+  or files, the voice sends the request to the agent. The request appears in the chat. The agent's
+  provider also gets recent lines from the call as context for the request. The agent's
   text answer then goes to OpenAI to be spoken. OpenBot never reads the Codex credentials. The voice
   transcript is not added to the chat; no recording is kept. OpenAI handles the audio and the text
   under its own policy and the user's ChatGPT plan. The setting is saved in `speech-preference.json`
@@ -1732,10 +1798,11 @@ Network traffic can also occur when:
   desktop or phone. The member's device sends a WebRTC offer to this computer through the Team API,
   and OpenBot answers it as above, with the Codex sign-in of this computer: the call uses the ChatGPT
   account of the host owner. The microphone audio and the spoken reply then go directly between the
-  member's device and OpenAI, not through this computer. Each request that the voice gives to the
-  agent goes into the chat as the member's message, and the agent's text answer goes to OpenAI to be
-  spoken. The live transcript goes only to that member's devices and is not saved. The session stops
-  when the member ends it, closes the app or loses access;
+  member's device and OpenAI, not through this computer. Direct answers stay out of the chat.
+  Each request that the voice gives to the agent goes into the chat as the member's message. The
+  agent's provider gets the request and recent lines from the call. The agent's text answer goes
+  to OpenAI to be spoken. Only that member's devices receive the live transcript. OpenBot does not
+  save the full transcript. The session stops when the member ends it, closes the app or loses access;
 - the user turns on Gemini live voice in **Settings → Voice**, saves a Gemini API key there, and
   starts a voice conversation with an agent on this computer, with any provider. OpenBot sends the key
   to `generativelanguage.googleapis.com` to get a short-lived token for one session, with the model
@@ -2328,8 +2395,14 @@ as a shared team inbox.
   pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
   message does the device that shows it load that message's pictures from the sender's servers, over
   HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
-- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
-  service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
+- **Workflows.** An owner or admin can add a workflow that starts on new mail in a mailbox. OpenBot
+  then reads the sender, the subject, the text and whether it has files, of each new email that
+  matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
+  a next step is an agent or a model, they go to that step's provider. An email output of a workflow
+  sends mail, or saves a draft, through the mail server of the mailbox that it names.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
+  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
+  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 
 ## Agent access
@@ -2341,6 +2414,19 @@ give an agent a task you would not allow a local command-line tool to perform.
 
 On first launch, OpenBot explains this access and does not start the agent services until you
 explicitly accept it. The acceptance record stays in OpenBot's local application-support directory.
+
+When you start **Ask about the screen**, the desktop app takes one picture of the display under
+the pointer. It finds highlights on your computer. The picture stays in memory while you select
+an area. If you cancel or switch to another app before you send, OpenBot discards the picture.
+If the selection loses focus, OpenBot keeps the question text in memory for up to 60 seconds. It can restore the
+text when you start a new selection for the same agent on the same server. Cancel clears the text.
+
+When you send the question, OpenBot attaches only the selected area to the agent’s main chat.
+If you switch apps after you press Send, the upload continues in the background.
+It draws all marks into the image. **Hide details** replaces the covered pixels with solid black.
+A highlight leaves the text visible. Check the selection for sensitive information before you send it.
+The host of the chat stores the attachment. The agent’s provider can receive it. On a joined server,
+the picture comes from your computer and the selected area goes to that server.
 
 Computer Use is provided by `cua-driver`, a local binary that OpenBot ships and starts as its own
 child process. It starts only when you open the Computer Use panel or an agent uses the function, and

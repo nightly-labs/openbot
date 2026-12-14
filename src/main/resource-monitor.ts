@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { Effect, Exit, Option, Schema, Scope, Semaphore } from "effect";
@@ -19,6 +18,7 @@ import { drainCommitDurations } from "../backend/database/sqlite-transaction";
 import { providerProcessIds } from "../backend/provider-processes";
 import type { AnalyticsResourceSource } from "./analytics";
 import { AnalyticsOperationFailure, toAnalyticsOperationFailure } from "./analytics-effects";
+import { EventLoopDelayMonitor } from "./event-loop-delay";
 import {
   MainLoopProfiler,
   type MainLoopProfileSummary,
@@ -129,7 +129,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
   #profileKeptStallMs = 0;
   #lastStallProfile: (MainLoopStallProfile & { at: string }) | null = null;
   #onStallProfile: (profile: MainLoopStallProfile) => void = () => {};
-  readonly #loop = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
+  readonly #loop = new EventLoopDelayMonitor(LOOP_RESOLUTION_MS);
   readonly #activeTurns = new Set<string>();
   readonly #writes = Semaphore.makeUnsafe(1);
   readonly #scope = Scope.makeUnsafe();

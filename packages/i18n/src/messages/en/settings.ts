@@ -94,7 +94,7 @@ export const messages = defineMessages("settings", {
   "settings.keepRunning.title": "Keep OpenBot running in the background",
   "settings.keepRunning.description": "Keep active tasks running after you close the window.",
   "settings.menuBar.title": "Show OpenBot in the menu bar",
-  "settings.menuBar.description": "Open or quit OpenBot from an icon in the menu bar.",
+  "settings.menuBar.description": "Ask about the screen or open OpenBot from the menu bar.",
   "settings.keepAwake.title": "Keep this computer awake",
   "settings.keepAwake.description":
     "Routines run on time while the computer is connected to power. The display can still turn off.",
@@ -822,6 +822,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.pause.description":
     "In a voice conversation, OpenBot sends your words when you stop speaking for this long. Choose a longer pause if you speak slowly or stop to think. Codex live voice finds the end itself.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Custom",
+  "settings.voice.pause.range": "Enter {min} to {max} seconds.",
   "settings.voice.loadFailed": "Could not read the voice models.",
   "settings.voice.saveFailed": "Could not save the voice setting. Try again.",
   "settings.voice.downloadFailed": "Could not start the download. Try again.",

@@ -98,7 +98,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot をバックグラウンドで実行し続ける",
   "settings.keepRunning.description": "ウィンドウを閉じたあとも実行中のタスクを続けます。",
   "settings.menuBar.title": "OpenBot をメニューバーに表示",
-  "settings.menuBar.description": "メニューバーのアイコンから OpenBot を開いたり終了したりします。",
+  "settings.menuBar.description": "メニューバーから画面について質問したり、OpenBotを開いたりできます。",
   "settings.keepAwake.title": "このコンピュータをスリープさせない",
   "settings.keepAwake.description":
     "電源に接続している間、ルーティンが予定どおりに実行されます。ディスプレイはオフになることがあります。",
@@ -830,6 +830,8 @@ export const messages = {
   "settings.voice.pause.description":
     "音声会話では、この長さだけ話さないと OpenBot が言葉を送信します。ゆっくり話す場合や考えるために止まる場合は、長めの間を選んでください。Codex ライブ音声は終わりを自分で判断します。",
   "settings.voice.pause.seconds": "{seconds} 秒",
+  "settings.voice.pause.custom": "カスタム",
+  "settings.voice.pause.range": "{min}～{max} 秒の値を入力してください。",
   "settings.voice.loadFailed": "音声モデルを読み込めませんでした。",
   "settings.voice.saveFailed": "音声の設定を保存できませんでした。もう一度お試しください。",
   "settings.voice.downloadFailed": "ダウンロードを開始できませんでした。もう一度お試しください。",

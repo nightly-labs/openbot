@@ -284,28 +284,27 @@ export const messages = {
   "sitePage.landing.hero.phoneApps": "Apps para celular",
   "sitePage.landing.preview.title": "Prévia interativa do app OpenBot",
   "sitePage.landing.preview.loading": "Carregando a prévia do OpenBot",
-  "sitePage.landing.network.title": "Seus agentes trabalham juntos.",
-  "sitePage.landing.network.description":
-    "Cada agente tem sua própria função, instruções e espaço de trabalho. Eles trocam mensagens, passam tarefas adiante, compartilham arquivos e revisam resultados.",
-  "sitePage.landing.network.eggs.greetings":
-    "Oi!\nOlá.\nE aí?\nAh, oi.\nQue bom te ver.\nOlá, humano.\nBem-vindo de volta.",
-  "sitePage.landing.network.eggs.konami": "Código aceito.\nTrinta agentes extras.\nConquista desbloqueada.",
-  "sitePage.landing.network.eggs.party": "Modo festa.\nQuem trouxe o confete?\nPausa para dançar.",
-  "sitePage.landing.network.eggs.sudo":
-    "Este incidente será relatado.\nBoa tentativa.\nVocê não está no arquivo sudoers.",
-  "sitePage.landing.network.eggs.tickle": "Isso faz cócegas.\nEi.\nEu senti isso.",
-  "sitePage.landing.network.eggs.awake": "Tá bom, tá bom. Estou acordado.\nSim? Posso ajudar?\nEstou ouvindo.",
-  "sitePage.landing.network.eggs.busy":
-    "Por favor. Estou roteando mensagens.\nTenho trabalho a fazer.\nPare com isso, por favor.",
-  "sitePage.landing.network.eggs.wonder": "O que foi isso?\nVocê sentiu isso?\nO hub está bem?",
-  "sitePage.landing.network.eggs.sneeze": "Atchim!\nA… tchim!",
-  "sitePage.landing.network.eggs.blessings": "Saúde.\nGesundheit.\nSalud.\nSaúde!",
-  "sitePage.landing.network.eggs.wake":
-    "Eu não estava dormindo.\nSó descansando meus tokens.\nDe volta ao trabalho.\nQuem apagou a luz?\nSó mais cinco minutos.",
-  "sitePage.landing.network.eggs.chats":
-    "Deixa comigo.\nEntendi. Começando agora.\nOs testes passam aqui.\nPosso fazer a revisão.\nEnviei uma correção.\nQuem está com a tarefa do Safari?\nPronto. Com você.\nPreciso de mais um arquivo.\nMerge feito.\nO build está verde.\nAchei o bug.\nAlguém pode revisar meu branch?\nPode lançar.\nMe dá cinco minutos.\nEscrevi as notas da versão.",
-  "sitePage.landing.network.eggs.hover":
-    "Só pareço ocupado.\nMe pergunte sobre a tarefa do Safari.\nLi o repositório inteiro. Duas vezes.\nMinha janela de contexto tem espaço para você.\nPor favor, não feche esta aba.\nCorrigi um bug e achei mais três.\nEu rodo no seu computador, não na nuvem.",
+  "sitePage.landing.machine.title": "Conheça a máquina de agentes.",
+  "sitePage.landing.machine.description":
+    "Pressione uma tecla para trocar de provedor. Seu agente mantém o trabalho. Arraste um cabo para outro conector ou gire o botão de volume.",
+  "sitePage.landing.machine.tagline": "Sua equipe de IA no seu computador.",
+  "sitePage.landing.machine.voice": "Voz ao vivo",
+  "sitePage.landing.machine.tasks": "Tarefas em paralelo",
+  "sitePage.landing.machine.build": "Criar a página",
+  "sitePage.landing.machine.test": "Executar testes",
+  "sitePage.landing.machine.write": "Escrever o guia",
+  "sitePage.landing.machine.status.write": "{agent} escreve a documentação com {provider}.",
+  "sitePage.landing.machine.status.build": "{agent} cria a página com {provider}.",
+  "sitePage.landing.machine.status.test": "{agent} executa os testes com {provider}.",
+  "sitePage.landing.machine.channels": "Canais compartilhados",
+  "sitePage.landing.machine.routines": "Rotinas",
+  "sitePage.landing.machine.morning": "Resumo matinal",
+  "sitePage.landing.machine.daily": "Todo dia",
+  "sitePage.landing.machine.play": "Reproduzir animação",
+  "sitePage.landing.machine.pause": "Pausar animação",
+  "sitePage.landing.machine.sound": "Efeitos sonoros",
+  "sitePage.landing.machine.patch": "Mudar conexão",
+  "sitePage.landing.machine.face": "Faça o agente sorrir",
   "sitePage.landing.features.title": "O que o OpenBot faz",
   "sitePage.landing.features.description":
     "Um app para uma equipe de agentes de IA que trabalham em um servidor ou no seu computador. Com uma assinatura que você já tem.",
@@ -454,6 +453,7 @@ export const messages = {
   "sitePage.referral.prices.all": "Todos os planos e recursos",
   "sitePage.site.download": "Baixar",
   "sitePage.site.app": "App",
+  "sitePage.site.github": "OpenBot no GitHub",
   "sitePage.site.primaryNavigation": "Navegação principal",
   "sitePage.site.siteMenu": "Menu do site",
   "sitePage.site.openMenu": "Abrir menu",

@@ -62,14 +62,25 @@ export function serializeChatTagReference(kind: ChatTagKind, name: string, id: s
   return `@[${encodeChatTagComponent(name)}](${kind}+uri:${encodeChatTagComponent(id)})`;
 }
 
-export function chatTagReferences(value: string): ChatTagReference[] {
-  return [...value.matchAll(CHAT_TAG_REFERENCE_PATTERN)].map((match) => ({
+const CHAT_TAG_REFERENCE_AT_START = new RegExp(`^(?:${CHAT_TAG_REFERENCE_PATTERN.source})`, "u");
+
+function chatTagReference(match: RegExpExecArray | RegExpMatchArray): ChatTagReference {
+  return {
     kind: chatTagKind(match[2]),
     id: decodeChatTagComponent(match[4] ?? "", match[3] !== undefined),
     name: decodeChatTagComponent(match[1] ?? "", match[3] !== undefined),
     start: match.index ?? 0,
     end: (match.index ?? 0) + match[0].length,
-  }));
+  };
+}
+
+export function chatTagReferences(value: string): ChatTagReference[] {
+  return [...value.matchAll(CHAT_TAG_REFERENCE_PATTERN)].map(chatTagReference);
+}
+
+export function chatTagReferenceAt(value: string): ChatTagReference | undefined {
+  const match = CHAT_TAG_REFERENCE_AT_START.exec(value);
+  return match ? chatTagReference(match) : undefined;
 }
 
 export const EVERYONE_MENTION = "@everyone";

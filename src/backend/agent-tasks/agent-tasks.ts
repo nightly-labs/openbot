@@ -11,6 +11,7 @@ import {
   type AgentTask,
   type AgentTaskBranch,
   type AgentTaskHold,
+  type AgentTaskOutcome,
   type AgentTasksSnapshot,
   type AgentTurnCompletedEvent,
   type ArchivedAgentTasksCursor,
@@ -28,7 +29,13 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
 import type { ConversationRuntime } from "../agent/conversation-runtime";
-import { TASK_REPORT_CUT_MARK, type TaskReportState, visualReplyMessageId } from "../agent/delivery-content";
+import {
+  type OpenThreadNote,
+  type ShownReport,
+  TASK_REPORT_CUT_MARK,
+  type TaskReportState,
+  visualReplyMessageId,
+} from "../agent/delivery-content";
 import type { TaskLanes } from "../agent/drain-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import {
@@ -62,6 +69,23 @@ const TASK_REPORT_ERROR_LIMIT = 500;
 
 const TASK_REPORT_RUNNING_LIMIT = 8;
 
+const SHOWN_REPORTS_IN_TURN_NOTE = 3;
+
+const NOTED_REPORTS_KEPT = 200;
+const DIRECT_REPORTS_KEPT = 200;
+
+const BRIEF_TURNS_KEPT = 200;
+
+const SHOWN_TASK_REPORT_PREFIX = "task-report:";
+
+const OPEN_THREADS_IN_TURN_NOTE = 12;
+
+const OPEN_THREAD_STATE: Record<AgentTaskOutcome, OpenThreadNote["state"]> = {
+  completed: "done",
+  failed: "failed",
+  interrupted: "stopped",
+};
+
 export const startTaskToolSchema = z.strictObject({
   title: z.string().trim().min(1).max(INPUT_LIMITS.agentTaskTitle),
   brief: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
@@ -78,12 +102,22 @@ export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
 });
 
+export interface ShownTaskReport {
+  agentId: string;
+  threadId: string;
+  turnId: string;
+  messageId: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
   defaultTaskLimit(): number;
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
+  reportShown(report: ShownTaskReport): Effect.Effect<void>;
   turnActive(agentId: string, threadId: string): boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
@@ -133,6 +167,9 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #briefTurns = new Map<string, string>();
+  readonly #notedReports = new Set<string>();
+  readonly #directReports = new Set<string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -294,6 +331,11 @@ export class AgentTasks implements TaskLanes {
       .slice(0, placesToFree);
   }
 
+  startedThread(agentId: string, taskId: string): boolean {
+    const task = this.#store.task(taskId);
+    return task?.agentId === agentId && isStartedTask(task) && task.closedAt === null;
+  }
+
   isSideThread(agentId: string, taskId: string): boolean {
     const task = this.#store.task(taskId);
     return task?.agentId === agentId && task.origin === "user" && task.routineId === null;
@@ -333,6 +375,22 @@ export class AgentTasks implements TaskLanes {
       .map((other) => ({ taskId: other.taskId, title: other.title }));
     const outcome = task.outcome === "interrupted" && this.#userStops.has(task.taskId) ? "stopped" : task.outcome;
     return { taskId: task.taskId, title: task.title, outcome, closed: task.closedAt !== null, stillRunning };
+  }
+
+  openThreads(agentId: string): OpenThreadNote[] {
+    return this.#store
+      .openTaskIds(agentId)
+      .flatMap((taskId) => this.#store.task(taskId) ?? [])
+      .filter(isStartedTask)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .slice(0, OPEN_THREADS_IN_TURN_NOTE)
+      .map((task) => ({ taskId: task.taskId, title: task.title, state: this.#openThreadState(task) }));
+  }
+
+  #openThreadState(task: AgentThreadRecord): OpenThreadNote["state"] {
+    if (!this.#finished(task)) return "working";
+    if (task.outcome === null) return "idle";
+    return OPEN_THREAD_STATE[task.outcome];
   }
 
   isRoutineThread(taskId: string): boolean {
@@ -670,6 +728,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
+    this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
@@ -747,6 +806,7 @@ export class AgentTasks implements TaskLanes {
       if (archived.length > 0) this.changed(caller.agentId);
       return openBotToolFailure(sourceText("error.backend.taskStartFailed"));
     }
+    this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return this.#startedResult(task);
@@ -914,6 +974,7 @@ export class AgentTasks implements TaskLanes {
         if (!task) return false;
         const announced = !event.quiet && !event.continues;
         const reports = announced && this.#reportsTurn(task, event);
+        const direct = reports && this.#decideDirectReport(task, event);
         this.#progress.delete(task.taskId);
         this.#store.setOutcome(
           task.taskId,
@@ -930,7 +991,7 @@ export class AgentTasks implements TaskLanes {
             routine: task.routineId !== null,
             turn: event,
           });
-          if (reports) this.#hooks.fork(this.#reportOnce(task, event));
+          if (reports) this.#hooks.fork(this.#reportOnce(task, event, direct));
         }
         return true;
       }
@@ -951,9 +1012,9 @@ export class AgentTasks implements TaskLanes {
     return !stopped || this.#userStops.get(task.taskId) === event.turnId;
   }
 
-  #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent): Effect.Effect<void> {
+  #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent, direct: boolean): Effect.Effect<void> {
     this.#pendingReports.set(task.taskId, (this.#pendingReports.get(task.taskId) ?? 0) + 1);
-    return this.#report(task, event).pipe(
+    return this.#report(task, event, direct).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           const left = (this.#pendingReports.get(task.taskId) ?? 1) - 1;
@@ -968,6 +1029,7 @@ export class AgentTasks implements TaskLanes {
     this: AgentTasks,
     ended: AgentThreadRecord,
     event: AgentTurnCompletedEvent,
+    direct: boolean,
   ): Effect.fn.Return<void> {
     const task = this.#store.task(ended.taskId) ?? ended;
     if (event.status === "completed")
@@ -978,7 +1040,23 @@ export class AgentTasks implements TaskLanes {
           ),
         ),
       );
-    const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
+    const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId)?.trim() ?? "";
+    const shownId = shownReportId(task.taskId, event.turnId);
+    const mainThreadId = this.#hooks.agent(task.agentId)?.threadId ?? null;
+    if (direct && mainThreadId !== null) {
+      const createdAt = this.#showReport(task, mainThreadId, event.turnId, shownId, answer);
+      if (createdAt !== null)
+        yield* this.#hooks.reportShown({
+          agentId: task.agentId,
+          threadId: mainThreadId,
+          turnId: event.turnId,
+          messageId: shownId,
+          text: answer,
+          createdAt,
+        });
+      return;
+    }
+    const text = taskReportText(task, event.status, answer);
     const queued = yield* this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
@@ -1002,6 +1080,81 @@ export class AgentTasks implements TaskLanes {
       );
     if (queued) this.#hooks.queued(task.agentId);
   });
+
+  #decideDirectReport(task: AgentThreadRecord, event: AgentTurnCompletedEvent): boolean {
+    if (event.status !== "completed" || !this.#hooks.agent(task.agentId)?.threadId) return false;
+    const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId)?.trim() ?? "";
+    const shownId = shownReportId(task.taskId, event.turnId);
+    if (!this.#showsReportDirectly(task, answer, shownId)) return false;
+    this.#directReports.add(shownId);
+    const oldest = this.#directReports.values().next().value;
+    if (this.#directReports.size > DIRECT_REPORTS_KEPT && oldest !== undefined) this.#directReports.delete(oldest);
+    return true;
+  }
+
+  reportShownInMainChat(taskId: string, turnId: string): boolean {
+    return this.#directReports.has(shownReportId(taskId, turnId));
+  }
+
+  #showsReportDirectly(task: AgentThreadRecord, answer: string, shownId: string): boolean {
+    return (
+      shownId.length <= INPUT_LIMITS.identifier &&
+      answer.length > 0 &&
+      answer.length <= TASK_REPORT_ANSWER_LIMIT &&
+      this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
+      !this.#briefedWithOtherTasks(task.taskId)
+    );
+  }
+
+  #briefedIn(taskId: string, turnId: string): void {
+    this.#briefTurns.delete(taskId);
+    this.#briefTurns.set(taskId, turnId);
+    const oldest = this.#briefTurns.keys().next().value;
+    if (this.#briefTurns.size > BRIEF_TURNS_KEPT && oldest !== undefined) this.#briefTurns.delete(oldest);
+  }
+
+  #briefedWithOtherTasks(taskId: string): boolean {
+    const turnId = this.#briefTurns.get(taskId);
+    if (turnId === undefined) return false;
+    for (const [otherId, otherTurnId] of this.#briefTurns)
+      if (otherId !== taskId && otherTurnId === turnId) return true;
+    return false;
+  }
+
+  #showReport(task: AgentThreadRecord, threadId: string, turnId: string, id: string, text: string): string | null {
+    const chat = this.#conversation.ensureSnapshot(task.agentId, threadId);
+    if (chat.messages.some((message) => message.id === id)) return null;
+    const createdAt = new Date().toISOString();
+    chat.messages.push({ id, author: "assistant", source: "assistant", text, createdAt, status: "completed" });
+    this.#conversation.emitConversation(chat, "conversation.task-report-shown", { taskId: task.taskId, turnId });
+    return createdAt;
+  }
+
+  shownReports(
+    agentId: string,
+    messages: readonly ConversationMessage[],
+    batchIds: ReadonlySet<string>,
+  ): ShownReport[] {
+    const reports: ShownReport[] = [];
+    for (let index = messages.length - 1; index >= 0 && reports.length < SHOWN_REPORTS_IN_TURN_NOTE; index -= 1) {
+      const message = messages[index];
+      if (!message || batchIds.has(message.id)) continue;
+      if (message.delivery && message.delivery.status !== "queued" && message.delivery.status !== "cancelled") break;
+      const taskId = shownReportTaskId(message.id);
+      const task = taskId === null ? null : this.#store.task(taskId);
+      if (!task || task.agentId !== agentId || this.#notedReports.has(message.id)) continue;
+      reports.unshift({ id: message.id, taskId: task.taskId, title: task.title, text: message.text });
+    }
+    return reports;
+  }
+
+  reportsNoted(reports: readonly ShownReport[]): void {
+    for (const report of reports) this.#notedReports.add(report.id);
+    for (const id of this.#notedReports) {
+      if (this.#notedReports.size <= NOTED_REPORTS_KEPT) break;
+      this.#notedReports.delete(id);
+    }
+  }
 
   readonly #showTaskPages = Effect.fn("AgentTasks.showTaskPages")(function* (
     this: AgentTasks,
@@ -1167,7 +1320,7 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
 
 function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): OpenBotToolResponse {
   const note =
-    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot sends its final answer to your main chat as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
+    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot shows its final answer to the user in your main chat. When you start more than one task in a turn, their answers come back to you as task reports instead. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
@@ -1183,7 +1336,7 @@ function messagedTaskResult(task: AgentThreadRecord, running: boolean): OpenBotT
     taskId: task.taskId,
     title: task.title,
     state: running ? "queued after the current turn of the task" : "sent",
-    note: "The task answers in its own conversation, and OpenBot sends that answer to your main chat as a task report. Continue with other work or end your turn.",
+    note: "The task answers in its own conversation, and OpenBot shows that answer to the user in your main chat. Continue with other work or end your turn.",
   });
 }
 
@@ -1191,9 +1344,19 @@ function isStartedTask(task: AgentThreadRecord): boolean {
   return task.origin === "agent" && task.routineId === null && task.branch === null;
 }
 
-function taskReportText(task: AgentThreadRecord, status: string, answer: string | null): string {
-  const trimmed = answer?.trim();
-  if (trimmed) return cutAnswer(trimmed);
+function shownReportId(taskId: string, turnId: string): string {
+  return `${SHOWN_TASK_REPORT_PREFIX}${taskId}:${turnId}`;
+}
+
+function shownReportTaskId(messageId: string): string | null {
+  if (!messageId.startsWith(SHOWN_TASK_REPORT_PREFIX)) return null;
+  const rest = messageId.slice(SHOWN_TASK_REPORT_PREFIX.length);
+  const end = rest.lastIndexOf(":");
+  return end > 0 ? rest.slice(0, end) : null;
+}
+
+function taskReportText(task: AgentThreadRecord, status: string, answer: string): string {
+  if (answer) return cutAnswer(answer);
   if (status === "failed" && task.error) return task.error.slice(0, TASK_REPORT_ERROR_LIMIT);
   return task.title;
 }

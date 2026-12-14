@@ -138,14 +138,9 @@ export class AgentRoutineStore extends RoutineStore {
     return toRun(this.createRunRow(runSource(routine), triggerId, start, scheduledFor));
   }
 
-  skipOccurrences(
-    { agentId, ...fields }: Routine,
-    due: Date,
-    scheduledFor: Date,
-    nextRunAt: Date,
-    reason: string,
-  ): void {
-    this.skipOccurrenceRow({ ...fields, ownerId: agentId }, due, scheduledFor, nextRunAt, reason);
+  recordDue({ agentId, ...fields }: Routine, now: Date, skipReason: string | null): RoutineRun | null {
+    const run = this.recordDueRun({ ...fields, ownerId: agentId }, now, skipReason);
+    return run ? toRun(run) : null;
   }
 
   receiveWebhook(agentId: string, routineId: string, event: ReceivedWebhookEvent): WebhookReceiveResult<RoutineRun> {

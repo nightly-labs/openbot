@@ -32,6 +32,7 @@ import type { ContextCompactionTrigger } from "../backend/agent/context-compacti
 import type { CreditMediaReport } from "../backend/agent/credit-media-tools";
 import type { FailureSignal } from "../backend/agent/failure-signal";
 import type { ToolUsageSignal } from "../backend/agent/thread-items";
+import type { SessionStart } from "../backend/agent/thread-lifecycle";
 import type { TurnTiming } from "../backend/agent/turn-lifecycle";
 import type { AgentContextCompactionReport } from "../backend/agent-service";
 import type { BrowserSiteVisit } from "../backend/browser-host";
@@ -120,6 +121,17 @@ const COMPACTION_TRIGGERS = [
   "manual",
   "cache_expiry",
 ] as const satisfies readonly ContextCompactionTrigger[];
+const SESSION_STARTS = [
+  "loaded",
+  "reopened",
+  "resumed",
+  "routine-session",
+  "configuration-change",
+  "missing-session",
+  "retired-session",
+  "provider-switch",
+  "new-session",
+] as const satisfies readonly SessionStart[];
 const TOKEN_PROPERTIES = [
   ["uncachedInput", "uncached_input_tokens"],
   ["cachedInput", "cached_input_tokens"],
@@ -356,6 +368,7 @@ const HOST_ALLOWLIST = {
     "context_tokens",
     "context_window_tokens",
     "context_compacted",
+    "session_start",
   ],
   system_agent_input_requested: [
     ...AGENT_PROPERTY_NAMES,
@@ -1320,6 +1333,7 @@ export class HostAnalytics {
       ...optionalProperty("context_tokens", timing.contextTokens),
       ...optionalProperty("context_window_tokens", timing.contextWindowTokens),
       ...(timing.compacted ? { context_compacted: true } : {}),
+      ...(timing.session ? { session_start: timing.session } : {}),
     };
   }
 
@@ -1597,6 +1611,7 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
   }
   if (isOneOf(CONTEXT_TOKEN_PROPERTIES, key)) return boundedCount(value, MAX_CONTEXT_TOKENS);
   if (key === "context_compacted") return value === true ? value : undefined;
+  if (key === "session_start") return isOneOf(SESSION_STARTS, value) ? value : undefined;
   if (key === "duration_ms") {
     return isNumber(value) && Number.isFinite(value) && value >= 0 && value <= ACTIVE_TURN_TTL_MS ? value : undefined;
   }

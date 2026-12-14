@@ -17,6 +17,7 @@ const CODE_ROOTS = [
   "apps/mobile/src",
   "apps/auth-api/src",
   "apps/browser-extension/src",
+  "apps/obsidian-plugin/src",
   "remote/api/src",
   "scripts",
 ];

@@ -1,5 +1,6 @@
 import type { AgentEvent } from "../ipc-agent-events";
 import type { TeamRealtimeEvent } from "../ipc-team-host";
+import { parseJsonValue } from "../json-value";
 import { isDynamicRecord, isString } from "../runtime-values";
 import {
   decodeTeamProtocolV1CurrentEvent,
@@ -50,7 +51,7 @@ export function createTeamProtocolV2Event(
     version: 2,
     type: "event",
     sequence,
-    payload: wireJson(JSON.parse(encoded)),
+    payload: wireJson(parseJsonValue(encoded)),
   });
 }
 
@@ -62,7 +63,7 @@ export function encodeTeamProtocolV2CurrentHttpRequest(
 ): TeamProtocolV2Json {
   const normalized = normalizeV2HttpRequest(method, path, value);
   if (normalized.done) return normalized.value;
-  return wireJson(JSON.parse(encodeTeamProtocolV1CurrentHttpRequest(method, path, normalized.value, options)));
+  return wireJson(parseJsonValue(encodeTeamProtocolV1CurrentHttpRequest(method, path, normalized.value, options)));
 }
 
 export function decodeTeamProtocolV2CurrentHttpRequest(
@@ -76,7 +77,7 @@ export function decodeTeamProtocolV2CurrentHttpRequest(
   if (options.preserveSemanticTags) {
     return wireJson(decodeTeamProtocolV1CurrentHttpRequest(method, path, normalized.value));
   }
-  const expanded = JSON.parse(encodeTeamProtocolV1CurrentHttpRequest(method, path, normalized.value));
+  const expanded = parseJsonValue(encodeTeamProtocolV1CurrentHttpRequest(method, path, normalized.value));
   return wireJson(decodeTeamProtocolV1CurrentHttpRequest(method, path, expanded));
 }
 
@@ -105,7 +106,7 @@ export function encodeTeamProtocolV2CurrentHttpResponse(
   if (status === 204) return {};
   if (isTeamWebRtcRemoteViewerRoute(path)) return wireJson(value === undefined ? null : value);
   return wireJson(
-    JSON.parse(
+    parseJsonValue(
       encodeTeamProtocolV1CurrentHttpResponse(method, path, status, value === undefined ? null : value, options),
     ),
   );
@@ -138,5 +139,5 @@ export function decodeTeamProtocolV2CurrentEvent(
 function wireJson(value: unknown): TeamProtocolV2Json {
   const encoded = JSON.stringify(value);
   if (encoded === undefined) throw new Error("The Team protocol value is not serializable.");
-  return decodeTeamProtocolV2Json(JSON.parse(encoded));
+  return decodeTeamProtocolV2Json(parseJsonValue(encoded));
 }

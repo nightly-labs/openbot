@@ -109,6 +109,37 @@ it("decodes an event and stops at unsubscribe", () => {
   expect(listener).toHaveBeenCalledTimes(1);
 });
 
+it("shares an IPC listener across scoped and selected-server subscriptions without sharing their lifetime", () => {
+  const channel = IPC_ENDPOINTS.agent.scopedEvent.channel;
+  const event = { type: "queue-invalidated", agentId: "agent-1" };
+  const scoped = vi.fn();
+  const local = vi.fn();
+  const stops = Array.from({ length: 12 }, () => api().agent.onScopedEvent(scoped));
+  const stopLocal = api().agent.onEvent(local);
+  expect(bridge.listeners.get(channel)?.size).toBe(1);
+  expect(() => send(channel, { serverId: LOCAL_SERVER_ID, event: { type: "invalid" } })).toThrow();
+  expect(scoped).not.toHaveBeenCalled();
+  expect(local).not.toHaveBeenCalled();
+
+  send(channel, { serverId: "remote-1", event });
+  expect(scoped).toHaveBeenCalledTimes(12);
+  expect(scoped).toHaveBeenCalledWith({ serverId: "remote-1", event });
+  expect(local).not.toHaveBeenCalled();
+  for (const stop of stops) stop();
+  send(channel, { serverId: LOCAL_SERVER_ID, event });
+  expect(scoped).toHaveBeenCalledTimes(12);
+  expect(local).toHaveBeenCalledWith(event);
+  stopLocal();
+  expect(bridge.listeners.get(channel)?.size).toBe(0);
+
+  const stopAgain = api().agent.onEvent(local);
+  stopLocal();
+  send(channel, { serverId: LOCAL_SERVER_ID, event });
+  expect(local).toHaveBeenCalledTimes(2);
+  stopAgain();
+  expect(bridge.listeners.get(channel)?.size).toBe(0);
+});
+
 it("drops a deep-link event that does not decode", () => {
   const channel = IPC_ENDPOINTS.plugins.openListing.channel;
   const listener = vi.fn();

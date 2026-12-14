@@ -74,54 +74,79 @@ export function usageRingLayout(rows: readonly Row[], slots: number) {
   return { shown: rings.filter((ring) => kept.has(ring)), more: rings.filter((ring) => !kept.has(ring)) };
 }
 
+const RING = { center: 17, radius: 15, stroke: 2.25, spacing: 4.5, tick: 2 };
+
 function UsageRing(props: { group: ProviderUsage; pace: Pace; now: number }) {
   const row = () => props.group.reading;
-  const binding = () => row().ringWindows.find((item) => item.remainingPercent === row().remainingPercent);
-  const pace = () => {
-    const reading = binding();
-    if (!reading || !props.pace?.shown.includes(accountUsageRowKey(row()))) return null;
-    return usagePaceRemainingPercent(reading.durationMins, reading.resetsAt, props.now);
-  };
+  const rings = () => [...row().ringWindows].reverse().slice(0, 2);
+  const paceShown = () => props.pace?.shown.includes(accountUsageRowKey(row())) === true;
   return (
     <>
       <svg class="window-rail-usage-ring" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-        <circle
-          class="window-rail-usage-track"
-          cx="17"
-          cy="17"
-          r="15"
-          stroke-width="2.5"
-          pathLength="100"
-          stroke-dasharray={row().remainingPercent === null ? "4 6" : undefined}
-        />
-        <Show when={(row().remainingPercent ?? 0) > 0}>
-          <circle
-            class="window-rail-usage-arc"
-            data-usage-tone={row().tone}
-            cx="17"
-            cy="17"
-            r="15"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            pathLength="100"
-            stroke-dasharray={`${row().remainingPercent} 100`}
-          />
-        </Show>
-        <Show when={pace()}>
-          {(value) => (
-            <line
-              class="window-rail-usage-pace"
-              x1="30"
-              x2="34"
-              y1="17"
-              y2="17"
-              stroke-width="1.5"
-              transform={`rotate(${value() * 3.6} 17 17)`}
+        <Show
+          when={rings().length}
+          fallback={
+            <circle
+              class="window-rail-usage-track"
+              cx={RING.center}
+              cy={RING.center}
+              r={RING.radius}
+              stroke-width={RING.stroke}
+              pathLength="100"
+              stroke-dasharray="4 6"
             />
-          )}
+          }
+        >
+          <For each={rings()} keyed={false}>
+            {(reading, index) => {
+              const radius = () => RING.radius - index * RING.spacing;
+              const pace = () =>
+                paceShown() ? usagePaceRemainingPercent(reading().durationMins, reading().resetsAt, props.now) : null;
+              return (
+                <g>
+                  <circle
+                    class="window-rail-usage-track"
+                    cx={RING.center}
+                    cy={RING.center}
+                    r={radius()}
+                    stroke-width={RING.stroke}
+                  />
+                  <Show when={reading().remainingPercent > 0}>
+                    <circle
+                      class="window-rail-usage-arc"
+                      data-usage-tone={reading().tone}
+                      cx={RING.center}
+                      cy={RING.center}
+                      r={radius()}
+                      stroke-width={RING.stroke}
+                      stroke-linecap="round"
+                      pathLength="100"
+                      stroke-dasharray={`${reading().remainingPercent} 100`}
+                    />
+                  </Show>
+                  <Show when={pace()}>
+                    {(value) => (
+                      <line
+                        class="window-rail-usage-pace"
+                        x1={RING.center + radius() - RING.tick}
+                        x2={RING.center + radius() + RING.tick}
+                        y1={RING.center}
+                        y2={RING.center}
+                        stroke-width="1.5"
+                        transform={`rotate(${value() * 3.6} ${RING.center} ${RING.center})`}
+                      />
+                    )}
+                  </Show>
+                </g>
+              );
+            }}
+          </For>
         </Show>
       </svg>
-      <ProviderLogo provider={props.group.provider} class="window-rail-usage-logo" />
+      <ProviderLogo
+        provider={props.group.provider}
+        class={rings().length > 1 ? "window-rail-usage-logo window-rail-usage-logo-inner" : "window-rail-usage-logo"}
+      />
     </>
   );
 }
@@ -369,7 +394,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
         fallback={
           <Show when={props.first.windows.length} fallback={<UsageUnavailable row={props.first} />}>
             <Show
-              when={props.first.windows.length > 2 || props.first.windows.some((w) => w.group)}
+              when={props.first.windows.some((w) => w.group)}
               fallback={<UsageMeters row={props.first} now={props.now} pace={props.pace} />}
             >
               <AccountUsageWindowList

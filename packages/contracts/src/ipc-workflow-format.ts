@@ -1,4 +1,5 @@
 import { workflowAnswerSources, workflowNodeAnswerNames } from "./ipc-workflow-answers";
+import { WORKFLOW_EMAIL_FORMAT } from "./ipc-workflow-email";
 import { workflowNodeHasUnknownValue } from "./ipc-workflow-nodes";
 import { WORKFLOW_TRIGGER_FIELDS_FORMAT } from "./ipc-workflow-trigger-fields";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./ipc-workflows";
 import { type DynamicRecord, isDynamicRecord, isOneOf } from "./runtime-values";
 
-export const WORKFLOW_FORMAT = 4;
+export const WORKFLOW_FORMAT = 5;
 
 interface WorkflowFormatRule {
   readonly since: number;
@@ -49,6 +50,11 @@ function isClipAsset(node: WorkflowNode): boolean {
   return node.kind === "asset" && isOneOf(WORKFLOW_ASSET_CLIP_MEDIA, node.fields.media);
 }
 
+function usesEmail(node: WorkflowNode): boolean {
+  if (node.kind === "trigger") return node.fields.trigger === "email";
+  return node.kind === "output" && node.fields.target === "email";
+}
+
 const WORKFLOW_FORMAT_RULES: readonly WorkflowFormatRule[] = [
   { since: 2, uses: (graph) => graph.nodes.some(outputUsesNames) },
   {
@@ -56,6 +62,7 @@ const WORKFLOW_FORMAT_RULES: readonly WorkflowFormatRule[] = [
     uses: (graph) => graph.nodes.some((node) => readsTriggerFields(graph, node)),
   },
   { since: WORKFLOW_ASSET_CLIPS_FORMAT, uses: (graph) => graph.nodes.some(isClipAsset) },
+  { since: WORKFLOW_EMAIL_FORMAT, uses: (graph) => graph.nodes.some(usesEmail) },
 ];
 
 export function workflowGraphFormat(graph: WorkflowGraph): number {

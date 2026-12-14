@@ -7,6 +7,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { bytesToBase64 } from "./base64";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { FileTransferError, fileTransferError, MOBILE_ATTACHMENT_BYTES } from "./file-upload";
 
 function transferFailure(message: string): FileTransferError {
@@ -58,7 +59,7 @@ interface Download {
   complete: boolean;
   allowed: boolean;
   requestId: string | undefined;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ClientTimer;
 }
 
 type ReceivedFile =
@@ -103,10 +104,7 @@ export function createRemoteFileReceiver<E, R>(
   const downloads = new Map<string, Download>();
   const cancelled = new Set<string>();
   const allowances = new Set<DownloadAllowance>();
-  const waiters = new Map<
-    string,
-    { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
-  >();
+  const waiters = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: ClientTimer }>();
   const ended = new Map<string, string>();
   const watches = new Set<DownloadWatch>();
   function report(id: string, received: number, size: number) {
@@ -114,14 +112,14 @@ export function createRemoteFileReceiver<E, R>(
   }
   function remove(id: string) {
     const entry = downloads.get(id);
-    if (entry) clearTimeout(entry.timer);
+    if (entry) clientRuntime.clearTimeout(entry.timer);
     downloads.delete(id);
   }
   function fail(id: string, message: string) {
     remove(id);
     const waiter = waiters.get(id);
     if (waiter) {
-      clearTimeout(waiter.timer);
+      clientRuntime.clearTimeout(waiter.timer);
       waiters.delete(id);
       waiter.reject(new Error(message));
       return;
@@ -151,13 +149,13 @@ export function createRemoteFileReceiver<E, R>(
   function touch(id: string) {
     const entry = downloads.get(id);
     if (entry) {
-      clearTimeout(entry.timer);
-      entry.timer = setTimeout(() => expire(id), 60_000);
+      clientRuntime.clearTimeout(entry.timer);
+      entry.timer = clientRuntime.setTimeout(() => expire(id), 60_000);
     }
     const waiter = waiters.get(id);
     if (waiter) {
-      clearTimeout(waiter.timer);
-      waiter.timer = setTimeout(() => expire(id), 60_000);
+      clientRuntime.clearTimeout(waiter.timer);
+      waiter.timer = clientRuntime.setTimeout(() => expire(id), 60_000);
     }
   }
   const sendFrame = (data: string) => send(data).pipe(Effect.mapError(fileTransferError));
@@ -218,7 +216,7 @@ export function createRemoteFileReceiver<E, R>(
       if (waiters.has(id) || waiters.size >= 10)
         return yield* transferFailure(sourceText("error.remote.tooManyDownloads"));
       yield* Effect.callback<void, FileTransferError>((resume) => {
-        const timer = setTimeout(() => expire(id), 60_000);
+        const timer = clientRuntime.setTimeout(() => expire(id), 60_000);
         const waiter = {
           resolve: () => resume(Effect.void),
           reject: (error: Error) => resume(Effect.fail(fileTransferError(error))),
@@ -226,7 +224,7 @@ export function createRemoteFileReceiver<E, R>(
         };
         waiters.set(id, waiter);
         return Effect.sync(() => {
-          clearTimeout(timer);
+          clientRuntime.clearTimeout(timer);
           if (waiters.get(id) === waiter) waiters.delete(id);
         });
       });
@@ -238,7 +236,7 @@ export function createRemoteFileReceiver<E, R>(
   });
   const receive = Effect.fn("RemoteFileReceiver.receive")(function* (
     data: string | ArrayBuffer,
-    fileRequestId = false,
+    fileRequestId: boolean = false,
   ) {
     if (typeof data !== "string") {
       const chunk = yield* Effect.try({ try: () => decodeTeamProtocolV2FileChunk(data), catch: fileTransferError });
@@ -375,7 +373,7 @@ export function createRemoteFileReceiver<E, R>(
         complete: false,
         allowed: allowance !== undefined,
         requestId: frame.requestId,
-        timer: setTimeout(() => expire(frame.transferId), 60_000),
+        timer: clientRuntime.setTimeout(() => expire(frame.transferId), 60_000),
       });
       touch(frame.transferId);
       const watch = [...watches].find(
@@ -418,7 +416,7 @@ export function createRemoteFileReceiver<E, R>(
       touch(frame.transferId);
       const waiter = waiters.get(frame.transferId);
       if (waiter) {
-        clearTimeout(waiter.timer);
+        clientRuntime.clearTimeout(waiter.timer);
         waiters.delete(frame.transferId);
         waiter.resolve();
       }
@@ -450,7 +448,7 @@ export function createRemoteFileReceiver<E, R>(
       ended.clear();
       cancelled.clear();
       for (const waiter of waiters.values()) {
-        clearTimeout(waiter.timer);
+        clientRuntime.clearTimeout(waiter.timer);
         waiter.reject(new Error(sourceText("error.remote.attachmentConnectionClosed")));
       }
       waiters.clear();

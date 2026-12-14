@@ -215,9 +215,10 @@ const SHOWN_TARGET_LABEL = {
   "chat-channel": "mobile.workflow.output.chatChannel",
   file: "mobile.workflow.output.file",
   discord: "mobile.workflow.output.discord",
+  email: "mobile.workflow.output.email",
 } as const satisfies Record<string, MobileTextKey>;
 
-const HOST_TARGETS = ["github", "discord", "telegram", "slack"];
+const HOST_TARGETS = ["github", "discord", "telegram", "slack", "email"];
 const TARGET_DEFAULTS = {
   github: GITHUB_OUTPUT_DEFAULTS,
   telegram: TELEGRAM_OUTPUT_DEFAULTS,
@@ -235,7 +236,9 @@ function OutputChoice({ node, draft }: { node: WorkflowNode; draft: WorkflowDraf
   const chats = useChatAccess(draft);
   const target = fieldText(node, "target");
   const shown =
-    target === "channel" || target === "chat-channel" || target === "file" || target === "discord" ? target : null;
+    target === "channel" || target === "chat-channel" || target === "file" || target === "discord" || target === "email"
+      ? target
+      : null;
   const notify = shown === null && target !== "github" && target !== "telegram" && target !== "slack";
   const telegramOffered = chats.editable && telegramChats(chats.options ?? []).length > 0;
   const slackOffered = chats.editable && slackWorkspaces(chats.options ?? []).length > 0;

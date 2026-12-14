@@ -31,6 +31,7 @@ import { addAgentFoldersToolSchema } from "./agent/agent-folders-tool";
 import { interruptAgentToolSchema } from "./agent/agent-interrupt-tool";
 import { setBrowserProfileToolSchema } from "./agent/browser-profile-tool";
 import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchema } from "./agent/channel-agent-tools";
+import { USER_COMPUTER_ACTIONS, USER_COMPUTER_TOOL } from "./agent/client-computer-tools";
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
@@ -116,6 +117,19 @@ const VISUAL_PAGE_ACTIONS = [
   "On click, openbotPage.sendMessage(text) drafts a message for the user to send.",
   `openbotPage.setContext(text) on click quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check window.openbotPage first: mobile runs scripts without it. Full screen and image zoom are built in.`,
 ].join(" ");
+
+const userComputerToolShape = {
+  action: z.enum(USER_COMPUTER_ACTIONS),
+  machine: z.string().optional().describe("Computer name, if they share more than one."),
+  command: z.string().optional().describe("run: the shell command."),
+  cwd: z.string().optional().describe("run: working folder; default home."),
+  timeoutMs: z.number().int().optional().describe("run: 1000-600000; default 120000."),
+  path: z.string().optional().describe("File or folder; ~ is home."),
+  text: z.string().optional().describe("write_file: the text."),
+  append: z.boolean().optional().describe("write_file: add at the end."),
+  target: z.string().optional().describe("open: a URL or path."),
+  name: z.string().optional().describe("rename_machine: the new name."),
+};
 
 export const htmlRenderToolSchema = z.object({
   html: z.string().min(1).max(CHAT_VISUAL_HTML_LIMIT).describe("A complete, self-contained HTML document."),
@@ -438,6 +452,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     shape: captureScreenToolShape,
   },
   {
+    name: USER_COMPUTER_TOOL,
+    description:
+      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers. They may approve each action.",
+    shape: userComputerToolShape,
+  },
+  {
     name: "web_search",
     description:
       "Search the web for current facts. Returns a short answer with source URLs. One question per call. To read or use a page, use openbot_browser.",
@@ -716,13 +736,13 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: START_TASK_TOOL,
     description:
-      "Start a task: a separate conversation of yours that runs beside this chat, at the same time, with its own context. The brief is its first message: write everything it needs, because it does not see this chat. Its final answer comes back to this chat as a task report. Only your own chat can start a task.",
+      "Start a task: a thread of yours, with its own context, that the user sees in Threads. Use it for background work and topics the user comes back to, not your own subagents. Its brief must stand alone: it does not see this chat. Its final answer shows here. Only your own chat can start a task.",
     shape: startTaskToolSchema.shape,
   },
   {
     name: MESSAGE_TASK_TOOL,
     description:
-      "Send a follow-up to a task that you started. It runs after the task's current turn, and its answer comes back as a task report. An archived task opens again.",
+      "Send a follow-up to a task you started, such as more work on its topic. It runs after its current turn; its answer shows here. An archived task opens again.",
     shape: messageTaskToolSchema.shape,
   },
   {

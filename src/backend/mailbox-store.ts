@@ -378,6 +378,7 @@ export class MailboxStore {
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
   readonly #reportedMissingMessages = new Set<string>();
+  readonly #finishCheckHolds = new Map<string, { agentId: string; deliveryIds: ReadonlySet<string> }>();
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
@@ -389,6 +390,7 @@ export class MailboxStore {
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
   #keptAnsweredKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
+  #keptAgentReplyKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptExecutionMessageIds: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptMessagesById: KeptIndex<StoredMessage, Map<string, StoredMessage>> | undefined;
   #keptDeliveriesByRecipient: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
@@ -1365,7 +1367,27 @@ export class MailboxStore {
     return works;
   }
 
+  holdMainLaneForFinishCheck(turnId: string, agentId: string, deliveryIds: readonly string[]): void {
+    this.#finishCheckHolds.set(turnId, { agentId, deliveryIds: new Set(deliveryIds) });
+  }
+
+  releaseMainLaneAfterFinishCheck(turnId: string): boolean {
+    return this.#finishCheckHolds.delete(turnId);
+  }
+
+  #inFinishCheck(agentId: string): boolean {
+    for (const hold of this.#finishCheckHolds.values()) if (hold.agentId === agentId) return true;
+    return false;
+  }
+
+  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
+    if (isActiveDelivery(delivery)) return true;
+    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(delivery.id)) return true;
+    return false;
+  }
+
   laneActive(agentId: string, taskId: string | null): boolean {
+    if (taskId === null && this.#inFinishCheck(agentId)) return true;
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
@@ -1706,7 +1728,7 @@ export class MailboxStore {
         return { deliveries, personal, lastOf: [...new Set(lastOf)] };
       };
       const before = found();
-      if (before.deliveries.some(isActiveDelivery)) return "busy";
+      if (before.deliveries.some((delivery) => this.#activeOrInFinishCheck(delivery))) return "busy";
       const managedPaths = new Map<string, string | null>();
       for (const message of before.lastOf) {
         for (const file of messageFiles(message)) {
@@ -1715,7 +1737,7 @@ export class MailboxStore {
         }
       }
       const { deliveries, personal, lastOf } = found();
-      if (deliveries.some(isActiveDelivery)) return "busy";
+      if (deliveries.some((delivery) => this.#activeOrInFinishCheck(delivery))) return "busy";
       const removedMessageIds = new Set(lastOf.map((message) => message.id));
       const reactions = this.#state.reactions.filter(
         (reaction) =>
@@ -2925,10 +2947,16 @@ export class MailboxStore {
   }
 
   hasReplyFrom(agentId: string, messageId: string): boolean {
-    return this.#state.messages.some(
-      (message) =>
-        message.sender.kind === "agent" && message.sender.agentId === agentId && message.replyToMessageId === messageId,
+    this.#keptAgentReplyKeys = extendKeptIndex(
+      this.#keptAgentReplyKeys,
+      this.#state.messages,
+      () => new Set(),
+      (index, message) => {
+        if (message.sender.kind === "agent" && message.replyToMessageId !== null)
+          index.add(`${message.replyToMessageId}:${message.sender.agentId}`);
+      },
     );
+    return this.#keptAgentReplyKeys.index.has(`${messageId}:${agentId}`);
   }
 
   isFirstRequestSinceAsked(agentId: string, teammateId: string, messageId: string): boolean {
@@ -3945,10 +3973,11 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     turnId: string,
+    from: QueueDeliveryStatus[] = ["starting", "running"],
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const turnIds = this.#deliveryById(deliveryId)?.planContinuation?.turnIds;
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
+      yield* this.#updateDeliveryEffect(deliveryId, from, {
         status: "queued",
         turnId: null,
         error: null,
@@ -4004,7 +4033,7 @@ export class MailboxStore {
   }, Effect.uninterruptible).bind(this);
 
   hasUnfinishedDelivery(agentId: string): boolean {
-    return this.#openDeliveriesOf(agentId).length > 0;
+    return this.#inFinishCheck(agentId) || this.#openDeliveriesOf(agentId).length > 0;
   }
 
   hasUnfinishedDeliveryOutsideTasks(
@@ -4013,6 +4042,7 @@ export class MailboxStore {
     exceptQueued: readonly string[] = [],
     includeMessaging = true,
   ): boolean {
+    if (this.#inFinishCheck(agentId)) return true;
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some((delivery) => {
       if (delivery.status === "queued" && exceptQueued.includes(delivery.id)) return false;
@@ -4030,6 +4060,7 @@ export class MailboxStore {
   }
 
   hasStartedDelivery(agentId: string): boolean {
+    if (this.#inFinishCheck(agentId)) return true;
     return this.#openDeliveriesOf(agentId).some(
       (delivery) => delivery.status === "starting" || delivery.status === "running",
     );

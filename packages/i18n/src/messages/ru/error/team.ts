@@ -121,6 +121,9 @@ export const messages = {
     "Этот сервер не поддерживает живой голос Codex. Обновите OpenBot на компьютере, где он работает.",
   "error.team.geminiLiveVoiceUnsupported":
     "Этот сервер не поддерживает живой голос Gemini. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.clientComputerUnsupported":
+    "Этот сервер не поддерживает общие компьютеры. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.clientComputerCommandUnknown": "Агент больше не ждёт этого действия на вашем компьютере.",
   "error.team.routineFlowsUnsupported":
     "Этот сервер не поддерживает цепочки регулярных задач. Обновите OpenBot на компьютере, где он работает.",
   "error.team.routineCanvasTooLarge":

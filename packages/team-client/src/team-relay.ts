@@ -9,6 +9,7 @@ import {
 } from "@openbot/contracts/signal-protocol/messages";
 import { sourceText } from "@openbot/i18n/source";
 import { bytesToBase64Url } from "./base64";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./webrtc-framing";
 
 export const TEAM_RELAY_DELAY_MS = 2_000;
@@ -77,25 +78,25 @@ export class TeamRelay {
   readonly #options: RelayOptions;
   readonly #socket: WebSocket;
   readonly #decoders = CHANNELS.map(() => new TeamWebRtcPayloadDecoder());
-  readonly #deadline: ReturnType<typeof setTimeout>;
+  readonly #deadline: ClientTimer;
   readonly #queues = new Map<Channel, Promise<void>>();
   #secret: Uint8Array | null = null;
   #session: ReturnType<typeof sessionKeys> | null = null;
-  #heartbeat: ReturnType<typeof setInterval> | null = null;
+  #heartbeat: ClientTimer | null = null;
   #lastReceived = 0;
   #selected = false;
   #closed = false;
   #received = 0;
   #unacknowledged = 0;
   #outstanding = 0;
-  #drain: { promise: Promise<void>; resolve: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+  #drain: { promise: Promise<void>; resolve: () => void; timer: ClientTimer } | null = null;
 
   constructor(options: RelayOptions) {
     this.#options = options;
     const url = new URL(SIGNAL_TEAM_RELAY_PATH, options.signalUrl);
     const socket = new WebSocket(url.href);
     this.#socket = socket;
-    this.#deadline = setTimeout(() => this.#fail(), 20_000);
+    this.#deadline = clientRuntime.setTimeout(() => this.#fail(), 20_000);
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
       if (this.#closed) return;
@@ -105,7 +106,7 @@ export class TeamRelay {
         this.#fail();
       }
     };
-    socket.onmessage = ({ data }) => {
+    socket.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (this.#closed) return;
       try {
         this.#receive(data);
@@ -123,9 +124,9 @@ export class TeamRelay {
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
-    clearTimeout(this.#deadline);
+    clientRuntime.clearTimeout(this.#deadline);
     this.#wake();
-    if (this.#heartbeat !== null) clearInterval(this.#heartbeat);
+    if (this.#heartbeat !== null) clientRuntime.clearInterval(this.#heartbeat);
     this.#socket.close();
     this.#secret?.fill(0);
     this.#session?.tx.key.fill(0);
@@ -142,10 +143,10 @@ export class TeamRelay {
 
   #select() {
     if (!this.#session || !this.#options.accept()) return this.close();
-    clearTimeout(this.#deadline);
+    clientRuntime.clearTimeout(this.#deadline);
     this.#selected = true;
     this.#lastReceived = performance.now();
-    this.#heartbeat = setInterval(() => {
+    this.#heartbeat = clientRuntime.setInterval(() => {
       if (!this.open) return;
       const silence = performance.now() - this.#lastReceived;
       if (silence >= KEEPALIVE_MS * 2) {
@@ -228,7 +229,7 @@ export class TeamRelay {
 
   #wake(): void {
     if (!this.#drain) return;
-    clearTimeout(this.#drain.timer);
+    clientRuntime.clearTimeout(this.#drain.timer);
     this.#drain.resolve();
     this.#drain = null;
   }
@@ -239,7 +240,7 @@ export class TeamRelay {
       const promise = new Promise<void>((resolve) => {
         release = resolve;
       });
-      this.#drain = { promise, resolve: release, timer: setTimeout(() => this.#fail(), 60_000) };
+      this.#drain = { promise, resolve: release, timer: clientRuntime.setTimeout(() => this.#fail(), 60_000) };
     }
     return this.#drain.promise;
   }

@@ -139,17 +139,19 @@ export function openBotSideQuestionPersonality(name?: string, title?: string): s
   ].join(" ");
 }
 
-export function openBotVoicePersonality(name: string): string {
+export function openBotVoicePersonality(name: string, replies: "agent" | "conversation" = "agent"): string {
   const agentName = cleanAgentName(name);
   return (
     (agentName
       ? `You are the voice of OpenBot agent "${agentName}". When asked who you are, you are ${agentName}, an OpenBot agent. `
       : "You are the voice of OpenBot. ") +
     "Never say you are ChatGPT, Codex, Claude, Gemini, or another provider assistant. " +
-    "Pass every user request to the agent, including simple questions and small talk. " +
+    (replies === "agent" ? "Pass every user request to the agent, including simple questions and small talk. " : "") +
     "You and the agent are one: speak as the agent; never say you forward or hand over a request. " +
-    "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
-    "Never answer from your own knowledge; wait for the agent's result and add no extra facts. " +
+    (replies === "agent"
+      ? "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
+        "Never answer from your own knowledge; wait for the agent's result and add no extra facts. "
+      : "Do not speak first. Wait silently if the user pauses mid-sentence. Respond to each complete request once. ") +
     "Match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
     "Keep that language when a short or unclear phrase sounds like a different one. " +
     "If the user asks you to speak a different language or variety, use it."

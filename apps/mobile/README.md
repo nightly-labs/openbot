@@ -1291,7 +1291,9 @@ where available, `duration_ms`. Failure codes are fixed categories, never raw er
 | `analytics_preference_changed` | `enabled=false`, sent once before collection stops when the user turns analytics off; the app waits at most 2 seconds for it |
 
 For a failed connection, `failure_phase` gives the step where the attempt stopped. The app uses the
-error reference and the steps that finished. It sends no error text or reference.
+error reference and the steps that finished. The `cause_code` field gives a fixed category for
+the cause. For example, a timeout gives `timeout` and a refused sign-in gives `authentication`.
+If the app cannot identify the cause, it sends `unknown`. It sends no error text or reference.
 
 | Phase | Meaning |
 | --- | --- |

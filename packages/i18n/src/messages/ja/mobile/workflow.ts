@@ -83,6 +83,8 @@ export const messages = {
   "mobile.workflow.trigger.discordHint": "Discord サーバーで誰かが OpenBot をメンションすると実行されます。",
   "mobile.workflow.trigger.slack": "Slack",
   "mobile.workflow.trigger.slackHint": "Slack チャンネルで誰かが OpenBot をメンションすると実行されます。",
+  "mobile.workflow.trigger.email": "新着メール",
+  "mobile.workflow.trigger.emailHint": "サーバーのメールボックスに新しいメールが届くと実行されます。",
   "mobile.workflow.trigger.telegram": "Telegram",
   "mobile.workflow.trigger.telegramHint":
     "リンク済みの Telegram グループで誰かが OpenBot をメンションすると実行されます。",
@@ -263,6 +265,7 @@ export const messages = {
   "mobile.workflow.output.githubHint": "コメントやラベルなど、GitHub で 1 つの変更を行います。",
   "mobile.workflow.output.discord": "Discord",
   "mobile.workflow.output.slack": "Slack",
+  "mobile.workflow.output.email": "メール",
   "mobile.workflow.output.telegram": "Telegram",
   "mobile.workflow.output.telegramHint": "リンクされた Telegram チャットで返信、投稿、またはリアクションを追加します。",
   "mobile.workflow.output.slackHint": "Slack チャンネルで返信、投稿、またはリアクションを追加します。",
