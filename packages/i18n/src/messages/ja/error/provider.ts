@@ -715,6 +715,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Muse への接続に失敗しました。保存された履歴を復元するには、会話を再開してください。",
   "error.provider.museChatStopped": "この返信の途中で Muse が停止しました。メッセージをもう一度送信してください。",
+  "error.provider.museSessionInUse":
+    "Muse は以前の起動からこのチャットをまだ開いたままにしているため、今は続けられません。1 分待ってからメッセージをもう一度送信してください。それでも解決しない場合は、このエージェントを実行しているコンピューターで OpenBot を再起動してください。",
   "error.provider.museUnknownSession": "不明な Muse セッションです。",
   "error.provider.museInvalidToolResult": "OpenBot ツールの結果が無効です。",
   "error.provider.museMcpRequired": "Muse はセッションの MCP サーバーに対応している必要があります。",

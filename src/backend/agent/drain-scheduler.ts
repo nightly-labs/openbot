@@ -16,6 +16,7 @@ import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Result, Schema } from "effect";
 import {
   type AgentProvider,
+  MuseSessionInUseError,
   ProviderModelLimitedError,
   ProviderModelNotOfferedError,
   ProviderSessionBusyError,
@@ -1359,8 +1360,9 @@ export class DrainScheduler {
           const recipient = this.#store.get(delivery.recipientAgentId);
           const providerStopped = error instanceof ProviderStoppedError;
           const settingsConflict = error instanceof ProviderSettingsConflictError;
+          const sessionInUse = error instanceof MuseSessionInUseError;
           const resumeTimedOut =
-            (providerStopped || settingsConflict || isRequestTimeout(error, "thread/resume")) &&
+            (providerStopped || settingsConflict || sessionInUse || isRequestTimeout(error, "thread/resume")) &&
             this.#mayRetryResume(
               delivery.recipientAgentId,
               laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }),
@@ -1383,7 +1385,9 @@ export class DrainScheduler {
                   ? "The provider stopped before the turn was sent. Its messages try again."
                   : settingsConflict
                     ? "The provider changed the session while its settings were set. Its messages try again."
-                    : "A session did not open in time. Its messages try again.",
+                    : sessionInUse
+                      ? "Another Muse process still held the session. Its messages try again."
+                      : "A session did not open in time. Its messages try again.",
                 { agentId: delivery.recipientAgentId, provider: error.providerName },
               );
             if (error instanceof ProviderSessionBusyError || resumeTimedOut)

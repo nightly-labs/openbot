@@ -684,6 +684,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Не удалось подключиться к Muse. Возобновите диалог, чтобы восстановить его сохранённую историю.",
   "error.provider.museChatStopped": "Muse остановился во время этого ответа. Отправьте сообщение ещё раз.",
+  "error.provider.museSessionInUse":
+    "Muse всё ещё держит этот чат открытым с прошлого запуска и пока не может его продолжить. Подождите минуту и отправьте сообщение ещё раз. Если не поможет, перезапустите OpenBot на компьютере, где работает этот агент.",
   "error.provider.museUnknownSession": "Неизвестная сессия Muse.",
   "error.provider.museInvalidToolResult": "Некорректный результат инструмента OpenBot.",
   "error.provider.museMcpRequired": "Muse должен поддерживать серверы MCP для сессии.",

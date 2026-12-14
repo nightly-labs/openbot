@@ -133,6 +133,13 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
   }
 }
 
+export class MuseSessionInUseError extends Error {
+  readonly providerName = "Muse";
+  constructor() {
+    super(sourceText("error.provider.museSessionInUse"));
+  }
+}
+
 export class ProviderSessionOpenTimedOutError extends Error {}
 
 export class ProviderSettingsConflictError extends Error {

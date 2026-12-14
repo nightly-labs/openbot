@@ -693,6 +693,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Verbinding met Muse is mislukt. Hervat het gesprek om de opgeslagen geschiedenis te herstellen.",
   "error.provider.museChatStopped": "Muse is tijdens dit antwoord gestopt. Stuur je bericht opnieuw.",
+  "error.provider.museSessionInUse":
+    "Muse houdt deze chat nog open van een eerdere start en kan hem nu niet voortzetten. Wacht een minuut en stuur je bericht opnieuw. Helpt dat niet, start OpenBot dan opnieuw op de computer waarop deze agent draait.",
   "error.provider.museUnknownSession": "Onbekende Muse-sessie.",
   "error.provider.museInvalidToolResult": "Ongeldig resultaat van een OpenBot-tool.",
   "error.provider.museMcpRequired": "Muse moet MCP-servers per sessie ondersteunen.",

@@ -669,6 +669,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museConnectionFailed":
     "Muse connection failed. Resume the conversation to recover its saved history.",
   "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
+  "error.provider.museSessionInUse":
+    "Muse still keeps this chat open from an earlier start, so it cannot continue it now. Wait one minute and send your message again. If that does not help, restart OpenBot on the computer that runs this agent.",
   "error.provider.museUnknownSession": "Unknown Muse session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse must support session MCP servers.",

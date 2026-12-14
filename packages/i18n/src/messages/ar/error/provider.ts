@@ -646,6 +646,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "طلب خادم Muse غير مدعوم.",
   "error.provider.museConnectionFailed": "فشل اتصال Muse. استأنف المحادثة لاستعادة سجلها المحفوظ.",
   "error.provider.museChatStopped": "توقف Muse أثناء هذا الرد. أرسل رسالتك مرة أخرى.",
+  "error.provider.museSessionInUse":
+    "لا يزال Muse يُبقي هذه الدردشة مفتوحة من تشغيل سابق، لذلك لا يمكنه متابعتها الآن. انتظر دقيقة واحدة ثم أرسل رسالتك مرة أخرى. إذا لم يُفد ذلك، فأعد تشغيل OpenBot على الكمبيوتر الذي يشغّل هذا الوكيل.",
   "error.provider.museUnknownSession": "جلسة Muse غير معروفة.",
   "error.provider.museInvalidToolResult": "نتيجة أداة OpenBot غير صالحة.",
   "error.provider.museMcpRequired": "يجب أن يدعم Muse خوادم MCP للجلسة.",
