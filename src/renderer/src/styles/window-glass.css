@@ -1,6 +1,7 @@
 :root[data-openbot-window-glass] {
-  --window-glass-frame: color-mix(in srgb, var(--openbot-bg-frame) 20%, transparent);
-  --window-glass-card: color-mix(in srgb, var(--openbot-bg-canvas) 30%, transparent);
+  --window-glass-frame: color-mix(in srgb, var(--window-solid-frame) 78%, transparent);
+  --window-glass-card: color-mix(in srgb, var(--window-solid-canvas) 30%, transparent);
+  --window-glass-muted: color-mix(in srgb, var(--openbot-text-muted), var(--openbot-text-primary) 36%);
 
   --window-glass-canvas: color-mix(in srgb, var(--openbot-bg-canvas) 25%, transparent);
   --window-glass-sidebar: color-mix(in srgb, var(--openbot-bg-sidebar) 25%, transparent);
@@ -8,32 +9,36 @@
   --window-glass-sheet: color-mix(in srgb, var(--openbot-bg-sheet) 35%, transparent);
   --window-glass-sheet-inset: color-mix(in srgb, var(--openbot-bg-sheet-inset) 25%, transparent);
   --window-glass-grouped: color-mix(in srgb, var(--openbot-bg-grouped) 35%, transparent);
-  --window-glass-surface: color-mix(in srgb, var(--openbot-bg-surface) 35%, transparent);
-  --window-glass-surface-raised: color-mix(in srgb, var(--openbot-bg-surface-raised) 40%, transparent);
-  --window-glass-control: color-mix(in srgb, var(--openbot-bg-control) 35%, transparent);
-  --window-glass-control-hover: color-mix(in srgb, var(--openbot-bg-control-hover) 45%, transparent);
-  --window-glass-control-active: color-mix(in srgb, var(--openbot-bg-control-active) 55%, transparent);
+  --window-glass-surface: color-mix(in srgb, var(--openbot-bg-surface) 55%, transparent);
+  --window-glass-surface-raised: color-mix(in srgb, var(--openbot-bg-surface-raised) 60%, transparent);
+  --window-glass-control: color-mix(in srgb, var(--openbot-bg-control) 55%, transparent);
+  --window-glass-control-hover: color-mix(in srgb, var(--openbot-bg-control-hover) 65%, transparent);
+  --window-glass-control-active: color-mix(in srgb, var(--openbot-bg-control-active) 75%, transparent);
   --window-glass-tabs-bar: color-mix(in srgb, var(--openbot-tabs-bar-bg) 35%, transparent);
   --window-glass-tabs-pill: color-mix(in srgb, var(--openbot-tabs-pill-bg) 45%, transparent);
 
-  --window-solid-canvas: var(--openbot-bg-canvas);
-  --window-solid-sidebar: var(--openbot-bg-sidebar);
-  --window-solid-frame: var(--openbot-bg-frame);
-  --window-solid-sheet: var(--openbot-bg-sheet);
-  --window-solid-sheet-inset: var(--openbot-bg-sheet-inset);
-  --window-solid-grouped: var(--openbot-bg-grouped);
-  --window-solid-surface: var(--openbot-bg-surface);
-  --window-solid-surface-raised: var(--openbot-bg-surface-raised);
-  --window-solid-control: var(--openbot-bg-control);
-  --window-solid-control-hover: var(--openbot-bg-control-hover);
-  --window-solid-control-active: var(--openbot-bg-control-active);
-  --window-solid-tabs-bar: var(--openbot-tabs-bar-bg);
-  --window-solid-tabs-pill: var(--openbot-tabs-pill-bg);
+  --window-solid-canvas: oklch(from var(--openbot-bg-canvas) l c h / 1);
+  --window-solid-sidebar: oklch(from var(--openbot-bg-sidebar) l c h / 1);
+  --window-solid-frame: oklch(from var(--openbot-bg-frame) l c h / 1);
+  --window-solid-sheet: oklch(from var(--openbot-bg-sheet) l c h / 1);
+  --window-solid-sheet-inset: oklch(from var(--openbot-bg-sheet-inset) l c h / 1);
+  --window-solid-grouped: oklch(from var(--openbot-bg-grouped) l c h / 1);
+  --window-solid-surface: oklch(from var(--openbot-bg-surface) l c h / 1);
+  --window-solid-surface-raised: oklch(from var(--openbot-bg-surface-raised) l c h / 1);
+  --window-solid-control: oklch(from var(--openbot-bg-control) l c h / 1);
+  --window-solid-control-hover: oklch(from var(--openbot-bg-control-hover) l c h / 1);
+  --window-solid-control-active: oklch(from var(--openbot-bg-control-active) l c h / 1);
+  --window-solid-tabs-bar: oklch(from var(--openbot-tabs-bar-bg) l c h / 1);
+  --window-solid-tabs-pill: oklch(from var(--openbot-tabs-pill-bg) l c h / 1);
   --ui-popover-frost: 100%;
   --ui-popover-frost-filter: none;
 }
 
 :root[data-openbot-window-glass] .app-window {
+  --openbot-text-muted: var(--window-glass-muted);
+  --openbot-text-readable: var(--window-glass-muted);
+  --openbot-settings-text-muted: var(--window-glass-muted);
+  --openbot-text-grouped-secondary: var(--window-glass-muted);
   --openbot-bg-canvas: var(--window-glass-canvas);
   --openbot-bg-sidebar: var(--window-glass-sidebar);
   --openbot-bg-frame: var(--window-glass-frame-fill);
@@ -181,6 +186,21 @@
   --window-frame: var(--window-glass-frame);
 }
 
+:root[data-openbot-window-glass] .chat-backdrop + .app-window {
+  --window-frame: color-mix(in srgb, var(--window-solid-frame) 50%, transparent);
+}
+
+:root[data-openbot-window-glass] .sidebar .agent-row-active {
+  --sidebar-row-selected: color-mix(in srgb, var(--openbot-text-primary) 10%, transparent);
+  --openbot-text-muted: var(--openbot-text-secondary);
+  --openbot-text-readable: var(--openbot-text-secondary);
+  background: var(--sidebar-row-selected);
+}
+
+:root[data-openbot-window-glass] .app-window .composer:not(:focus-within) {
+  border-color: color-mix(in srgb, var(--openbot-text-primary) 14%, transparent);
+}
+
 @media (max-width: 720px) {
   :root[data-openbot-window-glass] .app-window > .app-frame-edge {
     background: var(--window-glass-card);
@@ -188,6 +208,17 @@
 }
 
 @media (min-width: 721px) {
+  :root[data-openbot-window-glass] .chat-backdrop + .app-window > .app-frame-edge > .sidebar::after {
+    position: absolute;
+    z-index: -1;
+    inset: var(--left-header-height) 0 0;
+    border-start-start-radius: calc(var(--openbot-radius-card) - 1px);
+    border-end-start-radius: calc(var(--openbot-radius-card) - 1px);
+    background: color-mix(in srgb, var(--window-solid-sidebar) 50%, transparent);
+    content: "";
+    pointer-events: none;
+  }
+
   :root[data-openbot-window-glass] .app-window > .app-frame-edge,
   :root[data-openbot-window-glass] .app-window > .app-frame-edge > .server-rail {
     background: transparent;
@@ -200,6 +231,13 @@
     .side-panel-maximized
     > :is(.settings-panel, .browser-panel) {
     background: var(--window-glass-card);
+  }
+
+  :root[data-openbot-window-glass]
+    .chat-backdrop
+    + .app-window
+    > .app-frame-edge[data-window-page-kind="settings"]::before {
+    background: var(--window-glass-surface-raised);
   }
 }
 
@@ -260,6 +298,20 @@
   background: var(--window-glass-card);
 }
 
+:root[data-openbot-window-glass][data-openbot-no-blur]
+  .app-window
+  :is(
+    .marketplace-skill-group-bar,
+    .agent-instructions-bar,
+    .tasks-page:not([data-empty]) > .tasks-page-scroll[data-composer-stuck] .tasks-page-composer.composer-wrap
+  ) {
+  background: var(--window-solid-canvas);
+}
+
+:root[data-openbot-window-glass][data-openbot-no-blur] .app-window :is(.trace-row[data-parent], .trace-axis-row) {
+  --trace-surface: var(--window-solid-surface);
+}
+
 :root[data-openbot-window-glass] .app-window .settings-page-content .settings-modal-scroll-frame::before {
   background: linear-gradient(to bottom, var(--window-glass-card) 28%, transparent 100%);
 }
@@ -291,6 +343,14 @@
   --wfn-port: color-mix(in srgb, var(--openbot-text-primary) 10%, var(--window-solid-canvas));
 }
 
+:root[data-openbot-window-glass][data-openbot-no-blur] :is(.wfn-stage, .wfn-menu, .wfn-popover) {
+  --wfn-glass: var(--window-solid-surface-raised);
+}
+
+:root[data-openbot-window-glass][data-openbot-no-blur] .wfn-strip :is(button, .wfn-strip-item) {
+  background-color: var(--wfn-glass);
+}
+
 :root[data-openbot-window-glass] .app-window .wfn-composer {
   --wfn-composer-surface: var(--wfn-glass);
   backdrop-filter: var(--wfn-glass-blur);
@@ -314,7 +374,7 @@
 :root[data-openbot-window-glass] .app-window .ui-bubble.message-bubble-member > .ui-bubble-content {
   background: color-mix(
     in srgb,
-    color-mix(in srgb, var(--message-author-color, var(--openbot-accent)) 22%, var(--window-solid-surface-raised)) 40%,
+    color-mix(in srgb, var(--message-author-color, var(--openbot-accent)) 22%, var(--window-solid-surface-raised)) 60%,
     transparent
   );
 }
@@ -330,7 +390,7 @@
   > .ui-bubble-content {
   background: color-mix(
     in srgb,
-    color-mix(in srgb, var(--message-chat-color) var(--message-bubble-tint-amount), var(--window-solid-surface)) 35%,
+    color-mix(in srgb, var(--message-chat-color) var(--message-bubble-tint-amount), var(--window-solid-surface)) 55%,
     transparent
   );
 }
@@ -343,7 +403,7 @@
   background: color-mix(
     in srgb,
     color-mix(in srgb, var(--message-chat-color) var(--message-bubble-tint-amount), var(--window-solid-surface-raised))
-      40%,
+      60%,
     transparent
   );
 }
@@ -353,6 +413,7 @@
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid
   > .ui-bubble-content {
+  --message-solid-text: var(--openbot-bubble-tone-light);
   --message-solid-surface: color-mix(
     in srgb,
     color-mix(in srgb, var(--openbot-text-primary) var(--message-surface-lift), var(--message-chat-color)) 45%,
@@ -365,7 +426,7 @@
   --openbot-bg-control: var(--message-solid-surface);
   --openbot-bg-control-hover: var(--message-solid-surface);
   --openbot-bg-control-active: var(--message-solid-surface);
-  background: color-mix(in srgb, var(--message-chat-color) var(--message-glass-solid-opacity, 55%), transparent);
+  background: oklch(from var(--message-chat-color) min(l, 0.51) c h / var(--message-glass-solid-opacity, 65%));
 }
 
 :root[data-openbot-window-glass][data-openbot-color-scheme="light"]
@@ -373,7 +434,7 @@
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid
   > .ui-bubble-content {
-  --message-glass-solid-opacity: 80%;
+  --message-glass-solid-opacity: 90%;
 }
 
 :root[data-openbot-window-glass]
@@ -381,5 +442,6 @@
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid.message-bubble-solid-dark-text
   > .ui-bubble-content {
-  --message-glass-solid-opacity: 90%;
+  --message-solid-text: var(--openbot-paper-text);
+  background: oklch(from var(--message-chat-color) max(l, 0.68) c h / 90%);
 }

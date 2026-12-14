@@ -1548,6 +1548,7 @@ export function createEmailController(
     get canSuggest() {
       return features().suggest;
     },
+    canPreviewPdf: navigator.pdfViewerEnabled !== false,
     get canUseFiles() {
       return features().files;
     },
@@ -1838,6 +1839,9 @@ export function createEmailController(
       if (url === undefined)
         requestInlinePicture(key, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
       return url ?? null;
+    },
+    previewPdf(accountId, ref, part) {
+      return host.previewPdf({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
     },
     async saveAttachment(accountId, ref, part) {
       try {

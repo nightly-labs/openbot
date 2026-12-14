@@ -32,6 +32,10 @@ html:active-view-transition-type(theme-sweep)::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
+html[data-openbot-window-glass]:active-view-transition-type(theme-sweep)::view-transition-new(root) {
+  mix-blend-mode: plus-lighter;
+}
+
 html:active-view-transition-type(theme-sweep)::view-transition-image-pair(root) {
   filter: url("#theme-sweep-ripple");
 }

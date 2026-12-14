@@ -109,6 +109,7 @@ import {
   isQueueSnapshot,
   isSidebarLayoutSnapshot,
   isTeamPresenceSnapshot,
+  withAudioModels,
   withFastServiceTiers,
   withKeptModels,
   withModelInputs,
@@ -279,6 +280,10 @@ import {
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import type { TeamProtocolSupportV1 } from "@openbot/contracts/team-protocol/v1";
 import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import type { WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import {
   WORKSPACE_DIRECTORY_CAPABILITY,
@@ -495,6 +500,7 @@ export interface WebWorkspaceRuntime {
     attachmentDraftIds: string[],
     replyToMessageId?: string | null,
     clientMessageId?: string,
+    voiceRecordingDraftId?: string,
   ): Promise<string>;
   stop(agentId: string, turnId: string): Promise<void>;
   setTyping(agentId: string | null, typing: boolean): void;
@@ -1889,16 +1895,29 @@ export function createWebWorkspaceRuntime(
       if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
       return hosts.agentPicture(hostId, agentId, source);
     },
-    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId) {
-      const result = await request("POST", TEAM_API_ROUTES.agent.messages(id), {
-        text,
-        attachmentDraftIds,
-        replyToMessageId,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        ...(clientMessageId ? { clientMessageId } : {}),
-      });
+    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId) {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
+        throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
+      const result = voiceRecordingDraftId
+        ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+            agentId: id,
+            text,
+            voiceRecordingDraftId,
+            timezone,
+            ...(clientMessageId ? { clientMessageId } : {}),
+          })
+        : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
+            text,
+            attachmentDraftIds,
+            replyToMessageId,
+            timezone,
+            ...(clientMessageId ? { clientMessageId } : {}),
+          });
       if (!isQueuedMessageReceipt(result)) throw new Error(currentText().t("webClient.error.sendUnconfirmed"));
-      removeCompletedDrafts(attachmentDraftIds);
+      removeCompletedDrafts(
+        voiceRecordingDraftId ? [...attachmentDraftIds, voiceRecordingDraftId] : attachmentDraftIds,
+      );
       return result.deliveries[0]?.id ?? result.messageId;
     },
     stop: (id, turnId) =>
@@ -2128,7 +2147,7 @@ export function createWebWorkspaceRuntime(
         isClientAgentModelOption,
         "models",
       )(await request("GET", TEAM_API_ROUTES.agents.models));
-      const [fast, listings, steering, kept, inputs] = await Promise.all([
+      const [fast, listings, steering, kept, inputs, hearing] = await Promise.all([
         capabilities.includes(AGENT_SPEED_CAPABILITY)
           ? request("POST", AGENT_SPEED_ROUTES.models, {}).then(decodeAgentFastModels, () => [])
           : capabilities.includes(AGENT_FAST_MODE_CAPABILITY)
@@ -2146,14 +2165,20 @@ export function createWebWorkspaceRuntime(
         capabilities.includes(AGENT_MODEL_INPUTS_CAPABILITY)
           ? request("POST", AGENT_MODEL_INPUTS_ROUTES.list, {}).then(decodeAgentModelInputs, () => [])
           : [],
+        capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY)
+          ? request("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, {}).then(decodeAgentSteeringModels, () => [])
+          : [],
       ]);
       return withWorkspaceOnlyLimit(
-        withModelInputs(
-          withSteeringModels(
-            withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
-            steering,
+        withAudioModels(
+          withModelInputs(
+            withSteeringModels(
+              withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
+              steering,
+            ),
+            inputs,
           ),
-          inputs,
+          hearing,
         ),
         capabilities.includes(WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
       );

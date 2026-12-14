@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} excluído",
   "agent.deleteUndo.action": "Desfazer",
   "agent.screenAsk.title": "Perguntar sobre a tela",
+  "agent.screenAsk.welcome":
+    "Selecione uma parte de qualquer app, como um gráfico ou uma mensagem de erro. Digite ou fale sua pergunta. Ao enviá-la, seu agente recebe uma imagem apenas da área selecionada.",
+  "agent.screenAsk.startSelection": "Selecionar uma área",
   "agent.screenAsk.select": "Clique em uma área destacada ou arraste para selecionar uma área",
   "agent.screenAsk.question": "Pergunte sobre a seleção…",
   "agent.screenAsk.reselect": "Selecionar outra área",
@@ -61,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Ocultar detalhes",
   "agent.screenAsk.shortcut": "Clique nas teclas para definir um atalho que funcione em qualquer aplicativo.",
   "agent.screenAsk.taken": "{shortcut} não está disponível. Tente outro atalho.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} não abre o OpenBot",
+  "agent.screenAsk.takenNotice.description":
+    "Outro app usa {shortcut}. Escolha outro atalho para perguntar sobre a tela.",
+  "agent.screenAsk.takenNotice.action": "Escolher atalho",
   "agent.screenAsk.permission":
     "Nos Ajustes do Sistema, permita que o OpenBot grave a tela. Depois, encerre o OpenBot e abra-o novamente.",
   "agent.dock.label": "Dock de agentes",

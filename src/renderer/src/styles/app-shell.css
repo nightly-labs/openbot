@@ -1525,7 +1525,7 @@ textarea {
   font-size: var(--openbot-text-md);
   font-weight: var(--openbot-weight-regular);
   line-height: 18px;
-  cursor: pointer;
+  cursor: var(--openbot-action-cursor, pointer);
 }
 
 .search-field.sidebar-search-trigger:hover:not(:disabled) {

@@ -546,6 +546,23 @@ export function agentSteersTurns(
   );
 }
 
+export function agentHearsAudio(
+  runtime: { provider: AgentProviderRef; model: string },
+  models: readonly { provider: string; id: string; hearsAudio?: boolean | undefined }[],
+): boolean {
+  if (runtime.provider !== "acp")
+    return models.some(
+      (model) => model.provider === runtime.provider && model.id === runtime.model && model.hearsAudio === true,
+    );
+  const agentId = customAgentIdOfModel(runtime.model);
+  return models.some(
+    (model) =>
+      model.provider === runtime.provider &&
+      model.hearsAudio === true &&
+      (agentId === null ? model.id === runtime.model : customAgentIdOfModel(model.id) === agentId),
+  );
+}
+
 export function agentProviderName(provider: AgentProviderId): string {
   return AGENT_PROVIDER_DESCRIPTOR_TABLE[provider].displayName;
 }

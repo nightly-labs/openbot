@@ -15,12 +15,12 @@ interface CachedHostedList {
 
 const LIST_TTL_S = "5";
 
-export function hostedListCache(bindings: TruthAddBackCutBindings): HostedListCache | null {
+export function hostedListCache(bindings: TruthAddBackCutBindings, hostRows: boolean): HostedListCache | null {
   return localAnswerCache<HostedListKey>({
     mode: truthAddBackCuts(bindings).has("hosted-list") ? "on" : "off",
     ttl: LIST_TTL_S,
     cacheName: "hosted-list",
-    namespace: "hosted-list",
+    namespace: hostRows ? "hosted-list-host-d1" : "hosted-list",
   });
 }
 

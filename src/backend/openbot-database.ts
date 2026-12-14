@@ -17,7 +17,11 @@ import { AgentHistoryQueries, type AgentHistorySelection } from "./database/agen
 import { type AgentModelChange, AgentRoster } from "./database/agent-roster";
 import { AgentUsage } from "./database/agent-usage";
 import type { MessageSearchPlan } from "./database/conversation-message-search";
-import { type ConversationMarkerExclusions, ConversationQueries } from "./database/conversation-queries";
+import {
+  type ConversationMarkerExclusions,
+  type ConversationPageOptions,
+  ConversationQueries,
+} from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
 import { DatabaseCore, type DatabaseCoreOptions, type OrchestrationEventInput } from "./database/database-core";
 import { deletedThreadMessageIds, threadMessageIds } from "./database/deleted-thread-messages";
@@ -316,12 +320,20 @@ export class OpenBotDatabase {
     return this.#conversations.conversationCursorAt(threadId, messageId);
   }
 
-  conversationCountBefore(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): number {
-    return this.#conversations.conversationCountBefore(threadId, messageId, options);
+  conversationHasBefore(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): boolean {
+    return this.#conversations.conversationHasBefore(threadId, messageId, options);
   }
 
   conversationHasAfter(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): boolean {
     return this.#conversations.conversationHasAfter(threadId, messageId, options);
+  }
+
+  readLatestConversation(agentId: string, threadId: string | null, limit?: number): ConversationSnapshot {
+    return this.#conversations.readLatestConversation(agentId, threadId, limit);
+  }
+
+  readConversationMetadata(agentId: string, threadId: string | null, options: ConversationMarkerExclusions) {
+    return this.#conversations.readConversationMetadata(agentId, threadId, options);
   }
 
   readConversationPage(
@@ -329,7 +341,7 @@ export class OpenBotDatabase {
     threadId: string | null,
     anchor: ConversationPageAnchor = { type: "latest" },
     requestedLimit = 50,
-    options: ConversationMarkerExclusions = {},
+    options: ConversationPageOptions = {},
   ): ConversationPage {
     return this.#conversations.readConversationPage(agentId, threadId, anchor, requestedLimit, options);
   }

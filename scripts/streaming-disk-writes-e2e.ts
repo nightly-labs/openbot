@@ -7,9 +7,11 @@ import { join, resolve } from "node:path";
 import type { AgentEvent, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { DeltaBuffer } from "../src/backend/agent/delta-buffer";
+import { ReplyMask } from "../src/backend/agent/reply-mask";
 import { AgentStore } from "../src/backend/agent-store";
 import { drainCommitDurations } from "../src/backend/database/sqlite-transaction";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { modelTextMask } from "../src/backend/mcp-redaction";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 
 const NAME = "streaming-disk-writes-e2e";
@@ -124,8 +126,8 @@ function startReply(stack: Stack, turnId: string): ConversationMessage {
   return message;
 }
 
-function streamChunk(stack: Stack, message: ConversationMessage, text: string): void {
-  message.text += text;
+function streamChunk(stack: Stack, message: ConversationMessage, text: string, fullText = message.text + text): void {
+  message.text = fullText;
   stack.deltas.buffer({
     agentId: stack.agentId,
     externalThreadId: stack.threadId,
@@ -184,6 +186,41 @@ function replyKey(stack: Stack, message: ConversationMessage): string {
 
 function revisionsIncrease(deltas: readonly Delta[]): boolean {
   return deltas.every((delta, index) => index === 0 || delta.revision > (deltas[index - 1]?.revision ?? 0));
+}
+
+async function measureReplyHeap() {
+  const collect = typeof Bun === "undefined" ? global.gc : () => Bun.gc(true);
+  assert.ok(collect, "Run the heap check with node --expose-gc.");
+  const root = await mkdtemp(join(tmpdir(), "openbot-streaming-heap-"));
+  const stack = await openStack(root);
+  try {
+    const owner = { agentId: stack.agentId, threadId: stack.threadId, turnId: "heap-turn" };
+    const message = startReply(stack, owner.turnId);
+    const mask = new ReplyMask(() => modelTextMask([]));
+    const chunk = "example ".repeat(8);
+    const chunks = 2_000;
+    collect();
+    const before = process.memoryUsage().heapUsed;
+    for (let index = 0; index < chunks; index += 1) {
+      const shown = mask.append(owner, message.id, message.text, chunk);
+      assert.ok(shown.startsWith(message.text));
+      streamChunk(stack, message, shown.slice(message.text.length), shown);
+    }
+    collect();
+    const retainedBytes = process.memoryUsage().heapUsed - before;
+    const expected = chunk.repeat(chunks);
+    assert.equal(mask.finish(message.id)?.text, expected);
+    stack.deltas.flush(replyKey(stack, message));
+    const deltas = deltasOf(stack, message.id);
+    assert.equal(deltas.map((event) => event.delta).join(""), expected);
+    assert.equal(storedText(stack, message.id), expected);
+    assert.ok(retainedBytes < 16 * 1024 ** 2, "The stream retained earlier copies of the reply.");
+    return { chunks, replyBytes: Buffer.byteLength(expected), liveDeltas: deltas.length, retainedBytes };
+  } finally {
+    stack.deltas.dispose();
+    closeStack(stack);
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 async function measureLongReply() {
@@ -358,6 +395,13 @@ async function crashDuringStream() {
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
+  const replyHeap = await measureReplyHeap();
+  if (process.argv.includes("--heap-only")) {
+    const report = JSON.stringify(replyHeap, null, 2);
+    writeFileSync(join(OUT, "heap.json"), `${report}\n`);
+    print(report);
+    return;
+  }
   const longReply = await measureLongReply();
   const pageReads = await pageReadsDuringStream();
   const quit = await quitDuringStream();
@@ -368,6 +412,7 @@ async function main(): Promise<void> {
     platform: process.platform,
     olderMessages: OLDER_MESSAGES,
     chunkEveryMs: CHUNK_EVERY_MS,
+    replyHeap,
     longReply,
     pageReads,
     quit,

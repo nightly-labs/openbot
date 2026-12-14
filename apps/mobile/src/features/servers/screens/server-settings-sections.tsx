@@ -26,8 +26,7 @@ import {
 } from "@/features/servers/components/server-turn-limits-rows";
 import { ServerVoiceModelRow } from "@/features/servers/components/server-voice-model-row";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
-import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
-import { canRestartServer, useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
+import { canRestartServer } from "@/features/servers/model/server-settings-access";
 import { timeZoneLabel } from "@/features/servers/model/time-zones";
 import { googleAppsMonthView, useGoogleAppsUsage } from "@/features/servers/model/use-google-apps-usage";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
@@ -69,8 +68,6 @@ import {
   RotateCcwKey,
   ShieldCheck,
   Sparkles,
-  UserRound,
-  UserRoundCog,
   UsersRound,
 } from "@/shared/ui/icons";
 
@@ -99,7 +96,6 @@ interface LinkRowProps {
   icon: OpenBotIcon;
   pathname:
     | "/server-settings/members"
-    | "/server-settings/owner-transfer"
     | "/server-settings/roles"
     | "/server-settings/audit"
     | "/server-settings/vault"
@@ -113,20 +109,8 @@ interface LinkRowProps {
 export function ServerPeopleSection({ server }: { server: MobileServer }) {
   const { t } = useText();
   const memberCount = useMobileWorkspaceSelector((workspace) => workspace.memberCountByServer[server.id]);
-  const hostedServerIds = useOwnerHostedServerIds(server);
   return (
     <SettingsSection title={t("mobile.server.settings.peopleSection")}>
-      <SettingsRow
-        disclosure={false}
-        leading={<RowIcon icon={UserRound} />}
-        trailing={
-          <Typography.Paragraph className="text-grouped-secondary">
-            {t(SERVER_ROLE_LABEL_KEYS[server.role])}
-          </Typography.Paragraph>
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.yourRole")}</Typography.Paragraph>
-      </SettingsRow>
       <LinkRow
         label={t("mobile.server.settings.members")}
         icon={UsersRound}
@@ -155,14 +139,6 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         pathname="/server-settings/audit"
         serverId={server.id}
       />
-      {server.hosted === true || hostedServerIds?.has(server.id) ? null : (
-        <LinkRow
-          label={t("mobile.server.route.ownerTransfer")}
-          icon={UserRoundCog}
-          pathname="/server-settings/owner-transfer"
-          serverId={server.id}
-        />
-      )}
     </SettingsSection>
   );
 }

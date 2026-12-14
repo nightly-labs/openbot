@@ -246,9 +246,11 @@ function sweepAlpha(progress: number): number {
   return 0.8 * smoothstep(0, 0.12, progress);
 }
 
-function sweepClip(radius: number, down: boolean): Keyframe {
+function sweepClip(radius: number, down: boolean, previous: boolean): Keyframe {
   const edge = Math.max(0, radius - REVEAL_LAG);
-  return { clipPath: `ellipse(100% ${edge * 100}% at 50% ${down ? "0%" : "100%"})` };
+  const ellipse = `100% ${edge * 100}% at 50% ${down ? "0%" : "100%"}`;
+  if (!previous) return { clipPath: `ellipse(${ellipse})` };
+  return { maskImage: `radial-gradient(${ellipse}, transparent 100%, var(--openbot-mask-solid) 100%)` };
 }
 
 interface Ripple {
@@ -446,20 +448,26 @@ export function sweepTheme(apply: () => void): void {
   void transition.ready
     .then(() => {
       if (stopped) return;
-      const initial = sweepClip(radiusAt(0), down);
-      const reveal = new KeyframeEffect(root, [initial, initial], {
-        duration: SWEEP_MS,
-        pseudoElement: "::view-transition-new(root)",
-      });
-      const clock = new Animation(reveal);
-      clock.play();
+      const startClip = (previous: boolean) => {
+        const initial = sweepClip(radiusAt(0), down, previous);
+        return root.animate([initial, initial], {
+          duration: SWEEP_MS,
+          pseudoElement: previous ? "::view-transition-old(root)" : "::view-transition-new(root)",
+        });
+      };
+      const clock = startClip(false);
+      const old = root.hasAttribute("data-openbot-window-glass") ? startClip(true) : undefined;
       const tick = () => {
         if (stopped) return;
         const elapsed = Number(clock.currentTime ?? 0);
         const progress = Math.min(1, elapsed / SWEEP_MS);
         const radius = radiusAt(progress);
-        const clip = sweepClip(radius, down);
-        reveal.setKeyframes([clip, clip]);
+        const clip = sweepClip(radius, down, false);
+        if (clock.effect instanceof KeyframeEffect) clock.effect.setKeyframes([clip, clip]);
+        if (old?.effect instanceof KeyframeEffect) {
+          const outside = sweepClip(radius, down, true);
+          old.effect.setKeyframes([outside, outside]);
+        }
         band.draw(radius, progress, elapsed / 1000, sweepAlpha(progress));
         ripple.draw(radius, progress);
         if (progress < 1) frame = requestAnimationFrame(tick);

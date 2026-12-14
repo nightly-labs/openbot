@@ -23,22 +23,29 @@ import {
   BellOff,
   Calendar,
   ChartColumn,
+  Check,
   Circle,
   CircleCheck,
+  CirclePlus,
   CircleStop,
   ClipboardPaste,
   Code,
   Copy,
   CopyPlus,
   Crosshair,
+  Download,
   Ellipsis,
   Eye,
   EyeOff,
   File,
+  FileText,
   Folder,
   FolderPlus,
   GitBranch,
   Globe,
+  Hash,
+  Image,
+  Images,
   Info,
   LayoutGrid,
   Link,
@@ -51,6 +58,7 @@ import {
   MessagesSquare,
   MousePointerClick,
   type OpenBotIcon,
+  Pause,
   Pencil,
   Pin,
   PinOff,
@@ -92,6 +100,7 @@ const ICONS: Partial<Record<string, OpenBotIcon>> = {
   "bubble.left.and.bubble.right": MessagesSquare,
   calendar: Calendar,
   "chart.bar": ChartColumn,
+  checkmark: Check,
   "checkmark.circle": CircleCheck,
   "circle.fill": Circle,
   "circlebadge.fill": Circle,
@@ -101,6 +110,7 @@ const ICONS: Partial<Record<string, OpenBotIcon>> = {
   doc: File,
   "doc.on.clipboard": ClipboardPaste,
   "doc.on.doc": Copy,
+  "doc.text": FileText,
   ellipsis: Ellipsis,
   "exclamationmark.triangle": TriangleAlert,
   "envelope.badge": MailBadge,
@@ -114,16 +124,23 @@ const ICONS: Partial<Record<string, OpenBotIcon>> = {
   "info.circle": Info,
   link: Link,
   "list.bullet": List,
+  number: Hash,
   "person.2": Users,
+  photo: Image,
+  "photo.on.rectangle": Images,
   pin: Pin,
   "pin.slash": PinOff,
   pencil: Pencil,
+  pause: Pause,
   play: Play,
   plus: Plus,
+  "plus.circle": CirclePlus,
   "plus.square.on.square": CopyPlus,
   "questionmark.bubble": MessageCircleQuestionMark,
   "rectangle.portrait.and.arrow.right": LogOut,
+  "square.and.arrow.down": Download,
   "square.and.arrow.up": Share,
+  "square.and.arrow.up.on.square": Share,
   scope: Crosshair,
   "square.grid.2x2": LayoutGrid,
   star: Star,
@@ -178,7 +195,7 @@ function MenuItem({ action, colors, onPressAction }: ItemProps) {
       <SubMenu isDisabled={attributes?.disabled}>
         <SubMenu.Trigger textValue={title}>
           {icon}
-          <Typography.Paragraph className="flex-1" weight="medium" numberOfLines={1} style={{ color }}>
+          <Typography.Paragraph className="flex-1" weight="normal" numberOfLines={1} style={{ color }}>
             {title}
           </Typography.Paragraph>
           <SubMenu.TriggerIndicator iconProps={{ color: colors.muted }} />
@@ -288,7 +305,7 @@ function OpenedMenu({
     "--openbot-text-primary",
     "--openbot-text-muted",
     "--openbot-danger-text",
-    "--openbot-border-grouped",
+    "--openbot-text-dim",
     "--openbot-bg-control-active",
   ]);
   const colors: MenuColors = {
@@ -343,7 +360,9 @@ function OpenedMenu({
   const menuGroups = groups(actions);
   const items = menuGroups.map((group, index) => (
     <Fragment key={group.map(actionId).join("|")}>
-      {index > 0 ? <Separator className="mx-2.5 my-1.5" style={{ backgroundColor: colors.separator }} /> : null}
+      {index > 0 ? (
+        <Separator className="mx-3 my-2" thickness={1} style={{ backgroundColor: colors.separator, opacity: 0.5 }} />
+      ) : null}
       {group.map((action) => (
         <MenuItem key={actionId(action)} action={action} colors={colors} onPressAction={onPressAction} />
       ))}
@@ -369,11 +388,11 @@ function OpenedMenu({
           presentation="popover"
           placement={room?.placement ?? "bottom"}
           align="start"
-          className="w-52"
+          className="w-64"
           style={scrolls ? { maxHeight: room?.height ?? height - safeArea.top - safeArea.bottom - 24 } : undefined}
         >
           {title ? (
-            <Menu.Label className="mb-1" numberOfLines={3} style={{ color: colors.muted }}>
+            <Menu.Label className="mb-2" numberOfLines={3} style={{ color: colors.muted }}>
               {title}
             </Menu.Label>
           ) : null}

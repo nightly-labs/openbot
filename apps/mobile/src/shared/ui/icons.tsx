@@ -117,6 +117,7 @@ export const CircleArrowDown = /*#__PURE__*/ createIcon(shapes.CircleArrowDown);
 export const CircleArrowUp = /*#__PURE__*/ createIcon(mobileIconShapes.CircleArrowUp);
 export const CircleCheck = /*#__PURE__*/ createIcon(shapes.CircleCheck);
 export const CirclePause = /*#__PURE__*/ createIcon(shapes.CirclePause);
+export const CirclePlus = /*#__PURE__*/ createIcon(shapes.CirclePlus);
 export const CircleQuestionMark = /*#__PURE__*/ createIcon(shapes.CircleQuestionMark);
 export const CircleSlash = /*#__PURE__*/ createIcon(mobileIconShapes.CircleSlash);
 export const CircleStop = /*#__PURE__*/ createIcon(mobileIconShapes.CircleStop);

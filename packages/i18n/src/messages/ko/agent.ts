@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name}을(를) 삭제했어요",
   "agent.deleteUndo.action": "실행 취소",
   "agent.screenAsk.title": "화면에 대해 질문하기",
+  "agent.screenAsk.welcome":
+    "어떤 앱에서든 차트나 오류 메시지 등 궁금한 부분을 선택하세요. 질문을 입력하거나 말하세요. 질문을 보내면 선택한 영역만 이미지로 에이전트에게 전달됩니다.",
+  "agent.screenAsk.startSelection": "영역 선택",
   "agent.screenAsk.select": "강조 표시된 영역을 클릭하거나 드래그하여 영역을 선택하세요",
   "agent.screenAsk.question": "선택한 영역에 대해 질문하세요…",
   "agent.screenAsk.reselect": "다른 영역 선택",
@@ -61,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "세부 정보 가리기",
   "agent.screenAsk.shortcut": "키를 클릭하여 모든 앱에서 사용할 단축키를 설정하세요.",
   "agent.screenAsk.taken": "{shortcut}을(를) 사용할 수 없습니다. 다른 단축키를 사용해 보세요.",
+  "agent.screenAsk.takenNotice.title": "{shortcut}(으)로 OpenBot이 열리지 않습니다",
+  "agent.screenAsk.takenNotice.description":
+    "다른 앱이 {shortcut}을(를) 사용 중입니다. 화면에 대해 물어볼 다른 단축키를 선택하세요.",
+  "agent.screenAsk.takenNotice.action": "단축키 선택",
   "agent.screenAsk.permission":
     "시스템 설정에서 OpenBot의 화면 기록을 허용하세요. 그런 다음 OpenBot을 종료하고 다시 여세요.",
   "agent.dock.label": "에이전트 독",

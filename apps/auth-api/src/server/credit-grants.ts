@@ -66,6 +66,7 @@ function welcomeInboxTakenSql(userParam: string, emailParam: string): string {
 
 export interface CreditGrantsOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   now: () => number;
   analytics?: AccountAnalytics;
@@ -205,6 +206,7 @@ export function creditExpiring(
 
 export class CreditGrants {
   readonly #database: D1Database;
+  readonly #hosts: D1Database;
   readonly #billing: D1Database;
   readonly #now: () => number;
   readonly #analytics: AccountAnalytics;
@@ -212,6 +214,7 @@ export class CreditGrants {
 
   constructor(options: CreditGrantsOptions) {
     this.#database = options.database;
+    this.#hosts = options.hosts ?? options.database;
     this.#billing = options.billing;
     this.#now = options.now;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
@@ -466,10 +469,10 @@ export class CreditGrants {
     if (entry.account_id !== null || serverId === null || this.#analytics === NO_ACCOUNT_ANALYTICS)
       return Effect.succeed(entry);
     const owner = this.#replicaOwnerReads
-      ? replicaFirstRow<{ owner_user_id: string }>(this.#database, (database) =>
+      ? replicaFirstRow<{ owner_user_id: string }>(this.#hosts, (database) =>
           serverOwnerStatement(database, serverId),
         ).pipe(Effect.mapError(() => new BillingOperationError({})))
-      : billingCall(() => serverOwnerStatement(this.#database, serverId).first<{ owner_user_id: string }>());
+      : billingCall(() => serverOwnerStatement(this.#hosts, serverId).first<{ owner_user_id: string }>());
     return owner.pipe(
       Effect.map((row) => ({ ...entry, account_id: row?.owner_user_id ?? null })),
       Effect.orElseSucceed(() => entry),

@@ -58,5 +58,11 @@
   "SELECT host_id FROM remote_hosts WHERE owner_user_id = ?",
   "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)\n           SELECT lower(hex(randomblob(16))), json_object('type', 'account-servers-changed', 'userId', user_id), ?, 0, ?\n             FROM (SELECT DISTINCT m.user_id FROM remote_memberships m JOIN remote_hosts h ON h.host_id = m.host_id\n          WHERE h.owner_user_id = ? AND m.status = 'active')",
   "UPDATE remote_auth_events SET next_attempt_at = ?, attempted_at = ?\n             WHERE event_id IN (\n               SELECT event_id FROM remote_auth_events\n                WHERE next_attempt_at <= ? AND pending_targets IS NOT ? AND pending_targets IS NOT ?\n                ORDER BY created_at LIMIT ?\n             )\n             RETURNING event_id, payload, attempts, pending_targets, created_at",
-  "UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
+  "UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?",
+  "SELECT host_id, signal_home FROM remote_hosts\n              WHERE host_id IN (SELECT value FROM json_each(?)) AND signal_home IS NOT NULL AND signal_home <> ?",
+  "SELECT host_id, signal_home FROM remote_hosts\n              WHERE host_id IN (SELECT value FROM json_each(?)) AND signal_home IS NOT NULL AND signal_home <> ?",
+  "SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1",
+  "SELECT host_id FROM remote_sessions WHERE session_id = ? LIMIT 1",
+  "SELECT host_id, 1 AS copied FROM remote_sessions WHERE session_id = ?1\nUNION ALL SELECT host_id, 0 AS copied FROM remote_memberships WHERE user_id = ?2 AND status = 'active'",
+  "SELECT host_id, owner_user_id, name, logo_key, auth_epoch, machine_token_hash, device_public_key, signal_home, signal_home_failed, signal_home_failed_at FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))"
 ]

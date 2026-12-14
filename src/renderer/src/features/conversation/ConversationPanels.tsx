@@ -182,6 +182,10 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
   const replySpeed = () => (transcribed ? speechSpeed() : undefined);
   const cycleSpeed = transcribed ? cycleSpeechSpeed : undefined;
   const pillAgent = () => (channel ? channel.voiceAgent() : props.agent);
+  const openVoiceSettings = () =>
+    "settingsHelp" in conversation && conversation.settingsHelp()
+      ? props.appSettingOpener?.("voice.dictation")
+      : undefined;
   return (
     <Show when={pillAgent()}>
       {(agent) => (
@@ -191,6 +195,7 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
           muted={conversation.muted()}
           levels={conversation.levels()}
           error={conversation.error()}
+          onOpenVoiceSettings={openVoiceSettings()}
           downloadProgress={conversation.downloadProgress()}
           onToggleMute={conversation.toggleMute}
           talkMode={talkMode()}

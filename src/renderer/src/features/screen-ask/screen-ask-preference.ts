@@ -35,8 +35,9 @@ const [recording, setRecording] = createSignal(false);
 const [pending, setPending] = createSignal<ScreenShortcutChange | null>(null);
 const [rejected, setRejected] = createSignal<ShortcutChord | null>(null);
 const [status, setStatus] = createSignal<ScreenAskStatus>("unavailable");
+const [blocked, setBlocked] = createSignal<ShortcutChord | null>(null);
 
-export { pending as pendingScreenShortcut };
+export { blocked as blockedScreenShortcut, pending as pendingScreenShortcut, status as screenShortcutStatus };
 
 export function screenAskAvailable(): boolean {
   return status() !== "unavailable";
@@ -70,6 +71,7 @@ export function changeScreenShortcut(key: ShortcutChord | null, resetAll = false
 export function configuredScreenShortcut(next: ScreenAskStatus, change: ScreenShortcutChange | null): void {
   if (change !== pending()) return;
   setStatus(next);
+  setBlocked(!change && next === "taken" ? screenAskShortcut() : null);
   if (!change) return;
   if (next === "on") applyChange(change);
   else {

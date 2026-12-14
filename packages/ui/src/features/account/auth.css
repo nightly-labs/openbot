@@ -1213,7 +1213,8 @@
   outline-offset: -2px;
 }
 
-.provider-more-row .provider-picker-custom-mark {
+.provider-more-row .provider-picker-custom-mark,
+.integration-logo-tile > .provider-picker-custom-mark {
   grid-column: auto;
 }
 

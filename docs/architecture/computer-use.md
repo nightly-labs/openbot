@@ -35,6 +35,14 @@ If the selector loses focus during a send, the window stays hidden until deliver
 The desktop client uses the existing message and attachment operations on a joined server.
 
 The default shortcut is Option+Space on Mac and Alt+Q on Windows and Linux.
+The development app adds Shift to each default so that it can run alongside the installed app.
+
+On a Mac, the first selection after Screen Recording access shows a centered card. It explains
+which part of the screen the agent receives and lets the user change the shortcut. The user
+can drag outside the card or choose **Select an area** to clear the center. The desktop profile records
+that the card appeared only after the selector opens. A failed capture does not count.
+The card stays hidden when the shortcut is off. Only the current selection window can
+preview a shortcut. When it closes, the controller restores the workspace shortcut.
 Settings > Keyboard uses the same recorder and device preferences as the other shortcuts.
 The recorder pauses the global shortcut while it listens for keys. The main process accepts
 only supported keys and modifiers. It builds the Electron accelerator itself. The renderer

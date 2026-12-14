@@ -7,6 +7,7 @@ import {
   CHANNEL_TASK_CANCEL_CAPABILITY,
   type ChannelCommand,
   type ChannelMessage,
+  type ChannelPreview,
   type ChannelSummary,
   type ChannelTask,
   type ChannelTaskWait,
@@ -239,7 +240,8 @@ export function visiblePeerChannels(
   member: { id: string; role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
 ) {
-  return visibleOf(channels.store.list(member.id), member, hiddenAgentIds);
+  const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
+  return visibleOf(channels.store, channels.store.list(member.id, false, hidden), hidden);
 }
 
 export function visiblePeerChannelsByIds(
@@ -248,16 +250,41 @@ export function visiblePeerChannelsByIds(
   hiddenAgentIds: ReadonlySet<string>,
   channelIds: readonly string[],
 ) {
-  return visibleOf(channels.store.summaries(member.id, channelIds), member, hiddenAgentIds);
+  const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
+  return visibleOf(channels.store, channels.store.summaries(member.id, channelIds, hidden), hidden);
+}
+
+function channelHiddenAgentIdsOf(
+  member: { role: TeamRole | null },
+  hiddenAgentIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
 }
 
 function visibleOf(
+  store: ChannelService["store"],
   summaries: readonly ChannelSummary[],
-  member: { role: TeamRole | null },
-  hiddenAgentIds: ReadonlySet<string>,
+  channelHiddenAgentIds: ReadonlySet<string>,
 ) {
-  const channelHiddenAgentIds: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
-  return summaries.filter((channel) => seesChannel(channel.members, channelHiddenAgentIds)).map(peerChannel);
+  return summaries
+    .filter((channel) => seesChannel(channel.members, channelHiddenAgentIds))
+    .map((channel) =>
+      peerChannel(
+        withVisiblePreview(channel, channelHiddenAgentIds, (channelId, agentIds) =>
+          store.latestPreviewWithoutAgents(channelId, agentIds),
+        ),
+      ),
+    );
+}
+
+export function withVisiblePreview(
+  summary: ChannelSummary,
+  hiddenAgentIds: ReadonlySet<string>,
+  latestPreview: (channelId: string, hiddenAgentIds: ReadonlySet<string>) => ChannelPreview | null,
+): ChannelSummary {
+  const author = summary.lastMessage?.author;
+  if (author?.kind !== "agent" || !hiddenAgentIds.has(author.id)) return summary;
+  return { ...summary, lastMessage: latestPreview(summary.id, hiddenAgentIds) };
 }
 
 export function seesChannel(members: readonly { agentId: string }[], hiddenAgentIds: ReadonlySet<string>): boolean {

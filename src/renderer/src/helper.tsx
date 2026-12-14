@@ -6,6 +6,7 @@ import "./motion-preference";
 import { AgentDockSurface } from "./features/agent-dock/AgentDockSurface";
 import { BrowserDockSurface } from "./features/browser/BrowserDockSurface";
 import { ComputerUseHighlightSurface } from "./features/computer-use/ComputerUseHighlightSurface";
+import { ComputerUsePermissionGuide } from "./features/computer-use/ComputerUsePermissionGuide";
 import { ComputerUsePermissionHelp, permissionFromQuery } from "./features/computer-use/ComputerUsePermissionHelp";
 import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSurface";
@@ -52,12 +53,14 @@ render(() => {
         <ComputerUseHighlightSurface />
       </I18nProvider>
     );
+  if (surface === "computer-use-permission-guide") return <ComputerUsePermissionGuide />;
   if (surface === "computer-use-permission-help")
     return (
       <I18nProvider waitForLanguage>
         <ComputerUsePermissionHelp
           permission={permissionFromQuery(window.location.search)}
           sunshine={query.get("application") === "sunshine"}
+          screenAsk={query.get("application") === "screen-ask"}
         />
       </I18nProvider>
     );
