@@ -77,12 +77,6 @@ export interface CachedWorkspace {
   channels: ChannelSummary[] | null;
   syncCollections?: ReadonlyMap<string, readonly SyncSeedEntry[]>;
   readPages(): Promise<CachedPages | null>;
-  pagesIfRead(): CachedPages | null | undefined;
-}
-
-export interface CachedStart {
-  hosts: RemoteTeamHost[];
-  heads: (CachedWorkspace | null)[];
 }
 
 export interface WorkspaceCache {
@@ -96,7 +90,6 @@ export interface WorkspaceCache {
   remove(serverId: string): Promise<void>;
   retain(serverIds: readonly string[]): Promise<void>;
   readHosts(): Promise<RemoteTeamHost[] | null>;
-  takeStart(): CachedStart | null;
   writeHosts(hosts: readonly RemoteTeamHost[]): Promise<void>;
   ready(): Promise<readonly string[]>;
 }
@@ -137,24 +130,9 @@ const serverFileNames = (name: string) =>
 const pageFilePrefix = (name: string) => `${name}~${PAGE_PART}~`;
 const pageFileName = (name: string, file: string) => `${pageFilePrefix(name)}${file}.sealed`;
 
-interface Settled<T> {
-  promise: Promise<T>;
-  done: boolean;
-  value: T | undefined;
-}
-
-function settle<T>(promise: Promise<T>): Settled<T> {
-  const state: Settled<T> = { promise, done: false, value: undefined };
-  promise.then(
-    (value) => {
-      state.done = true;
-      state.value = value;
-    },
-    () => {
-      state.done = true;
-    },
-  );
-  return state;
+function early<T>(promise: Promise<T>): Promise<T> {
+  promise.catch(() => undefined);
+  return promise;
 }
 
 interface ScopeState {
@@ -300,7 +278,6 @@ function decodeLegacyServer(value: unknown): CachedWorkspace {
       conversations: conversations.map(decodeConversationPage),
       channelPages: channels?.pages ?? [],
     }),
-    pagesIfRead: () => undefined,
   };
 }
 
@@ -736,28 +713,21 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
       return {
         ...split.workspace,
         readPages: () => (pageFiles ? readPageFiles(serverId, pageFiles) : readPages(serverId, pagesId)),
-        pagesIfRead: () => undefined,
       };
     });
   const withEarlyPages = (head: CachedWorkspace | null): CachedWorkspace | null => {
     if (!head) return null;
-    let early: Settled<CachedPages | null> | null = settle(head.readPages());
+    let pages: Promise<CachedPages | null> | null = early(head.readPages());
     return {
       ...head,
       readPages: () => {
-        const pages = early;
-        early = null;
-        return pages?.promise ?? head.readPages();
-      },
-      pagesIfRead: () => {
-        if (!early?.done) return undefined;
-        const pages = early.value ?? null;
-        early = null;
-        return pages;
+        const read = pages;
+        pages = null;
+        return read ?? head.readPages();
       },
     };
   };
-  const earlyServers = new Map<string, Settled<CachedWorkspace | null>>();
+  const earlyServers = new Map<string, Promise<CachedWorkspace | null>>();
   const readHostsNow = (withHeads: boolean) =>
     inOrder(null, async () => {
       const key = await cacheKey();
@@ -765,40 +735,29 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
       if (withHeads)
         for (const host of hosts ?? [])
           if (!earlyServers.has(host.hostId))
-            earlyServers.set(host.hostId, settle(readServer(host.hostId).then(withEarlyPages)));
+            earlyServers.set(host.hostId, early(readServer(host.hostId).then(withEarlyPages)));
       return hosts;
     });
-  let earlyHosts: Settled<RemoteTeamHost[] | null> | null = settle(readHostsNow(true));
-  const ready = earlyHosts.promise.then(
+  let earlyHosts: Promise<RemoteTeamHost[] | null> | null = early(readHostsNow(true));
+  const ready = earlyHosts.then(
     async (hosts) => {
       const hostIds = (hosts ?? []).map((host) => host.hostId);
-      await Promise.all(hostIds.map((hostId) => earlyServers.get(hostId)?.promise.catch(() => null)));
+      await Promise.all(hostIds.map((hostId) => earlyServers.get(hostId)?.catch(() => null)));
       return hostIds;
     },
     () => [],
   );
-  const takeStart = (): CachedStart | null => {
-    if (!earlyHosts?.done) return null;
-    const hosts = earlyHosts.value ?? [];
-    const heads = hosts.map((host) => earlyServers.get(host.hostId));
-    if (heads.some((head) => !head?.done)) return null;
-    earlyHosts = null;
-    for (const host of hosts) earlyServers.delete(host.hostId);
-    return { hosts, heads: heads.map((head) => head?.value ?? null) };
-  };
-
   return {
     ready: () => ready,
-    takeStart,
     read: (serverId) => {
-      const early = earlyServers.get(serverId);
+      const head = earlyServers.get(serverId);
       earlyServers.delete(serverId);
-      return early?.promise ?? readServer(serverId);
+      return head ?? readServer(serverId);
     },
     readHosts: () => {
-      const early = earlyHosts;
+      const hosts = earlyHosts;
       earlyHosts = null;
-      return early?.promise ?? readHostsNow(false);
+      return hosts ?? readHostsNow(false);
     },
     writeHosts: (hosts) => {
       earlyHosts = null;

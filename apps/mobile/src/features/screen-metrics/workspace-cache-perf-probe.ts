@@ -1,9 +1,5 @@
 import type { ChannelPage, ChannelSummary, ConversationMessage, ConversationPage } from "@openbot/contracts/ipc";
 import type { RemoteTeamHost } from "@openbot/team-client";
-import * as Crypto from "expo-crypto";
-import { File, Paths } from "expo-file-system";
-import * as LegacyFileSystem from "expo-file-system/legacy";
-import { decodeConversationPage } from "@/features/workspace/model/conversation";
 import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { createWorkspaceCache, openWorkspaceCache } from "@/features/workspace/model/workspace-cache";
 import type { RemoteAgent } from "@/features/workspace/model/workspace-records";
@@ -256,92 +252,7 @@ function createWorkspaceCachePerfProbe() {
     return { written };
   };
 
-  const breakdown = async (workload: Workload) => {
-    const value = workspaceValue(workload);
-    const steps: Record<string, number> = {};
-    const step = async <T>(name: string, operation: () => T | Promise<T>): Promise<T> => {
-      const startedAt = performance.now();
-      const result = await operation();
-      steps[name] = Math.round((performance.now() - startedAt) * 10) / 10;
-      return result;
-    };
-    const json = await step("stringify", () => JSON.stringify(value));
-    const ascii = await step("asciiEscape", () =>
-      json.replace(/[\u007f-\uffff]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`),
-    );
-    const encoder = new TextEncoder();
-    const bytes = await step("textEncode", () => encoder.encode(ascii));
-    const key = await step("keyGenerate", () => Crypto.AESEncryptionKey.generate(Crypto.AESKeySize.AES256));
-    const sealed = await step("encrypt", () =>
-      Crypto.aesEncryptAsync(bytes, key, { additionalData: bytes.subarray(0, 64) }),
-    );
-    const base64 = await step("combinedBase64", () => sealed.combined("base64"));
-    const combined = await step("combinedBytes", () => sealed.combined("bytes"));
-    const legacyUri = `${Paths.cache.uri}workspace-cache-perf-legacy.bin`;
-    const file = new File(Paths.cache, "workspace-cache-perf-bytes.bin");
-    await step("writeBase64Legacy", () => LegacyFileSystem.writeAsStringAsync(legacyUri, base64));
-    await step("writeBytesFile", () => file.write(combined));
-    await step("infoLegacy", () => LegacyFileSystem.getInfoAsync(legacyUri));
-    await step("existsFile", () => file.exists);
-    const readBase64 = await step("readBase64Legacy", () => LegacyFileSystem.readAsStringAsync(legacyUri));
-    const readBytes = await step("readBytesFile", () => file.bytes());
-    const fromBase64 = await step("fromCombinedBase64", () => Crypto.AESSealedData.fromCombined(readBase64));
-    await step("fromCombinedBytes", () => Crypto.AESSealedData.fromCombined(readBytes));
-    const plain = await step("decrypt", () =>
-      Crypto.aesDecryptAsync(fromBase64, key, { output: "bytes", additionalData: bytes.subarray(0, 64) }),
-    );
-    const decoderSource = typeof TextDecoder === "function" ? String(TextDecoder).slice(0, 80) : "none";
-    const text = await step("textDecode", () => new TextDecoder().decode(plain));
-    await step("fromCharCodeChunks", () => {
-      let out = "";
-      for (let index = 0; index < plain.length; index += 8192)
-        out += String.fromCharCode(...plain.subarray(index, index + 8192));
-      return out;
-    });
-    const parsed = await step("parse", () => JSON.parse(text));
-    await step("parseUnescaped", () => JSON.parse(json));
-    await step("validatePages", () => parsed.conversations.map(decodeConversationPage));
-    const utf8 = await step("utf8Encode", () => encoder.encode(json));
-    await step("utf8Decode", () => new TextDecoder().decode(utf8));
-    const pageTexts = value.conversations.map((page) => encoder.encode(JSON.stringify(page)));
-    const sealedPages = await step("pageEncryptAll", () =>
-      Promise.all(
-        pageTexts.map((page) => Crypto.aesEncryptAsync(page, key, { additionalData: bytes.subarray(0, 64) })),
-      ),
-    );
-    const pageBytes = await step("pageCombinedAll", () =>
-      Promise.all(sealedPages.map((sealedPage) => sealedPage.combined("bytes"))),
-    );
-    await step("pageWriteSyncAll", () =>
-      pageBytes.map((page, index) => {
-        new File(Paths.cache, `workspace-cache-perf-page-${index}.bin`).writeSync(page);
-        return index;
-      }),
-    );
-    const readPages = await step("pageReadSyncAll", () =>
-      pageBytes.map((_page, index) => new File(Paths.cache, `workspace-cache-perf-page-${index}.bin`).bytesSync()),
-    );
-    const plainPages = await step("pageDecryptAll", () =>
-      Promise.all(
-        readPages.map((page) =>
-          Crypto.aesDecryptAsync(Crypto.AESSealedData.fromCombined(page), key, {
-            output: "bytes",
-            additionalData: bytes.subarray(0, 64),
-          }),
-        ),
-      ),
-    );
-    const pageJsons = await step("pageDecodeAll", () => plainPages.map((page) => new TextDecoder().decode(page)));
-    const parsedPages = await step("pageParseAll", () => pageJsons.map((page) => JSON.parse(page)));
-    await step("pageValidateAll", () => parsedPages.map(decodeConversationPage));
-    for (const index of pageBytes.keys()) new File(Paths.cache, `workspace-cache-perf-page-${index}.bin`).delete();
-    file.delete();
-    await LegacyFileSystem.deleteAsync(legacyUri, { idempotent: true });
-    return { jsonLength: json.length, bytes: bytes.length, decoderSource, steps };
-  };
-
   const calls: Record<string, ControlHandler> = {
-    "cache.breakdown": async (args) => JSON.stringify(await breakdown(workloadOf(args[0]))),
     "cache.background": async (args) =>
       JSON.stringify(await background(String(args[0]), workloadOf(args[0]), args[1] === "change" ? "change" : "full")),
     "cache.start": async () => JSON.stringify(await start()),
@@ -364,4 +275,4 @@ function createWorkspaceCachePerfProbe() {
   return { scope: SCOPE };
 }
 
-export const workspaceCachePerfProbe = workloadProbe ? createWorkspaceCachePerfProbe() : null;
+if (workloadProbe) createWorkspaceCachePerfProbe();

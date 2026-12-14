@@ -378,7 +378,7 @@ import {
 } from "@/features/workspace/model/team-events";
 import { runTeamRequest } from "@/features/workspace/model/team-request";
 import { hostAwaitsQuestion, reduceThreadWaits } from "@/features/workspace/model/thread-waits";
-import { readTrustedHostKeyNow, trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
+import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { appendTurnStepLine, latestThoughtId } from "@/features/workspace/model/turn-step-lines";
 import {
   type CachedPages,
@@ -460,7 +460,6 @@ const WARM_WAIT_STEPS = 20;
 interface RestoredPages {
   id: string;
   readPages: () => Promise<CachedPages | null>;
-  pagesIfRead: () => CachedPages | null | undefined;
 }
 
 interface DelayedCacheWrite {
@@ -1446,7 +1445,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (cached.colors) applyHostColors(id, cached.colors);
       if (cached.sidebar) applySidebarLayout(id, cached.sidebar, "saved");
       pageRestores.current.set(id, { persistLater: false });
-      restored.push({ id, readPages: cached.readPages, pagesIfRead: cached.pagesIfRead });
+      restored.push({ id, readPages: cached.readPages });
       replaceServerAgents(id, cached.agents);
       perfMarks.cacheStage("agents");
       if (cached.channels && cached.capabilities) channelStore.restore(id, cached.capabilities, cached.channels, []);
@@ -1460,14 +1459,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     async (restored: readonly RestoredPages[]) => {
       if (restored.length === 0) return;
       perfMarks.cacheStage("pages-asked");
-      const ready = restored.map(({ pagesIfRead }) => pagesIfRead());
-      const reads = ready.every((pages) => pages !== undefined)
-        ? ready
-        : await Promise.all(
-            restored.map(({ readPages }, index) =>
-              ready[index] !== undefined ? ready[index] : readPages().catch(() => null),
-            ),
-          );
+      const reads = await Promise.all(restored.map(({ readPages }) => readPages().catch(() => null)));
       perfMarks.cacheStage("pages-ready");
       for (const [index, { id }] of restored.entries()) {
         const pages = reads[index];
@@ -1531,25 +1523,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }
       return restored;
     };
-    const storedKey = (host: RemoteTeamHost) =>
-      readTrustedHostKeyNow(session.apiUrl, session.user.id, host.hostId) ?? hostKeys.get(host.hostId);
     perfMarks.cacheStage("hosts-asked");
-    const early = workspaceCache.takeStart();
-    if (early) {
-      perfMarks.cacheStage("hosts-ready");
-      perfMarks.cacheStage("heads-asked");
-      perfMarks.cacheStage("heads-ready");
-      const keys = early.hosts.map(storedKey);
-      const known = keys.flatMap((key) => (key instanceof Promise ? [] : [key.value]));
-      if (known.length === keys.length) void restoreCachedPages(applyCachedStart(early.hosts, known, early.heads));
-      else
-        void Promise.all(keys.map((key) => (key instanceof Promise ? key : key.value)))
-          .then((values) => restoreCachedPages(applyCachedStart(early.hosts, values, early.heads)))
-          .catch(() => undefined);
-      return () => {
-        current = false;
-      };
-    }
     void workspaceCache
       .readHosts()
       .then(async (cached) => {

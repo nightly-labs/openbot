@@ -102,8 +102,6 @@ async function main() {
     await delay(settleMs);
   }
 
-  const breakdowns: Record<string, DynamicRecord> = {};
-  for (const workload of WORKLOADS) breakdowns[workload] = await channel.call("cache.breakdown", workload);
   const micro: Record<string, Record<string, DynamicRecord[]>> = {};
   for (const workload of WORKLOADS) {
     await channel.call("cache.clear");
@@ -158,7 +156,6 @@ async function main() {
     coldBoots,
     summaries,
     cold,
-    breakdowns,
     micro,
   };
   const file = join(OUT, `${label}.json`);
