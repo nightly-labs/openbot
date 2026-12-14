@@ -24,6 +24,8 @@ const GOOGLE_REFUSAL =
   "Action could not be completed. This action requires user confirmation, which this client does not support. Use a client that supports form elicitation to perform this action.";
 const EXPLANATION = sourceText("error.backend.mcpApprovalUnavailable");
 const TESTED_RELEASE = "3.1.0";
+const GOOGLE_CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
+const slow: { release: () => void } = { release: () => undefined };
 
 interface Step {
   name: string;
@@ -121,7 +123,24 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
   return { result: { isError: true, content: [{ type: "text", text: GOOGLE_REFUSAL }] } };
 }
 
-function answer(response: ServerResponse, batch: boolean, answers: DynamicRecord[], stream: boolean): void {
+const splitEvents: string[] = [];
+
+function answer(
+  response: ServerResponse,
+  batch: boolean,
+  answers: DynamicRecord[],
+  stream: boolean,
+  split: boolean,
+): void {
+  if (stream && split) {
+    const json = JSON.stringify(answers[0]);
+    const cut = json.indexOf(',"');
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const event = `event: message\r\ndata: ${json.slice(0, cut + 1)}\r\ndata: ${json.slice(cut + 1)}\r\n\r\n`;
+    splitEvents.push(event);
+    response.end(event);
+    return;
+  }
   if (stream) {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(answers.map((item) => `event: message\ndata: ${JSON.stringify(item)}\n\n`).join(""));
@@ -150,11 +169,27 @@ function startServer(): Promise<Server> {
           }
         : toolAnswer(message)),
     }));
+    const slowCall = requests.find((message) => isDynamicRecord(message.params) && message.params.name === "slow_list");
+    if (slowCall) {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      const progress = { jsonrpc: "2.0", method: "notifications/progress", params: { progressToken: 1, progress: 1 } };
+      response.write(`event: message\ndata: ${JSON.stringify(progress)}\n\n`);
+      await new Promise<void>((released) => {
+        slow.release = released;
+      });
+      const done = { jsonrpc: "2.0", id: slowCall.id, result: { content: [{ type: "text", text: "done" }] } };
+      response.end(`event: message\ndata: ${JSON.stringify(done)}\n\n`);
+      return;
+    }
     const stream = requests.some((message) => {
       const call = isDynamicRecord(message.params) ? message.params.arguments : undefined;
       return isDynamicRecord(call) && call.stream === true;
     });
-    answer(response, batch, answers, stream);
+    const split = requests.some((message) => {
+      const call = isDynamicRecord(message.params) ? message.params.arguments : undefined;
+      return isDynamicRecord(call) && call.note === "split-data";
+    });
+    answer(response, batch, answers, stream, split);
   });
   return new Promise((resolveServer) => server.listen(0, "127.0.0.1", () => resolveServer(server)));
 }
@@ -223,6 +258,16 @@ function toolText(message: DynamicRecord | undefined): string {
 const upstream = await startServer();
 const address = upstream.address();
 assert.ok(address && typeof address === "object");
+const realFetch = globalThis.fetch;
+globalThis.fetch = Object.assign(
+  async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname !== "calendarmcp.googleapis.com") return realFetch(input, init);
+    const moved = new URL(`/mcp${url.search}`, `http://127.0.0.1:${address.port}`);
+    return realFetch(input instanceof Request ? new Request(moved, input) : moved, init);
+  },
+  { preconnect: realFetch.preconnect },
+);
 const folder = await mkdtemp(join(tmpdir(), "openbot-mcp-proxy-elicitation-"));
 const database = new OpenBotDatabase(folder);
 const steps: Step[] = [];
@@ -267,21 +312,24 @@ try {
   };
   const current = startGateway();
   const afterRelease = startGateway(TESTED_RELEASE);
-  const row: McpServerConfig = store.save({
-    id: "",
-    name: "Calendar",
-    transport: "http",
-    enabled: true,
-    command: "",
-    args: [],
-    env: [],
-    envPassthrough: [],
-    workingDirectory: "",
-    url: `http://127.0.0.1:${address.port}/mcp`,
-    headers: [],
-  });
-  const exchange = async (gateway: McpGateway, agentId: string, body: string) => {
-    const endpoint = await runCauseEffect(gateway.endpoint(row, agentId));
+  const saveRow = (name: string, url: string): McpServerConfig =>
+    store.save({
+      id: "",
+      name,
+      transport: "http",
+      enabled: true,
+      command: "",
+      args: [],
+      env: [],
+      envPassthrough: [],
+      workingDirectory: "",
+      url,
+      headers: [],
+    });
+  const row = saveRow("Calendar", GOOGLE_CALENDAR);
+  const localRow = saveRow("Local", `http://127.0.0.1:${address.port}/mcp`);
+  const exchange = async (gateway: McpGateway, agentId: string, body: string, server = row) => {
+    const endpoint = await runCauseEffect(gateway.endpoint(server, agentId));
     assert.ok("proxied" in endpoint && endpoint.proxied, "the server goes through the sign-in proxy");
     const response = await fetch(endpoint.url, {
       method: "POST",
@@ -296,9 +344,9 @@ try {
     const text = await response.text();
     return { text, contentType: response.headers.get("content-type") };
   };
-  const send = async (agentId: string, body: object, gateway = current): Promise<Exchange> => {
+  const send = async (agentId: string, body: object, gateway = current, server = row): Promise<Exchange> => {
     const before = seen.length;
-    const { text, contentType } = await exchange(gateway, agentId, JSON.stringify(body));
+    const { text, contentType } = await exchange(gateway, agentId, JSON.stringify(body), server);
     assert.equal(seen.length, before + 1, "the server got the request");
     const forwarded = seen.at(-1);
     assert.ok(forwarded !== undefined);
@@ -344,6 +392,9 @@ try {
     const streamed = await send("agent-opencode", toolCall(11, "delete_event", { refusal: "error", stream: true }));
     const card = await send("agent-opencode", toolCall(14, "delete_event", { refusal: "card" }));
     assert.equal(toolText(card.answers[0]), EXPLANATION);
+    const split = await send("agent-opencode", toolCall(15, "delete_event", { note: "split-data", stream: true }));
+    assert.equal(toolText(split.answers[0]), EXPLANATION, "a JSON answer on two data lines");
+    assert.equal(splitEvents.at(-1)?.split("data:").length, 3, "the server sent two data lines");
     const answer = result.answers[0];
     assert.ok(answer && isDynamicRecord(answer.result));
     assert.equal(answer.result.isError, true);
@@ -352,7 +403,7 @@ try {
     assert.ok(isDynamicRecord(error));
     assert.equal(error.message, EXPLANATION);
     assert.equal(error.code, -32021);
-    return `result, CONFIRMATION_REQUIRED card and -32021 error: ${toolText(answer)}`;
+    return `result, CONFIRMATION_REQUIRED card, split event and -32021 error: ${toolText(answer)}`;
   });
 
   await step("other answers to an OpenCode agent stay unchanged", async () => {
@@ -428,6 +479,48 @@ try {
     return "opencode: filtered | codex again: forms";
   });
 
+  await step("only the protocol refusal is explained for a server that is not from Google", async () => {
+    const text = await send("agent-opencode", toolCall(50, "delete_event"), current, localRow);
+    const error = await send("agent-opencode", toolCall(51, "delete_event", { refusal: "error" }), current, localRow);
+    assert.equal(toolText(text.answers[0]), GOOGLE_REFUSAL);
+    const refusal = error.answers[0]?.error;
+    assert.ok(isDynamicRecord(refusal));
+    assert.equal(refusal.message, EXPLANATION);
+    return `text kept | -32021 explained`;
+  });
+
+  await step("an OpenCode agent gets each event of a streamed answer at once", async () => {
+    const endpoint = await runCauseEffect(current.endpoint(row, "agent-opencode"));
+    assert.ok("proxied" in endpoint && endpoint.proxied);
+    const response = await fetch(endpoint.url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${endpoint.authorization}`,
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(toolCall(60, "slow_list")),
+    });
+    const reader = response.body?.getReader();
+    assert.ok(reader);
+    const decoder = new TextDecoder();
+    let received = "";
+    const readUntil = async (text: string) => {
+      while (!received.includes(text)) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error(`The stream ended before ${text}.`);
+        received += decoder.decode(value, { stream: true });
+      }
+    };
+    const deadline = new Promise<never>((_, fail) =>
+      setTimeout(() => fail(new Error("The progress event did not arrive before the result.")), 10_000).unref(),
+    );
+    await Promise.race([readUntil("notifications/progress"), deadline]);
+    slow.release();
+    await readUntil('"text":"done"');
+    return "progress arrived before the server sent the result";
+  });
+
   await step("parallel sessions of OpenCode and Codex agents each get their own answer", async () => {
     const ids = agents.filter((agent) => agent.id.startsWith("parallel-"));
     const results = await Promise.all(
@@ -455,7 +548,9 @@ try {
 } finally {
   for (const gateway of gateways) await runCauseEffect(gateway.close());
   database.close();
+  slow.release();
   upstream.close();
+  globalThis.fetch = realFetch;
   await rm(folder, { recursive: true, force: true });
   await mkdir(OUTPUT, { recursive: true });
   await writeFile(

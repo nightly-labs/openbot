@@ -8,7 +8,7 @@ import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/l
 import { Effect, Semaphore } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import type { McpToolMeter } from "./google-mcp-usage";
-import { explainedApprovalRefusals, withoutElicitation } from "./mcp-approval-filter";
+import { type ApprovalRefusalRewriter, approvalRefusalRewriter, withoutElicitation } from "./mcp-approval-filter";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
@@ -302,18 +302,20 @@ export class McpOAuthProxy {
     response.writeHead(upstream.status, headers);
     response.flushHeaders();
     start.answered = upstream.ok;
-    if (explainsRefusals && upstream.ok) {
-      const text = yield* mcpCall(() => upstream.text());
-      const explanation = sourceText("error.backend.mcpApprovalUnavailable");
-      response.end(explainedApprovalRefusals(text, upstream.headers.get("content-type"), explanation));
-      return;
-    }
     if (!upstream.body) {
       response.end();
       return;
     }
     const stream = upstream.body;
-    yield* mcpCall(() => pipeBody(stream, response, controller.signal));
+    const rewriter =
+      explainsRefusals && upstream.ok
+        ? approvalRefusalRewriter(
+            upstream.headers.get("content-type"),
+            target.url,
+            sourceText("error.backend.mcpApprovalUnavailable"),
+          )
+        : null;
+    yield* mcpCall(() => pipeBody(stream, response, controller.signal, rewriter));
   });
 
   readonly #forward = Effect.fn("McpOAuthProxy.forward")(function* (
@@ -523,14 +525,24 @@ function discard(answer: Response): Effect.Effect<void> {
   return mcpCall(() => answer.body?.cancel()).pipe(Effect.catch(() => Effect.void));
 }
 
-async function pipeBody(body: ReadableStream<Uint8Array>, response: ServerResponse, signal: AbortSignal) {
+async function pipeBody(
+  body: ReadableStream<Uint8Array>,
+  response: ServerResponse,
+  signal: AbortSignal,
+  rewriter: ApprovalRefusalRewriter | null = null,
+) {
   const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const write = async (value: Uint8Array | string) => {
+    if (value.length > 0 && !response.write(value)) await once(response, "drain", { signal });
+  };
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (!response.write(value)) await once(response, "drain", { signal });
+      await write(rewriter ? rewriter.push(decoder.decode(value, { stream: true })) : value);
     }
+    if (rewriter) await write(rewriter.push(decoder.decode()) + rewriter.end());
     response.end();
   } finally {
     reader.releaseLock();

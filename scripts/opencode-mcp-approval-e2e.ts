@@ -34,6 +34,7 @@ const CAPABILITIES_META = "io.modelcontextprotocol/clientCapabilities";
 const GOOGLE_REFUSAL =
   "Action could not be completed. This action requires user confirmation, which this client does not support. Use a client that supports form elicitation to perform this action.";
 const EXPLANATION = sourceText("error.backend.mcpApprovalUnavailable");
+const GOOGLE_CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
 const FORMS_WAIT_MS = Number(process.env.OPENCODE_FORMS_WAIT_MS ?? 45_000);
 const REQUIRE_FORMS = process.env.OPENCODE_REQUIRE_FORMS === "1";
 const run = promisify(execFile);
@@ -289,6 +290,16 @@ try {
     models: [{ id: MODEL, name: "Agent model" }],
   };
   const calendarPort = await listen(calendar);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.hostname !== "calendarmcp.googleapis.com") return realFetch(input, init);
+      const moved = new URL(`/mcp${url.search}`, `http://127.0.0.1:${calendarPort}`);
+      return realFetch(input instanceof Request ? new Request(moved, input) : moved, init);
+    },
+    { preconnect: realFetch.preconnect },
+  );
   database = new OpenBotDatabase(join(root, "db"));
   await mkdir(join(root, "db"), { recursive: true });
   await runCauseEffect(database.initialize());
@@ -306,7 +317,7 @@ try {
     env: [],
     envPassthrough: [],
     workingDirectory: "",
-    url: `http://127.0.0.1:${calendarPort}/mcp`,
+    url: GOOGLE_CALENDAR,
     headers: [],
   });
   const cli = await runCauseEffect(resolveOpencodeCli({ bundledExecutable: process.env.OPENCODE_CLI }));
@@ -353,21 +364,27 @@ try {
   await stopClients([filtered]);
 
   const unfiltered = openCode(cli.version);
-  const asked: Array<{ id: RequestId }> = [];
+  const asked: RequestId[] = [];
+  const waiting: Array<(id: RequestId) => void> = [];
+  unfiltered.on("request", (request) => {
+    const waiter = waiting.shift();
+    if (waiter) waiter(request.id);
+    else asked.push(request.id);
+  });
   const askedOnce = () =>
     new Promise<{ id: RequestId }>((found, timeout) => {
-      const timer = setTimeout(() => timeout(new Error("no approval request")), FORMS_WAIT_MS);
-      const take = () => {
-        const next = asked.shift();
-        if (!next) return void setTimeout(take, 200);
+      const queued = asked.shift();
+      if (queued !== undefined) return found({ id: queued });
+      const waiter = (id: RequestId) => {
         clearTimeout(timer);
-        found(next);
+        found({ id });
       };
-      take();
+      const timer = setTimeout(() => {
+        waiting.splice(waiting.indexOf(waiter), 1);
+        timeout(new Error("no approval request"));
+      }, FORMS_WAIT_MS);
+      waiting.push(waiter);
     });
-  unfiltered.on("request", (request) => {
-    asked.push({ id: request.id });
-  });
   const answerRequest = (id: RequestId, answer: Answer) => {
     if (answer === "approve")
       unfiltered.respond(id, { answers: { approval_choice: { answers: ["ALLOW_TOOL_ONCE"] } } });
