@@ -2305,7 +2305,7 @@ export class HostedServerService {
     const previous = row.checkout_session_id;
     if (previous && (yield* billing.closeCheckout(previous).pipe(Effect.mapError(hostedFailure))).status === "paid") {
       yield* hostedCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare("UPDATE OR IGNORE hosted_servers SET idempotency_key = ? WHERE server_id = ?")
           .bind(idempotencyKey, row.server_id)
           .run(),

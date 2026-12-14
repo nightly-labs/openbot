@@ -673,6 +673,12 @@ export function createRemoteTeamPeer(
       }),
     (requestId) => pendingRequests.has(requestId),
     nativeDownloadDigest,
+    (requestId, cancel) => {
+      if (requestId !== undefined)
+        pendingRequests.get(requestId)?.reject(new Error(sourceText("error.remote.downloadTimeout")));
+      void runPeerEffect(cancel).catch(() => undefined);
+    },
+    () => !active || peer === null || !isPeerOnline(peer),
   );
   const closingSessions = new Map<string, Deferred.Deferred<void>>();
   let retainedSession: Pick<PeerState, "hostId" | "sessionId" | "hostCapabilities"> | null = null;
