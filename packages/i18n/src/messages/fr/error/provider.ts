@@ -495,6 +495,8 @@ export const messages = {
     "La clé API Anthropic n'a pas de crédit API. Un forfait Claude ne paie pas les requêtes faites avec une clé API. Ajoutez du crédit dans l'Anthropic Console, ou connectez-vous à Claude dans les réglages et sélectionnez le compte Claude dans le menu des modèles de l'agent.",
   "error.provider.claudeAccountNoCredit":
     "Le solde de crédits de votre compte Claude est trop bas. Certaines requêtes, comme le mode rapide, utilisent des crédits d’utilisation même si votre forfait Claude n’est pas épuisé. Ajoutez des crédits dans votre compte Claude, ou choisissez un autre modèle dans le menu des modèles de l’agent.",
+  "error.provider.claudeSpendLimitReached":
+    "Votre organisation Claude a fixé une limite de dépenses pour votre compte Claude, et vous l’avez atteinte. Demandez à son administrateur de l’augmenter. Pour continuer maintenant, vous pouvez choisir dans le menu des modèles de l’agent un modèle d’un autre fournisseur ou compte Claude.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code utilise une clé API Anthropic non valide à la place de votre forfait Claude. Retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

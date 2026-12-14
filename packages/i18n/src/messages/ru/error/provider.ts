@@ -469,6 +469,8 @@ export const messages = {
     "На API-ключе Anthropic нет кредитов API. Тариф Claude не оплачивает запросы с API-ключом. Пополните кредиты в Anthropic Console или войдите в Claude в настройках и выберите аккаунт Claude в меню моделей агента.",
   "error.provider.claudeAccountNoCredit":
     "На аккаунте Claude слишком мало кредитов. Некоторые запросы, например в быстром режиме, расходуют кредиты использования, даже когда в тарифе Claude ещё есть лимит. Пополните кредиты использования в аккаунте Claude или выберите другую модель в меню моделей агента.",
+  "error.provider.claudeSpendLimitReached":
+    "Ваша организация Claude установила лимит расходов для вашего аккаунта Claude, и вы его достигли. Попросите администратора организации Claude повысить лимит. Чтобы продолжить сейчас, вы можете выбрать в меню моделей агента модель другого провайдера или другого аккаунта Claude.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code использует недействительный ключ API Anthropic вместо вашего плана Claude. Удалите ключ из настроек Claude Code или из переменных среды, затем перезапустите OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

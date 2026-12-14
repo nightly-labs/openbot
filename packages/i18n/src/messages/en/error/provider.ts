@@ -462,6 +462,8 @@ export const messages = defineMessages("error.provider", {
     "The credit balance of the Anthropic API key is too low. A Claude plan does not pay for requests with an API key. Add credit in the Anthropic Console, or sign in to Claude in Settings and select the Claude account in the agent's model menu.",
   "error.provider.claudeAccountNoCredit":
     "Your Claude account's credit balance is too low. Some requests, such as fast mode, use usage credits also when your Claude plan has usage left. Add usage credits in your Claude account, or select a different model in the agent's model menu.",
+  "error.provider.claudeSpendLimitReached":
+    "Your Claude organization set a spend limit for your Claude account, and you reached it. Ask the admin of your Claude organization to raise it. To continue now, you can select a model from another provider or Claude account in the agent's model menu.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code uses an Anthropic API key that is not valid, in place of your Claude plan. Remove the key from the Claude Code settings or the environment variables, then restart OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

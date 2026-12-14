@@ -449,6 +449,8 @@ export const messages = {
     "אין קרדיט API במפתח Anthropic API. מינוי Claude לא משלם על בקשות עם מפתח API. אפשר להוסיף קרדיט ב-Anthropic Console, או להתחבר ל-Claude בהגדרות ולבחור את חשבון Claude בתפריט המודל של הסוכן.",
   "error.provider.claudeAccountNoCredit":
     "יתרת הקרדיט בחשבון Claude שלך נמוכה מדי. חלק מהבקשות, כמו המצב המהיר, משתמשות בקרדיטים לשימוש גם כשנשאר שימוש במינוי Claude. אפשר להוסיף קרדיטים לשימוש בחשבון Claude, או לבחור מודל אחר בתפריט המודל של הסוכן.",
+  "error.provider.claudeSpendLimitReached":
+    "הארגון שלך ב-Claude הגדיר מגבלת הוצאות לחשבון Claude שלך, והגעת אליה. אפשר לבקש ממנהל הארגון שלך ב-Claude להעלות את המגבלה. כדי להמשיך עכשיו, אפשר לבחור בתפריט המודל של הסוכן מודל של ספק אחר או של חשבון Claude אחר.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code משתמש במפתח API של Anthropic שאינו תקף במקום בתוכנית Claude שלך. הסר את המפתח מההגדרות של Claude Code או ממשתני הסביבה, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

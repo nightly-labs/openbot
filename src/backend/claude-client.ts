@@ -3691,6 +3691,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               !apiKey && runtime.firstPartyApi && this.#onClaudeAccount(),
               Boolean(this.#environment(this.#onApiKey).ANTHROPIC_API_KEY),
               turn.authenticationFailed && !turn.accessDenied,
+              billing,
             );
       const crashed = message === String(error) && claudeProcessExited(error) && classifyFailure(message) === "unknown";
       this.emit("notification", {
@@ -4235,6 +4236,7 @@ const CLAUDE_SANDBOX_BLOCKED =
 
 const CLAUDE_API_CREDIT_EMPTY = /\bcredit balance (?:is )?too low\b/iu;
 const CLAUDE_PAYMENT_REQUIRED = /\bAPI Error: 402\b/u;
+const CLAUDE_SPEND_LIMIT = /\bhit your (?:[\w-]+ ){0,2}spend limit\b/iu;
 
 const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
 const CLAUDE_ACCESS_DENIED = /\bAPI Error: 403\b/u;
@@ -4270,12 +4272,14 @@ function claudeTurnError(
   claudeAccount: boolean,
   openBotKey: boolean,
   signInRefused: boolean,
+  billing: boolean,
 ): string {
   const text = String(error);
   if (!openBotKey && CLAUDE_EXTERNAL_KEY_REFUSED.test(text))
     return sourceText("error.provider.claudeExternalApiKeyRefused");
   if (apiKey && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeApiKeyNoCredit");
   if (claudeAccount && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeAccountNoCredit");
+  if (billing && CLAUDE_SPEND_LIMIT.test(text)) return sourceText("error.provider.claudeSpendLimitReached");
   if (CLAUDE_CLOUDFLARE_BLOCK.test(text)) return sourceText("error.provider.claudeServiceBlocked");
   if (!apiKey && (CLAUDE_NOT_LOGGED_IN.test(text) || (claudeAccount && signInRefused)))
     return sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
