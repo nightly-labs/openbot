@@ -1,3 +1,4 @@
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import { ServerRail } from "@openbot/ui/features/servers/ServerRail";
 import { onSettled, Show } from "solid-js";
 import { playActionSound } from "../../action-sounds";
@@ -32,11 +33,11 @@ export function WorkspaceServerRail() {
         event.altKey ||
         event.shiftKey ||
         (isMac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) ||
-        !/^[1-9]$/.test(event.key)
+        !/^[1-9]$/.test(shortcutKey(event))
       ) {
         return;
       }
-      const server = orderedServers()[Number(event.key) - 1];
+      const server = orderedServers()[Number(shortcutKey(event)) - 1];
       if (!server) return;
       event.preventDefault();
       event.stopImmediatePropagation();

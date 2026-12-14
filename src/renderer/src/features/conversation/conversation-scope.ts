@@ -17,6 +17,7 @@ import {
   relayableSignInLink,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { dialogShown, toast } from "@openbot/ui";
@@ -2018,7 +2019,7 @@ export function createConversationViewScope(props: ConversationProps) {
         props.server?.kind !== "remote" ||
         !screenOpen() ||
         props.browserVisibilitySuspended ||
-        event.key.toLowerCase() !== "w" ||
+        shortcutKey(event) !== "w" ||
         (!event.ctrlKey && !event.metaKey) ||
         event.altKey ||
         event.shiftKey

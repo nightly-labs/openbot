@@ -1,4 +1,5 @@
 import type { ScreenAskRect } from "@openbot/contracts/ipc";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import { ArrowUp, Check, EyeOff, Highlighter, IconButton, Pencil, Redo2, Separator, Square, Undo2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Dynamic } from "@solidjs/web";
@@ -147,7 +148,7 @@ export function ScreenEditor(props: {
         (event.target.isContentEditable || event.target.closest("input,textarea"))
       )
         return;
-      const key = event.key.toLowerCase();
+      const key = shortcutKey(event);
       if (key !== "z" && key !== "y") return;
       event.preventDefault();
       if (event.shiftKey || key === "y") props.markup.redo();

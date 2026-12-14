@@ -1,3 +1,5 @@
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
+
 export type BrowserShortcutPlatform = "mac" | "pc";
 
 export type BrowserViewCommand =
@@ -14,6 +16,7 @@ export type BrowserViewCommand =
 
 interface ShortcutKey {
   key: string;
+  code?: string;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -24,7 +27,7 @@ export function browserViewCommand(
   event: ShortcutKey,
   platform: BrowserShortcutPlatform,
 ): BrowserViewCommand | undefined {
-  const key = event.key.toLowerCase();
+  const key = shortcutKey(event);
   const mod = platform === "mac" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   if (event.ctrlKey && !event.metaKey && !event.altKey && key === "tab") {
     return { kind: "select", offset: event.shiftKey ? -1 : 1 };

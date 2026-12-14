@@ -258,6 +258,8 @@ const CHARACTER_CODES: Readonly<Record<string, string>> = {
 };
 
 export function shortcutCodeOfEvent(event: Pick<ShortcutKeyEvent, "code" | "key">): string {
+  // The digit row is read by its position: a Thai layout types "/" and "-" there.
+  if (/^Digit[0-9]$/.test(event.code)) return event.code;
   const character = event.key ?? "";
   if (/^[a-z]$/i.test(character)) return `Key${character.toUpperCase()}`;
   if (/^[0-9]$/.test(character)) return `Digit${character}`;

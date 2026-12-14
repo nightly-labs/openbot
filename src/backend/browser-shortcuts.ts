@@ -1,6 +1,9 @@
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
+
 interface BrowserShortcutInput {
   type: string;
   key: string;
+  code?: string;
   control: boolean;
   meta: boolean;
   alt: boolean;
@@ -16,7 +19,7 @@ export function isCollapseBrowserShortcut(input: BrowserShortcutInput): boolean 
 export function isCloseBrowserTabShortcut(input: BrowserShortcutInput): boolean {
   return (
     input.type === "keyDown" &&
-    input.key.toLowerCase() === "w" &&
+    shortcutKey(input) === "w" &&
     (input.control || input.meta) &&
     !input.alt &&
     !input.shift
@@ -26,7 +29,7 @@ export function isCloseBrowserTabShortcut(input: BrowserShortcutInput): boolean 
 export function isGlobalSearchShortcut(input: BrowserShortcutInput): boolean {
   return (
     input.type === "keyDown" &&
-    input.key.toLowerCase() === "k" &&
+    shortcutKey(input) === "k" &&
     (input.control || input.meta) &&
     !input.alt &&
     !input.shift
@@ -35,7 +38,7 @@ export function isGlobalSearchShortcut(input: BrowserShortcutInput): boolean {
 
 export function isBrowserViewShortcut(input: BrowserShortcutInput, mac: boolean): boolean {
   if (input.type !== "keyDown") return false;
-  const key = input.key.toLowerCase();
+  const key = shortcutKey(input);
   if (input.control && !input.meta && !input.alt && key === "tab") return true;
   if (input.control && input.shift && !input.meta && !input.alt && (key === "pageup" || key === "pagedown")) {
     return true;
@@ -50,7 +53,7 @@ export function isBrowserViewShortcut(input: BrowserShortcutInput, mac: boolean)
 export function isSelectAllShortcut(input: BrowserShortcutInput): boolean {
   return (
     input.type === "keyDown" &&
-    input.key.toLowerCase() === "a" &&
+    shortcutKey(input) === "a" &&
     (input.control || input.meta) &&
     !input.alt &&
     !input.shift
@@ -59,7 +62,7 @@ export function isSelectAllShortcut(input: BrowserShortcutInput): boolean {
 
 export function isToggleDevToolsShortcut(input: BrowserShortcutInput): boolean {
   if (input.type !== "keyDown") return false;
-  const key = input.key.toLowerCase();
+  const key = shortcutKey(input);
   if (key === "f12") return !input.control && !input.meta && !input.alt && !input.shift;
   return key === "i" && (input.control || input.meta) && input.alt !== input.shift;
 }

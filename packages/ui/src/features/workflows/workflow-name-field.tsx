@@ -6,6 +6,7 @@ import {
   type WorkflowAnswerType,
   type WorkflowNodeKind,
 } from "@openbot/contracts/ipc";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Braces, IconButton, Listbox, Popover } from "@openbot/ui";
 import { createEffect, createMemo, createSignal, createUniqueId, Show, untrack } from "solid-js";
@@ -432,7 +433,7 @@ export function NameField(props: NameFieldProps) {
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.isComposing) return;
-    const key = event.key.toLowerCase();
+    const key = shortcutKey(event);
     if ((event.metaKey || event.ctrlKey) && !event.altKey && (key === "z" || key === "y")) {
       if (props.readonly) return;
       event.preventDefault();
