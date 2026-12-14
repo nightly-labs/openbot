@@ -8,6 +8,10 @@ import {
   type SteerQueuedMessageInput,
   type UpdateQueuedMessageInput,
 } from "@openbot/contracts/ipc";
+import {
+  AGENT_BACKGROUND_WORK_STOP_CAPABILITY,
+  AGENT_BACKGROUND_WORK_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { TEAM_QUEUE_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import {
   decodeQueueEditRequest,
@@ -24,6 +28,7 @@ import type { AgentRouteTarget, RouteOutcome, TeamApiRequestContext } from "./re
 import {
   memberSender,
   readJson,
+  requireAgentLevel,
   requireListedAgent,
   stringArray,
   stringField,
@@ -52,6 +57,26 @@ export function queueResponse(
   snapshot: QueueSnapshot,
 ): QueueSnapshot {
   return protocol >= 7 && capabilities.has(TEAM_QUEUE_WINDOW_CAPABILITY) ? queueWindow(snapshot) : snapshot;
+}
+
+export async function routeAgentBackgroundWorkStop(
+  context: TeamApiRequestContext,
+  agents: Pick<TeamApiAgents, "stopBackgroundWork" | "listAgents">,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, request, empty } = context;
+  if (
+    method !== "POST" ||
+    url.pathname !== AGENT_BACKGROUND_WORK_STOP_ROUTE ||
+    !capabilities.has(AGENT_BACKGROUND_WORK_STOP_CAPABILITY)
+  )
+    return "unmatched";
+  const agentId = stringField(await readJson(request), "agentId");
+  if (hiddenAgentIds.has(agentId)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
+  requireListedAgent(agents, agentId);
+  requireAgentLevel(context, agentId, "chat");
+  await runCauseEffect(agents.stopBackgroundWork(agentId));
+  return empty(204);
 }
 
 export async function routeAgentQueue(

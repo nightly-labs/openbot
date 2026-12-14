@@ -15,6 +15,7 @@ export const messages = {
   "chat.activity.status": "{name} iş başında: {label}",
   "chat.activity.waitingFor": "{provider} bekleniyor…",
   "chat.activity.backgroundWork": "Arka plan işi bekleniyor…",
+  "chat.activity.stopBackgroundWork": "Arka plan işini durdur",
   "chat.activity.waitingStatus": "{name}, {provider} için bekliyor",
   "chat.activity.retryWait": "{provider} meşgul. Sonraki deneme {time} sonra",
   "chat.activity.retryNow": "{provider} yeniden deneniyor…",

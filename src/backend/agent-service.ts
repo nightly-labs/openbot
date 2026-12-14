@@ -9294,6 +9294,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#retryTurn(input);
   }
 
+  stopBackgroundWork(agentId: string): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#turn
+      .stopBackgroundWork(agentId)
+      .pipe(
+        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "stop background work", cause: failure })),
+      );
+  }
+
   readonly #retryTurn = Effect.fn("AgentService.retryTurn")(function* (this: AgentService, input: RetryTurnInput) {
     const agent = yield* this.#store
       .existing(input.agentId)

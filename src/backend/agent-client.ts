@@ -83,6 +83,7 @@ export interface AgentClient {
   releaseIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;
   releaseQuietBackgroundThreads?(): Effect.Effect<void, ProviderClientOperationError>;
+  stopBackgroundWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   readSessionSettings?(
     externalThreadId: string,
   ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError>;

@@ -15,6 +15,7 @@ export const messages = {
   "chat.activity.status": "{name} が作業しています: {label}",
   "chat.activity.waitingFor": "{provider} を待っています…",
   "chat.activity.backgroundWork": "バックグラウンド作業を待っています…",
+  "chat.activity.stopBackgroundWork": "バックグラウンド作業を停止",
   "chat.activity.waitingStatus": "{name} は {provider} を待っています",
   "chat.activity.retryWait": "{provider} が混み合っています。次の試行まで {time}",
   "chat.activity.retryNow": "{provider} を再試行しています…",

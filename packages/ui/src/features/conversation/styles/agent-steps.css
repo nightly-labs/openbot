@@ -9,6 +9,7 @@
 }
 
 .agent-activity-content .agent-steps-toggle,
+.agent-activity-content .agent-activity-stop,
 .agent-activity-steps {
   pointer-events: auto;
 }
