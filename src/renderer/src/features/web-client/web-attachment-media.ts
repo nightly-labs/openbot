@@ -8,7 +8,7 @@ import {
 import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
-import { createEffect, createRoot, createSignal } from "solid-js";
+import { createEffect, createRoot, createStore } from "solid-js";
 import { createDownloadLimit } from "./web-download-limit";
 import type { WebFile, WebWorkspaceRuntime } from "./web-runtime";
 
@@ -68,16 +68,16 @@ export function createWebAttachmentMedia(
   copies?: () => boolean | undefined,
 ): WebAttachmentMedia {
   const entries = new Map<string, Entry>();
-  const [shown, setShown] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const [shown, setShown] = createStore<Record<string, string>>({});
   const loading = new Map<string, Promise<boolean>>();
   let cachedHost = "";
   let total = 0;
   let generation = 0;
   let disposed = false;
 
-  const publish = () => setShown(new Map([...entries].map(([key, entry]) => [key, entry.url])));
   const clear = () => {
     for (const entry of entries.values()) if (entry.object) urls.revoke(entry.url);
+    setShown(() => ({}));
     entries.clear();
     loading.clear();
     total = 0;
@@ -94,13 +94,16 @@ export function createWebAttachmentMedia(
   const store = (key: string, entry: Entry) => {
     entries.set(key, entry);
     total += entry.bytes;
-    for (const [oldKey, old] of entries) {
-      if (total <= CACHE_BYTES || oldKey === key) break;
-      entries.delete(oldKey);
-      total -= old.bytes;
-      if (old.object) urls.revoke(old.url);
-    }
-    publish();
+    setShown((urlsByKey) => {
+      urlsByKey[key] = entry.url;
+      for (const [oldKey, old] of entries) {
+        if (total <= CACHE_BYTES || oldKey === key) break;
+        entries.delete(oldKey);
+        delete urlsByKey[oldKey];
+        total -= old.bytes;
+        if (old.object) urls.revoke(old.url);
+      }
+    });
   };
   const limited = createDownloadLimit(CONCURRENT_DOWNLOADS);
   const copyLimited = createDownloadLimit(CONCURRENT_COPY_DOWNLOADS, true);
@@ -150,7 +153,7 @@ export function createWebAttachmentMedia(
     return job;
   };
   const copyKey = (host: string, attachmentId: string) => `${host}:copy:${attachmentId}`;
-  const shownUrl = (key: string) => (disposed ? undefined : shown().get(key));
+  const shownUrl = (key: string) => (disposed ? undefined : shown[key]);
 
   let copiesKnown: Promise<void> | null = null;
   let stopWaiting: (() => void) | null = null;

@@ -72,6 +72,7 @@ import {
   type TeamApiRequest,
   teamAgentRoutinesApi,
 } from "@openbot/team-client/team-api-requests";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
@@ -86,7 +87,7 @@ import {
   webAgentMemoryLimit,
   webRoutineResultsCalls,
 } from "./web-agent-settings";
-import { createWebAttachmentMedia } from "./web-attachment-media";
+import { createWebAttachmentMedia, type WebAttachmentMedia } from "./web-attachment-media";
 import { createWebAttachmentFiles, openWebLink } from "./web-attachments";
 import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
@@ -235,7 +236,7 @@ export function createWebConversationRuntime(
   storageCalls?: () => FilesPort,
   skillCatalog?: () => SkillCatalogCalls,
   imageCopiesSupported?: () => boolean | undefined,
-): ConversationRuntime {
+): ConversationRuntime & { attachmentMedia: WebAttachmentMedia } {
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
@@ -294,7 +295,9 @@ export function createWebConversationRuntime(
       type: "started",
       serverId,
       requestId,
-      files: retryable ? files.map((file) => ({ name: file.name, size: file.size })) : [],
+      files: retryable
+        ? files.map((file) => ({ name: file.name, size: file.size, preview: composerFilePreview(file) }))
+        : [],
     });
   async function importPick(files: readonly File[]) {
     const serverId = hostId();
