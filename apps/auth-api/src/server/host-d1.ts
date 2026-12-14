@@ -45,6 +45,10 @@ export function hostD1WriteTruth(bindings: HostD1ModeBindings): D1Database | nul
   return named.includes("host-d1-write") ? (bindings.HOST_DB ?? null) : null;
 }
 
+export function hostD1Rows(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBindings): D1Database {
+  return hostD1WriteTruth(bindings) ?? hostD1(bindings);
+}
+
 interface SampledMain {
   readonly split: D1Database;
   readonly sample: string | undefined;
