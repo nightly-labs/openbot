@@ -673,9 +673,18 @@ The ordered path runs only when the host truth is on `HOST_DB`. The `hostTruth` 
 `D1AuthRepository` and of `CompanySignInService` gives that database. No code sets this option yet,
 because `write` is not a valid mode (it runs as `off`). The `write` step sets it. Without the option,
 each function runs its current batch on the main D1, so production does not change. With the option,
-only the statements of the functions below, and the SCIM active change (`scimSetActive`) and the
-inactive check of the company sign-in, use `hostTruth`. The other host statements of these two
-classes still use the main D1; the `write` step moves them.
+these statements use `hostTruth`:
+
+- The statements of the functions below.
+- The SCIM active change (`scimSetActive`) and the inactive check of the company sign-in.
+- Every host read through `#hosts` in the two classes: `#bindingHost`, the link read of
+  `redeemMobileConnectLink`, `listMobileAuthDevices`, `listAccountSessions`, `scimUser` and the
+  domain read of the company sign-in.
+
+The other host writes of these two classes still use the main D1; the `write` step moves them. Thus
+`redeemMobileConnectLink` is not correct with the option until it has its ordered path: it reads the
+link on `HOST_DB` and writes the link use on the main D1. See
+[Plan of record for the other mobile writes](#plan-of-record-for-the-other-mobile-writes).
 
 - `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
   write the session, the mobile session and the ticket use in one batch on the main D1. There is no
