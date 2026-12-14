@@ -1,4 +1,8 @@
-import { type CreditsMenu, createCreditsSummary } from "@openbot/ui/features/credits/credits-store";
+import {
+  type CreditsMenu,
+  createCreditsSummary,
+  creditServerPictures,
+} from "@openbot/ui/features/credits/credits-store";
 import type { SettingsPageBack, SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { appPort } from "../../app-port";
@@ -46,7 +50,7 @@ const context = createSimpleContext({
     const settings = useSettings();
     const serverSettings = useServerSettings();
     const usage = useUsage();
-    const { activeServerId, hostStatus } = useServers();
+    const { activeServerId, hostStatus, servers } = useServers();
     const { signedInAccount } = useAuth();
     const credits = createCreditsSummary(
       () => appPort().credits,
@@ -191,6 +195,7 @@ const context = createSimpleContext({
       setPricingMount: (element: HTMLElement | undefined) => setPricingMount(element),
       leavePricing,
       creditsServerId: () => creditsOpen()?.serverId ?? null,
+      creditServerPictures: creditServerPictures(servers, () => hostStatus().serverId),
       creditsAvailable: credits.available,
       adoptCredits: credits.adopt,
       creditsChanges,

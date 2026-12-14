@@ -8,6 +8,7 @@ import {
   type CreditTransferRequest,
   creditsMovable,
 } from "@openbot/contracts/credits";
+import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import { createEffect, createSignal, createStore } from "solid-js";
 import { currentText } from "../../text";
@@ -61,6 +62,18 @@ export interface CreditsRailWallet {
   serverId: string | null;
   name: string | null;
   movable: CreditServerWallet | null;
+}
+
+export type CreditServerPicture = Pick<ServerSummary, "id" | "logoUrl" | "appearance">;
+
+export type CreditServerPictures = (walletId: string) => CreditServerPicture | null;
+
+export function creditServerPictures(
+  servers: () => readonly (CreditServerPicture & Pick<ServerSummary, "kind">)[],
+  localServerId: () => string | null | undefined,
+): CreditServerPictures {
+  return (walletId) =>
+    servers().find((server) => (server.kind === "local" ? localServerId() : server.id) === walletId) ?? null;
 }
 
 export function creditsRailWallet(

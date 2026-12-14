@@ -20,6 +20,7 @@ export function CreditsPage() {
     <BuyCreditsPage
       store={store}
       initialServerId={windowPage.creditsServerId()}
+      serverPictures={windowPage.creditServerPictures}
       headerFrame="window"
       billingDetails={appPort().billing}
       models={creditModels()}

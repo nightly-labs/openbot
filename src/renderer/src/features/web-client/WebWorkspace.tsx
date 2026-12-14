@@ -228,6 +228,7 @@ import {
   type CreditsMenu,
   createCreditsStore,
   createCreditsSummary,
+  creditServerPictures,
   creditsRailWallet,
 } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
@@ -805,6 +806,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       };
     }),
   );
+  const creditPictures = creditServerPictures(servers, () => null);
   const server = createMemo(() => servers().find((item) => item.active));
   const shownServers = createMemo(() => servers().filter((item) => item.active || item.hidden !== true));
   const hiddenServers = createMemo<HiddenServer[]>(() =>
@@ -3627,6 +3629,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       <RailMoveCreditsDialog
                         calls={() => creditsCalls}
                         server={wallet()}
+                        serverPictures={creditPictures}
                         onChange={(state) => creditsSummary.adopt(state)}
                         onClose={() => setMovingCredits(false)}
                       />
@@ -3750,6 +3753,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             <BuyCreditsPage
                               store={credits}
                               initialServerId={request.serverId}
+                              serverPictures={creditPictures}
                               headerFrame="window"
                               billingDetails={billingCalls}
                               models={creditModels()}
@@ -4477,6 +4481,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       <>
                         <CreditsSection
                           store={credits}
+                          serverPictures={creditPictures}
                           onBuy={(serverId) => {
                             setBillingOpen(false);
                             openCredits(serverId);

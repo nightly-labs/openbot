@@ -240,6 +240,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
               <RailMoveCreditsDialog
                 calls={() => appPort().credits}
                 server={wallet()}
+                serverPictures={windowPage.creditServerPictures}
                 onChange={windowPage.adoptCredits}
                 onClose={() => setMovingCredits(false)}
               />
