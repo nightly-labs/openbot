@@ -186,6 +186,7 @@ export const messages = {
     "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
+  "error.team.backgroundCompactionUnsupported": "Cette connexion ne prend pas en charge le compactage en arrière-plan.",
   "error.team.promptSuggestionsUnsupported":
     "Cette connexion ne prend pas en charge les suggestions de message suivant.",
   "error.team.mediaApprovalCreditsUnsupported":

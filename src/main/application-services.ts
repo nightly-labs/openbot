@@ -198,6 +198,11 @@ import { AppearanceService } from "./appearance-service";
 import { ApprovalAutomation, readApprovalAutomation } from "./approval-automation-store";
 import { AttachmentPreviews } from "./attachment-previews";
 import { AutomationServer } from "./automation-server";
+import {
+  type BackgroundCompactionControl,
+  backgroundCompactionControl,
+  createBackgroundCompactionPreferenceStore,
+} from "./background-compaction-preference-store";
 import { listBackgroundProcesses, stopBackgroundProcess } from "./background-processes";
 import { BillingDesktopService } from "./billing-service";
 import { managedBitwardenCli } from "./bitwarden-cli-installer";
@@ -657,6 +662,7 @@ const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instru
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
+const BACKGROUND_COMPACTION_PREFERENCE_FILE = "openbot-background-compaction-v1.json";
 const PROMPT_SUGGESTIONS_PREFERENCE_FILE = "openbot-prompt-suggestions-v1.json";
 const VOICE_AUDIO_PREFERENCE_FILE = "openbot-voice-audio-v1.json";
 const MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE = "openbot-media-approval-credits-v1.json";
@@ -895,6 +901,7 @@ export interface ApplicationServices {
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  backgroundCompaction: BackgroundCompactionControl;
   promptSuggestions: PromptSuggestionsControl;
   voiceAudio: VoiceAudioControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
@@ -1949,6 +1956,9 @@ export async function createApplicationServices({
   const cacheExpiryCompaction = createCacheExpiryCompactionPreferenceStore(
     join(app.getPath("userData"), CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE),
   );
+  const backgroundCompaction = createBackgroundCompactionPreferenceStore(
+    join(app.getPath("userData"), BACKGROUND_COMPACTION_PREFERENCE_FILE),
+  );
   const promptSuggestions = createPromptSuggestionsPreferenceStore(
     join(app.getPath("userData"), PROMPT_SUGGESTIONS_PREFERENCE_FILE),
   );
@@ -2023,6 +2033,7 @@ export async function createApplicationServices({
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
+      backgroundCompaction.load(),
       promptSuggestions.load(),
       voiceAudioPreference.load(),
       mediaApprovalCredits.load(),
@@ -2661,6 +2672,7 @@ export async function createApplicationServices({
     conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
+    backgroundCompaction: () => backgroundCompaction.get().enabled,
     promptSuggestions: () => promptSuggestions.get().enabled,
     contextCompactionSize: (provider) => openBotContextCompactionSize(contextCompactionSizes, provider),
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -2917,6 +2929,7 @@ export async function createApplicationServices({
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
+  const backgroundCompactionSetting = backgroundCompactionControl(backgroundCompaction);
   const promptSuggestionsSetting = promptSuggestionsControl(promptSuggestions);
   const voiceAudio = voiceAudioControl(
     voiceAudioPreference,
@@ -3838,6 +3851,10 @@ export async function createApplicationServices({
         get: () => cacheExpiryCompaction.get().enabled,
         set: (enabled) => cacheExpiryCompactionSetting.set(enabled),
       },
+      backgroundCompaction: {
+        get: () => backgroundCompaction.get().enabled,
+        set: (enabled) => backgroundCompactionSetting.set(enabled),
+      },
       promptSuggestions: {
         get: () => promptSuggestions.get().enabled,
         set: (enabled) => promptSuggestionsSetting.set(enabled),
@@ -4244,6 +4261,7 @@ export async function createApplicationServices({
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
+      backgroundCompaction: backgroundCompactionSetting,
       promptSuggestions: promptSuggestionsSetting,
       voiceAudio,
       mediaApprovalCredits: mediaApprovalCreditsSetting,
@@ -5569,6 +5587,7 @@ export async function createApplicationServices({
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
+    backgroundCompaction: backgroundCompactionSetting,
     promptSuggestions: promptSuggestionsSetting,
     voiceAudio,
     mediaApprovalCredits: mediaApprovalCreditsSetting,

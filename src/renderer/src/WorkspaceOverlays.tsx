@@ -1055,6 +1055,7 @@ function ServerSettings() {
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           promptSuggestions={{}}
+          backgroundCompaction={{}}
           voiceAudio={{}}
           compactionSizes={{}}
           providerEnvironment={{}}

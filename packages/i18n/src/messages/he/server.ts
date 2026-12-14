@@ -381,6 +381,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "הצג את דף ה-CRM לבעלים ולמנהלים, אפשר לסוכנים לקרוא את ה-CRM וסנכרן את Stripe. כשמכבים אותו, הנתונים נשארים.",
+  "server.settings.backgroundCompaction": "כיווץ ברקע",
+  "server.settings.backgroundCompactionDescription":
+    "סוכני Claude ו-Pi מכינים כיווץ בזמן שהם עובדים, כך שצ׳אט ארוך לא מחכה לו. כל כיווץ מוכן הוא קריאה נוספת למודל.",
+  "server.settings.backgroundCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ ברקע של השרת הזה.",
   "server.settings.email": "דואר",
   "server.settings.emailDescription":
     "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",

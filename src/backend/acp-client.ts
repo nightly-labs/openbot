@@ -346,6 +346,8 @@ interface AcpTurn {
   promptConfirmed: boolean;
   reasoned: boolean;
   showedPlanOrCompaction: boolean;
+  compactionRequested?: true;
+  contextCompacted?: true;
   interruptedAnswer: string | null;
   providerError: string | null;
   signInLost: boolean;
@@ -503,6 +505,7 @@ export const ACP_SESSION_PROCESS_START_TIMEOUT_MS = 180_000;
 const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 10;
 
 const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
+const COMPACT_COMMAND = "/compact";
 
 const ACP_COMPACTION_CONTEXT_RATIO = 0.6;
 
@@ -650,7 +653,7 @@ export interface AcpProviderOptions {
 }
 
 export class AcpAgentClient extends EventEmitter<ClientEvents> {
-  get contextCompaction(): "handoff" | "unsupported" {
+  get contextCompaction(): "handoff" | "events" | "unsupported" {
     return this.#flavor.contextCompaction ?? "unsupported";
   }
   readonly compactsItself = (): boolean => this.#flavor.compactsItself === true;
@@ -1113,6 +1116,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (thread.activeTurn) {
       markAnswered(thread.activeTurn);
       thread.activeTurn.showedPlanOrCompaction = true;
+      thread.activeTurn.contextCompacted = true;
     }
     this.#contextCompacted(thread, compactionId);
   }
@@ -1620,8 +1624,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
         return yield* providerSync(() => decoder({}));
       }
-      case "thread/compact/start":
+      case "thread/compact/start": {
+        if (this.#flavor.contextCompaction !== "events") return yield* providerSync(() => decoder({}));
+        const threadId = yield* providerSync(() => requiredString(params, "threadId"));
+        yield* this.#startTurnEffect({
+          threadId,
+          input: [{ type: "text", text: COMPACT_COMMAND }],
+          answerOptional: true,
+        });
+        const turn = this.#threads.get(threadId)?.activeTurn;
+        if (turn) turn.compactionRequested = true;
         return yield* providerSync(() => decoder({}));
+      }
       default:
         return yield* providerFailure(new Error(`ACP adapter does not implement ${method}.`));
     }
@@ -3195,6 +3209,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.userAnswered = answered;
         yield* Deferred.await(answered);
         if (thread.activeTurn !== turn || turn.completing) return;
+      }
+      if (turn.compactionRequested && !turn.contextCompacted && !turn.stopped) {
+        yield* this.#completeTurn(thread, turn, "failed", null);
+        return;
       }
       const emptyAnswerFailure =
         response.stopReason === "end_turn" && !turn.receivedOutput && !turn.answerOptional && !turn.stopped

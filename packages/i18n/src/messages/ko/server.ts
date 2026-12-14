@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "소유자와 관리자에게 CRM 페이지를 보여 주고, 에이전트가 CRM을 읽게 하며, Stripe를 동기화합니다. 끄더라도 데이터는 남습니다.",
+  "server.settings.backgroundCompaction": "백그라운드 압축",
+  "server.settings.backgroundCompactionDescription":
+    "Claude와 Pi 에이전트는 작업하는 동안 압축을 준비해서 긴 채팅이 압축을 기다리지 않아요. 준비한 압축마다 모델 호출이 한 번 더 발생해요.",
+  "server.settings.backgroundCompactionLoadFailed": "이 서버의 백그라운드 압축 설정을 불러올 수 없어요.",
   "server.settings.email": "이메일",
   "server.settings.emailDescription":
     "모든 멤버에게 이메일 페이지를 보여 주고, 메일함에서 새 메일을 확인합니다. 끄더라도 계정은 남습니다.",

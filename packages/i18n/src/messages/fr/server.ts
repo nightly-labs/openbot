@@ -377,6 +377,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
+  "server.settings.backgroundCompaction": "Compactage en arrière-plan",
+  "server.settings.backgroundCompactionDescription":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",

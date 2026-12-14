@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
+  "server.settings.backgroundCompaction": "Arka planda sıkıştırma",
+  "server.settings.backgroundCompactionDescription":
+    "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
+  "server.settings.backgroundCompactionLoadFailed": "Bu sunucunun arka planda sıkıştırma ayarı yüklenemedi.",
   "server.settings.email": "E-posta",
   "server.settings.emailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",

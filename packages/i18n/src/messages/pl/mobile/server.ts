@@ -1510,6 +1510,11 @@ export const messages = {
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "mobile.server.providers.backgroundCompaction": "Kompaktowanie w tle",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Agenci Claude i Pi przygotowują kompaktowanie podczas pracy, więc długi czat na nie nie czeka. Każde przygotowane kompaktowanie to jedno dodatkowe wywołanie modelu.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Nie udało się wczytać ustawienia kompaktowania w tle tego serwera.",
   "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
   "mobile.server.providers.promptSuggestionsHint":
     "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",

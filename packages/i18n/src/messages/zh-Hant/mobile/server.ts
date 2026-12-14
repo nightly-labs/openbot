@@ -1289,6 +1289,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "mobile.server.providers.backgroundCompaction": "背景壓縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude 和 Pi 助手會在工作時準備壓縮，這樣長對話無需等待壓縮。每次準備的壓縮都會多一次模型呼叫。",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "無法載入該伺服器的背景壓縮設定。",
   "mobile.server.providers.promptSuggestions": "建議下一條訊息",
   "mobile.server.providers.promptSuggestionsHint":
     "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",

@@ -365,6 +365,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "向所有者和管理员显示 CRM 页面，允许智能体读取 CRM，并同步 Stripe。关闭后数据仍会保留。",
+  "server.settings.backgroundCompaction": "后台压缩",
+  "server.settings.backgroundCompactionDescription":
+    "Claude 和 Pi 助手会在工作时准备压缩，这样长对话无需等待压缩。每次准备的压缩都会多一次模型调用。",
+  "server.settings.backgroundCompactionLoadFailed": "无法加载该服务器的后台压缩设置。",
   "server.settings.email": "邮件",
   "server.settings.emailDescription": "向所有成员显示邮件页面，并检查邮箱中的新邮件。关闭后账户仍会保留。",
   "server.settings.emailDefault": "默认邮箱",

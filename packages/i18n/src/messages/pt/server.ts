@@ -372,6 +372,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra a página do CRM a proprietários e administradores, permite que os agentes leiam o CRM e sincroniza o Stripe. Ao desativar, os dados ficam.",
+  "server.settings.backgroundCompaction": "Compactação em segundo plano",
+  "server.settings.backgroundCompactionDescription":
+    "Os agentes Claude e Pi preparam uma compactação enquanto trabalham, para que um chat longo não precise esperar por ela. Cada compactação preparada é uma chamada a mais ao modelo.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Não foi possível carregar a configuração de compactação em segundo plano deste servidor.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",

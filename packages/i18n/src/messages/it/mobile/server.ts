@@ -1399,6 +1399,11 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.backgroundCompaction": "Compattazione in background",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
   "mobile.server.providers.promptSuggestionsHint":
     "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",

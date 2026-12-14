@@ -1402,6 +1402,11 @@ export const messages = {
     "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
+  "mobile.server.providers.backgroundCompaction": "Compactação em segundo plano",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Os agentes Claude e Pi preparam uma compactação enquanto trabalham, para que um chat longo não precise esperar por ela. Cada compactação preparada é uma chamada a mais ao modelo.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Não foi possível carregar a configuração de compactação em segundo plano deste servidor.",
   "mobile.server.providers.promptSuggestions": "Sugerir a próxima mensagem",
   "mobile.server.providers.promptSuggestionsHint":
     "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",

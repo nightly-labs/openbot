@@ -383,6 +383,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Pokaż stronę CRM właścicielom i administratorom, pozwól agentom czytać CRM i synchronizuj Stripe. Po wyłączeniu dane zostają.",
+  "server.settings.backgroundCompaction": "Kompaktowanie w tle",
+  "server.settings.backgroundCompactionDescription":
+    "Agenci Claude i Pi przygotowują kompaktowanie podczas pracy, więc długi czat na nie nie czeka. Każde przygotowane kompaktowanie to jedno dodatkowe wywołanie modelu.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Nie udało się wczytać ustawienia kompaktowania w tle tego serwera.",
   "server.settings.email": "Poczta",
   "server.settings.emailDescription":
     "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",

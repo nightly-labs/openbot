@@ -380,6 +380,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
+  "server.settings.backgroundCompaction": "Фоновое сжатие",
+  "server.settings.backgroundCompactionDescription":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "server.settings.backgroundCompactionLoadFailed": "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "server.settings.email": "Почта",
   "server.settings.emailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
