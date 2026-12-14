@@ -289,10 +289,14 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
                   return { text };
                 }).pipe(
                   Effect.mapError((error) => {
-                    logger.error(
-                      `Voice transcription of ${audioSeconds}s failed after ${Date.now() - startedAt}ms.`,
-                      errorCategory(error.cause),
-                    );
+                    const category = errorCategory(error.cause);
+                    if (category === "not-understood")
+                      logger.info(`Voice transcription of ${audioSeconds}s gave only a repeat loop.`);
+                    else
+                      logger.error(
+                        `Voice transcription of ${audioSeconds}s failed after ${Date.now() - startedAt}ms.`,
+                        category,
+                      );
                     return new VoiceOperationError({ cause: userFacingError(error.cause) });
                   }),
                 );

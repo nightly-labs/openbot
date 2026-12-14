@@ -36,7 +36,9 @@ const SPEECH_BELOW_PEAK_DB = 40;
 const SPEECH_MARGIN_SAMPLES = (450 * SAMPLE_RATE) / 1_000;
 const SPEECH_END_SILENCE_SAMPLES = SAMPLE_RATE;
 const DIGITAL_SILENCE_DB = -90;
-const WHISPER_TOKENS_PER_SECOND = "15";
+const WHISPER_TOKENS_PER_SECOND = 15;
+const WHISPER_MAXIMUM_TOKENS = 224;
+const TOKEN_LIMIT_SHARE = 0.9;
 const REPEAT_LOOP_COMPRESSION_RATIO = 2.4;
 const MAXIMUM_LEADING_SILENCE_SAMPLES = SAMPLE_RATE;
 const MAXIMUM_THREADS = 64;
@@ -127,6 +129,11 @@ interface LoadedRecognizer {
   language: string;
   numThreads: number;
   provider: string;
+}
+
+interface Decoded {
+  text: string;
+  tokens: number;
 }
 
 class HostFailure extends Error {
@@ -413,38 +420,44 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const samples = speech ?? recording;
   const parts = splitIntoParts(samples, partsFor(loaded.engine));
   let text = "";
+  let looped = false;
   for (const part of parts) {
-    const partText = await decode(loaded, speech ? withEndSilence(part) : part);
-    if (loaded.engine === "whisper" && isRepeatLoop(partText)) throw new HostFailure("not-understood");
-    text = joinText(text, partText);
+    const audio = speech ? withEndSilence(part) : part;
+    const decoded = await decode(loaded, audio);
+    if (loaded.engine === "whisper" && isRepeatLoop(decoded, audio.length)) looped = true;
+    else text = joinText(text, decoded.text);
   }
+  if (looped && !text) throw new HostFailure("not-understood");
   return text;
 }
 
-function isRepeatLoop(text: string): boolean {
+function isRepeatLoop({ text, tokens }: Decoded, samples: number): boolean {
+  const tokenLimit = Math.min(Math.floor((samples / SAMPLE_RATE) * WHISPER_TOKENS_PER_SECOND), WHISPER_MAXIMUM_TOKENS);
+  return tokens >= tokenLimit * TOKEN_LIMIT_SHARE && compressionRatio(text) > REPEAT_LOOP_COMPRESSION_RATIO;
+}
+
+function compressionRatio(text: string): number {
   const codes = new Map<string, number>();
   const characters = Uint8Array.from(text, (character) => {
     const code = codes.get(character) ?? codes.size % 256;
     codes.set(character, code);
     return code;
   });
-  return (
-    characters.byteLength > 0 &&
-    characters.byteLength / deflateSync(characters).byteLength > REPEAT_LOOP_COMPRESSION_RATIO
-  );
+  return characters.byteLength === 0 ? 0 : characters.byteLength / deflateSync(characters).byteLength;
 }
 
 async function decode(
   { addon, recognizer, engine, language }: LoadedRecognizer,
   samples: Float32Array,
-): Promise<string> {
+): Promise<Decoded> {
   try {
     const stream = addon.createOfflineStream(recognizer);
     if (engine === "cohere-transcribe") addon.offlineStreamSetOption(stream, "language", language || "en");
-    if (engine === "whisper") addon.offlineStreamSetOption(stream, "max_tokens_per_second", WHISPER_TOKENS_PER_SECOND);
+    if (engine === "whisper")
+      addon.offlineStreamSetOption(stream, "max_tokens_per_second", String(WHISPER_TOKENS_PER_SECOND));
     addon.acceptWaveformOffline(stream, { samples, sampleRate: SAMPLE_RATE });
     await addon.decodeOfflineStreamAsync(recognizer, stream);
-    return resultText(JSON.parse(addon.getOfflineStreamResultAsJson(stream))).trim();
+    return decodedResult(JSON.parse(addon.getOfflineStreamResultAsJson(stream)));
   } catch (error) {
     if (error instanceof HostFailure) throw error;
     throw new HostFailure("inference-failed");
@@ -522,11 +535,12 @@ function joinText(left: string, right: string): string {
   return noSpace ? `${left}${right}` : `${left} ${right}`;
 }
 
-function resultText(result: unknown): string {
+function decodedResult(result: unknown): Decoded {
   if (typeof result !== "object" || result === null || !("text" in result) || typeof result.text !== "string") {
     throw new HostFailure("inference-failed");
   }
-  return result.text;
+  const tokens = "tokens" in result && Array.isArray(result.tokens) ? result.tokens.length : 0;
+  return { text: result.text.trim(), tokens };
 }
 
 function isRequest(value: unknown): value is VoiceTranscriptionRequest {

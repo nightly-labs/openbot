@@ -715,6 +715,7 @@ export class VideoReader implements VideoReaderHost {
       duration ??= samples / SAMPLE_RATE;
       const heard = Math.min(samples, MAX_TRANSCRIPT_SECONDS * SAMPLE_RATE);
       const partLength = TRANSCRIPT_PART_SECONDS * SAMPLE_RATE;
+      let speechNotUnderstood = false;
       for (let start = 0; start < heard; start += partLength) {
         const encoded = yield* script(
           `openbotVideo.part(${start}, ${partLength})`,
@@ -726,18 +727,20 @@ export class VideoReader implements VideoReaderHost {
           break;
         }
         const heardPart = yield* this.#options.transcribe(wav(Buffer.from(encoded, "base64"))).pipe(
-          Effect.map(({ text }) => ({ text: text.trim(), note: null })),
+          Effect.map(({ text }) => ({ text: text.trim(), note: null, speechNotUnderstood: false })),
           Effect.catch((error) =>
             Effect.succeed(
               notUnderstood(error.cause)
-                ? { text: "", note: null }
+                ? { text: "", note: null, speechNotUnderstood: true }
                 : {
                     text: "",
                     note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
+                    speechNotUnderstood: false,
                   },
             ),
           ),
         );
+        if (heardPart.speechNotUnderstood) speechNotUnderstood = true;
         if (heardPart.note) {
           transcriptNote = heardPart.note.slice(0, MAX_REASON_LENGTH);
           break;
@@ -746,6 +749,11 @@ export class VideoReader implements VideoReaderHost {
       }
       if (!transcriptNote && samples > heard)
         transcriptNote = `Only the first ${MAX_TRANSCRIPT_SECONDS / 60} minutes are transcribed.`;
+      if (!transcriptNote && speechNotUnderstood)
+        transcriptNote =
+          transcript.length === 0
+            ? "The speech in the video could not be understood."
+            : "Some speech in the video could not be understood.";
       if (!transcriptNote && samples > 0 && transcript.length === 0)
         transcriptNote = "No speech was heard in the video.";
     }
