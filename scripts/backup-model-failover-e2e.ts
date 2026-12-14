@@ -2311,6 +2311,39 @@ try {
     return { models: ran.map((turn) => turn.model), shown, nextModels };
   });
 
+  await check("choosing a backup as the own model removes it from the backups, a fail-over keeps it", async () => {
+    const idle = (agentId: string) =>
+      waitFor("the first turn to end", () =>
+        service
+          .listQueue(agentId)
+          .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+      );
+    const backups: AgentBackupModels = { automatic: true, order: [{ provider: "claude", model: BACKUP }] };
+    const chooser = await create("Chooser");
+    await idle(chooser.id);
+    await runCauseEffect(service.updateAgent({ agentId: chooser.id, backupModels: backups }));
+    await runCauseEffect(service.updateAgent({ agentId: chooser.id, model: BACKUP }));
+    const chosen = agentOf(chooser.id);
+    assert.equal(chosen.model, BACKUP, "The user's model change applies.");
+    assert.deepEqual(
+      chosen.backupModels,
+      { automatic: true, order: [] },
+      "The new own model leaves the backups, and automatic switching stays on.",
+    );
+
+    const failer = await create("Failer");
+    await idle(failer.id);
+    await runCauseEffect(service.updateAgent({ agentId: failer.id, backupModels: backups }));
+    failing([PRIMARY]);
+    const outcome = await send(failer.id, "work");
+    failing([]);
+    assert.equal(outcome.status, "completed", `The backup answers: ${outcome.error}`);
+    const failedOver = agentOf(failer.id);
+    assert.equal(failedOver.model, BACKUP, "The provider error moved the agent to its backup.");
+    assert.deepEqual(failedOver.backupModels, backups, "A fail-over move keeps the backups as the user saved them.");
+    return { chosen: chosen.backupModels, failedOver: failedOver.backupModels };
+  });
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
