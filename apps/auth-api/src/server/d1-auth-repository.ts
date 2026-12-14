@@ -1713,34 +1713,23 @@ export class D1AuthRepository implements AuthRepository {
         ? revokedSessionIds(yield* this.#revokeEndingRemoteSessions(push, revoke, "user_id = ?", [userId], now))
         : ((yield* storeCall(() => revoke.all<{ id: string }>())).results ?? []);
       yield* storeCall(() =>
-        hosts
-          ? database.batch([
-              database
-                .prepare("UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
-                .bind(now, userId),
-              database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
-              database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
-              database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId, now),
-              database.prepare(CLEAR_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId),
-              database
-                .prepare(CLOSE_ACCOUNT_USER_SQL)
-                .bind(userId, now, deletedAccountEmail(userId), `deleted:${userId}`),
-            ])
-          : database.batch([
-              database
-                .prepare("UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
-                .bind(now, userId),
-              database
-                .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
-                .bind(now, userId),
-              database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
-              database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
-              database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId, now),
-              database.prepare(CLEAR_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId),
-              database
-                .prepare(CLOSE_ACCOUNT_USER_SQL)
-                .bind(userId, now, deletedAccountEmail(userId), `deleted:${userId}`),
-            ]),
+        database.batch([
+          database
+            .prepare("UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+            .bind(now, userId),
+          ...(hosts
+            ? []
+            : [
+                database
+                  .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+                  .bind(now, userId),
+              ]),
+          database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
+          database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
+          database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId, now),
+          database.prepare(CLEAR_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId),
+          database.prepare(CLOSE_ACCOUNT_USER_SQL).bind(userId, now, deletedAccountEmail(userId), `deleted:${userId}`),
+        ]),
       );
       yield* this.#sessionsChanged(
         { subjects: [`user:${userId}`, ...revoked.map(({ id }) => `session:${id}` as const)] },
