@@ -252,7 +252,9 @@ These rules decrease the calls to the object and add no time before a revoke tak
 - When two or more checks in one isolate read the same session of the same user at the same time,
   they share one object read. The Worker removes the shared read when it settles, and it shares a
   read for at most 2 s. A check that starts after that reads the object again. The read again after
-  a repair is never shared.
+  a repair is never shared. Only a check with a cache mark shares a read. A strict check, such as
+  the check of an account write, has no cache mark: it always makes its own object read, so it sees
+  a revoke that a shared read in flight started before.
 - `POST /v2/remote/sessions/` finds the owner of the caller token from the session check of the same
   request when that check read the object. When the session cache answered the check, the route
   reads the object as before.

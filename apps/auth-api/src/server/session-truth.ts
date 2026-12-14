@@ -74,6 +74,7 @@ interface SessionTruthReadInput {
 
 interface SessionTruthAnswerInput extends SessionTruthReadInput {
   readonly createdAt: number | null;
+  readonly shared?: boolean;
 }
 
 interface SessionTruthWatchInput {
@@ -822,15 +823,17 @@ export function sessionTruth(
     source,
     activity: sessionActivity(bindings, schedule),
     read: mode === "read" || source === "object" ? read : null,
-    answer: ({ userId, sessionId, now, changedSince, createdAt }) =>
-      objectAnswer(
+    answer: ({ userId, sessionId, now, changedSince, createdAt, shared }) => {
+      const ownRead = async () => await truthObject(namespace, userId).sessionTruthRead(sessionId, now);
+      return objectAnswer(
         bindings,
         namespace,
         schedule,
         { userId, now, createdAt, changedSince },
-        () => joinedSessionRead(namespace, userId, sessionId, now),
-        async () => await truthObject(namespace, userId).sessionTruthRead(sessionId, now),
-      ),
+        shared ? () => joinedSessionRead(namespace, userId, sessionId, now) : ownRead,
+        ownRead,
+      );
+    },
     watch: ({ userId, tokenHash, now, createdAt }) =>
       objectAnswer(
         bindings,

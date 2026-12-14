@@ -38,7 +38,7 @@ const RATE_LIMITERS = [
   "AUTH_TICKET_IP_RATE_LIMITER",
   "CONTACT_IP_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol", "dave"] as const;
+const USERS = ["alice", "bob", "carol", "dave", "erin"] as const;
 const SESSIONS = USERS.flatMap((userId) =>
   ["warm", "1", "2"].map((suffix) => ({ id: `auth-${userId}-${suffix}`, userId })),
 );
@@ -238,10 +238,10 @@ try {
   const bobToken = sessionToken("auth-bob-1");
   const joined = await measured("bob", async () => {
     await probe({ op: "hold", userId: "bob", ms: HOLD_MS });
-    return await Promise.all(Array.from({ length: CONCURRENT_READS }, () => strictStatus(bobToken)));
+    return await Promise.all(Array.from({ length: CONCURRENT_READS }, () => meStatus(bobToken)));
   });
   check(
-    `change 2: ${CONCURRENT_READS} concurrent identical strict reads make 1 object read`,
+    `change 2: ${CONCURRENT_READS} concurrent identical cached reads make 1 object read`,
     joined.result.every((code) => code === 200) && joined.reads === 1,
     joined,
   );
@@ -256,6 +256,25 @@ try {
   );
   const bobOther = await strictStatus(sessionToken("auth-bob-2"));
   check("change 2: the revoke does not change the other session of the same user", bobOther === 200, bobOther);
+
+  const erinToken = sessionToken("auth-erin-1");
+  await probe({ op: "hold", userId: "erin", ms: HOLD_MS });
+  const sharedRead = meStatus(erinToken);
+  await new Promise((settle) => setTimeout(settle, HOLD_MS / 6));
+  const revoke = probe({
+    op: "object-revoke",
+    userId: "erin",
+    sessionId: "auth-erin-1",
+    tokenHash: tokenHash(erinToken),
+  });
+  await new Promise((settle) => setTimeout(settle, HOLD_MS / 6));
+  const strictDuringRead = await strictStatus(erinToken);
+  await Promise.all([sharedRead, revoke]);
+  check(
+    "change 2: a strict read during a shared read does not join it and sees a revoke made after that read started",
+    strictDuringRead === 401,
+    strictDuringRead,
+  );
 
   const startBody = { hostId: HOST_ID, clientPublicKey: CLIENT_PUBLIC_KEY };
   const carolToken = sessionToken("auth-carol-1");
