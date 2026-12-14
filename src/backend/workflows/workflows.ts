@@ -190,6 +190,7 @@ import {
   conditionAnswer,
   conditionPrompt,
   currentAnswers,
+  earlierStepsToRun,
   endedWithoutAnswer,
   fieldText,
   inputText,
@@ -304,6 +305,11 @@ export interface WorkflowRunEnd {
   startedAt: string;
   endedAt: string;
   stepKinds: WorkflowNodeKind[];
+}
+
+interface WorkflowToolRun {
+  detail: WorkflowRunDetail;
+  runsAgain: string[];
 }
 
 type WorkflowToolAnswer =
@@ -430,6 +436,7 @@ interface WorkflowsShape {
   restoreVersion(input: WorkflowVersionInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   versionGraph(input: WorkflowVersionInput): Effect.Effect<WorkflowGraph, WorkflowFailed>;
   startRun(input: StartWorkflowRunInput, runInput?: string): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
+  startToolRun(input: StartWorkflowRunInput, runInput?: string): Effect.Effect<WorkflowToolRun, WorkflowFailed>;
   startScheduled(start: ScheduledWorkflowStart): Effect.Effect<void, WorkflowFailed>;
   receiveWebhook(delivery: WorkflowWebhookDelivery): Effect.Effect<WorkflowWebhookResult, WorkflowFailed>;
   receiveGitHub(event: WorkflowGitHubEventInput): Effect.Effect<WorkflowGitHubResult, WorkflowFailed>;
@@ -1761,10 +1768,14 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             changed(workflowId);
             yield* advance(started.run.id);
           }
-          return { run: runs.run(started.run.id) ?? started.run, created: started.created };
+          const runsAgain =
+            started.created && start.fromNodeId !== null
+              ? earlierStepsToRun(detail.graph, start.fromNodeId, scope)
+              : [];
+          return { run: runs.run(started.run.id) ?? started.run, created: started.created, runsAgain };
         });
 
-        const startRun = Effect.fn("Workflows.startRun")(function* (input: StartWorkflowRunInput, runInput?: string) {
+        const launch = Effect.fn("Workflows.launch")(function* (input: StartWorkflowRunInput, runInput?: string) {
           return yield* locked(
             Effect.gen(function* () {
               const detail = yield* attempt(() => detailOf(input.workflowId));
@@ -1781,15 +1792,27 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   "refused",
                   sourceText("error.workflow.runInputInvalid", { fields: answerProblemNames(problems) }),
                 );
-              const { run } = yield* begin(detail, from, {
+              return yield* begin(detail, from, {
                 source: "manual",
                 scheduledFor: null,
                 idempotencyKey: `manual:${input.requestId}`,
                 payload: runInput ?? null,
               });
-              return runDetail(run);
             }),
           );
+        });
+
+        const startRun = Effect.fn("Workflows.startRun")(function* (input: StartWorkflowRunInput, runInput?: string) {
+          const { run } = yield* launch(input, runInput);
+          return runDetail(run);
+        });
+
+        const startToolRun = Effect.fn("Workflows.startToolRun")(function* (
+          input: StartWorkflowRunInput,
+          runInput?: string,
+        ) {
+          const { run, runsAgain } = yield* launch(input, runInput);
+          return { detail: runDetail(run), runsAgain };
         });
 
         const startScheduled = Effect.fn("Workflows.startScheduled")(function* (input: ScheduledWorkflowStart) {
@@ -2511,6 +2534,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           restoreVersion,
           versionGraph,
           startRun,
+          startToolRun,
           startScheduled,
           receiveWebhook,
           receiveGitHub,
