@@ -272,6 +272,19 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       setTakeoverPageFocusTabId(null);
     },
   );
+  createEffect(
+    () => {
+      const tabId = takeoverPageFocusTabId();
+      return (
+        tabId !== null &&
+        deps.props.browserTakeover?.tabId !== tabId &&
+        !Object.values(deps.props.agentTakeoverTabIds ?? {}).includes(tabId)
+      );
+    },
+    (takeoverEnded) => {
+      if (takeoverEnded) setTakeoverPageFocusTabId(null);
+    },
+  );
   const respondToBrowserTakeover = async (decision: "complete" | "cancel") => {
     const request = deps.props.browserTakeover;
     if (!request) return false;
