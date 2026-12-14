@@ -1497,22 +1497,21 @@ try {
     });
   }
 
-  await check("a silent Codex failure with no ready backup tells the user that no answer came", async () => {
+  await check("a silent Codex failure with no ready backup keeps its stop notice", async () => {
     writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) - 3600));
     await restart();
     const agent = await createCodex("Codex silent alone");
-    const since = events.length;
     const outcome = await send(agent.id, "codex-silent with no backup");
     assert.equal(outcome.status, "failed", "The message fails when no backup can take it.");
     assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its model.");
-    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    const notices = await markers(agent.id, "turn-failure-notice");
     assert.deepEqual(
-      shown,
-      [sourceText("error.provider.acpNoAnswer", { provider: "ChatGPT" })],
-      "The user sees that the turn ended with no answer.",
+      notices,
+      [sourceText("error.provider.acpRefusedNoReason", { provider: "ChatGPT" })],
+      "The chat says that the model stopped without an answer.",
     );
     writeFileSync(usageWindowFile, "");
-    return { shown };
+    return { notices };
   });
 
   await check("a Codex model at capacity moves to the backup model without waiting for its retries", async () => {

@@ -2363,7 +2363,10 @@ export class TurnLifecycle {
           );
           if (this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         }
-        const silentFailure = reported === "failed" && this.#runningTurns.get(turnId)?.produced === false;
+        const silentFailure =
+          reported === "failed" &&
+          this.#runningTurns.get(turnId)?.produced === false &&
+          this.#hooks.mayFailOver(agentId);
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
