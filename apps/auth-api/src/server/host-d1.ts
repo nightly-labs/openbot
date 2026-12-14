@@ -39,6 +39,12 @@ export function hostD1Mode(bindings: HostD1ModeBindings): HostD1Mode {
   return mode === "shadow" || mode === "compare" || mode === "read" ? mode : "off";
 }
 
+export function hostD1WriteTruth(bindings: HostD1ModeBindings): D1Database | null {
+  if (bindings.HOST_D1_MODE?.trim()) return null;
+  const named = (bindings.TRUTH_ADD_BACK_CUTS ?? "").split(",").map((name) => name.trim());
+  return named.includes("host-d1-write") ? (bindings.HOST_DB ?? null) : null;
+}
+
 interface SampledMain {
   readonly split: D1Database;
   readonly sample: string | undefined;

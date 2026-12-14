@@ -1084,15 +1084,47 @@ keeps the sites with the old owner in two cases: two transfers that wait togethe
 C), and a transfer that a `deleteHost` without `retainIdentity` follows. With the current-owner
 rule, a repeated old change does nothing, and the sites go to the owner that the truth has.
 
-Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) does not pass it.
-The `write` step must pass `HOST_DB` to `applyAppsHostChanges` in the cron, in the same change that
-gives `HOST_DB` to `RemoteControlPlane`.
+Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) passes the result
+of the write gate (see [Write gate](#write-gate)). The gate is off in each environment, so the cron
+passes no argument.
 
 `pruneDeliveredHostAuthEvents(hostDatabase, now)` (`auth-data-retention.ts`) deletes the delivered
 rows of `host_auth_events` at the same age as `remote_auth_events`
 (`REMOTE_AUTH_EVENT_RETENTION_MS`, 24 hours, delivered rows only). It uses the index
-`host_auth_events_pending`. No code calls it yet. The `write` step must call it with `HOST_DB` in
-the cron, next to `pruneExpiredAuthData`.
+`host_auth_events_pending`. The hourly retention cron (minute 35) calls it with `HOST_DB` after
+`pruneExpiredAuthData`, only when the write gate gives `HOST_DB` (see [Write gate](#write-gate)).
+
+##### Write gate
+
+`hostD1WriteTruth(bindings)` (`host-d1.ts`) gives `HOST_DB` when `TRUTH_ADD_BACK_CUTS` has the
+member `host-d1-write`, `HOST_D1_MODE` is not set or empty, and `HOST_DB` is bound. Else it gives
+`null`. The member does not change `hostD1Mode`. No `wrangler.jsonc` and no `.env` file sets it.
+
+Only the cron reads the gate:
+
+- The `*/1` cron passes it to `applyAppsHostChanges`.
+- The retention cron at minute 35 runs `pruneDeliveredHostAuthEvents` on it, after
+  `pruneExpiredAuthData`. The main prune of `remote_auth_events` still runs: in `write` mode, the
+  functions that this step does not move still write `remote_auth_events`, and old rows from before
+  the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
+  A host prune failure writes a warning and does not stop the main retention result.
+
+The gate does not set `hostTruthDatabase` of `RemoteControlPlane`. The blockers below are still
+open, so the gate alone is not `write` mode.
+
+Do not set `host-d1-write` before `RemoteControlPlane` gets `hostTruthDatabase` from this same gate.
+With the gate on and `hostTruthDatabase` unset, the control plane writes owner changes to the main
+D1, but `applyAppsHostChanges` reads the owner from `HOST_DB`. A `HOST_DB` copy that is not current
+gives no owner, so the cron deletes the change and the apps keep the old owner.
+
+`bun run test:host-d1-auth-event-outbox` runs the two crons with the local D1 adapter. With the gate
+off (no `HOST_DB`; `HOST_DB` with no host member; `HOST_DB` with the production
+`TRUTH_ADD_BACK_CUTS`; `host-d1-write` with `HOST_D1_MODE` `off`; `host-d1-write` with no `HOST_DB`),
+the cron sends the same SQL, in the same order, to the same database as the code before this step.
+The baseline is `apps/auth-api/scripts/host-d1-write-cron.unset.json`; `--write-baseline` writes it
+again. With the gate on, the apps change reads `remote_hosts` on the `HOST_DB` primary and not on
+the main D1, the hourly retention deletes the old delivered `host_auth_events` rows on `HOST_DB`,
+the five-minute tick does not, and the main prune still deletes old delivered `remote_auth_events`.
 
 ##### Drains
 
@@ -1262,8 +1294,8 @@ on the host database, and compares the main SQL with `host-d1-write-host-reads.u
 
 Still blocked:
 
-- `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
-  `applyAppsHostChanges`, see above.
+- `hostRegisteredAgain` (`apps-d1.ts`). Solved behind the write gate: the cron passes `HOST_DB` to
+  `applyAppsHostChanges`, see [Write gate](#write-gate).
 - `#serversChanged` and `#activeMembersChanged` write the apps changes with an `INSERT ... SELECT`
   from `remote_memberships` on the main D1. A split of this statement needs the host apps changes
   outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
@@ -1530,9 +1562,9 @@ Each step is a separate PR. Each production switch needs the developer's approva
      `test:host-d1-truth-copy-order`.
    - Auth event outbox: done for the functions in
      [Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode). Test:
-     `test:host-d1-auth-event-outbox`. Not done: give `HOST_DB` to `RemoteControlPlane`, to the
-     request flush, to the cron drain, to `applyAppsHostChanges` and to
-     `pruneDeliveredHostAuthEvents`; move the reads in
+     `test:host-d1-auth-event-outbox`. The cron gives `HOST_DB` to `applyAppsHostChanges`
+     and to `pruneDeliveredHostAuthEvents` behind the [Write gate](#write-gate). Not done: give
+     `HOST_DB` to `RemoteControlPlane`, to the request flush and to the cron drain; move the reads in
      [Blockers for `write` mode](#blockers-for-write-mode); and the sweep for the account session
      revoke.
    - Main guard writes for `hosted-server-service.ts`, `requestPlanMove`,
