@@ -6,10 +6,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Schema } from "effect";
-import { UPDATE_RESTART_WAKE_HOLD_SECONDS } from "../src/main/update-restart-wake-hold";
+import { updateRestartWakeHoldSeconds } from "../src/main/update-restart-wake-hold";
 
 const logger = createOpenBotLogger("update-restart-wake-hold-e2e");
 const OUT = resolve(import.meta.dirname, "../.openbot-build/update-restart-wake-hold-e2e");
+const SHUTDOWN_DEADLINE_MS = 300_000;
 const HELPER_URL = pathToFileURL(resolve(import.meta.dirname, "../src/main/update-restart-wake-hold.ts")).href;
 
 const PARENT_PROGRAM = `
@@ -18,6 +19,7 @@ const input = JSON.parse(process.argv[1]);
 const started = holdWakeOverUpdateRestart({
   platform: input.platform,
   keptAwake: input.keptAwake,
+  shutdownDeadlineMs: input.shutdownDeadlineMs,
   command: input.command,
   onError: (error) => {
     console.log(JSON.stringify({ started: true, error: error.code ?? error.message }));
@@ -33,6 +35,7 @@ if (!started || !input.waitForError) {
 interface ParentInput {
   platform: NodeJS.Platform;
   keptAwake: boolean;
+  shutdownDeadlineMs: number;
   command: string;
   waitForError: boolean;
 }
@@ -100,6 +103,7 @@ async function main(): Promise<void> {
   await mkdir(OUT, { recursive: true });
   const work = await mkdtemp(join(tmpdir(), "update-restart-wake-hold-"));
   const report: Report = {};
+  let holdPid: number | null = null;
   try {
     const record = join(work, "hold.txt");
     const fakeCaffeinate = join(work, "caffeinate");
@@ -109,32 +113,52 @@ async function main(): Promise<void> {
     );
     await chmod(fakeCaffeinate, 0o755);
 
-    const held = await runParent({ platform: "darwin", keptAwake: true, command: fakeCaffeinate, waitForError: false });
+    const held = await runParent({
+      platform: "darwin",
+      keptAwake: true,
+      shutdownDeadlineMs: SHUTDOWN_DEADLINE_MS,
+      command: fakeCaffeinate,
+      waitForError: false,
+    });
     assert.deepEqual(held, { started: true, error: null, exitCode: 0 });
     const line = await waitFor(
       async () => ((await exists(record)) ? (await readFile(record, "utf8")).trim() : null),
       "the hold",
     );
     const [pidText, ...args] = line.split(" ");
-    const holdPid = Number(pidText);
-    assert.deepEqual(args, ["-i", "-s", "-t", String(UPDATE_RESTART_WAKE_HOLD_SECONDS)]);
+    holdPid = Number(pidText);
+    assert.equal(
+      updateRestartWakeHoldSeconds(SHUTDOWN_DEADLINE_MS),
+      420,
+      "The hold must outlast the shutdown deadline.",
+    );
+    assert.deepEqual(args, ["-i", "-s", "-t", String(updateRestartWakeHoldSeconds(SHUTDOWN_DEADLINE_MS))]);
     const outlivesParent = alive(holdPid);
     assert.equal(outlivesParent, true, "The wake hold must keep running after OpenBot exits.");
-    process.kill(holdPid, "SIGTERM");
-    await waitFor(async () => (alive(holdPid) ? null : true), "the hold to stop");
+    const startedHold = holdPid;
+    process.kill(startedHold, "SIGTERM");
+    await waitFor(async () => (alive(startedHold) ? null : true), "the hold to stop");
+    holdPid = null;
     report.keptAwakeOnMac = { ...held, args, outlivesParent };
     await rm(record);
 
     const notKeptAwake = await runParent({
       platform: "darwin",
       keptAwake: false,
+      shutdownDeadlineMs: SHUTDOWN_DEADLINE_MS,
       command: fakeCaffeinate,
       waitForError: false,
     });
     assert.deepEqual(notKeptAwake, { started: false, error: null, exitCode: 0 });
     report.keepAwakeOffOnMac = notKeptAwake;
 
-    const linux = await runParent({ platform: "linux", keptAwake: true, command: fakeCaffeinate, waitForError: false });
+    const linux = await runParent({
+      platform: "linux",
+      keptAwake: true,
+      shutdownDeadlineMs: SHUTDOWN_DEADLINE_MS,
+      command: fakeCaffeinate,
+      waitForError: false,
+    });
     assert.deepEqual(linux, { started: false, error: null, exitCode: 0 });
     report.keptAwakeOnLinux = linux;
 
@@ -143,6 +167,7 @@ async function main(): Promise<void> {
     const missing = await runParent({
       platform: "darwin",
       keptAwake: true,
+      shutdownDeadlineMs: SHUTDOWN_DEADLINE_MS,
       command: join(work, "missing-caffeinate"),
       waitForError: true,
     });
@@ -152,6 +177,7 @@ async function main(): Promise<void> {
     await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, ...report }, null, 2)}\n`);
     logger.info(`Update restart wake hold E2E passed. Report: ${join(OUT, "report.json")}`);
   } finally {
+    if (holdPid !== null && alive(holdPid)) process.kill(holdPid, "SIGTERM");
     await rm(work, { recursive: true, force: true });
   }
 }

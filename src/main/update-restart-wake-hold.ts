@@ -1,11 +1,16 @@
 import { spawn } from "node:child_process";
 
 const CAFFEINATE_PATH = "/usr/bin/caffeinate";
-export const UPDATE_RESTART_WAKE_HOLD_SECONDS = 300;
+const INSTALL_AND_RELAUNCH_MARGIN_SECONDS = 120;
+
+export function updateRestartWakeHoldSeconds(shutdownDeadlineMs: number): number {
+  return Math.ceil(shutdownDeadlineMs / 1_000) + INSTALL_AND_RELAUNCH_MARGIN_SECONDS;
+}
 
 export interface UpdateRestartWakeHoldOptions {
   platform: NodeJS.Platform;
   keptAwake: boolean;
+  shutdownDeadlineMs: number;
   onError: (error: Error) => void;
   command?: string;
 }
@@ -15,7 +20,7 @@ export function holdWakeOverUpdateRestart(options: UpdateRestartWakeHoldOptions)
   try {
     const child = spawn(
       options.command ?? CAFFEINATE_PATH,
-      ["-i", "-s", "-t", String(UPDATE_RESTART_WAKE_HOLD_SECONDS)],
+      ["-i", "-s", "-t", String(updateRestartWakeHoldSeconds(options.shutdownDeadlineMs))],
       { detached: true, stdio: "ignore" },
     );
     child.once("error", options.onError);
