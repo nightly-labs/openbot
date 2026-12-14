@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -24,7 +23,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 
 private val TEXT_INSET = 14.dp
 private val PARAGRAPH_GAP = 6.dp
@@ -103,17 +101,10 @@ private fun TransformingLazyColumnItemScope.LineItem(spec: TransformationSpec, l
     text = line.text,
     modifier =
       Modifier.fillMaxWidth()
-        .fitsRound(this, spec)
+        .then(roundTextModifier(spec))
         .clearAndSetSemantics { line.paragraph?.let { contentDescription = it } }
         .padding(start = TEXT_INSET, end = TEXT_INSET, top = if (line.startsParagraph) PARAGRAPH_GAP else 0.dp),
     color = Color.White,
     style = style,
   )
 }
-
-private fun Modifier.fitsRound(scope: TransformingLazyColumnItemScope, spec: TransformationSpec): Modifier =
-  with(scope) {
-    this@fitsRound.transformedHeight(scope, spec).graphicsLayer {
-      with(spec) { applyContainerTransformation(scrollProgress) }
-    }
-  }

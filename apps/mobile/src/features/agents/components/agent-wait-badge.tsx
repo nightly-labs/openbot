@@ -50,7 +50,15 @@ export function agentListStateLabel(
   return label;
 }
 
-export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitReason; size?: number }) {
+export function AgentWaitBadge({
+  reason,
+  size = 20,
+  ringColor,
+}: {
+  reason: MobileAgentWaitReason;
+  size?: number;
+  ringColor?: string;
+}) {
   const [background] = useThemeColor(["background"]);
   const [warning, cream] = useCSSVariable(["--openbot-felt-amber-bottom", "--openbot-felt-cream"]);
   const Icon = WAIT_ICON[reason];
@@ -64,7 +72,7 @@ export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitR
         right: -1 - WAIT_RING,
         bottom: -1 - WAIT_RING,
         padding: WAIT_RING,
-        backgroundColor: reportHole ? "transparent" : background,
+        backgroundColor: reportHole ? "transparent" : (ringColor ?? background),
       }}
     >
       <View
