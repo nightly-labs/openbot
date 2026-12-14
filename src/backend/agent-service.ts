@@ -438,7 +438,11 @@ import { crmChangedEvent } from "./crm/crm-changed-event";
 import type { ConversationPageOptions } from "./database/conversation-queries";
 import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
-import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
+import {
+  readMemberMessageStatsInWorker,
+  readServerRecapInWorker,
+  readUsageReportInWorker,
+} from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
 import { GMAIL_MCP_URL } from "./gmail-drafts";
 import { type HostMemory, lowMemoryStopText } from "./host-memory";
@@ -2708,6 +2712,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ).pipe(Effect.andThen(readOnMain)),
       ),
     );
+  }).bind(this);
+
+  readonly getMemberMessageStats = Effect.fn("AgentService.getMemberMessageStats")(function* (
+    this: AgentService,
+    senderIds: readonly string[],
+  ) {
+    const workerPath = this.#usageReportWorkerPath;
+    return yield* workerPath
+      ? readMemberMessageStatsInWorker({ databasePath: this.#store.database.path, workerPath }, senderIds)
+      : lifecycleStep("read member message stats", () => this.#store.database.usage.readMemberMessageStats(senderIds));
   }).bind(this);
 
   readonly getServerRecap = Effect.fn("AgentService.getServerRecap")(function* (

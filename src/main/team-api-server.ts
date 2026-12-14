@@ -654,6 +654,7 @@ import { routeMcpSignIn } from "./team-api/route-mcp-sign-in";
 import { routeMcpSignInApp } from "./team-api/route-mcp-sign-in-app";
 import { routeMediaApprovalChoice } from "./team-api/route-media-approval-choice";
 import { routeMediaApprovalCredits } from "./team-api/route-media-approval-credits";
+import { routeMemberMessageStats } from "./team-api/route-member-message-stats";
 import { routeMemoryReview } from "./team-api/route-memory-review";
 import { routeMessageDelete } from "./team-api/route-message-delete";
 import { routeMessagePins } from "./team-api/route-message-pins";
@@ -1942,6 +1943,12 @@ export class TeamApiServer {
       if (
         (await routeServerAudit(context, this.#options.serverAudit, this.#options.store.getIdentity()?.serverId)) ===
         "handled"
+      )
+        return;
+      if (
+        (await routeMemberMessageStats(context, this.#options.agents, (id) =>
+          this.#options.store.getMemberAccountId(id),
+        )) === "handled"
       )
         return;
       if (

@@ -20,6 +20,7 @@ import type {
   ListArchivedAgentTasksInput,
   McpSignInApp,
   McpSignInAppState,
+  SentMessageStats,
   ServerNotificationLevel,
   WorkflowBuilderRuntime,
   WorkflowBuilderSession,
@@ -331,6 +332,7 @@ export interface MockOpenBotOptions
   setupState?: AppSetupState;
   agentStatus?: AgentStatus;
   usage?: AccountUsage;
+  memberMessageStats?: SentMessageStats;
   agents?: ClientAgentSummary[];
   models?: ClientAgentModelOption[];
   snapshots?: Record<string, ConversationSnapshot>;
@@ -2374,6 +2376,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         clone(serverId === storyForeignServerId ? withStoryForeignProvider(agentStatus) : agentStatus),
       getRuntimeSnapshot: async () => clone(runtimeSnapshot),
       getHostAnalytics: async (input) => mockHostAnalytics(input, agents),
+      getMemberMessageStats: async () => options.memberMessageStats ?? null,
       getServerRecap: async () =>
         mockServerRecap(
           DYNAMIC_DUO_PLAN,

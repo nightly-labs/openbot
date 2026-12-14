@@ -2,6 +2,10 @@ import type { AgentProviderStatus, AgentStatus } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import {
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
 import { PROVIDERS_SIGN_IN_V3_ROUTES } from "@openbot/contracts/team-protocol/providers-v3";
@@ -49,6 +53,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = {};
+
+export const PersonalEmail: Story = {
+  args: { accountEmail: "openbot.preview@gmail.com" },
+};
+
+const historyRuntime: WebRuntimeFactory = (_accountId, events) => {
+  const mock = createMockOpenBot();
+  const base = mockWebRuntimeFor(mock, events);
+  const request: TeamApiRequest = async (_method, path, decode) => {
+    if (path !== MEMBER_MESSAGE_STATS_ROUTE) throw new Error(`No preview answer for ${path}.`);
+    return decode({ firstSentAt: "2026-01-01T10:00:00.000Z", sentCount: 99 });
+  };
+  return {
+    ...base,
+    connect: async (host) => [...(await base.connect(host)), MEMBER_MESSAGE_STATS_CAPABILITY],
+    admin: { request, download: request, team: mock.api.host },
+  };
+};
+
+export const ExistingUser: Story = {
+  args: { accountEmail: "openbot.preview@gmail.com", createRuntime: historyRuntime },
+};
 
 export const MarketplaceApp: Story = {
   args: { pluginSlug: "linear" },

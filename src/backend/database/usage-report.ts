@@ -9,11 +9,19 @@ import {
   type HostAnalytics,
   type HostAnalyticsInput,
   parseHostAnalyticsInput,
+  type SentMessageStats,
   type UsageTokens,
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { estimateUsageCost } from "../agent/usage-pricing";
-import { databaseRow, databaseRows, optionalNumberColumn, requiredStringColumn } from "./database-rows";
+import {
+  databaseRow,
+  databaseRows,
+  optionalNumberColumn,
+  optionalStringColumn,
+  requiredNumberColumn,
+  requiredStringColumn,
+} from "./database-rows";
 
 export const TOKEN_KEYS = ["uncachedInput", "cachedInput", "cacheCreation", "output"] as const;
 const TIME_ZONE_OFFSET_STEP_MS = 15 * 60 * 1000;
@@ -22,6 +30,25 @@ export function usageCollectionStartedAt(connection: DatabaseSync): string {
   const row = databaseRow(connection.prepare("SELECT applied_at FROM schema_migrations WHERE version = 15").get());
   if (!row) throw new Error("Analytics schema is unavailable.");
   return requiredStringColumn(row, "applied_at");
+}
+
+export function readMemberMessageStats(connection: DatabaseSync, senderIds: readonly string[]): SentMessageStats {
+  const row = databaseRow(
+    connection
+      .prepare(`SELECT MIN(created_at) AS first_sent_at, COUNT(*) AS sent_count
+    FROM projection_thread_messages
+    WHERE author = 'user' AND COALESCE(item_type, '') NOT IN ('routine', 'agent_welcome')
+      AND thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)
+      AND thread_id NOT IN (SELECT thread_id FROM projection_messaging_threads)
+      AND json_extract(message_json, '$.senderMember.id') IN (SELECT value FROM json_each(?))
+      AND COALESCE(json_extract(message_json, '$.source'), 'user') = 'user'`)
+      .get(JSON.stringify(senderIds)),
+  );
+  if (!row) return { firstSentAt: null, sentCount: 0 };
+  return {
+    firstSentAt: optionalStringColumn(row, "first_sent_at"),
+    sentCount: requiredNumberColumn(row, "sent_count"),
+  };
 }
 
 export function readUsageReport(connection: DatabaseSync, raw: HostAnalyticsInput): HostAnalytics {

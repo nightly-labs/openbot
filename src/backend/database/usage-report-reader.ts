@@ -6,6 +6,7 @@ import {
   type HostAnalyticsInput,
   type ServerRecap,
 } from "@openbot/contracts/ipc";
+import { decodeMemberMessageStats } from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { Effect, Schema, Semaphore } from "effect";
 import type { ServerRecapQuery } from "./server-recap";
 
@@ -22,7 +23,10 @@ const workerPermits = Semaphore.makeUnsafe(2);
 
 const readInWorker = <Report>(
   source: UsageReportWorkerSource,
-  request: { readonly input: HostAnalyticsInput } | { readonly recap: ServerRecapQuery },
+  request:
+    | { readonly senderIds: readonly string[] }
+    | { readonly input: HostAnalyticsInput }
+    | { readonly recap: ServerRecapQuery },
   decode: (report: unknown) => Report,
 ) =>
   workerPermits.withPermits(1)(
@@ -54,6 +58,9 @@ export const readUsageReportInWorker = (
   source: UsageReportWorkerSource,
   input: HostAnalyticsInput,
 ): Effect.Effect<HostAnalytics, UsageReportWorkerFailed> => readInWorker(source, { input }, decodeHostAnalytics);
+
+export const readMemberMessageStatsInWorker = (source: UsageReportWorkerSource, senderIds: readonly string[]) =>
+  readInWorker(source, { senderIds }, decodeMemberMessageStats);
 
 export const readServerRecapInWorker = (
   source: UsageReportWorkerSource,

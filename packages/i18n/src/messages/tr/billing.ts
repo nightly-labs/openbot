@@ -128,6 +128,16 @@ export const messages = {
   "billing.license.status.ended": "Sona erdi",
   "billing.license.current": "Geçerli",
   "billing.license.ended": "Lisans {date} tarihinde sona erdi.",
+  "billing.license.reminder.title": "OpenBot’u iş için mi kullanıyorsunuz?",
+  "billing.license.reminder.description":
+    "OpenBot ticari olmayan kullanım için ücretsizdir. Ticari amaçla kullanıyorsanız lütfen ticari lisans satın alın.",
+  "billing.license.reminder.serverTitle": "Tek sunucuda {limit} kişiden fazlası",
+  "billing.license.reminder.server": "Team ile kendi barındırdığınız sunucuya kullanıcı ekleyebilirsiniz.",
+  "billing.license.reminder.creditsTitle": "Her ay OpenBot kredisi",
+  "billing.license.reminder.credits": "Starter ile {starter}, {people} kişilik Team ile {team} kredi.",
+  "billing.license.reminder.supportTitle": "Gelecekteki güncellemeleri destekleyin",
+  "billing.license.reminder.support":
+    "Lisansınız hataları düzeltmemize ve yeni özellikler geliştirmemize yardımcı olur.",
   "billing.license.buy": "Lisans satın al",
   "billing.license.offer.title": "Ticari lisans",
   "billing.license.offer.description": "1 kullanıcı için Starter veya {count} ya da daha fazla kullanıcı için Team.",

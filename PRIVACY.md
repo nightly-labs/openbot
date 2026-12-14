@@ -263,6 +263,13 @@ A script can send the data elsewhere under its own configuration.
 
 ## Agent and host usage
 
+For the commercial license reminder, the desktop and web apps ask each server you open for
+the number of messages you sent to agents and the date of the first message. The server
+identifies you from your session. The response contains no message text. The app keeps the
+counts, server IDs and first date in local storage for your account. It uses your email domain
+on the device to select the reminder date and message limit. Once the reminder appears, the app
+replaces these account records with a flag. It sends none of this usage data to the account service.
+
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
 database. Collection starts when this feature is installed. It does not import old provider
@@ -307,7 +314,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. Connector events name only the connector type,
+not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+reminder, how you close it, and whether you open or close the purchase dialog, select checkout
+or contact sales from the reminder. These events contain no message counts, message dates or email
+domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or

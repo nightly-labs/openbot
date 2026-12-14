@@ -45,6 +45,15 @@ export const ExpandedSidebar: Story = {
   render: () => <SidebarStatePlayground compact={false} />,
 };
 
+export const ExistingUser: Story = {
+  render: () => (
+    <SidebarStatePlayground
+      compact={false}
+      options={{ memberMessageStats: { firstSentAt: "2026-01-01T10:00:00.000Z", sentCount: 20 } }}
+    />
+  ),
+};
+
 export const ProviderAccounts: Story = {
   render: () => {
     const now = Math.floor(Date.now() / 1000);

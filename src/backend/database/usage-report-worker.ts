@@ -3,11 +3,14 @@ import { parentPort, workerData } from "node:worker_threads";
 import { type HostAnalyticsInput, parseHostAnalyticsInput } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { readServerRecaps, type ServerRecapPerson, type ServerRecapQuery } from "./server-recap";
-import { readUsageReport } from "./usage-report";
+import { readMemberMessageStats, readUsageReport } from "./usage-report";
 
 const BUSY_TIMEOUT_MS = 5_000;
 
-type WorkerReport = { kind: "usage"; input: HostAnalyticsInput } | { kind: "recap"; query: ServerRecapQuery };
+type WorkerReport =
+  | { kind: "messages"; senderIds: string[] }
+  | { kind: "usage"; input: HostAnalyticsInput }
+  | { kind: "recap"; query: ServerRecapQuery };
 
 function readRecapPerson(value: unknown): ServerRecapPerson {
   if (
@@ -47,6 +50,8 @@ function readRecapQuery(value: unknown): ServerRecapQuery {
 function readRequest(value: unknown): { databasePath: string; report: WorkerReport } {
   if (!isDynamicRecord(value) || typeof value.databasePath !== "string")
     throw new Error("The usage report worker received no database path.");
+  if (Array.isArray(value.senderIds) && value.senderIds.every(isString))
+    return { databasePath: value.databasePath, report: { kind: "messages", senderIds: value.senderIds } };
   return {
     databasePath: value.databasePath,
     report:
@@ -61,9 +66,11 @@ const connection = new DatabaseSync(request.databasePath, { readOnly: true });
 try {
   connection.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   parentPort?.postMessage(
-    request.report.kind === "usage"
-      ? readUsageReport(connection, request.report.input)
-      : readServerRecaps(connection, request.report.query),
+    request.report.kind === "messages"
+      ? readMemberMessageStats(connection, request.report.senderIds)
+      : request.report.kind === "usage"
+        ? readUsageReport(connection, request.report.input)
+        : readServerRecaps(connection, request.report.query),
   );
 } finally {
   connection.close();
