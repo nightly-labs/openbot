@@ -40,6 +40,7 @@ asarUnpack:
   - node_modules/effect/**/*
   - node_modules/@koromix/koffi-*/**/*
   - node_modules/@lydell/node-pty*/**/*
+  - node_modules/objc-js/**/*
 extraResources:
   - from: resources/managed-skills
     to: managed-skills
@@ -113,6 +114,12 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.inherit.plist
   darkModeSupport: true
+  protocols:
+    - name: Web pages
+      role: Viewer
+      schemes:
+        - http
+        - https
   extendInfo:
     CFBundleIconName: Icon
     ElectronTeamID: ZTRDTUL87R

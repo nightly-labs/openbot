@@ -99,6 +99,7 @@ import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
 import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
 import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
+import { BrowserPasskeyBridge, nativeBrowserPasskeyAuthenticator } from "../backend/browser-passkeys";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { agentLaunchPath } from "../backend/cli";
@@ -207,6 +208,7 @@ import { BitwardenConnectorStore } from "./bitwarden-connector-store";
 import { BrowserDockOverlay } from "./browser-dock-overlay";
 import { BrowserEgressClient } from "./browser-egress-client";
 import { BrowserEgressHost } from "./browser-egress-host";
+import { hasBrowserPasskeyEntitlement } from "./browser-passkey-entitlement";
 import { BrowserPictureInPicture } from "./browser-picture-in-picture";
 import {
   type BrowserProfileService,
@@ -1781,6 +1783,9 @@ export async function createApplicationServices({
     quitShortcut: (input) => windows.handleQuitShortcut(mainWindow, input),
     pagePreload: join(__dirname, "../preload/browserPage.cjs"),
     serviceWorkerPreload: join(__dirname, "../preload/browserServiceWorker.cjs"),
+    ...(hasBrowserPasskeyEntitlement(process.platform, app.isPackaged, process.resourcesPath)
+      ? { passkeys: new BrowserPasskeyBridge(nativeBrowserPasskeyAuthenticator) }
+      : {}),
     siteMemories: (agentId, hostname) =>
       agentMemoryOn(agentId)
         ? siteMemoryStore

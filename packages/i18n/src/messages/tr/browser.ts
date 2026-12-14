@@ -116,6 +116,8 @@ export const messages = {
     "Şifre yöneticiniz okunamadığı için OpenBot kayıtlı bir oturum bilgisi kullanmadı.",
   "browser.error.openAddress": "Bu sekmede adres açılamadı.",
   "browser.error.channelNoBrowserMember": "Bu kanalda hiçbir üye yeni sekme açamaz.",
+  "browser.outsideLink.noAgent": "Web bağlantılarını OpenBot'ta açmak için bir ajan ekleyin.",
+  "browser.outsideLink.browserOff": "Bu ajan tarayıcıyı kullanamıyor, bu yüzden bağlantı açılmadı.",
   "browser.error.closeTab": "Tarayıcı sekmesini kapatma başarısız oldu.",
   "browser.error.reloadTab": "Tarayıcı sekmesi yenilenemedi.",
   "browser.error.stopLoading": "Sayfanın yüklenmesi durdurulamadı.",

@@ -117,6 +117,9 @@ export const messages = {
     "OpenBot n’a utilisé aucun identifiant enregistré, car il n’a pas pu lire votre gestionnaire de mots de passe.",
   "browser.error.openAddress": "Impossible d’ouvrir l’adresse dans cet onglet.",
   "browser.error.channelNoBrowserMember": "Aucun membre ne peut ouvrir un nouvel onglet dans ce canal.",
+  "browser.outsideLink.noAgent": "Ajoutez un agent pour ouvrir les liens web dans OpenBot.",
+  "browser.outsideLink.browserOff":
+    "Le navigateur n’est pas disponible pour cet agent, le lien ne s’est donc pas ouvert.",
   "browser.error.closeTab": "Impossible de fermer l’onglet du navigateur.",
   "browser.error.reloadTab": "Impossible d’actualiser l’onglet du navigateur.",
   "browser.error.stopLoading": "Impossible d’arrêter le chargement de la page.",

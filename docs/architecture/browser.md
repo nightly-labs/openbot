@@ -806,6 +806,63 @@ again, because a reload could send a form again or lose the work of the person.
 `bun run test:browser-steps` covers the crash, the settle wait and the bot check, and writes
 `.openbot-build/browser-steps-e2e/report.json`.
 
+### Passkeys
+
+Chromium in Electron shows no passkey sheet on macOS, so by default the tab preload makes a passkey
+request refuse at once (`NotAllowedError`), as Chrome does when the person closes the sheet. A page
+then offers its other sign-in methods. Takeover handles a passkey that a site requires.
+
+When the provisioning profile of the signed app holds Apple's
+`com.apple.developer.web-browser.public-key-credential` entitlement, main
+(`src/main/browser-passkey-entitlement.ts`) turns on the system passkey sheet. Apple grants this
+entitlement only to web browsers, on request. The release workflow adds the entitlement to the
+signature only when the profile has it; without the profile, macOS would stop the app at launch.
+With it, the tab preload gets the `--openbot-browser-passkeys` argument. In the top frame of a tab,
+`navigator.credentials.create()` and `get()` with `publicKey` then send the request to main on the
+one channel `browser-page:passkey`. A conditional request (`mediation: "conditional"`) and a request
+from a frame go to Chromium as before. Main (`src/backend/browser-passkeys.ts`) shows the sheet
+through `electron-webauthn` and `ASAuthorizationController` only when all of these are true:
+
+- The sender is the main frame of the tab, and the origin, which main reads from the frame, is
+  `https`, or `http` on `localhost` or `127.0.0.1`.
+- The tab is the active, shown tab in a visible, focused window, and its page has focus.
+- No other passkey request runs in the app.
+- The request decodes with the size limits of the schema. The relying party ID is the page host
+  when the page gives none. A public suffix (Public Suffix List, also its private part) is not a
+  valid relying party ID.
+
+The timeout is 15 seconds to 5 minutes (default 2 minutes). When the page navigates or the frame
+changes during the request, main drops the result and the page gets `AbortError`. A page cannot
+close the system sheet; an `AbortSignal` refuses the promise in the page, and main drops the later
+result. An agent can start a request, but only the person can approve it in the system sheet.
+The preload decodes each answer (`decodeBrowserPasskeyResponse`) and builds a `PublicKeyCredential`
+with the bytes, the response methods and `toJSON()`. The passkeys stay in iCloud Keychain or on the
+security key or phone; OpenBot keeps no copy. Linux and Windows keep the behavior above.
+
+### Links from other apps
+
+On macOS, the release registers OpenBot for `http` and `https` links (`mac.protocols` in
+`electron-builder.yml`). OpenBot does not make itself the default browser. The person chooses it in
+System Settings > Desktop & Dock > Default web browser. Windows and Linux do not register these
+schemes.
+
+1. `open-url` in `src/main/index.ts` calls `parseOutsideLink`. An OpenBot link (invite, plugin,
+   template, Marketplace) keeps its own handling. Another `http` or `https` address becomes a
+   `web-page` deep link. `parseWebPageUrl` (`@openbot/contracts/web-page-links`) refuses other
+   schemes and addresses longer than 32,768 characters.
+2. Main sends it on `web-pages:open`, or keeps it until the renderer calls `web-pages:take-pending`.
+   The preload decodes it again with the same parser.
+3. The main window keeps it as a pending web page. If a joined server is active, the window switches
+   to the first server of this computer: the person clicked the link here, and their sign-ins and
+   passkeys are here. When the agent list of that server loads, the window selects the active agent,
+   or the first agent. With no agent, a toast asks the person to add one.
+4. The conversation of that agent opens the address in a new tab of its browser and shows the
+   tab in the full browser view. "Back to chat" returns to the conversation.
+
+The tab belongs to the agent like any other tab that the person opens, so the agent can read it.
+When OpenBot is the default browser, a link that OpenBot itself opens in the system browser comes
+back the same way and opens in a tab. Nothing sends a `web-page` link out again, so this cannot loop.
+
 ### Location requests
 
 A page that asks for the location (`geolocation`) waits for a person. `BrowserLocationRequests`

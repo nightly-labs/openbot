@@ -192,6 +192,8 @@ export interface ConversationProps {
   isOwnSender: (senderId: string) => boolean;
   browserEnabled?: boolean | undefined;
   openLinksInBrowser?: boolean | undefined;
+  outsideWebPage?: { url: string; agentId: string | null } | null | undefined;
+  onOutsideWebPageTaken?: (() => void) | undefined;
   remoteDesktopEnabled?: boolean | undefined;
   remoteDesktopSessionActive: boolean;
   remoteDesktopVisible: boolean;

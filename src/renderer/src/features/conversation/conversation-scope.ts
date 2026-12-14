@@ -2826,6 +2826,27 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   }
 
+  createEffect(
+    () => ({
+      page: props.outsideWebPage,
+      agentId: props.agent?.id,
+      local: props.server?.kind !== "remote",
+      browserOn: props.browserEnabled !== false,
+    }),
+    ({ page, agentId, local, browserOn }) => {
+      if (!page || !agentId || page.agentId !== agentId || !local) return;
+      const url = page.url;
+      props.onOutsideWebPageTaken?.();
+      if (!browserOn) {
+        actionToast.error(currentText().t("browser.outsideLink.browserOff"));
+        return;
+      }
+      void openBrowserAddress(url, true).then((tab) => {
+        if (tab) setActiveRightPanel("browser-expanded");
+      });
+    },
+  );
+
   async function openMessageLinkRelay(): Promise<void> {
     const relay = messageLinkRelay();
     if (!relay) throw new Error(currentText().t("error.mcp.relayEnded"));

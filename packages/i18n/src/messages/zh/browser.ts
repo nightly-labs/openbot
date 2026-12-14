@@ -116,6 +116,8 @@ export const messages = {
   "browser.secret.vaultSkip.vaultUnreadable": "由于无法读取你的密码管理器，OpenBot 没有使用已保存的登录信息。",
   "browser.error.openAddress": "无法在此标签页中打开该地址。",
   "browser.error.channelNoBrowserMember": "此频道中没有成员可以打开新标签页。",
+  "browser.outsideLink.noAgent": "添加一个助手，即可在 OpenBot 中打开网页链接。",
+  "browser.outsideLink.browserOff": "此助手无法使用浏览器，因此未打开链接。",
   "browser.error.closeTab": "关闭浏览器标签页失败。",
   "browser.error.reloadTab": "无法重新加载浏览器标签页。",
   "browser.error.stopLoading": "停止加载页面失败。",

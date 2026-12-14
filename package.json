@@ -803,6 +803,7 @@
     "async-mutex": "catalog:",
     "effect": "catalog:",
     "electron-updater": "6.8.11",
+    "electron-webauthn": "1.4.0",
     "fflate": "catalog:",
     "https-proxy-agent": "7.0.6",
     "imapflow": "2.12.2",

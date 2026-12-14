@@ -6,7 +6,7 @@ import type {
   WorkflowNotificationOpenedEvent,
 } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
-import { onSettled } from "solid-js";
+import { createEffect, onSettled, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { desktopAnalytics } from "../../analytics";
 import { usePlatform } from "../../platform";
@@ -16,7 +16,7 @@ import { useConversationController } from "../conversation/conversation-controll
 import { useDirectMessages } from "../conversation/direct-messages-context";
 import { useSetup } from "../onboarding/onboarding-context";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
-import { useSettings } from "../settings/settings-context";
+import { type PendingWebPage, useSettings } from "../settings/settings-context";
 import { useWindowPage } from "../window/window-page-context";
 import { watchAgentWorkflows } from "../workflows/agent-workflow-toast";
 import { useServerSwitch } from "./server-switch";
@@ -26,9 +26,9 @@ import { activeServerId, serversPort } from "./servers-port";
 const ServerSelection = createSimpleContext({
   name: "Server selection",
   init: () => {
-    const { servers, setServers, beginServerSelection } = useServers();
+    const { servers, setServers, beginServerSelection, activeServerId: scopedServerId } = useServers();
     const { pendingInviteUrl, setPendingInviteUrl, saveSetup } = useSetup();
-    const { setSkillsMarketplaceOpen } = useSettings();
+    const { setSkillsMarketplaceOpen, pendingWebPage, setPendingWebPage } = useSettings();
     const { disconnectRemoteDesktopWorkspace } = useRemoteDesktop();
     const {
       setBrowserVisibilitySuspended,
@@ -38,7 +38,7 @@ const ServerSelection = createSimpleContext({
       setPreviousServerId,
       serverOpenTiming,
     } = useServerSwitch();
-    const { agentList, agentSetupOpen, creatingAgent } = useAgents();
+    const { agentList, agentListSettled, activeAgent, agentSetupOpen, creatingAgent } = useAgents();
     const { stopComposerTyping } = useConversationController();
     const { setDirectTyping } = useDirectMessages();
     const { secondaryWindow } = usePlatform();
@@ -168,6 +168,50 @@ const ServerSelection = createSimpleContext({
         agentName: (agentId) => agentList().find((agent) => agent.id === agentId)?.name,
         open: (workflow) => void openNotifiedWorkflow(workflow).catch(() => undefined),
       });
+
+    function refuseWebPage(page: PendingWebPage): void {
+      if (pendingWebPage() !== page) return;
+      setPendingWebPage(null);
+      actionToast.error(currentText().t("browser.outsideLink.noAgent"));
+    }
+
+    const scopeServerId = untrack(scopedServerId);
+    let serverRequestedFor: PendingWebPage | null = null;
+    if (!secondaryWindow)
+      createEffect(
+        () => ({
+          page: pendingWebPage(),
+          server: servers().find((server) => server.active),
+          settled: agentListSettled(),
+          agentId: activeAgent()?.id ?? agentList()[0]?.id,
+        }),
+        ({ page, server, settled, agentId }) => {
+          if (!page || page.agentId !== null || !server || server.id !== scopeServerId) return;
+          if (server.kind === "remote") {
+            if (serverRequestedFor === page) return;
+            serverRequestedFor = page;
+            const local = servers().find((entry) => entry.kind === "local");
+            if (!local) {
+              refuseWebPage(page);
+              return;
+            }
+            void selectServer(local.id, false).then(
+              (selected) => {
+                if (!selected) refuseWebPage(page);
+              },
+              () => refuseWebPage(page),
+            );
+            return;
+          }
+          if (!settled) return;
+          if (!agentId) {
+            refuseWebPage(page);
+            return;
+          }
+          setPendingWebPage({ url: page.url, agentId });
+          setPendingAgentSelection(agentId);
+        },
+      );
 
     async function joinServer(input: { inviteUrl: string }): Promise<void> {
       const analytics = desktopAnalytics.scope();

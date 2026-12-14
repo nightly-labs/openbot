@@ -118,6 +118,8 @@ export const messages = {
     "OpenBot nie użył zapisanych danych logowania, ponieważ nie mógł odczytać Twojego menedżera haseł.",
   "browser.error.openAddress": "Nie udało się otworzyć adresu w tej karcie.",
   "browser.error.channelNoBrowserMember": "Żaden członek nie może otworzyć nowej karty w tym kanale.",
+  "browser.outsideLink.noAgent": "Dodaj agenta, aby otwierać linki internetowe w OpenBot.",
+  "browser.outsideLink.browserOff": "Przeglądarka nie jest dostępna dla tego agenta, więc link się nie otworzył.",
   "browser.error.closeTab": "Nie udało się zamknąć karty przeglądarki.",
   "browser.error.reloadTab": "Nie udało się odświeżyć karty przeglądarki.",
   "browser.error.stopLoading": "Nie udało się zatrzymać wczytywania strony.",

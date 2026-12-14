@@ -2354,6 +2354,10 @@ export const IPC_ENDPOINTS = {
     takePendingListing: request<undefined, MarketplaceListingLink | null>()("marketplace:take-pending-listing"),
     openListing: event<MarketplaceListingLink>()("marketplace:open-listing"),
   },
+  webPages: {
+    takePending: request<undefined, string | null>()("web-pages:take-pending"),
+    open: event<string>()("web-pages:open"),
+  },
   host: {
     getStatus: request<undefined, HostStatus>()("host:get-status"),
     configure: request<ConfigureHostInput, HostStatus>()("host:configure"),
@@ -2478,6 +2482,7 @@ export const IPC_GROUP_PATHS = {
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",
+  webPages: "webPages",
   host: "host",
   events: "events",
   remoteDesktop: "remoteDesktop",

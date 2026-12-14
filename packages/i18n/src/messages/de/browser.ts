@@ -119,6 +119,9 @@ export const messages = {
     "OpenBot hat keine gespeicherten Zugangsdaten verwendet, weil dein Passwort-Manager nicht gelesen werden konnte.",
   "browser.error.openAddress": "Die Adresse konnte in diesem Tab nicht geöffnet werden.",
   "browser.error.channelNoBrowserMember": "Kein Mitglied kann in diesem Kanal einen neuen Tab öffnen.",
+  "browser.outsideLink.noAgent": "Füge einen Agenten hinzu, um Weblinks in OpenBot zu öffnen.",
+  "browser.outsideLink.browserOff":
+    "Der Browser ist für diesen Agenten nicht verfügbar, daher wurde der Link nicht geöffnet.",
   "browser.error.closeTab": "Der Browser-Tab konnte nicht geschlossen werden.",
   "browser.error.reloadTab": "Der Browser-Tab konnte nicht neu geladen werden.",
   "browser.error.stopLoading": "Das Laden der Seite konnte nicht gestoppt werden.",

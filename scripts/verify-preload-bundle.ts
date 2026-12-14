@@ -3,6 +3,11 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import {
+  BROWSER_PASSKEY_ARGUMENT,
+  BROWSER_PASSKEY_CHANNEL,
+  type BrowserPasskeyRequest,
+} from "@openbot/contracts/browser-passkey";
+import {
   groupApiMethodName,
   IPC_ENDPOINTS,
   IPC_GROUP_PATHS,
@@ -38,6 +43,11 @@ interface ExpectedMethod {
   readonly channel: string;
   readonly kind: IpcEndpoint["kind"];
 }
+
+type PageRelay =
+  | { readonly kind: "none" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "relay"; readonly send: (request: BrowserPasskeyRequest) => void };
 
 interface PreloadRun {
   readonly worlds: ReadonlyMap<string, unknown>;
@@ -95,6 +105,21 @@ for (const fileName of ["browserPage.cjs", "browserServiceWorker.cjs"]) {
   ) {
     failures.push(`${fileName} must run exactly one function in the page world.`);
   }
+  if (pageRelay(pageScript).kind !== "none") {
+    failures.push(`${fileName} must not give the page a passkey relay without ${BROWSER_PASSKEY_ARGUMENT}.`);
+  }
+}
+
+const passkeyPage = runPreload("browserPage.cjs", [BROWSER_PASSKEY_ARGUMENT]);
+const passkeyRelay = pageRelay(passkeyPage.mainWorldScripts[0]);
+if (passkeyPage.worlds.size > 0 || passkeyPage.calls.length > 0 || passkeyRelay.kind !== "relay") {
+  failures.push(`browserPage.cjs with ${BROWSER_PASSKEY_ARGUMENT} must give the page only a passkey relay.`);
+} else {
+  passkeyRelay.send({ kind: "get", publicKey: { challenge: "AA" } });
+  const used = passkeyPage.calls.map((c) => `${c.method} ${c.channel}`);
+  if (used.length !== 1 || used[0] !== `invoke ${BROWSER_PASSKEY_CHANNEL}`) {
+    failures.push(`The passkey relay must invoke only ${BROWSER_PASSKEY_CHANNEL}; it used: ${used.join(", ")}.`);
+  }
 }
 
 if (failures.length > 0) {
@@ -103,7 +128,20 @@ if (failures.length > 0) {
 }
 logger.info(`The built preload exposes ${exposed.size} methods, and each one matches its endpoint.`);
 
-function runPreload(fileName: string): PreloadRun {
+function pageRelay(script: unknown): PageRelay {
+  if (!isPlainObject(script) || !("args" in script) || !Array.isArray(script.args)) return { kind: "invalid" };
+  const relay = script.args[1];
+  if (relay === undefined || relay === null) return { kind: "none" };
+  if (typeof relay !== "function") return { kind: "invalid" };
+  return {
+    kind: "relay",
+    send: (request) => {
+      relay(request);
+    },
+  };
+}
+
+function runPreload(fileName: string, argv: readonly string[] = []): PreloadRun {
   const source = readFileSync(resolve(PRELOAD_DIRECTORY, fileName), "utf8");
   if (/\bimport\s*\(/.test(source)) failures.push(`${fileName} calls import().`);
   for (const [, specifier] of source.matchAll(/\brequire\(([^)]*)\)/g)) {
@@ -144,7 +182,7 @@ function runPreload(fileName: string): PreloadRun {
     module,
     exports: module.exports,
     window,
-    process: { arch: process.arch },
+    process: { arch: process.arch, argv: [...argv] },
     console,
     URL,
     URLSearchParams,

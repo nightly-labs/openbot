@@ -40,6 +40,7 @@ import {
   decodeNotificationOpenedEvent,
   decodeNotificationPreference,
   decodePendingMarketplaceListing,
+  decodePendingWebPage,
   decodeProviderDetectionSettings,
   decodeSentMessageStats,
   decodeUpdatePreference,
@@ -756,6 +757,28 @@ describe("pending Marketplace listing", () => {
     ["an id that is not text", { kind: "agent", id: 42 }],
   ])("refuses %s", (_name, value) => {
     expect(decodePendingMarketplaceListing(value)).toBeNull();
+  });
+});
+
+describe("pending web page", () => {
+  it.each([
+    ["an https page", "https://example.com/path?q=1#top", "https://example.com/path?q=1#top"],
+    ["an http page", "http://localhost:3000", "http://localhost:3000/"],
+  ])("keeps %s", (_name, value, expected) => {
+    expect(decodePendingWebPage(value)).toBe(expected);
+  });
+
+  it.each([
+    ["no link", null],
+    ["a number", 42],
+    ["a relative path", "/account"],
+    ["a script address", "javascript:alert(1)"],
+    ["a file address", "file:///etc/passwd"],
+    ["a data address", "data:text/html,hi"],
+    ["an OpenBot link", "openbot://plugins/notes"],
+    ["an address over the limit", `https://example.com/${"a".repeat(32_768)}`],
+  ])("refuses %s", (_name, value) => {
+    expect(decodePendingWebPage(value)).toBeNull();
   });
 });
 

@@ -3946,6 +3946,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return () => undefined;
       },
     },
+    webPages: {
+      takePending: async () => null,
+      onOpen: (listener) => {
+        void listener;
+        return () => undefined;
+      },
+    },
     host: mockTeam.host,
     events: mockEvents,
     hostAdmin: {

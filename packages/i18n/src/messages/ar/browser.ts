@@ -125,6 +125,8 @@ export const messages = {
     "لم يستخدم OpenBot بيانات تسجيل دخول محفوظة لأنه تعذّر عليه قراءة مدير كلمات المرور.",
   "browser.error.openAddress": "تعذّر فتح العنوان في علامة التبويب هذه.",
   "browser.error.channelNoBrowserMember": "لا يمكن لأي عضو فتح علامة تبويب جديدة في هذه القناة.",
+  "browser.outsideLink.noAgent": "أضف وكيلًا لفتح روابط الويب في OpenBot.",
+  "browser.outsideLink.browserOff": "المتصفح غير متاح لهذا الوكيل، لذلك لم يُفتح الرابط.",
   "browser.error.closeTab": "تعذّر إغلاق علامة تبويب المتصفح.",
   "browser.error.reloadTab": "تعذّرت إعادة تحميل علامة تبويب المتصفح.",
   "browser.error.stopLoading": "تعذّر إيقاف تحميل الصفحة.",

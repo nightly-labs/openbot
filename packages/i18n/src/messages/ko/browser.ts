@@ -113,6 +113,8 @@ export const messages = {
     "비밀번호 관리자를 읽을 수 없어서 OpenBot이 저장된 로그인 정보를 사용하지 않았어요.",
   "browser.error.openAddress": "이 탭에서 주소를 열 수 없어요.",
   "browser.error.channelNoBrowserMember": "이 채널에서는 새 탭을 열 수 있는 멤버가 없어요.",
+  "browser.outsideLink.noAgent": "OpenBot에서 웹 링크를 열려면 에이전트를 추가하세요.",
+  "browser.outsideLink.browserOff": "이 에이전트는 브라우저를 쓸 수 없어서 링크를 열지 못했어요.",
   "browser.error.closeTab": "브라우저 탭을 닫을 수 없어요.",
   "browser.error.reloadTab": "브라우저 탭을 새로고침할 수 없어요.",
   "browser.error.stopLoading": "페이지 로딩을 중지할 수 없어요.",

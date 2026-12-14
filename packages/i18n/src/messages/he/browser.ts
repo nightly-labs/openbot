@@ -120,6 +120,8 @@ export const messages = {
     "OpenBot לא השתמש בפרטי התחברות שמורים כי לא הצליח לקרוא את מנהל הסיסמאות.",
   "browser.error.openAddress": "לא ניתן לפתוח את הכתובת בלשונית הזו.",
   "browser.error.channelNoBrowserMember": "אף חבר לא יכול לפתוח לשונית חדשה בערוץ הזה.",
+  "browser.outsideLink.noAgent": "הוסיפו סוכן כדי לפתוח קישורי אינטרנט ב-OpenBot.",
+  "browser.outsideLink.browserOff": "הדפדפן אינו זמין לסוכן הזה, ולכן הקישור לא נפתח.",
   "browser.error.closeTab": "לא ניתן לסגור את לשונית הדפדפן.",
   "browser.error.reloadTab": "לא ניתן לטעון מחדש את לשונית הדפדפן.",
   "browser.error.stopLoading": "לא ניתן לעצור את טעינת הדף.",

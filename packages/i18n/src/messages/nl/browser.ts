@@ -123,6 +123,8 @@ export const messages = {
     "OpenBot heeft geen opgeslagen login gebruikt, omdat je wachtwoordmanager niet gelezen kon worden.",
   "browser.error.openAddress": "Kan het adres niet openen in dit tabblad.",
   "browser.error.channelNoBrowserMember": "Geen lid kan een nieuw tabblad openen in dit kanaal.",
+  "browser.outsideLink.noAgent": "Voeg een agent toe om weblinks in OpenBot te openen.",
+  "browser.outsideLink.browserOff": "De browser is niet beschikbaar voor deze agent, dus de link is niet geopend.",
   "browser.error.closeTab": "Kan het browsertabblad niet sluiten.",
   "browser.error.reloadTab": "Kan het browsertabblad niet opnieuw laden.",
   "browser.error.stopLoading": "Kan het laden van de pagina niet stoppen.",

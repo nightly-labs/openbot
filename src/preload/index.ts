@@ -256,6 +256,7 @@ import {
   decodePendingAgentTemplate,
   decodePendingListing,
   decodePendingMarketplaceListing,
+  decodePendingWebPage,
   decodeProviderDetectionSettings,
   decodeReferralState,
   decodeRemoteDesktopSetupFromMain,
@@ -1898,6 +1899,10 @@ const openbotApi: OpenBotDesktopApi = {
   marketplace: bridgeGroup(IPC_ENDPOINTS.marketplace, {
     takePendingListing: decodePendingMarketplaceListing,
     openListing: dropInvalid(decodePendingMarketplaceListing),
+  }),
+  webPages: bridgeGroup(IPC_ENDPOINTS.webPages, {
+    takePending: decodePendingWebPage,
+    open: dropInvalid(decodePendingWebPage),
   }),
   host: bridgeGroup(IPC_ENDPOINTS.host, {
     getStatus: decodeHostStatus,
