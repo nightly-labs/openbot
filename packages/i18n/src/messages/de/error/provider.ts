@@ -746,6 +746,12 @@ export const messages = {
   "error.provider.museSignIn": "Melde dich auf dem Host-Computer bei Muse an, um fortzufahren.",
   "error.provider.inceptionSignIn": "Füge einen Inception-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.deepseekSignIn": "Füge einen DeepSeek-API-Schlüssel hinzu, um fortzufahren.",
+  "error.provider.openrouterKeyLimit":
+    "Diese Anfrage überschreitet das Ausgabenlimit des gespeicherten OpenRouter-API-Schlüssels. Prüfe das Limit in OpenRouter unter „Keys“.",
+  "error.provider.openrouterInFlightBudget":
+    "Deine laufenden Anfragen haben das vorübergehende Ausgabenlimit von OpenRouter erreicht. Warte kurz und versuche es erneut.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter hat diese Anfrage abgelehnt. Prüfe in OpenRouter das Limit des API-Schlüssels unter „Keys“ und das Guthaben unter „Credits“. Du kannst auch ein günstigeres Modell ausprobieren.",
   "error.provider.openrouterSignIn": "Füge einen OpenRouter-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.terminalLoginFailed":
     "Das Anmeldeterminal konnte nicht geöffnet werden. Öffne die Anbieter-CLI auf diesem Host, melde dich dort an und aktualisiere dann die Anbieter.",

@@ -697,6 +697,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museSignIn": "Sign in to Muse on the host computer to continue.",
   "error.provider.inceptionSignIn": "Add an Inception API key to continue.",
   "error.provider.deepseekSignIn": "Add a DeepSeek API key to continue.",
+  "error.provider.openrouterKeyLimit":
+    "This request exceeds the spending limit for the saved OpenRouter API key. Check the limit on the Keys page in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Your active requests reached the temporary OpenRouter spending limit. Wait a moment, then try again.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter refused this request. In OpenRouter, check the API key limit under Keys and the balance under Credits. You can also try a less expensive model.",
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",

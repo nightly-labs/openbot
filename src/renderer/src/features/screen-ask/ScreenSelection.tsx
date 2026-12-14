@@ -1,9 +1,10 @@
 import type { AgentDockAgent, ScreenAskRect } from "@openbot/contracts/ipc";
 import { IconButton, Scan, X } from "@openbot/ui";
 import { avatarHeadColor } from "@openbot/ui/bloub-avatar";
-import { WorkflowCursor } from "@openbot/ui/features/workflows/workflow-presence";
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
+import { agentPointerImage } from "../../agent-pointer";
+import { ScreenShortcutWelcome } from "./ScreenShortcutWelcome";
 import { type ScreenPoint, selectionBetween } from "./screen-targets";
 
 interface Drag {
@@ -16,7 +17,43 @@ interface Drag {
 
 const MIN_SIDE = 6;
 const GRAB = 10;
-const CURSOR_SCALE = 2;
+const NAME_OFFSET = 18;
+const EDGE_GAP = 6;
+
+function ScreenAgentCursor(props: { agent: AgentDockAgent; at: ScreenPoint; view: { width: number; height: number } }) {
+  const color = createMemo(() =>
+    avatarHeadColor(props.agent.avatarSeed, props.agent.avatarHue, props.agent.avatarColor),
+  );
+  const image = createMemo(() => agentPointerImage(color()));
+  const [size, setSize] = createSignal({ width: 0, height: 0 });
+  let label!: HTMLSpanElement;
+
+  onSettled(() => {
+    const observer = new ResizeObserver(() => {
+      setSize({ width: label.offsetWidth, height: label.offsetHeight });
+    });
+    observer.observe(label);
+    return () => observer.disconnect();
+  });
+
+  return (
+    <div
+      class="screen-selection-cursor"
+      aria-hidden="true"
+      data-flip-x={props.at.x + NAME_OFFSET + size().width + EDGE_GAP > props.view.width ? "" : undefined}
+      data-flip-y={props.at.y + NAME_OFFSET + size().height + EDGE_GAP > props.view.height ? "" : undefined}
+      style={{
+        translate: `${props.at.x}px ${props.at.y}px`,
+        "--screen-cursor-image": image(),
+        "--screen-name-offset": `${NAME_OFFSET}px`,
+      }}
+    >
+      <span ref={label} class="screen-selection-name" style={{ background: color() }}>
+        {props.agent.name}
+      </span>
+    </div>
+  );
+}
 
 function handle(rect: ScreenAskRect | null, point: ScreenPoint) {
   if (!rect) return null;
@@ -39,6 +76,8 @@ function clamp(value: number, max: number): number {
 }
 
 export function ScreenSelection(props: {
+  welcome: boolean;
+  onDismissWelcome: () => void;
   view: { width: number; height: number };
   workArea: ScreenAskRect;
   cursor: ScreenPoint;
@@ -60,10 +99,6 @@ export function ScreenSelection(props: {
     if (cursorAgent()) return "none";
     return handle(props.selection, pointer())?.cursor ?? "crosshair";
   };
-  const cursorRoom = ({ x, y }: ScreenPoint) => ({
-    right: (props.view.width - x) / CURSOR_SCALE,
-    bottom: (props.view.height - y) / CURSOR_SCALE,
-  });
   const hintAtBottom = () => props.cursor.y < props.workArea.y + 104;
   const hintY = () => (hintAtBottom() ? props.workArea.y + props.workArea.height - 70 : props.workArea.y + 22);
   const sizePosition = ({ x, y, width, height }: ScreenAskRect) => {
@@ -72,6 +107,10 @@ export function ScreenSelection(props: {
     return { left: `${center - x}px`, top: `${top}px` };
   };
   let surface!: HTMLDivElement;
+  function dismissWelcome() {
+    props.onDismissWelcome();
+    surface.focus();
+  }
   let drag: Drag | null = null;
   const pointOf = (event: PointerEvent) => ({
     x: clamp(event.clientX, props.view.width),
@@ -81,6 +120,7 @@ export function ScreenSelection(props: {
   function begin(event: PointerEvent & { currentTarget: HTMLDivElement }) {
     if (props.disabled || drag || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
+    props.onDismissWelcome();
     event.currentTarget.setPointerCapture(event.pointerId);
     const start = pointOf(event);
     const grabbed = handle(props.selection, start);
@@ -145,8 +185,9 @@ export function ScreenSelection(props: {
       const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
       const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
       if (event.key === "Enter") {
-        const rect = highlighted();
         event.preventDefault();
+        if (props.welcome) return dismissWelcome();
+        const rect = highlighted();
         if (rect) props.onSelect(rect);
       } else if (dx || dy) {
         event.preventDefault();
@@ -182,7 +223,7 @@ export function ScreenSelection(props: {
         class="screen-selection"
         role="application"
         aria-label={t("agent.screenAsk.title")}
-        style={{ cursor: cursor(), "--screen-cursor-scale": CURSOR_SCALE }}
+        style={{ cursor: cursor() }}
         onPointerEnter={update}
         onPointerDown={begin}
         onPointerMove={update}
@@ -220,18 +261,13 @@ export function ScreenSelection(props: {
           )}
         </Show>
         <Show when={cursorAgent()}>
-          {(agent) => (
-            <WorkflowCursor
-              name={agent().name}
-              color={avatarHeadColor(agent().avatarSeed, agent().avatarHue, agent().avatarColor)}
-              at={pointer()}
-              glide={0}
-              room={cursorRoom}
-            />
-          )}
+          {(agent) => <ScreenAgentCursor agent={agent()} at={pointer()} view={props.view} />}
         </Show>
       </div>
-      <Show when={!props.selection && !dragged()}>
+      <Show when={props.welcome}>
+        <ScreenShortcutWelcome onDismiss={dismissWelcome} />
+      </Show>
+      <Show when={!props.welcome && !props.selection && !dragged()}>
         <div
           class="screen-selection-hint"
           data-near={

@@ -712,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "Zaloguj się do Muse na komputerze hosta, aby kontynuować.",
   "error.provider.inceptionSignIn": "Dodaj klucz API Inception, aby kontynuować.",
   "error.provider.deepseekSignIn": "Dodaj klucz API DeepSeek, aby kontynuować.",
+  "error.provider.openrouterKeyLimit":
+    "To żądanie przekracza limit wydatków zapisanego klucza API OpenRouter. Sprawdź limit na stronie Keys w OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Aktywne żądania osiągnęły tymczasowy limit wydatków w OpenRouter. Poczekaj chwilę i spróbuj ponownie.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter odrzucił to żądanie. W OpenRouter sprawdź limit klucza API w sekcji Keys i saldo w sekcji Credits. Możesz też wypróbować tańszy model.",
   "error.provider.openrouterSignIn": "Dodaj klucz API OpenRouter, aby kontynuować.",
   "error.provider.terminalLoginFailed":
     "Nie można otworzyć terminala logowania. Otwórz CLI dostawcy na tym hoście, zaloguj się tam, a potem odśwież dostawców.",

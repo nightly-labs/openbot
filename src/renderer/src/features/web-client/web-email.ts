@@ -3,8 +3,10 @@ import {
   type AttachmentDataInput,
   type DraftAttachment,
   EMAIL_LIMITS,
+  type EmailAttachmentInput,
   type EmailInlinePicture,
   emailInlinePictureType,
+  isEmailPdf,
   type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
@@ -17,6 +19,7 @@ import {
   emailTemplatesEvent,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { base64ToBytes } from "@openbot/team-client/base64";
 import {
   decodeRemoteEmailAccountResult,
   decodeRemoteEmailApplyResult,
@@ -65,6 +68,8 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
   const post = <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> =>
     options.request()("POST", path, decode, decodeTeamProtocolV2Json(body));
   const save = createWebFileSaver();
+  const attachment = (input: EmailAttachmentInput) =>
+    options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input));
   return {
     settings: () => post(EMAIL_ROUTES.settings, decodeRemoteEmailSettings, {}),
     setSettings: (input) => post(EMAIL_ROUTES.setSettings, decodeRemoteEmailSettings, input),
@@ -92,13 +97,16 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
     async saveAttachment(input) {
-      save(await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)));
+      save(await attachment(input));
       return true;
     },
-    inlinePicture: async (input) =>
-      inlinePictureOf(
-        await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)),
-      ),
+    async previewPdf(input) {
+      const bytes = base64ToBytes((await attachment(input)).base64);
+      if (!isEmailPdf(bytes)) return null;
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      return { url, release: () => URL.revokeObjectURL(url) };
+    },
+    inlinePicture: async (input) => inlinePictureOf(await attachment(input)),
     addFiles: async (files) => options.importFiles(await Promise.all(files.map(fileData))),
     discardFiles(ids) {
       for (const id of ids) void options.discardFile(id).catch(() => undefined);

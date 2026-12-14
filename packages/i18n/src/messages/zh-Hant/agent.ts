@@ -45,6 +45,9 @@ export const messages = {
   "agent.deleteUndo.title": "已刪除 {name}",
   "agent.deleteUndo.action": "收回",
   "agent.screenAsk.title": "詢問螢幕內容",
+  "agent.screenAsk.welcome":
+    "在任意應用中選擇想提問的區域，例如圖表或錯誤訊息。輸入或說出你的問題。傳送問題時，助手收到的圖片只包含你選擇的區域。",
+  "agent.screenAsk.startSelection": "選擇區域",
   "agent.screenAsk.select": "點選高亮區域，或拖動以選擇區域",
   "agent.screenAsk.question": "詢問所選內容…",
   "agent.screenAsk.reselect": "選擇其他區域",

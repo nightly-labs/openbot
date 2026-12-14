@@ -697,14 +697,15 @@ function runs its current batch on the main D1, so production does not change. W
 these statements use `hostTruth`:
 
 - The statements of the functions below.
-- The SCIM active change (`scimSetActive`) and the inactive check of the company sign-in.
+- Each statement of `CompanySignInService` on a host table. See
+  [Company sign-in in `write` mode](#company-sign-in-in-write-mode).
 - Every host read through `#hosts` in the two classes: `#bindingHost`, the link read of
   `redeemMobileConnectLink`, `listMobileAuthDevices`, `listAccountSessions`, `scimUser` and the
   domain read of the company sign-in.
 - The link writes of `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`. See
   [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode).
 
-The other host writes of these two classes still use the main D1; the `write` step moves them.
+The other host writes of `D1AuthRepository` still use the main D1; the `write` step moves them.
 
 - `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
   write the session, the mobile session and the ticket use in one batch on the main D1. There is no
@@ -732,6 +733,94 @@ one main D1. A trigger on the local `HOST_DB` makes the second write fail. It ch
   company user with the same user and no second user.
 
 It writes `.openbot-build/host-d1-ordered-writes/report.json`.
+
+#### Company sign-in in `write` mode
+
+The `openbot-hosts` migrations (`apps/auth-api/migrations-hosts/0001_host_tables.sql`) create
+`company_sign_in_connections`, `company_sign_in_domains`, `company_sign_in_users`,
+`remote_memberships` and `remote_hosts`. With the `hostTruth` option, `CompanySignInService` sends
+each statement on these tables to the `HOST_DB` primary (`#hosts`, which is
+`primaryD1(hostTruth)`):
+
+- The connection and domain reads: `usesCompanySignIn`, `startSignIn`, `scimConnection`, the
+  connection read of `settings` and the connection check of the sign-in finish.
+- The reads that decide a write: the owner read of `remote_hosts` (`#requireOwner`), the domain
+  read of `#requireFreeDomains`, the inactive check of the sign-in finish and the
+  `remote_memberships` read of the SCIM user change.
+- The connection writes: `setEnabled`, `remove`, `createScimToken` and `revokeScimToken`.
+- The connection test (`#saveTestedConnection`): the connection upsert, the domain delete and the
+  domain inserts. These statements are all on host tables, so they stay one batch, on `HOST_DB`.
+  When the batch fails, no row changes, and the owner tests the connection again.
+- The `company_sign_in_users` writes of `scimCreate` and `scimSetActive`.
+
+The service uses no replica session on either database, so it gives no bookmark to a
+`withSession` call. These tables are not on `HOST_DB` and stay on the main D1: `users`,
+`auth_sessions`, `company_sign_in_flows`, `company_sign_in_codes`, `company_sign_in_identities`,
+`email_login_challenges` and the session directory rows.
+
+Without the option, `#hosts` is the same `DB` object as before, and each function sends the same
+SQL in the same order to the main D1.
+
+Order of each split, with the option:
+
+- Sign-in finish (the join path): read the connection and the domain on `HOST_DB`, then write the
+  identity and the user on the main D1, then read the inactive company user on `HOST_DB`. Then
+  `joinByCompanySignIn` reads and writes the membership on the `HOST_DB` primary (see
+  [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode)), and the service writes
+  the exchange code on the main D1. Then the service reads the inactive company user on the
+  `HOST_DB` primary again. When the user is now inactive, the service marks the code redeemed and
+  gives no code. When the join fails, the service gives no code. The user and the identity stay,
+  and the next sign-in finds them.
+- SCIM deactivate (`scimSetActive` with `active` false): consume the sign-in challenges, then revoke
+  the sessions, the exchange codes and the email challenges in one batch on the main D1. Then read
+  the active membership on `HOST_DB` and revoke it through `changeMembership` (one batch on
+  `HOST_DB`). Then flush the session revocations. Then write the inactive company user on `HOST_DB`.
+  Then revoke the sessions and the exchange codes on the main D1 again, and flush again. A company
+  sign-in can read the company user as active before the inactive write and make a code or a
+  session after the first revoke. The second revoke stops a code or a session that it makes before
+  the second revoke. A code that it makes after the second revoke is also after the inactive write,
+  so the second inactive read of the sign-in finish sees the inactive user and refuses the code.
+  Thus a SCIM deactivate that succeeds leaves no live session. When the inactive write fails, the sessions and the membership are revoked, the
+  company user stays active on `HOST_DB`, and the SCIM call fails. The SCIM user read then shows the
+  user as active, so the next SCIM change from the provider calls `scimSetActive` again
+  (`company-sign-in-scim.ts` compares the request with the `HOST_DB` value). Each step can run
+  again, and the retry writes the inactive company user. Until the retry, a company sign-in of this
+  user can finish, because the inactive check reads `HOST_DB`; the retry revokes that session too.
+  Without the option, the order does not change: the inactive company user first, then the revoke.
+  The inactive write is last in `write` mode because a SCIM retry does not call `scimSetActive`
+  when the `HOST_DB` value already shows the change: an inactive company user with live sessions
+  would then stay so.
+- SCIM activate (`scimSetActive` with `active` true): write the active company user on `HOST_DB`,
+  then join through `joinByCompanySignIn`. This is the same order as without the option. When the
+  join fails, the company user is active and the membership does not change, as without the
+  option.
+- `scimCreate`: see [Ordered writes in `write` mode](#ordered-writes-in-write-mode).
+
+`bun run test:host-d1-write-company-sign-in`
+(`apps/auth-api/scripts/host-d1-write-company-sign-in-e2e.ts`) runs the service with a fake OIDC
+provider (an injected `fetch` that signs the ID token) and a real `RemoteControlPlane`, on a local
+main D1 and a local `HOST_DB`. It runs the connection test, the settings, the enable, the SCIM
+token, the sign-in with the join and the code exchange, `scimCreate`, the SCIM deactivate, a
+refused sign-in, the SCIM activate, the token revoke, the disable and the remove. Without the
+option, the host rows are on the main D1; the test sees no statement on `HOST_DB` and compares the
+main SQL of each flow with `host-d1-write-company-sign-in.unset.json`. `--write-baseline` writes
+that file again. With the option, the host rows are only on `HOST_DB`, and the test checks that:
+
+- Each flow gives the same result and the same host rows as without the option.
+- The main D1 gets no statement on a host table, and each company sign-in and owner statement runs
+  on the `HOST_DB` primary.
+- The SCIM deactivate revokes on the main D1 before it writes the inactive company user on
+  `HOST_DB`.
+- A session that a sign-in makes before the inactive write is revoked by the same SCIM deactivate.
+- A sign-in that writes its code after the inactive write and the revoke fails with
+  `company_account_disabled`. Its code is redeemed, and the exchange gives no session.
+- A failed inactive write leaves the sessions revoked and the company user active. The SCIM read
+  shows the user as active, and a retry writes the inactive company user.
+- A failed company user write of `scimCreate` keeps the user without a company user, and a retry
+  completes it with no second user.
+- A failed connection test batch on `HOST_DB` changes no connection or domain row.
+
+It writes `.openbot-build/host-d1-write-company-sign-in/report.json`.
 
 #### Mobile link writes in `write` mode
 
@@ -1114,12 +1203,23 @@ These sites read the gate:
   functions that this step does not move still write `remote_auth_events`, and old rows from before
   the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
   A host prune failure writes a warning and does not stop the main retention result.
+- The five-minute cron runs `pruneExpiredRemoteSessions` on it, after the main prune of
+  `remote_sessions`. The retention run at minute 35 does the same after `pruneExpiredAuthData`, and
+  adds the host count to `remoteSessions` of the retention log. The host prune uses the same
+  statements as the main prune: a `DELETE` of the rows that the `expires_at` or `ended_at` index
+  finds, with `LIMIT` and a bounded number of chunks, on the `HOST_DB` primary. The main prune still
+  runs, because old main rows from before the switch stay there. A host prune failure writes a
+  warning and does not stop the main result.
 - The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
   (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
   `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.
-- `request-auth.ts` gives it as `hostTruth` to `D1AuthRepository` and `CompanySignInService`, and
-  gives `hostD1Rows` as the host database of account deletion, the hosted site scope, the hosted
-  site service, the unlinked site adoption, `CreditMediaService` and `GoogleAppsCreditService`.
+- `request-auth.ts` gives it as `hostTruth` to `D1AuthRepository` (also the one of the contact
+  message route), `CompanySignInService`, `SlackAppService` and `DiscordAppService`, and gives
+  `hostD1Rows` as the host database of account deletion, the hosted site scope, the hosted site
+  service, the unlinked site adoption, `CreditMediaService` and `GoogleAppsCreditService`.
+- `AccountLive` (`account-live-object.ts`) gives it as `hostTruth` to its `D1AuthRepository`.
+- The five-minute cron gives `hostD1Rows` as the `hosts` database of the credit hold sweep
+  (`CreditMediaService`) and of the credit grant sweep (`CreditGrants`).
 - `createHostedBilling` (`hosted-billing.ts`) gives it as `hostTruth` to `BillingService` and
   `HostedServerService`, and gives `hostD1Rows` as the `hosts` database of `BillingService`.
 - The five-minute cron gives `hostD1Rows` to the hosted site cleanup and to the hosted pool read.
@@ -1143,20 +1243,38 @@ own session targets and list cache on its `hosts` database (see
   configuration and get the same bindings. See
   [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
 
-The gate does not set `hostTruth` of `SlackAppService` and `DiscordAppService`. The blockers in
-[Blockers for `write` mode](#blockers-for-write-mode) that are still open stop `write` mode, so the
-gate alone is not `write` mode.
+The credit services read the server owner (`remote_hosts`) on their `hosts` database:
+`#serverOwner` and `#displayServerOwner` of `CreditMediaService`, `#withAccounts` of
+`CreditSpending` and `#withAccount` of `CreditGrants`. `CreditMediaService` gives its `hosts` to
+`CreditSpending` and `CreditGrants`. No statement joins `remote_hosts` with a main or billing
+table. In `write` mode, `hosts` is the `HOST_DB` binding, so the owner read of `#serverOwner` (the
+owner welcome hold) and of `#displayServerOwner` (the owner welcome grant of the balance read) runs
+on the `HOST_DB` primary: `#displayServerOwner` uses the replica read of `TOKEN_OWNER_READS` only
+when `hosts` is the main D1. The owner reads of `#withAccounts` and `#withAccount` give only the
+account of an analytics event.
+
+`SlackAppService` and `DiscordAppService` read the owner check of `authorizeUrl` on the database of
+their route writes. In `write` mode it is the `HOST_DB` primary, the same database as the route
+write of `complete`. Without the gate, both are the main D1.
+
+The blockers in [Blockers for `write` mode](#blockers-for-write-mode) that are still open stop
+`write` mode, so the gate alone is not `write` mode.
 
 `bun run test:host-d1-write-outer-wiring` (`apps/auth-api/scripts/host-d1-write-outer-wiring-e2e.ts`)
 runs the Worker routes and crons of the wired sites with a local main D1 and a local `HOST_DB`:
 the account deletion status, the hosted site scope, adoption and list, Google apps credits, the
-SCIM user change, the hosted server list, the billing state, logout, the five-minute cron and the
-Signal cron. With the gate off, each flow sends the same SQL, in the same order, to the same database as
+SCIM user change, the hosted server list, the billing state, logout, the five-minute cron, the
+Signal cron, the credit media balance of a server wallet, the Slack and Discord `authorizeUrl` for
+the owner and for a member, a five-minute cron with an abandoned server credit hold, an expired
+server credit grant and an expired remote session, and the retention cron with an expired remote
+session. With the gate off, each flow sends the same SQL, in the same order, to the same database as
 the code before this step. The baseline is
 `apps/auth-api/scripts/host-d1-write-outer-wiring.unset.json`; `--write-baseline` writes it again.
 With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1,
 the flows give the same results as with the gate off, and the Signal cron sends the host outbox
-event. The report is `.openbot-build/host-d1-write-outer-wiring/report.json`.
+event. The only host table statements on the main D1 are the main prunes of `remote_sessions`.
+Both crons delete the expired remote session on the `HOST_DB` primary with a bounded `LIMIT`, and
+the credit sweeps read the server owner on the `HOST_DB` primary. The report is `.openbot-build/host-d1-write-outer-wiring/report.json`.
 
 `bun run test:host-d1-auth-event-outbox` runs the two crons with the local D1 adapter. With the gate
 off (no `HOST_DB`; `HOST_DB` with no host member; `HOST_DB` with the production
@@ -1342,20 +1460,6 @@ Still blocked:
 - `#serversChanged` and `#activeMembersChanged`. Solved: in `write` mode the `INSERT ... SELECT`
   runs on `HOST_DB` and writes `host_auth_events`, see
   [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
-- The host statements of the wired services that still use the main D1 with the gate on. Each
-  one must move to the host database of its service before `write` mode:
-  - `CompanySignInService`: the connection and domain reads and writes on `#database`
-    (`company_sign_in_connections`, `company_sign_in_domains`), the `company_sign_in_users` writes
-    in the batches of the SCIM user change, and the `remote_memberships` read of the join path.
-    These statements are in batches or joins with main tables (`users`, `auth_sessions`), so a
-    move needs a split of each batch.
-  - `CreditMediaService` and `CreditSpending`: the owner reads of `remote_hosts`
-    (`serverOwnerStatement`, `#withAccounts`) use `#database`, not the `hosts` database. The
-    spender checks already use `hosts`.
-  - The five-minute cron deletes old `remote_sessions` rows on the main D1
-    (`pruneExpiredRemoteSessions`). The host copy of these rows has no prune yet.
-  - `SlackAppService` and `DiscordAppService` get no `hostTruth`, and the `D1AuthRepository` of
-    `account-live-object.ts` and of the contact message route gets no `hostTruth`.
 
 The read after the batch of the owner transfer create (`#ownerTransfer`) uses `HOST_DB` when the
 option is set. Without the option it reads as before. This list comes from the review, from the
@@ -1725,6 +1829,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
 - The auth event outbox was tested only with the local D1 adapter, not with a real `openbot-hosts`
   database. The host outbox drain gives no account-live bookmark; the reason that it needs none is
   in [Blockers for `write` mode](#blockers-for-write-mode).
+- The company sign-in in `write` mode was tested only with the local D1 adapter and a fake OIDC
+  provider (`test:host-d1-write-company-sign-in`), not in workerd and not with a real provider.
 - The `RemoteControlPlane` and `HostState` wiring of the gate was tested only with the local D1
   adapter and a fake object context (`test:host-d1-write-rcp-wiring`), not in workerd. The workerd
   tests of `HostState` (`test:host-state-object`, `test:host-state-sessions`) run in CI.
