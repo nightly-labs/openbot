@@ -353,10 +353,10 @@ The mode is `off` when the Worker has no `ACCOUNT_LIVE` binding.
 
 - **Writer notice.** Each writer calls `billingWalletChanged(userId)` after its commit: transfer,
   redeem, purchase, payment reversal, hold, settle and sweep (`#trackSettled`), welcome grant,
-  license grant, grant expiry and the credit move when a host is removed. The notice reads the truth
-  on the primary and sends the snapshot to the object (`billingCopySync`). When that fails, it marks
-  the copy stale (`billingCopyStale`). When that also fails, it counts `billing.stale.failed` at
-  once. The notice runs in `waitUntil`, with at most 6 users at a time, so it never changes or
+  license grant, grant expiry and the credit move when a host is removed. The notice first marks
+  the copy stale (`billingCopyStale`), so a read does not use the old wallet while the truth read
+  is slow. When the mark fails, it counts `billing.stale.failed` at once. Then it reads the truth on
+  the primary and sends the snapshot to the object (`billingCopySync`), which clears the mark. The notice runs in `waitUntil`, with at most 6 users at a time, so it never changes or
   delays the answer of the writer.
 - **Versions.** Each snapshot has `readAt`, the time before the truth read. The object keeps a
   snapshot only when `readAt` is newer than the one it has. A snapshot with the same `readAt` and
@@ -369,7 +369,8 @@ The mode is `off` when the Worker has no `ACCOUNT_LIVE` binding.
   120 s of a wrong display.
 - **Rows written.** A read writes 0 object rows. A sync with new values writes 1 row (the first one
   also creates the table, 2 more rows). A sync with the same values writes 0 rows, or 1 row when the
-  stored `read_at` is older than 60 s.
+  stored `read_at` is older than 60 s. A writer notice writes 2 rows: the stale mark, then the sync
+  that clears it. So each wallet write costs 2 object rows.
 
 The notice is not critical state: the 120 s age limit and the next truth read repair a lost notice.
 So it has no outbox and no retry.
@@ -394,9 +395,11 @@ stale mark limit of 1 s) and reads the copy again:
 - `billing.compare.different.race`: the copy is now `stale` or `changed`, or its read time is later.
   A later write arrived in that time, so the difference was a write in flight. The compare does not
   sync; the writer did.
-- `billing.compare.different` with `billing.diff.<field>`: no later write arrived, or the second
-  read failed. This is a write that did not send its notice, or a write whose sync and stale mark
-  both failed (`billing.stale.failed`). Find the cause. The compare syncs the copy from the truth.
+- `billing.compare.unchecked`: the second read failed, so the compare cannot tell a write in
+  flight from a difference. The compare syncs the copy from the truth.
+- `billing.compare.different` with `billing.diff.<field>`: no later write arrived. This is a write
+  that did not send its notice, or a write whose stale mark failed (`billing.stale.failed`). Find
+  the cause. The compare syncs the copy from the truth.
 
 The wait is in `waitUntil` and does not delay the answer. A copy that only became `old` or
 `expired` during the wait counts as `different`.
@@ -404,16 +407,16 @@ The wait is in `waitUntil` and does not delay the answer. A copy that only becam
 ### Counters
 
 In `session_truth_counters`. The rows that show a problem are written at once:
-`billing.compare.different`, `billing.diff.<field>`, `billing.compare.object_failed`,
+`billing.compare.different`, `billing.diff.<field>`, `billing.compare.unchecked`, `billing.compare.object_failed`,
 `billing.read.unavailable` and `billing.stale.failed`. The other counts stay in the isolate and go
 out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
 
 | Prefix | Values |
 | --- | --- |
-| `billing.compare.` | `same`, `different`, `different.race`, `newer`, `missing`, `stale`, `old`, `changed`, `expired`, `truth_failed`, `object_failed` |
+| `billing.compare.` | `same`, `different`, `different.race`, `unchecked`, `newer`, `missing`, `stale`, `old`, `changed`, `expired`, `truth_failed`, `object_failed` |
 | `billing.diff.` | `balance_tenths`, `welcome_tenths`, `expiring_tenths`, `expiring_at`, `welcome_issued` |
 | `billing.read.` | `object`, `missing`, `stale`, `old`, `changed`, `expired`, `budget`, `truth_failed`, `object_failed`, `cached`, `unavailable` |
-| `billing.sync.` | `written`, `refreshed`, `confirmed`, `older`, `unsure`, `marked_stale` |
+| `billing.sync.` | `written`, `refreshed`, `confirmed`, `older`, `unsure` |
 
 ### Parts
 
@@ -439,7 +442,7 @@ out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
 
 ### E2E results
 
-From `.openbot-build/billing-object/report.json` (17 checks, all pass):
+From `.openbot-build/billing-object/report.json` (18 checks, all pass):
 
 | Action | Wallet reads on D1 | Object rows written |
 | --- | --- | --- |
@@ -448,7 +451,7 @@ From `.openbot-build/billing-object/report.json` (17 checks, all pass):
 | `compare`: read, copy agrees | 2 | 0 |
 | `compare`: read, copy differs (repaired) | 2 | 1 |
 | `read`: 3 reads from a valid copy | 0 | 0 |
-| `read`: transfer of 3 credits, copy below the truth | 2 | 1 |
+| `read`: transfer of 3 credits, copy below the truth | 2 | 2 (stale mark, then sync) |
 | `read`: 2 reads after the debit | 0 or 1 (1 when a read comes before the sync) | 0 |
 | `read`: read with a stale copy | 1 | 1 |
 | `read`: read with a copy older than 120 s | 1 | 1 |
