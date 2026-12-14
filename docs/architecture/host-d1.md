@@ -1097,6 +1097,11 @@ Only the cron reads the gate:
 The gate does not set `hostTruthDatabase` of `RemoteControlPlane`. The blockers below are still
 open, so the gate alone is not `write` mode.
 
+Do not set `host-d1-write` before `RemoteControlPlane` gets `hostTruthDatabase` from this same gate.
+With the gate on and `hostTruthDatabase` unset, the control plane writes owner changes to the main
+D1, but `applyAppsHostChanges` reads the owner from `HOST_DB`. A `HOST_DB` copy that is not current
+gives no owner, so the cron deletes the change and the apps keep the old owner.
+
 `bun run test:host-d1-auth-event-outbox` runs the two crons with the local D1 adapter. With the gate
 off (no `HOST_DB`; `HOST_DB` with no host member; `HOST_DB` with the production
 `TRUTH_ADD_BACK_CUTS`; `host-d1-write` with `HOST_D1_MODE` `off`; `host-d1-write` with no `HOST_DB`),
