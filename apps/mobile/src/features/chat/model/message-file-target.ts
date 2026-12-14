@@ -1,4 +1,4 @@
-import { fileReferenceName, isFileReference } from "@openbot/brand/file-reference";
+import { fileReferenceName, isCodeSpanPathText, isFileReference } from "@openbot/brand/file-reference";
 import { parseFinishedChatMarkdown, walkChatMarkdown } from "./chat-markdown-parser";
 
 export type MessageFileTarget = { kind: "shared"; path: string } | { kind: "workspace"; agentId: string; path: string };
@@ -39,7 +39,7 @@ export function messageFileDirectory(body: string): MessageFileDirectory | null 
 
 export function isMessageFileReference(text: string): boolean {
   const written = text.trim();
-  return isFileReference(written) && !webLink(written);
+  return isFileReference(written) && isCodeSpanPathText(written) && !webLink(written);
 }
 
 export function messageFileTarget(
