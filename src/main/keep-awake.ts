@@ -15,6 +15,10 @@ export class KeepAwake {
     this.#options = options;
   }
 
+  get holding(): boolean {
+    return this.#blocker !== null;
+  }
+
   sync(): void {
     const hold = this.#options.enabled() && (this.#options.onBatteryToo() || !this.#options.onBattery());
     if (hold && this.#blocker === null) {
