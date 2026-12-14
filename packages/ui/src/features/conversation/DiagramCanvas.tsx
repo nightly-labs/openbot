@@ -1,3 +1,4 @@
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createSignal, onSettled } from "solid-js";
 import { useText } from "../../text";
@@ -133,9 +134,9 @@ export function DiagramCanvas(props: { url: string; title: string }) {
             ArrowDown: [0, -KEY_STEP],
           }[event.key];
           if (step) move({ ...camera, x: camera.x + (step[0] ?? 0), y: camera.y + (step[1] ?? 0) }, true);
-          else if (event.key === "+" || event.key === "=") zoomBy(ZOOM_STEP);
-          else if (event.key === "-") zoomBy(1 / ZOOM_STEP);
-          else if (event.key === "0") move(fitted(), true);
+          else if (shortcutKey(event) === "+" || shortcutKey(event) === "=") zoomBy(ZOOM_STEP);
+          else if (shortcutKey(event) === "-") zoomBy(1 / ZOOM_STEP);
+          else if (shortcutKey(event) === "0") move(fitted(), true);
           else return;
           event.preventDefault();
         }}
