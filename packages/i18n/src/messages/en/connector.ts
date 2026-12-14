@@ -473,9 +473,9 @@ export const messages = defineMessages("connector", {
     "OpenBot deletes the key and stops reading this WhatsApp chat. To remove the agent from WhatsApp too, delete it in Settings > Agents.",
   "connector.whatsappAgent.disconnectEffect": "You can no longer write to {name} in WhatsApp.",
   "connector.whatsappAgent.disconnectKept": "The agent and its conversations stay in OpenBot.",
-  "connector.whatsappAgent.legacyLabel": "Legacy: link a number as a device",
-  "connector.whatsappAgent.legacyDescription":
-    "The old way. OpenBot links a WhatsApp number as a linked device with a QR code, and the people you allow can write to it.",
+  "connector.whatsappAgent.modeLabel": "How OpenBot connects to WhatsApp",
+  "connector.whatsappAgent.modeAgents": "Agents in WhatsApp",
+  "connector.whatsappAgent.modeLinked": "Linked number",
   "connector.whatsapp.sendersTitle": "Who can write to {number}",
   "connector.whatsapp.sendersDescription": "These contacts and groups can give work to your agents.",
   "connector.whatsapp.sendersEmpty": "Only you can write. Add a contact or a group.",
