@@ -26,6 +26,8 @@ export const messages = {
   "usage.column.loads": "Caricamenti",
   "usage.column.agents": "Agenti",
   "usage.empty": "Nessun utilizzo registrato nel periodo selezionato.",
+  "usage.cursorPerTurnUnavailable":
+    "Cursor non riporta token né costo per turno tramite la CLI. La quota del piano è in Limiti piano.",
   "usage.summary": "Riepilogo dell’utilizzo",
   "usage.sessions": {
     one: "{sessions} sessione",

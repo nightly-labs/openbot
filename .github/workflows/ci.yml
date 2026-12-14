@@ -1302,6 +1302,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:cursor-usage
 
+      - name: Run the Cursor usage metering E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:cursor-usage-metering
+
       - name: Run the Cursor key accounts E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:cursor-key-accounts
@@ -1500,6 +1504,7 @@ jobs:
             .openbot-build/claude-key-accounts-e2e/
             .openbot-build/claude-stored-sign-in-e2e/
             .openbot-build/cursor-usage-e2e/
+            .openbot-build/cursor-usage-metering-e2e/
             .openbot-build/cursor-key-accounts-e2e/
             .openbot-build/opencode-go-usage-e2e/
             .openbot-build/pi-sign-in-watch-e2e/
