@@ -798,7 +798,7 @@ host row on `HOST_DB` with the read values as parameters. Each host-only guard (
 token and lease, `updated_at`, claim hash, owner) stays in the host statement. With the option,
 each statement of the service that names only host tables also runs on `HOST_DB`: the lifecycle
 claim and release (`#claimLifecycle`, `#releaseLifecycle`), the claim hash lookup of `redeemClaim`,
-`#extendLease`, `#requireRow`, the `tick` reads and writes, the pool machine statements and
+`#extendLease`, `#requireRow`, the idempotency key write of `#reuseUnpaid`, the `tick` reads and writes, the pool machine statements and
 `hosting_webhook_deliveries`. The D1 session targets of the host reads (`replicaD1`, `primaryD1`,
 `statusReadTarget`, `requestRechecksOnPrimary` and the list cache bookmarks) also use `HOST_DB`.
 Without the option, `hostD1(bindings)` gives `bindings.DB`, the same object as the main D1, so these

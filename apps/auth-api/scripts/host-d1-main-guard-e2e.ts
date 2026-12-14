@@ -38,6 +38,7 @@ function check(name: string, passed: boolean, detail?: unknown) {
 class EndedPlans extends BillingService {
   readonly cancelled: string[] = [];
   override readonly subscriptionEnded = () => Effect.succeed(true);
+  override readonly closeCheckout = () => Effect.succeed({ status: "paid" as const });
   override readonly cancelSubscription = (subscriptionId: string) =>
     Effect.sync(() => {
       this.cancelled.push(subscriptionId);
@@ -120,6 +121,7 @@ function world(ordered: boolean): World {
     {
       DB: mainD1,
       HOSTED_SERVERS_ENABLED: "true",
+      HOSTED_SERVERS_ALLOWED_USER_IDS: OWNER,
       BOAT_API_KEY: "boat-key",
       BOAT_WEBHOOK_SECRET: "webhook-secret",
       HOSTED_SERVER_TEMPLATE: "tpl_1",
@@ -978,6 +980,22 @@ async function redeemClaim() {
     { flushes: lost.notices.flushes },
   );
   lost.close();
+  const moved = await ordered(seed);
+  moved.hooks.host = async (query) => {
+    if (query.includes("claim_redeemed_at = COALESCE(claim_redeemed_at, ?)"))
+      moved.host.prepare("UPDATE hosted_servers SET owner_user_id = 'other' WHERE server_id = 'i1'").run();
+  };
+  const movedExit = await redeem(moved);
+  check(
+    "redeemClaim: when the owner changes before step 2, the claim is refused and the revoke of step 1 is sent",
+    Exit.isFailure(movedExit) &&
+      serverRow(moved, "i1").claim_redeemed_at === null &&
+      sessionState(moved, "sess_i1") === "sess_i1:revoked" &&
+      liveSessions(moved) === 0 &&
+      moved.notices.flushes === 1,
+    { flushes: moved.notices.flushes },
+  );
+  moved.close();
   const poolSeed = (state: World) => {
     insert(state.host, "operator_hosts", {
       host_id: "leaseweb:2",
@@ -1002,6 +1020,44 @@ async function redeemClaim() {
     "redeemClaim on a pool machine: the server runs and the machine assign token is cleared",
     pool.servers[0]?.observed_state === "running" && pool.operatorHosts[0]?.assign_token_hash === null,
   );
+}
+
+async function reuseUnpaid() {
+  const key = "create-key-after-the-paid-checkout";
+  const user = {
+    id: OWNER,
+    email: `${OWNER}@example.test`,
+    name: null,
+    avatarUrl: null,
+    analyticsEnabled: null,
+    chatColor: null,
+  };
+  const input = { name: "Server", plan: "starter", interval: "month", currency: "usd" };
+  const seed = (state: World) =>
+    server(state, "k1", {
+      provider_template: null,
+      observed_state: "awaiting_payment",
+      checkout_session_id: "cs_k1",
+      idempotency_key: "first-create-key-of-k1",
+    });
+  const create = (state: World) =>
+    run(state.service.create(user, input, key, { target: "web", origin: "https://openbot.test" }));
+  const expected = await parity("create on an unpaid server with a paid checkout", seed, create);
+  check(
+    "create on an unpaid server with a paid checkout: the server gets the new idempotency key",
+    expected.servers.length === 1 && expected.servers[0]?.idempotency_key === key,
+  );
+  const state = await ordered(seed);
+  const first = await create(state);
+  const retry = await create(state);
+  check(
+    "create on an unpaid server with a paid checkout: a retry with the same key gives the same server",
+    Exit.isSuccess(first) &&
+      Exit.isSuccess(retry) &&
+      rows(state.host, "SELECT server_id FROM hosted_servers").length === 1 &&
+      serverRow(state, "k1").idempotency_key === key,
+  );
+  state.close();
 }
 
 async function reportActivity() {
@@ -1070,6 +1126,7 @@ await provision();
 await adopt();
 await assignPoolMachine();
 await redeemClaim();
+await reuseUnpaid();
 await reportActivity();
 
 const failed = checks.filter((entry) => !entry.passed);
