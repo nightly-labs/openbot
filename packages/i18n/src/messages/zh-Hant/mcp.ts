@@ -66,6 +66,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "僅填寫程式。啟動時不會把此欄位當作命令列解析，所以像 serve-sqlite 這樣的詞應填在下面的引數中。",
   "mcp.panel.arguments": "命令引數",
+  "mcp.panel.argumentsDescription":
+    "每個引數各佔一行，例如 -y 佔一行，包名填在下一行。含空格的資料夾路徑保持在同一行。",
   "mcp.panel.addArgument": "新增引數",
   "mcp.panel.argument": "第 {position} 個引數",
   "mcp.panel.removeArgument": "刪除第 {position} 個引數",

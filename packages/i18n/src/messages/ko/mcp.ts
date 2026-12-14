@@ -70,6 +70,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "프로그램만 입력하세요. 이 필드는 명령줄로 해석되지 않으므로 serve-sqlite 같은 단어는 아래 인수에 입력하세요.",
   "mcp.panel.arguments": "인수",
+  "mcp.panel.argumentsDescription":
+    "인수는 한 줄에 하나씩 입력하세요. 예를 들어 -y는 한 줄에, 패키지 이름은 다음 줄에 입력해요. 공백이 있는 폴더 경로는 한 줄에 그대로 두세요.",
   "mcp.panel.addArgument": "인수 추가",
   "mcp.panel.argument": "인수 {position}",
   "mcp.panel.removeArgument": "인수 {position} 삭제",

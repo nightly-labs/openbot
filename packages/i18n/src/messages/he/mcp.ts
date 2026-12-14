@@ -66,6 +66,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "התוכנית בלבד. ההפעלה לא קוראת את השדה הזה כשורת פקודה, ולכן מילה כמו serve-sqlite נכנסת ל״ארגומנטים״ למטה.",
   "mcp.panel.arguments": "ארגומנטים",
+  "mcp.panel.argumentsDescription":
+    "כל ארגומנט נכנס לשורה משלו, למשל -y בשורה אחת ושם החבילה בשורה הבאה. נתיב תיקייה עם רווחים נשאר בשורה אחת.",
   "mcp.panel.addArgument": "הוספת ארגומנט",
   "mcp.panel.argument": "ארגומנט {position}",
   "mcp.panel.removeArgument": "הסרת ארגומנט {position}",
