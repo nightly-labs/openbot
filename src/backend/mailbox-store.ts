@@ -390,6 +390,7 @@ export class MailboxStore {
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
   #keptAnsweredKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
+  #keptAgentReplyKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptExecutionMessageIds: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptMessagesById: KeptIndex<StoredMessage, Map<string, StoredMessage>> | undefined;
   #keptDeliveriesByRecipient: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
@@ -2946,10 +2947,16 @@ export class MailboxStore {
   }
 
   hasReplyFrom(agentId: string, messageId: string): boolean {
-    return this.#state.messages.some(
-      (message) =>
-        message.sender.kind === "agent" && message.sender.agentId === agentId && message.replyToMessageId === messageId,
+    this.#keptAgentReplyKeys = extendKeptIndex(
+      this.#keptAgentReplyKeys,
+      this.#state.messages,
+      () => new Set(),
+      (index, message) => {
+        if (message.sender.kind === "agent" && message.replyToMessageId !== null)
+          index.add(`${message.replyToMessageId}:${message.sender.agentId}`);
+      },
     );
+    return this.#keptAgentReplyKeys.index.has(`${messageId}:${agentId}`);
   }
 
   isFirstRequestSinceAsked(agentId: string, teammateId: string, messageId: string): boolean {
