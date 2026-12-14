@@ -390,7 +390,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
 });
 
 const LISTED_TOOLS_PAGE = z.object({
-  tools: z.array(z.object({ name: z.string(), inputSchema: z.unknown().optional() })),
+  tools: z.array(z.looseObject({ name: z.string(), inputSchema: z.unknown().optional() })),
   nextCursor: z.string().optional(),
 });
 

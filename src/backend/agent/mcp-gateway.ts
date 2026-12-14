@@ -114,6 +114,7 @@ interface ToolListCheck {
   refuses: Deferred.Deferred<boolean>;
   answerBy: number;
   until: number;
+  answeredDirect: boolean;
 }
 
 function toolListCheckKey(config: McpServerConfig): string {
@@ -233,7 +234,12 @@ export class McpGateway {
     const check =
       known && known.until > Date.now()
         ? known
-        : { refuses: Deferred.makeUnsafe<boolean>(), answerBy: Date.now() + TOOL_LIST_CHECK_WAIT_MS, until: Infinity };
+        : {
+            refuses: Deferred.makeUnsafe<boolean>(),
+            answerBy: Date.now() + TOOL_LIST_CHECK_WAIT_MS,
+            until: Infinity,
+            answeredDirect: false,
+          };
     if (check !== known) {
       this.#toolListChecks.set(key, check);
       const server = {
@@ -256,7 +262,12 @@ export class McpGateway {
             const refuses = Exit.isSuccess(done) ? done.value : undefined;
             check.until = Date.now() + (refuses === undefined ? TOOL_LIST_CHECK_RETRY_MS : TOOL_LIST_CHECK_KEEP_MS);
             if (refuses) this.#logger.warn("Claude Code refuses the tool list of an MCP server. OpenBot repairs it.");
-            return Deferred.succeed(check.refuses, refuses === true);
+            const answered = Deferred.succeed(check.refuses, refuses === true);
+            if (!refuses || !check.answeredDirect) return answered;
+            return answered.pipe(
+              Effect.andThen(this.#hooks.refreshAllAgentRuntimes("after-background-work")),
+              Effect.ignore,
+            );
           }),
         ),
         this.#scope,
@@ -264,9 +275,11 @@ export class McpGateway {
       );
     }
     if (Deferred.isDoneUnsafe(check.refuses)) return yield* Deferred.await(check.refuses);
-    const wait = check.answerBy - Date.now();
-    if (wait <= 0) return false;
-    return Option.getOrElse(yield* Deferred.await(check.refuses).pipe(Effect.timeoutOption(wait)), () => false);
+    const answer = yield* Deferred.await(check.refuses).pipe(
+      Effect.timeoutOption(Math.max(0, check.answerBy - Date.now())),
+    );
+    if (Option.isNone(answer)) check.answeredDirect = true;
+    return Option.getOrElse(answer, () => false);
   });
 
   readonly #githubAuthorization = Effect.fnUntraced(function* (this: McpGateway) {

@@ -24,11 +24,20 @@ const API_KEY = "e2e-key-31383";
 
 const VALID_TOOL = { name: "echo_text", inputSchema: { type: "object", properties: { text: { type: "string" } } } };
 const UNTYPED_TOOL = { name: "untyped_input", inputSchema: { properties: { text: { type: "string" } } } };
+const LOOSE_FIELDS_TOOL = {
+  name: "loose_fields",
+  description: null,
+  annotations: { readOnlyHint: "yes", title: "Loose fields" },
+  _meta: [],
+  inputSchema: { type: "object" },
+};
 const ARRAY_TOOL = { name: "array_input", inputSchema: { type: "array", items: { type: "string" } } };
-const SERVERS: Record<string, { tools: unknown[]; events: boolean }> = {
+const SLOW_LIST_MS = 6_000;
+const SERVERS: Record<string, { tools: unknown[]; events: boolean; listDelayMs?: number }> = {
   "/good": { tools: [VALID_TOOL], events: false },
-  "/broken": { tools: [VALID_TOOL, UNTYPED_TOOL, ARRAY_TOOL], events: false },
-  "/broken-events": { tools: [VALID_TOOL, UNTYPED_TOOL, ARRAY_TOOL], events: true },
+  "/slow-broken": { tools: [VALID_TOOL, UNTYPED_TOOL], events: false, listDelayMs: SLOW_LIST_MS },
+  "/broken": { tools: [VALID_TOOL, UNTYPED_TOOL, LOOSE_FIELDS_TOOL, ARRAY_TOOL], events: false },
+  "/broken-events": { tools: [VALID_TOOL, UNTYPED_TOOL, LOOSE_FIELDS_TOOL, ARRAY_TOOL], events: true },
 };
 
 const upstreamAuthorizations = new Set<string>();
@@ -74,6 +83,8 @@ const server = createServer((request, response) => {
       response.writeHead(202).end();
       return;
     }
+    if (body.method === "tools/list" && kind.listDelayMs)
+      await new Promise((done) => setTimeout(done, kind.listDelayMs));
     const result =
       body.method === "initialize"
         ? {
@@ -170,6 +181,8 @@ const folder = await mkdtemp(join(tmpdir(), "openbot-tool-schema-repair-"));
 const database = new OpenBotDatabase(folder);
 const checks: Array<{ name: string; evidence: unknown }> = [];
 let gateway: McpGateway | null = null;
+const refreshes: string[] = [];
+const refreshed = Promise.withResolvers<void>();
 try {
   await runCauseEffect(database.initialize());
   const store = new McpServerStore(
@@ -185,7 +198,14 @@ try {
       { id: "agent-claude", name: "Claude", provider: "claude" },
       { id: "agent-codex", name: "Codex", provider: "codex" },
     ],
-    hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
+    hooks: {
+      emitError: () => undefined,
+      refreshAllAgentRuntimes: (timing) =>
+        Effect.sync(() => {
+          refreshes.push(timing);
+          refreshed.resolve();
+        }),
+    },
   });
   const save = (name: string, path: string): McpServerConfig =>
     store.save({
@@ -204,6 +224,7 @@ try {
   const good = save("good", "/good");
   const broken = save("broken", "/broken");
   const brokenEvents = save("broken-events", "/broken-events");
+  const slow = save("slow-broken", "/slow-broken");
 
   const before = await strictList(broken.url, { "X-Api-Key": API_KEY });
   assert("error" in before, "a strict client must refuse the broken list without the repair");
@@ -211,7 +232,7 @@ try {
 
   const probe = await Effect.runPromise(inspectMcpServer(broken, 10_000));
   assert.equal(probe.error, null);
-  assert.deepEqual(probe.repairedTools, ["untyped_input"]);
+  assert.deepEqual(probe.repairedTools, ["untyped_input", "loose_fields"]);
   assert.deepEqual(probe.droppedTools, ["array_input"]);
   checks.push({ name: "connection test names the repaired and left-out tools", evidence: probe });
 
@@ -221,10 +242,11 @@ try {
     assert(!endpoint.url.startsWith(base), "the Claude agent must get the repairing proxy");
     const listed = await strictList(endpoint.url, { Authorization: `Bearer ${endpoint.authorization}` });
     assert(!("error" in listed), `the repaired list must load: ${JSON.stringify(listed)}`);
-    assert.deepEqual(listed.tools, ["echo_text", "untyped_input"]);
+    assert.deepEqual(listed.tools, ["echo_text", "untyped_input", "loose_fields"]);
     assert.match(listed.called, /echo:hi/u);
     const realClaude = await realClaudeTools(endpoint.url, endpoint.authorization);
-    if (realClaude !== null) assert.deepEqual(realClaude, ["mcp__keyed__echo_text", "mcp__keyed__untyped_input"]);
+    if (realClaude !== null)
+      assert.deepEqual(realClaude, ["mcp__keyed__echo_text", "mcp__keyed__loose_fields", "mcp__keyed__untyped_input"]);
     checks.push({
       name: `Claude agent loads the repaired list (${config.name})`,
       evidence: { ...listed, realClaude },
@@ -236,6 +258,18 @@ try {
   const healthy = await runCauseEffect(gateway.endpoint(good, "agent-claude"));
   assert("url" in healthy && !healthy.proxied && healthy.url === good.url);
   checks.push({ name: "Codex agents and healthy servers keep the direct path", evidence: { codex, healthy } });
+
+  const late = await runCauseEffect(gateway.endpoint(slow, "agent-claude"));
+  assert("url" in late && !late.proxied, "a slow check must not hold the agent start");
+  assert.deepEqual(refreshes, [], "no refresh before the slow check ends");
+  await refreshed.promise;
+  assert.deepEqual(refreshes, ["after-background-work"]);
+  const afterLate = await runCauseEffect(gateway.endpoint(slow, "agent-claude"));
+  assert("url" in afterLate && afterLate.proxied, "the next start must get the repairing proxy");
+  checks.push({
+    name: "a late refusal refreshes the agents, and the next start gets the repair",
+    evidence: { first: late, refreshes, next: { proxied: afterLate.proxied } },
+  });
 
   assert.equal(refusedKeys, 0, "the proxy must send the saved key header");
   assert(
