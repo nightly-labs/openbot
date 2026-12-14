@@ -198,6 +198,7 @@ const [CONTENT_POLICY_FAILURE] = CREDIT_MEDIA_FAILURE_REASONS;
 const NOT_FOUND_REASON = "not_found";
 const NO_OUTPUT_REASON = "no_output";
 const NOT_MEDIA_REASON = "not_media";
+const GONE_STATUSES: ReadonlySet<number> = new Set([404, 410]);
 
 function releasedResult(state: MediaGatewayJob): CreditJobRelease {
   if (state.status === "canceled") return { outcome: "canceled" };
@@ -707,6 +708,8 @@ export class CreditMediaService {
     const media = yield* Effect.result(firstOutputIsMedia(gateway, upstream, hold.providerJobId, first));
     if (Result.isFailure(media)) {
       logUpstream("download", media.failure, trace);
+      if (GONE_STATUSES.has(media.failure.status))
+        return this.#releasedView(yield* this.#settle(hold, { outcome: "failed", reason: NOT_FOUND_REASON }));
       return yield* busy();
     }
     if (!media.success)
@@ -782,7 +785,7 @@ export class CreditMediaService {
           return Effect.succeed<CreditJobCheck>({ status: "running" });
         }),
         Effect.catchIf(
-          (error) => error.status === 404,
+          (error) => GONE_STATUSES.has(error.status),
           () => Effect.succeed<CreditJobCheck>({ status: "failed", reason: NOT_FOUND_REASON }),
         ),
         Effect.tapError((error) =>

@@ -132,7 +132,7 @@ interface FakeJob {
   status: string;
   outputs: number;
   failure?: string;
-  page?: boolean;
+  page?: "html" | "text" | "gone";
 }
 
 interface FakeSubmit {
@@ -249,6 +249,8 @@ function fakeGateway() {
     const index = Number(job[4]);
     if (!(index < stored.outputs)) return Response.json({ error: { code: "not_found" } }, { status: 404 });
     outputs.push(`${key}/${index}`);
+    if (stored.page === "gone") return Response.json({ error: { code: "expired" } }, { status: 410 });
+    if (stored.page === "text") return new Response("error code: 1015", { headers: { "Content-Type": "image/png" } });
     if (stored.page) return new Response(SIGN_IN_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     return new Response(PNG, { headers: { "Content-Type": "image/png", "Content-Length": String(PNG.length) } });
   };
@@ -281,8 +283,8 @@ function fakeGateway() {
       job.status = "completed";
       job.outputs = count;
     },
-    servePage: (providerJobId: string) => {
-      find(providerJobId)[1].page = true;
+    servePage: (providerJobId: string, page: "html" | "text" | "gone" = "html") => {
+      find(providerJobId)[1].page = page;
     },
     forget: (providerJobId: string) => {
       jobs.delete(find(providerJobId)[0]);
@@ -779,6 +781,27 @@ async function gatewayFlow() {
       pageCheck?.status === "failed" &&
       pageCheck.reason === "not_media",
     { pageView, pageCheck },
+  );
+  const textJob = await run(service.submit(owner, OWNER, submission("image-one")));
+  upstream.complete(upstream.lastJobId(), 1);
+  upstream.servePage(upstream.lastJobId(), "text");
+  const textView = await run(service.job(owner, textJob.jobId));
+  const goneJob = await run(service.submit(owner, OWNER, submission("image-one")));
+  const goneProvider = upstream.lastJobId();
+  upstream.complete(goneProvider, 1);
+  upstream.servePage(goneProvider, "gone");
+  const goneCheck = sweepCheck ? await run(sweepCheck(goneProvider, goneJob.jobId, "router")) : null;
+  const goneView = await run(service.job(owner, goneJob.jobId));
+  check(
+    "a plain-text error body declared as a PNG fails, and an output that is gone (410) fails in the poll and the sweep, with no credits used",
+    textView.status === "failed" &&
+      textView.credits === 0 &&
+      goneView.status === "failed" &&
+      goneView.credits === 0 &&
+      goneCheck?.status === "failed" &&
+      goneCheck.reason === "not_found" &&
+      (await balance(owner)) === pageBefore,
+    { textView, goneView, goneCheck },
   );
 
   const studioBefore = await balance(studio);
