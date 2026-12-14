@@ -21,8 +21,6 @@ const HEARD_LINE_LIMIT = 4_000;
 const REQUEST_LIMIT = 20_000;
 const RECONNECT_LIMIT = 3;
 const REFUSED_CLOSE_CODES: ReadonlySet<number> = new Set([1007, 1008]);
-const LOCAL_CLOSE_CODES: ReadonlySet<number> = new Set([1005, 1006, 1015]);
-
 export type GeminiLivePort = Pick<
   OpenBotDesktopApi["voice"],
   "startGeminiLive" | "askGeminiLive" | "stopGeminiLive" | "onGeminiLiveEvent"
@@ -381,17 +379,17 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     });
     next.addEventListener("close", (event) => {
       if (socket !== next) return;
-      const resumeRefused = resuming && !ready && !LOCAL_CLOSE_CODES.has(event.code);
+      const resumeFailed = resuming && !ready;
       socket = null;
       ready = false;
       if (disposed || failed) return;
-      if (resumeRefused && !recovering) {
-        startFreshSession();
-        return;
-      }
       if (resumeHandle && reconnects < RECONNECT_LIMIT && !REFUSED_CLOSE_CODES.has(event.code)) {
         reconnects += 1;
         connect();
+        return;
+      }
+      if (resumeFailed && !recovering) {
+        startFreshSession();
         return;
       }
       const { t } = currentText();
@@ -417,9 +415,10 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     asking.clear();
     heldResponses.length = 0;
     setStep("starting");
-    openSession().catch(() => {
+    openSession().catch((error: unknown) => {
       if (disposed || failed) return;
-      failEnded(currentText().t("error.voice.geminiLive.connectionLost"));
+      const { t, errorMessage } = currentText();
+      failEnded(errorMessage(error, t("error.voice.geminiLive.connectionLost")));
     });
   }
 
