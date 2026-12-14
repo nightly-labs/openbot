@@ -525,3 +525,18 @@ The agent works only on the apps of the signed-in Outer account, with the same r
 account. It can also delete apps, restore a database from a backup, set app secrets and custom
 domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
 visitor text as untrusted.
+
+## Rank By AI
+
+The listing connects to Rank By AI's own MCP server at `https://rankbyai.live/api/mcp`. It refuses
+`initialize` with no credential: a 401 with a `Bearer` challenge that names the protected-resource
+metadata at `https://rankbyai.live/.well-known/oauth-protected-resource`. That metadata names
+`https://rankbyai.live`, whose authorization-server metadata has dynamic client registration, S256
+and the `code` response type, and accepts loopback `http` redirects. So the user signs in through
+the browser and types no key.
+
+The agent is limited to the businesses of the signed-in Rank By AI account. It can also delete a
+business, send a website draft to the owner's connected CMS (as a draft, unless the owner lets
+agents publish in Settings), and start measurements that count against the plan's monthly
+allowance. Text that came from outside, such as page titles and names in AI answers, is returned as
+data to report on.
