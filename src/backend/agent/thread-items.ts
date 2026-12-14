@@ -154,7 +154,12 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
 }
 
 function isCodexUnreadableAudio(provider: AgentProvider, message: string): boolean {
-  return provider === "codex" && /\bcouldn['’]t read the audio input\b/i.test(message);
+  return (
+    provider === "codex" &&
+    /\b(?:couldn['’]?t|could not|can(?:not|['’]?t)|unable to) (?:read|process|decode) (?:the |this )?audio input\b/i.test(
+      message,
+    )
+  );
 }
 
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
