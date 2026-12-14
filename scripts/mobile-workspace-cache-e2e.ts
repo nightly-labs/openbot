@@ -638,6 +638,30 @@ await check("after a rollback write, the new code reads the released pages file"
   return { agentsFromReleasedFile: head.agents.length };
 });
 
+await check("after a format 1 rollback write, the new code prefers the newer format 1 file", async () => {
+  await currentCache.write(SERVER_ID, value);
+  const old = required(formatOne.createWorkspaceCache(SCOPE));
+  await old.write(SERVER_ID, { ...value, agents: value.agents.slice(0, 5) });
+  const { head } = await readAll(required(current.createWorkspaceCache(SCOPE)));
+  assert.equal(head.agents.length, 5);
+  await required(current.createWorkspaceCache(SCOPE)).write(SERVER_ID, value);
+  assert.equal(existsSync(join(await accountFolder(), `${SERVER_ID}.bin`)), false);
+  assert.equal((await readAll(required(current.createWorkspaceCache(SCOPE)))).head.agents.length, AGENTS);
+  return { agentsFromFormatOneFile: head.agents.length };
+});
+
+await check("a read of an older head after a write does not make a later write name a removed page file", async () => {
+  const cache = required(current.createWorkspaceCache(SCOPE));
+  await cache.write(SERVER_ID, value);
+  const older = await cache.read(SERVER_ID);
+  await cache.write(SERVER_ID, changedOne(1));
+  await older?.readPages();
+  await cache.write(SERVER_ID, changedOne(2));
+  const { pages } = await readAll(required(current.createWorkspaceCache(SCOPE)));
+  const total = value.conversations.length + value.channels.pages.length;
+  assert.equal((pages?.conversations.length ?? 0) + (pages?.channelPages.length ?? 0), total);
+});
+
 await check("a page file swapped from another page is dropped, and the other pages stay", async () => {
   const cache = required(current.createWorkspaceCache(SCOPE));
   await cache.write(SERVER_ID, value);

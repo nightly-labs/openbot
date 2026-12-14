@@ -1429,7 +1429,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const ready = restored.map(({ pagesIfRead }) => pagesIfRead());
       const reads = ready.every((pages) => pages !== undefined)
         ? ready
-        : await Promise.all(restored.map(({ readPages }, index) => ready[index] ?? readPages().catch(() => null)));
+        : await Promise.all(
+            restored.map(({ readPages }, index) =>
+              ready[index] !== undefined ? ready[index] : readPages().catch(() => null),
+            ),
+          );
       perfMarks.cacheStage("pages-ready");
       for (const [index, { id }] of restored.entries()) {
         const pages = reads[index];

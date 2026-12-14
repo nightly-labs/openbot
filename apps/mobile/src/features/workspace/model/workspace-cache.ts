@@ -130,6 +130,7 @@ function settle<T>(promise: Promise<T>): Settled<T> {
 interface ScopeState {
   queues: Map<string | null, Promise<unknown>>;
   written: Map<string, Map<string, WrittenPage>>;
+  retired: Set<string>;
 }
 
 const scopeStates = new Map<string, ScopeState>();
@@ -393,7 +394,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
   const state = () => {
     const known = scopeStates.get(scope);
     if (known) return known;
-    const created: ScopeState = { queues: new Map(), written: new Map() };
+    const created: ScopeState = { queues: new Map(), written: new Map(), retired: new Set() };
     scopeStates.set(scope, created);
     return created;
   };
@@ -481,9 +482,8 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         output: "bytes",
         additionalData: await pageBinding(serverId, page),
       });
-      const text = utf8Decoder.decode(plain);
-      const decoded = decodePageFile(page, JSON.parse(text));
-      return decoded ? { page: decoded, length: text.length } : null;
+      const decoded = decodePageFile(page, JSON.parse(utf8Decoder.decode(plain)));
+      return decoded ? { page: decoded, length: plain.length } : null;
     } catch {
       return null;
     }
@@ -505,7 +505,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         if ("agentId" in page) conversations.push(page);
         else channelPages.push(page);
         const entryKey = `${pageFile.kind}\u0000${pageFile.id}`;
-        if (known.get(entryKey)?.file !== pageFile.file)
+        if (!known.has(entryKey))
           known.set(entryKey, { messages: page.messages, shell: pageShell(page), file: pageFile.file, length });
       }
       if (!written.has(serverId)) written.set(serverId, known);
@@ -530,16 +530,16 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     inOrder(serverId, async (): Promise<CachedWorkspace | null> => {
       const key = await cacheKey();
       if (!key) return null;
+      const legacy = await unseal(key, serverId, undefined, decodeLegacyServer);
+      if (legacy) return legacy;
       const split = await unseal(key, serverId, WORKSPACE_PART, decodeWorkspacePart);
-      if (split) {
-        const { pageFiles, pagesId } = split;
-        return {
-          ...split.workspace,
-          readPages: () => (pageFiles ? readPageFiles(serverId, pageFiles) : readPages(serverId, pagesId)),
-          pagesIfRead: () => undefined,
-        };
-      }
-      return unseal(key, serverId, undefined, decodeLegacyServer);
+      if (!split) return null;
+      const { pageFiles, pagesId } = split;
+      return {
+        ...split.workspace,
+        readPages: () => (pageFiles ? readPageFiles(serverId, pageFiles) : readPages(serverId, pagesId)),
+        pagesIfRead: () => undefined,
+      };
     });
   const withEarlyPages = (head: CachedWorkspace | null): CachedWorkspace | null => {
     if (!head) return null;
@@ -560,16 +560,17 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     };
   };
   const earlyServers = new Map<string, Settled<CachedWorkspace | null>>();
-  const readHostsNow = () =>
+  const readHostsNow = (withHeads: boolean) =>
     inOrder(null, async () => {
       const key = await cacheKey();
       const hosts = key ? await unseal(key, null, undefined, decodeCachedHosts) : null;
-      for (const host of hosts ?? [])
-        if (!earlyServers.has(host.hostId))
-          earlyServers.set(host.hostId, settle(readServer(host.hostId).then(withEarlyPages)));
+      if (withHeads)
+        for (const host of hosts ?? [])
+          if (!earlyServers.has(host.hostId))
+            earlyServers.set(host.hostId, settle(readServer(host.hostId).then(withEarlyPages)));
       return hosts;
     });
-  let earlyHosts: Settled<RemoteTeamHost[] | null> | null = settle(readHostsNow());
+  let earlyHosts: Settled<RemoteTeamHost[] | null> | null = settle(readHostsNow(true));
   const ready = earlyHosts.promise.then(
     async (hosts) => {
       const hostIds = (hosts ?? []).map((host) => host.hostId);
@@ -599,7 +600,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     readHosts: () => {
       const early = earlyHosts;
       earlyHosts = null;
-      return early?.promise ?? readHostsNow();
+      return early?.promise ?? readHostsNow(false);
     },
     writeHosts: (hosts) => {
       earlyHosts = null;
@@ -619,7 +620,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
           ...agent,
           provider: agent.provider ?? foreignProvider,
         }));
-        const { written } = state();
+        const { written, retired } = state();
         const previous = written.get(serverId) ?? new Map<string, WrittenPage>();
         const listing = FileSystem.readDirectoryAsync(directory).catch(() => null);
         const candidates = [
@@ -661,7 +662,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const present = new Set(listed ?? []);
         const kept = new Map<string, WrittenPage>();
         const pageFiles: PageFile[] = [];
-        const pending: { page: PageFile; json: string }[] = [];
+        const pending: { page: PageFile; bytes: Uint8Array }[] = [];
         for (const candidate of candidates) {
           const entryKey = `${candidate.kind}\u0000${candidate.id}`;
           const shell = pageShell(candidate.page);
@@ -670,18 +671,19 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
             known &&
             sameItems(known.messages, candidate.source) &&
             known.shell === shell &&
-            present.has(pageFileName(name, known.file))
+            present.has(pageFileName(name, known.file)) &&
+            !retired.has(pageFileName(name, known.file))
               ? known
               : null;
-          const json = reuse ? null : pageJson(candidate.page);
-          const pageLength = reuse ? reuse.length : (json?.length ?? 0);
+          const bytes = reuse ? null : asciiBytes(pageJson(candidate.page));
+          const pageLength = reuse ? reuse.length : (bytes?.length ?? 0);
           length += pageLength + 64;
           if (length > MAX_JSON_LENGTH) break;
           const file = reuse ? reuse.file : Crypto.randomUUID();
           const pageFile = { kind: candidate.kind, id: candidate.id, file, warmed: candidate.warmed };
           pageFiles.push(pageFile);
           kept.set(entryKey, { messages: candidate.source, shell, file, length: pageLength });
-          if (json !== null) pending.push({ page: pageFile, json });
+          if (bytes !== null) pending.push({ page: pageFile, bytes });
         }
         const sealedHead = sealText(
           serverId,
@@ -695,8 +697,8 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const headWritten = sealedHead.then((text) => new File(headNext).write(text));
         headWritten.catch(() => undefined);
         await Promise.all(
-          pending.map(async ({ page, json }) => {
-            const sealed = await Crypto.aesEncryptAsync(asciiBytes(json), key, {
+          pending.map(async ({ page, bytes }) => {
+            const sealed = await Crypto.aesEncryptAsync(bytes, key, {
               additionalData: await pageBinding(serverId, page),
             });
             await new File(`${directory}${pageFileName(name, page.file)}`).write(await sealed.combined("bytes"));
@@ -708,8 +710,10 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const keep = new Set(pageFiles.map((page) => pageFileName(name, page.file)));
         const stale = new Set(serverFileNames(name).filter((file) => !file.startsWith(`${name}~${WORKSPACE_PART}.`)));
         for (const file of present)
-          if (file.startsWith(pageFilePrefix(name)) && !keep.has(file))
+          if (file.startsWith(pageFilePrefix(name)) && !keep.has(file) && !retired.has(file)) {
+            retired.add(file);
             FileSystem.deleteAsync(`${directory}${file}`, { idempotent: true }).catch(() => undefined);
+          }
         for (const file of present)
           if (stale.has(file)) await FileSystem.deleteAsync(`${directory}${file}`, { idempotent: true });
         return true;

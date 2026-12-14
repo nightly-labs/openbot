@@ -233,6 +233,9 @@ function createWorkspaceCachePerfProbe() {
   };
 
   const seedSession = async (workload: Workload) => {
+    const stored = await LockedKeychain.getItemAsync(SESSION_KEY);
+    if (stored && !stored.includes(`"apiUrl":"${OFFLINE_API_URL}"`))
+      throw new Error("The phone has a signed-in session. Sign out before the measurement.");
     const session = {
       apiUrl: OFFLINE_API_URL,
       sessionToken: "workspace-cache-perf-session",
