@@ -5,5 +5,4 @@
 - A thread shows the arrow that goes to the newest message when you scroll up.
 - A thread that you open again does not play the messages it catches up on as new arrivals, and it
   shows "Checking for new messages" while it catches up.
-- A thread marks its messages read only while you see the newest messages, not while you read older
-  messages.
+- A thread does not mark new messages read while you scroll up to read older messages.

@@ -107,6 +107,7 @@ const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
 const AWAIT_TURN_MS = 10_000;
 const OPENING_TARGET_PAGES = 4;
+const OPENING_TARGET_SEEK_MS = 5_000;
 const taskMessageId = retryOperationIds(() => Crypto.randomUUID());
 
 function onThreadDeleted(task: AgentTask, serverId: string) {
@@ -343,18 +344,24 @@ function AgentTaskChat({
     threadMessages !== undefined &&
     !threadMessages.some((message) => message.id === openingTargetId);
   const [openingPagesRead, setOpeningPagesRead] = useState(0);
+  const [openingSeekExpired, setOpeningSeekExpired] = useState(false);
   const loadOlderMessages = older.loadOlder;
-  const seekingOpeningTarget =
-    openingTargetMissing &&
-    online &&
+  const olderMayHoldTarget =
     openingPagesRead < OPENING_TARGET_PAGES &&
     !older.olderError &&
     (older.olderChecking || older.olderLoading || older.hasOlder);
+  const seekingOpeningTarget =
+    openingTargetMissing && online && !openingSeekExpired && (catchingUp || olderMayHoldTarget);
   useEffect(() => {
-    if (!seekingOpeningTarget || older.olderChecking || older.olderLoading || !older.hasOlder) return;
+    if (!seekingOpeningTarget) return;
+    const timer = setTimeout(() => setOpeningSeekExpired(true), OPENING_TARGET_SEEK_MS);
+    return () => clearTimeout(timer);
+  }, [seekingOpeningTarget]);
+  useEffect(() => {
+    if (!seekingOpeningTarget || catchingUp || older.olderChecking || older.olderLoading || !older.hasOlder) return;
     setOpeningPagesRead((read) => read + 1);
     void loadOlderMessages();
-  }, [seekingOpeningTarget, older.olderChecking, older.olderLoading, older.hasOlder, loadOlderMessages]);
+  }, [seekingOpeningTarget, catchingUp, older.olderChecking, older.olderLoading, older.hasOlder, loadOlderMessages]);
   const opensAtUnread =
     focus === null &&
     unreadOpening === "pending" &&
