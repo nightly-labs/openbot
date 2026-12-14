@@ -115,6 +115,7 @@ export interface VoiceStoreDeps {
   viewIsMounted: () => boolean;
   setVoiceStopNotice?: (target: ConversationTarget, notice: VoiceStopNotice | null) => void;
   offerVoiceLanguageChoice?: (target: ConversationTarget) => void;
+  composerRetriesRecording?: boolean;
   hooks: VoiceSubmitHooks;
   thread?: VoiceThreadHooks;
 }
@@ -554,11 +555,11 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     if (resources.voiceDisposed) return;
     const message = voiceTranscriptionError(error);
     const kept = { ...recording, message };
-    setKeptRecording(kept);
     if (recording.threadKey !== undefined) {
       deps.thread?.reportError(message, () => void retryKeptRecording(kept));
       return;
     }
+    if (deps.composerRetriesRecording) setKeptRecording(kept);
     deps.setConversationErrors((current) => ({ ...current, [composerDraftKey(recording.target)]: message }));
   }
 
