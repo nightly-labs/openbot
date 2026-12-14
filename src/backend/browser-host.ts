@@ -497,8 +497,17 @@ function storageOrigin(url: string): string | null {
   return origin === "null" ? null : origin;
 }
 
-function tabStorageOrigin(tab: BrowserHostTab): string | null {
-  return storageOrigin(tab.mainFrameRequestUrl ?? tab.contents.getURL());
+function tabStorageOrigins(tab: BrowserHostTab): Set<string> {
+  if (tab.contents.isDestroyed()) return new Set();
+  const pageUrl =
+    tab.contents.isLoadingMainFrame() && tab.mainFrameRequestUrl ? tab.mainFrameRequestUrl : tab.contents.getURL();
+  const origins = [storageOrigin(pageUrl), ...frameOrigins(tab.contents).map(storageOrigin)];
+  return new Set(origins.filter((origin) => origin !== null));
+}
+
+function storageOriginSet(url: string): Set<string> {
+  const origin = storageOrigin(url);
+  return new Set(origin === null ? [] : [origin]);
 }
 
 function urlCarriesSecret(url: string, secret: string): boolean {
@@ -934,7 +943,7 @@ export class BrowserHost {
   #unthrottle(tab: BrowserHostTab): void {
     if (tab.contents.isDestroyed()) return;
     this.#thaw(tab);
-    this.#thawSameOrigin(tab, tabStorageOrigin(tab));
+    this.#thawSameOrigin(tab, tabStorageOrigins(tab));
     if (!tab.contents.getBackgroundThrottling()) return;
     tab.contents.setBackgroundThrottling(false);
     this.#setIdleFocus(tab, true);
@@ -944,20 +953,33 @@ export class BrowserHost {
     return !tab.pendingRestore && !tab.engine.dialog && this.#mayRest(tab) && !this.#sameOriginTabUsed(tab, Date.now());
   }
 
-  #sameOriginTabs(tab: BrowserHostTab, origin: string | null): BrowserHostTab[] {
-    if (origin === null) return [];
+  #sameOriginTabs(
+    tab: BrowserHostTab,
+    origins: ReadonlySet<string>,
+    candidate: (other: BrowserHostTab) => boolean,
+  ): BrowserHostTab[] {
+    if (origins.size === 0) return [];
     return this.#sessionTabs(this.#tabSession(tab)).filter(
-      (other) => other !== tab && !other.closing && !other.contents.isDestroyed() && tabStorageOrigin(other) === origin,
+      (other) =>
+        other !== tab &&
+        !other.closing &&
+        !other.contents.isDestroyed() &&
+        candidate(other) &&
+        [...tabStorageOrigins(other)].some((origin) => origins.has(origin)),
     );
   }
 
-  #thawSameOrigin(tab: BrowserHostTab, origin: string | null): void {
-    for (const other of this.#sameOriginTabs(tab, origin)) this.#thaw(other);
+  #thawSameOrigin(tab: BrowserHostTab, origins: ReadonlySet<string>): void {
+    for (const other of this.#sameOriginTabs(tab, origins, (candidate) => candidate.engine.frozen)) this.#thaw(other);
   }
 
   #sameOriginTabUsed(tab: BrowserHostTab, now: number): boolean {
-    return this.#sameOriginTabs(tab, tabStorageOrigin(tab)).some(
-      (other) => this.#tabInUse(other) || now - other.lastUsedAt < this.#idleTabFreezeMs,
+    return (
+      this.#sameOriginTabs(
+        tab,
+        tabStorageOrigins(tab),
+        (other) => this.#tabInUse(other) || now - other.lastUsedAt < this.#idleTabFreezeMs,
+      ).length > 0
     );
   }
 
@@ -2572,7 +2594,7 @@ export class BrowserHost {
   ) {
     if (tab.previewCapture && showsCurrentPage(tab, tab.previewCapture)) return tab.previewCapture;
     this.#thaw(tab);
-    this.#thawSameOrigin(tab, tabStorageOrigin(tab));
+    this.#thawSameOrigin(tab, tabStorageOrigins(tab));
     const page = currentPreviewPage(tab);
     const frame = Deferred.makeUnsafe<BrowserPreview, BrowserOperationError>();
     const capture = { ...page, frame };
@@ -4341,7 +4363,7 @@ export class BrowserHost {
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       tab.mainFrameRequestUrl = withoutFragment(details.url);
-      this.#thawSameOrigin(tab, storageOrigin(details.url));
+      this.#thawSameOrigin(tab, storageOriginSet(details.url));
       if (!tab.httpSignIn) return;
       delete tab.httpSignIn;
       changed();
@@ -4349,7 +4371,7 @@ export class BrowserHost {
     contents.on("did-redirect-navigation", (details) => {
       if (!details.isMainFrame) return;
       tab.mainFrameRequestUrl = withoutFragment(details.url);
-      this.#thawSameOrigin(tab, storageOrigin(details.url));
+      this.#thawSameOrigin(tab, storageOriginSet(details.url));
     });
     contents.on("close", () => {
       if (tab.contents !== contents) return;
