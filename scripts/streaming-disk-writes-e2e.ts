@@ -189,6 +189,8 @@ function revisionsIncrease(deltas: readonly Delta[]): boolean {
 }
 
 async function measureReplyHeap() {
+  const collect = typeof Bun === "undefined" ? global.gc : () => Bun.gc(true);
+  assert.ok(collect, "Run the heap check with node --expose-gc.");
   const root = await mkdtemp(join(tmpdir(), "openbot-streaming-heap-"));
   const stack = await openStack(root);
   try {
@@ -197,23 +199,22 @@ async function measureReplyHeap() {
     const mask = new ReplyMask(() => modelTextMask([]));
     const chunk = "example ".repeat(8);
     const chunks = 2_000;
-    global.gc?.();
+    collect();
     const before = process.memoryUsage().heapUsed;
     for (let index = 0; index < chunks; index += 1) {
       const shown = mask.append(owner, message.id, message.text, chunk);
       assert.ok(shown.startsWith(message.text));
       streamChunk(stack, message, shown.slice(message.text.length), shown);
     }
-    global.gc?.();
-    const retainedBytes = global.gc ? process.memoryUsage().heapUsed - before : null;
+    collect();
+    const retainedBytes = process.memoryUsage().heapUsed - before;
     const expected = chunk.repeat(chunks);
     assert.equal(mask.finish(message.id)?.text, expected);
     stack.deltas.flush(replyKey(stack, message));
     const deltas = deltasOf(stack, message.id);
     assert.equal(deltas.map((event) => event.delta).join(""), expected);
     assert.equal(storedText(stack, message.id), expected);
-    if (retainedBytes !== null)
-      assert.ok(retainedBytes < 16 * 1024 ** 2, "The stream retained earlier copies of the reply.");
+    assert.ok(retainedBytes < 16 * 1024 ** 2, "The stream retained earlier copies of the reply.");
     return { chunks, replyBytes: Buffer.byteLength(expected), liveDeltas: deltas.length, retainedBytes };
   } finally {
     stack.deltas.dispose();
@@ -395,6 +396,12 @@ async function crashDuringStream() {
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const replyHeap = await measureReplyHeap();
+  if (process.argv.includes("--heap-only")) {
+    const report = JSON.stringify(replyHeap, null, 2);
+    writeFileSync(join(OUT, "heap.json"), `${report}\n`);
+    print(report);
+    return;
+  }
   const longReply = await measureLongReply();
   const pageReads = await pageReadsDuringStream();
   const quit = await quitDuringStream();

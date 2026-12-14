@@ -618,6 +618,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:conditional-read
 
+      - name: Check heap use during a long reply
+        if: ${{ !cancelled() }}
+        run: node --expose-gc --import tsx scripts/streaming-disk-writes-e2e.ts --heap-only
+
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
         run: bun run test:queue-window
@@ -688,6 +692,7 @@ jobs:
             .openbot-build/sync/
             .openbot-build/mobile-server-sync-e2e/
             .openbot-build/conditional-read-bwr-e2e/
+            .openbot-build/streaming-disk-writes-e2e/heap.json
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
