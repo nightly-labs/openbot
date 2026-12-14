@@ -279,4 +279,15 @@ export const messages = {
     "サイトへのサインインは古いプロファイルに残ります。エージェントはこれらのサイトに再度サインインする必要があります。",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "{provider} のプロセス全体がサンドボックス内で実行されるため、外部への書き込みは失敗します。macOS でのみ利用できます。",
+  "agentSettings.backgroundTasks.title": "バックグラウンドタスク",
+  "agentSettings.backgroundTasks.preferTitle": "バックグラウンド実行を優先",
+  "agentSettings.backgroundTasks.preferDescription":
+    "独立した実行依頼をバックグラウンドタスクとして開始し、メインチャットを空けておきます。",
+  "agentSettings.backgroundTasks.modelTitle": "バックグラウンドモデル",
+  "agentSettings.backgroundTasks.modelDescription":
+    "バックグラウンド実行優先がオフでも、新規開始のバックグラウンドタスクに使用されます。",
+  "agentSettings.backgroundTasks.followMain": "メインチャットに合わせる",
+  "agentSettings.backgroundTasks.valueDefault": "デフォルト",
+  "agentSettings.backgroundTasks.valuePrefer": "バックグラウンド優先",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "バックグラウンド優先 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -348,12 +348,12 @@ export interface TurnHooks {
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
-  mayFailOver(agentId: string): boolean;
-  backupReadyAt(agentId: string): number | null;
-  blockedBackups(agentId: string): BlockedBackups | null;
-  poolHasOtherAccount(agentId: string): boolean;
-  poolMovesOffAccount(agentId: string): boolean;
-  mayContinueOnBackup(agentId: string): boolean;
+  mayFailOver(agentId: string, taskId?: string | null): boolean;
+  backupReadyAt(agentId: string, taskId?: string | null): number | null;
+  blockedBackups(agentId: string, taskId?: string | null): BlockedBackups | null;
+  poolHasOtherAccount(agentId: string, taskId?: string | null): boolean;
+  poolMovesOffAccount(agentId: string, taskId?: string | null): boolean;
+  mayContinueOnBackup(agentId: string, taskId?: string | null): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
   quietRoutineDelivery(deliveryId: string): boolean;
@@ -1770,12 +1770,12 @@ export class TurnLifecycle {
     return true;
   }
 
-  #mayHoldError(agentId: string, turnId: string, causeCode: CauseCode): boolean {
+  #mayHoldError(agentId: string, turnId: string, causeCode: CauseCode, taskId: string | null = null): boolean {
     return (
-      this.#hooks.mayFailOver(agentId) ||
+      this.#hooks.mayFailOver(agentId, taskId) ||
       (causeCode === "usage_limit" &&
         this.#carriesWork(agentId, turnId, this.#runningTurns.get(turnId)) &&
-        this.#hooks.mayContinueOnBackup(agentId))
+        this.#hooks.mayContinueOnBackup(agentId, taskId))
     );
   }
 
@@ -2629,6 +2629,7 @@ export class TurnLifecycle {
             return;
           }
         }
+        const errorTaskId = agentId && threadId ? this.#taskForThread(agentId, threadId) : null;
         if (
           notification.method === "error" &&
           causeCode === "rate_limit" &&
@@ -2637,7 +2638,7 @@ export class TurnLifecycle {
           this.#runningTurns.has(errorTurnId) &&
           !this.#limitedTurns.has(errorTurnId)
         ) {
-          const backupReadyAt = this.#hooks.backupReadyAt(agentId);
+          const backupReadyAt = this.#hooks.backupReadyAt(agentId, errorTaskId);
           if (backupReadyAt !== null) this.#limitedTurns.set(errorTurnId, backupReadyAt);
         }
         if (
@@ -2680,7 +2681,7 @@ export class TurnLifecycle {
             agentId &&
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId) &&
-            this.#hooks.poolMovesOffAccount(agentId)
+            this.#hooks.poolMovesOffAccount(agentId, errorTaskId)
           )
             yield* this.#markFailed(
               agentId,
@@ -2695,7 +2696,7 @@ export class TurnLifecycle {
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId) &&
             !this.#limitedTurns.has(errorTurnId) &&
-            this.#mayHoldError(agentId, errorTurnId, causeCode)
+            this.#mayHoldError(agentId, errorTurnId, causeCode, errorTaskId)
           ) {
             const link = accountLink(params);
             this.#failoverTurns.set(errorTurnId, { message, context, quiet: true, ...(link ? { link } : {}) });
@@ -2737,7 +2738,7 @@ export class TurnLifecycle {
           this.#runningTurns.has(errorTurnId) &&
           this.#observedCompactions.get(threadId) === errorTurnId &&
           COMPACTION_RETRY_CAUSES.has(context.causeCode) &&
-          !(this.#runningTurns.get(errorTurnId)?.acted === false && this.#hooks.mayFailOver(agentId))
+          !(this.#runningTurns.get(errorTurnId)?.acted === false && this.#hooks.mayFailOver(agentId, errorTaskId))
         ) {
           logger.warn("A provider compaction failed.", {
             provider: source.provider,
@@ -2768,8 +2769,8 @@ export class TurnLifecycle {
           this.#runningTurns.has(errorTurnId) &&
           POOL_PASS_OVER_CAUSES.has(context.causeCode) &&
           !isRefusedGeminiToken(source.provider, message) &&
-          ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId)) ||
-            this.#hooks.poolHasOtherAccount(agentId))
+          ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId, errorTaskId)) ||
+            this.#hooks.poolHasOtherAccount(agentId, errorTaskId))
         )
           yield* this.#markFailed(
             agentId,
@@ -2787,7 +2788,7 @@ export class TurnLifecycle {
           ((context.causeCode === "empty_answer" &&
             !(threadId && this.#compaction.isCompactionTurn(threadId, errorTurnId))) ||
             isRefusedGeminiToken(source.provider, message) ||
-            this.#mayHoldError(agentId, errorTurnId, context.causeCode))
+            this.#mayHoldError(agentId, errorTurnId, context.causeCode, errorTaskId))
         ) {
           this.#failoverTurns.set(errorTurnId, { message: shownMessage, context, ...(link ? { link } : {}) });
           return;
@@ -2804,7 +2805,7 @@ export class TurnLifecycle {
           notification.method === "error" && agentId && threadId ? this.#taskForThread(agentId, threadId) : null;
         const blockedBackups =
           notification.method === "error" && context.causeCode === "usage_limit" && agentId !== undefined
-            ? this.#hooks.blockedBackups(agentId)
+            ? this.#hooks.blockedBackups(agentId, taskId)
             : null;
         if (blockedBackups)
           logger.warn("A usage limit stopped an agent, and no backup model can take over.", {
@@ -2941,7 +2942,7 @@ export class TurnLifecycle {
       this.#channelTask(this.#conversation.publicThreadId(agentId, threadId), deliveries) ||
       deliveries.some(({ delivery }) => this.#failoverRetries.get(delivery.id)?.has(failedKey)) ||
       this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId) ||
-      !this.#hooks.mayFailOver(agentId)
+      !this.#hooks.mayFailOver(agentId, this.#taskForThread(agentId, threadId))
     )
       return false;
     logger.info("A model is at capacity, so OpenBot moves the turn to a backup model.", { provider, model });
@@ -3454,7 +3455,7 @@ export class TurnLifecycle {
         limited &&
         carriesWork &&
         deliveries.length > 0 &&
-        (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
+        (waitsHere || this.#hooks.mayContinueOnBackup(agentId, laneTaskId)) &&
         (yield* this.#channelsKeepDeliveries(deliveries));
       if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
@@ -3471,8 +3472,8 @@ export class TurnLifecycle {
       const failedKey = this.#usageLimits.failureKey(agentId, model, run);
       const channelTask = this.#channelTask(snapshot.threadId, deliveries);
       const backupTakes = () =>
-        ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId)) ||
-        (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId));
+        ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId, laneTaskId)) ||
+        (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId, laneTaskId));
       const movesToBackup =
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
@@ -3630,7 +3631,7 @@ export class TurnLifecycle {
       if (
         failover &&
         failedKey !== null &&
-        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) ||
+        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId, laneTaskId)) ||
           (channelTask && backupTakes()) ||
           answeredOnly)
       )
@@ -4717,9 +4718,14 @@ export class TurnLifecycle {
         .listProviderSessions(this.#conversation.publicThreadId(agentId, threadId))
         .find((entry) => entry.externalSessionId === threadId && entry.provider === source.provider) ??
       (this.#conversation.isRoutineSession(threadId)
-        ? { id: `routine:${threadId}`, provider: source.provider, createdAt: new Date().toISOString() }
+        ? {
+            id: `routine:${threadId}`,
+            provider: source.provider,
+            model: agent.model,
+            createdAt: new Date().toISOString(),
+          }
         : undefined);
-    return session ? { agent, session } : undefined;
+    return session ? { agent: { ...agent, provider: session.provider, model: session.model }, session } : undefined;
   }
 
   readonly #recordSkillLoads = Effect.fn("TurnLifecycle.recordSkillLoads")(function* (

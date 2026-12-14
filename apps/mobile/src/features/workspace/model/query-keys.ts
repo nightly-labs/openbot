@@ -10,6 +10,7 @@ type AgentRecordPart =
   | "admin"
   | "host"
   | "backup-models"
+  | "background-worker"
   | "task-limit"
   | "new-chat"
   | "plan-card"
@@ -25,6 +26,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "admin",
   "host",
   "backup-models",
+  "background-worker",
   "task-limit",
   "new-chat",
   "plan-card",

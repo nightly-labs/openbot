@@ -941,6 +941,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               onFastModeChange={fastModeChange()}
               backupModelsEditable={props.server?.kind === "local" || props.remoteBackupModelsLoaded === true}
               backupModelEffortEditable={serverCanAdminister(props.server, "agent-backup-model-effort-v1")}
+              backgroundWorkerEditable={props.server?.kind === "local" || props.remoteBackgroundWorkerLoaded === true}
               usageLimited={props.usageLimited}
               providerFailed={props.providerFailed}
               defaultBusyMessageMode={props.defaultBusyMessageMode}

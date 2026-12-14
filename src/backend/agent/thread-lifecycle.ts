@@ -240,6 +240,7 @@ export interface ThreadLifecycleOptions {
   importedHistory?: (threadId: string) => boolean;
   routineThread?: (threadId: string) => boolean;
   asksFirst?: (agentId: string) => boolean;
+  threadRuntime?: (agent: AgentSummary, threadId: string) => AgentSummary;
 }
 
 export class ThreadLifecycle {
@@ -277,6 +278,7 @@ export class ThreadLifecycle {
   readonly #importedHistory: (threadId: string) => boolean;
   readonly #routineThread: (threadId: string) => boolean;
   readonly #asksFirst: (agentId: string) => boolean;
+  readonly #threadRuntime: (agent: AgentSummary, threadId: string) => AgentSummary;
   readonly #pendingHandoffs = new Map<string, string>();
   readonly #failedTurnImages = new Map<string, readonly string[]>();
   readonly #givenTurnContext = new Map<string, string>();
@@ -326,6 +328,7 @@ export class ThreadLifecycle {
     this.#importedHistory = options.importedHistory ?? (() => false);
     this.#routineThread = options.routineThread ?? (() => false);
     this.#asksFirst = options.asksFirst ?? (() => false);
+    this.#threadRuntime = options.threadRuntime ?? ((agent) => agent);
   }
 
   approvalPolicy(agent: Pick<AgentSummary, "id" | "access">): CodexApprovalPolicy {
@@ -510,10 +513,14 @@ export class ThreadLifecycle {
     const publicThreadId =
       executionThreadId ?? (yield* this.#store.ensureThreadId(agent.id).pipe(toThreadOperationFailed));
     if (executionThreadId) this.#conversation.registerExecutionThread(agent.id, executionThreadId);
-    const { currentAgent, session } = yield* threadStep(() => ({
-      currentAgent: this.#store.list().find((candidate) => candidate.id === agent.id) ?? agent,
-      session: this.#store.database.activeProviderSession(publicThreadId, agent.provider),
-    }));
+    const { currentAgent, session } = yield* threadStep(() => {
+      const stored = this.#store.list().find((candidate) => candidate.id === agent.id);
+      const currentAgent = stored ? (executionThreadId ? this.#threadRuntime(stored, publicThreadId) : stored) : agent;
+      return {
+        currentAgent,
+        session: this.#store.database.activeProviderSession(publicThreadId, currentAgent.provider),
+      };
+    });
     if (session) {
       this.#conversation.bindThread(session.externalSessionId, agent.id, publicThreadId);
       const handoff = yield* Effect.result(
@@ -1644,9 +1651,10 @@ export class ThreadLifecycle {
     externalThreadId: string,
     failedTurnImages: readonly string[] = [],
   ) {
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
-    if (!agent) return;
+    const stored = this.#store.list().find((candidate) => candidate.id === agentId);
+    if (!stored) return;
     const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const agent = this.#threadRuntime(stored, publicThreadId);
     yield* this.#releaseProviderSession(externalThreadId);
     this.retireProviderSession(agent, externalThreadId);
     if (failedTurnImages.length > 0) this.#failedTurnImages.set(publicThreadId, failedTurnImages);
@@ -1670,9 +1678,10 @@ export class ThreadLifecycle {
     client: AgentClient,
     externalThreadId: string,
   ) {
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
-    if (!agent) return false;
+    const stored = this.#store.list().find((candidate) => candidate.id === agentId);
+    if (!stored) return false;
     const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const agent = this.#threadRuntime(stored, publicThreadId);
     if (!(yield* this.#hasCurrentSessionTools(this.#sessionAgent(agent, publicThreadId), client, externalThreadId)))
       return false;
     const resumed = yield* Effect.result(
@@ -1708,7 +1717,8 @@ export class ThreadLifecycle {
 
   retireProviderSession(agent: AgentSummary, externalThreadId: string): void {
     const publicThreadId = this.#conversation.publicThreadId(agent.id, externalThreadId);
-    const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
+    const runtimeAgent = this.#threadRuntime(agent, publicThreadId);
+    const session = this.#store.database.activeProviderSession(publicThreadId, runtimeAgent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
     this.#hooks.endThreadWork(externalThreadId);
@@ -1757,9 +1767,10 @@ export class ThreadLifecycle {
     if (unconfirmed.some(({ delivery }) => !startingDeliveryIds.has(delivery.id))) return;
     let deferred = false;
     const threadIds = this.#store.database.activeProviderSessionThreads(agent.id);
-    const reloadProvider = RUNTIME_RELOADED_ON_RESUME.has(agent.provider) ? agent.provider : null;
-    const waitsForBackground = reloadProvider !== null && !this.#mcpRuntimeRefreshes.has(agent.id);
     for (const threadId of threadIds) {
+      const threadAgent = this.#threadRuntime(agent, threadId);
+      const reloadProvider = RUNTIME_RELOADED_ON_RESUME.has(threadAgent.provider) ? threadAgent.provider : null;
+      const waitsForBackground = reloadProvider !== null && !this.#mcpRuntimeRefreshes.has(agent.id);
       if (this.#activeTurnOf(agent.id, threadId) || (waitsForBackground && (yield* this.#runsBackgroundWork(threadId))))
         deferred = true;
       else yield* this.#refreshThreadRuntime(threadId, reloadProvider);

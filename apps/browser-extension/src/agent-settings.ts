@@ -60,6 +60,8 @@ export function createAgentSettingsApi(request: TeamApiRequest, capabilities: re
       const {
         providerAccountId: _providerAccountId,
         backupModels: _backupModels,
+        preferBackgroundTasks: _preferBackgroundTasks,
+        workerModel: _workerModel,
         leaveUsageLimit: _leaveUsageLimit,
         avatarColor,
         chatColor,

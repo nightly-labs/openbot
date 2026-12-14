@@ -271,4 +271,13 @@ export const messages = {
   "agentSettings.browserProfile.movedNote": "網站登入狀態保留在舊配置中。助手必須重新登入這些網站。",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "整個 {provider} 程序都在沙盒中執行，因此在外部寫入會失敗。僅適用於 macOS。",
+  "agentSettings.backgroundTasks.title": "背景任務",
+  "agentSettings.backgroundTasks.preferTitle": "優先在背景處理",
+  "agentSettings.backgroundTasks.preferDescription": "助手會盡量把任務交給獨立討論串處理，你可以繼續聊天。",
+  "agentSettings.backgroundTasks.modelTitle": "背景模型",
+  "agentSettings.backgroundTasks.modelDescription": "更換模型只會影響新建的背景任務。",
+  "agentSettings.backgroundTasks.followMain": "跟隨主對話",
+  "agentSettings.backgroundTasks.valueDefault": "預設",
+  "agentSettings.backgroundTasks.valuePrefer": "優先後台",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "優先後台 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

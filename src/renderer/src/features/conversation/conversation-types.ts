@@ -241,6 +241,7 @@ export interface ConversationProps {
   mediaApproval?: MediaApprovalControls | undefined;
   agentAutoApproves?: boolean | undefined;
   remoteBackupModelsLoaded?: boolean | undefined;
+  remoteBackgroundWorkerLoaded?: boolean | undefined;
   remotePlanCardLoaded?: boolean | undefined;
   remoteBuiltinMemoryLoaded?: boolean | undefined;
   remoteComputerUseLoaded?: boolean | undefined;

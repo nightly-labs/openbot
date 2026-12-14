@@ -124,6 +124,10 @@ export function agentQuickAcknowledgementEnabled(
   return agent.quickAcknowledgement ?? defaults.quickAcknowledgement;
 }
 
+export function agentPreferBackgroundTasksEnabled(agent: { preferBackgroundTasks?: boolean | undefined }): boolean {
+  return agent.preferBackgroundTasks === true;
+}
+
 export function workspaceAccessEnforced(agent: { access?: AgentAccess | undefined }): boolean {
   return agent.access === "workspace";
 }
@@ -137,6 +141,10 @@ export interface AgentModelChoice {
 export const AGENT_BACKUP_MODEL_LIMIT = 8;
 
 export interface AgentBackupModelChoice extends AgentModelChoice {
+  reasoningEffort?: AgentReasoningEffort | undefined;
+}
+
+export interface AgentWorkerModel extends AgentModelChoice {
   reasoningEffort?: AgentReasoningEffort | undefined;
 }
 
@@ -205,6 +213,10 @@ export function isAgentBackupModelChoice(value: unknown): value is AgentBackupMo
   );
 }
 
+export function isAgentWorkerModel(value: unknown): value is AgentWorkerModel {
+  return isAgentBackupModelChoice(value);
+}
+
 export function sameAgentModelChoice(left: AgentModelChoice, right: AgentModelChoice): boolean {
   return (
     left.provider === right.provider &&
@@ -249,6 +261,8 @@ export interface AgentSummary {
   allowAutomation?: boolean;
   allowNewChat?: boolean;
   quickAcknowledgement?: boolean;
+  preferBackgroundTasks?: boolean;
+  workerModel?: AgentWorkerModel;
   ownBrowserSession?: boolean;
   browserProfileId?: string;
   fastMode?: boolean;
@@ -310,6 +324,8 @@ function hasAgentSummaryFields(value: DynamicRecord): boolean {
     (value.allowAutomation === undefined || isBoolean(value.allowAutomation)) &&
     (value.allowNewChat === undefined || isBoolean(value.allowNewChat)) &&
     (value.quickAcknowledgement === undefined || isBoolean(value.quickAcknowledgement)) &&
+    (value.preferBackgroundTasks === undefined || isBoolean(value.preferBackgroundTasks)) &&
+    (value.workerModel === undefined || isAgentWorkerModel(value.workerModel)) &&
     (value.ownBrowserSession === undefined || isBoolean(value.ownBrowserSession)) &&
     (value.browserProfileId === undefined || isBrowserProfileId(value.browserProfileId)) &&
     (value.fastMode === undefined || isBoolean(value.fastMode)) &&
@@ -367,6 +383,8 @@ export interface UpdateAgentInput {
   allowAutomation?: boolean | null;
   allowNewChat?: boolean | null;
   quickAcknowledgement?: boolean | null;
+  preferBackgroundTasks?: boolean | null;
+  workerModel?: AgentWorkerModel | null;
   fastMode?: boolean;
   ultrafast?: boolean;
   busyMessageMode?: BusyMessageMode | null;

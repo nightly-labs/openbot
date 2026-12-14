@@ -72,6 +72,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
     | "builtin-memory"
     | "memory-source"
     | "backup-models"
+    | "background-worker"
     | "fast-mode",
   load: (agentId: string, serverId: string) => Promise<Settings | null>,
   update: (input: Input & { agentId: string }, serverId: string) => Promise<Settings>,

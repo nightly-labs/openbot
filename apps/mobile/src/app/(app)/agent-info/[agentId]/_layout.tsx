@@ -27,6 +27,8 @@ export default function AgentInfoLayout() {
       <Stack.Screen name="model-picker" options={{ title: t("mobile.agent.runtime.model") }} />
       <Stack.Screen name="backup-models" options={{ title: t("mobile.agent.backupModels.title") }} />
       <Stack.Screen name="backup-model-picker" options={{ title: t("mobile.agent.backupModels.add") }} />
+      <Stack.Screen name="background-worker" options={{ title: t("mobile.agent.backgroundTasks.title") }} />
+      <Stack.Screen name="background-model" options={{ title: t("mobile.agent.backgroundTasks.modelTitle") }} />
       <Stack.Screen name="permissions" options={{ title: t("mobile.agent.permissions.title") }} />
       <Stack.Screen name="folders" options={{ title: t("mobile.agent.folders.title") }} />
       <Stack.Screen name="folder-browser" options={{ title: t("mobile.agent.folders.browseTitle") }} />

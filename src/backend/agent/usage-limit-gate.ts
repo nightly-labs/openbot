@@ -112,6 +112,10 @@ export class UsageLimitGate {
     return !agent || !this.#limits.has(limitKey(providerForAgent(agent), accountOf(agent), agent.model));
   }
 
+  mayDrainChoice(choice: UsageLimitKey): boolean {
+    return !this.#limits.has(limitKey(choice.provider, choice.accountId, choice.model));
+  }
+
   retry(agentId: string): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -131,6 +135,12 @@ export class UsageLimitGate {
     return this.isFailed(limit) && this.#tries.get(agentId) !== limitKey(limit.provider, limit.accountId, limit.model);
   }
 
+  passesOverChoice(agentId: string, choice: UsageLimitKey): boolean {
+    return (
+      this.isFailed(choice) && this.#tries.get(agentId) !== limitKey(choice.provider, choice.accountId, choice.model)
+    );
+  }
+
   mayTry(agentId: string): boolean {
     const agent = this.#agent(agentId);
     return (
@@ -139,9 +149,18 @@ export class UsageLimitGate {
     );
   }
 
+  mayTryChoice(agentId: string, choice: UsageLimitKey): boolean {
+    return this.#tries.get(agentId) === limitKey(choice.provider, choice.accountId, choice.model);
+  }
+
   tryStarted(agentId: string): void {
     const agent = this.#agent(agentId);
     if (!agent || this.#tries.get(agentId) === limitKey(providerForAgent(agent), accountOf(agent), agent.model))
+      this.#tries.delete(agentId);
+  }
+
+  tryStartedChoice(agentId: string, choice: UsageLimitKey): void {
+    if (this.#tries.get(agentId) === limitKey(choice.provider, choice.accountId, choice.model))
       this.#tries.delete(agentId);
   }
 
@@ -365,7 +384,9 @@ export class UsageLimitGate {
     this.#limits.set(key, limit);
     this.#arm(key, limit);
     if (dropped) this.#wakeReturning(provider, turnModel);
-    yield* this.#hooks.held(this.#heldAgents(limit).map((held) => held.id));
+    const heldIds = this.#heldAgents(limit).map((held) => held.id);
+    if (!heldIds.includes(agentId)) this.#hooks.scheduleDrain(agentId);
+    yield* this.#hooks.held(heldIds);
     this.#hooks.emitRuntimeSnapshot();
     if (limit.resetsAt !== null) {
       this.#announce(agentId, limit);

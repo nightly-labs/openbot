@@ -289,4 +289,15 @@ export const messages = {
     "Os logins nos sites ficam no perfil antigo. O agente precisa entrar nesses sites novamente.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Todo o processo de {provider} roda em uma sandbox, então uma gravação fora dela falha. Disponível apenas no macOS.",
+  "agentSettings.backgroundTasks.title": "Tarefas em segundo plano",
+  "agentSettings.backgroundTasks.preferTitle": "Preferir execução em segundo plano",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Inicia pedidos autônomos como tarefas em segundo plano para manter o chat principal livre.",
+  "agentSettings.backgroundTasks.modelTitle": "Modelo em segundo plano",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Usado em novas tarefas em segundo plano mesmo quando a execução em segundo plano está desativada.",
+  "agentSettings.backgroundTasks.followMain": "Seguir chat principal",
+  "agentSettings.backgroundTasks.valueDefault": "Padrão",
+  "agentSettings.backgroundTasks.valuePrefer": "Preferir segundo plano",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Preferir segundo plano · {model}",
 } as const satisfies PartialTranslation<typeof source>;

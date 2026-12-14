@@ -2,6 +2,7 @@ import {
   type AgentBackupModels,
   parseSetAgentDefaultChoiceInput,
   parseUpdateAgentAdminSettingsInput,
+  parseUpdateAgentBackgroundWorkerInput,
   parseUpdateAgentBackupModelsInput,
   parseUpdateAgentBuiltinMemoryInput,
   parseUpdateAgentDefaultsInput,
@@ -15,6 +16,10 @@ import {
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
+import {
+  AGENT_BACKGROUND_WORKER_CAPABILITY,
+  AGENT_BACKGROUND_WORKER_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-background-worker-v1";
 import {
   AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
@@ -247,6 +252,36 @@ export async function routeAgentPlanCard(
       throw new HttpError(400, error instanceof Error ? error.message : "Invalid plan card setting.");
     }
     return json(200, await runCauseEffect(settings.updatePlanCard(input)));
+  } catch (error) {
+    if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);
+    throw error;
+  }
+}
+
+export async function routeAgentBackgroundWorker(
+  context: TeamApiRequestContext,
+  admin: TeamApiAdmin | undefined,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, member, request, json } = context;
+  const read = method === "POST" && url.pathname === AGENT_BACKGROUND_WORKER_ROUTES.settings;
+  const update = method === "POST" && url.pathname === AGENT_BACKGROUND_WORKER_ROUTES.update;
+  if (!read && !update) return "unmatched";
+  const settings = admin?.agentHost;
+  if (!settings || !capabilities.has(AGENT_BACKGROUND_WORKER_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
+  requireAdmin(member);
+  const body = await readJson(request);
+  requireVisibleBodyAgent(body, hiddenAgentIds);
+  try {
+    if (read) return json(200, settings.readBackgroundWorker(stringField(body, "agentId")));
+    let input: ReturnType<typeof parseUpdateAgentBackgroundWorkerInput>;
+    try {
+      input = parseUpdateAgentBackgroundWorkerInput(body);
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : "Invalid background worker settings.");
+    }
+    return json(200, await runCauseEffect(settings.updateBackgroundWorker(input)));
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);
     throw error;
