@@ -215,9 +215,11 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
             ? t("connector.whatsapp.attentionTitle", { count: state.attention })
             : count === 0
               ? t("connector.whatsapp.description")
-              : orchestrator
-                ? t("connector.whatsapp.summaryConnected", { count })
-                : t("connector.whatsapp.summaryNoAgent", { count }),
+              : state.status === "connecting"
+                ? t("connector.whatsapp.summaryReconnecting")
+                : orchestrator
+                  ? t("connector.whatsapp.summaryConnected", { count })
+                  : t("connector.whatsapp.summaryNoAgent", { count }),
         agents: orchestrator ? [orchestrator] : [],
       };
     }

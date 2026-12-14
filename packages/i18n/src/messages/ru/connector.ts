@@ -362,6 +362,7 @@ export const messages = {
     "Привяжите номер WhatsApp к этому серверу. Оркестратор WhatsApp спрашивает нужного агента и отвечает.",
   "connector.whatsapp.statusConnected": "Подключено",
   "connector.whatsapp.statusAttention": "Требует внимания",
+  "connector.whatsapp.statusReconnecting": "Переподключение",
   "connector.whatsapp.summaryConnected": {
     one: "{count} номер · отвечает Оркестратор WhatsApp",
     few: "{count} номера · отвечает Оркестратор WhatsApp",
@@ -374,6 +375,7 @@ export const messages = {
     many: "{count} номеров · пока никто не отвечает",
     other: "{count} номера · пока никто не отвечает",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot снова подключается к WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} номер требует внимания",
     few: "{count} номера требуют внимания",
@@ -394,6 +396,8 @@ export const messages = {
   "connector.whatsapp.helpLoggedOutHost": "WhatsApp удалил этот сервер из связанных устройств. Привяжите номер заново.",
   "connector.whatsapp.helpError":
     "OpenBot не может связаться с WhatsApp на этом номере. Переподключите или отключите номер.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot потерял связь с WhatsApp и сам подключается снова. Сообщения агентов ждут несколько минут.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot не может прочитать сохранённые ключи этого номера. Привяжите номер заново.",
   "connector.whatsapp.retryAt": "WhatsApp попросил OpenBot подождать. Следующая попытка в {time}.",

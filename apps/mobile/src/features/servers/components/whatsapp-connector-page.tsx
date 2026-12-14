@@ -11,7 +11,7 @@ import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import UserRound from "lucide-react-native/icons/user-round";
 import UsersRound from "lucide-react-native/icons/users-round";
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -22,9 +22,11 @@ import {
   connectionKind,
   maskedWhatsAppNumber,
   telegramOrchestrator,
+  WHATSAPP_RECONNECT_OFFER_MS,
   whatsappAttentionCount,
   whatsappNumberName,
   whatsappPhoneNumber,
+  whatsappReconnecting,
   whatsappStatus,
 } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
@@ -37,6 +39,18 @@ import { type MobileText, useText } from "@/shared/lib/text";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;
+
+function useLongReconnects(connections: readonly MessagingConnection[]): readonly string[] {
+  const reconnecting = whatsappReconnecting(connections);
+  const [longReconnects, setLongReconnects] = useState("");
+  useEffect(() => {
+    setLongReconnects("");
+    if (!reconnecting) return;
+    const timer = setTimeout(() => setLongReconnects(reconnecting), WHATSAPP_RECONNECT_OFFER_MS);
+    return () => clearTimeout(timer);
+  }, [reconnecting]);
+  return longReconnects ? longReconnects.split(" ") : [];
+}
 
 function numberNote({ t, format }: MobileText, connection: MessagingConnection, account: WhatsAppAccount | undefined) {
   if (connection.retryAt)
@@ -85,6 +99,7 @@ export function WhatsAppConnectorPage({
   } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const overview = query.data;
+  const longReconnects = useLongReconnects(overview?.connections ?? []);
   if (!overview) return <ConnectorLoading query={query} />;
   const { connections, accounts } = overview;
   const serverId = server.id;
@@ -306,7 +321,8 @@ export function WhatsAppConnectorPage({
                   {t("mobile.server.connectors.whatsapp.linkAgain")}
                 </Typography.Paragraph>
               </SettingsRow>
-            ) : kind === "attention" ? (
+            ) : kind === "attention" ||
+              (connection.state === "reconnecting" && longReconnects.includes(connection.workspaceId)) ? (
               <SettingsRow
                 disclosure={false}
                 disabled={action.busy}

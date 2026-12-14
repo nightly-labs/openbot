@@ -302,6 +302,7 @@ export const messages = {
     "把一個 WhatsApp 號碼關聯到這台伺服器。WhatsApp 排程助手會找到合適的助手來回答。",
   "connector.whatsapp.statusConnected": "已連線",
   "connector.whatsapp.statusAttention": "需要關注",
+  "connector.whatsapp.statusReconnecting": "正在重新連線",
   "connector.whatsapp.summaryConnected": {
     one: "{count} 個號碼 · 由 WhatsApp 排程助手回答",
     other: "{count} 個號碼 · 由 WhatsApp 排程助手回答",
@@ -310,6 +311,7 @@ export const messages = {
     one: "{count} 個號碼 · 還沒有助手回答",
     other: "{count} 個號碼 · 還沒有助手回答",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot 正在重新連線 WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} 個號碼需要關注",
     other: "{count} 個號碼需要關注",
@@ -326,6 +328,7 @@ export const messages = {
   "connector.whatsapp.helpLoggedOut": "WhatsApp 已把這台電腦從已關聯的裝置中移除。請重新關聯該號碼。",
   "connector.whatsapp.helpLoggedOutHost": "WhatsApp 已把這台伺服器從已關聯的裝置中移除。請重新關聯該號碼。",
   "connector.whatsapp.helpError": "OpenBot 無法透過該號碼連線 WhatsApp。請重新連線，或斷開該號碼。",
+  "connector.whatsapp.helpReconnecting": "OpenBot 與 WhatsApp 的連線已斷開，正在自動重新連線。助手的訊息會等待幾分鐘。",
   "connector.whatsapp.helpKeysUnreadable": "OpenBot 無法讀取該號碼已儲存的金鑰。請重新關聯該號碼。",
   "connector.whatsapp.retryAt": "WhatsApp 要求 OpenBot 等待，將於 {time} 重試。",
   "connector.whatsapp.pause": "暫停",

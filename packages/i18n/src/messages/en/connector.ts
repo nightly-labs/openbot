@@ -325,6 +325,7 @@ export const messages = defineMessages("connector", {
     "Link a WhatsApp number to this server. The WhatsApp Orchestrator asks the right agent and answers.",
   "connector.whatsapp.statusConnected": "Connected",
   "connector.whatsapp.statusAttention": "Needs attention",
+  "connector.whatsapp.statusReconnecting": "Reconnecting",
   "connector.whatsapp.summaryConnected": {
     one: "{count} number · WhatsApp Orchestrator answers",
     other: "{count} numbers · WhatsApp Orchestrator answers",
@@ -333,6 +334,7 @@ export const messages = defineMessages("connector", {
     one: "{count} number · No agent answers yet",
     other: "{count} numbers · No agent answers yet",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot connects to WhatsApp again",
   "connector.whatsapp.attentionTitle": {
     one: "{count} number needs attention",
     other: "{count} numbers need attention",
@@ -350,6 +352,8 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.helpLoggedOutHost":
     "WhatsApp removed this server from the linked devices. Link the number again.",
   "connector.whatsapp.helpError": "OpenBot cannot reach WhatsApp on this number. Reconnect, or disconnect the number.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot lost the connection to WhatsApp and connects again by itself. Agent posts wait a few minutes for it.",
   "connector.whatsapp.helpKeysUnreadable": "OpenBot cannot read the saved keys of this number. Link the number again.",
   "connector.whatsapp.retryAt": "WhatsApp asked OpenBot to wait. It tries again at {time}.",
   "connector.whatsapp.pause": "Pause",

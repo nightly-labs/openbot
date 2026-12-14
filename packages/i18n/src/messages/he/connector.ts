@@ -328,6 +328,7 @@ export const messages = {
   "connector.whatsapp.descriptionHost": "אפשר לקשר מספר WhatsApp לשרת הזה. מתזמר WhatsApp פונה לסוכן המתאים ועונה.",
   "connector.whatsapp.statusConnected": "מחובר",
   "connector.whatsapp.statusAttention": "דורש תשומת לב",
+  "connector.whatsapp.statusReconnecting": "מתחבר מחדש",
   "connector.whatsapp.summaryConnected": {
     one: "מספר אחד · מתזמר WhatsApp עונה",
     two: "שני מספרים · מתזמר WhatsApp עונה",
@@ -338,6 +339,7 @@ export const messages = {
     two: "שני מספרים · אין עדיין סוכן שעונה",
     other: "{count} מספרים · אין עדיין סוכן שעונה",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot מתחבר מחדש ל-WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "מספר אחד דורש תשומת לב",
     two: "שני מספרים דורשים תשומת לב",
@@ -355,6 +357,8 @@ export const messages = {
   "connector.whatsapp.helpLoggedOut": "WhatsApp הסיר את המחשב הזה מהמכשירים המקושרים. יש לקשר את המספר שוב.",
   "connector.whatsapp.helpLoggedOutHost": "WhatsApp הסיר את השרת הזה מהמכשירים המקושרים. יש לקשר את המספר שוב.",
   "connector.whatsapp.helpError": "OpenBot לא מצליח להגיע ל-WhatsApp במספר הזה. יש לחבר מחדש או לנתק את המספר.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot איבד את החיבור ל-WhatsApp ומתחבר מחדש לבד. פרסומים של סוכנים ממתינים כמה דקות.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot לא מצליח לקרוא את המפתחות השמורים של המספר הזה. יש לקשר את המספר שוב.",
   "connector.whatsapp.retryAt": "WhatsApp ביקש מ-OpenBot להמתין. הוא ינסה שוב ב-{time}.",

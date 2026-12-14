@@ -344,6 +344,7 @@ export const messages = {
     "Verknüpfe eine WhatsApp-Nummer mit diesem Server. Der WhatsApp-Orchestrator fragt den passenden Agenten und antwortet.",
   "connector.whatsapp.statusConnected": "Verbunden",
   "connector.whatsapp.statusAttention": "Handlungsbedarf",
+  "connector.whatsapp.statusReconnecting": "Verbindet neu",
   "connector.whatsapp.summaryConnected": {
     one: "{count} Nummer · WhatsApp-Orchestrator antwortet",
     other: "{count} Nummern · WhatsApp-Orchestrator antwortet",
@@ -352,6 +353,7 @@ export const messages = {
     one: "{count} Nummer · Noch kein Agent antwortet",
     other: "{count} Nummern · Noch kein Agent antwortet",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot verbindet sich neu mit WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} Nummer erfordert Aufmerksamkeit",
     other: "{count} Nummern erfordern Aufmerksamkeit",
@@ -372,6 +374,8 @@ export const messages = {
     "WhatsApp hat diesen Server aus den verknüpften Geräten entfernt. Verknüpfe die Nummer erneut.",
   "connector.whatsapp.helpError":
     "OpenBot kann WhatsApp unter dieser Nummer nicht erreichen. Verbinde sie erneut oder trenne die Nummer.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot hat die Verbindung zu WhatsApp verloren und verbindet sich selbst neu. Beiträge von Agenten warten einige Minuten darauf.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot kann die gespeicherten Schlüssel dieser Nummer nicht lesen. Verknüpfe die Nummer erneut.",
   "connector.whatsapp.retryAt": "WhatsApp hat OpenBot gebeten zu warten. Neuer Versuch um {time}.",
