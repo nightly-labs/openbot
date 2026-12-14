@@ -1952,6 +1952,34 @@ function authEventWrites(dependencies: {
     : { database: dependencies.database, outbox: "main" };
 }
 
+function entitlementReads(dependencies: {
+  readonly database: D1Database;
+  readonly hosts: D1Database;
+  readonly hostTruthDatabase: D1Database | null;
+}): EntitlementDatabases {
+  return dependencies.hostTruthDatabase
+    ? { database: dependencies.database, hosts: primaryD1(dependencies.hostTruthDatabase) }
+    : dependencies;
+}
+
+function hostTruthPrimary(
+  dependencies: { readonly hostTruthDatabase: D1Database | null },
+  current: D1Database,
+): D1Database {
+  return dependencies.hostTruthDatabase ? primaryD1(dependencies.hostTruthDatabase) : current;
+}
+
+function hostRowWrites(dependencies: {
+  readonly database: D1Database;
+  readonly hostTruthDatabase: D1Database | null;
+}): D1Database {
+  return dependencies.hostTruthDatabase ?? dependencies.database;
+}
+
+function hostRowReads(dependencies: { readonly hostTruthDatabase: D1Database | null }): RemoteReads {
+  return dependencies.hostTruthDatabase ? "primary" : "request";
+}
+
 const requestAuthEventLeases = new AsyncLocalStorage<AuthEventLeases>();
 
 export function withRequestAuthEventLeases<T>(run: () => T): T {
@@ -2206,16 +2234,20 @@ export class RemoteControlPlane {
       const ownerMembershipId = yield* remoteValidate(() =>
         requiredIdentifier(input.ownerMembershipId, "owner membership ID"),
       );
+      const hostReads: RemoteReads = dependencies.hostTruthDatabase ? "primary" : "request";
       const read = dependencies.addBackCuts.has("register")
         ? registerRead(
             yield* remoteCall(() =>
-              dependencies.database.prepare(REGISTER_READ_SQL).bind(hostId, user.id).first<RegisterReadRow>(),
+              hostTruthPrimary(dependencies, dependencies.database)
+                .prepare(REGISTER_READ_SQL)
+                .bind(hostId, user.id)
+                .first<RegisterReadRow>(),
             ),
             hostId,
             user.id,
           )
         : null;
-      const existing = read ? read.host : yield* this.#host(hostId);
+      const existing = read ? read.host : yield* this.#host(hostId, hostReads);
       if (existing && existing.owner_user_id !== user.id) {
         return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
       }
@@ -2223,7 +2255,7 @@ export class RemoteControlPlane {
         const ownerMembership = read
           ? read.membership?.status === "active"
           : yield* remoteCall(() =>
-              dependencies.database
+              hostTruthPrimary(dependencies, dependencies.database)
                 .prepare(
                   "SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' LIMIT 1",
                 )
@@ -2254,10 +2286,11 @@ export class RemoteControlPlane {
         existing.machine_token_hash !== providedMachineTokenHash ||
         LEGACY_SHA256_HEX_PATTERN.test(existing.machine_token_hash ?? "");
       if (!rotateCredential && existing) {
+        const hostWrites = dependencies.hostTruthDatabase ?? dependencies.database;
         const current = read
           ? read.membership
           : yield* remoteCall(() =>
-              dependencies.database
+              hostTruthPrimary(dependencies, dependencies.database)
                 .prepare(
                   `SELECT membership_id, host_id, user_id, role, status
              FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1`,
@@ -2269,7 +2302,7 @@ export class RemoteControlPlane {
           ...(existing.name === name
             ? []
             : [
-                dependencies.database
+                hostWrites
                   .prepare(
                     `UPDATE remote_hosts SET name = ?, device_public_key = ?, updated_at = ?
                  WHERE host_id = ? AND owner_user_id = ?`,
@@ -2279,7 +2312,7 @@ export class RemoteControlPlane {
           ...(current?.role === "owner" && current.status === "active"
             ? []
             : [
-                dependencies.database
+                hostWrites
                   .prepare(
                     `INSERT INTO remote_memberships(
                    membership_id, host_id, user_id, role, status, created_at, updated_at
@@ -2301,7 +2334,7 @@ export class RemoteControlPlane {
             machineToken: null,
           };
         }
-        const metadata = yield* ownerMembershipWrite(() => dependencies.database.batch(writes)).pipe(
+        const metadata = yield* ownerMembershipWrite(() => hostWrites.batch(writes)).pipe(
           Effect.tapError((error) => this.#countOwnerMembershipConflict(error, ownerMembershipId, user.id, now)),
         );
         yield* this.#hostChanged(hostId);
@@ -2397,7 +2430,7 @@ export class RemoteControlPlane {
       }
       yield* this.#flushAuthEvents();
       const readBack = read ? yield* this.#registeredOwner(hostId, user.id) : null;
-      const registered = readBack ? readBack.host : yield* this.#host(hostId);
+      const registered = readBack ? readBack.host : yield* this.#host(hostId, hostReads);
       if (!registered || registered.owner_user_id !== user.id || registered.machine_token_hash !== machineTokenHash) {
         return yield* new RemoteControlPlaneError(
           409,
@@ -2479,8 +2512,10 @@ export class RemoteControlPlane {
       ]);
       if (!signed.every(Boolean)) return yield* invalid("host key handover");
 
+      const handovers = hostTruthPrimary(dependencies, dependencies.database);
       if (host.device_public_key === handover.publicKey) {
-        if (yield* this.#handoverStored(handover)) return { keyHandovers: yield* this.#keyHandovers(hostId) };
+        if (yield* this.#handoverStored(handovers, handover))
+          return { keyHandovers: yield* this.#keyHandovers(handovers, hostId) };
         return yield* handoverConflict();
       }
       if (host.device_public_key !== handover.previousPublicKey) return yield* handoverConflict();
@@ -2488,9 +2523,10 @@ export class RemoteControlPlane {
       const now = dependencies.now();
       const handoverId = crypto.randomUUID();
       const stored = `EXISTS(SELECT 1 FROM remote_host_key_handovers WHERE handover_id = ?)`;
+      const hostWrites = hostRowWrites(dependencies);
       const [inserted, updated] = yield* remoteCall(() =>
-        dependencies.database.batch([
-          dependencies.database
+        hostWrites.batch([
+          hostWrites
             .prepare(
               `INSERT INTO remote_host_key_handovers(
              handover_id, host_id, issued_at, previous_public_key, public_key, previous_signature, signature, created_at
@@ -2516,18 +2552,18 @@ export class RemoteControlPlane {
               hostId,
               handover.issuedAt,
             ),
-          dependencies.database
+          hostWrites
             .prepare(
               `UPDATE remote_hosts SET device_public_key = ?, updated_at = ?
              WHERE host_id = ? AND device_public_key = ? AND ${stored}`,
             )
             .bind(handover.publicKey, now, hostId, handover.previousPublicKey, handoverId),
-          dependencies.database
+          hostWrites
             .prepare(
               `UPDATE mobile_connect_links SET revoked_at = ? WHERE host_id = ? AND revoked_at IS NULL AND ${stored}`,
             )
             .bind(now, hostId, handoverId),
-          dependencies.database
+          hostWrites
             .prepare(
               `DELETE FROM remote_host_key_handovers
              WHERE host_id = ? AND handover_id NOT IN (
@@ -2540,13 +2576,13 @@ export class RemoteControlPlane {
       );
       yield* this.#hostChanged(hostId);
       if (!d1Wrote(inserted) || !d1Wrote(updated)) {
-        const current = yield* this.#host(hostId);
-        if (current?.device_public_key === handover.publicKey && (yield* this.#handoverStored(handover))) {
-          return { keyHandovers: yield* this.#keyHandovers(hostId) };
+        const current = yield* this.#host(hostId, hostRowReads(dependencies));
+        if (current?.device_public_key === handover.publicKey && (yield* this.#handoverStored(handovers, handover))) {
+          return { keyHandovers: yield* this.#keyHandovers(handovers, hostId) };
         }
         return yield* handoverConflict();
       }
-      return { keyHandovers: yield* this.#keyHandovers(hostId) };
+      return { keyHandovers: yield* this.#keyHandovers(handovers, hostId) };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2606,7 +2642,7 @@ export class RemoteControlPlane {
     if (!(error instanceof RemoteControlPlaneError) || error.code !== OWNER_MEMBERSHIP_CONFLICT) return;
     const dependencies = yield* RemoteDependencies;
     const holder = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare("SELECT user_id FROM remote_memberships WHERE membership_id = ?")
         .bind(membershipId)
         .first<{ user_id: string }>(),
@@ -2628,7 +2664,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const result = yield* remoteCall(() =>
-      dependencies.database.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
+      dependencies.hosts.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
     );
     return yield* this.#withCopiedListings(result.results ?? []);
   });
@@ -2710,9 +2746,10 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const expiresAt = permanent ? PERSISTENT_SESSION_EXPIRES_AT : now + ttl * 1_000;
+      const hostWrites = hostRowWrites(dependencies);
       if (permanent) {
         const created = yield* remoteCall(() =>
-          dependencies.database
+          hostWrites
             .prepare(
               `INSERT INTO remote_invites(
              invite_id, host_id, token_hash, email, role, created_by_user_id, expires_at, created_at,
@@ -2748,7 +2785,7 @@ export class RemoteControlPlane {
         return { inviteId, token, expiresAt, permanent, useCount: 0 };
       }
       const created = yield* remoteCall(() =>
-        dependencies.database
+        hostWrites
           .prepare(
             `INSERT INTO remote_invites(
            invite_id, host_id, token_hash, email, role, created_by_user_id, expires_at, created_at,
@@ -2793,7 +2830,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, userId, ["owner", "admin"], "replica");
       const result = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT invite_id, email, role, expires_at, used_at, revoked_at, max_uses, use_count
          FROM remote_invites WHERE host_id = ? ORDER BY created_at DESC`,
@@ -2919,10 +2956,10 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<string | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, userId, ["owner"]);
-      const host = yield* this.#host(hostId);
+      const host = yield* this.#host(hostId, hostRowReads(dependencies));
       if (!host) return yield* new RemoteControlPlaneError(404, "host_not_found", "The remote host does not exist.");
       yield* remoteCall(() =>
-        dependencies.database
+        hostRowWrites(dependencies)
           .prepare("UPDATE remote_hosts SET logo_key = ?, updated_at = ? WHERE host_id = ?")
           .bind(logoKey, dependencies.now(), hostId)
           .run(),
@@ -2943,7 +2980,7 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<ServerAppearance | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, userId, ["owner"]);
-      const host = yield* this.#host(hostId);
+      const host = yield* this.#host(hostId, hostRowReads(dependencies));
       if (!host) return yield* new RemoteControlPlaneError(404, "host_not_found", "The remote host does not exist.");
       const appearance = yield* remoteValidate(() => {
         if (value === null) return null;
@@ -2952,7 +2989,7 @@ export class RemoteControlPlane {
         return parsed;
       });
       yield* remoteCall(() =>
-        dependencies.database
+        hostRowWrites(dependencies)
           .prepare(
             "UPDATE remote_hosts SET appearance_shape = ?, appearance_color = ?, updated_at = ? WHERE host_id = ?",
           )
@@ -2974,7 +3011,7 @@ export class RemoteControlPlane {
       );
       const now = dependencies.now();
       const invite = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT i.invite_id, i.host_id, i.email, i.role, i.expires_at, i.used_at, i.revoked_at,
                 i.max_uses, i.use_count, h.name, h.device_public_key
@@ -2996,7 +3033,7 @@ export class RemoteControlPlane {
         emailBound: Boolean(invite.email),
         permanent: invite.max_uses === null,
         devicePublicKey: invite.device_public_key,
-        keyHandovers: yield* this.#keyHandovers(invite.host_id),
+        keyHandovers: yield* this.#keyHandovers(dependencies.hosts, invite.host_id),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3051,7 +3088,7 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const invite = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare(
             `SELECT invite_id, host_id, email, role, expires_at, used_at, revoked_at, max_uses, use_count
          FROM remote_invites WHERE token_hash = ? LIMIT 1`,
@@ -3071,7 +3108,7 @@ export class RemoteControlPlane {
         );
       }
       const existingMembership = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare(
             "SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1",
           )
@@ -3086,7 +3123,7 @@ export class RemoteControlPlane {
         );
       }
       const granted = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare(`SELECT 1 AS granted FROM remote_invites WHERE invite_id = ? AND ${INVITE_STILL_GRANTED_SQL}`)
           .bind(invite.invite_id, user.id)
           .first<{ granted: number }>(),
@@ -3215,7 +3252,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const writes = authEventWrites(dependencies);
       const existing = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare(
             "SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1",
           )
@@ -3280,7 +3317,7 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const invite = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare("SELECT host_id FROM remote_invites WHERE invite_id = ? LIMIT 1")
           .bind(inviteId)
           .first<{ host_id: string }>(),
@@ -3288,7 +3325,7 @@ export class RemoteControlPlane {
       if (!invite) return yield* new RemoteControlPlaneError(404, "invite_not_found", "The invitation does not exist.");
       yield* this.#requireRole(invite.host_id, userId, ["owner", "admin"]);
       yield* remoteCall(() =>
-        dependencies.database
+        hostRowWrites(dependencies)
           .prepare(
             "UPDATE remote_invites SET revoked_at = ? WHERE invite_id = ? AND (used_at IS NULL OR max_uses IS NULL)",
           )
@@ -3314,7 +3351,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const writes = authEventWrites(dependencies);
       const membership = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare(
             "SELECT membership_id, host_id, user_id, role, status FROM remote_memberships WHERE membership_id = ?",
           )
@@ -3552,7 +3589,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, user.id, ["owner", "admin"], "replica");
       const row = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT transfer_id FROM remote_owner_transfers
            WHERE host_id = ? AND status = 'pending' AND expires_at > ? LIMIT 1`,
@@ -3645,7 +3682,7 @@ export class RemoteControlPlane {
       const writes = authEventWrites(dependencies);
       const now = dependencies.now();
       const pending = yield* remoteCall(() =>
-        dependencies.hosts
+        hostTruthPrimary(dependencies, dependencies.hosts)
           .prepare(
             `SELECT ${OWNER_TRANSFER_COLUMNS} ${OWNER_TRANSFER_FROM}
            WHERE t.transfer_id = ? AND t.to_email = ? AND t.status = 'pending' AND t.expires_at > ?
@@ -3920,7 +3957,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<boolean, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const row = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare(`SELECT ${BILLED_SERVER_SQL} AS billed`)
         .bind(...billedServerBinds(hostId, dependencies.now()))
         .first<{ billed: number }>(),
@@ -4242,7 +4279,7 @@ export class RemoteControlPlane {
           actor.role === "owner"
             ? null
             : yield* remoteCall(() =>
-                dependencies.database
+                hostTruthPrimary(dependencies, dependencies.database)
                   .prepare("SELECT role FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1")
                   .bind(session.host_id, session.user_id)
                   .first<{ role: string }>(),
@@ -4829,7 +4866,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       yield* remoteCall(() =>
-        dependencies.database
+        hostRowWrites(dependencies)
           .prepare(
             `UPDATE remote_memberships SET hidden_at = ?, updated_at = ?
               WHERE membership_id = ? AND status = 'active' AND (hidden_at IS NULL) = ?`,
@@ -4844,12 +4881,13 @@ export class RemoteControlPlane {
 
   readonly #moveServerCredits = Effect.fn("RemoteControlPlane.moveServerCredits")(function* (
     this: RemoteControlPlane,
+    hosts: D1Database,
     ownerUserId: string,
     hostId: string,
     now: number,
   ): Effect.fn.Return<void, RemoteFailure> {
     const owned = yield* remoteCall(() =>
-      this.#database
+      hosts
         .prepare("SELECT 1 AS owned FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2")
         .bind(hostId, ownerUserId)
         .first(),
@@ -4898,7 +4936,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const writes = authEventWrites(dependencies);
       const now = dependencies.now();
-      yield* this.#moveServerCredits(ownerUserId, hostId, now);
+      yield* this.#moveServerCredits(hostTruthPrimary(dependencies, this.#database), ownerUserId, hostId, now);
       yield* this.#copyObjectSessions(hostId);
       this.#authEventLeases(writes.outbox).unleased = true;
       yield* remoteCall(() =>
@@ -5019,7 +5057,7 @@ export class RemoteControlPlane {
       if (!signal) return yield* remoteSignalNotConfigured();
       if (placement.signalHome === null && host.signal_home !== null)
         yield* remoteCall(() =>
-          dependencies.database
+          hostRowWrites(dependencies)
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
             .bind(hostId)
             .run(),
@@ -5139,7 +5177,7 @@ export class RemoteControlPlane {
                   )
                   .bind(route.routeId);
       const read = (database: D1Database) => remoteCall(() => statement(database).first<{ host_id: string }>());
-      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
+      const row = (yield* read(replicaD1(dependencies.hosts))) ?? (yield* read(primaryD1(dependencies.hosts)));
       if (row) yield* this.#compareHostTruth(row.host_id, "route-host", { host: {} });
       const hostId = row?.host_id ?? null;
       if (cache) yield* cache.store<CachedRouteHost>(key, { hostId }, startedAt);
@@ -5162,7 +5200,7 @@ export class RemoteControlPlane {
       const host = yield* this.authenticateHost(hostId, machineToken);
       const now = dependencies.now();
       const inserted = yield* remoteCall(() =>
-        dependencies.database
+        hostRowWrites(dependencies)
           .prepare(
             `INSERT INTO webhook_routes (route_id, host_id, account_id, connected_at)
              SELECT ?, ?, ?, ?
@@ -5177,7 +5215,7 @@ export class RemoteControlPlane {
         return { routeId: validRouteId };
       }
       const existing = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare("SELECT host_id, account_id, revoked_at FROM webhook_routes WHERE route_id = ?")
           .bind(validRouteId)
           .first<{ host_id: string; account_id: string; revoked_at: number | null }>(),
@@ -5335,7 +5373,7 @@ export class RemoteControlPlane {
       const writes = authEventWrites(dependencies);
       yield* this.authenticateHost(hostId, machineToken);
       const link = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare("SELECT app_id FROM slack_workspace_routes WHERE team_id = ? AND host_id = ?")
           .bind(teamId, hostId)
           .first<{ app_id: string }>(),
@@ -5408,7 +5446,7 @@ export class RemoteControlPlane {
       }
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             "SELECT guild_id, connected_at FROM discord_guild_routes WHERE host_id = ? ORDER BY connected_at DESC LIMIT ?",
           )
@@ -5429,7 +5467,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       if (input.guilds.length === 0) return [];
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare("SELECT guild_id, connected_at FROM discord_guild_routes WHERE host_id = ?")
           .bind(input.hostId)
           .all<{ guild_id: string; connected_at: number }>(),
@@ -5507,7 +5545,7 @@ export class RemoteControlPlane {
       const writes = authEventWrites(dependencies);
       const member = new Set(input.guilds);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare("SELECT guild_id, connected_at FROM discord_guild_routes WHERE connected_at < ?")
           .bind(input.before)
           .all<{ guild_id: string; connected_at: number }>(),
@@ -5556,12 +5594,11 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const expiresAt = now + TELEGRAM_LINK_CODE_TTL_SECONDS * 1_000;
+      const hostWrites = hostRowWrites(dependencies);
       const [, created] = yield* remoteCall(() =>
-        dependencies.database.batch([
-          dependencies.database
-            .prepare("DELETE FROM telegram_link_codes WHERE host_id = ? AND expires_at <= ?")
-            .bind(hostId, now),
-          dependencies.database
+        hostWrites.batch([
+          hostWrites.prepare("DELETE FROM telegram_link_codes WHERE host_id = ? AND expires_at <= ?").bind(hostId, now),
+          hostWrites
             .prepare(
               `INSERT INTO telegram_link_codes(code_hash, bot_id, host_id, account_id, expires_at)
            SELECT ?, ?, ?, ?, ?
@@ -5689,7 +5726,7 @@ export class RemoteControlPlane {
       if (!signer || !dependencies.telegram) return yield* telegramNotConfigured();
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             "SELECT bot_id, chat_id, linked_at FROM telegram_chat_routes WHERE host_id = ? ORDER BY linked_at DESC LIMIT ?",
           )
@@ -5738,15 +5775,13 @@ export class RemoteControlPlane {
       const cut = dependencies.addBackCuts.has("ingress");
       const hostWrittenRoutes = reads.every((route) => route === "webhook" || route === "telegram");
       const routeReads: Pick<D1Database, "prepare" | "batch"> =
-        cut && hostWrittenRoutes
-          ? (clientReplicaD1(dependencies.database) ?? dependencies.database)
-          : dependencies.database;
+        cut && hostWrittenRoutes ? (clientReplicaD1(dependencies.hosts) ?? dependencies.hosts) : dependencies.hosts;
       const statements = reads.map((route) =>
         cut
           ? routeReads
               .prepare(INGRESS_OWNER_ROUTE_QUERIES[route])
               .bind(...ingressOwnerRouteBindings(route, hostId, host.owner_user_id))
-          : dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
+          : dependencies.hosts.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
       const [results, homeRow] = yield* Effect.all(
         [
@@ -5809,7 +5844,7 @@ export class RemoteControlPlane {
       const homeId = home?.id ?? null;
       if (homeRow && homeRequest !== "keep" && homeRow.ingress_signal_home !== homeId)
         yield* remoteCall(() =>
-          dependencies.database
+          hostRowWrites(dependencies)
             .prepare("UPDATE remote_hosts SET ingress_signal_home = ? WHERE host_id = ?")
             .bind(homeId, hostId)
             .run(),
@@ -5863,7 +5898,7 @@ export class RemoteControlPlane {
       if (!TELEGRAM_CHAT_ID_PATTERN.test(chatId)) return yield* invalid("Telegram chat ID");
       yield* this.authenticateHost(hostId, machineToken);
       const links = yield* remoteCall(() =>
-        dependencies.database
+        hostTruthPrimary(dependencies, dependencies.database)
           .prepare("SELECT bot_id FROM telegram_chat_routes WHERE chat_id = ? AND host_id = ?")
           .bind(chatId, hostId)
           .all<{ bot_id: string }>(),
@@ -6031,12 +6066,15 @@ export class RemoteControlPlane {
           .bind(hostId, userId)
           .first<RemoteMembershipRow>(),
       );
+    const hostTruth = dependencies.hostTruthDatabase;
     if (reads === "replica") {
-      const replica = yield* membership(replicaD1(dependencies.database));
+      const replica = yield* membership(replicaD1(hostTruth ?? dependencies.database));
       if (replica && roles.includes(replica.role)) return compared(replica);
     }
     const row = compared(
-      yield* membership(reads === "replica" ? primaryD1(dependencies.database) : dependencies.database),
+      yield* membership(
+        hostTruthPrimary(dependencies, reads === "replica" ? primaryD1(dependencies.database) : dependencies.database),
+      ),
     );
     return yield* remoteValidate(() => this.#assertRole(row, roles));
   });
@@ -6049,7 +6087,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<TelegramChatLink | TelegramLinkCodeRow, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const code = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare(
           "SELECT bot_id, host_id, account_id, expires_at, chat_id FROM telegram_link_codes WHERE code_hash = ? LIMIT 1",
         )
@@ -6065,7 +6103,7 @@ export class RemoteControlPlane {
       return yield* telegramLinkInvalid();
     }
     const route = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare(
           "SELECT host_id, account_id, linked_at FROM telegram_chat_routes WHERE bot_id = ? AND chat_id = ? LIMIT 1",
         )
@@ -6085,15 +6123,17 @@ export class RemoteControlPlane {
     }
     if (route?.host_id === code.host_id) {
       yield* remoteCall(() =>
-        dependencies.database
-          .prepare("UPDATE telegram_link_codes SET chat_id = ?, linked_at = ? WHERE code_hash = ? AND chat_id IS NULL")
+        authEventWrites(dependencies)
+          .database.prepare(
+            "UPDATE telegram_link_codes SET chat_id = ?, linked_at = ? WHERE code_hash = ? AND chat_id IS NULL",
+          )
           .bind(input.chatId, route.linked_at, codeHash)
           .run(),
       );
       return { hostId: route.host_id, linkedAt: route.linked_at };
     }
     const linked = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare("SELECT COUNT(*) AS count FROM telegram_chat_routes WHERE host_id = ?")
         .bind(code.host_id)
         .first<{ count: number }>(),
@@ -6136,7 +6176,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const available = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare(
           `SELECT ${seat.memberBinds ? MEMBER_SEAT_AVAILABLE_SQL : "1"} AS member, ${seat.licenseBinds ? LICENSE_SEAT_AVAILABLE_SQL : "1"} AS license`,
         )
@@ -6237,7 +6277,7 @@ export class RemoteControlPlane {
     hostId: string,
   ): Effect.fn.Return<OwnerLicense | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    return yield* ownerLicenseForHost(dependencies, hostId, dependencies.now()).pipe(
+    return yield* ownerLicenseForHost(entitlementReads(dependencies), hostId, dependencies.now()).pipe(
       Effect.mapError(() => new RemoteOperationError({})),
     );
   });
@@ -6249,10 +6289,13 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<MemberLimit, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const custom = yield* remoteCall(() =>
-      dependencies.database.prepare(SERVER_MEMBER_LIMIT_SQL).bind(hostId).first<{ member_limit: number }>(),
+      hostTruthPrimary(dependencies, dependencies.database)
+        .prepare(SERVER_MEMBER_LIMIT_SQL)
+        .bind(hostId)
+        .first<{ member_limit: number }>(),
     );
     if (custom) return memberLimitFrom(custom, null, license);
-    const plan = yield* getServerEntitlement(dependencies, hostId, dependencies.now()).pipe(
+    const plan = yield* getServerEntitlement(entitlementReads(dependencies), hostId, dependencies.now()).pipe(
       Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
     );
     return memberLimitFrom(null, plan, license);
@@ -7271,15 +7314,16 @@ export class RemoteControlPlane {
     failed: { id: string; at: number } | null,
   ): Effect.fn.Return<RemoteSignalHome, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
+    const hostWrites = hostRowWrites(dependencies);
     const stored = yield* remoteCall(() =>
       (failed
-        ? dependencies.database
+        ? hostWrites
             .prepare(
               `UPDATE remote_hosts SET signal_home = ?, signal_home_failed = ?, signal_home_failed_at = ?
                WHERE host_id = ? AND signal_home IS ?`,
             )
             .bind(chosen.id, failed.id, failed.at, host.host_id, host.signal_home)
-        : dependencies.database
+        : hostWrites
             .prepare("UPDATE remote_hosts SET signal_home = ? WHERE host_id = ? AND signal_home IS ?")
             .bind(chosen.id, host.host_id, host.signal_home)
       ).run(),
@@ -7291,7 +7335,7 @@ export class RemoteControlPlane {
     }
     const racedAt = dependencies.now();
     const raced = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare("SELECT signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(host.host_id)
         .first<{ signal_home: string | null }>(),
@@ -7336,10 +7380,12 @@ export class RemoteControlPlane {
     }
     const read = (database: Pick<D1Database, "prepare">) =>
       remoteCall(() => database.prepare(INGRESS_HOME_ROW_SQL).bind(hostId).first<IngressHomeRow>());
-    const row = dependencies.addBackCuts.has("ingress")
-      ? ((yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database))) ??
-        (yield* read(primaryD1(dependencies.database))))
-      : yield* read(dependencies.database);
+    const row = dependencies.hostTruthDatabase
+      ? yield* read(primaryD1(dependencies.hostTruthDatabase))
+      : dependencies.addBackCuts.has("ingress")
+        ? ((yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database))) ??
+          (yield* read(primaryD1(dependencies.database))))
+        : yield* read(dependencies.database);
     if (cache && row)
       yield* Effect.all(
         [
@@ -7360,7 +7406,7 @@ export class RemoteControlPlane {
     const now = dependencies.now();
     if (yield* knownReservationFree(dependencies.hostedAbsence, hostId, now)) return;
     const reservation = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare("SELECT owner_user_id, desired_state FROM hosted_servers WHERE server_id = ? LIMIT 1")
         .bind(hostId)
         .first<{ owner_user_id: string; desired_state: string }>(),
@@ -7396,7 +7442,10 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<RegisterRead, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const row = yield* remoteCall(() =>
-      dependencies.database.prepare(REGISTER_READ_BACK_SQL).bind(userId, hostId).first<RegisterReadRow>(),
+      hostTruthPrimary(dependencies, dependencies.database)
+        .prepare(REGISTER_READ_BACK_SQL)
+        .bind(userId, hostId)
+        .first<RegisterReadRow>(),
     );
     const read = registerRead(row, hostId, userId);
     const truth = dependencies.membershipTruth;
@@ -7412,31 +7461,24 @@ export class RemoteControlPlane {
     return read;
   });
 
-  readonly #keyHandoversByHost = Effect.fn("RemoteControlPlane.keyHandoversByHost")(function* (
-    this: RemoteControlPlane,
-    condition: SqlCondition,
-  ): Effect.fn.Return<Map<string, HostKeyHandover[]>, RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    const result = yield* remoteCall(() =>
-      keyHandoversStatement(dependencies.database, condition).all<RemoteHostKeyHandoverRow>(),
-    );
-    return keyHandoversFromRows(result.results ?? []);
-  });
-
   readonly #keyHandovers = Effect.fn("RemoteControlPlane.keyHandovers")(function* (
     this: RemoteControlPlane,
+    database: D1Database,
     hostId: string,
-  ): Effect.fn.Return<HostKeyHandover[], RemoteFailure, RemoteDependencies> {
-    return (yield* this.#keyHandoversByHost({ sql: "host_id = ?", binds: [hostId] })).get(hostId) ?? [];
+  ): Effect.fn.Return<HostKeyHandover[], RemoteFailure> {
+    const result = yield* remoteCall(() =>
+      keyHandoversStatement(database, { sql: "host_id = ?", binds: [hostId] }).all<RemoteHostKeyHandoverRow>(),
+    );
+    return keyHandoversFromRows(result.results ?? []).get(hostId) ?? [];
   });
 
   readonly #handoverStored = Effect.fn("RemoteControlPlane.handoverStored")(function* (
     this: RemoteControlPlane,
+    database: D1Database,
     handover: HostKeyHandover,
-  ): Effect.fn.Return<boolean, RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
+  ): Effect.fn.Return<boolean, RemoteFailure> {
     const row = yield* remoteCall(() =>
-      dependencies.database
+      database
         .prepare(
           `SELECT 1 AS stored FROM remote_host_key_handovers
          WHERE host_id = ? AND signature = ? AND issued_at = ? AND previous_public_key = ? AND public_key = ?

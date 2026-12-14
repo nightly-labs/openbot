@@ -27,7 +27,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
-import { codexTakesDynamicSubagentTools, codexTakesMcpToolListChanged } from "../cli";
+import { codexCompactsInBackground, codexTakesDynamicSubagentTools, codexTakesMcpToolListChanged } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
 import { providerCheckTimeoutMs } from "../disk-restore";
 import { causeHelpers } from "../effect-boundary";
@@ -149,11 +149,15 @@ export const CODEX_FEATURES_CONFIG = {
   "features.request_permissions_tool": false,
   "features.multi_agent_v2_dynamic_tools": true,
   "features.mcp_tool_list_changed": true,
+  "features.async_compaction": true,
 } as const;
 
 function codexFeaturesConfig(cliVersion: string | undefined) {
-  if (cliVersion === undefined || codexTakesMcpToolListChanged(cliVersion)) return CODEX_FEATURES_CONFIG;
-  const { "features.mcp_tool_list_changed": _unknownBeforeCodex164, ...featuresBeforeCodex164 } = CODEX_FEATURES_CONFIG;
+  if (cliVersion === undefined || codexCompactsInBackground(cliVersion)) return CODEX_FEATURES_CONFIG;
+  const { "features.async_compaction": _untestedBeforeCodex174, ...featuresBeforeCodex174 } = CODEX_FEATURES_CONFIG;
+  if (codexTakesMcpToolListChanged(cliVersion)) return featuresBeforeCodex174;
+  const { "features.mcp_tool_list_changed": _unknownBeforeCodex164, ...featuresBeforeCodex164 } =
+    featuresBeforeCodex174;
   if (codexTakesDynamicSubagentTools(cliVersion)) return featuresBeforeCodex164;
   const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = featuresBeforeCodex164;
   return knownFeatures;
