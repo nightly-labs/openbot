@@ -1180,7 +1180,9 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(threadSearchOpen, (open) => {
     if (open && untrack(chatSearchOpen)) closeChatSearch(false);
   });
+  const sidePanelMaximized = () => sidePanelOpen() && sidePanel().maximized;
   const handleChatSearchShortcut = (event: KeyboardEvent) => {
+    if (sidePanelMaximized()) return;
     (sideThreadOpen() ? threadSearch : search).handleChatSearchShortcut(event);
   };
   const threadQueue = createThreadQueue({
@@ -1994,6 +1996,11 @@ export function createConversationViewScope(props: ConversationProps) {
       if (browserExpandedOpen() && !props.globalOverlayOpen) {
         event.preventDefault();
         setActiveRightPanel("browser");
+        return;
+      }
+      if (sidePanelMaximized()) {
+        event.preventDefault();
+        hideBrowserPanel();
         return;
       }
       if (threadSearchOpen() && sideThreadOpen()) {
@@ -3223,6 +3230,7 @@ export function createConversationViewScope(props: ConversationProps) {
     toggleSubagentPanel,
     sidePanel,
     sidePanelOpen,
+    sidePanelMaximized,
     setSidePanelMaximized,
     openSidePanelPane,
     toggleSidePanel,
