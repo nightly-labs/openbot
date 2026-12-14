@@ -460,9 +460,13 @@ statement or batch that names a host table (`host-d1-tables.ts`) and a table of 
   plan for it.
 - `HOST_D1_PENDING_STATEMENTS`: a read that must still move. It is empty after this step.
 
+A kept entry can have `writeModeTest`: the name of the E2E script that proves the path that runs in
+`write` mode in place of the crossing. The crossing then runs only while truth is on the main D1.
+
 The scan fails when a crossing is not listed, when an entry does not match a statement, when a read
-is kept, or when `HostD1Mode` has a `write` mode while a listed entry remains. This last check is the
-guard for the host writes, as the mixed-batch check (`routedBatch`) is for Apps D1. It writes
+is kept, when a `writeModeTest` has no E2E script or no package script, or when `HostD1Mode` has a
+`write` mode while a kept entry without `writeModeTest` or a pending entry remains. This last check
+is the guard for the host writes, as the mixed-batch check (`routedBatch`) is for Apps D1. It writes
 `.openbot-build/host-d1-statements/report.json` with each crossing, its tables, its lines and its
 state.
 
@@ -560,14 +564,75 @@ main D1 also when the token owner reads or the session truth object are on, as t
 ### Kept writes
 
 These writes stay atomic on the main D1 while truth is there. Each one has a plan before `write`
-mode. The scan blocks a `write` mode while one remains.
+mode. The scan blocks a `write` mode while one remains without a `write` mode path.
+
+#### Ordered writes in `write` mode
+
+The ordered path runs only when the host truth is on `HOST_DB`. The `hostTruth` option of
+`D1AuthRepository` and of `CompanySignInService` gives that database. No code sets this option yet,
+because `write` is not a valid mode (it runs as `off`). The `write` step sets it. Without the option,
+each function runs its current batch on the main D1, so production does not change. With the option,
+the host reads of these two classes also use `hostTruth`.
+
+- `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
+  write the session, the mobile session and the ticket use in one batch on the main D1. There is no
+  host write, so there is nothing to undo.
+- `replaceMobileConnectLink`: read the host from `HOST_DB` and the desktop session from the main D1,
+  then write the new link and revoke the old links in one batch on `HOST_DB`. The batch checks the
+  owner and the device key again on `HOST_DB`. When the batch fails, no row changes; a retry
+  completes it. There is no main write, so there is nothing to undo. A redeem checks the desktop
+  session again.
+- `scimCreate`: write the user on the main D1 (`ON CONFLICT DO NOTHING`), read its id, then write
+  the company user on `HOST_DB` (upsert). When the second write fails, the user stays without a
+  company user and the SCIM call fails. A retry finds the same user and completes the company user,
+  with no second user.
+
+`bun run test:host-d1-ordered-writes` (`apps/auth-api/scripts/host-d1-ordered-writes-e2e.ts`) runs
+these functions on a local main D1 and a local `HOST_DB` with `hostTruth` set, and the batch path on
+one main D1. A trigger on the local `HOST_DB` makes the second write fail. It checks that:
+
+- The ordered path gives the same rows as the batch path.
+- The ordered path reads the host from `HOST_DB`, not from an old main copy, and writes the links
+  only on `HOST_DB`. A changed device key on `HOST_DB` refuses a ticket.
+- A failed link write changes no row on either database, and a retry adds the link. Each link points
+  to a live session.
+- A failed company user write keeps the user without a company user, and a retry completes the
+  company user with the same user and no second user.
+
+It writes `.openbot-build/host-d1-ordered-writes/report.json`.
+
+#### Plan of record for the other mobile writes
+
+These writes run in a different order from the first plan. An undo of a revoke or of an account
+close is not safe: it turns on sessions that a user or another path ended, and the close clears the
+user data that an undo needs.
+
+- `revokeMobileConnectLink`: revoke the link on `HOST_DB` first, then the sessions on the main D1,
+  with no undo. Both steps are idempotent, so a retry completes it.
+- `closeAccount`: revoke the links on `HOST_DB` first (idempotent), then run the main step. When the
+  main step fails, the lease retry of the account deletion job completes it. The lease query needs
+  `deleted_at IS NULL`, so the main step must be last.
+- `redeemMobileConnectLink`: write the session on the main D1 first, then the link use on `HOST_DB`,
+  and undo the session when the link use fails. After the session write, read the link on
+  `HOST_DB` again, and revoke the new session when the link is revoked or used up. Revoke writes
+  the link first and then reads the sessions. Redeem writes the session first and then reads the
+  link. Thus at least one of them sees the write of the other, and the race leaves no live session
+  on a revoked link.
+- A failed undo, or a Worker that stops between the steps, can leave a live session. A cron sweep
+  revokes live mobile sessions whose link on `HOST_DB` is revoked or missing. It runs only in
+  `write` mode, uses only indexed reads, and has a `LIMIT`.
+
+#### All kept writes
 
 | Plan | Statements |
 | --- | --- |
 | Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
 | Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
-| Ordered writes: write the account session first, then the mobile link rows; undo the first write when the second fails. | `d1-auth-repository.ts` (`redeemMobileConnectLink`, `replaceMobileConnectLink`, `revokeMobileConnectLink`, `redeemMobileAuthTicket`, `closeAccount`) |
-| Ordered writes: write the user, then the company user; a retry completes it. | `company-sign-in.ts` (`scimCreate`) |
+| Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
+| Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
+| Link first: revoke the link on the host, then the sessions on the main D1, with no undo. | `d1-auth-repository.ts` (`revokeMobileConnectLink`) |
+| Link first: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. | `d1-auth-repository.ts` (`closeAccount`) |
+| Session first: write the session, then the link use, undo on failure, read the link again, and a cron sweep for leaks. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
 | Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
 | Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 
@@ -591,6 +656,12 @@ Each step is a separate PR. Each production switch needs the developer's approva
    session yet.
 5. Statement moves: done, see [Statement moves](#statement-moves). Every crossing read is moved.
    The crossing writes are kept, each with a plan in [Kept writes](#kept-writes).
+   - Ordered writes for `redeemMobileAuthTicket`, `replaceMobileConnectLink` and `scimCreate`:
+     done, see [Ordered writes in `write` mode](#ordered-writes-in-write-mode). Test:
+     `test:host-d1-ordered-writes`.
+   - Ordered writes for `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`,
+     and the cron sweep: not done, see
+     [Plan of record for the other mobile writes](#plan-of-record-for-the-other-mobile-writes).
 6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
    day with 0 compare differences (developer decision, 2026-12-12).
 

@@ -1,6 +1,7 @@
 export interface HostD1KeptStatement {
   readonly key: string;
   readonly reason: string;
+  readonly writeModeTest?: string;
 }
 
 export interface HostD1PendingStatement {
@@ -12,10 +13,17 @@ const AUTH_EVENTS =
   "Writes a host row and its remote_auth_events row together. Before write mode, a host outbox row replaces the main event row.";
 const MAIN_GUARD =
   "Writes a host row on a guard over a main row (auth_sessions or billing_subscriptions). Before write mode, read the main row first, then write with the read values.";
-const MOBILE_SIGN_IN =
-  "Writes the account session and the mobile link rows together. Before write mode, write in order and undo the first write when the second fails.";
+const MOBILE_READ_FIRST =
+  "Reads a host row and writes main rows, or reads a main row and writes host rows. In write mode, read first, then write one batch on the other database.";
+const MOBILE_REVOKE =
+  "Revokes the mobile sessions and the mobile links together. Before write mode, revoke the links on the host first, then the sessions on the main D1, with no undo.";
+const MOBILE_REDEEM =
+  "Writes the mobile session and the link use together. Before write mode, write the session first, then the link use, undo on failure, read the link again, and sweep leaks.";
+const CLOSE_ACCOUNT =
+  "Closes the account and revokes its mobile links together. Before write mode, revoke the links on the host first, then run the main step; the deletion lease retries it.";
 const COMPANY_USERS =
-  "Writes the user and the company user together. Before write mode, write the user first, then the company user; a retry completes it.";
+  "Writes the user and the company user together. In write mode, write the user first, then the company user; a retry completes it.";
+const ORDERED_WRITES_TEST = "host-d1-ordered-writes";
 const TRUTH_COPY =
   "Copies host truth with the auth state of each session. Before write mode, read the auth state first, then write the copy with the read values.";
 const APPS_ROWS =
@@ -24,16 +32,32 @@ const APPS_ROWS =
 export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/auth-event-push.ts#statement:14c2da4a20d3", reason: AUTH_EVENTS },
   { key: "src/server/billing-service.ts#statement:9a6d3d687bb4", reason: MAIN_GUARD },
-  { key: "src/server/company-sign-in.ts#batch:b01a8eed0e01", reason: COMPANY_USERS },
-  { key: "src/server/company-sign-in.ts#statement:0724295dc88f", reason: COMPANY_USERS },
-  { key: "src/server/d1-auth-repository.ts#batch:8656cbb36968", reason: MOBILE_SIGN_IN },
-  { key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d", reason: MOBILE_SIGN_IN },
+  {
+    key: "src/server/company-sign-in.ts#batch:b01a8eed0e01",
+    reason: COMPANY_USERS,
+    writeModeTest: ORDERED_WRITES_TEST,
+  },
+  {
+    key: "src/server/company-sign-in.ts#statement:0724295dc88f",
+    reason: COMPANY_USERS,
+    writeModeTest: ORDERED_WRITES_TEST,
+  },
+  { key: "src/server/d1-auth-repository.ts#batch:8656cbb36968", reason: MOBILE_REVOKE },
+  { key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d", reason: CLOSE_ACCOUNT },
   { key: "src/server/d1-auth-repository.ts#batch:e2c79e686c62", reason: AUTH_EVENTS },
-  { key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878", reason: MOBILE_SIGN_IN },
-  { key: "src/server/d1-auth-repository.ts#statement:70e3cd209239", reason: MOBILE_SIGN_IN },
-  { key: "src/server/d1-auth-repository.ts#statement:b0c9c51a459c", reason: MOBILE_SIGN_IN },
-  { key: "src/server/d1-auth-repository.ts#statement:ed2d11c105c6", reason: MOBILE_SIGN_IN },
-  { key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae", reason: MOBILE_SIGN_IN },
+  { key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878", reason: MOBILE_REDEEM },
+  { key: "src/server/d1-auth-repository.ts#statement:70e3cd209239", reason: MOBILE_REDEEM },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:b0c9c51a459c",
+    reason: MOBILE_READ_FIRST,
+    writeModeTest: ORDERED_WRITES_TEST,
+  },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:ed2d11c105c6",
+    reason: MOBILE_READ_FIRST,
+    writeModeTest: ORDERED_WRITES_TEST,
+  },
+  { key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae", reason: MOBILE_REDEEM },
   { key: "src/server/discord-app.ts#batch:cb78a7b0ff8a", reason: AUTH_EVENTS },
   { key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2", reason: TRUTH_COPY },
   { key: "src/server/host-truth-outbox.ts#statement:4df21b1ff778", reason: AUTH_EVENTS },
