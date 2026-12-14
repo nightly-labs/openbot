@@ -1,6 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqlite";
 import { HOSTED_PLAN_SIZE } from "@openbot/contracts/hosted-servers";
@@ -24,6 +23,7 @@ const OLD = NOW - 3 * MINUTE;
 const OWNER = "owner";
 const CLAIM = "claim-token-of-the-test-server";
 const ACTIVITY_TOKEN = "activity-session-token";
+const STALE_SESSION = "sess_stale";
 const HOST_TABLES = new Set(HOST_D1_TABLES.map((table) => table.name));
 
 type Row = Record<string, SQLOutputValue>;
@@ -36,7 +36,12 @@ function check(name: string, passed: boolean, detail?: unknown) {
 }
 
 class EndedPlans extends BillingService {
+  readonly cancelled: string[] = [];
   override readonly subscriptionEnded = () => Effect.succeed(true);
+  override readonly cancelSubscription = (subscriptionId: string) =>
+    Effect.sync(() => {
+      this.cancelled.push(subscriptionId);
+    });
 }
 
 interface World {
@@ -44,6 +49,8 @@ interface World {
   readonly main: DatabaseSync;
   readonly host: DatabaseSync;
   readonly service: HostedServerService;
+  readonly billing: EndedPlans;
+  readonly notices: { flushes: number };
   readonly mainQueries: string[];
   readonly hooks: { main: Pause | null; host: Pause | null; created: (() => void) | null };
   readonly close: () => void;
@@ -55,18 +62,6 @@ function migrate(database: DatabaseSync, directory: string) {
 
 function mentions(sql: string, table: string): boolean {
   return new RegExp(`\\b${table}\\b`).test(sql);
-}
-
-function dropHostTables(database: DatabaseSync) {
-  const objects = database
-    .prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') AND sql IS NOT NULL")
-    .all();
-  for (const object of objects) {
-    const sql = String(object.sql);
-    if ([...HOST_TABLES].some((table) => mentions(sql, table)))
-      database.exec(`DROP ${String(object.type).toUpperCase()} IF EXISTS ${String(object.name)}`);
-  }
-  for (const table of HOST_TABLES) database.exec(`DROP TABLE IF EXISTS ${table}`);
 }
 
 function boatFetch(state: { hooks: World["hooks"] }) {
@@ -93,17 +88,13 @@ function boatFetch(state: { hooks: World["hooks"] }) {
 }
 
 function world(ordered: boolean): World {
-  const directory = ordered ? mkdtempSync(join(tmpdir(), "host-d1-main-guard-")) : null;
-  const main = new DatabaseSync(directory ? join(directory, "main.db") : ":memory:");
+  const main = new DatabaseSync(":memory:");
   migrate(main, MAIN_MIGRATIONS);
   let host = main;
-  if (directory) {
-    const hostPath = join(directory, "host.db");
-    host = new DatabaseSync(hostPath);
+  if (ordered) {
+    host = new DatabaseSync(":memory:");
     migrate(host, HOST_MIGRATIONS);
     main.exec("PRAGMA foreign_keys = OFF");
-    dropHostTables(main);
-    main.exec(`ATTACH DATABASE '${hostPath}' AS host`);
   } else main.exec("PRAGMA foreign_keys = ON");
   main
     .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
@@ -116,6 +107,15 @@ function world(ordered: boolean): World {
   });
   const hostTruth = ordered ? sqliteD1(host, async (query) => hooks.host?.(query)) : null;
   const work: Promise<void>[] = [];
+  const notices = { flushes: 0 };
+  const billing = new EndedPlans({
+    database: sqliteD1(main),
+    billing: sqliteD1(main),
+    secretKey: "sk_test_none",
+    webhookSecret: null,
+    fetch: async () => Response.json({ error: { type: "api_error" } }, { status: 500 }),
+    now: () => NOW,
+  });
   const service = new HostedServerService(
     {
       DB: mainD1,
@@ -129,16 +129,13 @@ function world(ordered: boolean): World {
     {
       fetch: boatFetch({ hooks }),
       now: () => NOW,
-      billing: new EndedPlans({
-        database: sqliteD1(main),
-        billing: sqliteD1(main),
-        secretKey: "sk_test_none",
-        webhookSecret: null,
-        fetch: async () => Response.json({ error: { type: "api_error" } }, { status: 500 }),
-        now: () => NOW,
-      }),
+      billing,
       removeHost: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
+      flushSessionRevocations: () =>
+        Effect.sync(() => {
+          notices.flushes += 1;
+        }),
       ...(hostTruth ? { hostTruth } : {}),
     },
   );
@@ -147,12 +144,13 @@ function world(ordered: boolean): World {
     main,
     host,
     service,
+    billing,
+    notices,
     mainQueries,
     hooks,
     close: () => {
       if (host !== main) host.close();
       main.close();
-      if (directory) rmSync(directory, { recursive: true, force: true });
     },
   };
 }
@@ -271,14 +269,39 @@ function same(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-function crossing(state: World): string[] {
-  const mainTables = rows(state.main, "SELECT name FROM main.sqlite_master WHERE type = 'table'")
-    .map((row) => String(row.name))
-    .filter((name) => !name.startsWith("sqlite_"));
-  return state.mainQueries.filter(
-    (query) =>
-      [...HOST_TABLES].some((table) => mentions(query, table)) && mainTables.some((table) => mentions(query, table)),
-  );
+function hostNamed(state: World): string[] {
+  return state.mainQueries.filter((query) => [...HOST_TABLES].some((table) => mentions(query, table)));
+}
+
+function columns(database: DatabaseSync, table: string): string[] {
+  return rows(database, "SELECT name FROM pragma_table_info(?)", table).map((row) => String(row.name));
+}
+
+function copyToMain(state: World, table: string) {
+  const mainColumns = columns(state.main, table);
+  const shared = columns(state.host, table).filter((column) => mainColumns.includes(column));
+  state.main.exec(`DELETE FROM ${table}`);
+  for (const row of rows(state.host, `SELECT ${shared.join(", ")} FROM ${table}`))
+    insert(state.main, table, Object.fromEntries(shared.map((column) => [column, row[column] ?? null])));
+}
+
+function staleMainCopies(state: World) {
+  session(state, STALE_SESSION);
+  if (!state.ordered) return;
+  copyToMain(state, "hosted_servers");
+  copyToMain(state, "operator_hosts");
+  state.main
+    .prepare(
+      `UPDATE hosted_servers SET auth_session_id = ?, claim_token_hash = 'stale-claim-' || server_id, claim_expires_at = ?,
+       claim_redeemed_at = NULL, lifecycle_token = 'stale-lifecycle', lifecycle_lease_until = ?,
+       deletion_scheduled_at = NULL, deletion_subscription_id = 'sub_stale', lease_until = ?`,
+    )
+    .run(STALE_SESSION, LATER, LATER, LATER);
+  state.main.prepare("UPDATE operator_hosts SET assign_token_hash = 'stale-assign', seen_at = NULL").run();
+}
+
+function mainCopies(state: World) {
+  return [...HOST_TABLES].map((table) => rows(state.main, `SELECT * FROM ${table}`));
 }
 
 function stopAt(text: string): Pause {
@@ -296,8 +319,11 @@ const tick: Act = (state) => run(state.service.tick(NOW));
 async function parity(name: string, seed: (state: World) => void, act: Act) {
   const batch = world(false);
   const ordered = world(true);
-  seed(batch);
-  seed(ordered);
+  for (const state of [batch, ordered]) {
+    seed(state);
+    staleMainCopies(state);
+  }
+  const copies = mainCopies(ordered);
   const batchExit = await act(batch);
   ordered.mainQueries.length = 0;
   const orderedExit = await act(ordered);
@@ -308,8 +334,12 @@ async function parity(name: string, seed: (state: World) => void, act: Act) {
     actual,
   });
   check(`${name}: both paths give the same result`, Exit.isSuccess(batchExit) === Exit.isSuccess(orderedExit));
-  const crossed = crossing(ordered);
-  check(`${name}: no main D1 statement of the ordered path reads a host table`, crossed.length === 0, crossed);
+  const named = hostNamed(ordered);
+  check(`${name}: no main D1 statement of the ordered path names a host table`, named.length === 0, named);
+  check(
+    `${name}: the ordered path does not read or change the stale host-table copies of the main D1`,
+    same(copies, mainCopies(ordered)) && sessionState(ordered, STALE_SESSION) === `${STALE_SESSION}:live`,
+  );
   batch.close();
   ordered.close();
   return expected;
@@ -318,6 +348,7 @@ async function parity(name: string, seed: (state: World) => void, act: Act) {
 async function ordered(seed: (state: World) => void) {
   const state = world(true);
   seed(state);
+  staleMainCopies(state);
   return state;
 }
 
@@ -374,6 +405,24 @@ async function keepScheduledServer() {
     );
     state.close();
   }
+  const race = await ordered(seed);
+  race.hooks.host = async (query) => {
+    if (!query.includes("json_each(?) s")) return;
+    race.host
+      .prepare(
+        "UPDATE hosted_servers SET deletion_scheduled_at = ?, deletion_subscription_id = 'sub_a1' WHERE server_id = 'a1'",
+      )
+      .run(NOW + 2 * DAY);
+  };
+  const raced = await run(race.service.onSubscriptionSynced(sync("a1")));
+  check(
+    "onSubscriptionSynced: a schedule that setServerRenewal writes between the main read and the host write stays",
+    Exit.isSuccess(raced) &&
+      serverRow(race, "a1").deletion_scheduled_at === NOW + 2 * DAY &&
+      serverRow(race, "a1").deletion_subscription_id === "sub_a1",
+    serverRow(race, "a1"),
+  );
+  race.close();
 }
 
 async function deleteScheduled() {
@@ -448,6 +497,20 @@ async function finishDelete() {
     revokedFirst && serverRow(hostFails, "c1").observed_state === "deleted",
   );
   hostFails.close();
+  const race = await ordered(seed);
+  race.hooks.host = async (query) => {
+    if (!query.includes("observed_state = 'deleted', claim_token_hash = NULL")) return;
+    session(race, "sess_new");
+    race.host.prepare("UPDATE hosted_servers SET auth_session_id = 'sess_new' WHERE server_id = 'c1'").run();
+  };
+  await tick(race);
+  check(
+    "#finishDelete: a session that the server gets between the host read and the host write is also revoked",
+    serverRow(race, "c1").observed_state === "deleted" &&
+      sessionState(race, "sess_c1") === "sess_c1:revoked" &&
+      sessionState(race, "sess_new") === "sess_new:revoked",
+  );
+  race.close();
   const mainFails = await ordered(seed);
   mainFails.hooks.main = stopAt("UPDATE auth_sessions SET revoked_at");
   await tick(mainFails);
@@ -486,6 +549,23 @@ async function stopArchivedUnpaid() {
     serverRow(race, "d1").desired_state === "stopped" && serverRow(race, "d2").desired_state === "running",
   );
   race.close();
+  const late = await ordered(seed);
+  late.hooks.host = async (query) => {
+    if (query.includes("server_id NOT IN (SELECT value FROM json_each(?))")) subscription(late, "d2", "active");
+  };
+  await tick(late);
+  check(
+    "tick archived unpaid stop: a plan that opens after the main read does not stop the stop",
+    serverRow(late, "d1").desired_state === "stopped" && serverRow(late, "d2").desired_state === "stopped",
+  );
+  late.hooks.host = null;
+  await run(late.service.onSubscriptionSynced(syncFor("d2")));
+  check(
+    "tick archived unpaid stop: a later sync of the new plan starts the server again and keeps the plan",
+    serverRow(late, "d2").desired_state === "running" && late.billing.cancelled.length === 0,
+    { row: serverRow(late, "d2"), cancelled: late.billing.cancelled },
+  );
+  late.close();
   const stops = await ordered(seed);
   stops.hooks.host = stopAt("server_id NOT IN (SELECT value FROM json_each(?))");
   const exit = await tick(stops);
@@ -540,6 +620,21 @@ async function deleteExpired() {
     serverRow(race, "e1").desired_state === "stopped",
   );
   race.close();
+  const late = await ordered(seed);
+  late.hooks.host = async (query) => {
+    if (query.includes("plan_ended_at = ?\n         AND lifecycle_token = ?"))
+      subscription(late, "e1_new", "active", { server_id: "e1" });
+  };
+  await tick(late);
+  late.hooks.host = null;
+  const lateDeleted = serverRow(late, "e1").observed_state === "deleted";
+  await run(late.service.onSubscriptionSynced({ ...syncFor("e1"), subscriptionId: "sub_e1_new" }));
+  check(
+    "#deleteExpired: a plan that opens after the main read does not stop the delete, and a later sync cancels it",
+    lateDeleted && same(late.billing.cancelled, ["sub_e1_new"]),
+    { row: serverRow(late, "e1"), cancelled: late.billing.cancelled },
+  );
+  late.close();
   const stops = await ordered(seed);
   stops.hooks.host = stopAt("plan_ended_at = ?\n         AND lifecycle_token = ?");
   await tick(stops);
@@ -585,6 +680,21 @@ async function deleteForRefund() {
     serverRow(race, "f1").desired_state === "running" && serverRow(race, "f1").lifecycle_token === null,
   );
   race.close();
+  const late = await ordered(seed);
+  late.hooks.host = async (query) => {
+    if (query.startsWith("UPDATE hosted_servers SET desired_state = 'deleted'"))
+      late.main.prepare("UPDATE billing_subscriptions SET status = 'active' WHERE server_id = 'f1'").run();
+  };
+  await refund(late, "f1");
+  late.hooks.host = null;
+  const lateDeleted = serverRow(late, "f1").observed_state === "deleted";
+  await run(late.service.onSubscriptionSynced(syncFor("f1")));
+  check(
+    "deleteForRefund: a plan that opens after the main read does not stop the delete, and a later sync cancels it",
+    lateDeleted && same(late.billing.cancelled, ["sub_f1"]),
+    { row: serverRow(late, "f1"), cancelled: late.billing.cancelled },
+  );
+  late.close();
   const stops = await ordered(seed);
   stops.hooks.host = async (query) => {
     if (query.startsWith("UPDATE hosted_servers SET desired_state = 'deleted'")) throw new Error("Worker stopped");
@@ -804,7 +914,12 @@ async function redeemClaim() {
       expected.sessions.some((row) => row.includes('"id":"sess_i1"') && !row.includes('"revoked_at":null')),
   );
   const liveSessions = (state: World) =>
-    rows(state.main, "SELECT id FROM auth_sessions WHERE revoked_at IS NULL AND expires_at > ?", NOW).length;
+    rows(
+      state.main,
+      "SELECT id FROM auth_sessions WHERE revoked_at IS NULL AND expires_at > ? AND id != ?",
+      NOW,
+      STALE_SESSION,
+    ).length;
   const firstFails = await ordered(seed);
   firstFails.hooks.main = stopAt("INSERT INTO auth_sessions");
   const firstExit = await redeem(firstFails);
@@ -815,6 +930,7 @@ async function redeemClaim() {
     "redeemClaim: when step 1 fails, nothing changes and a retry redeems the claim",
     Exit.isFailure(firstExit) &&
       untouched &&
+      firstFails.notices.flushes === 1 &&
       Exit.isSuccess(firstRetry) &&
       sessionState(firstFails, serverRow(firstFails, "i1").auth_session_id) === "new:live",
   );
@@ -830,6 +946,7 @@ async function redeemClaim() {
       server: sessionState(state, serverRow(state, "i1").auth_session_id),
       old: sessionState(state, "sess_i1"),
       live: liveSessions(state),
+      flushes: state.notices.flushes,
     };
     state.hooks[side] = null;
     const retry = await redeem(state);
@@ -838,6 +955,7 @@ async function redeemClaim() {
       Exit.isFailure(exit) &&
         between.old === "sess_i1:revoked" &&
         between.live === 0 &&
+        between.flushes === 1 &&
         Exit.isSuccess(retry) &&
         sessionState(state, serverRow(state, "i1").auth_session_id) === "new:live" &&
         liveSessions(state) === 1,
@@ -845,6 +963,21 @@ async function redeemClaim() {
     );
     state.close();
   }
+  const lost = await ordered(seed);
+  lost.hooks.host = async (query) => {
+    if (query.includes("claim_redeemed_at = COALESCE(claim_redeemed_at, ?)"))
+      lost.host.prepare("UPDATE hosted_servers SET claim_token_hash = 'other-claim' WHERE server_id = 'i1'").run();
+  };
+  const lostExit = await redeem(lost);
+  check(
+    "redeemClaim: when step 2 changes no row, the revoke of step 1 is sent at once and the claim is refused",
+    Exit.isFailure(lostExit) &&
+      sessionState(lost, "sess_i1") === "sess_i1:revoked" &&
+      liveSessions(lost) === 0 &&
+      lost.notices.flushes === 1,
+    { flushes: lost.notices.flushes },
+  );
+  lost.close();
   const poolSeed = (state: World) => {
     insert(state.host, "operator_hosts", {
       host_id: "leaseweb:2",
@@ -912,7 +1045,7 @@ async function reportActivity() {
   stops.close();
 }
 
-async function crossingIsSeen() {
+async function hostTableScanWorks() {
   const state = world(false);
   session(state, "sess_c1");
   server(state, "c1", { provider_sandbox_id: "bx_c1", auth_session_id: "sess_c1", desired_state: "deleted" });
@@ -921,11 +1054,11 @@ async function crossingIsSeen() {
   server(state, "x1", { observed_state: "awaiting_payment", provider_template: null, updated_at: OLD });
   archive(state, "x1");
   await tick(state);
-  check("the crossing scan sees the batch statements that read both databases", crossing(state).length > 0);
+  check("the host table scan sees the batch statements that name a host table", hostNamed(state).length > 0);
   state.close();
 }
 
-await crossingIsSeen();
+await hostTableScanWorks();
 await keepScheduledServer();
 await deleteScheduled();
 await finishDelete();
