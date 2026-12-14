@@ -1,10 +1,10 @@
-import { agentNotificationLevelMap, EMPTY_AGENT_NOTIFICATION_LEVELS } from "@openbot/contracts/ipc";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import type { MobileChannelStore } from "@/features/channels/model/channel-store";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import { mutedUntil, usePushNotificationPreference } from "@/features/settings/model/push-notifications";
@@ -109,12 +109,12 @@ function unreadTotal({
   for (const server of servers) {
     const setting = effectiveServerNotificationSetting(preference, synced[server.id], server.id);
     if (setting.level === "nothing" || mutedUntil(setting, now) === Number.POSITIVE_INFINITY) continue;
-    const agentLevels = agentNotificationLevelMap(synced[server.id] ?? EMPTY_AGENT_NOTIFICATION_LEVELS);
+    const muted = mutedAgentIds(synced[server.id]);
     const hidden = new Set(preferences[server.id]?.hidden ?? []);
     const hiddenChannels = new Set(preferences[server.id]?.hiddenChannels ?? []);
     for (const agent of agents) {
       if (agent.serverId !== server.id || hidden.has(agent.id) || !unread.has(agent.id)) continue;
-      if (agentLevels.get(agent.id) === "nothing") continue;
+      if (muted.has(agent.id)) continue;
       total += Math.max(1, unreadCounts[agent.id] ?? 1);
     }
     const channels = channelStore.peek(server.id);
