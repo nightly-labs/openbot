@@ -26,6 +26,7 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
       details: "create_acp_agent: Failed to load the resumed session's node headers: database disk image is malformed",
     },
   }),
+  "stack-overflow": () => ({ code: -32603, message: "Maximum call stack size exceeded" }),
   "unreadable-store": () => ({
     code: -31002,
     message:

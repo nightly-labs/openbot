@@ -6285,9 +6285,14 @@ const DAMAGED_SESSION_STORE =
 
 const UNREADABLE_SESSION_STORE = /^Invalid Unified session store:/u;
 
+const SESSION_TOO_LONG_TO_OPEN = /\bMaximum call stack size exceeded\b/u;
+
 function isUnloadableSession(error: unknown, method: "load" | "resume"): boolean {
   if (!(error instanceof RequestError)) return false;
-  if (error.code === -32603) return DAMAGED_SESSION_STORE.test(failureText(error));
+  if (error.code === -32603) {
+    const text = failureText(error);
+    return DAMAGED_SESSION_STORE.test(text) || SESSION_TOO_LONG_TO_OPEN.test(text);
+  }
   return method === "load" && error.code === -31002 && UNREADABLE_SESSION_STORE.test(error.message);
 }
 
