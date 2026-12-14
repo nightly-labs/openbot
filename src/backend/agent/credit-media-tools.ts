@@ -553,7 +553,6 @@ interface DeliveryEnd {
 }
 
 interface RunningJob {
-  threadId: string;
   digest: string;
   fiber: Fiber.Fiber<DynamicToolResult>;
   end: DeliveryEnd;
@@ -562,6 +561,10 @@ interface RunningJob {
 
 function requestKey(call: CreditMediaToolCall, args: JobArguments, inputs: Inputs): string {
   return JSON.stringify([call.agentId, call.tool, args, inputs]);
+}
+
+function runningKey(call: CreditMediaToolCall, key: string): string {
+  return JSON.stringify([call.threadId, key]);
 }
 
 function inputsDigest(files: readonly Uint8Array[]): string {
@@ -820,11 +823,11 @@ export class CreditMediaTools {
     key: string,
     roles: readonly InputRole[],
   ) {
-    const running = this.#running.get(key);
-    if (!running || running.threadId !== call.threadId) return null;
+    const running = this.#running.get(runningKey(call, key));
+    if (!running) return null;
     const read = yield* Effect.result(call.readInputs(roles.map(({ path }) => path)));
     if (read._tag === "Failure" || inputsDigest(read.success) !== running.digest) return null;
-    if (this.#running.get(key) !== running) return null;
+    if (this.#running.get(runningKey(call, key)) !== running) return null;
     run.delivering = true;
     return yield* this.#answer(call, run, running);
   });
@@ -838,16 +841,17 @@ export class CreditMediaTools {
       return Effect.succeed(bytes && mimeType ? { mimeType, bytes: Effect.succeed(bytes) } : null);
     };
     const end: DeliveryEnd = { done: false };
+    const key = runningKey(call, delivery.key);
     return Effect.suspend(() => {
       run.delivering = true;
       return this.#deliver(media, call, run, delivery, readInput);
     }).pipe(
-      Effect.ensuring(Effect.sync(() => this.#forgetRunning(delivery.key, end))),
+      Effect.ensuring(Effect.sync(() => this.#forgetRunning(key, end))),
       Effect.onExit((exit) => this.#report(run, exitOutcome(exit, run.facts.outcome))),
       Effect.forkIn(this.#options.scope(), { startImmediately: true }),
       Effect.flatMap((fiber) => {
-        const running = { threadId: call.threadId, digest: inputsDigest(files), fiber, end, lateNoted: false };
-        if (!end.done) this.#running.set(delivery.key, running);
+        const running = { digest: inputsDigest(files), fiber, end, lateNoted: false };
+        if (!end.done) this.#running.set(key, running);
         return this.#answer(call, run, running);
       }),
     );

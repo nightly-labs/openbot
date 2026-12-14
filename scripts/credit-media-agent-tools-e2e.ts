@@ -974,14 +974,18 @@ async function retryJoinsRunningJob() {
   heldJob = submitted;
   const first = await Effect.runPromise(answerBeforeCall("turn-5", { at: Date.now(), late }, shown, { prompt }));
   const jobId = await Effect.runPromise(Deferred.await(submitted));
-  const retry = await Effect.runPromise(answerBeforeCall("turn-6", { at: Date.now(), late }, shown, { prompt }));
-  const other = await Effect.runPromise(
-    answerBeforeCall("turn-7", { at: Date.now() + 60_000, late }, otherShown, { prompt, threadId: "thread-2" }),
+  const otherSubmitted = Deferred.makeUnsafe<string>();
+  heldJob = otherSubmitted;
+  const otherCall = Effect.runPromise(
+    answerBeforeCall("turn-6", { at: Date.now() + 60_000, late }, otherShown, { prompt, threadId: "thread-2" }),
   );
+  runningJobs.set(await Effect.runPromise(Deferred.await(otherSubmitted)), true);
+  const other = await otherCall;
+  const retry = await Effect.runPromise(answerBeforeCall("turn-7", { at: Date.now(), late }, shown, { prompt }));
   const statusOf = (result: DynamicToolResult) =>
     toolData(result.contentItems[0]?.type === "inputText" ? result.contentItems[0].text : "")?.status;
   check(
-    "a retry of a running paid job in the same chat joins it, answers before the provider limit and starts no second job",
+    "a retry of a running paid job in the same chat joins it, also after the same request ran in another chat, and starts no second job",
     statusOf(first) === "making" && statusOf(retry) === "making" && submits.length === before + 2,
     { first: statusOf(first), retry: statusOf(retry), submits: submits.length - before },
   );
