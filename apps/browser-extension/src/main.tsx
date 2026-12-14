@@ -1,9 +1,9 @@
 import "./extension.css";
+import { ChatChartProvider } from "@openbot/charts/chat-chart-provider";
 import { formatLocale, loadLocale, localeDirection, resolveLocale } from "@openbot/i18n";
 import { TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { App } from "./App";
-import { ChatChartProvider } from "./chat-chart";
 import { MicrophonePage } from "./MicrophonePage";
 
 const root = document.getElementById("root");

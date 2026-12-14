@@ -1,3 +1,4 @@
+import { ChatChartProvider } from "@openbot/charts/chat-chart-provider";
 import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@openbot/contracts/agent-template-links";
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
@@ -37,7 +38,6 @@ import {
 } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
-import { ChatChartProvider } from "../conversation/chat-chart";
 import { clearStoredQueueEdit, clearStoredThreadQueueEdit } from "../conversation/composer-draft";
 import { clearStoredComposerDrafts } from "../conversation/composer-draft-storage";
 import { clearStorageUsageCache } from "../files/storage-usage";

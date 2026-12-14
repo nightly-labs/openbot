@@ -1,3 +1,4 @@
+import { ChatChartProvider } from "@openbot/charts/chat-chart-provider";
 import {
   applyDashboardChange,
   type DashboardAction,
@@ -11,7 +12,6 @@ import { activeDashboardPageId } from "@openbot/ui/features/dashboard/dashboard-
 import { currentText } from "@openbot/ui/text";
 import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { LEFT_PANEL_COLLAPSED_STORAGE_KEY } from "../src/layout-constants";
 import {
   MOCK_DASHBOARD,

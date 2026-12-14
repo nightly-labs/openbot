@@ -24,6 +24,7 @@
     "./radar-chart": "./src/RadarChart.tsx",
     "./gantt-chart": "./src/GanttChart.tsx",
     "./chat-chart": "./src/ChatChart.tsx",
+    "./chat-chart-provider": "./src/ChatChartProvider.tsx",
     "./types": "./src/chart-types.ts",
     "./charts.css": "./src/charts.css"
   },
