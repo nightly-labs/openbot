@@ -174,6 +174,11 @@ export function messageContentBlocks(body: string, streaming = false): MessageCo
       index += 1;
       continue;
     }
+    if (isListItemContent(lines[index] ?? "", textLines)) {
+      textLines.push(...lines.slice(index, table.nextIndex));
+      index = table.nextIndex;
+      continue;
+    }
 
     flushText();
     blocks.push(table.block);
@@ -326,6 +331,15 @@ function parseTableAt(
     },
     nextIndex,
   };
+}
+
+const LIST_ITEM_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\S/u;
+const LIST_CONTINUATION_LINE = /^ {2,}\S/u;
+
+function isListItemContent(line: string, textBefore: readonly string[]): boolean {
+  if (!LIST_CONTINUATION_LINE.test(line)) return false;
+  const previous = textBefore.findLast((text) => text.trim() !== "");
+  return previous !== undefined && (LIST_ITEM_LINE.test(previous) || LIST_CONTINUATION_LINE.test(previous));
 }
 
 function isComparisonValue(value: string): boolean {

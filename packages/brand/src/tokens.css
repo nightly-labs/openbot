@@ -63,6 +63,8 @@
   --openbot-bg-host-inset: #101216;
   --openbot-bg-notch: #000000;
   --openbot-mask-solid: #000000;
+  --openbot-bubble-tone-dark: #000000;
+  --openbot-bubble-tone-light: #ffffff;
   --openbot-transparent: rgba(0, 0, 0, 0);
 
   --openbot-wash-front: linear-gradient(
