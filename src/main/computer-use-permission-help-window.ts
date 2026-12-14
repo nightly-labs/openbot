@@ -7,6 +7,7 @@ import { applicationBundleName } from "./computer-use-permission-app";
 
 export interface PermissionHelpWindow {
   showInactive(): void;
+  hide(): void;
   close(): void;
   isDestroyed(): boolean;
   on(event: "closed", listener: () => void): unknown;
@@ -19,7 +20,6 @@ export interface PermissionAppDragSender {
 }
 
 export interface PermissionGuide {
-  readonly rendererId: number | undefined;
   close(): void;
 }
 
@@ -106,20 +106,25 @@ export class ComputerUsePermissionHelpWindowController<W extends PermissionHelpW
   }
 
   #bundlePath(senderId?: number): string | null {
-    const ownWindow = senderId !== undefined && (senderId === this.rendererId || senderId === this.#guide?.rendererId);
-    return ownWindow && this.#sunshineAppPath ? this.#sunshineAppPath : this.#options.bundlePath();
+    return this.#sunshineAppPath && senderId === this.rendererId ? this.#sunshineAppPath : this.#options.bundlePath();
   }
 
   setGuideVisible(visible: boolean): void {
     this.#guide?.close();
     this.#guide =
-      visible && this.#window && !this.#window.isDestroyed() && this.#permission
+      visible && !this.#sunshineAppPath && this.#window && !this.#window.isDestroyed() && this.#permission
         ? this.#options.startGuide(this.#window, this.#permission)
         : null;
   }
 
   get rendererId(): number | null {
     return this.#window && !this.#window.isDestroyed() ? this.#window.webContents.id : null;
+  }
+
+  closeScreenRecordingHelp(): void {
+    if (this.#permission !== "screen-recording" || this.#sunshineAppPath || !this.open) return;
+    this.#window?.hide();
+    this.close();
   }
 
   close(): void {

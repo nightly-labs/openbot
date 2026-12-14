@@ -60,7 +60,7 @@ import {
   keepPanelThroughAppHide,
   preventPanelActivation,
 } from "./mac-panel-activation";
-import { frontSystemSettingsWindow } from "./mac-system-settings-window";
+import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -969,13 +969,14 @@ export function startPermissionGuide(panel: BrowserWindow, permission: MacPermis
   let timer: ReturnType<typeof setTimeout> | undefined;
   const startupDeadline = Date.now() + 2500;
   let loaded = false;
+  let pane: SettingsWindow | undefined;
   let last: Rectangle | undefined;
   function close() {
     clearTimeout(timer);
     if (overlay && !overlay.isDestroyed()) overlay.destroy();
     overlay = undefined;
   }
-  function update(settings: Rectangle) {
+  function update(settings: SettingsWindow) {
     const position = permissionPanelBounds(settings);
     const top = Math.round(settings.y + SETTINGS_LIST_TOP[permission]);
     const bounds = {
@@ -991,15 +992,18 @@ export function startPermissionGuide(panel: BrowserWindow, permission: MacPermis
       last.height === bounds.height &&
       last.width === bounds.width
     )
-      return;
+      return true;
     panel.setBounds(position, false);
     const listCenter = bounds.x + bounds.width / 2;
     const panelCenter = position.x + HELP_WIDTH / 2;
-    if (bounds.height < 210 || Math.abs(listCenter - panelCenter) > 1) return close();
+    if (bounds.height < 210 || Math.abs(listCenter - panelCenter) > 1) {
+      last = undefined;
+      return false;
+    }
     last = bounds;
     if (overlay) {
       overlay.setBounds(bounds, false);
-      return;
+      return true;
     }
     const guide = createComputerUseHighlightWindow(bounds);
     overlay = guide;
@@ -1013,18 +1017,21 @@ export function startPermissionGuide(panel: BrowserWindow, permission: MacPermis
         loaded = true;
       })
       .catch(close);
+    return true;
   }
   function refresh() {
     try {
-      if (panel.isDestroyed() || (!loaded && Date.now() > startupDeadline)) return close();
+      if (panel.isDestroyed()) return close();
       const settings = frontSystemSettingsWindow();
+      if (!settings && !overlay && Date.now() > startupDeadline) return close();
       timer = setTimeout(refresh, loaded && !settings ? 750 : 180);
       timer.unref();
-      if (!settings) {
+      if (settings && pane && settings.windowId !== pane.windowId) return close();
+      if (settings && loaded) pane ??= settings;
+      if (!settings || (pane?.titleHash != null && settings.titleHash !== pane.titleHash) || !update(settings)) {
         if (overlay?.isVisible()) overlay.hide();
         return;
       }
-      update(settings);
       if (loaded && overlay && !overlay.isVisible()) overlay.showInactive();
     } catch (error) {
       close();
@@ -1032,12 +1039,7 @@ export function startPermissionGuide(panel: BrowserWindow, permission: MacPermis
     }
   }
   refresh();
-  return {
-    get rendererId() {
-      return overlay && !overlay.isDestroyed() ? overlay.webContents.id : undefined;
-    },
-    close,
-  };
+  return { close };
 }
 
 export function createComputerUsePermissionHelpWindow(translate: AppTranslate): BrowserWindow {

@@ -1428,14 +1428,21 @@ export async function createApplicationServices({
     screen,
     shortcuts: globalShortcut,
     heldByAnotherApp: macHotkeyHeldByAnotherApp,
-    captureDisplay: (displayId) => screenCapturer.capture({ target: "screen", displayId }, "selection"),
+    captureDisplay: (displayId) => {
+      computerUsePermissionHelp.closeScreenRecordingHelp();
+      return screenCapturer.capture({ target: "screen", displayId }, "selection");
+    },
     getMainWindow: windows.getMainWindow,
     presentMainWindow: showMainWindow,
     createWindow: createScreenAskWindow,
     loadWindow: loadScreenAskRenderer,
     showInDock: (target, displayId) => agentDock.showScreenChat(target, displayId),
     reportFailure(reason) {
-      if (reason === "permission" && process.platform === "darwin") {
+      if (
+        reason === "permission" &&
+        process.platform === "darwin" &&
+        systemPreferences.getMediaAccessStatus("screen") !== "granted"
+      ) {
         void shell
           .openExternal(MAC_PERMISSION_URLS["screen-recording"])
           .then(() =>

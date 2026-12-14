@@ -7,6 +7,11 @@ const SETTINGS_PATH = "/System/Applications/System Settings.app/Contents/MacOS/S
 const ON_SCREEN_WITHOUT_DESKTOP = 17;
 const CF_NUMBER_INT = 9;
 
+export interface SettingsWindow extends Rectangle {
+  windowId: number;
+  titleHash: number | bigint | null;
+}
+
 function createSettingsReader() {
   const koffi: typeof Koffi = requireModule("koffi");
   const graphics = koffi.load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics");
@@ -17,14 +22,17 @@ function createSettingsReader() {
   const at = core.func("void *CFArrayGetValueAtIndex(void *, long)");
   const value = core.func("void *CFDictionaryGetValue(void *, void *)");
   const number = core.func("bool CFNumberGetValue(void *, int, _Out_ int *)");
+  const hash = core.func("uint64_t CFHash(void *)");
   const release = core.func("void CFRelease(void *)");
   const path = system.func("int proc_pidpath(int, void *, uint32_t)");
   const rect = graphics.func("bool CGRectMakeWithDictionaryRepresentation(void *, void *)");
   const ownerKey = koffi.decode(graphics.symbol("kCGWindowOwnerPID"), "void *");
   const layerKey = koffi.decode(graphics.symbol("kCGWindowLayer"), "void *");
   const boundsKey = koffi.decode(graphics.symbol("kCGWindowBounds"), "void *");
+  const windowKey = koffi.decode(graphics.symbol("kCGWindowNumber"), "void *");
+  const titleKey = koffi.decode(graphics.symbol("kCGWindowName"), "void *");
 
-  return (): Rectangle | null => {
+  return (): SettingsWindow | null => {
     const list = windows(ON_SCREEN_WITHOUT_DESKTOP, 0);
     if (!list) return null;
     try {
@@ -48,7 +56,10 @@ function createSettingsReader() {
         const size = path(field[0], executable, executable.length);
         if (size <= 0 || executable.toString("utf8", 0, size) !== SETTINGS_PATH) return null;
         if (width < 560 || height < 440) return null;
-        return { x, y, width, height };
+        const window = value(entry, windowKey);
+        if (!window || !number(window, CF_NUMBER_INT, field)) return null;
+        const title = value(entry, titleKey);
+        return { x, y, width, height, windowId: field[0], titleHash: title ? hash(title) : null };
       }
       return null;
     } finally {
@@ -59,7 +70,7 @@ function createSettingsReader() {
 
 let readSettings: ReturnType<typeof createSettingsReader> | undefined;
 
-export function frontSystemSettingsWindow(): Rectangle | null {
+export function frontSystemSettingsWindow(): SettingsWindow | null {
   if (process.platform !== "darwin") return null;
   try {
     readSettings ??= createSettingsReader();
