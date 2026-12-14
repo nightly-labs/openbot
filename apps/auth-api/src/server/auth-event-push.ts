@@ -9,6 +9,12 @@ import type { WorkerBindings } from "./types";
 
 export type AuthEventPushMode = "off" | "on";
 
+export type AuthEventOutbox = "main" | "host";
+
+export function outboxSql(outbox: AuthEventOutbox, sql: string): string {
+  return outbox === "host" ? sql.replaceAll("remote_auth_events", "host_auth_events") : sql;
+}
+
 export const AUTH_EVENT_RETRY_MS = 60_000;
 export const AUTH_EVENT_SEND_CONCURRENCY = 6;
 export const REMOTE_AUTH_EVENT_DELIVERED = Number.MAX_SAFE_INTEGER;
@@ -108,15 +114,19 @@ export function missedRemoteSessionEndsStatement(
   scope: RemoteSessionScope,
   pushed: readonly EndedRemoteSession[],
   now: number,
+  outbox: AuthEventOutbox = "main",
 ): D1PreparedStatement {
   return database
     .prepare(
-      `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+      outboxSql(
+        outbox,
+        `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
        SELECT lower(hex(randomblob(16))),
               json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id),
               ?, 0, ?
          FROM remote_sessions
         WHERE ${scope.where} AND session_id NOT IN (SELECT value FROM json_each(?))`,
+      ),
     )
     .bind(now, now, ...scope.binds, JSON.stringify(pushed.map((session) => session.session_id)));
 }
@@ -167,6 +177,7 @@ export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
   database: D1Database,
   sender: AuthEventSender,
   payloads: readonly string[],
+  outbox: AuthEventOutbox = "main",
 ) {
   const webhookUrls = sender.webhookSecret ? sender.webhookUrls : [];
   const sends = payloads.flatMap((payload, index) => webhookUrls.map((url) => ({ index, url, payload })));
@@ -190,8 +201,11 @@ export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
   const kept = fallbacks.map(({ payload, failed }) =>
     database
       .prepare(
-        `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets)
+        outboxSql(
+          outbox,
+          `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ),
       )
       .bind(
         crypto.randomUUID(),

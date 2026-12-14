@@ -734,11 +734,104 @@ user data that an undo needs.
   revokes live mobile sessions whose link on `HOST_DB` is revoked or missing. It runs only in
   `write` mode, uses only indexed reads, and has a `LIMIT`.
 
+#### Auth event outbox in `write` mode
+
+The `hostTruthDatabase` option of `RemoteControlPlane` and the `hostTruth` option of
+`SlackAppService` and `DiscordAppService` give `HOST_DB`. No code sets these options yet, because
+`write` is not a valid mode. Without them, each function runs its current batch on the main D1 with
+the same SQL, so production does not change.
+
+`apps/auth-api/migrations-hosts/0003_host_auth_events.sql` adds two tables to `HOST_DB`. They are
+not in `HOST_D1_TABLES`, so the capture, the copy and the compare do not touch them. No code writes
+them while the options are not set.
+
+- `host_auth_events` has the same columns as `remote_auth_events`, with an index for the pending
+  drain (`next_attempt_at, created_at`) and one for the catch-up page (`attempted_at, event_id`).
+- `host_apps_changes` keeps the apps changes of the owner change and of `deleteHost` until a drain
+  moves them to `apps_host_changes` on the main D1.
+
+With the option, these functions write the host rows and their auth events in one batch on
+`HOST_DB`. The event goes to `host_auth_events`, not to `remote_auth_events`:
+
+- `registerHost`, `acceptInvite`, `changeMembership`, `joinByCompanySignIn`, `revokeHostCredential`.
+- `endSession`, `endUserSessions`.
+- The owner transfer create, cancel and decline, `acceptOwnerTransfer` (the owner change), and
+  `deleteHost`.
+- `linkTelegramChat`, `disconnectTelegramChat`, `disconnectWebhookRoute`, the Slack and Discord
+  disconnect and remove functions, `reconcileDiscordGuilds`, and `complete` of `SlackAppService`
+  and `DiscordAppService`.
+
+A failed host batch writes no row and no event. A Worker that stops after the batch and before the
+drain leaves the event in `host_auth_events`, and the next drain sends it.
+
+An owner transfer sends `account-servers-changed` to the receiver when the receiver has an account.
+The users are on the main D1, so the function reads the receivers first and gives the batch their
+emails and ids. A user who signs up between this read and the batch gets no event. That user has no
+server list to change yet, so the event is not necessary.
+
+The owner change and `deleteHost` write their apps changes to `host_apps_changes` in the same host
+batch. The drain moves them to `apps_host_changes` on the main D1 (`ON CONFLICT DO NOTHING`), then
+deletes them on `HOST_DB`. A stop between the two steps moves the same rows again, and the conflict
+clause keeps one row. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode, so a change is
+applied up to 1 minute later, as with the apps modes.
+
+##### Drains
+
+The drain of the host outbox uses the same code as the main drain: the same payloads, claim,
+retry delay and delivered marker. The request flush drains both outboxes. The functions
+`deliverPendingRemoteAuthEvents` and `deliverDueRemoteAuthEvents` take the host outbox as an
+optional argument. With it, they drain the main outbox and, at the same time, move the apps changes
+and drain the host outbox. `authEventsAfter` reads a page from each outbox and merges them in
+`(attempted_at, event_id)` order, so the Signal catch-up sees the events of both.
+
+##### Switch
+
+During the switch, an old Worker version writes and drains only `remote_auth_events`, and a new
+version writes `host_auth_events` and drains both outboxes.
+
+- No lost event: each event is in the same batch as its row, so a row change that commits has its
+  event in one outbox. The new version drains the main outbox too, so an event that an old version
+  wrote is sent also after the old version stops. The main drain stays on: the functions that this
+  step does not move still write `remote_auth_events`.
+- No doubled event from the switch: each event is in one outbox only, and the claim of each outbox
+  lets one drain send it. A send that fails after Signal got it is sent again, as before. Signal
+  applies each event by its content, so a second copy changes nothing.
+- A switch back from `write` mode must keep a drain of `host_auth_events` and of
+  `host_apps_changes` until both are empty.
+
+##### Left on the main D1
+
+- `endAccountSession` and `#revokeEndingRemoteSessions` of `D1AuthRepository`: the batch revokes the
+  account session on the main D1 and ends its remote sessions on `HOST_DB`. With the host step
+  first, a new remote session can start on the account session that is still valid. With the main
+  step first, a stop before the host step leaves open remote sessions, and nothing retries it. These
+  need a sweep that ends the remote sessions of revoked account sessions. The batch shares its SQL
+  with `endUserSessions`, so the scan entry has no `writeModeTest`.
+- `issueTransferredOwnerSession`: it reads `auth_sessions` as a main guard. See the main guard plan.
+- `host-truth-outbox.ts`: the truth copy changes in PR 30785.
+
+`bun run test:host-d1-auth-event-outbox` (`apps/auth-api/scripts/host-d1-auth-event-outbox-e2e.ts`)
+runs the functions above with a local main D1 and a local `HOST_DB` with the option set, and the
+batch path on the same split databases. It checks that:
+
+- Each function sends the same events to Signal on both paths, and writes its events only to
+  `host_auth_events` with the option.
+- A failed host batch writes no row and no event.
+- A stop before the drain leaves the event, and the next drain sends it.
+- A failed send keeps the event with the first retry delay, and Signal gets each event once across
+  the retries.
+- An old drain and two new drains during the switch send the events of both outboxes once each, and
+  the catch-up page reads both outboxes.
+- The apps changes move once, also after a stop between the two steps.
+
+It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
+
 #### All kept writes
 
 | Plan | Statements |
 | --- | --- |
-| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
+| Done: the host rows and their event in one batch on `HOST_DB`. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endSession`, `endUserSessions`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `revokeHostCredential`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`) |
+| Auth event outbox, not done: the account session revoke and the remote session ends need a sweep first. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts` |
 | Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
 | Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
 | Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
@@ -746,7 +839,7 @@ user data that an undo needs.
 | Link first: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. | `d1-auth-repository.ts` (`closeAccount`) |
 | Session first: write the session, then the link use, undo on failure, read the link again, and a cron sweep for leaks. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
 | Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
-| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
+| Done: write the apps changes to `host_apps_changes` in the host batch; the drain moves them to the main D1. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 
 ### Pending reads
 
@@ -774,6 +867,11 @@ Each step is a separate PR. Each production switch needs the developer's approva
    - Ordered writes for `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`:
      not done, see
      [Plan of record for the other mobile writes](#plan-of-record-for-the-other-mobile-writes).
+   - Auth event outbox: done for the functions in
+     [Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode). Test:
+     `test:host-d1-auth-event-outbox`. Not done: give `HOST_DB` to `RemoteControlPlane`, to the
+     request flush and to the cron drain; the sweep for the account session revoke; and the truth
+     copy.
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).
@@ -783,6 +881,9 @@ Each step is a separate PR. Each production switch needs the developer's approva
 
 ## Not confirmed
 
+- The auth event outbox was tested only with the local D1 adapter, not with a real `openbot-hosts`
+  database. The account-live bookmark of a host outbox drain is not set; this step did not check
+  whether the host drain needs one.
 - The number of host rows in production, and so the time of the first backfill. This step did not
   query a production D1.
 - The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
