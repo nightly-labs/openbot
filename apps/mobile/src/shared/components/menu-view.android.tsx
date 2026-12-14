@@ -5,6 +5,7 @@ import Archive from "lucide-react-native/icons/archive";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
+import ArrowUpToLine from "lucide-react-native/icons/arrow-up-to-line";
 import Bell from "lucide-react-native/icons/bell";
 import BellOff from "lucide-react-native/icons/bell-off";
 import Calendar from "lucide-react-native/icons/calendar";
@@ -85,6 +86,7 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "arrow.triangle.branch": GitBranch,
   "arrow.up": ArrowUp,
   "arrow.up.arrow.down": ArrowUpDown,
+  "arrow.up.to.line": ArrowUpToLine,
   bell: Bell,
   "bell.slash": BellOff,
   "bubble.left.and.bubble.right": MessagesSquare,

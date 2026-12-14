@@ -43,7 +43,7 @@ import {
 import { reportNotification } from "../../error-reports";
 import { usePlatform } from "../../platform";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
-import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
+import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
 import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
@@ -330,18 +330,10 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       }
     },
   );
-  const publishCalls = (): AgentTemplatePublishCalls => {
-    if (props.runtime?.admin) return props.runtime.admin.agentTemplates;
-    const server = props.server;
-    if (server?.kind !== "remote") return agentTemplatesPort().agentTemplates;
-    const { agent } = agentTemplatesPort();
-    return {
-      preview: (agentId) => agent.previewAgentTemplate(agentId, server.id),
-      publish: (input) => agent.publishAgentTemplate(input, server.id),
-      unpublish: (agentId) => agent.unpublishAgentTemplate(agentId, server.id),
-    };
-  };
-  const publishAgent = createPublishAgent((url) => void conversationRuntime(props).openUrl(url), publishCalls);
+  const publishAgent = createPublishAgent(
+    (url) => void conversationRuntime(props).openUrl(url),
+    () => serverAgentTemplatePublishCalls(props.server, props.runtime?.admin),
+  );
   const localAgentDefaults = () => (props.server?.kind === "local" ? props.agentDefaults : undefined);
   const localFolderCalls = agentFolderCalls();
   const [folderPick, setFolderPick] = createSignal<

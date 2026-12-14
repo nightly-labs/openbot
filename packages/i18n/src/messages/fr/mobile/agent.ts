@@ -11,6 +11,7 @@ export const messages = {
     "La valeur enregistrée {value} n’est pas disponible. Sélectionnez une autre valeur ou réinitialisez-la.",
   "mobile.agent.session.pending": "Les modifications s’appliquent au prochain tour.",
   "mobile.agent.pin.pin": "Épingler",
+  "mobile.agent.pin.pinToTop": "Épingler en haut",
   "mobile.agent.pin.unpin": "Désépingler",
   "mobile.agent.pin.pinInFolder": "Épingler dans le dossier",
   "mobile.agent.pin.unpinFromFolder": "Désépingler du dossier",

@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "ค่าที่บันทึกไว้ {value} ไม่พร้อมใช้งาน เลือกค่าอื่นหรือรีเซ็ต",
   "mobile.agent.session.pending": "การเปลี่ยนแปลงจะมีผลในรอบถัดไป",
   "mobile.agent.pin.pin": "ปักหมุด",
+  "mobile.agent.pin.pinToTop": "ปักหมุดไว้ด้านบน",
   "mobile.agent.pin.unpin": "เลิกปักหมุด",
   "mobile.agent.pin.pinInFolder": "ปักหมุดในโฟลเดอร์",
   "mobile.agent.pin.unpinFromFolder": "เลิกปักหมุดในโฟลเดอร์",

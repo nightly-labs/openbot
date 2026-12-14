@@ -312,6 +312,8 @@ import {
 } from "../../WorkspaceOverlayViews";
 import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
+import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
+import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import {
@@ -1252,6 +1254,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => marketplaceCalls.skills,
     () => (workspace.state.synced ? workspace.state.capabilities.includes(ATTACHMENT_PREVIEW_CAPABILITY) : undefined),
   );
+  const sidebarPublishAgent = createPublishAgent(
+    (url) => void runtime.openUrl(url),
+    () => serverAgentTemplatePublishCalls(server(), runtime.admin),
+  );
+  const publishAllowed = () => runtime.admin !== undefined && serverCanAdminister(server(), "agent-publish-v1");
   const [searchRoutineList, setSearchRoutineList] = createSignal<GlobalSearchRoutine[]>([]);
   const [searchRoutinesLoading, setSearchRoutinesLoading] = createSignal(false);
   let searchRoutinesRequest = 0;
@@ -3974,6 +3981,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       {...serverActionCallbacks}
                     />
                   </Show>
+                  {sidebarPublishAgent.dialog()}
                   <Show when={!planScreenShown() && !paywall.server()}>
                     <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
@@ -4104,6 +4112,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       duplicatingAgentIds={new Set(workspace.state.duplicatingAgentIds)}
                       onDuplicateAgent={workspace.duplicateAgent}
+                      onPublishAgent={publishAllowed() ? sidebarPublishAgent.open : undefined}
                       deleteSupported={agentDeleteAllowed()}
                       marketplaceSupported={workspace.state.status === "online"}
                       onDeleteAgent={workspace.deleteAgent}

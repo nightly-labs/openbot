@@ -11,6 +11,7 @@ export const messages = {
     "Der gespeicherte Wert {value} ist nicht verfügbar. Wähle einen anderen Wert oder setze ihn zurück.",
   "mobile.agent.session.pending": "Änderungen gelten ab dem nächsten Durchlauf.",
   "mobile.agent.pin.pin": "Anheften",
+  "mobile.agent.pin.pinToTop": "Oben anheften",
   "mobile.agent.pin.unpin": "Lösen",
   "mobile.agent.pin.pinInFolder": "Im Ordner anheften",
   "mobile.agent.pin.unpinFromFolder": "Im Ordner lösen",

@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "저장된 값 {value}을(를) 사용할 수 없어요. 다른 값을 선택하거나 초기화해 주세요.",
   "mobile.agent.session.pending": "변경 사항은 다음 턴부터 적용돼요.",
   "mobile.agent.pin.pin": "고정",
+  "mobile.agent.pin.pinToTop": "맨 위에 고정",
   "mobile.agent.pin.unpin": "고정 해제",
   "mobile.agent.pin.pinInFolder": "폴더에 고정",
   "mobile.agent.pin.unpinFromFolder": "폴더 고정 해제",

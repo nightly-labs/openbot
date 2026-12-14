@@ -11,6 +11,7 @@ export const messages = {
     "El valor guardado {value} no está disponible. Selecciona otro valor o restablécelo.",
   "mobile.agent.session.pending": "Los cambios se aplican en el siguiente turno.",
   "mobile.agent.pin.pin": "Fijar",
+  "mobile.agent.pin.pinToTop": "Fijar arriba",
   "mobile.agent.pin.unpin": "Desfijar",
   "mobile.agent.pin.pinInFolder": "Fijar en la carpeta",
   "mobile.agent.pin.unpinFromFolder": "Desfijar de la carpeta",

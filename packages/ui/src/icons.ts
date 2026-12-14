@@ -10,6 +10,7 @@ export { default as ArrowLeftRight } from "lucide-solid/icons/arrow-left-right";
 export { default as ArrowRight } from "lucide-solid/icons/arrow-right";
 export { default as ArrowRightToLine } from "lucide-solid/icons/arrow-right-to-line";
 export { default as ArrowUp } from "lucide-solid/icons/arrow-up";
+export { default as ArrowUpToLine } from "lucide-solid/icons/arrow-up-to-line";
 export { default as AtSign } from "lucide-solid/icons/at-sign";
 export { default as AudioLines } from "lucide-solid/icons/audio-lines";
 export { default as Ban } from "lucide-solid/icons/ban";

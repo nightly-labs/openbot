@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "القيمة المحفوظة {value} غير متاحة. اختر قيمة أخرى أو أعد تعيينها.",
   "mobile.agent.session.pending": "تُطبّق التغييرات في الدور التالي.",
   "mobile.agent.pin.pin": "تثبيت",
+  "mobile.agent.pin.pinToTop": "تثبيت في الأعلى",
   "mobile.agent.pin.unpin": "إلغاء التثبيت",
   "mobile.agent.pin.pinInFolder": "تثبيت في المجلد",
   "mobile.agent.pin.unpinFromFolder": "إلغاء التثبيت من المجلد",

@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "Kayıtlı {value} değeri kullanılamıyor. Başka bir değer seçin veya sıfırlayın.",
   "mobile.agent.session.pending": "Değişiklikler sonraki turda uygulanır.",
   "mobile.agent.pin.pin": "Üste sabitle",
+  "mobile.agent.pin.pinToTop": "En üste sabitle",
   "mobile.agent.pin.unpin": "Sabitlemeyi bırak",
   "mobile.agent.pin.pinInFolder": "Klasörde sabitle",
   "mobile.agent.pin.unpinFromFolder": "Klasörde sabitlemeyi kaldır",

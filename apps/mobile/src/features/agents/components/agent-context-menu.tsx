@@ -42,6 +42,7 @@ function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) 
     agent.id,
     isPinned,
   );
+  const canPublish = useMobileWorkspaceSelector(({ canPublishAgent }) => canPublishAgent(agent.serverId));
   const isUnread = useAgentUnread(agent.id);
   const levels = useSyncedNotificationLevels((state) => state.servers[agent.serverId]);
   const canMute =
@@ -123,6 +124,10 @@ function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) 
     () => router.push({ pathname: "/agent-info/[agentId]", params: { agentId, serverId } }),
     [agentId, serverId],
   );
+  const handlePublish = useCallback(
+    () => router.push({ pathname: "/agent-info/[agentId]/publish", params: { agentId, serverId } }),
+    [agentId, serverId],
+  );
   const handleDuplicate = useCallback(() => {
     void runAgentAction("duplicate");
   }, [runAgentAction]);
@@ -142,6 +147,8 @@ function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) 
     handleHide,
     handleInfo,
     handleCopyId,
+    canPublish,
+    handlePublish,
     handleDuplicate,
     handleDelete,
   };
@@ -165,6 +172,8 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
     handleHide,
     handleInfo,
     handleCopyId,
+    canPublish,
+    handlePublish,
     handleDuplicate,
     handleDelete,
   } = useAgentMenuActions(agent, !dormant);
@@ -173,14 +182,20 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
       <Link.MenuAction icon={isUnread ? "envelope.open" : "envelope.badge"} onPress={handleRead}>
         {t(isUnread ? "mobile.agent.menu.markRead" : "mobile.agent.menu.markUnread")}
       </Link.MenuAction>
-      <Link.MenuAction icon={isPinned ? "pin.slash" : "pin"} isOn={isPinned} onPress={handlePin} disabled={!canPin}>
-        {t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}
-      </Link.MenuAction>
       {folderPinShown ? (
-        <Link.MenuAction icon={folderPinned ? "pin.slash" : "pin"} onPress={toggleFolderPin}>
-          {t(folderPinned ? "mobile.agent.pin.unpinFromFolder" : "mobile.agent.pin.pinInFolder")}
+        <Link.Menu icon="pin" title={t("mobile.agent.pin.pin")}>
+          <Link.MenuAction icon="arrow.up.to.line" onPress={handlePin} disabled={!canPin}>
+            {t("mobile.agent.pin.pinToTop")}
+          </Link.MenuAction>
+          <Link.MenuAction icon={folderPinned ? "pin.slash" : "pin"} onPress={toggleFolderPin}>
+            {t(folderPinned ? "mobile.agent.pin.unpinFromFolder" : "mobile.agent.pin.pinInFolder")}
+          </Link.MenuAction>
+        </Link.Menu>
+      ) : (
+        <Link.MenuAction icon={isPinned ? "pin.slash" : "pin"} isOn={isPinned} onPress={handlePin} disabled={!canPin}>
+          {t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}
         </Link.MenuAction>
-      ) : null}
+      )}
       {canMute ? (
         <Link.MenuAction icon={isMuted ? "bell" : "bell.slash"} onPress={handleMute}>
           {t(isMuted ? "mobile.agent.menu.unmute" : "mobile.agent.menu.mute")}
@@ -194,6 +209,11 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
         {t("mobile.agent.menu.info")}
       </Link.MenuAction>
       <Link.Menu icon="ellipsis" title={t("mobile.agent.menu.more")}>
+        {canPublish ? (
+          <Link.MenuAction icon="square.and.arrow.up" onPress={handlePublish}>
+            {t("mobile.agent.publish.title")}
+          </Link.MenuAction>
+        ) : null}
         <Link.MenuAction icon="doc.on.doc" onPress={handleCopyId}>
           {t("mobile.agent.menu.copyId")}
         </Link.MenuAction>
@@ -316,6 +336,8 @@ function OpenAgentMenu({
     handleHide,
     handleInfo,
     handleCopyId,
+    canPublish,
+    handlePublish,
     handleDuplicate,
     handleDelete,
   } = useAgentMenuActions(agent);
@@ -324,19 +346,38 @@ function OpenAgentMenu({
     title: t(isMuted ? "mobile.agent.menu.unmute" : "mobile.agent.menu.mute"),
     image: isMuted ? "bell" : "bell.slash",
   };
+  const publishAction: MenuAction = {
+    id: "publish",
+    title: t("mobile.agent.publish.title"),
+    image: "square.and.arrow.up",
+  };
   const actions: MenuAction[] = [
     {
       id: "read",
       title: t(isUnread ? "mobile.agent.menu.markRead" : "mobile.agent.menu.markUnread"),
       image: isUnread ? "envelope.open" : "envelope.badge",
     },
-    {
-      id: "pin",
-      title: t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin"),
-      image: isPinned ? "pin.slash" : "pin",
-      attributes: { disabled: !canPin },
-    },
-    ...(folderPinShown ? [folderPinAction(folderPinned, t)] : []),
+    folderPinShown
+      ? {
+          id: "pin-menu",
+          title: t("mobile.agent.pin.pin"),
+          image: "pin",
+          subactions: [
+            {
+              id: "pin",
+              title: t("mobile.agent.pin.pinToTop"),
+              image: "arrow.up.to.line",
+              attributes: { disabled: !canPin },
+            },
+            folderPinAction(folderPinned, t),
+          ],
+        }
+      : {
+          id: "pin",
+          title: t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin"),
+          image: isPinned ? "pin.slash" : "pin",
+          attributes: { disabled: !canPin },
+        },
     ...(canMute ? [muteAction] : []),
     { id: "hide", title: t("mobile.agent.menu.hide"), image: "eye.slash" },
     ...sectionMenu.androidActions,
@@ -346,6 +387,7 @@ function OpenAgentMenu({
       title: t("mobile.agent.menu.more"),
       image: "ellipsis",
       subactions: [
+        ...(canPublish ? [publishAction] : []),
         { id: "copy", title: t("mobile.agent.menu.copyId"), image: "doc.on.doc" },
         { id: "duplicate", title: t("mobile.agent.menu.duplicate"), image: "plus.square.on.square" },
         { id: "delete", title: t("common.delete"), image: "trash", attributes: { destructive: true } },
@@ -360,6 +402,7 @@ function OpenAgentMenu({
     hide: handleHide,
     info: handleInfo,
     copy: handleCopyId,
+    publish: handlePublish,
     duplicate: handleDuplicate,
     delete: handleDelete,
   };

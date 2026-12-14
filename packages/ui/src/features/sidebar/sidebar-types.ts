@@ -100,6 +100,7 @@ export interface SidebarProps {
   duplicateSupported?: boolean | undefined;
   duplicatingAgentIds?: ReadonlySet<string> | undefined;
   onDuplicateAgent?: ((agentId: string) => Promise<void>) | undefined;
+  onPublishAgent?: ((agentId: string) => void) | undefined;
   onDeleteAgent: (agentId: string) => Promise<void>;
   userHiddenAgents?: HiddenAgent[] | undefined;
   userHiddenAgentsWork?: boolean | undefined;
