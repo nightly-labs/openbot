@@ -142,10 +142,16 @@ const peerDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch
 const deviceFileError = () => new FileTransferError({ message: sourceText("error.remote.attachmentChanged") });
 
 import { createRemoteFileReceiver, type NativeDownloadDigest } from "./file-download";
-import { createRemoteFileSender, FileTransferError, fileTransferError, type RemoteFileUpload } from "./file-upload";
+import {
+  createRemoteFileSender,
+  FileTransferError,
+  fileTransferError,
+  type RemoteFileUpload,
+  type RemoteFileUploadSource,
+} from "./file-upload";
 import { markRemoteSync, type RemoteRequestProfile, startRemoteRequest } from "./sync-profile";
 
-export type { RemoteFileUpload } from "./file-upload";
+export type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 export { MOBILE_ATTACHMENT_BYTES } from "./file-upload";
 
 import { iceCandidateRoute, iceServerErrorDetail } from "./ice-diagnostics";
@@ -175,7 +181,7 @@ export type RemoteLargeDownload = {
   file?: string | undefined;
 };
 
-export type RemoteTeamCommand =
+export type RemoteTeamCommand<Upload extends RemoteFileUpload = RemoteFileUpload> =
   | { id: string; type: "connect"; hostId: string; hostPublicKey: string }
   | { id: string; type: "disconnect" }
   | {
@@ -184,7 +190,7 @@ export type RemoteTeamCommand =
       method: string;
       path: string;
       body: TeamProtocolV2Json;
-      upload?: RemoteFileUpload | undefined;
+      upload?: Upload | undefined;
       timeoutMs?: number | undefined;
       largeDownload?: RemoteLargeDownload | undefined;
       downloadSize?: number | undefined;
@@ -736,7 +742,7 @@ export function createRemoteTeamPeer(
       if (!state || !isPeerOnline(state)) throw new Error(sourceText("error.remote.hostConnectionOffline"));
       await runPeerEffect(sendSyncControl(state, message));
     },
-    execute: (command: RemoteTeamCommand) => runPeerEffect(executeCommand(command, actions)),
+    execute: (command: RemoteTeamCommand<RemoteFileUploadSource>) => runPeerEffect(executeCommand(command, actions)),
     setWaitForHost(value: boolean) {
       waitForHost = value;
     },
@@ -1080,7 +1086,7 @@ export function createRemoteTeamPeer(
   }
 
   function executeCommand(
-    command: RemoteTeamCommand,
+    command: RemoteTeamCommand<RemoteFileUploadSource>,
     actions: ActionsRef,
   ): Effect.Effect<RemoteTeamCommandResult, RemotePeerError, RemotePeerIO> {
     return Effect.fn("RemotePeer.executeCommand")(function* () {
@@ -2411,7 +2417,7 @@ export function createRemoteTeamPeer(
     method: string,
     path: string,
     body: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
     onUploadProgress?: (sent: number, total: number) => void,
     timeoutMs = REQUEST_TIMEOUT_MS,
     largeDownload?: RemoteLargeDownload,

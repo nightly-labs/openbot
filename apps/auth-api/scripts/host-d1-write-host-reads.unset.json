@@ -45,5 +45,18 @@
   "SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1",
   "SELECT host_id, owner_user_id, name, logo_key, auth_epoch, machine_token_hash, device_public_key, signal_home, signal_home_failed, signal_home_failed_at FROM remote_hosts WHERE host_id = ? LIMIT 1",
   "SELECT chat_id AS id, bot_id AS parent_id, linked_at FROM telegram_chat_routes WHERE host_id = ? ORDER BY linked_at DESC LIMIT ?;\nSELECT route_id AS id, '' AS parent_id, connected_at AS linked_at FROM webhook_routes\n    WHERE host_id = ? AND revoked_at IS NULL AND account_id = ?\n    ORDER BY connected_at DESC LIMIT ?",
-  "SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1"
+  "SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1",
+  "SELECT membership_id, host_id, user_id, role, status\n           FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' LIMIT 1",
+  "SELECT i.invite_id, i.host_id, i.email, i.role, i.expires_at, i.used_at, i.revoked_at,\n                i.max_uses, i.use_count, h.name\n         FROM remote_invites i JOIN remote_hosts h ON h.host_id = i.host_id\n         WHERE i.token_hash = ? AND i.host_id = ? LIMIT 1",
+  "SELECT host_id, owner_user_id, auth_epoch FROM remote_hosts\n                      WHERE host_id IN (SELECT value FROM json_each(?))",
+  "SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status, h.auth_epoch\n         FROM remote_memberships m\n         JOIN remote_hosts h ON h.host_id = m.host_id\n         WHERE m.host_id = ? AND m.user_id = ? AND m.status = 'active' LIMIT 1",
+  "SELECT team_id, app_id, connected_at FROM slack_workspace_routes WHERE host_id = ? ORDER BY connected_at DESC LIMIT ?",
+  "SELECT team_id, app_id, connected_at FROM slack_workspace_routes WHERE host_id = ?",
+  "SELECT route_id, connected_at FROM webhook_routes\n             WHERE host_id = ? AND revoked_at IS NULL\n               AND account_id = (SELECT owner_user_id FROM remote_hosts WHERE host_id = ?)\n             ORDER BY connected_at DESC LIMIT ?",
+  "SELECT route.route_id, route.connected_at FROM webhook_routes route\n             JOIN remote_hosts host ON host.host_id = route.host_id AND host.owner_user_id = route.account_id\n             WHERE route.host_id = ? AND route.revoked_at IS NULL",
+  "SELECT bot_id, chat_id, linked_at FROM telegram_chat_routes WHERE host_id = ?",
+  "SELECT host_id FROM remote_hosts WHERE owner_user_id = ?",
+  "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)\n           SELECT lower(hex(randomblob(16))), json_object('type', 'account-servers-changed', 'userId', user_id), ?, 0, ?\n             FROM (SELECT DISTINCT m.user_id FROM remote_memberships m JOIN remote_hosts h ON h.host_id = m.host_id\n          WHERE h.owner_user_id = ? AND m.status = 'active')",
+  "UPDATE remote_auth_events SET next_attempt_at = ?, attempted_at = ?\n             WHERE event_id IN (\n               SELECT event_id FROM remote_auth_events\n                WHERE next_attempt_at <= ? AND pending_targets IS NOT ? AND pending_targets IS NOT ?\n                ORDER BY created_at LIMIT ?\n             )\n             RETURNING event_id, payload, attempts, pending_targets, created_at",
+  "UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
 ]

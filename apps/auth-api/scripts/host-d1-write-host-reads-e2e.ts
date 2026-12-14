@@ -10,7 +10,11 @@ import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import type { HostStateStore } from "../src/server/host-state";
 import { sampledD1, setReplicaRoute } from "../src/server/observed-d1";
-import { RemoteControlPlane, RemoteControlPlaneError } from "../src/server/remote-control-plane";
+import {
+  RemoteControlPlane,
+  RemoteControlPlaneError,
+  type RemoteResumeClaims,
+} from "../src/server/remote-control-plane";
 import type { AuthUser } from "../src/server/types";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -31,6 +35,8 @@ const TELEGRAM_CHAT = "chat-write-reads";
 const WEBHOOK_ROUTE = "route-write-reads";
 const TRANSFER_ID = "transfer-write-reads";
 const ROUTE_LINKED_AT = NOW + 500;
+const INVITE_EMAIL = "guest@example.test";
+const OWNER_HOSTS_READ = "SELECT host_id FROM remote_hosts WHERE owner_user_id = ?";
 const REPLICA_SESSION = "first-unconstrained";
 const SIGNAL_BINDINGS = {
   REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal",
@@ -105,10 +111,24 @@ const copiedHostState: HostStateStore = {
   invalidate: () => Effect.succeed(false),
 };
 
+function recordedHostState(invalidated: string[]): HostStateStore {
+  return {
+    mode: "write",
+    read: () => Effect.succeed(null),
+    fill: () => Effect.void,
+    invalidate: (hostId) =>
+      Effect.sync(() => {
+        invalidated.push(hostId);
+        return true;
+      }),
+  };
+}
+
 interface PlaneOptions {
   readonly write?: boolean;
   readonly cuts?: string;
   readonly copiedHosts?: boolean;
+  readonly hostState?: HostStateStore;
 }
 
 interface World {
@@ -171,6 +191,7 @@ function world(): World {
           fetch: async () => new Response(null, { status: 204 }),
           ...(options.write ? { hostTruthDatabase: hostTruth } : {}),
           ...(options.copiedHosts ? { hostState: copiedHostState } : {}),
+          ...(options.hostState ? { hostState: options.hostState } : {}),
         },
       ),
   };
@@ -336,7 +357,7 @@ async function prepare(plane: RemoteControlPlane, target: World, database: Datab
   database.prepare("UPDATE remote_hosts SET device_public_key = ? WHERE host_id = ?").run(first.pem, HOST);
   const step = await handover(first, next, target.clock.now);
   await run(plane.handOverHostKey(OWNER, { hostId: HOST, machineToken, handover: step }));
-  const invite = await run(plane.createInvite(OWNER, { hostId: HOST, role: "member" }));
+  const invite = await run(plane.createInvite(OWNER, { hostId: HOST, role: "member", email: INVITE_EMAIL }));
   return invite.token;
 }
 
@@ -499,6 +520,138 @@ async function telegramRouteReadsHost({ target, machineToken }: Prepared) {
   );
 }
 
+async function emailableInviteReadsHost({ target, inviteToken }: Prepared) {
+  const emailable = await traced(target, () =>
+    target
+      .plane({ write: true })
+      .emailableInvite(OWNER.id, { hostId: HOST, token: inviteToken, email: INVITE_EMAIL, role: "member" }),
+  );
+  check(
+    "emailableInvite: the invite and the server name come from HOST_DB",
+    hostRead(emailable) && emailable.result.ok && emailable.result.value.hostName === HOST_NAME,
+    { ...evidence(emailable), hostName: emailable.result.ok ? emailable.result.value.hostName : null },
+  );
+}
+
+function hostResumeClaims(database: DatabaseSync): RemoteResumeClaims {
+  const row = database.prepare("SELECT auth_epoch FROM remote_hosts WHERE host_id = ?").get(HOST);
+  return {
+    sessionId: `host-${HOST}`,
+    hostId: HOST,
+    userId: OWNER.id,
+    membershipId: `${HOST}:host`,
+    role: "host",
+    authEpoch: Number(row?.auth_epoch),
+    sessionExpiresAt: Math.floor(NOW / 1_000) + 86_400,
+  };
+}
+
+async function resumeClaimsReadHost({ target }: Prepared) {
+  const claims = hostResumeClaims(target.host);
+  const validated = await traced(target, () => target.plane({ write: true }).validateResumeClaimsBatch([claims]));
+  check(
+    "validateResumeClaimsBatch: the host claims are checked against the remote_hosts row on HOST_DB",
+    hostRead(validated) && validated.result.ok && validated.result.value.join() === "true",
+    { ...evidence(validated), valid: validated.result.ok ? validated.result.value : null },
+  );
+}
+
+async function watchTicketReadsHost({ target }: Prepared) {
+  const issued = await traced(target, () =>
+    target.plane({ write: true }).issueWatchTicket({
+      watchSessionId: "watch-write-reads",
+      userId: OWNER.id,
+      hostId: HOST,
+      clientPublicKey: "watch-key",
+      sessionExpiresAt: NOW + 86_400_000,
+    }),
+  );
+  check(
+    "issueWatchTicket: the membership comes from HOST_DB",
+    hostRead(issued) && issued.result.ok && ticketNames(issued.result.value.ticket, "membership-owner"),
+    evidence(issued),
+  );
+}
+
+async function slackRouteReadsHost({ target, machineToken }: Prepared) {
+  const write = target.plane({ write: true });
+  const issued = await traced(target, () => write.issueSlackRoute(HOST, machineToken));
+  check(
+    "issueSlackRoute: the teams of the ticket come from HOST_DB",
+    hostRead(issued) && issued.result.ok && issued.result.value.teams.join() === SLACK_TEAM,
+    { ...evidence(issued), teams: issued.result.ok ? issued.result.value.teams : null },
+  );
+  const validated = await traced(target, () =>
+    write.validateSlackRoute({
+      hostId: HOST,
+      teams: [{ id: SLACK_TEAM, appId: SLACK_APP, linkedAt: ROUTE_LINKED_AT }],
+    }),
+  );
+  check(
+    "validateSlackRoute: the linked teams come from HOST_DB",
+    hostRead(validated) && validated.result.ok && validated.result.value.join() === SLACK_TEAM,
+    { ...evidence(validated), teams: validated.result.ok ? validated.result.value : null },
+  );
+}
+
+async function webhookRouteReadsHost({ target, machineToken }: Prepared) {
+  const write = target.plane({ write: true });
+  const issued = await traced(target, () => write.issueWebhookRoute(HOST, machineToken));
+  check(
+    "issueWebhookRoute: the routes of the ticket come from HOST_DB",
+    hostRead(issued) && issued.result.ok && issued.result.value.routes.join() === WEBHOOK_ROUTE,
+    { ...evidence(issued), routes: issued.result.ok ? issued.result.value.routes : null },
+  );
+  const validated = await traced(target, () =>
+    write.validateWebhookRoute({ hostId: HOST, routes: [{ id: WEBHOOK_ROUTE, linkedAt: ROUTE_LINKED_AT }] }),
+  );
+  check(
+    "validateWebhookRoute: the linked routes come from HOST_DB",
+    hostRead(validated) && validated.result.ok && validated.result.value.join() === WEBHOOK_ROUTE,
+    { ...evidence(validated), routes: validated.result.ok ? validated.result.value : null },
+  );
+}
+
+async function telegramValidationReadsHost({ target }: Prepared) {
+  const validated = await traced(target, () =>
+    target.plane({ write: true }).validateTelegramRoute({
+      hostId: HOST,
+      chats: [{ id: TELEGRAM_CHAT, botId: BOT_ID, linkedAt: ROUTE_LINKED_AT }],
+    }),
+  );
+  check(
+    "validateTelegramRoute: the linked chats come from HOST_DB",
+    hostRead(validated) &&
+      validated.result.ok &&
+      validated.result.value.map((chat) => chat.id).join() === TELEGRAM_CHAT,
+    { ...evidence(validated), chats: validated.result.ok ? validated.result.value.length : null },
+  );
+}
+
+async function ownerHostsReadHostPrimary({ target }: Prepared) {
+  const invalidated: string[] = [];
+  const mainStart = target.mainSql.length;
+  const hostStart = target.hostSql.length;
+  const replicaStart = target.hostReplicaSql.length;
+  const changed = await traced(
+    target,
+    () => target.plane({ write: true, hostState: recordedHostState(invalidated) }).licenseChanged(OWNER.id),
+    "request-replica",
+  );
+  const ownerReads = (statements: readonly string[]) =>
+    statements.filter((statement) => statement.includes(OWNER_HOSTS_READ)).length;
+  const reads = {
+    main: ownerReads(target.mainSql.slice(mainStart)),
+    host: ownerReads(target.hostSql.slice(hostStart)),
+    hostReplica: ownerReads(target.hostReplicaSql.slice(replicaStart)),
+  };
+  check(
+    "licenseChanged: the owner hosts come from the HOST_DB primary and their host state is invalidated",
+    changed.result.ok && reads.main === 0 && reads.host === 1 && reads.hostReplica === 0 && invalidated.join() === HOST,
+    { error: changed.result.ok ? null : changed.result.code, reads, invalidated },
+  );
+}
+
 async function ingressRoutesReadHost({ target, machineToken }: Prepared, cuts?: string) {
   const issued = await traced(target, () =>
     target
@@ -581,6 +734,38 @@ async function unsetFlow() {
   await run(
     target.plane({ cuts: "ingress" }).issueIngressTickets(HOST, token, new Set(["webhook", "telegram"]), "keep"),
   );
+  const emailable = await run(
+    plane.emailableInvite(OWNER.id, { hostId: HOST, token: inviteToken, email: INVITE_EMAIL, role: "member" }),
+  );
+  const resumed = await run(plane.validateResumeClaimsBatch([hostResumeClaims(target.main)]));
+  await run(
+    plane.issueWatchTicket({
+      watchSessionId: "watch-write-reads",
+      userId: OWNER.id,
+      hostId: HOST,
+      clientPublicKey: "watch-key",
+      sessionExpiresAt: NOW + 86_400_000,
+    }),
+  );
+  const slack = await run(plane.issueSlackRoute(HOST, token));
+  const slackTeams = await run(
+    plane.validateSlackRoute({
+      hostId: HOST,
+      teams: [{ id: SLACK_TEAM, appId: SLACK_APP, linkedAt: ROUTE_LINKED_AT }],
+    }),
+  );
+  const webhook = await run(plane.issueWebhookRoute(HOST, token));
+  const webhookRoutes = await run(
+    plane.validateWebhookRoute({ hostId: HOST, routes: [{ id: WEBHOOK_ROUTE, linkedAt: ROUTE_LINKED_AT }] }),
+  );
+  const telegramChats = await run(
+    plane.validateTelegramRoute({
+      hostId: HOST,
+      chats: [{ id: TELEGRAM_CHAT, botId: BOT_ID, linkedAt: ROUTE_LINKED_AT }],
+    }),
+  );
+  const invalidated: string[] = [];
+  await run(target.plane({ hostState: recordedHostState(invalidated) }).licenseChanged(OWNER.id));
   const found =
     preview.hostName === HOST_NAME &&
     preview.keyHandovers.length === 1 &&
@@ -591,7 +776,15 @@ async function unsetFlow() {
     copiedHosts.length === 1 &&
     routeHosts.every((hostId) => hostId === HOST) &&
     guilds.join() === DISCORD_GUILD &&
-    telegram.chats.join() === TELEGRAM_CHAT;
+    telegram.chats.join() === TELEGRAM_CHAT &&
+    emailable.hostName === HOST_NAME &&
+    resumed.join() === "true" &&
+    slack.teams.join() === SLACK_TEAM &&
+    slackTeams.join() === SLACK_TEAM &&
+    webhook.routes.join() === WEBHOOK_ROUTE &&
+    webhookRoutes.join() === WEBHOOK_ROUTE &&
+    telegramChats.length === 1 &&
+    invalidated.join() === HOST;
   check(
     "option unset: the functions read the host rows from the main D1 and send nothing to HOST_DB",
     found && target.hostSql.length === 0,
@@ -632,6 +825,13 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["issueTelegramRoute", telegramRouteReadsHost],
   ["issueIngressTickets", (prepared) => ingressRoutesReadHost(prepared)],
   ["issueIngressTickets (ingress cut)", (prepared) => ingressRoutesReadHost(prepared, "ingress")],
+  ["emailableInvite", emailableInviteReadsHost],
+  ["validateResumeClaimsBatch", resumeClaimsReadHost],
+  ["issueWatchTicket", watchTicketReadsHost],
+  ["Slack routes", slackRouteReadsHost],
+  ["webhook routes", webhookRouteReadsHost],
+  ["validateTelegramRoute", telegramValidationReadsHost],
+  ["licenseChanged", ownerHostsReadHostPrimary],
 ];
 
 await mkdir(OUT, { recursive: true });

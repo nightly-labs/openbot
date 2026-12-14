@@ -3052,7 +3052,7 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const invite = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT i.invite_id, i.host_id, i.email, i.role, i.expires_at, i.used_at, i.revoked_at,
                 i.max_uses, i.use_count, h.name
@@ -4469,7 +4469,7 @@ export class RemoteControlPlane {
           hostIds.length === 0
             ? Effect.succeed([])
             : remoteCall(() =>
-                dependencies.database
+                dependencies.hosts
                   .prepare(
                     `SELECT host_id, owner_user_id, auth_epoch FROM remote_hosts
                       WHERE host_id IN (SELECT value FROM json_each(?))`,
@@ -4792,7 +4792,7 @@ export class RemoteControlPlane {
     ) {
       const dependencies = yield* RemoteDependencies;
       const membership = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status, h.auth_epoch
          FROM remote_memberships m
@@ -5102,7 +5102,7 @@ export class RemoteControlPlane {
       }
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             "SELECT team_id, app_id, connected_at FROM slack_workspace_routes WHERE host_id = ? ORDER BY connected_at DESC LIMIT ?",
           )
@@ -5131,7 +5131,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       if (input.teams.length === 0) return [];
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare("SELECT team_id, app_id, connected_at FROM slack_workspace_routes WHERE host_id = ?")
           .bind(input.hostId)
           .all<{ team_id: string; app_id: string; connected_at: number }>(),
@@ -5262,7 +5262,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.assertHostCredential(hostId, machineToken);
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT route_id, connected_at FROM webhook_routes
              WHERE host_id = ? AND revoked_at IS NULL
@@ -5311,7 +5311,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       if (input.routes.length === 0) return [];
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare(
             `SELECT route.route_id, route.connected_at FROM webhook_routes route
              JOIN remote_hosts host ON host.host_id = route.host_id AND host.owner_user_id = route.account_id
@@ -5873,7 +5873,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       if (input.chats.length === 0) return [];
       const rows = yield* remoteCall(() =>
-        dependencies.database
+        dependencies.hosts
           .prepare("SELECT bot_id, chat_id, linked_at FROM telegram_chat_routes WHERE host_id = ?")
           .bind(input.hostId)
           .all<{ bot_id: string; chat_id: string; linked_at: number }>(),
@@ -7174,7 +7174,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     if (!dependencies.hostState) return;
     const owned = yield* remoteCall(() =>
-      dependencies.database
+      hostTruthPrimary(dependencies, dependencies.database)
         .prepare("SELECT host_id FROM remote_hosts WHERE owner_user_id = ?")
         .bind(ownerUserId)
         .all<{ host_id: string }>(),

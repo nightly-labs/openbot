@@ -1193,6 +1193,12 @@ These read-only reads of `RemoteControlPlane` read `HOST_DB` in `write` mode:
 - The Slack, Discord, Telegram and webhook route reads of `issueIngressTickets`. With
   `TRUTH_ADD_BACK_CUTS=ingress` and only webhook and Telegram routes, they read the client replica
   session of `HOST_DB` when the request has one.
+- The invite read of `emailableInvite`.
+- The `remote_hosts` read of `validateResumeClaimsBatch`. Its session read already used `HOST_DB`.
+- The membership read of `issueWatchTicket`.
+- The Slack route reads of `issueSlackRoute` and `validateSlackRoute`.
+- The webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`.
+- The chat read of `validateTelegramRoute`.
 
 Each read changes only its database from `dependencies.database` to `dependencies.hosts`. Without
 the option, `dependencies.hosts` is the main D1, so each statement is the same SQL on the same
@@ -1200,11 +1206,17 @@ database with the same read kind. In `write` mode, a read that uses the request 
 `HOST_DB` request session, which can be a `HOST_DB` replica in a `GET` request. These reads decide
 no write. No read joins a host table with a main-only table.
 
+The owner hosts read of `#ownerHostsChanged` (from `licenseChanged`) decides a write: for each host
+it finds, `#hostChanged` invalidates the host state and can queue a retry. So in `write` mode it
+reads the `HOST_DB` primary with `hostTruthPrimary`, as the other reads that decide a write do.
+Without the option it reads `dependencies.database` as before.
+
 `bun run test:host-d1-write-host-reads` (`apps/auth-api/scripts/host-d1-write-host-reads-e2e.ts`)
 runs these functions with two databases. The host rows are only on `HOST_DB`, and the main D1 has
 no host rows. With the option, each check fails when the result is not the `HOST_DB` data or when
 the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary read of
-`routeHost`. Without the option, the test runs the same functions, sees no statement on the host
+`routeHost`. The `licenseChanged` check runs in a `GET` request session and fails when the owner
+hosts read goes to the main D1 or to a `HOST_DB` replica session. Without the option, the test runs the same functions, sees no statement on the host
 database, and compares the main SQL with `host-d1-write-host-reads.unset.json`. `--write-baseline`
 writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
 
@@ -1217,12 +1229,12 @@ Still blocked:
   outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
   `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
   `#activeMembersChanged`.
-- The other reads that read only host tables on the main D1: the invite read of
-  `emailableInvite`, the `remote_hosts` read of `validateResumeClaimsBatch`, the membership read of
-  `issueWatchTicket`, the Slack route reads of `issueSlackRoute` and `validateSlackRoute`, the
-  webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`, the first chat read of
-  `validateTelegramRoute` and the owner hosts read of `#ownerHostsChanged`. No join blocks them.
-  They were not in the scope of the read change. In `write` mode, a row that a function writes to
+- The reads that read only host tables on the main D1 with their own replica and primary
+  fallback: the `remote_hosts` reads of `signalHostsHomedElsewhere` and `ingressHome`, the
+  `remote_sessions` read of `#sessionHost`, and `SESSION_HOST_CANDIDATES_SQL` of
+  `#sessionHostsFor`. The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`) reads a
+  main D1 replica. Each needs its own decision about the `HOST_DB` replica and primary, so they
+  are not a change of the database only. In `write` mode, a row that a function writes to
   `HOST_DB` is not in these reads until they read `HOST_DB`.
 - The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
   `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
