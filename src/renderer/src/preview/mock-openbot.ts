@@ -1664,10 +1664,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     computerUse: {
       getState: async () => computerUseState(),
+      hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
+      reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {
         grantedComputerUsePermissions.add(permission);
         return computerUseState();
       },
+      setPermissionGuideVisible: async () => undefined,
       closePermissionHelp: async () => undefined,
       getPermissionApp: async () => null,
       startPermissionAppDrag: async () => undefined,
