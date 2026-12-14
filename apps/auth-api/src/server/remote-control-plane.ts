@@ -4531,9 +4531,9 @@ export class RemoteControlPlane {
             rows.results.filter((row) => configuredSignalHome(signal, row.signal_home)).map((row) => row.host_id),
           ),
         );
-      const copied = yield* homedElsewhere(replicaD1(dependencies.database), hostIds);
+      const copied = yield* homedElsewhere(replicaD1(dependencies.hosts), hostIds);
       if (copied.length === 0) return [];
-      return yield* homedElsewhere(primaryD1(dependencies.database), copied);
+      return yield* homedElsewhere(primaryD1(dependencies.hosts), copied);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -4558,7 +4558,7 @@ export class RemoteControlPlane {
         );
       const stored = cached
         ? cached.home
-        : (((yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database))))
+        : (((yield* read(replicaD1(dependencies.hosts))) ?? (yield* read(primaryD1(dependencies.hosts))))
             ?.ingress_signal_home ?? null);
       if (cache && !cached) yield* cache.store<CachedSignalHome>(ingressHomeKey(hostId), { home: stored }, startedAt);
       const home = configuredSignalHome(signal, stored);
@@ -6405,7 +6405,9 @@ export class RemoteControlPlane {
           .bind(sessionId)
           .first<{ host_id: string }>(),
       );
-    const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
+    const row = dependencies.hostTruthDatabase
+      ? yield* read(primaryD1(dependencies.hostTruthDatabase))
+      : ((yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database))));
     return row?.host_id ?? null;
   });
 
@@ -6422,10 +6424,10 @@ export class RemoteControlPlane {
         database.prepare(SESSION_HOST_CANDIDATES_SQL).bind(sessionId, userId).all<SessionHostCandidate>(),
       ).pipe(Effect.map(({ results }) => results));
     const copiedHost = (rows: readonly SessionHostCandidate[]) => rows.find((row) => row.copied === 1)?.host_id;
-    const replica = yield* read(replicaD1(dependencies.database));
+    const replica = yield* read(replicaD1(dependencies.hosts));
     const copied = copiedHost(replica);
     if (copied !== undefined) return [copied];
-    const primary = yield* read(primaryD1(dependencies.database));
+    const primary = yield* read(primaryD1(dependencies.hosts));
     const copiedOnPrimary = copiedHost(primary);
     if (copiedOnPrimary !== undefined) return [copiedOnPrimary];
     return [...new Set(primary.map((row) => row.host_id))];
@@ -7005,7 +7007,7 @@ export class RemoteControlPlane {
     if (truths.size === 0) return new Map();
     const read = yield* Effect.result(
       remoteCall(() =>
-        readsFrom(dependencies.database, "replica")
+        readsFrom(dependencies.hosts, "replica")
           .prepare(HOST_COPY_CREDENTIALS_SQL)
           .bind(JSON.stringify([...truths.keys()]))
           .all<RemoteHostRow>(),
