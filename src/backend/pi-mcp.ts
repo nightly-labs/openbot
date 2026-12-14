@@ -70,15 +70,26 @@ export function piMcpServerKeys(servers: Readonly<Record<string, ClaudeMcpServer
   return new Map(Object.keys(servers).map((name) => [piMcpServerName("external", name), name]));
 }
 
-export function piMcpStartFailures(message: string, keys: ReadonlyMap<string, string>): PiMcpStartFailure[] {
+function piMcpAttentionLines(message: string): RegExpExecArray[] {
   if (!message.startsWith(PI_MCP_ATTENTION)) return [];
-  return message.split("\n").flatMap((line): PiMcpStartFailure[] => {
+  return message.split("\n").flatMap((line) => {
     const match = PI_MCP_ATTENTION_LINE.exec(line);
-    const name = match?.[1] ? keys.get(match[1]) : undefined;
-    if (!match || !name) return [];
+    return match ? [match] : [];
+  });
+}
+
+export function piMcpStartFailures(message: string, keys: ReadonlyMap<string, string>): PiMcpStartFailure[] {
+  return piMcpAttentionLines(message).flatMap((match): PiMcpStartFailure[] => {
+    const name = match[1] ? keys.get(match[1]) : undefined;
+    if (!name) return [];
     if (match[3]) return [{ name, status: "failed", error: "", failureReason: "reauthenticationRequired" }];
     return [{ name, status: "failed", error: match[2] ?? "" }];
   });
+}
+
+export function piBridgeStartFailed(message: string, local: LocalMcpSession): boolean {
+  const names = new Set(local.servers.map((server) => piMcpServerName("local", server.name)));
+  return piMcpAttentionLines(message).some((match) => match[1] !== undefined && names.has(match[1]));
 }
 
 export interface PiMcpExtension {
