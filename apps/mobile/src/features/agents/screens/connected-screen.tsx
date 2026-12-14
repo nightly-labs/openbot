@@ -97,6 +97,7 @@ import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import { useRatingAskGate } from "@/features/rating-ask/model/use-rating-ask-gate";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import {
   HOME_SEARCH_HEIGHT,
@@ -1064,7 +1065,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   }}
                   onContentSizeChange={(_width, height) => {
                     dragScroll.current.content = height;
-                    if (rows.length > 0) workloadProbe?.listShown();
+                    if (rows.length > 0) {
+                      workloadProbe?.listShown();
+                      perfMarks.cacheStage("list");
+                    }
                   }}
                   itemLayoutAnimation={
                     listReveal.finished && sidebar?.layout !== collapseLayout ? LIST_REFLOW : undefined
