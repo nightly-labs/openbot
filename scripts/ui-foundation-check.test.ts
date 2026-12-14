@@ -26,7 +26,7 @@ describe("ui foundation check", () => {
         "components/Bad.tsx: a colour literal in an inline style is forbidden; use a palette token",
         "components/Bad.tsx: font-size, radius and transition in an inline style must use tokens",
         "components/Icons.tsx: use OpenBot icons instead of an external icon library",
-        "components/ui/icons.ts: use OpenBot icons instead of an external icon library",
+        "components/ui/icons.tsx: use OpenBot icons instead of an external icon library",
         "components/ui/complex.tsx: a Kobalte namespace must go through an adapter, not a direct alias",
         "components/ui/features/Bad.tsx: use a components/ui control instead of a native element",
         "components/ui-kit/Sneaky.tsx: use a components/ui control instead of a native element",

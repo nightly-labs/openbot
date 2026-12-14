@@ -307,7 +307,6 @@ export const UserMinus = /*#__PURE__*/ createIcon(mobileIconShapes.UserMinus);
 export const UserPlus = /*#__PURE__*/ createIcon(shapes.UserPlus);
 export const UserRound = /*#__PURE__*/ createIcon(shapes.UserRound);
 export const UserRoundCheck = /*#__PURE__*/ createIcon(shapes.UserCheck);
-export const UserRoundCog = /*#__PURE__*/ createIcon(mobileIconShapes.UserRoundCog);
 export const UserRoundPlus = /*#__PURE__*/ createIcon(shapes.UserPlus);
 export const UserX = /*#__PURE__*/ createIcon(mobileIconShapes.UserX);
 export const Users = /*#__PURE__*/ createIcon(shapes.UsersRound);

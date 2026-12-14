@@ -252,7 +252,6 @@ export const mobileIconShapes = {
   TextCursor: [path("M6 2.5h1a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6m8-15h-1a3 3 0 0 0-3 3m0 9a3 3 0 0 0 3 3h1M7.5 10h5")],
   Ticket: [path("M2 4h16v3.5a2.5 2.5 0 0 0 0 5V16H2v-3.5a2.5 2.5 0 0 0 0-5ZM12 4v2m0 3v2m0 3v2")],
   UserMinus: [...user, path("M13.5 8.5h5")],
-  UserRoundCog: [circle("7.5", "6", "3.75"), path("M1.75 17c0-3 2.25-4.75 5.75-4.75H9"), ...cog],
   UserX: [...user, path("M13.75 6.25l4.5 4.5m0-4.5-4.5 4.5")],
   Variable: [path("M4.25 3a13.5 13.5 0 0 0 0 14m11.5-14a13.5 13.5 0 0 1 0 14M6.5 7.5Q8.5 6 10 10t3.5 2.5m-7 0 7-5")],
   Vibrate: [
