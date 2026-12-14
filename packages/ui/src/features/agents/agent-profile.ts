@@ -1,4 +1,4 @@
-import type { ClientAgentSummary } from "@openbot/contracts/ipc";
+import { type ClientAgentSummary, isAgentStoredEmptyPreview } from "@openbot/contracts/ipc";
 import { markdownImageNames, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { AgentProfile } from "../../data";
@@ -49,6 +49,7 @@ export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
 }
 
 function cleanPreview(preview: string): string {
+  if (isAgentStoredEmptyPreview(preview)) return currentText().t("app.agent.noMessages");
   if (!preview.trim()) return currentText().t("app.agent.noMessages");
   const text = cleanAgentMessageText(preview);
   const cleaned = markdownPreviewText(text)

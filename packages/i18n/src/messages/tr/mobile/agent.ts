@@ -583,6 +583,7 @@ export const messages = {
   "mobile.agent.section.unassigned": "Ajan listesi",
   "mobile.agent.section.moveFailed": "Sohbet taşınırken bir sorun çıktı",
   "mobile.agent.section.moveTo": "Klasöre taşı",
+  "mobile.agent.noMessages": "Henüz mesaj yok",
   "mobile.agent.section.newInside": "Yeni alt klasör",
   "mobile.agent.section.moveFolder": "Şuraya taşı",
   "mobile.agent.section.topLevel": "En üst düzey",
