@@ -2401,10 +2401,16 @@ as a shared team inbox.
   matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
   a next step is an agent or a model, they go to that step's provider. An email output of a workflow
   sends mail, or saves a draft, through the mail server of the mailbox that it names.
-- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
-  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
-  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
-  the encrypted Team API connection. Agents cannot read or send mail through the Email page.
+- **Agents.** An agent of the server can list, search and read the mail of its mailboxes, change it
+  (read, star, tag, archive, move, trash), change its folders, tags, sorting rules, signatures and templates, and write mail. The mail that the agent reads goes to that agent's model provider, which can keep it in
+  its session history; known secrets are removed first. Attachments are saved in the agent's
+  workspace on the host only when the agent asks for them. An agent sends mail only after a person
+  presses Send on the email in the chat; otherwise it saves a draft on the mail server. The email
+  tools do not work in an external chat (Slack, Telegram, Discord) or for a message from one.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions, the workflow steps that
+  an owner or admin adds and the mail that an agent reads, OpenBot sends no mail content to its
+  account service, to Signal, to a provider or to analytics. On a joined server, the mail goes from
+  the server to the member's app over the encrypted Team API connection.
 
 ## Agent access
 

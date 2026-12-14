@@ -656,6 +656,12 @@ does not move the switch.
   counted. Disconnect deletes the key and the source; the rows stay and become editable, and a new
   connection links them again by `source_ref`.
 
+## Email tools
+
+Agents read, search, sort and send the mail of the Email page with `email_mailboxes`,
+`email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send` (`agent/email-tool.ts`). A send waits for a press on a confirm card,
+which every member may press. See [Agents](email.md#agents).
+
 ## Hidden agents
 
 A user hides an agent from its sidebar menu to take it out of the list. The agent keeps its thread,
