@@ -2017,7 +2017,7 @@ jobs:
         if: steps.beam.outputs.present == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false
@@ -2524,7 +2524,7 @@ jobs:
         if: steps.order.outputs.landing == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false
