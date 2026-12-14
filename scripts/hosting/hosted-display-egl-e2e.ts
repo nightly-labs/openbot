@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { createOpenBotLogger } from "@openbot/logging";
 
 const NAME = "hosted-display-egl-e2e";
@@ -10,6 +11,7 @@ const ROOT = resolve(import.meta.dirname, "..", "..");
 const OUT = join(ROOT, ".openbot-build", NAME);
 const HOSTING = join(ROOT, "scripts", "hosting");
 const DEADLINE_MS = 30_000;
+const POLL_MS = 50;
 const UNSET = "<unset>";
 const VENDOR_LINE =
   "MESA_EGL_VENDORS=(/usr/share/glvnd/egl_vendor.d/50_mesa.json /etc/glvnd/egl_vendor.d/50_mesa.json)";
@@ -131,13 +133,13 @@ async function runLauncher(testCase: LauncherCase): Promise<LauncherResult> {
     let lines = readFileSync(log, "utf8").trim().split("\n");
     while (!wanted.every((who) => lines.some((line) => line.startsWith(`${who} `)))) {
       assert.ok(Date.now() < deadline, `${testCase.name}: no record from ${wanted.join(", ")}. ${stderr.join("")}`);
-      await new Promise((resolveWait) => setImmediate(resolveWait));
+      await delay(POLL_MS);
       lines = readFileSync(log, "utf8").trim().split("\n");
     }
     return { name: testCase.name, lines, pidFileWritten: existsSync(join(runtime, "openbot.pid")) };
   } finally {
     try {
-      process.kill(-(child.pid ?? 0), "SIGKILL");
+      if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
     } catch {}
     rmSync(base, { recursive: true, force: true });
   }
@@ -253,8 +255,8 @@ assert.deepEqual(lineOf(hostedMesa, "openbot"), [`openbot egl=${UNSET} marker=${
 const restarting = await runCliStatus("status while systemd starts OpenBot again", "activating", "auto-restart");
 const stopped = await runCliStatus("status while OpenBot is stopped", "inactive", "dead");
 assert.notEqual(restarting.exitCode, 0);
-assert.match(restarting.stderr, /OpenBot stops at start, and the service starts it again and again\./u);
-assert.match(restarting.stderr, /Read the log with: openbot logs/u);
+assert.match(restarting.stderr, /OpenBot stopped\. The service starts it again in a few seconds\./u);
+assert.match(restarting.stderr, /read the log with: openbot logs/u);
 assert.doesNotMatch(restarting.stderr, /Start it with: sudo openbot start/u);
 assert.notEqual(stopped.exitCode, 0);
 assert.match(stopped.stderr, /OpenBot is not running\. Start it with: sudo openbot start/u);
