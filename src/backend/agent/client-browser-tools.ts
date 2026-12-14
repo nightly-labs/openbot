@@ -34,6 +34,7 @@ export interface SharedChrome {
 
 export interface ClientBrowser {
   tabs(memberId: string): SharedChrome[] | null;
+  dropped?(memberId: string): boolean;
   call(
     memberId: string,
     chrome: string,
@@ -78,6 +79,8 @@ const PERSON_TYPES_SECRETS =
   "On a Chrome tab, the person types passwords and other secrets. Ask the person to type it in that tab, then go on.";
 const NOT_SHARED =
   "No Chrome tabs are shared in this turn. Use the OpenBot browser: call open without browser. Do not ask the person to install or set up anything for Chrome.";
+export const CHROME_DROPPED =
+  "The connection to the person's Chrome dropped for a moment, so this action may not have run. Wait a few seconds, then check the page and try again if needed. If it fails again, tell the person.";
 
 function onlyRequester(requesters: readonly string[]): readonly string[] {
   return requesters.length === 1 ? requesters : [];
@@ -277,7 +280,8 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
     chrome = chromeKey;
     tabId = rest.join(":");
   }
-  if (!browser || !memberId) return failure(NOT_SHARED);
+  if (!browser || !memberId)
+    return failure(onlyRequester(requesters).some((id) => browser?.dropped?.(id)) ? CHROME_DROPPED : NOT_SHARED);
   const member = memberId;
   const call: ChromeCall = (next) => browser.call(member, chrome, agent, next);
   if (tool === "run_script") {
