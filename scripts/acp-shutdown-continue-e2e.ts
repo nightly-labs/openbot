@@ -96,8 +96,6 @@ const browser: AgentBrowserHost = {
 async function openService(root: string) {
   const userData = join(root, "user-data");
   const home = join(root, "home");
-  process.env.HOME = home;
-  process.env.GEMINI_HOME = join(home, ".gemini");
   process.env.OPENBOT_ANTIGRAVITY_PATH = join(root, "antigravity", "1.5.15", "bin", "antigravity");
   const { AgentService } = await import("../src/backend/agent-service");
   const { AgentStore } = await import("../src/backend/agent-store");
@@ -233,8 +231,10 @@ if (phase === "start") {
   process.exit(0);
 }
 
-function child(args: string[]): Promise<number | null> {
-  const run = spawn(process.execPath, [import.meta.filename, ...args], { stdio: "inherit" });
+function child(childPhase: string, root: string, kind: Case = "person"): Promise<number | null> {
+  const home = join(root, "home");
+  const env = { ...process.env, HOME: home, GEMINI_HOME: join(home, ".gemini") };
+  const run = spawn(process.execPath, [import.meta.filename, childPhase, root, kind], { stdio: "inherit", env });
   return new Promise((done) => run.on("exit", (code) => done(code)));
 }
 
@@ -264,9 +264,9 @@ try {
       mkdirSync(join(root, "home"), { recursive: true });
       writeFileSync(join(root, "antigravity", "1.5.15", "bin", "antigravity"), fakeAgy(root), { mode: 0o755 });
       writeFileSync(join(root, "hold"), "");
-      assert.equal(await child(["quit", root, kind]), 0, `${kind}: the quit run exits cleanly.`);
+      assert.equal(await child("quit", root, kind), 0, `${kind}: the quit run exits cleanly.`);
       rmSync(join(root, "hold"));
-      assert.equal(await child(["start", root]), 0, `${kind}: the start run exits cleanly.`);
+      assert.equal(await child("start", root), 0, `${kind}: the start run exits cleanly.`);
       const result: CaseResult = JSON.parse(readFileSync(join(root, "start.json"), "utf8"));
       const prompts = heldPrompts(root);
       const sentAgain = new Set(prompts.map((entry) => entry.pid)).size > 1;

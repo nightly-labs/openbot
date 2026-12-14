@@ -710,9 +710,17 @@ export class TurnLifecycle {
     if (sent !== undefined && this.#stopNotes.get(threadId) === sent) this.#stopNotes.delete(threadId);
   }
 
-  #leftForRestartRecovery(agentId: string, threadId: string, turnId: string, reported: string): boolean {
+  #leftForRestartRecovery(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    reported: string,
+    quietStop: boolean,
+  ): boolean {
     return (
       reported === "interrupted" &&
+      !quietStop &&
+      !this.#openBotStops.has(turnId) &&
       this.#hooks.isStopping() &&
       !this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId)
     );
@@ -2356,9 +2364,9 @@ export class TurnLifecycle {
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
-        const reported = getString(turn, "status") ?? "completed";
-        if (this.#leftForRestartRecovery(agentId, threadId, turnId, reported)) return;
         this.#releaseQuietAnswers(turnId);
+        const reported = getString(turn, "status") ?? "completed";
+        if (this.#leftForRestartRecovery(agentId, threadId, turnId, reported, turn?.quietStop === true)) return;
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
