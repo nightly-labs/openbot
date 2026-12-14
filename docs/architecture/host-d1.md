@@ -825,9 +825,36 @@ server list to change yet, so the event is not necessary.
 
 The owner change and `deleteHost` write their apps changes to `host_apps_changes` in the same host
 batch. The drain moves them to `apps_host_changes` on the main D1 (`ON CONFLICT DO NOTHING`), then
-deletes them on `HOST_DB`. A stop between the two steps moves the same rows again, and the conflict
-clause keeps one row. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode, so a change is
-applied up to 1 minute later, as with the apps modes.
+deletes them on `HOST_DB`. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode, so a
+change is applied up to 1 minute later, as with the apps modes.
+
+A stop between the two drain steps moves the same rows again. The conflict clause does not stop
+this when the consumer (`applyAppsHostChanges`) has already applied and deleted the first copy. Then
+an old change can come after a newer one: for example A to B, B to A, then the old A to B again. Thus
+the consumer must check each change against the truth. `applyAppsHostChanges` takes `HOST_DB` as an
+optional second argument. With it, the consumer reads the host row on `HOST_DB` for each change:
+
+- A transfer moves the sites of the old owner to the current truth owner, not always to the
+  `to_user_id` of the change. When the truth owner is the old owner of the change, the change does
+  nothing. When the truth has no host row (`deleteHost` without `retainIdentity`), the change uses
+  its `to_user_id`.
+- A removal does nothing when the truth has the host registered to the old owner of the change.
+  This replaces `hostRegisteredAgain`, which reads the main D1.
+
+The transfer rule does not apply a change only when the truth owner is its `to_user_id`. That rule
+keeps the sites with the old owner in two cases: two transfers that wait together (A to B, then B to
+C), and a transfer that a `deleteHost` without `retainIdentity` follows. With the current-owner
+rule, a repeated old change does nothing, and the sites go to the owner that the truth has.
+
+Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) does not pass it.
+The `write` step must pass `HOST_DB` to `applyAppsHostChanges` in the cron, in the same change that
+gives `HOST_DB` to `RemoteControlPlane`.
+
+`pruneDeliveredHostAuthEvents(hostDatabase, now)` (`auth-data-retention.ts`) deletes the delivered
+rows of `host_auth_events` at the same age as `remote_auth_events`
+(`REMOTE_AUTH_EVENT_RETENTION_MS`, 24 hours, delivered rows only). It uses the index
+`host_auth_events_pending`. No code calls it yet. The `write` step must call it with `HOST_DB` in
+the cron, next to `pruneExpiredAuthData`.
 
 ##### Drains
 
@@ -852,6 +879,42 @@ version writes `host_auth_events` and drains both outboxes.
   applies each event by its content, so a second copy changes nothing.
 - A switch back from `write` mode must keep a drain of `host_auth_events` and of
   `host_apps_changes` until both are empty.
+- Turn on `write` mode only when no old Worker version serves `/v2/remote/auth-events`. An old
+  `authEventsAfter` reads only `remote_auth_events`. Signal can then move its cursor past the time
+  of an event in `host_auth_events`, and a later page does not give that event. Wait until the old
+  version has no traffic share and its requests are done.
+
+##### Blockers for `write` mode
+
+`write` mode stays blocked until each read below uses `HOST_DB`. Each one reads host rows on the
+main D1 before or after a host batch. In `write` mode the main copy is old, so the function can
+refuse a valid change, return an error after a change that committed, or apply an old state:
+
+- `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
+  `applyAppsHostChanges`, see above.
+- The reads through `dependencies.database` before the batch in `acceptInvite`,
+  `changeMembership`, `joinByCompanySignIn`, `disconnectSlackWorkspace`, `reconcileDiscordGuilds`,
+  `disconnectTelegramChat`, `#telegramLinkState`, `#requireMemberSeat` and `#memberLimit`.
+- The read after the batch in `registerHost` (`#host`, `#registeredOwner`, `#requireRole` with
+  `written`). With two databases, it gives `host_registration_superseded` after the host batch
+  committed.
+- The pending transfer read of `acceptOwnerTransfer` (`dependencies.hosts`) and `#isBilled`
+  (`dependencies.database`).
+- The `remote_hosts` read of `#moveServerCredits` in `deleteHost` (`this.#database`).
+- Each other read through `hostD1()` or `dependencies.hosts`: `hostD1` gives the main D1 in each
+  mode.
+
+The read after the batch of the owner transfer create (`#ownerTransfer`) uses `HOST_DB` when the
+option is set. Without the option it reads as before. This list comes from the review and from the
+test with two databases. It is possibly not complete: the `write` step must scan the reads again.
+
+Open points for the step that sets the option:
+
+- The host drain gives no account-live bookmark (`null`). This step did not confirm that the host
+  drain does not need one.
+- The production flush of `SlackAppService` and `DiscordAppService` (`request-auth.ts`) calls
+  `deliverPendingRemoteAuthEvents` without `hostOutbox`. When that step sets `hostTruth`, the flush
+  must pass `hostOutbox` too. Otherwise the events of these functions wait for the cron drain.
 
 ##### Left on the main D1
 
@@ -878,6 +941,18 @@ batch path on the same split databases. It checks that:
 - An old drain and two new drains during the switch send the events of both outboxes once each, and
   the catch-up page reads both outboxes.
 - The apps changes move once, also after a stop between the two steps.
+- On two separate databases (no `ATTACH`): the owner transfer create and accept and `deleteHost`
+  write only on `HOST_DB` and write no main event. The drain moves the apps changes, and
+  `applyAppsHostChanges` with `HOST_DB` applies the transfer and the removal, also when the main
+  copy still has the host registered. The test copies the truth to the main D1 before each call, as
+  if the pre-batch reads used `HOST_DB`. It does not copy between a batch and its read after the
+  batch.
+- With `applyAppsHostChanges` between the drains: A to B, B to A, then a repeated old A to B. The
+  final owner is A, and each transfer moves the sites once. Without `HOST_DB`, the repeated change
+  moves the sites to B again.
+- Two waiting transfers (A to B, B to C) move the sites and the site limit to C.
+- `pruneDeliveredHostAuthEvents` deletes the delivered events at and after the age limit, keeps
+  pending and newer events, and a second run deletes no row.
 
 It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
 
@@ -995,7 +1070,10 @@ Each step is a separate PR. Each production switch needs the developer's approva
    - Auth event outbox: done for the functions in
      [Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode). Test:
      `test:host-d1-auth-event-outbox`. Not done: give `HOST_DB` to `RemoteControlPlane`, to the
-     request flush and to the cron drain; and the sweep for the account session revoke.
+     request flush, to the cron drain, to `applyAppsHostChanges` and to
+     `pruneDeliveredHostAuthEvents`; move the reads in
+     [Blockers for `write` mode](#blockers-for-write-mode); and the sweep for the account session
+     revoke.
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).

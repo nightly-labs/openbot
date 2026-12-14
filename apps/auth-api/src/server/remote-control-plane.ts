@@ -3529,7 +3529,7 @@ export class RemoteControlPlane {
           "The account cannot perform this remote operation.",
         );
       }
-      const transfer = yield* this.#ownerTransfer(transferId);
+      const transfer = yield* this.#ownerTransfer(transferId, writes.outbox === "host" ? writes.database : null);
       if (!transfer) return yield* new RemoteOperationError({});
       return transfer;
     },
@@ -3905,10 +3905,11 @@ export class RemoteControlPlane {
   readonly #ownerTransfer = Effect.fn("RemoteControlPlane.ownerTransfer")(function* (
     this: RemoteControlPlane,
     transferId: string,
+    hostTruth: D1Database | null = null,
   ): Effect.fn.Return<OwnerTransferRecord | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const found = yield* remoteCall(() =>
-      dependencies.hosts
+      (hostTruth ?? dependencies.hosts)
         .prepare(`SELECT ${OWNER_TRANSFER_COLUMNS} ${OWNER_TRANSFER_FROM} WHERE t.transfer_id = ? LIMIT 1`)
         .bind(transferId)
         .first<OwnerTransferHostRow>(),

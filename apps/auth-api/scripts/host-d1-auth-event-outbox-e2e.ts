@@ -1,13 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { Effect, Exit, Schema } from "effect";
+import { applyAppsHostChanges } from "../src/server/apps-d1";
+import { pruneDeliveredHostAuthEvents } from "../src/server/auth-data-retention";
 import { encodeBase64Url, sha256 } from "../src/server/crypto";
 import { DiscordAppService } from "../src/server/discord-app";
+import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import {
   deliverPendingRemoteAuthEvents,
   REMOTE_AUTH_EVENT_DELIVERED,
+  REMOTE_AUTH_EVENT_RETENTION_MS,
   RemoteControlPlane,
 } from "../src/server/remote-control-plane";
 import { SlackAppService } from "../src/server/slack-app";
@@ -151,6 +155,8 @@ interface Pair {
   hostOutbox(): D1Database | null;
 }
 
+type Layout = "one" | "attached" | "separate";
+
 function splitDatabases(): { main: DatabaseSync; host: DatabaseSync } {
   databaseCount += 1;
   const hostPath = join(DATABASES, `host-${databaseCount}.sqlite`);
@@ -184,15 +190,25 @@ function splitDatabases(): { main: DatabaseSync; host: DatabaseSync } {
   return { main, host };
 }
 
-function pair(split: boolean): Pair {
-  const databases = split
-    ? splitDatabases()
-    : (() => {
-        const main = new DatabaseSync(":memory:");
-        main.exec("PRAGMA foreign_keys = ON");
-        migrate(main, MAIN_MIGRATIONS);
-        return { main, host: null };
-      })();
+function separateDatabases(): { main: DatabaseSync; host: DatabaseSync } {
+  const host = new DatabaseSync(":memory:");
+  migrate(host, HOST_MIGRATIONS);
+  const main = new DatabaseSync(":memory:");
+  main.exec("PRAGMA foreign_keys = ON");
+  migrate(main, MAIN_MIGRATIONS);
+  return { main, host };
+}
+
+function oneDatabase(): { main: DatabaseSync; host: null } {
+  const main = new DatabaseSync(":memory:");
+  main.exec("PRAGMA foreign_keys = ON");
+  migrate(main, MAIN_MIGRATIONS);
+  return { main, host: null };
+}
+
+function pair(layout: Layout): Pair {
+  const databases =
+    layout === "attached" ? splitDatabases() : layout === "separate" ? separateDatabases() : oneDatabase();
   const { main, host } = databases;
   for (const entry of [OWNER, MEMBER, JOINER, NEW_OWNER]) {
     main
@@ -291,7 +307,7 @@ interface StepResult {
 }
 
 async function scenario(split: boolean) {
-  const target = pair(split);
+  const target = pair(split ? "attached" : "one");
   const plane = target.plane();
   const steps: StepResult[] = [];
   const step = async (name: string, coverage: Coverage, action: () => Promise<unknown>) => {
@@ -532,7 +548,7 @@ async function sameEventsAsBatchPath() {
 }
 
 async function registeredPair(options: { drop?: boolean } = {}) {
-  const target = pair(true);
+  const target = pair("attached");
   const plane = target.plane(options);
   const registered = await run(
     target.plane().registerHost(OWNER, { hostId: HOST, name: "Studio", ownerMembershipId: "membership-owner" }),
@@ -748,28 +764,313 @@ async function bothDrainsDuringSwitch() {
   );
 }
 
-async function appsMoveRepeats() {
-  const { target } = await registeredPair();
-  const host = target.host;
-  if (!host) throw new Error("The split pair has no host database.");
-  const change = `INSERT INTO host_apps_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
-    VALUES ('change-1', 'transfer', '${HOST}', '${OWNER.id}', '${NEW_OWNER.id}', ${target.clock.now})`;
-  host.exec(change);
-  await run(
+function requireHost(target: Pair): DatabaseSync {
+  if (!target.host) throw new Error("The pair has no host database.");
+  return target.host;
+}
+
+function requireHostD1(target: Pair): D1Database {
+  const outbox = target.hostOutbox();
+  if (!outbox) throw new Error("The pair has no host database.");
+  return outbox;
+}
+
+function copyHostRows(from: DatabaseSync, to: DatabaseSync) {
+  to.exec("PRAGMA foreign_keys = OFF");
+  for (const { name } of HOST_D1_TABLES) {
+    for (const row of from.prepare(`SELECT * FROM ${name}`).all()) {
+      const columns = Object.keys(row);
+      to.prepare(
+        `INSERT OR REPLACE INTO ${name}(${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+      ).run(...columns.map((column): SQLInputValue => row[column] ?? null));
+    }
+  }
+  to.exec("PRAGMA foreign_keys = ON");
+}
+
+function copyTruthToMain(target: Pair) {
+  copyHostRows(requireHost(target), target.main);
+}
+
+function mainHostRows(target: Pair): string {
+  return JSON.stringify(HOST_D1_TABLES.map(({ name }) => rows(target.main, `SELECT * FROM ${name} ORDER BY rowid`)));
+}
+
+function seedSite(target: Pair, ownerId: string) {
+  target.main.exec(`
+    INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, status, created_at, updated_at, server_id)
+      VALUES ('site-1', '${ownerId}', 'site-1.example.test', 'Site', 'Site', 'vanilla', 'active', 1, 1, '${HOST}');
+    INSERT INTO server_site_limits(server_id, owner_user_id, site_limit, created_at, updated_at)
+      VALUES ('${HOST}', '${ownerId}', 5, 1, 1);
+    CREATE TEMP TABLE site_moves(from_user_id TEXT NOT NULL, to_user_id TEXT NOT NULL);
+    CREATE TEMP TRIGGER log_site_moves AFTER UPDATE OF user_id ON hosted_sites
+      WHEN old.user_id <> new.user_id
+      BEGIN INSERT INTO site_moves(from_user_id, to_user_id) VALUES (old.user_id, new.user_id); END;
+  `);
+}
+
+function siteState(target: Pair) {
+  return {
+    site: rows(target.main, "SELECT user_id, server_id FROM hosted_sites WHERE id = 'site-1'"),
+    limit: rows(target.main, `SELECT owner_user_id FROM server_site_limits WHERE server_id = '${HOST}'`),
+    moves: rows(target.main, "SELECT from_user_id, to_user_id FROM temp.site_moves ORDER BY rowid"),
+  };
+}
+
+function drain(target: Pair) {
+  return run(
     deliverPendingRemoteAuthEvents(target.bindings, target.clock.now, target.signal.fetch, target.hostOutbox()),
   );
-  host.exec(change);
+}
+
+function applyApps(target: Pair, withTruth = true) {
+  return run(applyAppsHostChanges({ DB: target.bindings.DB }, withTruth ? requireHostD1(target) : null));
+}
+
+async function separateRegistered() {
+  const target = pair("separate");
+  const plane = target.plane();
   await run(
-    deliverPendingRemoteAuthEvents(target.bindings, target.clock.now, target.signal.fetch, target.hostOutbox()),
+    target
+      .plane({ batchPath: true })
+      .registerHost(OWNER, { hostId: HOST, name: "Studio", ownerMembershipId: "membership-owner" }),
   );
-  const moved = rows(target.main, "SELECT change_id, kind, host_id, from_user_id, to_user_id FROM apps_host_changes");
-  const left = count(host, "SELECT COUNT(*) AS count FROM host_apps_changes");
+  await drain(target);
+  copyHostRows(target.main, requireHost(target));
+  seedSite(target, OWNER.id);
+  target.clock.now += 1_000;
+  return { target, plane };
+}
+
+async function transferOwner(target: Pair, plane: RemoteControlPlane, from: AuthUser, to: AuthUser) {
+  await run(plane.createOwnerTransfer(from, { hostId: HOST, email: to.email }));
+  copyTruthToMain(target);
+  target.clock.now += 1_000;
+  await run(plane.acceptOwnerTransfer(to, pendingTransferId(target, HOST)));
+  copyTruthToMain(target);
+  target.clock.now += 1_000;
+}
+
+async function separateOwnerChangeAndRemoval() {
+  const { target, plane } = await separateRegistered();
+  const host = requireHost(target);
+  const mainBefore = mainHostRows(target);
+  const mainEventsBefore = mainEvents(target);
+  await run(plane.createOwnerTransfer(OWNER, { hostId: HOST, email: NEW_OWNER.email }));
+  const transferId = String(
+    host.prepare("SELECT transfer_id FROM remote_owner_transfers WHERE status = 'pending'").get()?.transfer_id,
+  );
+  const createWroteOnlyHost = mainHostRows(target) === mainBefore;
+  copyTruthToMain(target);
+  target.clock.now += 1_000;
+  const beforeAccept = mainHostRows(target);
+  await run(plane.acceptOwnerTransfer(NEW_OWNER, transferId));
+  const acceptWroteOnlyHost = mainHostRows(target) === beforeAccept;
+  const truthOwner = host.prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?").get(HOST)?.owner_user_id;
+  copyTruthToMain(target);
+  target.clock.now += 1_000;
+  await drain(target);
+  const movedTransfer = rows(target.main, "SELECT kind, from_user_id, to_user_id FROM apps_host_changes");
+  const transferApplied = await applyApps(target);
+  const afterTransfer = siteState(target);
+  const beforeDelete = mainHostRows(target);
+  await run(plane.deleteHost(NEW_OWNER.id, HOST));
+  const deleteWroteOnlyHost = mainHostRows(target) === beforeDelete;
+  const truthHostLeft = count(host, "SELECT COUNT(*) AS count FROM remote_hosts WHERE host_id = ?", HOST);
+  const staleMainRegistered = count(
+    target.main,
+    "SELECT COUNT(*) AS count FROM remote_hosts WHERE host_id = ? AND owner_user_id = ? AND machine_token_hash IS NOT NULL",
+    HOST,
+    NEW_OWNER.id,
+  );
+  target.clock.now += 1_000;
+  await drain(target);
+  const movedRemove = rows(target.main, "SELECT kind, from_user_id, to_user_id FROM apps_host_changes");
+  const removeApplied = await applyApps(target);
+  const final = siteState(target);
+  const mainEventsAdded = mainEvents(target) - mainEventsBefore;
+  const undelivered = count(
+    host,
+    "SELECT COUNT(*) AS count FROM host_auth_events WHERE next_attempt_at <> ?",
+    REMOTE_AUTH_EVENT_DELIVERED,
+  );
+  const sentTypes = [...new Set(delivered(target.signal).map((body) => String(JSON.parse(body).type)))].sort();
   check(
-    "the drain moves a host apps change to the main D1 once, also when a stop after the main insert makes it move again",
-    same(moved, [
-      { change_id: "change-1", kind: "transfer", host_id: HOST, from_user_id: OWNER.id, to_user_id: NEW_OWNER.id },
-    ]) && left === 0,
-    { moved, left },
+    "with two separate databases, the owner transfer and deleteHost write the host rows only on HOST_DB and their events only to host_auth_events",
+    createWroteOnlyHost &&
+      acceptWroteOnlyHost &&
+      deleteWroteOnlyHost &&
+      truthOwner === NEW_OWNER.id &&
+      truthHostLeft === 0 &&
+      mainEventsAdded === 0 &&
+      undelivered === 0 &&
+      sentTypes.includes("remote-auth-changed") &&
+      sentTypes.includes("account-servers-changed"),
+    {
+      createWroteOnlyHost,
+      acceptWroteOnlyHost,
+      deleteWroteOnlyHost,
+      truthOwner,
+      truthHostLeft,
+      mainEventsAdded,
+      undelivered,
+      sentTypes,
+    },
+  );
+  check(
+    "with two separate databases, the drain moves each apps change to the main D1 and the truth-checked consumer applies it; the removal applies although the main copy still shows the host registered",
+    same(movedTransfer, [{ kind: "transfer", from_user_id: OWNER.id, to_user_id: NEW_OWNER.id }]) &&
+      transferApplied.applied === 1 &&
+      same(afterTransfer.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) &&
+      same(afterTransfer.limit, [{ owner_user_id: NEW_OWNER.id }]) &&
+      same(movedRemove, [{ kind: "remove", from_user_id: NEW_OWNER.id, to_user_id: null }]) &&
+      staleMainRegistered === 1 &&
+      removeApplied.applied === 1 &&
+      same(final.site, [{ user_id: NEW_OWNER.id, server_id: null }]) &&
+      same(final.moves, [{ from_user_id: OWNER.id, to_user_id: NEW_OWNER.id }]) &&
+      count(target.main, "SELECT COUNT(*) AS count FROM apps_host_changes") === 0 &&
+      count(host, "SELECT COUNT(*) AS count FROM host_apps_changes") === 0,
+    { movedTransfer, transferApplied, afterTransfer, movedRemove, staleMainRegistered, removeApplied, final },
+  );
+}
+
+interface StoredAppsChange {
+  readonly change_id: string;
+  readonly kind: string;
+  readonly host_id: string;
+  readonly from_user_id: string | null;
+  readonly to_user_id: string | null;
+  readonly created_at: number;
+}
+
+const decodeStoredChanges = Schema.decodeUnknownSync(
+  Schema.Array(
+    Schema.Struct({
+      change_id: Schema.String,
+      kind: Schema.String,
+      host_id: Schema.String,
+      from_user_id: Schema.NullOr(Schema.String),
+      to_user_id: Schema.NullOr(Schema.String),
+      created_at: Schema.Number,
+    }),
+  ),
+);
+
+function storedAppsChanges(database: DatabaseSync, table: "host_apps_changes" | "apps_host_changes") {
+  return decodeStoredChanges(
+    rows(database, `SELECT change_id, kind, host_id, from_user_id, to_user_id, created_at FROM ${table}`),
+  );
+}
+
+function waitingAppsChanges(target: Pair): readonly StoredAppsChange[] {
+  return storedAppsChanges(requireHost(target), "host_apps_changes");
+}
+
+function leaveAgain(target: Pair, change: StoredAppsChange) {
+  requireHost(target)
+    .prepare(
+      `INSERT INTO host_apps_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(change.change_id, change.kind, change.host_id, change.from_user_id, change.to_user_id, change.created_at);
+}
+
+async function appsMoveRepeats() {
+  const { target, plane } = await separateRegistered();
+  await transferOwner(target, plane, OWNER, NEW_OWNER);
+  await drain(target);
+  const [first] = storedAppsChanges(target.main, "apps_host_changes");
+  if (!first) throw new Error("The owner change moved no apps change.");
+  const firstApplied = await applyApps(target);
+  leaveAgain(target, first);
+  await drain(target);
+  const repeatMoved = count(target.main, "SELECT COUNT(*) AS count FROM apps_host_changes");
+  const repeatApplied = await applyApps(target);
+  const afterRepeat = siteState(target);
+  check(
+    "a host apps change that a stopped drain moves again after the consumer used it changes no site",
+    firstApplied.applied === 1 &&
+      repeatMoved === 1 &&
+      repeatApplied.applied === 1 &&
+      same(afterRepeat.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) &&
+      same(afterRepeat.moves, [{ from_user_id: OWNER.id, to_user_id: NEW_OWNER.id }]) &&
+      count(target.main, "SELECT COUNT(*) AS count FROM apps_host_changes") === 0 &&
+      waitingAppsChanges(target).length === 0,
+    { firstApplied, repeatMoved, repeatApplied, afterRepeat },
+  );
+  await transferOwner(target, plane, NEW_OWNER, OWNER);
+  await drain(target);
+  const backApplied = await applyApps(target);
+  leaveAgain(target, first);
+  await drain(target);
+  const staleApplied = await applyApps(target);
+  const afterStale = siteState(target);
+  check(
+    "after A->B and B->A, an old A->B change that a stopped drain moves again keeps the sites and the site limit with the truth owner A, and each transfer moves the sites once",
+    backApplied.applied === 1 &&
+      staleApplied.applied === 1 &&
+      same(afterStale.site, [{ user_id: OWNER.id, server_id: HOST }]) &&
+      same(afterStale.limit, [{ owner_user_id: OWNER.id }]) &&
+      same(afterStale.moves, [
+        { from_user_id: OWNER.id, to_user_id: NEW_OWNER.id },
+        { from_user_id: NEW_OWNER.id, to_user_id: OWNER.id },
+      ]),
+    { backApplied, staleApplied, afterStale },
+  );
+  leaveAgain(target, first);
+  await drain(target);
+  await applyApps(target, false);
+  const withoutTruth = siteState(target);
+  check(
+    "without the truth option the consumer stays as before: the same old A->B change moves the sites to B again",
+    same(withoutTruth.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) && withoutTruth.moves.length === 3,
+    withoutTruth,
+  );
+}
+
+async function waitingTransfersApplyToTruthOwner() {
+  const { target } = await separateRegistered();
+  const host = requireHost(target);
+  host.exec(`
+    UPDATE remote_hosts SET owner_user_id = '${JOINER.id}' WHERE host_id = '${HOST}';
+    INSERT INTO host_apps_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+      VALUES ('chain-1', 'transfer', '${HOST}', '${OWNER.id}', '${NEW_OWNER.id}', 1);
+    INSERT INTO host_apps_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+      VALUES ('chain-2', 'transfer', '${HOST}', '${NEW_OWNER.id}', '${JOINER.id}', 2);
+  `);
+  await drain(target);
+  const applied = await applyApps(target);
+  const state = siteState(target);
+  check(
+    "two transfers that wait together (A->B, B->C) move the sites and the site limit to the truth owner C",
+    applied.applied === 2 &&
+      same(state.site, [{ user_id: JOINER.id, server_id: HOST }]) &&
+      same(state.limit, [{ owner_user_id: JOINER.id }]),
+    { applied, state },
+  );
+}
+
+async function hostAuthEventRetention() {
+  const target = pair("separate");
+  const host = requireHost(target);
+  const cutoff = NOW - REMOTE_AUTH_EVENT_RETENTION_MS;
+  const insert = host.prepare(
+    `INSERT INTO host_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at)
+     VALUES (?, '{}', ?, 1, ?, ?)`,
+  );
+  insert.run("old-delivered", cutoff - 1, REMOTE_AUTH_EVENT_DELIVERED, cutoff);
+  insert.run("at-cutoff-delivered", cutoff, REMOTE_AUTH_EVENT_DELIVERED, cutoff);
+  insert.run("old-pending", cutoff - 1, NOW, cutoff);
+  insert.run("new-delivered", NOW - 1_000, REMOTE_AUTH_EVENT_DELIVERED, NOW);
+  const first = await run(pruneDeliveredHostAuthEvents(requireHostD1(target), NOW));
+  const second = await run(pruneDeliveredHostAuthEvents(requireHostD1(target), NOW));
+  const left = rows(host, "SELECT event_id FROM host_auth_events ORDER BY event_id").map((row) =>
+    String(Schema.decodeUnknownSync(Schema.Struct({ event_id: Schema.String }))(row).event_id),
+  );
+  check(
+    "the host retention deletes delivered host_auth_events rows at the same age as remote_auth_events, and keeps pending and new rows",
+    first === 2 && second === 0 && same(left, ["new-delivered", "old-pending"]),
+    { first, second, left },
   );
 }
 
@@ -781,6 +1082,9 @@ await stopBeforeDrain();
 await oncePerEventAcrossRetries();
 await bothDrainsDuringSwitch();
 await appsMoveRepeats();
+await separateOwnerChangeAndRemoval();
+await waitingTransfersApplyToTruthOwner();
+await hostAuthEventRetention();
 await rm(DATABASES, { recursive: true, force: true });
 
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);
