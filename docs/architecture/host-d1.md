@@ -697,14 +697,15 @@ function runs its current batch on the main D1, so production does not change. W
 these statements use `hostTruth`:
 
 - The statements of the functions below.
-- The SCIM active change (`scimSetActive`) and the inactive check of the company sign-in.
+- Each statement of `CompanySignInService` on a host table. See
+  [Company sign-in in `write` mode](#company-sign-in-in-write-mode).
 - Every host read through `#hosts` in the two classes: `#bindingHost`, the link read of
   `redeemMobileConnectLink`, `listMobileAuthDevices`, `listAccountSessions`, `scimUser` and the
   domain read of the company sign-in.
 - The link writes of `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`. See
   [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode).
 
-The other host writes of these two classes still use the main D1; the `write` step moves them.
+The other host writes of `D1AuthRepository` still use the main D1; the `write` step moves them.
 
 - `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
   write the session, the mobile session and the ticket use in one batch on the main D1. There is no
@@ -732,6 +733,84 @@ one main D1. A trigger on the local `HOST_DB` makes the second write fail. It ch
   company user with the same user and no second user.
 
 It writes `.openbot-build/host-d1-ordered-writes/report.json`.
+
+#### Company sign-in in `write` mode
+
+The `openbot-hosts` migrations (`apps/auth-api/migrations-hosts/0001_host_tables.sql`) create
+`company_sign_in_connections`, `company_sign_in_domains`, `company_sign_in_users`,
+`remote_memberships` and `remote_hosts`. With the `hostTruth` option, `CompanySignInService` sends
+each statement on these tables to the `HOST_DB` primary (`#hosts`, which is
+`primaryD1(hostTruth)`):
+
+- The connection and domain reads: `usesCompanySignIn`, `startSignIn`, `scimConnection`, the
+  connection read of `settings` and the connection check of the sign-in finish.
+- The reads that decide a write: the owner read of `remote_hosts` (`#requireOwner`), the domain
+  read of `#requireFreeDomains`, the inactive check of the sign-in finish and the
+  `remote_memberships` read of the SCIM user change.
+- The connection writes: `setEnabled`, `remove`, `createScimToken` and `revokeScimToken`.
+- The connection test (`#saveTestedConnection`): the connection upsert, the domain delete and the
+  domain inserts. These statements are all on host tables, so they stay one batch, on `HOST_DB`.
+  When the batch fails, no row changes, and the owner tests the connection again.
+- The `company_sign_in_users` writes of `scimCreate` and `scimSetActive`.
+
+The service uses no replica session on either database, so it gives no bookmark to a
+`withSession` call. These tables are not on `HOST_DB` and stay on the main D1: `users`,
+`auth_sessions`, `company_sign_in_flows`, `company_sign_in_codes`, `company_sign_in_identities`,
+`email_login_challenges` and the session directory rows.
+
+Without the option, `#hosts` is the same `DB` object as before, and each function sends the same
+SQL in the same order to the main D1.
+
+Order of each split, with the option:
+
+- Sign-in finish (the join path): read the connection and the domain on `HOST_DB`, then write the
+  identity and the user on the main D1, then read the inactive company user on `HOST_DB`. Then
+  `joinByCompanySignIn` reads and writes the membership on the `HOST_DB` primary (see
+  [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode)), and the service writes
+  the exchange code on the main D1. When the join fails, the service gives no code. The user and the
+  identity stay, and the next sign-in finds them.
+- SCIM deactivate (`scimSetActive` with `active` false): consume the sign-in challenges, then revoke
+  the sessions, the exchange codes and the email challenges in one batch on the main D1. Then read
+  the active membership on `HOST_DB` and revoke it through `changeMembership` (one batch on
+  `HOST_DB`). Then flush the session revocations. Then write the inactive company user on `HOST_DB`
+  as the last step. When this last write fails, the sessions and the membership are revoked, the
+  company user stays active on `HOST_DB`, and the SCIM call fails. The SCIM user read then shows the
+  user as active, so the next SCIM change from the provider calls `scimSetActive` again
+  (`company-sign-in-scim.ts` compares the request with the `HOST_DB` value). Each step can run
+  again, and the retry writes the inactive company user. Until the retry, a company sign-in of this
+  user can finish, because the inactive check reads `HOST_DB`; the retry revokes that session too.
+  Without the option, the order does not change: the inactive company user first, then the revoke.
+  The inactive write is last in `write` mode because a SCIM retry does not call `scimSetActive`
+  when the `HOST_DB` value already shows the change: an inactive company user with live sessions
+  would then stay so.
+- SCIM activate (`scimSetActive` with `active` true): write the active company user on `HOST_DB`,
+  then join through `joinByCompanySignIn`. This is the same order as without the option. When the
+  join fails, the company user is active and the membership does not change, as without the
+  option.
+- `scimCreate`: see [Ordered writes in `write` mode](#ordered-writes-in-write-mode).
+
+`bun run test:host-d1-write-company-sign-in`
+(`apps/auth-api/scripts/host-d1-write-company-sign-in-e2e.ts`) runs the service with a fake OIDC
+provider (an injected `fetch` that signs the ID token) and a real `RemoteControlPlane`, on a local
+main D1 and a local `HOST_DB`. It runs the connection test, the settings, the enable, the SCIM
+token, the sign-in with the join and the code exchange, `scimCreate`, the SCIM deactivate, a
+refused sign-in, the SCIM activate, the token revoke, the disable and the remove. Without the
+option, the host rows are on the main D1; the test sees no statement on `HOST_DB` and compares the
+main SQL of each flow with `host-d1-write-company-sign-in.unset.json`. `--write-baseline` writes
+that file again. With the option, the host rows are only on `HOST_DB`, and the test checks that:
+
+- Each flow gives the same result and the same host rows as without the option.
+- The main D1 gets no statement on a host table, and each company sign-in and owner statement runs
+  on the `HOST_DB` primary.
+- The SCIM deactivate revokes on the main D1 before it writes the inactive company user on
+  `HOST_DB`.
+- A failed inactive write leaves the sessions revoked and the company user active. The SCIM read
+  shows the user as active, and a retry writes the inactive company user.
+- A failed company user write of `scimCreate` keeps the user without a company user, and a retry
+  completes it with no second user.
+- A failed connection test batch on `HOST_DB` changes no connection or domain row.
+
+It writes `.openbot-build/host-d1-write-company-sign-in/report.json`.
 
 #### Mobile link writes in `write` mode
 
@@ -1344,11 +1423,6 @@ Still blocked:
   [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
 - The host statements of the wired services that still use the main D1 with the gate on. Each
   one must move to the host database of its service before `write` mode:
-  - `CompanySignInService`: the connection and domain reads and writes on `#database`
-    (`company_sign_in_connections`, `company_sign_in_domains`), the `company_sign_in_users` writes
-    in the batches of the SCIM user change, and the `remote_memberships` read of the join path.
-    These statements are in batches or joins with main tables (`users`, `auth_sessions`), so a
-    move needs a split of each batch.
   - `CreditMediaService` and `CreditSpending`: the owner reads of `remote_hosts`
     (`serverOwnerStatement`, `#withAccounts`) use `#database`, not the `hosts` database. The
     spender checks already use `hosts`.
@@ -1725,6 +1799,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
 - The auth event outbox was tested only with the local D1 adapter, not with a real `openbot-hosts`
   database. The host outbox drain gives no account-live bookmark; the reason that it needs none is
   in [Blockers for `write` mode](#blockers-for-write-mode).
+- The company sign-in in `write` mode was tested only with the local D1 adapter and a fake OIDC
+  provider (`test:host-d1-write-company-sign-in`), not in workerd and not with a real provider.
 - The `RemoteControlPlane` and `HostState` wiring of the gate was tested only with the local D1
   adapter and a fake object context (`test:host-d1-write-rcp-wiring`), not in workerd. The workerd
   tests of `HostState` (`test:host-state-object`, `test:host-state-sessions`) run in CI.
