@@ -11,6 +11,7 @@ import { createServerPaywall } from "@openbot/ui/features/servers/ServerPaywall"
 import { serverPlanBlocks, serverPlanScreenShown } from "@openbot/ui/features/servers/ServerPlanEnd";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { useAgentPointer } from "./agent-pointer";
 import { appPort } from "./app-port";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
@@ -111,6 +112,7 @@ export function WorkspaceShell(props: {
     return "agent";
   });
   const agentChatOpen = () => middlePane() === "agent";
+  useAgentPointer(() => (agentChatOpen() && windowPage.page() === "agents" ? activeAgent() : undefined));
   if (chatWindow) {
     createEffect(
       () => activeAgent()?.name,

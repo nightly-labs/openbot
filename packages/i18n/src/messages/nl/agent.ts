@@ -52,6 +52,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} verwijderd",
   "agent.deleteUndo.action": "Ongedaan maken",
   "agent.screenAsk.title": "Vraag over het scherm",
+  "agent.screenAsk.welcome":
+    "Selecteer een deel van een app, zoals een grafiek of een foutmelding. Typ of spreek je vraag in. Als je de vraag verstuurt, krijgt je agent een afbeelding van alleen dat gebied.",
+  "agent.screenAsk.startSelection": "Gebied selecteren",
   "agent.screenAsk.select": "Klik op een gemarkeerd gebied of sleep om een gebied te selecteren",
   "agent.screenAsk.question": "Stel een vraag over deze selectie…",
   "agent.screenAsk.reselect": "Ander gebied selecteren",

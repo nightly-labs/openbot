@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} を削除しました",
   "agent.deleteUndo.action": "元に戻す",
   "agent.screenAsk.title": "画面について質問",
+  "agent.screenAsk.welcome":
+    "どのアプリでも、グラフやエラーメッセージなど、質問したい部分を選べます。文字や音声で質問を入力してください。質問を送信すると、選択した範囲だけが画像としてエージェントに届きます。",
+  "agent.screenAsk.startSelection": "範囲を選択",
   "agent.screenAsk.select": "ハイライトされた部分をクリックするか、ドラッグして範囲を選択",
   "agent.screenAsk.question": "選択範囲について質問…",
   "agent.screenAsk.reselect": "別の範囲を選択",

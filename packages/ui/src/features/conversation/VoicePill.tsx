@@ -72,6 +72,7 @@ export interface VoicePillProps {
   muted: boolean;
   levels: readonly number[];
   error: string | null;
+  onOpenVoiceSettings?: (() => void) | undefined;
   downloadProgress?: number | null | undefined;
   onToggleMute: () => void;
   talkMode: VoiceTalkMode;
@@ -417,6 +418,18 @@ export function VoicePill(props: VoicePillProps) {
         {(error) => (
           <p class="voice-pill-error" role="alert">
             {error()}
+            <Show when={props.onOpenVoiceSettings}>
+              {(openVoiceSettings) => (
+                <Button
+                  type="button"
+                  variant="link"
+                  class="voice-pill-error-action"
+                  onClick={() => openVoiceSettings()()}
+                >
+                  {t("conversation.voice.openSettings")}
+                </Button>
+              )}
+            </Show>
           </p>
         )}
       </Show>
