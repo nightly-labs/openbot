@@ -11,6 +11,7 @@ import { withAccountLiveCredits } from "./account-live";
 import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
   type AuthRetentionResult,
+  pruneDeliveredHostAuthEvents,
   pruneExpiredAuthData,
   pruneExpiredRateLimits,
   pruneExpiredRemoteSessions,
@@ -31,7 +32,7 @@ import { CreditMediaService } from "./credit-media-service";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
-import { hostD1, hostD1Main, tickHostD1 } from "./host-d1";
+import { type HostD1ModeBindings, hostD1Main, hostD1Rows, hostD1WriteTruth, tickHostD1 } from "./host-d1";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
@@ -253,12 +254,18 @@ export function createWorkerHandler(
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
-          runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
+          runApiEffect(
+            Effect.exit(
+              deliverRemoteAuthEvents(bindings, controller.scheduledTime, undefined, hostD1WriteTruth(bindings)),
+            ),
+          ),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
           runApiEffect(
             Effect.exit(
-              applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
+              applyAppsHostChanges(bindings, hostD1WriteTruth(bindings)).pipe(
+                Effect.andThen(tickAppsD1(bindings, controller.scheduledTime)),
+              ),
             ),
           ),
           runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime))),
@@ -294,12 +301,24 @@ export function createWorkerHandler(
           Effect.catch(() => Effect.sync(() => console.warn("Sign-in D1 retention failed."))),
         );
         if (isAuthRetentionRun(now)) {
-          return yield* prune(
+          const result = yield* prune(
             bindings.DB,
             now,
             sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
             billingD1(bindings),
           );
+          const hostTruth = hostD1WriteTruth(bindings);
+          if (hostTruth) {
+            result.remoteAuthEvents += yield* pruneDeliveredHostAuthEvents(hostTruth, now).pipe(
+              Effect.catch(() =>
+                Effect.sync(() => {
+                  console.warn("Host auth event retention failed.");
+                  return 0;
+                }),
+              ),
+            );
+          }
+          return result;
         }
         yield* pruneExpiredRemoteSessions(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Remote session retention failed."))),
@@ -320,7 +339,7 @@ export function createWorkerHandler(
                     undefined,
                     false,
                     appsD1Main(bindings),
-                    hostD1(bindings),
+                    hostD1Rows(bindings),
                   ).cleanup(now)
                 : Effect.succeed(null),
             ),
@@ -508,9 +527,12 @@ const tickAccountActivity = Effect.fn("AccountActivity.tick")(function* (binding
   yield* sendAccountActivitySnapshots(bindings.DB, deliver, now);
 });
 
-const tickHostedPool = Effect.fn("HostedPool.tick")(function* (bindings: SalesBindings, now: number) {
+const tickHostedPool = Effect.fn("HostedPool.tick")(function* (
+  bindings: SalesBindings & HostD1ModeBindings,
+  now: number,
+) {
   if (!bindings.OPENPANEL_CLIENT_ID?.trim() || !bindings.OPENPANEL_CLIENT_SECRET?.trim()) return;
-  const groups = yield* readHostedPool({ database: bindings.DB, hosts: hostD1(bindings) }, now);
+  const groups = yield* readHostedPool({ database: bindings.DB, hosts: hostD1Rows(bindings) }, now);
   if (groups.length === 0) return;
   const { analytics, flush } = tickAnalytics(bindings);
   for (const group of groups) analytics.track(null, { name: "hosted_pool_snapshot", group });
@@ -666,10 +688,11 @@ function tickAccountDeletion(
   let remote: RemoteControlPlane | null = null;
   const deletion = createAccountDeletion({
     database: bindings.DB,
-    hosts: hostD1(bindings),
+    hosts: hostD1Rows(bindings),
     repository: new D1AuthRepository(bindings.DB, {
       sessionTruth: sessionTruth(bindings, later),
       remoteSessionEnds: remoteSessionEndPush(bindings, later),
+      hostTruth: hostD1WriteTruth(bindings),
     }),
     remote: () => {
       remote ??= new RemoteControlPlane(bindings, { schedule: later });
