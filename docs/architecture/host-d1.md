@@ -814,8 +814,11 @@ names a host table.
 
 With `hostTruthDatabase`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
 `authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
-`hostD1(bindings)`, the same object as the main D1. The other host statements of `BillingService`
-and `RemoteControlPlane` still use the main D1; the `write` step moves them.
+`hostD1(bindings)`, the same object as the main D1. When only `hostTruthDatabase` is set, `hosts`
+is `hostTruthDatabase`. The host reads of `RemoteControlPlane` that decide a write in `write` mode
+also use `HOST_DB`, see [Blockers for `write` mode](#blockers-for-write-mode). The other host
+statements of `BillingService` and `RemoteControlPlane` still use the main D1; the `write` step
+moves them.
 
 Write-mode blockers outside these paths:
 
@@ -1108,25 +1111,65 @@ version writes `host_auth_events` and drains both outboxes.
 
 `write` mode stays blocked until each read below uses `HOST_DB`. Each one reads host rows on the
 main D1 before or after a host batch. In `write` mode the main copy is old, so the function can
-refuse a valid change, return an error after a change that committed, or apply an old state:
+refuse a valid change, return an error after a change that committed, or apply an old state.
+
+Solved behind the option. In `write` mode (`hostTruthDatabase` set), these reads of
+`RemoteControlPlane` read the host rows on the `HOST_DB` primary (`primaryD1`), never on a
+replica, because each result decides a write:
+
+- The reads before the batch in `acceptInvite`, `changeMembership`, `joinByCompanySignIn`,
+  `disconnectSlackWorkspace`, `reconcileDiscordGuilds`, `disconnectTelegramChat`,
+  `#telegramLinkState`, `#requireMemberSeat` and `#memberLimit`. The repair `UPDATE` of
+  `#telegramLinkState` writes on the database of the host outbox (`authEventWrites`), with the
+  same SQL.
+- The reads of `registerHost`: the read before the batch, the owner and current membership reads,
+  and the reads after the batch (`#host` with `primary`, `#registeredOwner`, `#requireRole` with
+  `written`). The writes of the path without a key change (a new name only) also go to `HOST_DB`.
+- `#requireRole`: its replica read uses a `HOST_DB` replica, and its primary read uses the
+  `HOST_DB` primary.
+- The pending transfer read of `acceptOwnerTransfer`, the target role read of `endSession`,
+  `#isBilled`, `#requireHostReservation` and `#countOwnerMembershipConflict`.
+- The `remote_hosts` read of `#moveServerCredits` in `deleteHost`.
+- The entitlement reads of `#ownerLicense` and `#memberLimit` (`entitlementReads`): the host rows
+  come from the `HOST_DB` primary, and the licenses and payments stay on the main D1. No read joins
+  the two databases.
+
+Two helpers select the database: `hostTruthPrimary(dependencies, current)` gives
+`primaryD1(hostTruthDatabase)` in `write` mode, and `current` without the option.
+`entitlementReads(dependencies)` does the same for `EntitlementDatabases`. Without the option, each
+statement is the same SQL on the same database as before.
+
+`bun run test:host-d1-write-stale-reads` (`apps/auth-api/scripts/host-d1-write-stale-reads-e2e.ts`)
+runs each function with two databases. The main copy of the host rows is old or missing, so each
+check fails when the read uses the main D1. Without the option, the test runs the same functions,
+sees no statement and no session on the host database, and compares the main SQL with
+`host-d1-write-stale-reads.unset.json`. `--write-baseline` writes that file again. The test also
+checks that no write path opens a `first-unconstrained` session on `HOST_DB`. The report is
+`.openbot-build/host-d1-write-stale-reads/report.json`.
+
+Still blocked:
 
 - `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
   `applyAppsHostChanges`, see above.
-- The reads through `dependencies.database` before the batch in `acceptInvite`,
-  `changeMembership`, `joinByCompanySignIn`, `disconnectSlackWorkspace`, `reconcileDiscordGuilds`,
-  `disconnectTelegramChat`, `#telegramLinkState`, `#requireMemberSeat` and `#memberLimit`.
-- The read after the batch in `registerHost` (`#host`, `#registeredOwner`, `#requireRole` with
-  `written`). With two databases, it gives `host_registration_superseded` after the host batch
-  committed.
-- The pending transfer read of `acceptOwnerTransfer` (`dependencies.hosts`) and `#isBilled`
-  (`dependencies.database`).
-- The `remote_hosts` read of `#moveServerCredits` in `deleteHost` (`this.#database`).
-- Each other read through `hostD1()` or `dependencies.hosts`: `hostD1` gives the main D1 in each
-  mode.
+- `#serversChanged` and `#activeMembersChanged` write the apps changes with an `INSERT ... SELECT`
+  from `remote_memberships` on the main D1. A split of this statement needs the host apps changes
+  outbox, so this change does not move it. `#handoverStored` also reads on the main D1.
+- The functions that this change does not move still read and write host rows on the main D1:
+  `createInvite`, `revokeInvite`, `setHostLogo`, `setHostAppearance`, `handOverHostKey`,
+  `issueTelegramLinkCode`, `setHostHidden`, `#storeSignalHome`, `issueHostTicket`,
+  `registerWebhookRoute` and `issueIngressTickets`. The `write` step moves each one with its
+  writes.
+- The read-only functions that read host tables on the main D1: `pendingOwnerTransfer`,
+  `issueTelegramRoute`, the server and member lists, the Discord guild reads and the invite list
+  of `listInvites`. They decide no write, so an old row gives an old view only.
+- The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
+  `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
+  each mode. The mode switch changes this wiring.
 
 The read after the batch of the owner transfer create (`#ownerTransfer`) uses `HOST_DB` when the
-option is set. Without the option it reads as before. This list comes from the review and from the
-test with two databases. It is possibly not complete: the `write` step must scan the reads again.
+option is set. Without the option it reads as before. This list comes from the review, from the
+test with two databases and from a scan of the reads of `remote-control-plane.ts`. It is possibly
+not complete: the `write` step must scan the reads again.
 
 Open points for the step that sets the option:
 
