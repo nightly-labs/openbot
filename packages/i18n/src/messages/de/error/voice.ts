@@ -19,6 +19,8 @@ export const messages = {
   "error.voice.prepareRequired":
     "Lokale Sprachtranskription ist nicht verfügbar. Führe `bun run voice:prepare` aus und starte OpenBot neu.",
   "error.voice.transcriptionFailed": "OpenBot konnte diese Aufnahme nicht transkribieren.",
+  "error.voice.notUnderstood":
+    "OpenBot konnte diese Aufnahme nicht verstehen. Sprich noch einmal oder wähle unter Einstellungen → Diktat die Sprache, die du sprichst.",
   "error.voice.videoModelMissing":
     "Unter Einstellungen → Diktat ist kein Spracherkennungsmodell für Aufnahmen eingerichtet.",
   "error.voice.videoModelMissingServer":

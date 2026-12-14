@@ -679,9 +679,7 @@ function streamError(cause: unknown): VoiceOperationError {
   });
 }
 
-function errorCategory(
-  error: unknown,
-): "unknown" | "timeout" | "runtime-unavailable" | "model-load-failed" | "inference-failed" | "host-exited" {
+function errorCategory(error: unknown): "unknown" | "timeout" | VoiceTranscriptionFailure | "host-exited" {
   if (error instanceof HostFailure) return error.category;
   if (!(error instanceof Error)) return "unknown";
   if (error.message === sourceText("error.voice.transcriptionTimedOut")) return "timeout";
@@ -693,5 +691,7 @@ function userFacingError(error: unknown): Error {
   if (error instanceof HostFailure && error.category === "runtime-unavailable") {
     return new Error(sourceText("error.voice.prepareRequired"));
   }
+  if (error instanceof HostFailure && error.category === "not-understood")
+    return new Error(sourceText("error.voice.notUnderstood"));
   return new Error(sourceText("error.voice.transcriptionFailed"));
 }

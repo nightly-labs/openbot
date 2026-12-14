@@ -27,7 +27,13 @@ import {
 import { EMPTY_DRAFT } from "../composer-draft";
 import type { ConversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationTarget } from "../conversation-types";
-import { microphoneName, silentMicrophoneText, voiceCaptureError, voiceTranscriptionError } from "../voice-status";
+import {
+  microphoneName,
+  notUnderstoodError,
+  silentMicrophoneText,
+  voiceCaptureError,
+  voiceTranscriptionError,
+} from "../voice-status";
 import type { VoiceSend } from "./composer-actions";
 
 const LEVEL_INTERVAL_MS = 80;
@@ -74,6 +80,7 @@ interface VoiceConversationState {
   offline: boolean;
   heard: string;
   error: string | null;
+  languageHelpError: string | null;
   levels: number[];
   downloadProgress: number | null;
 }
@@ -119,6 +126,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     offline: false,
     heard: "",
     error: null,
+    languageHelpError: null,
     levels: quietLevels(),
     downloadProgress: null,
   });
@@ -678,6 +686,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       else resumeListening();
       setState((draft) => {
         draft.error = voiceTranscriptionError(error);
+        draft.languageHelpError = notUnderstoodError(error) ? draft.error : null;
       });
       return;
     }
@@ -958,6 +967,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     muted: () => state.muted,
     talking: () => state.talking,
     error: () => state.error,
+    languageHelp: () => state.error !== null && state.error === state.languageHelpError,
     downloadProgress: () => state.downloadProgress,
     levels: () => (phase() === "speaking" ? (reading()?.levels ?? state.levels) : state.levels),
     toggleMute,

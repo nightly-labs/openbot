@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import type {
   VoiceSpeechCheckRequest,
   VoiceTranscriptionEngine,
@@ -36,6 +37,7 @@ const SPEECH_MARGIN_SAMPLES = (450 * SAMPLE_RATE) / 1_000;
 const SPEECH_END_SILENCE_SAMPLES = SAMPLE_RATE;
 const DIGITAL_SILENCE_DB = -90;
 const WHISPER_TOKENS_PER_SECOND = "15";
+const REPEAT_LOOP_COMPRESSION_RATIO = 2.4;
 const MAXIMUM_LEADING_SILENCE_SAMPLES = SAMPLE_RATE;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
@@ -411,8 +413,25 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const samples = speech ?? recording;
   const parts = splitIntoParts(samples, partsFor(loaded.engine));
   let text = "";
-  for (const part of parts) text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));
+  for (const part of parts) {
+    const partText = await decode(loaded, speech ? withEndSilence(part) : part);
+    if (loaded.engine === "whisper" && isRepeatLoop(partText)) throw new HostFailure("not-understood");
+    text = joinText(text, partText);
+  }
   return text;
+}
+
+function isRepeatLoop(text: string): boolean {
+  const codes = new Map<string, number>();
+  const characters = Uint8Array.from(text, (character) => {
+    const code = codes.get(character) ?? codes.size % 256;
+    codes.set(character, code);
+    return code;
+  });
+  return (
+    characters.byteLength > 0 &&
+    characters.byteLength / deflateSync(characters).byteLength > REPEAT_LOOP_COMPRESSION_RATIO
+  );
 }
 
 async function decode(

@@ -169,6 +169,7 @@ export const messages = {
   "conversation.voice.end": "結束語音交談",
   "conversation.voice.error": "語音交談啟動失敗。",
   "conversation.voice.notSent": "訊息未傳送。請再說一遍。",
+  "conversation.voice.chooseLanguage": "選擇語言",
   "conversation.voice.replyFailed": "助手無法回答。聊天中顯示了原因。",
   "conversation.voice.offline": "伺服器未連線。重新連線後，對話將繼續。",
   "conversation.speech.label": "{name} 會朗讀回覆",

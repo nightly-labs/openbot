@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { VOICE_AUDIO_LIMITS } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema, Semaphore } from "effect";
 import { BrowserWindow, session as electronSession, net, type Session } from "electron";
@@ -727,10 +728,14 @@ export class VideoReader implements VideoReaderHost {
         const heardPart = yield* this.#options.transcribe(wav(Buffer.from(encoded, "base64"))).pipe(
           Effect.map(({ text }) => ({ text: text.trim(), note: null })),
           Effect.catch((error) =>
-            Effect.succeed({
-              text: "",
-              note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
-            }),
+            Effect.succeed(
+              notUnderstood(error.cause)
+                ? { text: "", note: null }
+                : {
+                    text: "",
+                    note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
+                  },
+            ),
           ),
         );
         if (heardPart.note) {
@@ -746,4 +751,8 @@ export class VideoReader implements VideoReaderHost {
     }
     return { duration, frames, framesNote, transcript, transcriptNote };
   });
+}
+
+function notUnderstood(cause: unknown): boolean {
+  return cause instanceof Error && cause.message === sourceText("error.voice.notUnderstood");
 }
