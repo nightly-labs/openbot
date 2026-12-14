@@ -50,6 +50,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} silindi",
   "agent.deleteUndo.action": "Geri al",
   "agent.screenAsk.title": "Ekran hakkında soru sor",
+  "agent.screenAsk.welcome":
+    "Herhangi bir uygulamada grafik veya hata mesajı gibi bir alan seçin. Sorunuzu yazın veya sesli olarak sorun. Soruyu gönderdiğinizde ajanınız yalnızca seçtiğiniz alanın görüntüsünü alır.",
+  "agent.screenAsk.startSelection": "Alan seç",
   "agent.screenAsk.select": "Vurgulanan alana tıklayın veya bir alan seçmek için sürükleyin",
   "agent.screenAsk.question": "Seçili alan hakkında soru sorun…",
   "agent.screenAsk.reselect": "Başka bir alan seç",

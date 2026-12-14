@@ -55,7 +55,11 @@ if (typeof window !== "undefined") {
 }
 
 export function shortcutEnvironment(): ShortcutEnvironment {
-  return { platform: currentDevicePlatform(), browser: typeof window === "undefined" || !("openbot" in window) };
+  return {
+    platform: currentDevicePlatform(),
+    browser: typeof window === "undefined" || !("openbot" in window),
+    development: import.meta.env.DEV,
+  };
 }
 
 export function useShortcutOverrides(): () => ShortcutOverrides {

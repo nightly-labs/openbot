@@ -1,0 +1,47 @@
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  :where(html) {
+    --openbot-arrow: var(--openbot-agent-pointer, url("../assets/cursors/arrow.svg")) 6 6;
+    --openbot-action-cursor: var(--openbot-arrow), pointer;
+    cursor: var(--openbot-arrow), auto;
+  }
+
+  :where([contenteditable="true"], .message-copy, .message-markdown, pre) {
+    cursor: auto;
+  }
+
+  :where(button, [role="button"]):is(:disabled, [data-disabled], [aria-disabled="true"]) {
+    cursor: default;
+  }
+
+  :is(
+    button,
+    :where(a[href]),
+    summary,
+    :where(label[for]),
+    .ui-switch-control,
+    .ui-select-trigger,
+    [role="button"],
+    [role="tab"],
+    [role="link"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="option"],
+    [role^="menuitem"]
+  ):not(
+    :where(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled],
+      [aria-busy="true"],
+      [draggable="true"],
+      [data-dragging],
+      .dashboard-grip,
+      .dashboard-resize,
+      .message-markdown-image-button,
+      .sidebar-section-drag-handle
+    )
+  ) {
+    cursor: var(--openbot-action-cursor);
+  }
+}

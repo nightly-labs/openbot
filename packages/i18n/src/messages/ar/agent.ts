@@ -47,6 +47,9 @@ export const messages = {
   "agent.deleteUndo.title": "تم حذف {name}",
   "agent.deleteUndo.action": "تراجع",
   "agent.screenAsk.title": "اسأل عن الشاشة",
+  "agent.screenAsk.welcome":
+    "حدّد جزءًا من أي تطبيق، مثل رسم بياني أو رسالة خطأ. اكتب سؤالك أو انطقه. عند إرساله، يتلقى وكيلك صورة للجزء المحدّد فقط.",
+  "agent.screenAsk.startSelection": "تحديد منطقة",
   "agent.screenAsk.select": "انقر على جزء مميز أو اسحب لتحديد منطقة",
   "agent.screenAsk.question": "اسأل عن هذا الجزء…",
   "agent.screenAsk.reselect": "تحديد منطقة أخرى",
