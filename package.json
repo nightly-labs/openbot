@@ -383,6 +383,7 @@
     "test:composer-attachments": "bun scripts/composer-attachments-e2e.ts",
     "test:agent-api-keys": "bun scripts/agent-api-keys-e2e.ts",
     "test:gmail-send-draft": "bun scripts/gmail-send-draft-e2e.ts",
+    "test:email-agent-tools": "bun scripts/email-agent-tools-e2e.ts",
     "test:antigravity-start": "bun scripts/antigravity-start-e2e.ts",
     "test:pi-sign-in-watch": "bun scripts/pi-sign-in-watch-e2e.ts",
     "test:codex-api-key-models": "bun scripts/codex-api-key-models-e2e.ts",
