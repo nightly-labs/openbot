@@ -366,6 +366,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
   "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
+  "provider.settings.voice": "음성",
+  "provider.settings.voiceAudio": "음성을 오디오로 보내기",
+  "provider.settings.voiceAudioDescription":
+    "음성 대화에서 모델이 텍스트 변환뿐 아니라 녹음도 듣습니다. 녹음은 텍스트 변환과 함께 보내지므로 모델이 변환 오류를 바로잡을 수 있습니다.",
+  "provider.settings.voiceAudioLoadFailed": "이 서버의 음성 설정을 불러올 수 없습니다.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "내 Claude Code 설정 사용",
   "provider.settings.claudeUserSetupDescription":

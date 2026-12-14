@@ -7,6 +7,7 @@ import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
 import type { HostCopySink } from "./host-copy-sink-object";
+import { hostD1Main } from "./host-d1";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
@@ -244,7 +245,7 @@ export function requireWorkerBindings(value: unknown): WorkerBindings {
   }
   const known = observedBindings.get(value);
   if (known) return known;
-  const observed = { ...value, DB: observedD1(value.DB) };
+  const observed = { ...value, DB: hostD1Main({ ...value, DB: observedD1(value.DB) }) };
   observedBindings.set(value, observed);
   return observed;
 }

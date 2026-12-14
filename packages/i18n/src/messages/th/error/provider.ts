@@ -449,6 +449,8 @@ export const messages = {
     "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เริ่มแชทใหม่",
   "error.provider.codexAudioRefused":
     "โมเดลนี้ฟังเสียงไม่ได้ จึงไม่ยอมรับเสียงในแชทนี้ OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท หากต้องการทำต่อ ให้ส่งคำขออีกครั้งและขอให้เอเจนต์ทำงานโดยไม่ใช้เสียง หากต้องการตรวจสอบเสียง ให้เลือกโมเดลที่ฟังเสียงได้ในเมนูโมเดลของเอเจนต์",
+  "error.provider.codexAudioUnreadable":
+    "โมเดลอ่านเสียงในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากคุณส่งไฟล์เสียง ให้ส่งไฟล์อื่น",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex โหลดการตั้งค่าบัญชี ChatGPT ของคุณไม่ได้ เอเจนต์จึงหยุด ลองอีกครั้ง หากหยุดอีก ให้เลือก “เชื่อมต่ออีกครั้ง” สำหรับ ChatGPT ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",
   "error.provider.imageTooSmall":
@@ -640,6 +642,11 @@ export const messages = {
   "error.provider.museSignIn": "ลงชื่อเข้าใช้ Muse บนคอมพิวเตอร์โฮสต์เพื่อดำเนินการต่อ",
   "error.provider.inceptionSignIn": "เพิ่ม Inception API key เพื่อดำเนินการต่อ",
   "error.provider.deepseekSignIn": "เพิ่ม DeepSeek API key เพื่อดำเนินการต่อ",
+  "error.provider.openrouterKeyLimit":
+    "คำขอนี้เกินวงเงินใช้จ่ายของคีย์ API ของ OpenRouter ที่บันทึกไว้ ตรวจสอบวงเงินในหน้า Keys ของ OpenRouter",
+  "error.provider.openrouterInFlightBudget": "คำขอที่กำลังดำเนินการใช้วงเงินชั่วคราวของ OpenRouter ครบแล้ว รอสักครู่แล้วลองอีกครั้ง",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter ปฏิเสธคำขอนี้ ใน OpenRouter ให้ตรวจสอบวงเงินของคีย์ API ในส่วน Keys และยอดคงเหลือในส่วน Credits หรือลองใช้โมเดลที่ราคาถูกกว่า",
   "error.provider.openrouterSignIn": "เพิ่ม OpenRouter API key เพื่อดำเนินการต่อ",
   "error.provider.terminalLoginFailed":
     "เปิดเทอร์มินัลลงชื่อเข้าใช้ไม่ได้ เปิด CLI ของผู้ให้บริการบนโฮสต์นี้แล้วลงชื่อเข้าใช้ที่นั่น จากนั้นรีเฟรชผู้ให้บริการ",

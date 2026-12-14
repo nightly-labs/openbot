@@ -4,8 +4,9 @@ import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { Effect, Exit, Schema } from "effect";
 import { applyAppsHostChanges } from "../src/server/apps-d1";
-import { pruneDeliveredHostAuthEvents } from "../src/server/auth-data-retention";
+import { pruneDeliveredHostAuthEvents, pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { encodeBase64Url, sha256 } from "../src/server/crypto";
+import { setD1SplitDefer } from "../src/server/d1-split-mode";
 import { DiscordAppService } from "../src/server/discord-app";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import {
@@ -14,8 +15,10 @@ import {
   REMOTE_AUTH_EVENT_RETENTION_MS,
   RemoteControlPlane,
 } from "../src/server/remote-control-plane";
+import { SIGNAL_ENTRY_CRON } from "../src/server/signal-entry-failover";
 import { SlackAppService } from "../src/server/slack-app";
 import type { AuthUser } from "../src/server/types";
+import { createWorkerHandler } from "../src/server/worker-handler";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -23,6 +26,8 @@ const OUT = join(ROOT, ".openbot-build", "host-d1-auth-event-outbox");
 const DATABASES = join(OUT, "databases");
 const MAIN_MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const HOST_MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations-hosts");
+const CRON_BASELINE = join(ROOT, "apps", "auth-api", "scripts", "host-d1-write-cron.unset.json");
+const WRITE_BASELINE = process.argv.includes("--write-baseline");
 const SIGNAL_URL = "https://signal.test/internal/auth-events";
 const SECRET = "webhook-secret";
 const NOW = 1_800_000_000_000;
@@ -37,6 +42,13 @@ const decodeTriggers = Schema.decodeUnknownSync(
 const decodeRetries = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ attempts: Schema.Number, next_attempt_at: Schema.Number })),
 );
+const decodeCronBaseline = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+);
+const ProductionVars = Schema.Struct({ vars: Schema.Struct({ TRUTH_ADD_BACK_CUTS: Schema.String }) });
+const PRODUCTION_CUTS = Schema.decodeUnknownSync(Schema.fromJsonString(ProductionVars))(
+  readFileSync(join(ROOT, "apps", "auth-api", "wrangler.jsonc"), "utf8"),
+).vars.TRUTH_ADD_BACK_CUTS;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu;
 
 function user(id: string): AuthUser {
@@ -1074,8 +1086,208 @@ async function hostAuthEventRetention() {
   );
 }
 
+const CRON_RUN = NOW + 35 * 60_000;
+const CRON_OFF_HOUR = NOW + 5 * 60_000;
+const HOST_TRUTH_READ =
+  "host primary: SELECT owner_user_id, machine_token_hash IS NOT NULL AS registered FROM remote_hosts WHERE host_id = ?";
+const deferredSplitWork: Promise<void>[] = [];
+setD1SplitDefer((work) => {
+  deferredSplitWork.push(work);
+});
+
+async function settleSplitWork() {
+  while (deferredSplitWork.length > 0) await Promise.all(deferredSplitWork.splice(0));
+}
+
+function recordedD1(database: DatabaseSync, label: string, log: string[]): D1Database {
+  const routed = (route: string) =>
+    sqliteD1(database, async (query) => {
+      log.push(`${label} ${route}: ${query}`);
+    });
+  const primary = routed("primary");
+  return {
+    prepare: (query) => primary.prepare(query),
+    batch: (statements) => primary.batch(statements),
+    exec: (query) => primary.exec(query),
+    dump: () => primary.dump(),
+    withSession: (constraint) => routed(`session ${String(constraint)}`).withSession(constraint),
+  };
+}
+
+function eventIds(database: DatabaseSync, table: string): string[] {
+  return rows(database, `SELECT event_id FROM ${table} ORDER BY event_id`).map((row) =>
+    String(Schema.decodeUnknownSync(Schema.Struct({ event_id: Schema.String }))(row).event_id),
+  );
+}
+
+async function cronSeed() {
+  const { target } = await separateRegistered();
+  const host = requireHost(target);
+  const cutoff = CRON_RUN - REMOTE_AUTH_EVENT_RETENTION_MS;
+  host.prepare("UPDATE remote_hosts SET owner_user_id = ? WHERE host_id = ?").run(JOINER.id, HOST);
+  target.main
+    .prepare(
+      `INSERT INTO apps_host_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+       VALUES ('cron-transfer', 'transfer', ?, ?, ?, 1)`,
+    )
+    .run(HOST, OWNER.id, NEW_OWNER.id);
+  const hostEvent = host.prepare(
+    `INSERT INTO host_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at)
+     VALUES (?, '{}', ?, 1, ?, ?)`,
+  );
+  hostEvent.run("host-old-delivered", cutoff - 1, REMOTE_AUTH_EVENT_DELIVERED, cutoff);
+  hostEvent.run("host-old-pending", cutoff - 1, CRON_RUN + 3_600_000, cutoff);
+  hostEvent.run("host-new-delivered", CRON_RUN - 1_000, REMOTE_AUTH_EVENT_DELIVERED, CRON_RUN);
+  target.main
+    .prepare(
+      `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+       VALUES ('main-old-delivered', '{}', ?, 1, ?)`,
+    )
+    .run(cutoff - 1, REMOTE_AUTH_EVENT_DELIVERED);
+  return target;
+}
+
+interface CronSettings {
+  readonly host: boolean;
+  readonly cuts?: string;
+  readonly mode?: string;
+}
+
+interface CronRun {
+  readonly target: Pair;
+  readonly log: string[];
+  readonly hostEventsBeforeHourly: string[];
+  readonly fetched: string[];
+}
+
+async function runCron(settings: CronSettings): Promise<CronRun> {
+  const target = await cronSeed();
+  const log: string[] = [];
+  const fetched: string[] = [];
+  const bindings = {
+    DB: recordedD1(target.main, "main", log),
+    ...(settings.host ? { HOST_DB: recordedD1(requireHost(target), "host", log) } : {}),
+    ...(settings.cuts === undefined ? {} : { TRUTH_ADD_BACK_CUTS: settings.cuts }),
+    ...(settings.mode === undefined ? {} : { HOST_D1_MODE: settings.mode }),
+  };
+  const handler = createWorkerHandler(
+    () => new Response(null, { status: 404 }),
+    pruneExpiredAuthData,
+    () => undefined,
+  );
+  const originalFetch = globalThis.fetch;
+  const refusedFetch = async (input: string | URL | Request) => {
+    fetched.push(input instanceof Request ? input.url : String(input));
+    return new Response(null, { status: 503 });
+  };
+  globalThis.fetch = Object.assign(refusedFetch, { preconnect: originalFetch.preconnect });
+  try {
+    await handler.scheduled({ scheduledTime: CRON_RUN, cron: SIGNAL_ENTRY_CRON }, bindings);
+    await settleSplitWork();
+    await handler.scheduled({ scheduledTime: CRON_OFF_HOUR }, bindings);
+    await settleSplitWork();
+    const hostEventsBeforeHourly = eventIds(requireHost(target), "host_auth_events");
+    await handler.scheduled({ scheduledTime: CRON_RUN }, bindings);
+    await settleSplitWork();
+    return { target, log, hostEventsBeforeHourly, fetched };
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+const GATE_OFF: readonly [string, CronSettings][] = [
+  ["no HOST_DB", { host: false }],
+  ["HOST_DB with no host member", { host: true }],
+  ["HOST_DB with the production TRUTH_ADD_BACK_CUTS", { host: true, cuts: PRODUCTION_CUTS }],
+  ["HOST_DB with host-d1-write and HOST_D1_MODE off", { host: true, cuts: "host-d1-write", mode: "off" }],
+  ["host-d1-write with no HOST_DB", { host: false, cuts: "host-d1-write" }],
+];
+
+async function cronGateOffKeepsStatements() {
+  const recorded: Record<string, string[]> = {};
+  for (const [name, settings] of GATE_OFF) {
+    const cron = await runCron(settings);
+    recorded[name] = cron.log;
+    if (WRITE_BASELINE) continue;
+    const state = siteState(cron.target);
+    check(
+      `gate off (${name}): the cron sends no host_auth_events statement and no host truth read, keeps every host_auth_events row and applies the apps change as before`,
+      !cron.log.some((entry) => entry.includes("host_auth_events") || entry === HOST_TRUTH_READ) &&
+        same(eventIds(requireHost(cron.target), "host_auth_events"), [
+          "host-new-delivered",
+          "host-old-delivered",
+          "host-old-pending",
+        ]) &&
+        same(state.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]),
+      { state, hostStatements: cron.log.filter((entry) => entry.startsWith("host ")).length },
+    );
+    if (!settings.host || settings.cuts === PRODUCTION_CUTS) continue;
+    check(
+      `gate off (${name}): the cron sends no statement to HOST_DB`,
+      cron.log.every((entry) => entry.startsWith("main ")),
+      { hostStatements: cron.log.filter((entry) => !entry.startsWith("main ")) },
+    );
+  }
+  if (WRITE_BASELINE) {
+    await writeFile(CRON_BASELINE, `${JSON.stringify(recorded, null, 2)}\n`);
+    console.log(`Wrote ${Object.keys(recorded).length} cron statement logs to ${CRON_BASELINE}`);
+    return;
+  }
+  const expected = decodeCronBaseline(readFileSync(CRON_BASELINE, "utf8"));
+  for (const [name] of GATE_OFF) {
+    const actual = recorded[name] ?? [];
+    const baseline = expected[name] ?? [];
+    const firstDifference = actual.findIndex((statement, index) => statement !== baseline[index]);
+    check(
+      `gate off (${name}): the cron sends the same SQL, in the same order, to the same database as the code before this change`,
+      baseline.length > 0 && actual.length === baseline.length && firstDifference === -1,
+      {
+        statements: actual.length,
+        baseline: baseline.length,
+        ...(firstDifference === -1
+          ? {}
+          : { index: firstDifference, actual: actual[firstDifference], expected: baseline[firstDifference] }),
+      },
+    );
+  }
+}
+
+async function cronGateOnUsesHostTruth() {
+  const cron = await runCron({ host: true, cuts: "host-d1-write" });
+  const state = siteState(cron.target);
+  check(
+    "gate on: the cron apps change reads remote_hosts on the HOST_DB primary, not on the main D1, and moves the sites to the HOST_DB owner",
+    cron.log.includes(HOST_TRUTH_READ) &&
+      !cron.log.some((entry) => entry.startsWith("main ") && entry.includes("remote_hosts")) &&
+      same(state.site, [{ user_id: JOINER.id, server_id: HOST }]) &&
+      same(state.limit, [{ owner_user_id: JOINER.id }]),
+    { state, hostStatements: cron.log.filter((entry) => entry.startsWith("host ")) },
+  );
+  check(
+    "gate on: the hourly retention deletes the old delivered host_auth_events rows on the HOST_DB primary, keeps pending and new rows, and the five-minute tick does not",
+    same(cron.hostEventsBeforeHourly, ["host-new-delivered", "host-old-delivered", "host-old-pending"]) &&
+      same(eventIds(requireHost(cron.target), "host_auth_events"), ["host-new-delivered", "host-old-pending"]) &&
+      cron.log.some((entry) => entry.startsWith("host primary: DELETE FROM host_auth_events")) &&
+      !cron.log.some((entry) => !entry.startsWith("host primary: ") && entry.includes("host_auth_events")),
+    {
+      before: cron.hostEventsBeforeHourly,
+      after: eventIds(requireHost(cron.target), "host_auth_events"),
+    },
+  );
+  check(
+    "gate on: the hourly retention still deletes the old delivered remote_auth_events rows on the main D1",
+    !eventIds(cron.target.main, "remote_auth_events").includes("main-old-delivered"),
+    { left: eventIds(cron.target.main, "remote_auth_events") },
+  );
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(DATABASES, { recursive: true });
+if (WRITE_BASELINE) {
+  await cronGateOffKeepsStatements();
+  await rm(DATABASES, { recursive: true, force: true });
+  process.exit(0);
+}
 await sameEventsAsBatchPath();
 await failedHostBatch();
 await stopBeforeDrain();
@@ -1085,6 +1297,8 @@ await appsMoveRepeats();
 await separateOwnerChangeAndRemoval();
 await waitingTransfersApplyToTruthOwner();
 await hostAuthEventRetention();
+await cronGateOffKeepsStatements();
+await cronGateOnUsesHostTruth();
 await rm(DATABASES, { recursive: true, force: true });
 
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);

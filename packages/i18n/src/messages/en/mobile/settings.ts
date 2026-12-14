@@ -721,14 +721,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.server.removeFailed": "Could not remove the voice server.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot streams your speech to ElevenLabs with a single-use token, and ElevenLabs bills your account. The key stays on this phone.",
-  "mobile.settings.agents.title": "Agents",
-  "mobile.settings.agents.serversFooter":
-    "Choose a server. Only the servers where you are an owner or admin show here.",
   "mobile.settings.agents.offline": "Connect to this server to change its agent settings.",
   "mobile.settings.agents.loadFailed": "The agents could not be read.",
   "mobile.settings.agents.defaults": "Defaults",
-  "mobile.settings.agents.defaultsFooter": "Agents follow these defaults, unless you change them for an agent.",
-  "mobile.settings.agents.value": "Default: {value}",
   "mobile.settings.agents.on": "On",
   "mobile.settings.agents.off": "Off",
   "mobile.settings.agents.count": "{on} of {total} on",

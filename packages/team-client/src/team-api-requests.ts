@@ -170,7 +170,7 @@ import { WORKFLOW_BUILDER_ROUTES } from "@openbot/contracts/team-protocol/workfl
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64";
-import type { RemoteFileUpload } from "./file-upload";
+import type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 import { copyTransfer } from "./instance-transfer-copy";
 import {
   createOnceAgentRoutine,
@@ -194,7 +194,7 @@ export type TeamApiRequest = <T>(
   path: string,
   decode: (value: unknown) => T,
   body?: TeamProtocolV2Json,
-  upload?: RemoteFileUpload,
+  upload?: RemoteFileUploadSource,
 ) => Promise<T>;
 
 const teamCall = <A>(operation: () => Promise<A>) =>
@@ -212,7 +212,7 @@ function decodeAttachment(value: unknown): AttachmentSummary {
 
 export const uploadAttachmentDraft = Effect.fn("TeamClient.uploadAttachmentDraft")(function* (
   request: TeamApiRequest,
-  upload: RemoteFileUpload,
+  upload: RemoteFileUploadSource,
 ): Effect.fn.Return<AttachmentSummary, TeamRequestError> {
   const query = new URLSearchParams({ name: upload.name, mime: upload.mimeType });
   return yield* teamCall(() =>

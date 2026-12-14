@@ -335,6 +335,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
   "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
+  "provider.settings.voice": "音声",
+  "provider.settings.voiceAudio": "音声をオーディオで送信",
+  "provider.settings.voiceAudioDescription":
+    "音声会話で、モデルは文字起こしだけでなく録音も聞きます。録音は文字起こしと一緒に送信されるため、モデルは文字起こしの誤りを直せます。",
+  "provider.settings.voiceAudioLoadFailed": "このサーバーの音声設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
   "provider.settings.claudeUserSetupDescription":

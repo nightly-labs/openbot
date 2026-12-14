@@ -113,6 +113,7 @@ import {
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
   decodeTestCompanySignInResult,
+  decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
   type EventEndpoint,
   type GroupApi,
@@ -140,6 +141,7 @@ import {
 } from "@openbot/contracts/ipc-events";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   decodeAccountUsageFromMain,
@@ -310,6 +312,7 @@ import {
   decodeComputerUseHighlightPlacements,
   decodeComputerUsePermissionApp,
   decodeComputerUseState,
+  decodeScreenRecordingAccess,
 } from "./computer-use-decoding";
 import {
   decodeActiveQueues,
@@ -642,7 +645,9 @@ async function runAttachmentImport(
     type: "started",
     requestId,
     serverId,
-    files: retryable ? named.map(({ file, name }) => ({ name, size: file.size })) : [],
+    files: retryable
+      ? named.map(({ file, name }) => ({ name, size: file.size, preview: composerFilePreview(file, name) }))
+      : [],
   });
   try {
     const input: ImportAttachmentsInput = { paths: [], data: [], requestId };
@@ -1009,7 +1014,10 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   computerUse: bridgeGroup(IPC_ENDPOINTS.computerUse, {
     getState: decodeComputerUseState,
+    hasScreenRecordingAccess: decodeScreenRecordingAccess,
+    reopenPermissionPane: decodeVoid,
     openPermissionPane: decodeComputerUseState,
+    setPermissionGuideVisible: decodeVoid,
     closePermissionHelp: decodeVoid,
     getPermissionApp: decodeComputerUsePermissionApp,
     startPermissionAppDrag: decodeVoid,
@@ -1116,6 +1124,7 @@ const openbotApi: OpenBotDesktopApi = {
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    previewPdf: decodeOptionalFilePreviewPageUrl,
     inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
@@ -1575,6 +1584,8 @@ const openbotApi: OpenBotDesktopApi = {
     setCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
     getPromptSuggestions: decodePromptSuggestionsSetting,
     setPromptSuggestions: decodePromptSuggestionsSetting,
+    getVoiceAudio: decodeVoiceAudioSetting,
+    setVoiceAudio: decodeVoiceAudioSetting,
     getMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     getGoogleAppsUsage: decodeGoogleAppsUsage,

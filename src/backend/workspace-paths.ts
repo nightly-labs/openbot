@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
@@ -309,39 +310,43 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     return inside ? `./${encode(inside)}` : ".";
   };
   const dirents = yield* attachmentCall(() => readdir(resolvedPath, { withFileTypes: true }));
-  const candidates: { name: string; target: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
+  const links = new Map<string, Stats>();
+  yield* Effect.forEach(
+    dirents.filter((entry) => entry.isSymbolicLink() && !entry.name.includes("\\")),
+    (entry) =>
+      attachmentCall(async () => {
+        const target = await realpath(join(resolvedPath, entry.name));
+        if (mayAccess(target)) links.set(entry.name, await stat(target));
+      }).pipe(Effect.ignore),
+    { concurrency: 16, discard: true },
+  );
+  const candidates: { name: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
   for (const dirent of dirents) {
     if (dirent.name.includes("\\")) continue;
-    const entryPath = join(resolvedPath, dirent.name);
-    if (dirent.isDirectory() || dirent.isFile()) {
-      candidates.push({ name: dirent.name, target: entryPath, kind: dirent.isDirectory() ? "directory" : "file" });
-      continue;
-    }
-    if (!dirent.isSymbolicLink()) continue;
-    const target = yield* attachmentCall(() => realpath(entryPath)).pipe(Effect.orElseSucceed(() => null));
-    if (target === null || !mayAccess(target)) continue;
-    const linked = yield* attachmentCall(() => stat(target)).pipe(Effect.orElseSucceed(() => null));
-    if (linked?.isDirectory() || linked?.isFile())
-      candidates.push({ name: dirent.name, target, kind: linked.isDirectory() ? "directory" : "file" });
+    const entry = links.get(dirent.name) ?? dirent;
+    if (entry.isDirectory() || entry.isFile())
+      candidates.push({ name: dirent.name, kind: entry.isDirectory() ? "directory" : "file" });
   }
   candidates.sort((left, right) =>
     left.kind === right.kind ? left.name.localeCompare(right.name) : left.kind === "directory" ? -1 : 1,
   );
   const shown = yield* Effect.forEach(
     candidates.slice(0, WORKSPACE_DIRECTORY_LIMIT),
-    (candidate) =>
-      attachmentCall(() => stat(candidate.target)).pipe(
+    (candidate) => {
+      const path = join(resolvedPath, candidate.name);
+      return attachmentCall(() => links.get(candidate.name) ?? stat(path)).pipe(
         Effect.map(
           (metadata): WorkspaceDirectoryEntry => ({
             name: candidate.name,
-            path: pathFor(join(resolvedPath, candidate.name)),
+            path: pathFor(path),
             kind: candidate.kind,
             size: candidate.kind === "file" ? metadata.size : 0,
             modifiedAt: Math.max(0, Math.floor(metadata.mtimeMs)),
           }),
         ),
         Effect.orElseSucceed(() => null),
-      ),
+      );
+    },
     { concurrency: 16 },
   );
   const parent = dirname(resolvedPath);

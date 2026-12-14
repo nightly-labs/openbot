@@ -1,6 +1,11 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { type EmailAttachmentInput, type EmailInlinePicture, emailInlinePictureType } from "@openbot/contracts/ipc";
+import {
+  type EmailAttachmentInput,
+  type EmailInlinePicture,
+  emailInlinePictureType,
+  isEmailPdf,
+} from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -40,6 +45,7 @@ import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { emailError } from "../email/email-errors";
 import type { EmailOperations } from "../email/email-operations";
+import { filePreviewPages } from "../file-preview-pages";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -92,6 +98,13 @@ interface EmailRemoteServers {
     input: EmailAttachmentInput,
     serverId: string,
   ): Effect.Effect<{ bytes: Uint8Array; name: string }, RemoteWorkflowError>;
+}
+
+async function previewPdf(download: Promise<{ name: string; bytes: Uint8Array }>): Promise<string | null> {
+  const generation = filePreviewPages.generation;
+  const { bytes, name } = await download;
+  if (!isEmailPdf(bytes)) return null;
+  return filePreviewPages.add("application/pdf", bytes, generation, undefined, name) ?? null;
 }
 
 function inlinePicture(bytes: Uint8Array): EmailInlinePicture {
@@ -290,6 +303,13 @@ export function emailIpcHandlers({
         remote: async (input, serverId) => {
           requireEmail(serverId, EMAIL_FILES_CAPABILITY);
           return saveFile(await runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId)));
+        },
+      }),
+      previewPdf: scopedHandler(parseEmailAttachment, {
+        local: (input) => previewPdf(Effect.runPromise(email.attachment(input))),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_FILES_CAPABILITY);
+          return previewPdf(runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId)));
         },
       }),
       inlinePicture: scopedHandler(parseEmailAttachment, {

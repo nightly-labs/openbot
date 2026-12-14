@@ -500,6 +500,8 @@ export const messages = {
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
   "error.provider.codexAudioRefused":
     "Dit model kan geen audio beluisteren, dus het accepteerde het geluid in deze chat niet. OpenBot heeft een nieuwe Codex-sessie gestart met de chatgeschiedenis. Stuur je verzoek opnieuw en vraag de agent om zonder het geluid te werken om verder te gaan. Kies in het modelmenu van de agent een model dat audio kan beluisteren om geluid te controleren.",
+  "error.provider.codexAudioUnreadable":
+    "Het model kon het geluid in deze chat niet lezen. OpenBot heeft een nieuwe Codex-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Stuurde je een audiobestand, stuur dan een ander.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex kon de instellingen van je ChatGPT-account niet laden, dus de agent is gestopt. Probeer het opnieuw. Als hij weer stopt, kies dan Opnieuw verbinden voor ChatGPT in Serverinstellingen → Aanbieders.",
   "error.provider.imageTooSmall":
@@ -719,6 +721,12 @@ export const messages = {
   "error.provider.museSignIn": "Log in bij Muse op de hostcomputer om door te gaan.",
   "error.provider.inceptionSignIn": "Voeg een Inception-API-sleutel toe om door te gaan.",
   "error.provider.deepseekSignIn": "Voeg een DeepSeek-API-sleutel toe om door te gaan.",
+  "error.provider.openrouterKeyLimit":
+    "Dit verzoek overschrijdt de bestedingslimiet van de opgeslagen OpenRouter-API-sleutel. Controleer de limiet op de pagina Keys in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Je actieve verzoeken hebben de tijdelijke bestedingslimiet van OpenRouter bereikt. Wacht even en probeer het opnieuw.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter heeft dit verzoek geweigerd. Controleer in OpenRouter de limiet van de API-sleutel onder Keys en het saldo onder Credits. Je kunt ook een goedkoper model proberen.",
   "error.provider.openrouterSignIn": "Voeg een OpenRouter-API-sleutel toe om door te gaan.",
   "error.provider.terminalLoginFailed":
     "De inlogterminal kon niet openen. Open de CLI van de aanbieder op deze host, log daar in en vernieuw daarna de aanbieders.",

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { redactText } from "@openbot/logging";
+import { Effect } from "effect";
 import { app, BrowserWindow, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
@@ -92,7 +94,11 @@ async function main(): Promise<void> {
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
     const statePath = join(fixtureRoot, "tabs.json");
-    const hostOptions = { tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: FREEZE_MS } };
+    let lowMemory = false;
+    const hostOptions = {
+      idleMemoryLow: Effect.sync(() => lowMemory),
+      tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: FREEZE_MS, lowMemoryMs: 0 },
+    };
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), statePath, hostOptions);
     const host = browser;
     const params = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
@@ -244,6 +250,28 @@ async function main(): Promise<void> {
       linkedUntil + STATE_DEADLINE_MS,
     );
     recordCases("linked-page-opened-tab-stays-awake");
+
+    phase("low-memory-sleep");
+    lowMemory = true;
+    await once(shown, "destroyed", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+    assert(!linked.contents.isDestroyed() && !launcher.isDestroyed(), "A linked tab went to sleep.");
+    recordCases("low-memory-unloads-idle-tab", "low-memory-keeps-linked-tabs-loaded");
+    await runCauseEffect(restored.close(linked.tabId));
+    if (!launcher.isDestroyed()) await once(launcher, "destroyed", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+    lowMemory = false;
+    assert(!independent.contents.isDestroyed(), "An independent popup went to sleep.");
+    assert.equal(restored.activeTabId, launcherTab.id);
+    recordCases("opener-can-sleep-after-last-linked-popup-closes");
+
+    phase("close-hidden-selection");
+    await runCauseEffect(restored.close(independent.tabId));
+    await runCauseEffect(restored.close(launcherTab.id));
+    assert.equal(restored.activeTabId, tab.id);
+    assert.equal(restored.tabProcessIds().length, 0, "Closing a hidden tab loaded its replacement.");
+    recordCases("hidden-replacement-stays-asleep");
+    await runCauseEffect(restored.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
+    await waitForContents(timerUrl, "The replacement tab did not load when shown.");
+    recordCases("shown-replacement-loads");
 
     const report = {
       status: "passed",

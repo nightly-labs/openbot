@@ -11,3 +11,30 @@ index a85e74fb007651a3df6a5333d877b869cffd0268..e06cdeee753721f9a7b129ad416de3b1
              hostname: _os().default.hostname(),
              platform: runtime,
              config: {
+diff --git a/build/src/start/server/Bonjour.js b/build/src/start/server/Bonjour.js
+index 6375b5a2b32df54bb42adbb23584a49d5c2f3804..67d03febab9e9debd1722f99112a22c53e3bc18b 100644
+--- a/build/src/start/server/Bonjour.js
++++ b/build/src/start/server/Bonjour.js
+@@ -31,19 +31,20 @@ class Bonjour {
+         } else if (!this.port) {
+             return;
+         }
++        const name = process.env.OPENBOT_EXPO_SESSION_NAME || exp.name;
+         const dnssd = await import('dnssd-advertise');
+         if (this.stopAdvertising) {
+             await this.stopAdvertising();
+         }
+         this.stopAdvertising = dnssd.advertise({
+-            name: `${exp.name}`,
++            name: `${name}`,
+             type: 'expo',
+             protocol: 'tcp',
+             hostname: exp.slug,
+             port: this.port,
+             stack: 'IPv4',
+             txt: {
+-                name: exp.name?.slice(0, 255),
++                name: name?.slice(0, 255),
+                 slug: exp.slug?.slice(0, 255),
+                 androidPackage: exp.android?.package?.slice(0, 255),
+                 iosBundleIdentifier: exp.ios?.bundleIdentifier?.slice(0, 255),

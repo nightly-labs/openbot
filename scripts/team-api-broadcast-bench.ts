@@ -364,6 +364,7 @@ const fakeAgents: TeamApiAgents = {
   resolveAvatar: unused("resolveAvatar"),
   readConversation: unused("readConversation"),
   readConversationFor: unused("readConversationFor"),
+  readConversationMetadataFor: unused("readConversationMetadataFor"),
   readConversationPageFor: unused("readConversationPageFor"),
   searchConversationMessages: unused("searchConversationMessages"),
   searchConversationFiles: unused("searchConversationFiles"),

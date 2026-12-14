@@ -618,6 +618,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:conditional-read
 
+      - name: Check heap use during a long reply
+        if: ${{ !cancelled() }}
+        run: node --expose-gc --import tsx scripts/streaming-disk-writes-e2e.ts --heap-only
+
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
         run: bun run test:queue-window
@@ -688,6 +692,7 @@ jobs:
             .openbot-build/sync/
             .openbot-build/mobile-server-sync-e2e/
             .openbot-build/conditional-read-bwr-e2e/
+            .openbot-build/streaming-disk-writes-e2e/heap.json
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
@@ -1647,6 +1652,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-step-note-e2e.ts
 
+      - name: Check Pi empty replies and OpenRouter spending limits
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/pi-empty-answer-e2e.ts
+
       - name: Run the Pi idle release E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
@@ -1731,6 +1740,7 @@ jobs:
             .openbot-build/grok-partial-model-list-e2e/
             .openbot-build/pi-steer-e2e/
             .openbot-build/pi-step-note-e2e/
+            .openbot-build/pi-empty-answer-e2e/
             .openbot-build/pi-idle-release-e2e/
             .openbot-build/muse-instructions-once-e2e/
             .openbot-build/provider-conformance-e2e/
@@ -2017,7 +2027,7 @@ jobs:
         if: steps.beam.outputs.present == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false
@@ -2136,10 +2146,10 @@ jobs:
           retention-days: 7
 
       - name: Run the D1 split state cache E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:d1-split-state-cache
       - name: Upload the D1 split state cache report
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: d1-split-state-cache-report
@@ -2160,10 +2170,10 @@ jobs:
           retention-days: 7
 
       - name: Run the truth add-back cuts E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:truth-add-back-cuts
       - name: Upload the truth add-back cuts report
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: truth-add-back-cuts-report
@@ -2292,6 +2302,61 @@ jobs:
         with:
           name: host-d1-statements-report
           path: .openbot-build/host-d1-statements/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write stale reads E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-stale-reads
+      - name: Upload the host D1 write stale reads report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-stale-reads-report
+          path: .openbot-build/host-d1-write-stale-reads/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write host writes E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-host-writes
+      - name: Upload the host D1 write host writes report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-host-writes-report
+          path: .openbot-build/host-d1-write-host-writes/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write host reads E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-host-reads
+      - name: Upload the host D1 write host reads report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-host-reads-report
+          path: .openbot-build/host-d1-write-host-reads/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write outer wiring E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-outer-wiring
+      - name: Upload the host D1 write outer wiring report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-outer-wiring-report
+          path: .openbot-build/host-d1-write-outer-wiring/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host D1 write RemoteControlPlane wiring E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-write-rcp-wiring
+      - name: Upload the host D1 write RemoteControlPlane wiring report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-write-rcp-wiring-report
+          path: .openbot-build/host-d1-write-rcp-wiring/report.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -2491,7 +2556,7 @@ jobs:
         if: steps.order.outputs.landing == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nightly-labs/openbot-laser-flow
+          repository: openbot-hub/openbot-laser-flow
           ssh-key: ${{ secrets.LASER_FLOW_DEPLOY_KEY }}
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false

@@ -164,7 +164,12 @@ function chunks<A>(values: readonly A[], size: number): A[][] {
 
 export type OutboxFlush =
   | { readonly copied: false }
-  | { readonly copied: true; readonly diverged: boolean; readonly bookmark: string | null };
+  | {
+      readonly copied: true;
+      readonly diverged: boolean;
+      readonly bookmark: string | null;
+      readonly database?: "host";
+    };
 
 type CopiedSession = { session_id: string; ended_at: number | null };
 
@@ -257,7 +262,7 @@ async function copyHostTruthGroupsOnHost(
       );
     }
     const bookmark = host.getBookmark();
-    return groups.map((group) => ({ copied: true, diverged: diverged(group, copied), bookmark }));
+    return groups.map((group) => ({ copied: true, diverged: diverged(group, copied), bookmark, database: "host" }));
   } catch {
     return groups.map(() => ({ copied: false }));
   }

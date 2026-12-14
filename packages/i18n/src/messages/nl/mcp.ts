@@ -71,6 +71,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Alleen het programma. Het starten leest dit veld niet als opdrachtregel, dus een woord als serve-sqlite hoort hieronder bij Argumenten.",
   "mcp.panel.arguments": "Argumenten",
+  "mcp.panel.argumentsDescription":
+    "Zet elk argument in een eigen rij, bijvoorbeeld -y in één rij en de pakketnaam in de volgende. Houd een mappad met spaties in één rij.",
   "mcp.panel.addArgument": "Argument toevoegen",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Argument {position} verwijderen",
