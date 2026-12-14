@@ -58,41 +58,45 @@ function capabilitiesWithoutElicitation(capabilities: DynamicRecord): DynamicRec
   return Object.fromEntries(Object.entries(capabilities).filter(([key]) => key !== "elicitation"));
 }
 
-export interface ApprovalRefusalRewriter {
+export interface JsonRpcRewriter {
   push: (chunk: string) => string;
   end: () => string;
 }
 
-export function approvalRefusalRewriter(
-  contentType: string | null,
-  serverUrl: string,
-  explanation: string,
-): ApprovalRefusalRewriter {
-  const type = contentType?.toLowerCase() ?? "";
-  const refusal: Refusal = { explanation, readsText: googleServer(serverUrl) };
-  if (type.includes("text/event-stream")) return eventStreamRewriter(refusal);
-  if (type.includes("json")) return jsonRewriter(refusal);
-  return { push: (chunk) => chunk, end: () => "" };
+type MessageRewrite = (message: DynamicRecord) => DynamicRecord;
+
+export function approvalRefusalRewrite(serverUrl: string, explanation: string): MessageRewrite {
+  const readsText = googleServer(serverUrl);
+  return (message) => {
+    const { error, result } = message;
+    if (isDynamicRecord(error) && isDynamicRecord(error.data) && hasElicitation(error.data.requiredCapabilities))
+      return { ...message, error: { ...error, message: explanation } };
+    if (readsText && isDynamicRecord(result) && result.isError === true && refusesForApproval(result.content))
+      return { ...message, result: { ...result, content: [{ type: "text", text: explanation }] } };
+    return message;
+  };
 }
 
-interface Refusal {
-  explanation: string;
-  readsText: boolean;
+export function jsonRpcRewriter(contentType: string | null, rewrite: MessageRewrite): JsonRpcRewriter {
+  const type = contentType?.toLowerCase() ?? "";
+  if (type.includes("text/event-stream")) return eventStreamRewriter(rewrite);
+  if (type.includes("json")) return jsonRewriter(rewrite);
+  return { push: (chunk) => chunk, end: () => "" };
 }
 
 function googleServer(url: string): boolean {
   return URL.canParse(url) && new URL(url).hostname.endsWith(".googleapis.com");
 }
 
-function eventStreamRewriter(refusal: Refusal): ApprovalRefusalRewriter {
+function eventStreamRewriter(rewrite: MessageRewrite): JsonRpcRewriter {
   let pending = "";
   const take = (final: boolean) => {
     let output = "";
     for (let match = EVENT_END.exec(pending); match; match = EVENT_END.exec(pending)) {
-      output += explainedEvent(pending.slice(0, match.index), refusal) + match[0];
+      output += rewrittenEvent(pending.slice(0, match.index), rewrite) + match[0];
       pending = pending.slice(match.index + match[0].length);
     }
-    if (final && pending) output += explainedEvent(pending, refusal);
+    if (final && pending) output += rewrittenEvent(pending, rewrite);
     if (final) pending = "";
     return output;
   };
@@ -107,19 +111,19 @@ function eventStreamRewriter(refusal: Refusal): ApprovalRefusalRewriter {
 
 const EVENT_END = /\r\n\r\n|\n\n|\r\r/u;
 
-function explainedEvent(event: string, refusal: Refusal): string {
+function rewrittenEvent(event: string, rewrite: MessageRewrite): string {
   const lines = event.split(/\r\n|\n|\r/u);
   const data = lines.filter((line) => line.startsWith("data:"));
   if (data.length === 0) return event;
-  const explained = explainedJson(
+  const rewritten = rewrittenJson(
     data.map((line) => line.slice("data:".length).replace(/^ /u, "")).join("\n"),
-    refusal,
+    rewrite,
   );
-  if (explained === null) return event;
-  return [...lines.filter((line) => !line.startsWith("data:")), `data: ${explained}`].join("\n");
+  if (rewritten === null) return event;
+  return [...lines.filter((line) => !line.startsWith("data:")), `data: ${rewritten}`].join("\n");
 }
 
-function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
+function jsonRewriter(rewrite: MessageRewrite): JsonRpcRewriter {
   let pending: string | null = "";
   return {
     push: (chunk) => {
@@ -132,7 +136,7 @@ function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
     },
     end: () => {
       if (pending === null) return "";
-      const output = explainedJson(pending, refusal) ?? pending;
+      const output = rewrittenJson(pending, rewrite) ?? pending;
       pending = null;
       return output;
     },
@@ -141,7 +145,7 @@ function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
 
 const JSON_REWRITE_LIMIT = 1024 * 1024;
 
-function explainedJson(text: string, refusal: Refusal): string | null {
+function rewrittenJson(text: string, rewrite: MessageRewrite): string | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -150,18 +154,9 @@ function explainedJson(text: string, refusal: Refusal): string | null {
   }
   const messages: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
   if (!messages.every(isDynamicRecord)) return null;
-  const explained = messages.map((message) => explainedMessage(message, refusal));
-  if (explained.every((message, index) => message === messages[index])) return null;
-  return JSON.stringify(Array.isArray(parsed) ? explained : explained[0]);
-}
-
-function explainedMessage(message: DynamicRecord, refusal: Refusal): DynamicRecord {
-  const { error, result } = message;
-  if (isDynamicRecord(error) && isDynamicRecord(error.data) && hasElicitation(error.data.requiredCapabilities))
-    return { ...message, error: { ...error, message: refusal.explanation } };
-  if (refusal.readsText && isDynamicRecord(result) && result.isError === true && refusesForApproval(result.content))
-    return { ...message, result: { ...result, content: [{ type: "text", text: refusal.explanation }] } };
-  return message;
+  const rewritten = messages.map(rewrite);
+  if (rewritten.every((message, index) => message === messages[index])) return null;
+  return JSON.stringify(Array.isArray(parsed) ? rewritten : rewritten[0]);
 }
 
 function refusesForApproval(content: unknown): boolean {

@@ -8,8 +8,14 @@ import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/l
 import { Effect, Semaphore } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import type { McpToolMeter } from "./google-mcp-usage";
-import { type ApprovalRefusalRewriter, approvalRefusalRewriter, withoutElicitation } from "./mcp-approval-filter";
+import {
+  approvalRefusalRewrite,
+  type JsonRpcRewriter,
+  jsonRpcRewriter,
+  withoutElicitation,
+} from "./mcp-approval-filter";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
+import { repairToolListMessage } from "./mcp-tool-schemas";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
 
@@ -47,7 +53,7 @@ export interface McpOAuthProxySettingsStore {
 export interface McpOAuthProxyTarget {
   url: string;
   headers: ReadonlyArray<{ key: string; value: string }>;
-  token: string;
+  token: string | null;
   meter?: McpToolMeter;
 }
 
@@ -59,6 +65,7 @@ export interface McpOAuthProxyOptions {
   signInEnded: (url: string) => boolean;
   googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
   hidesElicitation?: (agentKey: string) => boolean;
+  repairsToolLists?: (agentKey: string) => boolean;
   client?: McpOAuthProxyClient;
 }
 
@@ -247,6 +254,10 @@ export class McpOAuthProxy {
     const body =
       named && hidesForms ? yield* mcpSync(() => withoutElicitation(named, request.headers["content-type"])) : named;
     const explainsRefusals = hidesForms && toolCallNames(body).length > 0;
+    const repairsTools =
+      agentKey !== null &&
+      this.#options.repairsToolLists?.(agentKey) === true &&
+      jsonRpcRequests(body).requests.some(({ method }) => method === "tools/list");
     const tools = target.meter ? toolCallNames(body) : [];
     const overLimit = target.meter && tools.length > 0 ? yield* target.meter.take(tools) : null;
     if (overLimit) {
@@ -264,7 +275,7 @@ export class McpOAuthProxy {
       logger.warn("Google limited the tool calls of an MCP server.");
       return answerRequests(response, body, target.meter.limitedMessage);
     }
-    if (upstream instanceof Response && upstream.status === 403) {
+    if (upstream instanceof Response && upstream.status === 403 && token !== null) {
       const scope = insufficientScopeChallenge(upstream.headers.get("www-authenticate") ?? "");
       if (scope !== undefined) {
         yield* discard(upstream);
@@ -307,12 +318,16 @@ export class McpOAuthProxy {
       return;
     }
     const stream = upstream.body;
+    const rewrites = [
+      ...(explainsRefusals
+        ? [approvalRefusalRewrite(target.url, sourceText("error.backend.mcpApprovalUnavailable"))]
+        : []),
+      ...(repairsTools ? [repairToolListMessage] : []),
+    ];
     const rewriter =
-      explainsRefusals && upstream.ok
-        ? approvalRefusalRewriter(
-            upstream.headers.get("content-type"),
-            target.url,
-            sourceText("error.backend.mcpApprovalUnavailable"),
+      upstream.ok && rewrites.length > 0
+        ? jsonRpcRewriter(upstream.headers.get("content-type"), (message) =>
+            rewrites.reduce((rewritten, rewrite) => rewrite(rewritten), message),
           )
         : null;
     yield* mcpCall(() => pipeBody(stream, response, controller.signal, rewriter));
@@ -325,9 +340,9 @@ export class McpOAuthProxy {
     method: string,
     body: Buffer | null,
     controller: AbortController,
-  ): Effect.fn.Return<{ answer: Response | UpstreamRefusal; token: string }, McpOperationError> {
+  ): Effect.fn.Return<{ answer: Response | UpstreamRefusal; token: string | null }, McpOperationError> {
     const first = yield* send(target, target.token, request, method, body, controller);
-    if (first.status !== 401) return { answer: first, token: target.token };
+    if (first.status !== 401 || target.token === null) return { answer: first, token: target.token };
     yield* discard(first);
     const renewed = yield* this.#options.refresh(target.url, target.token);
     if (!renewed) return { answer: { challengeError: challengeError(first), renewed: false }, token: target.token };
@@ -441,7 +456,7 @@ const readBody = Effect.fn("McpOAuthProxy.readBody")(function* (request: Incomin
 
 const send = Effect.fn("McpOAuthProxy.send")(function* (
   target: McpOAuthProxyTarget,
-  token: string,
+  token: string | null,
   request: IncomingMessage,
   method: string,
   body: Buffer | null,
@@ -471,10 +486,10 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
   }
 });
 
-function upstreamHeaders(target: McpOAuthProxyTarget, token: string, request: IncomingMessage): Headers {
+function upstreamHeaders(target: McpOAuthProxyTarget, token: string | null, request: IncomingMessage): Headers {
   const headers = new Headers();
   for (const { key, value } of target.headers) {
-    if (key.trim().toLowerCase() !== "authorization") headers.set(key.trim(), value);
+    if (token === null || key.trim().toLowerCase() !== "authorization") headers.set(key.trim(), value);
   }
   for (const [name, value] of Object.entries(request.headers)) {
     if (
@@ -483,7 +498,7 @@ function upstreamHeaders(target: McpOAuthProxyTarget, token: string, request: In
     )
       headers.set(name, value);
   }
-  headers.set("authorization", `Bearer ${token}`);
+  if (token !== null) headers.set("authorization", `Bearer ${token}`);
   return headers;
 }
 
@@ -529,7 +544,7 @@ async function pipeBody(
   body: ReadableStream<Uint8Array>,
   response: ServerResponse,
   signal: AbortSignal,
-  rewriter: ApprovalRefusalRewriter | null = null,
+  rewriter: JsonRpcRewriter | null = null,
 ) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -635,6 +650,7 @@ type JsonRpcId = string | number | null;
 
 interface JsonRpcRequest {
   id: JsonRpcId;
+  method: string;
   tool: string | null;
   stateless: boolean;
 }
@@ -653,7 +669,7 @@ function jsonRpcRequests(body: Buffer | null): { batch: boolean; requests: JsonR
       isDynamicRecord(item) &&
       isString(item.method) &&
       (isString(item.id) || typeof item.id === "number" || item.id === null)
-        ? [{ id: item.id, tool: toolName(item), stateless: statelessRevision(item) }]
+        ? [{ id: item.id, method: item.method, tool: toolName(item), stateless: statelessRevision(item) }]
         : [],
     ),
   };

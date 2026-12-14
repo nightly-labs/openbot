@@ -129,6 +129,7 @@ export interface AgentMcpServers {
   redact(text: string): string;
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
+  repairsToolLists(agentId: string): boolean;
   callTool(
     config: McpServerConfig,
     name: string,
@@ -220,6 +221,7 @@ export function mcpServersFromGateway(
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
+    repairsToolLists: (agentId) => gateway.repairsToolLists(agentId),
     callTool: (config, name, args, agentId) =>
       prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args, agentId).pipe(toToolFailure))),
   };
@@ -492,9 +494,20 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
   return found.filter((entry) => entry !== null);
 });
 
+const LEFT_OUT_TOOLS_NEXT =
+  "The server describes the input of the tools in leftOutTools in a form that Claude Code refuses, so OpenBot leaves them out and the other tools work. Tell the user that these tools stay unavailable until the maker of the server fixes them.";
+
+function toolRepairs(servers: AgentMcpServers, agentId: string | undefined, outcome: McpProbeOutcome) {
+  if (agentId === undefined || !servers.repairsToolLists(agentId)) return {};
+  return {
+    ...(outcome.repairedTools?.length ? { repairedTools: outcome.repairedTools } : {}),
+    ...(outcome.droppedTools?.length ? { leftOutTools: outcome.droppedTools, next: LEFT_OUT_TOOLS_NEXT } : {}),
+  };
+}
+
 const report = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
-  call: Pick<McpServerToolCall, "requestSignIn">,
+  call: Pick<McpServerToolCall, "requestSignIn"> & { agentId?: string },
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   justSaved: boolean,
@@ -509,6 +522,7 @@ const report = Effect.fnUntraced(function* (
       tools: outcome.tools,
       ...(justSaved ? { appliesFrom: "the next turn of each agent" } : {}),
       ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : {}),
+      ...toolRepairs(servers, call.agentId, outcome),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);
