@@ -153,6 +153,10 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
   return provider === "codex" && /\bAudio input is not (?:available|supported)\b/i.test(message);
 }
 
+function isCodexUnreadableAudio(provider: AgentProvider, message: string): boolean {
+  return provider === "codex" && /\bcouldn['’]t read the audio input\b/i.test(message);
+}
+
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
@@ -291,6 +295,7 @@ export function refusedSessionFailure(
   if (isCodexBareBadRequest(provider, message))
     return sourceText("error.provider.codexRequestRefused", { provider: providerLabel(provider) });
   if (isCodexRefusedAudio(provider, message)) return sourceText("error.provider.codexAudioRefused");
+  if (isCodexUnreadableAudio(provider, message)) return sourceText("error.provider.codexAudioUnreadable");
   if (isImageTooSmallDiagnostic(message))
     return sourceText("error.provider.imageTooSmall", { provider: providerLabel(provider) });
   if (isImageTooLargeDiagnostic(message))
