@@ -285,9 +285,9 @@ export class DrainScheduler {
       isWaiting: (key) => {
         const lane = laneOf(key);
         return (
-          this.#mayStartNow(lane) &&
+          this.#mailbox.nextQueued(lane.agentId, lane.taskId) !== null &&
           this.#memory.mayDrain(lane.agentId) &&
-          this.#mailbox.nextQueued(lane.agentId, lane.taskId) !== null
+          this.#mayStartNow(lane)
         );
       },
       head: (key) => {
