@@ -2,7 +2,7 @@ import type { AgentTask } from "@openbot/contracts/ipc";
 import { isAgentTaskOpen, TASKS_CLOSED_SHOWN } from "@openbot/team-client/agent-tasks";
 import type { MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
 
-export const THREADS_PER_AGENT = 3;
+const THREADS_PER_AGENT = 3;
 
 export type ThreadLiveState = "needsYou" | "working" | "unread" | "problem" | "waiting" | null;
 
@@ -79,7 +79,7 @@ function taskItem(task: AgentTask, signals: ThreadSignals, placement: ThreadPlac
   return { kind: "task", key: task.id, task, unread: of.unread(task), wait: of.wait(task), placement };
 }
 
-export function threadAgentGroups(tasks: readonly AgentTask[], signals: ThreadSignals): ThreadAgentGroup[] {
+function threadAgentGroups(tasks: readonly AgentTask[], signals: ThreadSignals): ThreadAgentGroup[] {
   const of = signalsOf(signals);
   const order = byAttention(signals);
   const byAgent = new Map<string, AgentTask[]>();

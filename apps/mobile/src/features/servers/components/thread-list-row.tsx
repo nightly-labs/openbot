@@ -26,7 +26,7 @@ const ARCHIVED_AVATAR = 22;
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const TITLE_IN = FadeIn.duration(260).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
 
-export interface ThreadRowMenu {
+interface ThreadRowMenu {
   actions: MenuAction[];
   onAction: (task: AgentTask, id: string) => void;
 }
