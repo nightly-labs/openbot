@@ -126,7 +126,7 @@ export function claudeCompactionCutPoint(transcript: string): string | null {
   return cutUuid === undefined || compactedAfter(entries, cutUuid) ? null : cutUuid;
 }
 
-export function claudeForkedOrigin(entry: Entry): { sessionId: string; messageUuid: string } | null {
+function claudeForkedOrigin(entry: Entry): { sessionId: string; messageUuid: string } | null {
   const sessionId = getString(entry.forkedFrom, "sessionId");
   const messageUuid = getString(entry.forkedFrom, "messageUuid");
   return sessionId !== null && messageUuid !== null ? { sessionId, messageUuid } : null;
