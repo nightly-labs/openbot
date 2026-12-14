@@ -515,8 +515,14 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+function takeArgument(argv: string[], argument: string): boolean {
+  const count = argv.length;
+  argv.splice(0, count, ...argv.filter((value) => value !== argument));
+  return argv.length < count;
+}
+
 let services: ApplicationServices | null = null;
-let screenAskRequestedAtStart = process.argv.includes(SCREEN_ASK_COMMAND_ARGUMENT);
+let screenAskRequestedAtStart = takeArgument(process.argv, SCREEN_ASK_COMMAND_ARGUMENT);
 let activeRemotePrincipalId: string | null = null;
 let centralAuthGeneration = 0;
 let activeAnalyticsPrincipalId: string | null = null;
