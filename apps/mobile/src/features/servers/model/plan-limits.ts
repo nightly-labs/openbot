@@ -186,7 +186,7 @@ export const PLAN_LIMIT_RESET_FORMAT: Intl.DateTimeFormatOptions = {
 export function planLimitResetDate(window: Pick<PlanLimitWindow, "resetsAt">): Date | null {
   if (window.resetsAt === null) return null;
   const date = new Date(window.resetsAt * 1_000);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return date.getTime() > Date.now() ? date : null;
 }
 
 export function planLimitWindowKey(window: PlanLimitWindow, index: number): string {
