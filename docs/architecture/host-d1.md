@@ -969,7 +969,6 @@ It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
 | Done: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`closeAccount`) |
 | Done: write a pending session, then the link use, then activate the session, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
 | Done: read the auth state first, then write the copy on the host, then the end events from the copy result. Test: `test:host-d1-truth-copy-order`. | `host-truth-outbox.ts` (the truth copy and its end events) |
-| Not done: needs a host outbox. See [Host removal and owner change](#host-removal-and-owner-change). | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 | Done: write the apps changes to `host_apps_changes` in the host batch; the drain moves them to the main D1. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 
 #### Truth copy in `write` mode
