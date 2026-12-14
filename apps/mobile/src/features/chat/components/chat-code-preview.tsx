@@ -21,7 +21,7 @@ import { CODE_LAYOUT_STYLE, CODE_TEXT_STYLE, MIRROR_IN_RTL } from "@/shared/lib/
 import HtmlPreview from "./html-preview.dom";
 import { RemoteContentHold } from "./remote-content-hold";
 import { useHistoryShown } from "./use-history-shown";
-import { useListSettled } from "./use-list-settled";
+import { usePreviewReady } from "./use-list-settled";
 
 const EXCERPT_LINES = 4;
 const PRESS_EASING = cubicBezier(0.23, 1, 0.32, 1);
@@ -49,7 +49,7 @@ export const ChatCodePreview = memo(function ChatCodePreview({
 }) {
   const { t } = useText();
   const reducedMotion = useReducedMotion();
-  const settled = useListSettled();
+  const settled = usePreviewReady();
   const historyShown = useHistoryShown();
   const [themeMuted, themeForeground] = useThemeColor(["muted", "foreground"]);
   const muted = tone?.muted ?? themeMuted;

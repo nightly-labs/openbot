@@ -172,6 +172,7 @@ import {
   getHostTimezone,
   getHostUpdateEarlyAccess,
   getHostUpdateStatus,
+  getHostVoiceAudio,
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
@@ -195,6 +196,7 @@ import {
   setHostTimezone,
   setHostUpdateEarlyAccess,
   setHostUpdateSettings,
+  setHostVoiceAudio,
   startHostUpdate,
   stopHostBackgroundProcess,
   updateAgentAdminSettings,
@@ -279,6 +281,7 @@ import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
 import { actionToast } from "../../action-toast";
+import { useAgentPointer } from "../../agent-pointer";
 import { desktopAnalytics } from "../../analytics";
 import { collectThreadMessageMatches, formatMessageTime, toAgentMessage } from "../../app-message-projection";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
@@ -427,6 +430,7 @@ import type { HostProviderEnvironmentCalls } from "../settings/provider-environm
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
+import type { HostVoiceAudioCalls } from "../settings/provider-voice-audio";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -1524,6 +1528,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       };
     },
     githubConnector: githubPort,
+    hostId: () => workspace.state.host?.hostId,
     attachmentMedia: runtime.attachmentMedia,
     previewMedia: workflowPreviews,
     download: (attachmentId) => workspace.runtime.download(attachmentId),
@@ -2222,6 +2227,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostPromptSuggestions(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostVoiceAudioCalls: HostVoiceAudioCalls = {
+    getVoiceAudio: async (serverId) =>
+      runTeamEffect(getHostVoiceAudio(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setVoiceAudio: async (change, serverId) =>
+      runTeamEffect(setHostVoiceAudio(hostRequest(serverId), change).pipe(Effect.mapError((error) => error.cause))),
+  };
   const hostClaudeUserSetupCalls: HostClaudeUserSetupCalls = {
     getClaudeUserSetup: (serverId) =>
       hostRequest(serverId)("POST", CLAUDE_USER_SETUP_ROUTES.settings, decodeClaudeUserSetupResponse, {}),
@@ -2635,6 +2646,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const firstAgent = () => workspace.state.agentsLoaded && workspace.profiles().length === 0 && createSupported();
   const agentFormOpen = () => creating() || (firstAgent() && !channelOpen());
   const agentChatOpen = () => !tasksOpen() && !agentFormOpen() && !channelOpen() && !noHost() && !hostOffline();
+  useAgentPointer(() => (agentChatOpen() && !pageCovered() ? workspace.selected() : undefined));
   const [serverSetupChoices, setServerSetupChoices] = createSignal<Record<string, CreationPreference>>({});
   const serverSetupChoice = () => {
     const id = server()?.id;
@@ -4393,6 +4405,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
+                        voiceAudio={{ calls: hostVoiceAudioCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
@@ -4871,12 +4884,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId) => {
+                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId, voiceRecordingDraftId) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId);
+                    return workspace.send(id, text, attachments, replyTo, clientMessageId, voiceRecordingDraftId);
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

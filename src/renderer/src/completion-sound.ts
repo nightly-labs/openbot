@@ -69,10 +69,15 @@ export function unlockCompletionSound(): void {
 
 let preparing = false;
 
+function whenIdle(callback: () => void): void {
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(callback);
+  else window.setTimeout(callback, 0);
+}
+
 export function prepareCompletionSound(): void {
   if (completionAudioContext || preparing || readTaskSound() !== "classic") return;
   preparing = true;
-  requestIdleCallback(() => {
+  whenIdle(() => {
     preparing = false;
     try {
       completionAudioContext ??= new AudioContext();

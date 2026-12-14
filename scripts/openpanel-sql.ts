@@ -79,6 +79,8 @@ const PRESETS: Record<string, Preset> = {
       "main_loop_delay_ms_p95",
       "main_loop_delay_ms_max",
       "total_rss_mb_p95",
+      "main_js_heap_mb_p95",
+      "main_js_heap_mb_max",
       "total_cpu_pct_p95",
       "window_rss_mb_p95",
       "window_js_heap_mb_p95",

@@ -609,13 +609,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "음성 서버를 제거할 수 없어요.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot은 일회용 토큰으로 음성을 ElevenLabs에 스트리밍하고, ElevenLabs가 계정에 요금을 청구해요. 키는 이 휴대폰에 남아 있어요.",
-  "mobile.settings.agents.title": "에이전트",
-  "mobile.settings.agents.serversFooter": "서버를 선택하세요. 소유자나 관리자인 서버만 여기에 표시돼요.",
   "mobile.settings.agents.offline": "에이전트 설정을 변경하려면 이 서버에 연결하세요.",
   "mobile.settings.agents.loadFailed": "에이전트를 읽을 수 없어요.",
   "mobile.settings.agents.defaults": "기본값",
-  "mobile.settings.agents.defaultsFooter": "에이전트별로 따로 바꾸지 않으면 이 기본값을 따라요.",
-  "mobile.settings.agents.value": "기본값: {value}",
   "mobile.settings.agents.on": "켜짐",
   "mobile.settings.agents.off": "꺼짐",
   "mobile.settings.agents.count": "{total}개 중 {on}개 켜짐",

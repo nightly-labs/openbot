@@ -234,6 +234,9 @@ export const messages = {
   "agentSettings.links.files": "Dosyalar",
   "agentSettings.links.routines": "Rutinler",
   "agentSettings.links.routinesCount": { one: "{count} yapılandırılmış", other: "{count} yapılandırılmış" },
+  "agentSettings.checkIn.label": "Kendiliğinden kontrol eder",
+  "agentSettings.checkIn.routineName": "Kontrol",
+  "agentSettings.checkIn.failed": "Kontrol değiştirilemedi. Tekrar deneyin.",
   "agentSettings.runtime.workspaceNote":
     "Yalnızca çalışma alanı seçeneği, yazma işlemlerini bu ajanın çalışma alanı, paylaşılan klasör ve geçici klasörlerle sınırlar. Okuma ve ağ erişimi açık kalır.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Dışarıya yazması gereken bir komut önce size sorar.",

@@ -79,6 +79,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "Это подключение не поддерживает скрытие агентов.",
   "error.team.agentColorsUnsupported": "Это подключение не поддерживает цвета агентов.",
   "error.team.agentVoicesUnsupported": "Это подключение не поддерживает голоса агентов.",
+  "error.team.voiceAudioUnsupported": "Это подключение не может отправлять голосовые записи моделям.",
   "error.team.chatColorsUnsupported": "Это подключение не поддерживает цвета чата.",
   "error.team.routineRunPlaceUnsupported": "Это подключение не может изменить, где выполняется регулярная задача.",
   "error.team.routinePauseReasonsUnsupported":

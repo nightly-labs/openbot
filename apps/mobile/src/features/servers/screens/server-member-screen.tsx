@@ -7,6 +7,7 @@ import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
+import { useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
 import { useServerMembers } from "@/features/servers/model/use-server-members";
 import { memberRoleNames, useServerRoles } from "@/features/servers/model/use-server-roles";
 import {
@@ -16,6 +17,7 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
@@ -35,6 +37,8 @@ export function ServerMemberScreen() {
   }>();
   const { server, teamDirectory, canManage, members, invites, action, perform } = useServerMembers(serverId);
   const roles = useServerRoles(serverId);
+  const hostedServerIds = useOwnerHostedServerIds(server);
+  const canTransferOwnership = useMobileWorkspaceSelector((workspace) => workspace.canTransferOwnership(serverId));
   const [roleFailure, setRoleFailure] = useState<unknown>();
   const member = membershipId
     ? members.data?.find((candidate) => candidate.membershipId === membershipId && candidate.status === "active")
@@ -95,6 +99,8 @@ export function ServerMemberScreen() {
     const manageable = canManage && member.role !== "owner" && !self;
     const memberRole = member.role;
     const memberRoles = memberRoleNames(roles.list, member.membershipId);
+    const transfersOwnership =
+      self && member.role === "owner" && canTransferOwnership && !hostedServerIds?.has(server.id);
     return (
       <SettingsContent>
         <Identity
@@ -106,7 +112,7 @@ export function ServerMemberScreen() {
           footer={
             manageable
               ? t("mobile.server.members.roleHint")
-              : member.role === "owner"
+              : member.role === "owner" && !transfersOwnership
                 ? t("mobile.server.members.ownerHint")
                 : undefined
           }
@@ -185,6 +191,15 @@ export function ServerMemberScreen() {
               }
             >
               <Typography.Paragraph>{t("mobile.server.roles.title")}</Typography.Paragraph>
+            </SettingsRow>
+          </SettingsSection>
+        ) : null}
+        {transfersOwnership ? (
+          <SettingsSection footer={t("mobile.server.ownerTransfer.lede")}>
+            <SettingsRow
+              onPress={() => router.push({ pathname: "/server-settings/owner-transfer", params: { serverId } })}
+            >
+              <Typography.Paragraph>{t("mobile.server.route.ownerTransfer")}</Typography.Paragraph>
             </SettingsRow>
           </SettingsSection>
         ) : null}

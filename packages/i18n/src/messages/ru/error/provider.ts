@@ -493,6 +493,8 @@ export const messages = {
     "{provider} заблокировал это сообщение из-за своих правил безопасности. Если {provider} блокирует и ваши следующие сообщения, начните новый чат.",
   "error.provider.codexAudioRefused":
     "Эта модель не может слушать аудио, поэтому она не приняла звук в этом чате. OpenBot начал новый сеанс Codex с историей чата. Чтобы продолжить, отправьте запрос снова и попросите агента работать без звука. Чтобы проверить звук, выберите в меню моделей агента модель, которая может слушать аудио.",
+  "error.provider.codexAudioUnreadable":
+    "Модель не смогла прочитать звук в этом чате. OpenBot начал новый сеанс Codex с историей чата. Попробуйте снова. Если вы отправили аудиофайл, отправьте другой.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex не смог загрузить настройки вашего аккаунта ChatGPT, поэтому агент остановился. Повторите попытку. Если он снова остановится, выберите «Переподключить» для ChatGPT в разделе «Настройки сервера → Провайдеры».",
   "error.provider.imageTooSmall":
@@ -710,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "Чтобы продолжить, войдите в Muse на компьютере-хосте.",
   "error.provider.inceptionSignIn": "Чтобы продолжить, добавьте ключ API Inception.",
   "error.provider.deepseekSignIn": "Добавьте ключ API DeepSeek, чтобы продолжить.",
+  "error.provider.openrouterKeyLimit":
+    "Этот запрос превышает лимит расходов для сохранённого ключа API OpenRouter. Проверьте лимит на странице Keys в OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Активные запросы достигли временного лимита расходов OpenRouter. Подождите немного и повторите попытку.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter отклонил этот запрос. В OpenRouter проверьте лимит ключа API в разделе Keys и баланс в разделе Credits. Можно также попробовать более дешёвую модель.",
   "error.provider.openrouterSignIn": "Добавьте ключ API OpenRouter, чтобы продолжить.",
   "error.provider.terminalLoginFailed":
     "Не удалось открыть терминал для входа. Откройте CLI провайдера на этом хосте, войдите там, затем обновите список провайдеров.",

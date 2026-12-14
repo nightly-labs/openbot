@@ -8,7 +8,40 @@ export const VOICE_AUDIO_LIMITS = {
   maximumSeconds: 600,
   maximumWavBytes: 19_200_044,
   maximumRecordingBytes: 1_048_576,
+  maximumVoiceMessageWavBytes: 3_840_044,
 } as const;
+
+export interface VoiceAudioSetting {
+  available: string[];
+  enabled: string[];
+}
+
+export interface SetVoiceAudioInput {
+  provider: string;
+  enabled: boolean;
+}
+
+const VOICE_AUDIO_PROVIDER_LIMIT = 200;
+
+function isVoiceAudioProviders(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= VOICE_AUDIO_PROVIDER_LIMIT &&
+    value.every((provider) => isBoundedString(provider, 128) && provider.length > 0)
+  );
+}
+
+export function decodeVoiceAudioSetting(value: unknown): VoiceAudioSetting {
+  if (!isDynamicRecord(value) || !isVoiceAudioProviders(value.available) || !isVoiceAudioProviders(value.enabled))
+    throw new Error("Invalid voice audio setting.");
+  return { available: [...value.available], enabled: [...value.enabled] };
+}
+
+export function decodeSetVoiceAudioInput(value: unknown): SetVoiceAudioInput {
+  if (!isDynamicRecord(value) || !isBoundedString(value.provider, 128) || !value.provider || !isBoolean(value.enabled))
+    throw new Error("Invalid voice audio change.");
+  return { provider: value.provider, enabled: value.enabled };
+}
 
 export interface VoiceTranscriptionInput {
   audio: Uint8Array;

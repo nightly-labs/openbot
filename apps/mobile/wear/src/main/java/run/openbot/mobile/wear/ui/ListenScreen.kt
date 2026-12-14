@@ -73,8 +73,8 @@ fun ListenScreen(recipient: Recipient, reply: String, onDone: () -> Unit) {
         WatchIcon(R.drawable.ui_stop, size = 24.dp)
       }
     },
-  ) {
-    item {
+  ) { spec ->
+    roundItem(spec) {
       Text(
         recipient.name,
         style = MaterialTheme.typography.titleSmall,
@@ -83,8 +83,8 @@ fun ListenScreen(recipient: Recipient, reply: String, onDone: () -> Unit) {
         textAlign = TextAlign.Center,
       )
     }
-    item { RecipientAvatar(recipient, 40.dp) }
-    item {
+    roundItem(spec) { RecipientAvatar(recipient, 40.dp) }
+    roundItem(spec) {
       Row(
         Modifier.padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

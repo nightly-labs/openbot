@@ -35,6 +35,7 @@ export type ShortcutOverrides = Partial<Record<ShortcutCommand, ShortcutChord>>;
 export interface ShortcutEnvironment {
   readonly platform: TalkKeyPlatform;
   readonly browser: boolean;
+  readonly development?: boolean;
 }
 
 type ShortcutModifiers = Partial<Pick<TalkKey, "ctrl" | "alt" | "shift" | "meta">> & { readonly primary?: true };
@@ -115,7 +116,9 @@ export function fixedShortcutChords(fixed: FixedShortcut, environment: ShortcutE
 
 export function defaultShortcut(command: ShortcutCommand, environment: ShortcutEnvironment): ShortcutChord {
   const defaults = DEFAULTS[command];
-  return environment.platform === "darwin" ? defaults.mac : defaults.other;
+  const shortcut = environment.platform === "darwin" ? defaults.mac : defaults.other;
+  if (command === "askScreen" && environment.development && !environment.browser) return { ...shortcut, shift: true };
+  return shortcut;
 }
 
 export function resolveShortcut(

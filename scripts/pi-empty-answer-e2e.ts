@@ -265,9 +265,19 @@ try {
   if (unreadBody.lastAnswer !== "Done.")
     report.failures.push(`an unread request body: the last answer is ${JSON.stringify(unreadBody.lastAnswer)}.`);
 
+  const keyLimit = sourceText("error.provider.openrouterKeyLimit");
+  const temporaryLimit = sourceText("error.provider.openrouterInFlightBudget");
+  const creditLimit = sourceText("error.provider.openrouterCreditLimit");
+  expect("a key limit", await runCase("KEY-CAP"), "failed", [keyLimit]);
+  expect("a key limit with a token count", await runCase("KEY-METADATA"), "failed", [keyLimit]);
+  expect("a temporary limit", await runCase("TEMPORARY-BUDGET"), "failed", [temporaryLimit]);
+  expect("an unspecified limit", await runCase("UNKNOWN-BUDGET"), "failed", [creditLimit]);
+  expect("a reply that costs too much", await runCase("REPLY-COST"), "failed", [creditLimit]);
+  expect("an answer after a refusal", await runCase("RECOVERED"), "completed", [], "Done.");
+
   const failureNotices = (messages: readonly { itemType?: string | undefined; text: string }[]) =>
     messages.filter((message) => message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE).map((message) => message.text);
-  const expectedNotices = [NO_ANSWER, NO_ANSWER];
+  const expectedNotices = [NO_ANSWER, NO_ANSWER, keyLimit, keyLimit, temporaryLimit, creditLimit, creditLimit];
   report.failureNotices.stored = failureNotices(
     database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages,
   );
@@ -282,9 +292,16 @@ try {
   const readText = read.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");
   const page = JSON.parse(readText);
   const entries: unknown[] = isDynamicRecord(page) && Array.isArray(page.messages) ? page.messages : [];
-  report.failureNotices.history = entries.flatMap((entry) =>
-    isDynamicRecord(entry) && entry.author === "system" && entry.text === NO_ANSWER ? [NO_ANSWER] : [],
-  );
+  report.failureNotices.history = entries
+    .toReversed()
+    .flatMap((entry) =>
+      isDynamicRecord(entry) &&
+      entry.author === "system" &&
+      typeof entry.text === "string" &&
+      expectedNotices.includes(entry.text)
+        ? [entry.text]
+        : [],
+    );
   await runCauseEffect(agents.stop());
   database.close();
   const reopened = new OpenBotDatabase(userData);

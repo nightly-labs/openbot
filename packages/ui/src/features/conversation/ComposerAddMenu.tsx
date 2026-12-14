@@ -1,5 +1,4 @@
 import {
-  AudioLines,
   CircleDot,
   DropdownMenu,
   File,
@@ -24,7 +23,6 @@ export interface ComposerAddMenuProps {
   onPickSkill?: (() => void) | undefined;
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
-  onVoice?: (() => void) | undefined;
   newChat?:
     | {
         agent: Pick<AgentProfile, "name" | "avatarSeed" | "avatarHue" | "avatarUrl">;
@@ -106,45 +104,30 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
                 </DropdownMenu.Item>
               )}
             </Show>
-            <Show when={props.onSideQuestion}>
-              {(open) => (
-                <>
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Item
-                    onSelectAfterClose={() => {
-                      requestAnimationFrame(() => open()());
-                    }}
-                  >
-                    <MessageCircleQuestionMark aria-hidden="true" />
-                    <span>{t("conversation.sidePanel.pane.question")}</span>
-                  </DropdownMenu.Item>
-                </>
-              )}
+            <Show when={props.onSideQuestion || props.newChat}>
+              <DropdownMenu.Separator />
             </Show>
-            <Show when={props.onVoice}>
+            <Show when={props.onSideQuestion}>
               {(open) => (
                 <DropdownMenu.Item
                   onSelectAfterClose={() => {
                     requestAnimationFrame(() => open()());
                   }}
                 >
-                  <AudioLines aria-hidden="true" />
-                  <span>{t("conversation.sidePanel.pane.voice")}</span>
+                  <MessageCircleQuestionMark aria-hidden="true" />
+                  <span>{t("conversation.sidePanel.pane.question")}</span>
                 </DropdownMenu.Item>
               )}
             </Show>
             <Show when={props.newChat}>
               {(newChat) => (
-                <>
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Item
-                    disabled={newChat().disabled ?? false}
-                    onSelectAfterClose={() => setConfirmingNewChat(true)}
-                  >
-                    <MessageCirclePlus aria-hidden="true" />
-                    <span>{t("composer.newChat.action")}</span>
-                  </DropdownMenu.Item>
-                </>
+                <DropdownMenu.Item
+                  disabled={newChat().disabled ?? false}
+                  onSelectAfterClose={() => setConfirmingNewChat(true)}
+                >
+                  <MessageCirclePlus aria-hidden="true" />
+                  <span>{t("composer.newChat.action")}</span>
+                </DropdownMenu.Item>
               )}
             </Show>
           </DropdownMenu.Content>

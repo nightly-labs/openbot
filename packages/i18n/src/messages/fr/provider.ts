@@ -337,6 +337,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Appuyez sur Tab pour l’utiliser. Chaque suggestion utilise une courte requête de modèle en plus.",
   "provider.settings.promptSuggestionsLoadFailed": "Impossible de charger le réglage des suggestions de ce serveur.",
+  "provider.settings.voice": "Voix",
+  "provider.settings.voiceAudio": "Envoyer la voix en audio",
+  "provider.settings.voiceAudioDescription":
+    "Dans une conversation vocale, le modèle entend ton enregistrement, pas seulement la transcription. L’enregistrement part avec la transcription, pour que le modèle puisse corriger ses erreurs.",
+  "provider.settings.voiceAudioLoadFailed": "Impossible de charger le réglage vocal de ce serveur.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Utiliser ma configuration Claude Code",
   "provider.settings.claudeUserSetupDescription":

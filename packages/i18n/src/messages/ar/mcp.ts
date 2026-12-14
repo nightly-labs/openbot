@@ -74,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "البرنامج فقط. لا يقرأ التشغيل هذا الحقل كسطر أوامر، لذا توضع كلمة مثل serve-sqlite في الوسائط أدناه.",
   "mcp.panel.arguments": "الوسائط",
+  "mcp.panel.argumentsDescription":
+    "ضع كل وسيطة في صف خاص بها، مثلًا -y في صف واسم الحزمة في الصف التالي. أبقِ مسار المجلد الذي فيه مسافات في صف واحد.",
   "mcp.panel.addArgument": "إضافة وسيطة",
   "mcp.panel.argument": "الوسيطة {position}",
   "mcp.panel.removeArgument": "إزالة الوسيطة {position}",

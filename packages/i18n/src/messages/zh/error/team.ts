@@ -75,6 +75,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "此连接不支持隐藏助手。",
   "error.team.agentColorsUnsupported": "当前连接不支持助手颜色。",
   "error.team.agentVoicesUnsupported": "当前连接不支持助手声音。",
+  "error.team.voiceAudioUnsupported": "当前连接无法将语音录音发送给模型。",
   "error.team.chatColorsUnsupported": "当前连接不支持聊天颜色。",
   "error.team.routineRunPlaceUnsupported": "当前连接无法更改自动化任务的运行位置。",
   "error.team.routinePauseReasonsUnsupported": "当前连接无法显示自动化任务暂停的原因。",

@@ -117,7 +117,7 @@ import { isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isUiBlockId, normalizeUiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, maskIdentifiers, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Effect, Result } from "effect";
+import { Duration, Effect, Fiber, Option, Result } from "effect";
 import { z } from "zod";
 import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
@@ -243,6 +243,13 @@ import {
   visualReplyMessageId,
 } from "./delivery-content";
 import type { DrainScheduler } from "./drain-scheduler";
+import {
+  type AgentEmail,
+  AgentEmailTools,
+  EMAIL_SEND_ACTION_ID,
+  EMAIL_TOOL_NAMES,
+  emailSendCardSpec,
+} from "./email-tool";
 import { handleExternalMemoryTool } from "./external-memory";
 import { deliveryObservations } from "./feedback-observations";
 import type { FeedbackWithdrawal } from "./feedback-withdrawal";
@@ -396,6 +403,11 @@ const AGENT_MEMORY_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const LISTED_DESCRIPTION_LENGTH = 300;
+
+const READ_IMAGE_TIMEOUT_SECONDS = 60;
+const READ_IMAGE_STALLED = `The image file did not open in ${READ_IMAGE_TIMEOUT_SECONDS} seconds. The disk or a sync app can be slow. Copy the file into the workspace, or try again later.`;
+const READ_IMAGE_STILL_STALLED =
+  "An earlier image read has not finished, so the disk or a sync app is still slow. Copy the file into the workspace, or try again later.";
 
 const MARKETPLACE_APP_PLATFORMS: Readonly<Record<string, readonly string[]>> = {
   whatsapp: ["whatsapp", "whatsapp-agent"],
@@ -621,6 +633,7 @@ export interface OpenBotToolRouterOptions {
   agentFolders?: (() => AgentFolderGrants | null) | undefined;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
+  email?: (() => AgentEmail | null) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
@@ -725,6 +738,7 @@ export class OpenBotToolRouter {
   readonly #screenCapture: ScreenCaptureHost | null;
   readonly #videoReader: VideoReaderHost | null;
   readonly #fitImage: ImageFitter | null;
+  readonly #stalledImageReads = new Map<string, number>();
   readonly #creditMediaTools: CreditMediaTools | null;
   readonly #avatarDecoder: AvatarImageDecoder | null;
   readonly #mcpServers: AgentMcpServers | null;
@@ -749,6 +763,7 @@ export class OpenBotToolRouter {
   readonly #agentFolders: () => AgentFolderGrants | null;
   readonly #crm: () => CrmHandle | null;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
+  readonly #email: AgentEmailTools;
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
@@ -827,6 +842,7 @@ export class OpenBotToolRouter {
     this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
+    this.#email = new AgentEmailTools(options.email ?? (() => null));
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
@@ -1211,6 +1227,11 @@ export class OpenBotToolRouter {
               if (!toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "email_send") {
+              const result = yield* this.#sendEmail(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
             if (toolRequest.params.tool === "send_gmail_draft") {
               const result = yield* this.#sendGmailDraft(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1293,7 +1314,7 @@ export class OpenBotToolRouter {
             );
             if (tool === "attach_files_to_response" || tool === "html_render" || tool === "set_backdrop")
               yield* Effect.uninterruptible(response);
-            else if (tool === "web_search" || tool === "read_video") {
+            else if (tool === "web_search" || tool === "read_video" || tool === "read_image") {
               if (toolRequest.signal?.aborted) return;
               yield* response.pipe(Effect.raceFirst(requestAborted(toolRequest.signal)));
             } else yield* response;
@@ -1509,6 +1530,38 @@ export class OpenBotToolRouter {
       blockId: randomUUID(),
       spec,
       apiKey: { name: parsed.data.name, vault },
+    });
+    return null;
+  });
+
+  readonly #sendEmail = Effect.fn("OpenBotToolRouter.sendEmail")(function* (
+    this: OpenBotToolRouter,
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+  ) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    if (
+      this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)) ||
+      this.#mailbox.turnServesExternalChat(agentId, params.turnId)
+    )
+      return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
+    const plan = yield* this.#email.planSend(params.arguments, {
+      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
+      redact: (text) => this.#hooks.redactMcpForAgent(text),
+    });
+    if (plan.kind === "result") return plan.response;
+    const spec = emailSendCardSpec(plan.card);
+    if (!spec)
+      return openBotToolFailure(
+        "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
+      );
+    const { letter } = plan;
+    this.#attention.surfaceUiBlock(client, request, {
+      blockId: randomUUID(),
+      spec,
+      confirmed: { actionId: EMAIL_SEND_ACTION_ID, members: true, run: () => this.#email.send(letter) },
     });
     return null;
   });
@@ -2990,6 +3043,19 @@ export class OpenBotToolRouter {
       if (crmResult) return crmResult;
     }
 
+    if (EMAIL_TOOL_NAMES.has(params.tool)) {
+      if (
+        this.#messaging.store.linkForThread(executionThreadId) ||
+        this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
+      )
+        return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
+      const workspace = this.#conversation.requireKnownAgent(senderAgentId).workspacePath;
+      return yield* this.#email.handle(params.tool, params.arguments, {
+        workspacePath: () => workspace,
+        redact: (text) => this.#hooks.redactMcpForAgent(text),
+      });
+    }
+
     if (params.tool === WORKFLOW_ANSWER_TOOL)
       return yield* handleWorkflowAnswerTool(
         params.arguments,
@@ -3528,8 +3594,56 @@ export class OpenBotToolRouter {
     if (!parsed.success) return openBotToolFailure(profileToolErrorMessage(parsed.error));
     const fitImage = this.#fitImage;
     if (!fitImage) return openBotToolFailure("This OpenBot cannot open images.");
-    const bytes = yield* Effect.acquireUseRelease(
-      this.#attachments.openSources(senderAgentId, [parsed.data.path], { allowAnyReadablePath: true }),
+    if (this.#stalledImageReads.has(senderAgentId)) return openBotToolFailure(READ_IMAGE_STILL_STALLED);
+    const read = { finished: false, stalled: false };
+    const reading = yield* this.#readImageBytes(senderAgentId, parsed.data.path).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          read.finished = true;
+          if (read.stalled) this.#changeStalledImageReads(senderAgentId, -1);
+        }),
+      ),
+      Effect.forkDetach,
+    );
+    const bytes = yield* Fiber.join(reading).pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          if (read.finished || read.stalled) return;
+          read.stalled = true;
+          this.#changeStalledImageReads(senderAgentId, 1);
+        }),
+      ),
+      Effect.timeoutOption(Duration.seconds(READ_IMAGE_TIMEOUT_SECONDS)),
+    );
+    if (Option.isNone(bytes)) return openBotToolFailure(READ_IMAGE_STALLED);
+    const image = fitImage(bytes.value);
+    if (image === "unsupported")
+      return openBotToolFailure("OpenBot can open only PNG and JPEG images. Make a PNG or JPEG copy first.");
+    if (image === "tooLarge")
+      return openBotToolFailure("The image has too many pixels. Make a smaller copy first, such as 4000 pixels wide.");
+    const { dataUrl, ...size } = image;
+    return {
+      success: true,
+      contentItems: [
+        { type: "inputText", text: JSON.stringify(size) },
+        { type: "inputImage", imageUrl: dataUrl },
+      ],
+    } satisfies DynamicToolResult;
+  });
+
+  #changeStalledImageReads(agentId: string, change: number): void {
+    const count = (this.#stalledImageReads.get(agentId) ?? 0) + change;
+    if (count > 0) this.#stalledImageReads.set(agentId, count);
+    else this.#stalledImageReads.delete(agentId);
+  }
+
+  readonly #readImageBytes = Effect.fn("OpenBotToolRouter.readImageBytes")(function* (
+    this: OpenBotToolRouter,
+    senderAgentId: string,
+    path: string,
+  ) {
+    return yield* Effect.acquireUseRelease(
+      this.#attachments.openSources(senderAgentId, [path], { allowAnyReadablePath: true }),
       ([source]) =>
         attachmentCall(async () => {
           if (!source) throw new Error("The image file was not found.");
@@ -3543,19 +3657,6 @@ export class OpenBotToolRouter {
         }),
       (sources) => Effect.promise(() => Promise.allSettled(sources.map((source) => source.handle.close()))),
     );
-    const image = fitImage(bytes);
-    if (image === "unsupported")
-      return openBotToolFailure("OpenBot can open only PNG and JPEG images. Make a PNG or JPEG copy first.");
-    if (image === "tooLarge")
-      return openBotToolFailure("The image has too many pixels. Make a smaller copy first, such as 4000 pixels wide.");
-    const { dataUrl, ...size } = image;
-    return {
-      success: true,
-      contentItems: [
-        { type: "inputText", text: JSON.stringify(size) },
-        { type: "inputImage", imageUrl: dataUrl },
-      ],
-    } satisfies DynamicToolResult;
   });
 
   readonly #readVideo = Effect.fn("OpenBotToolRouter.readVideo")(function* (
@@ -4815,6 +4916,8 @@ type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
   note?: string;
 };
 
+const EMAIL_EXTERNAL_CHAT =
+  "Email tools do not work in an external chat, because other people can read it. Ask the user in OpenBot.";
 const QUIET_NOTE = "This turn ends without a message or a notification. End your turn now.";
 
 const QUIET_MARKER_NOTE = `This turn ends without a message or a notification. End your turn now with only ${ROUTINE_NO_UPDATE_MARKER} as your answer: no other text.`;

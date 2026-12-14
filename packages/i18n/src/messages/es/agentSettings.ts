@@ -244,6 +244,9 @@ export const messages = {
     one: "{count} configurada",
     other: "{count} configuradas",
   },
+  "agentSettings.checkIn.label": "Revisa por su cuenta",
+  "agentSettings.checkIn.routineName": "Revisión",
+  "agentSettings.checkIn.failed": "No se pudo cambiar la revisión. Inténtalo de nuevo.",
   "agentSettings.runtime.workspaceNote":
     "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura y la red siguen disponibles.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Un comando que necesite escribir fuera te pedirá permiso primero.",

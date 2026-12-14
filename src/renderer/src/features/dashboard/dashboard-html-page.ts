@@ -9,9 +9,11 @@ export function createDashboardHtmlPageSource(
 ): () => string | null | undefined {
   const [shown, setShown] = createSignal<ShownSource | null>(null);
   let held: string | null = null;
+  let heldHtml: string | null = null;
   const hold = (next: ShownSource | null) => {
     const previous = held;
     held = next?.url ?? null;
+    heldHtml = next?.html ?? null;
     if (previous !== null && previous !== held) htmlPages?.release(previous);
     setShown(next);
   };
@@ -22,6 +24,7 @@ export function createDashboardHtmlPageSource(
         hold(null);
         return;
       }
+      if (current === heldHtml) return;
       let cancelled = false;
       htmlPages.add(current).then(
         (url) => {

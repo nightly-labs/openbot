@@ -16,6 +16,7 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "语音转写等待超时。",
   "error.voice.prepareRequired": "暂时无法进行本地语音转写。请先运行 `bun run voice:prepare`，然后重启 OpenBot。",
   "error.voice.transcriptionFailed": "OpenBot 没能转写这段录音。",
+  "error.voice.notUnderstood": "OpenBot 没能听懂这段录音。请再说一次，或在“设置 → 语音”中检查语言和语音识别模型。",
   "error.voice.videoModelMissing": "尚未在“设置 → 语音”中设置用于录音的语音识别模型。",
   "error.voice.videoModelMissingServer":
     "此服务器上尚未设置语音识别模型。所有者或管理员可以在服务器设置的“语音识别”中设置模型。",
