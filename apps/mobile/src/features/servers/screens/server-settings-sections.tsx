@@ -336,7 +336,10 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const signalHome = useServerSignalHome(serverId);
   const update = useServerUpdate(serverId, { poll: false });
   const signalHomes = signalHome.query.data;
-  const signalHomeShown = signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
+  const signalHomePending = !signalHome.query.isError && signalHomes === undefined;
+  const signalHomeShown = signalHomePending
+    ? signalHome.available
+    : signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
   const signalHomeInUse = signalHome.served
     ? signalHomes?.homes.find((home) => home.id === signalHomes.current)
     : undefined;
@@ -361,8 +364,11 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
         {signalHomeShown ? (
           <SettingsRow
             leading={<RowIcon icon={RadioTower} />}
+            disabled={signalHomePending}
             trailing={
-              signalHomeInUse ? (
+              signalHomePending ? (
+                <TrailingValue value={t("mobile.server.settings.signalHomeLatency", { latency: format.number(0) })} />
+              ) : signalHomeInUse ? (
                 <TrailingValue
                   tone={signalLatencyTone(signalHomeInUse.latencyMs)}
                   value={
