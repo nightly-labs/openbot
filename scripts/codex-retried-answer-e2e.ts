@@ -24,6 +24,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { isAnswer } = await import("../src/backend/messaging/messaging-threads");
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { existsSync, readFileSync, writeFileSync } = require("node:fs");
@@ -138,6 +139,36 @@ const answer = (message) => {
           command(1);
           retry();
           reportItem(2, "Answer two to the steered message.");
+          return finish();
+        }
+        const stopHook = (status, entries) => {
+          const run = { id: "stop:0:/home/user/.codex/hooks.json", eventName: "stop", handlerType: "command", executionMode: "sync", scope: "turn", sourcePath: "/home/user/.codex/hooks.json", source: "user", displayOrder: 0, status: "running", statusMessage: null, startedAt: 1, completedAt: null, durationMs: null, entries: [] };
+          write({ method: "hook/started", params: { threadId: params.threadId, turnId, run } });
+          write({ method: "hook/completed", params: { threadId: params.threadId, turnId, run: { ...run, status, completedAt: 1, durationMs: 20, entries } } });
+          if (status === "blocked") item({ type: "hookPrompt", id: "msg_hook-" + turnId + "-" + state.counter, fragments: entries.map((entry) => ({ text: entry.text, hookRunId: run.id })), startedAtMs: 1, completedAtMs: 1 });
+        };
+        const blockedByHook = () => stopHook("blocked", [{ kind: "feedback", text: "Write the answer again as one bullet list." }]);
+        if (caseId === "HOOK" || caseId === "HOOKTWICE") {
+          reportItem(1, "Report A: the first full report.");
+          blockedByHook();
+          if (caseId === "HOOKTWICE") {
+            reportItem(2, "Report B: the second full report.");
+            blockedByHook();
+          }
+          reportItem(3, "Report C: the last full report.");
+          stopHook("completed", []);
+          return finish();
+        }
+        if (caseId === "HOOKNOREDO") {
+          reportItem(1, "Report A: the only report.");
+          blockedByHook();
+          return finish();
+        }
+        if (caseId === "HOOKALLOWED") {
+          reportItem(1, "Answer one before an allowed Stop hook.");
+          stopHook("completed", []);
+          command(1);
+          reportItem(2, "Answer two after an allowed Stop hook.");
           return finish();
         }
         if (caseId === "NORETRY") {
@@ -333,6 +364,45 @@ try {
   report.cases.CHAT = { answers: chat };
   pass("A chat turn with a retry shows one reply", finals(chat).length === 1 && replacedShown(chat) === 0, chat);
 
+  const hookAgent = await createAgent("Hook chat");
+  const hookReceipt = await runCauseEffect(
+    service.agents.sendMessage({ agentId: hookAgent, text: "CASE-HOOK: check and report." }),
+  );
+  const hookDelivery = hookReceipt.deliveries[0]?.id;
+  assert.ok(hookDelivery);
+  await settled(hookDelivery, "chat message with a blocking Stop hook");
+  const hookMessages = (await runCauseEffect(service.agents.readConversation(hookAgent))).messages;
+  const hook = answersOf(hookMessages);
+  report.cases.HOOK = { answers: hook };
+  pass(
+    "A chat turn with a blocking Stop hook shows one reply",
+    finals(hook).length === 1 && replacedShown(hook) === 0,
+    hook,
+  );
+  const chatAppAnswer = hookMessages.filter(isAnswer).at(-1)?.text;
+  pass("A chat app gets the answer after the Stop hook", chatAppAnswer?.startsWith("Report C") === true, chatAppAnswer);
+
+  const hookTwice = await routineCase("HOOKTWICE");
+  pass(
+    "A routine run with two Stop hook blocks shows one report",
+    finals(hookTwice.answers).length === 1 && replacedShown(hookTwice.answers) === 0,
+    hookTwice.answers,
+  );
+
+  const hookNoRedo = await routineCase("HOOKNOREDO");
+  pass(
+    "An answer blocked by a Stop hook with no new answer stays",
+    finals(hookNoRedo.answers).length === 1,
+    hookNoRedo.answers,
+  );
+
+  const hookAllowed = await routineCase("HOOKALLOWED");
+  pass(
+    "Two answers around an allowed Stop hook stay as they are",
+    finals(hookAllowed.answers).length === 2,
+    hookAllowed.answers,
+  );
+
   const cutOnly = await routineCase("CUTONLY");
   pass("An answer cut by a retry with no replacement stays", finals(cutOnly.answers).length === 1, cutOnly.answers);
 
@@ -377,6 +447,12 @@ try {
     "Answers cut by retries do not come back after a restart",
     finals(cutRestarted).length === 1 && replacedShown(cutRestarted) === 0,
     cutRestarted,
+  );
+  const hookRestarted = answersOf((await runCauseEffect(service.agents.readConversation(hookAgent))).messages);
+  pass(
+    "The answer blocked by a Stop hook does not come back after a restart",
+    finals(hookRestarted).length === 1 && replacedShown(hookRestarted) === 0,
+    hookRestarted,
   );
   report.passed = true;
 } catch (error) {

@@ -2517,6 +2517,20 @@ export class TurnLifecycle {
         if (turnId && this.#runningTurns.has(turnId)) this.#limitedTurns.set(turnId, resetsAt);
         return;
       }
+      case "hook/completed": {
+        const run = getRecord(params, "run");
+        const blockedTurnId = getString(params, "turnId");
+        if (
+          agentId &&
+          threadId &&
+          blockedTurnId &&
+          source.provider === "codex" &&
+          getString(run, "eventName") === "stop" &&
+          getString(run, "status") === "blocked"
+        )
+          this.#noteRetriedAnswers(agentId, threadId, blockedTurnId);
+        return;
+      }
       case "error":
       case "warning": {
         const error = getRecord(params, "error");
