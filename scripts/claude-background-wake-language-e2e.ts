@@ -28,7 +28,11 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const providerState = join(root, "provider-state");
 const CLAUDE_MODEL = defaultProviderModel("claude");
-const BUNDLED_CLI = resolve(import.meta.dirname, "../node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude");
+const BUNDLED_CLI = resolve(
+  import.meta.dirname,
+  `../node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`,
+);
+const SECOND_STEP_GATE = join(root, "second-step-may-finish");
 
 interface SentRequest {
   kind: "prompt" | "toolResult" | "wake" | "summary";
@@ -101,6 +105,7 @@ const reply = (body: unknown) => {
   if (texts.some((text) => text.startsWith("[SUGGESTION MODE:"))) return stream({ type: "text", text: "" });
   if (texts.some((text) => text.includes("<task-notification>"))) {
     sent.push({ kind: "wake", reminder });
+    writeFileSync(SECOND_STEP_GATE, "");
     return stream({ type: "text", text: `Step ${sent.filter((item) => item.kind === "wake").length} finished.` });
   }
   if (parts.some((part) => getString(part, "type") === "tool_result")) {
@@ -108,7 +113,13 @@ const reply = (body: unknown) => {
     return stream({ type: "text", text: "Both steps run in the background." }, 190_000);
   }
   sent.push({ kind: "prompt", reminder });
-  return stream({ type: "tools", commands: ["sleep 1; echo first", "sleep 4; echo second"] });
+  return stream({
+    type: "tools",
+    commands: [
+      "sleep 1; echo first",
+      `while [ ! -e ${JSON.stringify(SECOND_STEP_GATE)} ]; do sleep 0.1; done; echo second`,
+    ],
+  });
 };
 const api = createServer((request, response) => {
   let raw = "";
