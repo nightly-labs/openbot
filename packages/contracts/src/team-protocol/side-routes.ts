@@ -23,7 +23,8 @@ import { withAgentTaskPromptMultiSelect, withChannelPromptMultiSelect } from "./
 import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
 import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
-import { isStorageRoute, storageRequest, storageResponse } from "./storage-v1";
+import { storageResponseWithShared } from "./storage-shared-v1";
+import { isStorageRoute, storageRequest } from "./storage-v1";
 import { withStorageWorkflowFiles } from "./storage-workflow-files-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
@@ -44,6 +45,7 @@ export interface TeamSideRouteOptions {
   providerManyAccountsV2?: boolean;
   routineResultsWhatsApp?: boolean;
   storageWorkflowFiles?: boolean;
+  storageShared?: boolean;
 }
 
 export interface TeamSideRouteCodec {
@@ -104,7 +106,7 @@ const MCP_CODEC: TeamSideRouteCodec = {
 const STORAGE_CODEC: TeamSideRouteCodec = {
   request: storageRequest,
   response: (path, status, value, options) => {
-    const projected = storageResponse(path, status, value);
+    const projected = storageResponseWithShared(path, status, value, options?.storageShared === true);
     return options?.storageWorkflowFiles && status < 400 ? withStorageWorkflowFiles(path, projected, value) : projected;
   },
 };

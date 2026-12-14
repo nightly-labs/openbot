@@ -457,6 +457,7 @@ export const messages = {
   "mobile.server.route.storage": "ストレージ",
   "mobile.server.route.storageFiles": "すべてのファイル",
   "mobile.server.storage.group.workspaces": "エージェントのワークスペース",
+  "mobile.server.storage.group.shared": "共有フォルダー",
   "mobile.server.storage.group.files": "チャットのファイル",
   "mobile.server.storage.group.chats": "チャット履歴",
   "mobile.server.storage.group.downloads": "ダウンロード",

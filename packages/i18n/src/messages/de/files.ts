@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Zwischengespeicherte Serverdateien",
   "files.category.runtimes": "Anbieter-Laufzeitumgebungen",
   "files.category.logs": "Protokolle",
+  "files.category.shared": "Gemeinsamer Ordner",
   "files.group.workspaces": "Arbeitsbereiche der Agenten",
   "files.group.files": "Chatdateien",
   "files.group.chats": "Chatverlauf",

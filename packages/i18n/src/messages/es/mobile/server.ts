@@ -461,6 +461,7 @@ export const messages = {
   "mobile.server.route.storage": "Almacenamiento",
   "mobile.server.route.storageFiles": "Todos los archivos",
   "mobile.server.storage.group.workspaces": "Espacios de trabajo de los agentes",
+  "mobile.server.storage.group.shared": "Carpeta compartida",
   "mobile.server.storage.group.files": "Archivos de chats",
   "mobile.server.storage.group.chats": "Historial de chats",
   "mobile.server.storage.group.downloads": "Descargas",

@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "קבצי שרת במטמון",
   "files.category.runtimes": "סביבות ריצה של ספקים",
   "files.category.logs": "יומנים",
+  "files.category.shared": "תיקייה משותפת",
   "files.group.workspaces": "סביבות עבודה של סוכנים",
   "files.group.files": "קבצי צ'אט",
   "files.group.chats": "היסטוריית צ'אטים",

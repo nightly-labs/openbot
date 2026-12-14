@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "ملفات الخادم المخزنة مؤقتًا",
   "files.category.runtimes": "بيئات تشغيل المزوّدين",
   "files.category.logs": "السجلات",
+  "files.category.shared": "المجلد المشترك",
   "files.group.workspaces": "مساحات عمل الوكلاء",
   "files.group.files": "ملفات الدردشة",
   "files.group.chats": "سجل الدردشات",

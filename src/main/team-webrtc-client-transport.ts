@@ -820,6 +820,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     providerManyAccountsV2: true,
                     routineResultsWhatsApp: true,
                     storageWorkflowFiles: true,
+                    storageShared: true,
                   })
                 : decodeTeamProtocolV10WebRtcHttpResponse(
                     method,

@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Sunucu dosyalarının önbelleği",
   "files.category.runtimes": "Sağlayıcı çalışma ortamları",
   "files.category.logs": "Kayıtlar",
+  "files.category.shared": "Paylaşılan klasör",
   "files.group.workspaces": "Ajanların çalışma alanları",
   "files.group.files": "Sohbetlerdeki dosyalar",
   "files.group.chats": "Sohbet kayıtları",

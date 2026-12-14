@@ -505,6 +505,7 @@ export const messages = {
   "mobile.server.route.storage": "Pamięć dyskowa",
   "mobile.server.route.storageFiles": "Wszystkie pliki",
   "mobile.server.storage.group.workspaces": "Obszary robocze agentów",
+  "mobile.server.storage.group.shared": "Folder współdzielony",
   "mobile.server.storage.group.files": "Pliki czatów",
   "mobile.server.storage.group.chats": "Historia czatów",
   "mobile.server.storage.group.downloads": "Pobrane",

@@ -14,6 +14,7 @@ export const STORAGE_CATEGORIES = [
   "caches",
   "runtimes",
   "logs",
+  "shared",
 ] as const;
 
 export type StorageCategory = (typeof STORAGE_CATEGORIES)[number];

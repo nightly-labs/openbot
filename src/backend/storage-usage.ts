@@ -33,6 +33,7 @@ import type { WorkflowFileOwner } from "./workflows/workflow-file-owners";
 interface StorageRoots {
   database: string;
   downloads: string;
+  shared?: { root: string; skippedFolders: readonly string[] };
   caches: readonly string[];
   logs: readonly string[];
   runtimes: string | null;
@@ -93,6 +94,7 @@ interface TreeSize {
 export const measureTree = Effect.fn("StorageUsage.measureTree")(function* (
   root: string,
   entryLimit = STORAGE_WALK_ENTRY_LIMIT,
+  skippedFolders: readonly string[] = [],
 ): Effect.fn.Return<TreeSize, StoredStateFailure> {
   const resolved = yield* Effect.result(
     Effect.gen(function* () {
@@ -115,7 +117,7 @@ export const measureTree = Effect.fn("StorageUsage.measureTree")(function* (
     for (const child of children.success) {
       if (++entries > entryLimit) return { bytes, complete: false };
       const path = join(directory, child.name);
-      if (child.isDirectory()) pending.push(path);
+      if (child.isDirectory() && !(directory === start && skippedFolders.includes(child.name))) pending.push(path);
       else if (child.isFile()) files.push(path);
     }
     for (let index = 0; index < files.length; index += STAT_BATCH)
@@ -301,6 +303,7 @@ export class StorageUsageScanner {
         breakdownRow("caches", measured.caches),
         breakdownRow("runtimes", measured.runtimes),
         breakdownRow("logs", measured.logs),
+        breakdownRow("shared", measured.shared),
       ];
       const agentList = largestFirst(
         agents.flatMap((agent) => {
@@ -502,9 +505,9 @@ export class StorageUsageScanner {
   ) {
     const roots = this.#sources.roots;
     let complete = true;
-    const measure = (path: string) =>
+    const measure = (path: string, skippedFolders: readonly string[] = []) =>
       Effect.gen(function* () {
-        const size = yield* measureTree(path);
+        const size = yield* measureTree(path, STORAGE_WALK_ENTRY_LIMIT, skippedFolders);
         complete &&= size.complete;
         return size.bytes;
       });
@@ -523,6 +526,7 @@ export class StorageUsageScanner {
       caches,
       runtimes: roots.runtimes ? yield* measure(roots.runtimes) : 0,
       logs,
+      shared: roots.shared ? yield* measure(roots.shared.root, roots.shared.skippedFolders) : 0,
       complete,
     };
   });

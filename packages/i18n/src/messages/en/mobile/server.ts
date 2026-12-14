@@ -451,6 +451,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.route.storage": "Storage",
   "mobile.server.route.storageFiles": "All files",
   "mobile.server.storage.group.workspaces": "Agent workspaces",
+  "mobile.server.storage.group.shared": "Shared folder",
   "mobile.server.storage.group.files": "Chat files",
   "mobile.server.storage.group.chats": "Chat history",
   "mobile.server.storage.group.downloads": "Downloads",

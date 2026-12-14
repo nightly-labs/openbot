@@ -25,14 +25,24 @@ export const STORAGE_CATEGORY_LABELS = {
   caches: "files.category.caches",
   runtimes: "files.category.runtimes",
   logs: "files.category.logs",
+  shared: "files.category.shared",
 } as const satisfies Record<StorageCategory, AppTextKey>;
 
-export type StorageGroup = "workspaces" | "files" | "chats" | "downloads" | "runtimes" | "app";
+export type StorageGroup = "workspaces" | "shared" | "files" | "chats" | "downloads" | "runtimes" | "app";
 
-export const STORAGE_GROUPS: readonly StorageGroup[] = ["workspaces", "files", "chats", "downloads", "runtimes", "app"];
+export const STORAGE_GROUPS: readonly StorageGroup[] = [
+  "workspaces",
+  "shared",
+  "files",
+  "chats",
+  "downloads",
+  "runtimes",
+  "app",
+];
 
 export const STORAGE_GROUP_LABELS = {
   workspaces: "files.group.workspaces",
+  shared: "files.category.shared",
   files: "files.group.files",
   chats: "files.group.chats",
   downloads: "files.group.downloads",
@@ -49,6 +59,7 @@ const STORAGE_GROUP_OF: Record<StorageCategory, StorageGroup> = {
   caches: "app",
   runtimes: "runtimes",
   logs: "app",
+  shared: "shared",
 };
 
 export interface StorageGroupTotal {

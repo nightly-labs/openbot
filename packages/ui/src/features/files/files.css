@@ -7,6 +7,9 @@
 .storage-usage [data-group="workspaces"] {
   --storage-color: var(--openbot-chart-storage-workspaces);
 }
+.storage-usage [data-group="shared"] {
+  --storage-color: var(--openbot-chart-storage-shared);
+}
 .storage-usage [data-group="files"] {
   --storage-color: var(--openbot-chart-storage-files);
 }

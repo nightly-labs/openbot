@@ -197,6 +197,7 @@
     "./team-protocol/mcp-v1": "./src/team-protocol/mcp-v1.ts",
     "./team-protocol/storage-v1": "./src/team-protocol/storage-v1.ts",
     "./team-protocol/storage-workflow-files-v1": "./src/team-protocol/storage-workflow-files-v1.ts",
+    "./team-protocol/storage-shared-v1": "./src/team-protocol/storage-shared-v1.ts",
     "./team-protocol/storage-channel-v1": "./src/team-protocol/storage-channel-v1.ts",
     "./team-protocol/storage-disk-v1": "./src/team-protocol/storage-disk-v1.ts",
     "./team-protocol/storage-user-files-v1": "./src/team-protocol/storage-user-files-v1.ts",

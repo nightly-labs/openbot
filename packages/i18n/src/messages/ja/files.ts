@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "キャッシュされたサーバーのファイル",
   "files.category.runtimes": "プロバイダーのランタイム",
   "files.category.logs": "ログ",
+  "files.category.shared": "共有フォルダー",
   "files.group.workspaces": "エージェントのワークスペース",
   "files.group.files": "チャットのファイル",
   "files.group.chats": "チャット履歴",

@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "服务器文件缓存",
   "files.category.runtimes": "服务商运行环境",
   "files.category.logs": "日志文件",
+  "files.category.shared": "共享文件夹",
   "files.group.workspaces": "智能体工作区",
   "files.group.files": "聊天文件",
   "files.group.chats": "对话历史",

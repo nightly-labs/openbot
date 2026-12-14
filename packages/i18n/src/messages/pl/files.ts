@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Pliki serwera w pamięci podręcznej",
   "files.category.runtimes": "Środowiska dostawców",
   "files.category.logs": "Logi",
+  "files.category.shared": "Folder współdzielony",
   "files.group.workspaces": "Obszary robocze agentów",
   "files.group.files": "Pliki czatów",
   "files.group.chats": "Historia czatów",

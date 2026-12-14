@@ -9,6 +9,7 @@ export const messages = defineMessages("files", {
   "files.category.caches": "Cached server files",
   "files.category.runtimes": "Provider runtimes",
   "files.category.logs": "Logs",
+  "files.category.shared": "Shared folder",
   "files.group.workspaces": "Agent workspaces",
   "files.group.files": "Chat files",
   "files.group.chats": "Chat history",

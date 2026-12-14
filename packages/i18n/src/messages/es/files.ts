@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Archivos del servidor en caché",
   "files.category.runtimes": "Entornos de ejecución de proveedores",
   "files.category.logs": "Registros",
+  "files.category.shared": "Carpeta compartida",
   "files.group.workspaces": "Espacios de trabajo de los agentes",
   "files.group.files": "Archivos de chats",
   "files.group.chats": "Historial de chats",
