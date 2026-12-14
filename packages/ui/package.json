@@ -403,6 +403,7 @@
     "./features/workflows/WorkflowMinimap": "./src/features/workflows/WorkflowMinimap.tsx",
     "./features/workflows/WorkflowVersionBar": "./src/features/workflows/WorkflowVersionBar.tsx",
     "./features/workflows/WorkflowDeleteUndoToast": "./src/features/workflows/WorkflowDeleteUndoToast.tsx",
+    "./features/workflows/WorkflowsEmpty": "./src/features/workflows/WorkflowsEmpty.tsx",
     "./features/workflows/workflow-history": "./src/features/workflows/workflow-history.ts",
     "./features/workflows/workflow-merge": "./src/features/workflows/workflow-merge.ts",
     "./features/workflows/workflow-clipboard": "./src/features/workflows/workflow-clipboard.ts",

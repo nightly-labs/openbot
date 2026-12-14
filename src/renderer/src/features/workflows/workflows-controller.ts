@@ -244,6 +244,7 @@ export function createWorkflowsController(
   const [opening, setOpening] = createSignal<string>();
   const [updating, setUpdating] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [empty, setEmpty] = createSignal(false);
   const playBuild = (workflowId: string, agentId: string, before: WorkflowGraph | null) =>
     setBuild((last) => ({ key: (last?.key ?? 0) + 1, workflowId, agentId, before }));
 
@@ -489,6 +490,7 @@ export function createWorkflowsController(
     const ticket = ++opens;
     current = workflowId;
     limit = RUN_PAGE;
+    setEmpty(false);
     const known = cached(workflowId);
     if (known) show(known);
     await readOpening(workflowId, ticket, listed);
@@ -950,8 +952,9 @@ export function createWorkflowsController(
       await load(found.id, list);
       return;
     }
-    const created = await writes.then(() => host.workflows.create({ title: t("workflow.canvas.untitled") }));
-    if (ticket === opens) await load(created.summary.id);
+    current = "";
+    setStored(undefined);
+    setEmpty(true);
   };
   void Promise.resolve()
     .then(openFirst)
@@ -962,7 +965,7 @@ export function createWorkflowsController(
   createEffect(
     () => requested?.workflowId(),
     (workflowId) => {
-      if (workflowId === undefined || current === "") return;
+      if (workflowId === undefined || (current === "" && !untrack(empty))) return;
       requested?.taken();
       if (workflowId === current) return;
       flush();
@@ -1188,9 +1191,20 @@ export function createWorkflowsController(
           rest.some((summary) => summary.id === id),
         );
         const next = neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
-        const opened = next ?? (await host.workflows.create({ title: t("workflow.canvas.untitled") })).summary.id;
         closePreview();
-        await load(opened);
+        if (next !== undefined) {
+          await load(next);
+          return;
+        }
+        keepTabs(untrack(tabIds).filter((id) => id !== workflowId));
+        library = rest;
+        setSummaries(rest);
+        const entry = hostKey === undefined ? undefined : cache.get(hostKey);
+        if (entry) entry.library = rest;
+        opens += 1;
+        current = "";
+        setStored(undefined);
+        setEmpty(true);
       });
     },
   };
@@ -1207,6 +1221,11 @@ export function createWorkflowsController(
   return {
     detail: () => stored()?.detail,
     failed,
+    empty,
+    next: () => {
+      const first = summaries()[0];
+      return first && { id: first.id, title: first.title, steps: first.steps, paused: first.paused === true };
+    },
     places,
     channels,
     discord,

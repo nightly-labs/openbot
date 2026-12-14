@@ -1768,6 +1768,7 @@
 }
 
 .workflows-notice {
+  position: relative;
   display: flex;
   height: 100%;
   min-width: 0;
