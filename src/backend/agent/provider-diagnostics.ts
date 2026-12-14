@@ -13,6 +13,26 @@ export function isMcpSignInDiagnostic(message: string): boolean {
   );
 }
 
+const MCP_START_STEP = String.raw`(?:start|spawn|launch|initiali[sz]e|list (?:MCP )?tools|connect to (?:the )?(?:MCP )?server)`;
+
+const MCP_START_FAILURE = [
+  /\bworker quit with (?:fatal|join error|reason):/i,
+  new RegExp(String.raw`\b(?:(?:failed|unable) to|could not|cannot|can't) ${MCP_START_STEP}\b`, "i"),
+  /\bspawn \S+ ENOENT\b/,
+  /\b(?:handshake|initiali[sz]e)(?:[ _](?:request|response))?[ _](?:failed|error|timed out)\b/i,
+  /\bconnection closed:\s*initiali[sz]e\b/i,
+  /\berror connecting to (?:the )?(?:MCP )?server\b/i,
+  /\bserver (?:was )?(?:not|never) started\b|\bserver did not start\b/i,
+  /\bsetup timed out\b/i,
+];
+
+const TOOL_RESULT_MARKER = /\breturned an error\b/i;
+
+export function isMcpStartFailureDiagnostic(message: string): boolean {
+  const beforeToolResult = message.split(TOOL_RESULT_MARKER, 1)[0] ?? message;
+  return isMcpSignInDiagnostic(message) || MCP_START_FAILURE.some((pattern) => pattern.test(beforeToolResult));
+}
+
 export function isMcpSessionClosingDiagnostic(message: string): boolean {
   return /\bsession is closing \(process scope already reclaimed\)/u.test(message);
 }
