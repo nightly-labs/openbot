@@ -7,6 +7,7 @@ import {
   decodeMachineAlertSettings,
   type HostPersonality,
   type HostSharedInstructions,
+  type HostSkillmdMarketplace,
   type HostTurnLimitsInput,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
@@ -33,6 +34,7 @@ import {
 } from "./ipc/app-inputs";
 import { parseServerPersonality } from "./server-personality-preference-store";
 import { parseServerSharedInstructions } from "./server-shared-instructions-preference-store";
+import { parseServerSkillmdMarketplace } from "./server-skillmd-marketplace-preference-store";
 import { parseServerTimezone } from "./server-timezone-preference-store";
 
 interface Preference<T> {
@@ -44,6 +46,7 @@ export interface TransferServerPreferencePort {
   timezone: Preference<string | null>;
   personality: Preference<HostPersonality>;
   sharedInstructions: Preference<HostSharedInstructions>;
+  skillmdMarketplace: Preference<HostSkillmdMarketplace>;
   busyMessageMode: Preference<BusyMessageModePreference>;
   agentDefaults: Preference<AgentDefaults>;
   memoryLimit: Preference<AgentMemoryLimitPreference>;
@@ -153,6 +156,7 @@ function savers(
     timezone: (value) => save(port.timezone, parseTimezone, value),
     personality: (value) => save(port.personality, parseServerPersonality, value),
     sharedInstructions: (value) => save(port.sharedInstructions, parseServerSharedInstructions, value),
+    skillmdMarketplace: (value) => save(port.skillmdMarketplace, parseServerSkillmdMarketplace, value),
     busyMessageMode: (value) => save(port.busyMessageMode, parseBusyMessageModePreference, value),
     agentDefaults: (value) => save(port.agentDefaults, parseAgentDefaults, value),
     memoryLimit: (value) => save(port.memoryLimit, parseAgentMemoryLimitPreference, value),
@@ -179,6 +183,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "timezone",
   "personality",
   "sharedInstructions",
+  "skillmdMarketplace",
   "busyMessageMode",
   "agentDefaults",
   "memoryLimit",
@@ -204,6 +209,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     timezone: port.timezone.get(),
     personality: port.personality.get(),
     sharedInstructions: port.sharedInstructions.get(),
+    skillmdMarketplace: port.skillmdMarketplace.get(),
     busyMessageMode: port.busyMessageMode.get(),
     agentDefaults: port.agentDefaults.get(),
     memoryLimit: port.memoryLimit.get(),

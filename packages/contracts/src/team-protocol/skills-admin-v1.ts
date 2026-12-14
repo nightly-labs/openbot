@@ -22,7 +22,7 @@ export const SKILLS_ADMIN_ROUTES = {
 
 const skillId = string(256);
 const note = string(1024);
-const installedSkill = fields(
+export const installedSkill = fields(
   {
     skillId,
     slug: string(256),

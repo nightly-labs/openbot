@@ -528,6 +528,7 @@ import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
 import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
+import { ServerSkillmdMarketplacePreferenceStore } from "./server-skillmd-marketplace-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
 import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
@@ -648,6 +649,7 @@ const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
 const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instructions-v1.json";
+const SERVER_SKILLMD_MARKETPLACE_PREFERENCE_FILE = "openbot-server-skillmd-marketplace-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
@@ -885,6 +887,7 @@ export interface ApplicationServices {
   hostAgentLimit: HostAgentLimitSetting;
   serverPersonality: ServerPersonalityPreferenceStore;
   serverSharedInstructions: ServerSharedInstructionsPreferenceStore;
+  serverSkillmdMarketplace: ServerSkillmdMarketplacePreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
@@ -1907,6 +1910,9 @@ export async function createApplicationServices({
   const serverSharedInstructions = new ServerSharedInstructionsPreferenceStore(
     join(app.getPath("userData"), SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE),
   );
+  const serverSkillmdMarketplace = new ServerSkillmdMarketplacePreferenceStore(
+    join(app.getPath("userData"), SERVER_SKILLMD_MARKETPLACE_PREFERENCE_FILE),
+  );
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
@@ -1984,6 +1990,7 @@ export async function createApplicationServices({
       hostTurnLimits.load(),
       serverPersonality.load(),
       serverSharedInstructions.load(),
+      serverSkillmdMarketplace.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
@@ -3768,6 +3775,10 @@ export async function createApplicationServices({
         get: () => serverSharedInstructions.get(),
         set: (instructions) => serverSharedInstructions.set(instructions),
       },
+      skillmdMarketplace: {
+        get: () => serverSkillmdMarketplace.get(),
+        set: (setting) => serverSkillmdMarketplace.set(setting),
+      },
       busyMessageMode: { get: () => busyMessageMode.get(), set: (mode) => busyMessageMode.set(mode) },
       agentDefaults: {
         get: () => agentDefaults.get(),
@@ -4187,6 +4198,7 @@ export async function createApplicationServices({
       ...(serverModeEnvironment && !hostedServer ? { ownerTransfer: true as const } : {}),
       personality: serverPersonality,
       sharedInstructions: serverSharedInstructions,
+      skillmdMarketplace: serverSkillmdMarketplace,
       memoryLimit: agentMemoryLimitSetting,
       memoryReview,
       skillLearning,
@@ -5516,6 +5528,7 @@ export async function createApplicationServices({
     hostAgentLimit,
     serverPersonality,
     serverSharedInstructions,
+    serverSkillmdMarketplace,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,

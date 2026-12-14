@@ -29,6 +29,8 @@ interface CatalogListRequest {
   readonly category?: string | undefined;
   readonly featured?: boolean | undefined;
   readonly verified?: boolean | undefined;
+  readonly recommended?: boolean | undefined;
+  readonly tag?: string | undefined;
   readonly sort?: string | undefined;
   readonly cursor?: string | undefined;
   readonly limit?: number | undefined;
@@ -40,6 +42,8 @@ export function listCacheKey(input: CatalogListRequest): string {
     input.category ?? null,
     input.featured === true,
     input.verified ?? null,
+    input.recommended === true,
+    input.tag ?? null,
     input.sort ?? null,
     input.cursor ?? null,
     input.limit ?? null,

@@ -366,6 +366,11 @@ export const messages = {
   "server.settings.group.agents": "Agentes",
   "server.settings.group.people": "Pessoas",
   "server.settings.group.server": "Servidor",
+  "server.settings.skillmdMarketplace.title": "Marketplace V2",
+  "server.settings.skillmdMarketplace.description":
+    "Pesquise habilidades verificadas no SkillMD e mostre-as no catálogo de Habilidades. O servidor instala-as nos agentes.",
+  "server.settings.skillmdMarketplace.loadFailed": "Não foi possível carregar a configuração do Marketplace V2.",
+  "server.settings.skillmdMarketplace.saveFailed": "Não foi possível salvar a configuração do Marketplace V2.",
   "server.settings.experimentalTitle": "Experimental",
   "server.settings.experimentalDescription": "Ative recursos que ainda não estão prontos.",
   "server.settings.experimentalFeatures": "Recursos",

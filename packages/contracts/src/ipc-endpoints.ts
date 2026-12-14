@@ -672,9 +672,11 @@ import type {
   CreateLocalSkillInput,
   DeleteLibrarySkillsInput,
   HostSkillLearning,
+  HostSkillmdMarketplace,
   InstalledSkill,
   InstallLocalSkillInput,
   InstallSkillInput,
+  InstallSkillmdSkillInput,
   LibrarySkill,
   LocalSkillRevisionInput,
   MarketplaceSkillDetail,
@@ -684,6 +686,7 @@ import type {
   SaveSkillSuggestionInput,
   SaveSkillSuggestionResult,
   SetEnabledSkillInput,
+  SkillmdSkillQuery,
   SkillPackagePreview,
   SkillSubmission,
   SubmitSkillInput,
@@ -1457,6 +1460,10 @@ export const IPC_ENDPOINTS = {
     getSharedInstructions: scopedQuery<HostSharedInstructions, "required">()("host-admin:get-shared-instructions"),
     setSharedInstructions: scopedRequest<HostSharedInstructions, HostSharedInstructions, "required">()(
       "host-admin:set-shared-instructions",
+    ),
+    getSkillmdMarketplace: scopedQuery<HostSkillmdMarketplace, "required">()("host-admin:get-skillmd-marketplace"),
+    setSkillmdMarketplace: scopedRequest<HostSkillmdMarketplace, HostSkillmdMarketplace, "required">()(
+      "host-admin:set-skillmd-marketplace",
     ),
     getAgentMemoryLimit: scopedQuery<HostAgentMemoryLimit, "required">()("host-admin:get-agent-memory-limit"),
     setAgentMemoryLimit: scopedRequest<number, HostAgentMemoryLimit, "required">()("host-admin:set-agent-memory-limit"),
@@ -2253,6 +2260,13 @@ export const IPC_ENDPOINTS = {
       "agent:admin:update-settings",
     ),
     listAgentSkills: scopedRequest<string, InstalledSkill[], "required">()("agent:admin:list-skills"),
+    searchSkillmd: scopedRequest<SkillmdSkillQuery | undefined, MarketplaceSkillPage, "required">()(
+      "agent:admin:search-skillmd",
+    ),
+    getSkillmdSkill: scopedRequest<string, MarketplaceSkillDetail, "required">()("agent:admin:get-skillmd-skill"),
+    installAgentSkillmd: scopedRequest<InstallSkillmdSkillInput, InstalledSkill, "required">()(
+      "agent:admin:install-skillmd",
+    ),
     installAgentSkill: scopedRequest<InstallSkillInput, InstalledSkill, "required">()("agent:admin:install-skill"),
     uninstallAgentSkill: scopedRequest<UninstallSkillInput, void, "required">()("agent:admin:uninstall-skill"),
     setAgentSkillEnabled: scopedRequest<SetEnabledSkillInput, InstalledSkill, "required">()(

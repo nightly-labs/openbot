@@ -249,4 +249,7 @@ export const messages = defineMessages("error.team", {
   "error.team.remoteChatContentRequired": "The remote content setting must be on or off.",
   "error.team.turnRetryUnsupported": "This server cannot retry a turn. Update OpenBot on the server.",
   "error.team.retryModelInvalid": "The retry model is not valid.",
+  "error.team.skillmdMarketplaceUnsupported":
+    "This server does not support the SkillMD marketplace. Update OpenBot on the server.",
+  "error.team.skillmdSkillsUnsupported": "This server does not support SkillMD skills. Update OpenBot on the server.",
 });

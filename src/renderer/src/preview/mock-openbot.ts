@@ -2750,6 +2750,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         };
       },
       listAgentSkills: (agentId) => mockSkills.skills.listInstalled(agentId),
+      searchSkillmd: (query) => mockSkills.skillmd.search(query),
+      getSkillmdSkill: (slug) => mockSkills.skillmd.detail(slug),
+      installAgentSkillmd: (input) => mockSkills.skillmd.install(input),
       installAgentSkill: (input) => mockSkills.skills.install(input),
       uninstallAgentSkill: (input) => mockSkills.skills.uninstall(input),
       setAgentSkillEnabled: (input) => mockSkills.skills.setEnabled(input),
@@ -3949,6 +3952,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     host: mockTeam.host,
     events: mockEvents,
     hostAdmin: {
+      getSkillmdMarketplace: () => mockSkills.skillmd.settings(),
+      setSkillmdMarketplace: (setting) => mockSkills.skillmd.setSettings(setting.enabled),
       updateIdentity: async (input, serverId) => {
         const { appearance, ...identity } = input;
         if (identity.serverName !== undefined || identity.logo !== undefined)

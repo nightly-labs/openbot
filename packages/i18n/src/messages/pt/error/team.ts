@@ -242,4 +242,8 @@ export const messages = {
   "error.team.remoteChatContentRequired": "A configuração de conteúdo remoto deve estar ativada ou desativada.",
   "error.team.turnRetryUnsupported": "Este servidor não consegue repetir um turno. Atualize o OpenBot no servidor.",
   "error.team.retryModelInvalid": "O modelo da nova tentativa não é válido.",
+  "error.team.skillmdMarketplaceUnsupported":
+    "Este servidor não suporta o Marketplace SkillMD. Atualize o OpenBot no servidor.",
+  "error.team.skillmdSkillsUnsupported":
+    "Este servidor não suporta habilidades do SkillMD. Atualize o OpenBot no servidor.",
 } as const satisfies PartialTranslation<typeof source>;

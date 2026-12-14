@@ -25,6 +25,8 @@ import {
   decodeHostAgentTemplatePublication,
   decodeHostBrowserTabProfiles,
   decodeInstalledSkills,
+  decodeMarketplaceSkillDetail,
+  decodeMarketplaceSkillPage,
   type InstalledSkill,
   parseBrowserProfileId,
   parseBrowserProfileName,
@@ -44,6 +46,7 @@ import {
   parseUpdateAgentNewChatInput,
   parseUpdateAgentPlanCardInput,
   parseUpdateBrowserProfileInput,
+  type SkillmdSkillQuery,
   type UpdateAgentFastModeInput,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
@@ -92,6 +95,10 @@ import {
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
+import {
+  SKILLMD_SKILLS_CAPABILITY,
+  SKILLMD_SKILLS_ROUTES,
+} from "@openbot/contracts/team-protocol/skillmd-marketplace-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
@@ -118,7 +125,9 @@ import {
   parseDeleteLibrarySkills,
   parseInstallMarketplaceAgent,
   parseInstallSkill,
+  parseInstallSkillmd,
   parseSetEnabledSkill,
+  parseSkillmdSearch,
   parseUninstallSkill,
 } from "./app-inputs";
 import type { IpcGroupHandlers } from "./define-ipc-group";
@@ -146,7 +155,16 @@ interface AgentAdminIpcDependencies {
   browserProfiles: BrowserProfileService;
   skills: Pick<
     SkillMarketplaceService,
-    "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub" | "listLibrary" | "deleteLibrarySkills"
+    | "listInstalled"
+    | "install"
+    | "uninstall"
+    | "setEnabled"
+    | "readGithub"
+    | "listLibrary"
+    | "deleteLibrarySkills"
+    | "searchSkillmdCatalog"
+    | "skillmdDetail"
+    | "installSkillmd"
   >;
   marketplaceAgents: Pick<AgentMarketplaceService, "install">;
   agentTemplates: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
@@ -178,6 +196,12 @@ export function agentAdminIpcHandlers({
   function remoteSkills<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, SKILLS_ADMIN_CAPABILITY))
       throw new Error(sourceText("error.agent.skillsLocalOnly"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+
+  function remoteSkillmd<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, SKILLMD_SKILLS_CAPABILITY))
+      throw new Error(sourceText("error.skill.skillmdHostTooOld"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
 
@@ -367,6 +391,24 @@ export function agentAdminIpcHandlers({
         local: (agentId) => runCauseEffect(skills.listInstalled(agentId)),
         remote: (agentId, serverId) =>
           remoteSkills(serverId, SKILLS_ADMIN_ROUTES.list, { agentId }, decodeInstalledSkills),
+      }),
+      searchSkillmd: scopedHandler(
+        (value): SkillmdSkillQuery | undefined => (value === undefined ? undefined : parseSkillmdSearch(value)),
+        {
+          local: (query) => runCauseEffect(skills.searchSkillmdCatalog(query ?? {})),
+          remote: (query, serverId) =>
+            remoteSkillmd(serverId, SKILLMD_SKILLS_ROUTES.search, query ?? {}, decodeMarketplaceSkillPage),
+        },
+      ),
+      getSkillmdSkill: scopedHandler((value) => requireString(value, "slug", 200), {
+        local: (slug) => runCauseEffect(skills.skillmdDetail(slug)),
+        remote: (slug, serverId) =>
+          remoteSkillmd(serverId, SKILLMD_SKILLS_ROUTES.detail, { slug }, decodeMarketplaceSkillDetail),
+      }),
+      installAgentSkillmd: scopedHandler(parseInstallSkillmd, {
+        local: (input) => runCauseEffect(skills.installSkillmd(input)),
+        remote: (input, serverId) =>
+          remoteSkillmd(serverId, SKILLMD_SKILLS_ROUTES.install, input, decodeRemoteInstalledSkill),
       }),
       installAgentSkill: scopedHandler(parseInstallSkill, {
         local: (input) => runCauseEffect(skills.install(input)),

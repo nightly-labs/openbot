@@ -160,6 +160,7 @@ export function emptyInstanceTransferService(
     timezone: preference<string | null>("timezone", "Europe/Warsaw"),
     personality: preference("personality", { responseStyle: "natural" as const }),
     sharedInstructions: preference("sharedInstructions", { enabled: false, aboutUser: "", rules: "" }),
+    skillmdMarketplace: preference("skillmdMarketplace", { version: 1 as const, enabled: false }),
     busyMessageMode: preference("busyMessageMode", { mode: "queue" as const }),
     agentDefaults: preference("agentDefaults", DEFAULT_AGENT_DEFAULTS),
     memoryLimit: preference("memoryLimit", { limit: 128 as const }),

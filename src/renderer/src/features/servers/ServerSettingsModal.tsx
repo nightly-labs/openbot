@@ -12,6 +12,7 @@ import type {
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
+import { HOST_SKILLMD_MARKETPLACE_CAPABILITY } from "@openbot/contracts/team-protocol/skillmd-marketplace-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -119,6 +120,7 @@ import {
 } from "./ServerSharedInstructionsSetting";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
+import { ServerSkillmdMarketplaceSetting } from "./ServerSkillmdMarketplaceSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
 import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransferPanel";
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
@@ -296,7 +298,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
   "google-apps": ["settings.googleApps.limit.title", "settings.googleApps.balance.title"],
-  experimental: ["server.settings.experimentalCrm"],
+  experimental: ["server.settings.skillmdMarketplace.title", "server.settings.experimentalCrm"],
 };
 
 const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group?: AppTextKey }> = [
@@ -438,7 +440,10 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!props.email || !actionsAvailable() || !serverCanAdminister(props.server, EMAIL_CAPABILITY)) return undefined;
     return props.email;
   }
-  const experimentalAvailable = () => Boolean(crmHost());
+  function skillmdAvailable(): boolean {
+    return actionsAvailable() && serverCanAdminister(props.server, HOST_SKILLMD_MARKETPLACE_CAPABILITY);
+  }
+  const experimentalAvailable = () => Boolean(crmHost() || skillmdAvailable());
   function googleAppsOptions(): ServerGoogleAppsOptions | undefined {
     const options = props.googleApps;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY))
@@ -1096,6 +1101,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
           >
             <SettingsSection title={t("server.settings.experimentalFeatures")}>
               <ItemGroup class="settings-modal-card">
+                <Show when={skillmdAvailable()}>
+                  <ServerSkillmdMarketplaceSetting serverId={props.server.id} disabled={Boolean(busy())} />
+                </Show>
                 <Show when={crmHost()}>
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
                 </Show>

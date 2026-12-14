@@ -97,10 +97,8 @@ function MarketplaceWindow(props: MarketplaceProps) {
     }),
     skills: createMarketplaceListing({
       list: (query) => props.model.listSkills(query),
-      homeCache: props.model.skillHomeCache,
       query: () => nav.state.query,
       category: () => null,
-      verified: () => sourceVerified(nav.state.skillSource),
     }),
   };
   const lists = createBrowseLists(scope);

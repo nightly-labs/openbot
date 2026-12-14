@@ -39,6 +39,11 @@ interface PublishedSkill {
   bundle: string;
   bundleSha256: string;
   files: string[];
+  license: string;
+  source: { provider: string; repository?: string; commit?: string; url?: string };
+  recommended: boolean;
+  recommendedRank: number | null;
+  tags: string[];
 }
 
 interface PublishedAgent {
@@ -90,8 +95,16 @@ function catalogStatements(publication: Publication, publishedAt: number): strin
 
   for (const skill of publication.skills) {
     const bundleKey = remoteBundleKey(skill);
+    const sourceJson = JSON.stringify({
+      kind: skill.source.provider,
+      license: skill.license,
+      ...(skill.source.repository ? { repository: skill.source.repository } : {}),
+      ...(skill.source.commit ? { commit: skill.source.commit } : {}),
+      ...(skill.source.url ? { url: skill.source.url } : {}),
+    });
+    const tagsJson = JSON.stringify(skill.tags);
     statements.push(
-      `INSERT INTO marketplace_skills(id, slug, owner_user_id, approved_version_id, installs, featured, show_creator_avatar, created_at, updated_at) VALUES (${sql(skill.id)}, ${sql(skill.slug)}, ${sql(owner.id)}, NULL, 0, ${skill.featured ? 1 : 0}, 1, ${publishedAt}, ${publishedAt}) ON CONFLICT(id) DO UPDATE SET slug = excluded.slug, owner_user_id = excluded.owner_user_id, show_creator_avatar = excluded.show_creator_avatar, updated_at = excluded.updated_at;`,
+      `INSERT INTO marketplace_skills(id, slug, owner_user_id, approved_version_id, installs, featured, show_creator_avatar, source_json, recommended, recommended_rank, tags_json, audit_source, audited_at, created_at, updated_at) VALUES (${sql(skill.id)}, ${sql(skill.slug)}, ${sql(owner.id)}, NULL, 0, ${skill.featured ? 1 : 0}, 1, ${sql(sourceJson)}, ${skill.recommended ? 1 : 0}, ${skill.recommendedRank ?? "NULL"}, ${sql(tagsJson)}, NULL, NULL, ${publishedAt}, ${publishedAt}) ON CONFLICT(id) DO UPDATE SET slug = excluded.slug, owner_user_id = excluded.owner_user_id, show_creator_avatar = excluded.show_creator_avatar, source_json = excluded.source_json, recommended = excluded.recommended, recommended_rank = excluded.recommended_rank, tags_json = excluded.tags_json, updated_at = excluded.updated_at;`,
       `INSERT INTO marketplace_skill_versions(id, skill_id, version, name, description, category, status, rejection_note, bundle_key, bundle_sha256, files_json, icon_key, created_at, reviewed_at) VALUES (${sql(skill.versionId)}, ${sql(skill.id)}, ${skill.version}, ${sql(skill.name)}, ${sql(skill.description)}, ${sql(skill.category)}, 'approved', NULL, ${sql(bundleKey)}, ${sql(skill.bundleSha256)}, ${sql(JSON.stringify(skill.files))}, ${sql(remoteIconKey(skill))}, ${publishedAt}, ${publishedAt}) ON CONFLICT(id) DO NOTHING;`,
       `UPDATE marketplace_skill_versions SET icon_key = ${sql(remoteIconKey(skill))} WHERE id = ${sql(skill.versionId)};`,
       `UPDATE marketplace_skills SET approved_version_id = ${sql(skill.versionId)}, updated_at = ${publishedAt} WHERE id = ${sql(skill.id)} AND NOT EXISTS (SELECT 1 FROM marketplace_skill_versions current WHERE current.id = marketplace_skills.approved_version_id AND current.version > ${skill.version});`,
@@ -308,7 +321,17 @@ function parseSkill(value: unknown): PublishedSkill {
     !isString(value.icon) ||
     !isString(value.bundleSha256) ||
     !Array.isArray(value.files) ||
-    !value.files.every(isString)
+    !value.files.every(isString) ||
+    !isString(value.license) ||
+    !isDynamicRecord(value.source) ||
+    !isString(value.source.provider) ||
+    (value.source.repository !== undefined && !isString(value.source.repository)) ||
+    (value.source.commit !== undefined && !isString(value.source.commit)) ||
+    (value.source.url !== undefined && !isString(value.source.url)) ||
+    typeof value.recommended !== "boolean" ||
+    (value.recommendedRank !== null && !isNumber(value.recommendedRank)) ||
+    !Array.isArray(value.tags) ||
+    !value.tags.every(isString)
   ) {
     throw new Error("Generated production catalog contains an invalid skill.");
   }
@@ -325,6 +348,16 @@ function parseSkill(value: unknown): PublishedSkill {
     icon: value.icon,
     bundleSha256: value.bundleSha256,
     files: value.files,
+    license: value.license,
+    source: {
+      provider: value.source.provider,
+      ...(isString(value.source.repository) ? { repository: value.source.repository } : {}),
+      ...(isString(value.source.commit) ? { commit: value.source.commit } : {}),
+      ...(isString(value.source.url) ? { url: value.source.url } : {}),
+    },
+    recommended: value.recommended,
+    recommendedRank: isNumber(value.recommendedRank) ? value.recommendedRank : null,
+    tags: value.tags,
   };
 }
 

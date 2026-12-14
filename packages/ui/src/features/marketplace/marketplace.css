@@ -345,6 +345,46 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   height: 60%;
 }
 
+.marketplace-skill-mark[data-kind="category"] > * {
+  width: 60%;
+  height: 60%;
+}
+
+.marketplace-skill-mark[data-category="productivity"] {
+  background: color-mix(in srgb, var(--openbot-file-yellow) 16%, transparent);
+  color: var(--openbot-file-yellow);
+}
+
+.marketplace-skill-mark[data-category="documents"] {
+  background: color-mix(in srgb, var(--openbot-file-default) 16%, transparent);
+  color: var(--openbot-file-default);
+}
+
+.marketplace-skill-mark[data-category="design"] {
+  background: color-mix(in srgb, var(--openbot-file-pink) 16%, transparent);
+  color: var(--openbot-file-pink);
+}
+
+.marketplace-skill-mark[data-category="research"] {
+  background: color-mix(in srgb, var(--openbot-file-teal) 16%, transparent);
+  color: var(--openbot-file-teal);
+}
+
+.marketplace-skill-mark[data-category="data-analytics"] {
+  background: color-mix(in srgb, var(--openbot-file-blue) 16%, transparent);
+  color: var(--openbot-file-blue);
+}
+
+.marketplace-skill-mark[data-category="automation"] {
+  background: color-mix(in srgb, var(--openbot-file-green) 16%, transparent);
+  color: var(--openbot-file-green);
+}
+
+.marketplace-skill-mark[data-category="coding"] {
+  background: color-mix(in srgb, var(--openbot-file-orange) 16%, transparent);
+  color: var(--openbot-file-orange);
+}
+
 .marketplace-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

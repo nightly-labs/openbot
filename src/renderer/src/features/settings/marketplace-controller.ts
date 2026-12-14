@@ -236,6 +236,10 @@ export function createMarketplaceController(
   const { t, format, sourceText } = useText();
   const calls = () => props.calls ?? desktopMarketplaceCalls();
   const skillCalls = () => calls().agentSkills(props.hostServerId);
+  const skillmdSlugs = new Map<string, string>();
+  const SKILLMD_CACHE_MS = 5 * 60_000;
+  const SKILLMD_LIMIT = 512;
+  let skillmdCache: { host: string | undefined; loadedAt: number; items: MarketplaceSkillSummary[] } | null = null;
   const agents = createMemo(() => props.agents);
   const activeAgentId = createMemo(() => props.activeAgentId);
   const hostServerId = createMemo(() => props.hostServerId);
@@ -386,8 +390,14 @@ export function createMarketplaceController(
   const skillReads = new Map<string, number>();
   const storedSkill = (agentId: string, skillId: string) =>
     skills.installed[agentId]?.find((skill) => skill.skillId === skillId);
-  const installedSkill = (agentId: string, skillId: string) =>
-    removalHeld(hostServerId(), agentId, skillId) ? undefined : storedSkill(agentId, skillId);
+  const installedSkill = (agentId: string, skillId: string) => {
+    if (removalHeld(hostServerId(), agentId, skillId)) return undefined;
+    const direct = storedSkill(agentId, skillId);
+    if (direct || !skillId.startsWith("skillmd:")) return direct;
+    const slug = skillmdSlugs.get(skillId);
+    if (!slug) return undefined;
+    return (skills.installed[agentId] ?? []).find((skill) => skill.slug === slug);
+  };
   const installedSkills = (agentId: string): readonly InstalledSkill[] =>
     (skills.installed[agentId] ?? []).filter((skill) => !removalHeld(hostServerId(), agentId, skill.skillId));
   const agentName = (agentId: string) =>
@@ -632,7 +642,9 @@ export function createMarketplaceController(
     for (const agentId of installs) {
       const analytics = desktopAnalytics.scope();
       try {
-        await hostCalls.install({ agentId, skillId: skill.id, replaceModified: false });
+        if (skill.id.startsWith("skillmd:") && hostCalls.installSkillmd)
+          await hostCalls.installSkillmd({ agentId, slug: skill.id.slice("skillmd:".length) });
+        else await hostCalls.install({ agentId, skillId: skill.id, replaceModified: false });
         added.push(agentId);
         analytics.track("marketplace_action", {
           entity: "skill",
@@ -692,9 +704,10 @@ export function createMarketplaceController(
         const analytics = desktopAnalytics.scope();
         let removed = false;
         try {
+          const installedId = installedSkill(entry.agentId, skill.id)?.skillId ?? skill.id;
           await hostCalls.uninstall({
             agentId: entry.agentId,
-            skillId: skill.id,
+            skillId: installedId,
             ...(entry.modified ? { removeModified: true } : {}),
           });
           removed = true;
@@ -852,7 +865,11 @@ export function createMarketplaceController(
 
   async function loadSkill(id: string) {
     const analytics = desktopAnalytics.scope();
-    const value = githubDetails.get(id) ?? (await run(() => calls().skills.get(id)));
+    const skillmd = id.startsWith("skillmd:") ? skillCalls().getSkillmdSkill : undefined;
+    const value =
+      githubDetails.get(id) ??
+      (skillmd ? await run(() => skillmd(id.slice("skillmd:".length))) : await run(() => calls().skills.get(id)));
+    if (value && id.startsWith("skillmd:")) skillmdSlugs.set(id, value.slug);
     analytics.track("marketplace_action", {
       entity: "skill",
       action: "view",
@@ -1803,6 +1820,44 @@ export function createMarketplaceController(
     untrack(agentUpdate)?.settle(null);
   });
 
+  async function loadSkillmdCatalog(): Promise<MarketplaceSkillSummary[]> {
+    const host = hostServerId();
+    const callsForHost = skillCalls();
+    if (!callsForHost.searchSkillmd || !callsForHost.skillmdSettings) return [];
+    const now = Date.now();
+    if (skillmdCache && skillmdCache.host === host && now - skillmdCache.loadedAt < SKILLMD_CACHE_MS)
+      return skillmdCache.items;
+    const setting = await callsForHost.skillmdSettings().catch(() => undefined);
+    if (!setting?.enabled) {
+      skillmdCache = { host, loadedAt: now, items: [] };
+      return [];
+    }
+    const collected: MarketplaceSkillSummary[] = [];
+    let offset = 0;
+    while (collected.length < SKILLMD_LIMIT) {
+      const page = await callsForHost.searchSkillmd({ offset, limit: 100 }).catch(() => undefined);
+      if (!page) break;
+      for (const skill of page.skills) {
+        skillmdSlugs.set(skill.id, skill.slug);
+        collected.push(skill);
+      }
+      if (page.nextCursor === null) break;
+      const next = Number(page.nextCursor);
+      if (!Number.isFinite(next) || next <= offset) break;
+      offset = next;
+    }
+    const seen = new Set<string>();
+    const items = collected
+      .filter((skill) => {
+        if (seen.has(skill.slug)) return false;
+        seen.add(skill.slug);
+        return true;
+      })
+      .slice(0, SKILLMD_LIMIT);
+    skillmdCache = { host, loadedAt: now, items };
+    return items;
+  }
+
   const model: MarketplaceModel = {
     listAgents: async (query) => {
       const page = await calls().agents.list(agentQuery(query));
@@ -1819,7 +1874,19 @@ export function createMarketplaceController(
 
     listSkills: async (query) => {
       const page = await calls().skills.list(query);
-      return { items: page.skills, nextCursor: page.nextCursor };
+      if (query.featured === true || query.cursor || query.verified === false)
+        return { items: page.skills, nextCursor: page.nextCursor };
+      const skillmd = await loadSkillmdCatalog();
+      if (!skillmd.length) return { items: page.skills, nextCursor: page.nextCursor };
+      const known = new Set(page.skills.map((skill) => skill.slug));
+      const items = [...page.skills];
+      for (const skill of skillmd) {
+        if (known.has(skill.slug)) continue;
+        if (query.category && skill.category !== query.category) continue;
+        known.add(skill.slug);
+        items.push(skill);
+      }
+      return { items, nextCursor: page.nextCursor };
     },
     get skillHomeCache() {
       return skillHomeCache(calls());

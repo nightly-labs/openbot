@@ -27,6 +27,7 @@ export type MarketplaceView =
 export type SkillGroup = "yours" | SkillCategory;
 
 export type SkillSource = "verified" | "public";
+export type SkillTab = "all" | "installed";
 
 export type MarketplaceTab = "apps" | "agents" | "skills";
 
@@ -45,6 +46,7 @@ export interface MarketplaceNavigationState {
   agentSource: SkillSource | null;
   skillSort: MarketplaceSkillSort;
   skillSource: SkillSource | null;
+  skillTab: SkillTab;
   missingApp: string | null;
   missingListing: MarketplaceListingKind | null;
   appGroup: SkillCategory | null;
@@ -73,6 +75,7 @@ function initialState(): MarketplaceNavigationState {
     agentSource: null,
     skillSort: "installs",
     skillSource: null,
+    skillTab: "all",
     missingApp: null,
     missingListing: null,
     appGroup: null,

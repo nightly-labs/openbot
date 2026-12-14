@@ -378,6 +378,11 @@ export const messages = defineMessages("server", {
   "server.settings.group.agents": "Agents",
   "server.settings.group.people": "People",
   "server.settings.group.server": "Server",
+  "server.settings.skillmdMarketplace.title": "Marketplace V2",
+  "server.settings.skillmdMarketplace.description":
+    "Search verified SkillMD skills and show them in the Skills catalog. The server installs them into its agents.",
+  "server.settings.skillmdMarketplace.loadFailed": "The Marketplace V2 setting could not be loaded.",
+  "server.settings.skillmdMarketplace.saveFailed": "The Marketplace V2 setting could not be saved.",
   "server.settings.experimentalTitle": "Experimental",
   "server.settings.experimentalDescription": "Turn on features that are not complete yet.",
   "server.settings.experimentalFeatures": "Features",

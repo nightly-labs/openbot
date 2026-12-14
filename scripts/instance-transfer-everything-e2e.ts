@@ -232,6 +232,7 @@ function profile(name: string, disk?: { freeBytes: number; dataBytes?: number })
     timezone: string | null;
     personality: { responseStyle: ResponseStyle };
     sharedInstructions: { enabled: boolean; aboutUser: string; rules: string };
+    skillmdMarketplace: { version: 1; enabled: boolean };
     busyMessageMode: { mode: BusyMessageMode };
     agentDefaults: AgentDefaults;
     memoryLimit: { limit: AgentMemoryLimit };
@@ -254,6 +255,7 @@ function profile(name: string, disk?: { freeBytes: number; dataBytes?: number })
     timezone: null,
     personality: { responseStyle: "natural" },
     sharedInstructions: { enabled: false, aboutUser: "", rules: "" },
+    skillmdMarketplace: { version: 1, enabled: false },
     busyMessageMode: { mode: "queue" },
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     memoryLimit: { limit: 128 },
@@ -337,6 +339,7 @@ function profile(name: string, disk?: { freeBytes: number; dataBytes?: number })
       timezone: preference("timezone"),
       personality: preference("personality"),
       sharedInstructions: preference("sharedInstructions"),
+      skillmdMarketplace: preference("skillmdMarketplace"),
       busyMessageMode: preference("busyMessageMode"),
       agentDefaults: preference("agentDefaults"),
       memoryLimit: preference("memoryLimit"),
@@ -799,6 +802,7 @@ try {
       aboutUser: "I am Ada, an editor in Warsaw.",
       rules: "Write in British English.",
     },
+    skillmdMarketplace: { version: 1, enabled: false },
     busyMessageMode: { mode: "steer" },
     agentDefaults: { ...DEFAULT_AGENT_DEFAULTS, commitCoAuthor: !DEFAULT_AGENT_DEFAULTS.commitCoAuthor },
     memoryLimit: { limit: 256 },

@@ -1,18 +1,25 @@
-import type { MarketplaceSkillSummary } from "@openbot/contracts/ipc";
+import type { MarketplaceSkillSummary, SkillCategory } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import {
   ArrowRight,
   Button,
+  ChartNoAxesColumnIncreasing,
   Check,
   Circle,
+  CircleCheck,
+  Code,
   ErrorReference,
+  FileText,
   IconButton,
   Link2,
+  Palette,
   Plug,
   Puzzle,
+  Search,
   Skeleton,
   Sparkles,
   Text,
+  Zap,
 } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { SkillGradient } from "@openbot/ui/skill-gradient";
@@ -97,13 +104,52 @@ export function MenuCheck(props: { on: boolean }) {
   );
 }
 
-export function SkillMark(props: { skill: Pick<MarketplaceSkillSummary, "iconUrl">; size: "sm" | "row" | "md" }) {
+export function SkillMark(props: {
+  skill: Pick<MarketplaceSkillSummary, "iconUrl"> & { category?: SkillCategory };
+  size: "sm" | "row" | "md";
+}) {
   const [failed, setFailed] = createSignal<string | null>(null);
   const url = () => (props.skill.iconUrl && props.skill.iconUrl !== failed() ? props.skill.iconUrl : null);
   return (
-    <span class="marketplace-skill-mark" data-size={props.size} data-kind={url() ? "icon" : "none"} aria-hidden="true">
-      <SkillIcon url={url()} onError={setFailed} />
+    <span
+      class="marketplace-skill-mark"
+      data-size={props.size}
+      data-kind={url() ? "icon" : props.skill.category ? "category" : "none"}
+      data-category={props.skill.category}
+      aria-hidden="true"
+    >
+      <Show when={url()} fallback={<CategoryIcon category={props.skill.category} />} keyed>
+        {(src) => <img src={src} alt="" onError={() => setFailed(src)} />}
+      </Show>
     </span>
+  );
+}
+
+function CategoryIcon(props: { category?: SkillCategory | undefined }) {
+  return (
+    <Switch fallback={<Sparkles />}>
+      <Match when={props.category === "productivity"}>
+        <CircleCheck />
+      </Match>
+      <Match when={props.category === "documents"}>
+        <FileText />
+      </Match>
+      <Match when={props.category === "design"}>
+        <Palette />
+      </Match>
+      <Match when={props.category === "research"}>
+        <Search />
+      </Match>
+      <Match when={props.category === "data-analytics"}>
+        <ChartNoAxesColumnIncreasing />
+      </Match>
+      <Match when={props.category === "automation"}>
+        <Zap />
+      </Match>
+      <Match when={props.category === "coding"}>
+        <Code />
+      </Match>
+    </Switch>
   );
 }
 
