@@ -115,6 +115,8 @@ export const messages = {
     "O OpenBot não usou nenhum login salvo porque não conseguiu ler seu gerenciador de senhas.",
   "browser.error.openAddress": "Falha ao abrir o endereço nesta aba.",
   "browser.error.channelNoBrowserMember": "Nenhum membro pode abrir uma nova aba neste canal.",
+  "browser.outsideLink.noAgent": "Adicione um agente para abrir links da web no OpenBot.",
+  "browser.outsideLink.browserOff": "O navegador não está disponível para este agente, então o link não foi aberto.",
   "browser.error.closeTab": "Falha ao fechar a aba do navegador.",
   "browser.error.reloadTab": "Falha ao recarregar a aba do navegador.",
   "browser.error.stopLoading": "Não foi possível parar o carregamento da página.",

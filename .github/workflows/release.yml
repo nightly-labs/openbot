@@ -374,8 +374,19 @@ jobs:
         run: |
           profile_path="$RUNNER_TEMP/OpenBot.provisionprofile"
           printf '%s' "$MAC_PROVISIONING_PROFILE" | /usr/bin/base64 -D > "$profile_path"
-          security cms -D -i "$profile_path" >/dev/null
+          profile_plist="$RUNNER_TEMP/OpenBot.provisionprofile.plist"
+          security cms -D -i "$profile_path" > "$profile_plist"
+          entitlements="build/entitlements.mac.plist"
+          if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.web-browser.public-key-credential' \
+            "$profile_plist" | grep -Fx 'true'; then
+            entitlements="$RUNNER_TEMP/entitlements.mac.plist"
+            /bin/cp -f build/entitlements.mac.plist "$entitlements"
+            /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.web-browser.public-key-credential bool true' \
+              "$entitlements"
+            echo "OPENBOT_BROWSER_PASSKEYS=1" >> "$GITHUB_ENV"
+          fi
           echo "OPENBOT_PROVISIONING_PROFILE=$profile_path" >> "$GITHUB_ENV"
+          echo "OPENBOT_MAC_ENTITLEMENTS=$entitlements" >> "$GITHUB_ENV"
 
       - name: Build, sign, and notarize ${{ matrix.label }} update artifacts
         env:
@@ -397,7 +408,8 @@ jobs:
           log="$RUNNER_TEMP/electron-builder-mac.log"
           for attempt in 1 2 3; do
             if bun x electron-builder --mac --${{ matrix.arch }} --publish never \
-              --config.mac.provisioningProfile="$OPENBOT_PROVISIONING_PROFILE" 2>&1 | tee "$log"; then
+              --config.mac.provisioningProfile="$OPENBOT_PROVISIONING_PROFILE" \
+              --config.mac.entitlements="$OPENBOT_MAC_ENTITLEMENTS" 2>&1 | tee "$log"; then
               exit 0
             fi
             if grep -Eq 'hdiutil: create failed - (Device not configured|Resource busy)' "$log"; then
@@ -445,6 +457,12 @@ jobs:
             "$RUNNER_TEMP/openbot-entitlements.plist" | grep -Fx 'true'
           /usr/libexec/PlistBuddy -c 'Print :com.apple.security.automation.apple-events' \
             "$RUNNER_TEMP/openbot-entitlements.plist" | grep -Fx 'true'
+          if [ "${OPENBOT_BROWSER_PASSKEYS:-}" = "1" ]; then
+            /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.web-browser.public-key-credential' \
+              "$RUNNER_TEMP/openbot-entitlements.plist" | grep -Fx 'true'
+            grep -Fq 'com.apple.developer.web-browser.public-key-credential' \
+              "$app_path/Contents/embedded.provisionprofile"
+          fi
           plutil -extract NSUserActivityTypes.0 raw "$app_path/Contents/Info.plist" \
             | grep -Fx 'NSUserActivityTypeBrowsingWeb'
           plutil -extract ElectronTeamID raw "$app_path/Contents/Info.plist" | grep -Fx 'ZTRDTUL87R'

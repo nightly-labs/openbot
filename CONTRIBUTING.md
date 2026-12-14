@@ -159,8 +159,12 @@ Preserve the following boundaries, and their tests where they exist:
 - Queue serialization, idempotency, crash reconciliation, and atomic persistence.
 - The browser tabs' page preload (`src/preload/browser-page.ts`) and service worker preload
   (`src/preload/browser-service-worker.ts`): they only change page values in the page world. They
-  have no IPC and expose no world, so a page gets no `window.openbot` and no path to main.
-  `scripts/verify-preload-bundle.ts` checks this.
+  expose no world, so a page gets no `window.openbot`. The service worker preload has no IPC. The
+  page preload has one channel, `browser-page:passkey`, and only when the signed app has Apple's
+  browser passkey entitlement. Main answers it per tab (`src/backend/browser-passkeys.ts`) only for
+  the top frame of the active, shown tab in the focused window, for an `https` origin (or `http` on
+  loopback) that it reads from the frame, one request at a time. `scripts/verify-preload-bundle.ts`
+  checks this, and `src/backend/browser-passkeys.test.ts` tests the checks in main.
 - Secret redaction and agent child-process cleanup.
 
 Full agent access is intentional today, but new privileges or network surfaces still require an

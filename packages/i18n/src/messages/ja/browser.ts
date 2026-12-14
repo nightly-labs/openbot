@@ -115,6 +115,8 @@ export const messages = {
     "パスワードマネージャーを読み取れなかったため、OpenBot は保存したログイン情報を使いませんでした。",
   "browser.error.openAddress": "このタブでアドレスを開けませんでした。",
   "browser.error.channelNoBrowserMember": "このチャンネルでは、新しいタブを開けるメンバーがいません。",
+  "browser.outsideLink.noAgent": "OpenBot でウェブリンクを開くには、エージェントを追加してください。",
+  "browser.outsideLink.browserOff": "このエージェントはブラウザーを使えないため、リンクを開けませんでした。",
   "browser.error.closeTab": "ブラウザーのタブを閉じられませんでした。",
   "browser.error.reloadTab": "ブラウザーのタブを再読み込みできませんでした。",
   "browser.error.stopLoading": "ページの読み込みを停止できませんでした。",

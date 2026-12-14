@@ -117,6 +117,8 @@ export const messages = {
   "browser.secret.vaultSkip.vaultUnreadable": "由於無法讀取你的密碼管理器，OpenBot 沒有使用已儲存的登入資訊。",
   "browser.error.openAddress": "無法在此分頁中開啟該地址。",
   "browser.error.channelNoBrowserMember": "此頻道中沒有成員可以開啟新分頁。",
+  "browser.outsideLink.noAgent": "新增一個助手，即可在 OpenBot 中開啟網頁連結。",
+  "browser.outsideLink.browserOff": "此助手無法使用瀏覽器，因此未開啟連結。",
   "browser.error.closeTab": "關閉瀏覽器分頁失敗。",
   "browser.error.reloadTab": "無法重新載入瀏覽器分頁。",
   "browser.error.stopLoading": "停止載入頁面失敗。",

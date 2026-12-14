@@ -10,8 +10,13 @@ export function AppBootstrap() {
   const { centralAuth } = useAuth();
   const { setupState, pendingInviteUrl, setPendingInviteUrl } = useSetup();
   const { setJoinServerOpen } = useServers();
-  const { setPendingAgentTemplateId, setPendingPluginSlug, setPendingMarketplaceListing, setSkillsMarketplaceOpen } =
-    useSettings();
+  const {
+    setPendingAgentTemplateId,
+    setPendingPluginSlug,
+    setPendingMarketplaceListing,
+    setPendingWebPage,
+    setSkillsMarketplaceOpen,
+  } = useSettings();
 
   onSettled(() => {
     const receiveInvite = (inviteUrl: string) => {
@@ -47,6 +52,12 @@ export function AppBootstrap() {
     const unsubscribeAgentTemplate = appPort().agentTemplates.onOpenLink((id) => {
       receiveAgentTemplate(id);
     });
+    const receiveWebPage = (url: string) => {
+      flush(() => setPendingWebPage({ url, agentId: null }));
+    };
+    const unsubscribeWebPage = appPort().webPages.onOpen((url) => {
+      receiveWebPage(url);
+    });
     void appPort()
       .servers.takePendingInvite()
       .then((inviteUrl) => inviteUrl && receiveInvite(inviteUrl))
@@ -63,11 +74,16 @@ export function AppBootstrap() {
       .agentTemplates.takePendingLink()
       .then((id) => id && receiveAgentTemplate(id))
       .catch(() => undefined);
+    void appPort()
+      .webPages.takePending()
+      .then((url) => url && receiveWebPage(url))
+      .catch(() => undefined);
     return () => {
       unsubscribeInvite();
       unsubscribePlugin();
       unsubscribeMarketplace();
       unsubscribeAgentTemplate();
+      unsubscribeWebPage();
     };
   });
 

@@ -116,6 +116,8 @@ export const messages = {
   "browser.secret.vaultSkip.vaultUnreadable": "OpenBot ไม่ได้ใช้ข้อมูลเข้าสู่ระบบที่บันทึกไว้ เพราะอ่านโปรแกรมจัดการรหัสผ่านของคุณไม่ได้",
   "browser.error.openAddress": "เปิดที่อยู่ในแท็บนี้ไม่ได้",
   "browser.error.channelNoBrowserMember": "ไม่มีสมาชิกที่เปิดแท็บใหม่ในช่องนี้ได้",
+  "browser.outsideLink.noAgent": "เพิ่มเอเจนต์เพื่อเปิดลิงก์เว็บใน OpenBot",
+  "browser.outsideLink.browserOff": "เอเจนต์นี้ใช้เบราว์เซอร์ไม่ได้ จึงไม่ได้เปิดลิงก์",
   "browser.error.closeTab": "ปิดแท็บเบราว์เซอร์ไม่ได้",
   "browser.error.reloadTab": "โหลดแท็บเบราว์เซอร์ซ้ำไม่ได้",
   "browser.error.stopLoading": "หยุดโหลดหน้าเว็บไม่ได้",

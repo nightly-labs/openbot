@@ -119,6 +119,8 @@ export const messages = {
     "OpenBot не использовал сохранённые учётные данные, потому что не смог прочитать ваш менеджер паролей.",
   "browser.error.openAddress": "Адрес не удалось открыть в этой вкладке.",
   "browser.error.channelNoBrowserMember": "Ни один участник не может открыть новую вкладку в этом канале.",
+  "browser.outsideLink.noAgent": "Добавьте агента, чтобы открывать веб-ссылки в OpenBot.",
+  "browser.outsideLink.browserOff": "Браузер недоступен для этого агента, поэтому ссылка не открылась.",
   "browser.error.closeTab": "Вкладку браузера не удалось закрыть.",
   "browser.error.reloadTab": "Вкладку браузера не удалось перезагрузить.",
   "browser.error.stopLoading": "Не удалось остановить загрузку страницы.",

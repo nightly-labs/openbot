@@ -120,6 +120,8 @@ export const messages = defineMessages("browser", {
     "OpenBot did not use a saved login because it could not read your password manager.",
   "browser.error.openAddress": "Could not open the address in this tab.",
   "browser.error.channelNoBrowserMember": "No member can open a new tab in this channel.",
+  "browser.outsideLink.noAgent": "Add an agent to open web links in OpenBot.",
+  "browser.outsideLink.browserOff": "The browser is not available for this agent, so the link did not open.",
   "browser.error.closeTab": "Could not close the browser tab.",
   "browser.error.reloadTab": "Could not reload the browser tab.",
   "browser.error.stopLoading": "Could not stop loading the page.",

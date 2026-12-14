@@ -118,6 +118,9 @@ export const messages = {
     "OpenBot non ha usato credenziali salvate perché non è riuscito a leggere il tuo gestore di password.",
   "browser.error.openAddress": "Impossibile aprire l’indirizzo in questa scheda.",
   "browser.error.channelNoBrowserMember": "Nessun membro può aprire una nuova scheda in questo canale.",
+  "browser.outsideLink.noAgent": "Aggiungi un agente per aprire i link web in OpenBot.",
+  "browser.outsideLink.browserOff":
+    "Il browser non è disponibile per questo agente, quindi il link non è stato aperto.",
   "browser.error.closeTab": "La scheda del browser non è stata chiusa.",
   "browser.error.reloadTab": "La scheda del browser non è stata ricaricata.",
   "browser.error.stopLoading": "Impossibile interrompere il caricamento della pagina.",

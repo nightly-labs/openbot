@@ -116,6 +116,8 @@ export const messages = {
     "OpenBot no usó ningún inicio de sesión guardado porque no pudo leer tu gestor de contraseñas.",
   "browser.error.openAddress": "No se pudo abrir la dirección en esta pestaña.",
   "browser.error.channelNoBrowserMember": "Ningún miembro puede abrir una pestaña nueva en este canal.",
+  "browser.outsideLink.noAgent": "Añade un agente para abrir enlaces web en OpenBot.",
+  "browser.outsideLink.browserOff": "El navegador no está disponible para este agente, así que el enlace no se abrió.",
   "browser.error.closeTab": "No se pudo cerrar la pestaña del navegador.",
   "browser.error.reloadTab": "No se pudo recargar la pestaña del navegador.",
   "browser.error.stopLoading": "No se pudo detener la carga de la página.",
