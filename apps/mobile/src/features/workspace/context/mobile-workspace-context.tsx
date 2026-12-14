@@ -1506,18 +1506,18 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     serverSync,
   ]);
 
-  const openExchangeReads = useRef(new Map<string, { again: boolean }>());
-  const refreshOpenExchanges = useCallback(
+  const unsettledRowReads = useRef(new Map<string, { again: boolean }>());
+  const refreshUnsettledRows = useCallback(
     (agentId: string, serverId = activeServerIdRef.current) => {
-      for (const messageId of conversationStore.openExchangesBeforeLatest(agentId)) {
+      for (const messageId of conversationStore.unsettledRowsBeforeLatest(agentId)) {
         const key = `${agentId}\0${messageId}`;
-        const running = openExchangeReads.current.get(key);
+        const running = unsettledRowReads.current.get(key);
         if (running) {
           running.again = true;
           continue;
         }
         const read = { again: true };
-        openExchangeReads.current.set(key, read);
+        unsettledRowReads.current.set(key, read);
         const generation = loadGeneration.current;
         const isCurrent = () =>
           generation === loadGeneration.current && Boolean(serverId) && !removedServers.current.has(serverId ?? "");
@@ -1535,7 +1535,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               if (isCurrent() && page.agentId === agentId) conversationStore.replaceMessage(page, messageId);
             }
           } finally {
-            openExchangeReads.current.delete(key);
+            unsettledRowReads.current.delete(key);
           }
         })().catch(() => undefined);
       }
@@ -1579,11 +1579,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         refresh,
         attach,
       );
-      refreshOpenExchanges(agentId, serverId);
+      refreshUnsettledRows(agentId, serverId);
       if (serverId && generation === loadGeneration.current) persistServer(serverId);
       return page;
     },
-    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize, persistServer],
+    [request, conversationStore, refreshUnsettledRows, syncCollections, latestPageSize, persistServer],
   );
   const loadLatestMessages = useCallback(
     async (agentId: string, serverId?: string) => {
@@ -2369,7 +2369,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         } else void refreshConversationReads(serverId).catch(() => undefined);
         if (conversationStore.get(event.page.agentId)) {
           conversationStore.applyPage(event.page);
-          refreshOpenExchanges(event.page.agentId, serverId);
+          refreshUnsettledRows(event.page.agentId, serverId);
           persistServer(serverId);
         }
       } else if (event.type === "conversation-invalidated") {
@@ -2405,7 +2405,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       applyHostColors,
       loadConversation,
       loadFinishedChat,
-      refreshOpenExchanges,
+      refreshUnsettledRows,
       persistServer,
       replaceServerAgents,
       conversationStore,
