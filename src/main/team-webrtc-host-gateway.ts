@@ -738,7 +738,7 @@ export class TeamWebRtcHostGateway {
       }
       logger.warn("Host Signal move did not get ready; the host connects again without its peers.");
     }
-    yield* this.#clearPeers(false);
+    yield* this.#clearPeers(true);
     yield* HostSignal.use((signal) => signal.disconnect(hostId)).pipe(Effect.catch(() => Effect.void));
     if (this.#hostId !== hostId) return;
     this.#signalUrl = bootstrap.signalUrl;

@@ -1033,6 +1033,9 @@ export class TeamStore {
       member = session.member;
       this.#remoteSessions.delete(tokenHash);
     }
+    const now = Date.now();
+    for (const [droppedId, entry] of this.#droppedRemoteSessions)
+      if (entry.until <= now) this.#droppedRemoteSessions.delete(droppedId);
     if (dropped && member)
       this.#droppedRemoteSessions.set(sessionId, { member, until: Date.now() + DROPPED_REMOTE_SESSION_MS });
     else this.#droppedRemoteSessions.delete(sessionId);
