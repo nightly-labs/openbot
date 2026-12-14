@@ -43,11 +43,17 @@ import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-a
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { deleteSignalHomes } from "@/features/workspace/model/signal-homes";
-import { deleteWorkspaceCaches } from "@/features/workspace/model/workspace-cache";
+import { prefetchTrustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
+import {
+  deleteWorkspaceCaches,
+  openWorkspaceCache,
+  prefetchWorkspaceCacheKey,
+} from "@/features/workspace/model/workspace-cache";
 import { clearStateLayer } from "@/shared/components/states/state-layer-store";
 import { queryClient } from "@/shared/lib/query-client";
 import { untilForeground } from "@/shared/lib/until-foreground";
@@ -80,6 +86,21 @@ interface MobileSessionContextValue {
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
+
+const WORKSPACE_CACHE_WAIT_MS = 60;
+
+function workspaceCacheReady(session: MobileSession): Promise<void> {
+  const ready = openWorkspaceCache(`${session.apiUrl}:${session.user.id}`)?.ready();
+  if (!ready) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, WORKSPACE_CACHE_WAIT_MS);
+    void ready.then((hostIds) => {
+      prefetchTrustedHostKeys(session.apiUrl, session.user.id, hostIds);
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
 
 function deletePhoneCopy() {
   void deleteWorkspaceCaches();
@@ -176,10 +197,16 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     let active = true;
     const scope = sessionScope.current;
     void untilForeground().then(loadAnalyticsPreference);
+    prefetchWorkspaceCacheKey();
     const read = () =>
-      readMobileSession().then((stored) => {
+      readMobileSession().then(async (stored) => {
         if (!active || scope !== sessionScope.current) return;
         if (!stored) deletePhoneCopy();
+        else {
+          perfMarks.cacheStage("session");
+          await workspaceCacheReady(stored);
+          if (!active || scope !== sessionScope.current) return;
+        }
         setCurrentSession(stored);
       });
     void read()

@@ -246,7 +246,7 @@ import type { PushNotificationPreview } from "@/features/push-notifications/push
 import { usePushNotifications } from "@/features/push-notifications/use-push-notifications";
 import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications/use-synced-notification-levels";
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
-import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
+import { perfMarks, routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
@@ -382,7 +382,8 @@ import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { appendTurnStepLine, latestThoughtId } from "@/features/workspace/model/turn-step-lines";
 import {
   type CachedPages,
-  createWorkspaceCache,
+  type CachedWorkspace,
+  openWorkspaceCache,
   WORKSPACE_CACHE_SYNC_COLLECTIONS,
   workspaceSyncFingerprint,
 } from "@/features/workspace/model/workspace-cache";
@@ -456,6 +457,11 @@ const METERED_WARM_CHATS = { agents: 10, channels: 4 };
 const WARM_GAP_MS = 150;
 
 const WARM_WAIT_STEPS = 20;
+interface RestoredPages {
+  id: string;
+  readPages: () => Promise<CachedPages | null>;
+}
+
 interface DelayedCacheWrite {
   firstAt: number;
   timer: ReturnType<typeof setTimeout>;
@@ -690,8 +696,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   );
   useEffect(() => () => conversationStore.dispose(), [conversationStore]);
   const workspaceCache = useMemo(() => {
+    perfMarks.cacheStage("start");
     startDrawerSnapshots(`${session.apiUrl}:${session.user.id}`);
-    return createWorkspaceCache(`${session.apiUrl}:${session.user.id}`);
+    return openWorkspaceCache(`${session.apiUrl}:${session.user.id}`);
   }, [session.apiUrl, session.user.id]);
   useEffect(() => {
     startDrawerSnapshots(`${session.apiUrl}:${session.user.id}`);
@@ -971,29 +978,6 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       router.stop();
     };
   }, [subscribeHostPresence]);
-  useEffect(() => {
-    if (!workspaceCache) return;
-    let current = true;
-    const hostKeys = trustedHostKeys(session.apiUrl, session.user.id);
-    void workspaceCache
-      .readHosts()
-      .then(async (cached) => {
-        if (!cached?.length) return;
-        const checked = await Promise.all(
-          cached.map(async (host) => ((await hostKeys.get(host.hostId)) === host.devicePublicKey ? host : null)),
-        );
-        if (!current || directoryLoaded.current || serversRef.current.length > 0) return;
-        keptHosts.current ??= cached;
-        const trusted = checked.filter(
-          (host): host is RemoteTeamHost => host !== null && !removedServers.current.has(host.hostId),
-        );
-        if (trusted.length > 0) installHosts(trusted, false);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [workspaceCache, session.apiUrl, session.user.id, installHosts]);
   const refreshHosts = useCallback(() => runTeamEffect(directoryRefresh.refresh(true)), [directoryRefresh]);
   const refreshMemberships = useCallback(() => {
     directoryGeneration.current += 1;
@@ -1446,46 +1430,39 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     },
     [],
   );
-  useEffect(() => {
-    if (!workspaceCache) return;
-    const activeId = activeServerIdRef.current;
-    const pending = servers
-      .map(({ id }) => id)
-      .filter((id) => !restoredServers.current.has(id))
-      .sort((a, b) => Number(b === activeId) - Number(a === activeId));
-    const restored: { id: string; readPages: () => Promise<CachedPages | null> }[] = [];
-    let previousRead: Promise<unknown> = Promise.resolve();
-    for (const id of pending) {
-      restoredServers.current.add(id);
-      previousRead = previousRead
-        .then(() => workspaceCache.read(id))
-        .then((cached) => {
-          if (!cached || removedServers.current.has(id)) return;
-          if (cached.capabilities) keptCapabilities.current.set(id, cached.capabilities);
-          if (cached.drawer) restoreDrawerSnapshot(id, cached.drawer);
-          for (const [name, entries] of cached.syncCollections ?? []) serverSync.seedCollection(id, name, entries);
-          if (cachedSummaries.current.has(id)) return;
-          if (cached.hidden)
-            applyHostHidden(
-              id,
-              cached.hidden.map((agentId) => ({ agentId })),
-            );
-          if (cached.colors) applyHostColors(id, cached.colors);
-          if (cached.sidebar) applySidebarLayout(id, cached.sidebar, "saved");
-          pageRestores.current.set(id, { persistLater: false });
-          restored.push({ id, readPages: cached.readPages });
-          replaceServerAgents(id, cached.agents);
-          if (cached.channels && cached.capabilities)
-            channelStore.restore(id, cached.capabilities, cached.channels, []);
-          const connection = connections.current.get(id);
-          if (connection) connection.quietStart();
-          else quietStarts.current.add(id);
-        })
-        .catch(() => undefined);
-    }
-    void previousRead.then(async () => {
-      for (const { id, readPages } of restored) {
-        const pages = await readPages().catch(() => null);
+  const restoreCachedServer = useCallback(
+    (id: string, cached: CachedWorkspace | null, restored: RestoredPages[]) => {
+      if (!cached || removedServers.current.has(id)) return;
+      if (cached.capabilities) keptCapabilities.current.set(id, cached.capabilities);
+      if (cached.drawer) restoreDrawerSnapshot(id, cached.drawer);
+      for (const [name, entries] of cached.syncCollections ?? []) serverSync.seedCollection(id, name, entries);
+      if (cachedSummaries.current.has(id)) return;
+      if (cached.hidden)
+        applyHostHidden(
+          id,
+          cached.hidden.map((agentId) => ({ agentId })),
+        );
+      if (cached.colors) applyHostColors(id, cached.colors);
+      if (cached.sidebar) applySidebarLayout(id, cached.sidebar, "saved");
+      pageRestores.current.set(id, { persistLater: false });
+      restored.push({ id, readPages: cached.readPages });
+      replaceServerAgents(id, cached.agents);
+      perfMarks.cacheStage("agents");
+      if (cached.channels && cached.capabilities) channelStore.restore(id, cached.capabilities, cached.channels, []);
+      const connection = connections.current.get(id);
+      if (connection) connection.quietStart();
+      else quietStarts.current.add(id);
+    },
+    [applyHostHidden, applyHostColors, applySidebarLayout, replaceServerAgents, channelStore, serverSync],
+  );
+  const restoreCachedPages = useCallback(
+    async (restored: readonly RestoredPages[]) => {
+      if (restored.length === 0) return;
+      perfMarks.cacheStage("pages-asked");
+      const reads = await Promise.all(restored.map(({ readPages }) => readPages().catch(() => null)));
+      perfMarks.cacheStage("pages-ready");
+      for (const [index, { id }] of restored.entries()) {
+        const pages = reads[index];
         const restore = pageRestores.current.get(id);
         pageRestores.current.delete(id);
         if (pages && !removedServers.current.has(id)) {
@@ -1498,19 +1475,75 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         }
         if (restore?.persistLater) persistServer(id);
       }
-    });
-  }, [
-    servers,
-    workspaceCache,
-    applyHostHidden,
-    applyHostColors,
-    applySidebarLayout,
-    replaceServerAgents,
-    conversationStore,
-    channelStore,
-    persistServer,
-    serverSync,
-  ]);
+      if (restored.length > 0) perfMarks.cacheStage("pages");
+    },
+    [conversationStore, channelStore, persistServer, serverSync],
+  );
+  useEffect(() => {
+    if (!workspaceCache) return;
+    const activeId = activeServerIdRef.current;
+    const pending = servers
+      .map(({ id }) => id)
+      .filter((id) => !restoredServers.current.has(id))
+      .sort((a, b) => Number(b === activeId) - Number(a === activeId));
+    if (pending.length === 0) return;
+    for (const id of pending) restoredServers.current.add(id);
+    const restored: RestoredPages[] = [];
+    perfMarks.cacheStage("heads-asked");
+    void Promise.all(pending.map((id) => workspaceCache.read(id).catch(() => null)))
+      .then((cached) => {
+        perfMarks.cacheStage("heads-ready");
+        for (const [index, id] of pending.entries()) restoreCachedServer(id, cached[index] ?? null, restored);
+      })
+      .catch(() => undefined)
+      .then(() => restoreCachedPages(restored));
+  }, [servers, workspaceCache, restoreCachedServer, restoreCachedPages]);
+  useEffect(() => {
+    if (!workspaceCache) return;
+    let current = true;
+    const hostKeys = trustedHostKeys(session.apiUrl, session.user.id);
+    const applyCachedStart = (
+      cached: readonly RemoteTeamHost[],
+      storedKeys: readonly (string | null)[],
+      heads: readonly (CachedWorkspace | null)[],
+    ) => {
+      if (!current || directoryLoaded.current || serversRef.current.length > 0) return [];
+      keptHosts.current ??= cached;
+      const trusted = cached.filter(
+        (host, index) => storedKeys[index] === host.devicePublicKey && !removedServers.current.has(host.hostId),
+      );
+      if (trusted.length === 0) return [];
+      installHosts(trusted, false);
+      perfMarks.cacheStage("hosts");
+      const restored: RestoredPages[] = [];
+      for (const host of trusted) {
+        if (restoredServers.current.has(host.hostId)) continue;
+        restoredServers.current.add(host.hostId);
+        restoreCachedServer(host.hostId, heads[cached.indexOf(host)] ?? null, restored);
+      }
+      return restored;
+    };
+    perfMarks.cacheStage("hosts-asked");
+    void workspaceCache
+      .readHosts()
+      .then(async (cached) => {
+        perfMarks.cacheStage("hosts-ready");
+        if (!cached?.length) return;
+        perfMarks.cacheStage("heads-asked");
+        const [storedKeys, heads] = await Promise.all([
+          Promise.all(cached.map((host) => hostKeys.get(host.hostId))),
+          Promise.all(cached.map((host) => workspaceCache.read(host.hostId).catch(() => null))).then((read) => {
+            perfMarks.cacheStage("heads-ready");
+            return read;
+          }),
+        ]);
+        await restoreCachedPages(applyCachedStart(cached, storedKeys, heads));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [workspaceCache, session.apiUrl, session.user.id, installHosts, restoreCachedServer, restoreCachedPages]);
 
   const unsettledRowReads = useRef(new Map<string, { again: boolean }>());
   const refreshUnsettledRows = useCallback(
