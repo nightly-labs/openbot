@@ -7987,63 +7987,65 @@ interface OpenAccountRemoteSession {
   readonly auth_session_hash: string | null;
 }
 
-export const sweepRevokedAccountRemoteSessions = Effect.fn("RemoteControlPlane.sweepRevokedAccountRemoteSessions")(
-  function* (host: D1Database, main: D1Database, now: number) {
-    const state = yield* remoteCall(() =>
-      host.prepare("SELECT cursor FROM host_account_revoke_sweep WHERE id = 1").first<{ cursor: string }>(),
-    );
-    const listed = yield* remoteCall(() =>
-      host
-        .prepare(
-          `SELECT session_id, user_id, auth_session_hash FROM remote_sessions
-            WHERE ended_at IS NULL AND session_id > ? ORDER BY session_id LIMIT ?`,
-        )
-        .bind(state?.cursor ?? "", ACCOUNT_REVOKE_SWEEP_LIMIT)
-        .all<OpenAccountRemoteSession>(),
-    );
-    const open = listed.results ?? [];
-    const hashes = [
-      ...new Set(open.flatMap((session) => (session.auth_session_hash ? [session.auth_session_hash] : []))),
-    ];
-    const live =
-      hashes.length === 0
-        ? []
-        : ((yield* remoteCall(() =>
-            primaryD1(main)
-              .prepare(
-                "SELECT token_hash, user_id FROM auth_sessions WHERE token_hash IN (SELECT value FROM json_each(?)) AND revoked_at IS NULL",
-              )
-              .bind(JSON.stringify(hashes))
-              .all<{ token_hash: string; user_id: string }>(),
-          )).results ?? []);
-    const owners = new Map(live.map((session) => [session.token_hash, session.user_id]));
-    const ended = open.flatMap((session) =>
-      session.auth_session_hash !== null && owners.get(session.auth_session_hash) !== session.user_id
-        ? [session.session_id]
-        : [],
-    );
-    const cursor = open.length < ACCOUNT_REVOKE_SWEEP_LIMIT ? "" : (open.at(-1)?.session_id ?? "");
-    const saved = host
+const sweepRevokedAccountRemoteSessions = Effect.fn("RemoteControlPlane.sweepRevokedAccountRemoteSessions")(function* (
+  host: D1Database,
+  main: D1Database,
+  now: number,
+) {
+  const state = yield* remoteCall(() =>
+    host.prepare("SELECT cursor FROM host_account_revoke_sweep WHERE id = 1").first<{ cursor: string }>(),
+  );
+  const listed = yield* remoteCall(() =>
+    host
       .prepare(
-        `INSERT INTO host_account_revoke_sweep(id, cursor, swept_at) VALUES (1, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor, swept_at = excluded.swept_at`,
+        `SELECT session_id, user_id, auth_session_hash FROM remote_sessions
+            WHERE ended_at IS NULL AND session_id > ? ORDER BY session_id LIMIT ?`,
       )
-      .bind(cursor, now);
-    if (ended.length === 0) {
-      yield* remoteCall(() => saved.run());
-      return { checked: open.length, ended: 0 };
-    }
-    const scope = listedRemoteSessions(ended);
-    const [, endedRows] = yield* remoteCall(() =>
-      host.batch<EndedRemoteSession>([
-        missedRemoteSessionEndsStatement(host, scope, [], now, "host"),
-        endRemoteSessionsStatement(host, scope, now),
-        saved,
-      ]),
-    );
-    return { checked: open.length, ended: endedRows?.results?.length ?? 0 };
-  },
-);
+      .bind(state?.cursor ?? "", ACCOUNT_REVOKE_SWEEP_LIMIT)
+      .all<OpenAccountRemoteSession>(),
+  );
+  const open = listed.results ?? [];
+  const hashes = [
+    ...new Set(open.flatMap((session) => (session.auth_session_hash ? [session.auth_session_hash] : []))),
+  ];
+  const live =
+    hashes.length === 0
+      ? []
+      : ((yield* remoteCall(() =>
+          primaryD1(main)
+            .prepare(
+              "SELECT token_hash, user_id FROM auth_sessions WHERE token_hash IN (SELECT value FROM json_each(?)) AND revoked_at IS NULL",
+            )
+            .bind(JSON.stringify(hashes))
+            .all<{ token_hash: string; user_id: string }>(),
+        )).results ?? []);
+  const owners = new Map(live.map((session) => [session.token_hash, session.user_id]));
+  const ended = open.flatMap((session) =>
+    session.auth_session_hash !== null && owners.get(session.auth_session_hash) !== session.user_id
+      ? [session.session_id]
+      : [],
+  );
+  const cursor = open.length < ACCOUNT_REVOKE_SWEEP_LIMIT ? "" : (open.at(-1)?.session_id ?? "");
+  const saved = host
+    .prepare(
+      `INSERT INTO host_account_revoke_sweep(id, cursor, swept_at) VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor, swept_at = excluded.swept_at`,
+    )
+    .bind(cursor, now);
+  if (ended.length === 0) {
+    yield* remoteCall(() => saved.run());
+    return { checked: open.length, ended: 0 };
+  }
+  const scope = listedRemoteSessions(ended);
+  const [, endedRows] = yield* remoteCall(() =>
+    host.batch<EndedRemoteSession>([
+      missedRemoteSessionEndsStatement(host, scope, [], now, "host"),
+      endRemoteSessionsStatement(host, scope, now),
+      saved,
+    ]),
+  );
+  return { checked: open.length, ended: endedRows?.results?.length ?? 0 };
+});
 
 interface HostAppsChangeRow {
   readonly change_id: string;
