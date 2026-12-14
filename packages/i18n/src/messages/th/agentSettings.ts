@@ -217,6 +217,9 @@ export const messages = {
   "agentSettings.links.files": "ไฟล์",
   "agentSettings.links.routines": "งานประจำ",
   "agentSettings.links.routinesCount": { other: "ตั้งค่าแล้ว {count} รายการ" },
+  "agentSettings.checkIn.label": "ตรวจสอบเองโดยอัตโนมัติ",
+  "agentSettings.checkIn.routineName": "การตรวจสอบ",
+  "agentSettings.checkIn.failed": "เปลี่ยนการตรวจสอบไม่ได้ ลองอีกครั้ง",
   "agentSettings.runtime.workspaceNote":
     "เฉพาะเวิร์กสเปซ จะจำกัดการเขียนไว้ที่เวิร์กสเปซของเอเจนต์นี้ โฟลเดอร์ที่แชร์ และโฟลเดอร์ชั่วคราว การอ่านและเครือข่ายยังใช้ได้",
   "agentSettings.runtime.workspaceEnforcedCommand": "คำสั่งที่ต้องเขียนภายนอกจะถามคุณก่อน",

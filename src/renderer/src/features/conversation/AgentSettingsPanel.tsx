@@ -11,7 +11,19 @@ import {
   type TestRoutineInput,
   userAssignedSkills,
 } from "@openbot/contracts/ipc";
-import { Blocks, BookMarked, CalendarClock, FileText, Folder, Gauge, Puzzle, Table2, Upload } from "@openbot/ui";
+import {
+  Bell,
+  Blocks,
+  BookMarked,
+  CalendarClock,
+  FileText,
+  Folder,
+  Gauge,
+  Puzzle,
+  Switch,
+  Table2,
+  Upload,
+} from "@openbot/ui";
 import { SettingsLinkGroup, SettingsLinkRow } from "@openbot/ui/components/SettingsPanel";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { BrowserProfileSelectProfile } from "@openbot/ui/features/browser/BrowserProfileSelect";
@@ -46,6 +58,7 @@ import { createStorageUsage } from "../files/storage-usage";
 import { AgentMemoriesSettings } from "./AgentMemoriesSettings";
 import { AgentRoutinesSettings, type DetailLeaveGuard, type RoutineSelectionRequest } from "./AgentRoutinesSettings";
 import { AgentSkillsModal, type AgentSkillsMode, type SkillDetail } from "./AgentSkillsModal";
+import { agentCheckInOn, setAgentCheckIn } from "./agent-check-in";
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
 import type { AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
 import { type AgentMemoriesApi, agentMemoriesPort, type MemoriesPort } from "./memories-port";
@@ -166,7 +179,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   const [draft, setDraft] = createStore({
     tables: { count: 0, open: false },
     memories: { count: 0, open: false },
-    routines: { count: 0, open: false },
+    routines: { count: 0, open: false, checkIn: false, savingCheckIn: false },
     files: { open: false },
     instructions: { open: false },
     skills: { count: 0, open: false, reopenAfterMarketplace: false },
@@ -326,6 +339,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
         state.tables.open = false;
         state.memories.open = false;
         state.routines.open = false;
+        state.routines.checkIn = false;
         state.files.open = false;
         state.instructions.open = false;
         state.skills.open = false;
@@ -380,7 +394,26 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       .then((items) => {
         setDraft((state) => {
           state.routines.count = items.length;
+          state.routines.checkIn = agentCheckInOn(items);
         });
+      });
+  }
+
+  function changeCheckIn(on: boolean): void {
+    const port = routinesPort();
+    setDraft((state) => {
+      state.routines.checkIn = on;
+      state.routines.savingCheckIn = true;
+    });
+    setAgentCheckIn(port, on, t("agentSettings.checkIn.routineName"))
+      .catch((error: unknown) => {
+        actionToast.error(errorMessage(error, t("agentSettings.checkIn.failed")));
+      })
+      .finally(() => {
+        setDraft((state) => {
+          state.routines.savingCheckIn = false;
+        });
+        loadRoutinesCount(port);
       });
   }
 
@@ -600,6 +633,21 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           <Show when={routinesShown() || props.onOpenUsage || props.onOpenApps || props.onPublish}>
             <SettingsLinkGroup inset title={t("agentSettings.groups.does")}>
               <Show when={routinesShown()}>
+                <div class="agent-settings-switch-row">
+                  <span class="settings-link-label">
+                    <span class="settings-link-icon">
+                      <Bell aria-hidden="true" />
+                    </span>
+                    <span class="settings-link-text ui-text-truncate">{t("agentSettings.checkIn.label")}</span>
+                  </span>
+                  <Switch
+                    size="sm"
+                    aria-label={t("agentSettings.checkIn.label")}
+                    checked={draft.routines.checkIn}
+                    disabled={draft.routines.savingCheckIn}
+                    onChange={changeCheckIn}
+                  />
+                </div>
                 <SettingsLinkRow
                   icon={<CalendarClock aria-hidden="true" />}
                   label={t("agentSettings.links.routines")}
