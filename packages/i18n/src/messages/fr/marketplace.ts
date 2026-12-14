@@ -371,15 +371,15 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.recentDeployments": "Listez les déploiements d’aujourd’hui et leur statut.",
   "marketplace.plugin.vercel.prompt.runtimeErrors":
     "Quelles routes ont eu des erreurs d’exécution au cours de la dernière heure ?",
-  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, stockage et journaux",
+  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, stockage et logs",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare permet aux agents de lister et de gérer les Workers, les enregistrements DNS, R2, D1 et KV via l’API Cloudflare, d’interroger les journaux des Workers et de chercher dans la documentation Cloudflare. Chaque utilisateur se connecte à son propre compte Cloudflare dans le navigateur. Sur la page de consentement de Cloudflare, choisissez Read only : avec l’option par défaut, Minimal, les agents ne voient ni les Workers, ni les journaux, ni les enregistrements DNS. Avec les droits d’écriture, les agents peuvent déployer et supprimer des Workers, modifier les enregistrements DNS et changer d’autres paramètres du compte.",
+    "Cloudflare permet aux agents de lister et de gérer Workers, les enregistrements DNS, R2, D1 et KV via l’API Cloudflare, d’interroger les journaux de Workers et de rechercher dans la documentation Cloudflare. Chaque utilisateur se connecte à son propre compte Cloudflare dans le navigateur. Sur la page de consentement de Cloudflare, choisissez Read only : la valeur par défaut, Minimal, ne permet pas aux agents de voir les Workers, les journaux ni les enregistrements DNS. Avec des droits d’écriture, les agents peuvent déployer et supprimer des Workers, modifier des enregistrements DNS et changer d’autres paramètres du compte.",
   "marketplace.plugin.cloudflare.app":
-    "Workers, DNS, stockage et journaux, via le serveur MCP de l’API Cloudflare avec connexion dans le navigateur.",
-  "marketplace.plugin.cloudflare.prompt.workers": "Quels Workers sont déployés dans mon compte Cloudflare ?",
+    "Workers, DNS, stockage et logs, via le serveur MCP de l’API Cloudflare, avec connexion depuis le navigateur.",
+  "marketplace.plugin.cloudflare.prompt.workers": "Quels Workers sont déployés sur mon compte Cloudflare ?",
   "marketplace.plugin.cloudflare.prompt.errors":
-    "Quels Workers Cloudflare ont enregistré des erreurs au cours de la dernière heure ?",
-  "marketplace.plugin.cloudflare.prompt.dns": "Listez les enregistrements DNS de chaque zone de mon compte Cloudflare.",
+    "Quels Workers Cloudflare ont enregistré des erreurs dans la dernière heure ?",
+  "marketplace.plugin.cloudflare.prompt.dns": "Liste les enregistrements DNS de chaque zone de mon compte Cloudflare.",
   "marketplace.plugin.supabase.tagline": "Bases de données, journaux et edge functions",
   "marketplace.plugin.supabase.description":
     "Supabase permet aux agents de lister les projets, d’exécuter du SQL, de lire les schémas des tables et les journaux, de consulter les recommandations de sécurité et de performance des advisors, de gérer les edge functions et les branches, et de chercher dans la documentation Supabase. Chaque utilisateur se connecte à son propre compte Supabase dans le navigateur et choisit une organisation. Les agents ont un accès complet : ils peuvent exécuter du SQL qui modifie ou supprime des données, appliquer des migrations, déployer des edge functions et créer ou mettre en pause des projets.",
@@ -490,15 +490,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Quels posts sont planifiés pour la semaine prochaine ?",
   "marketplace.plugin.postiz.prompt.draft":
     "Rédige un post LinkedIn sur notre nouvelle version, mais ne le planifie pas.",
-  "marketplace.plugin.trypost.tagline": "Planification des réseaux sociaux",
+  "marketplace.plugin.trypost.tagline": "Planification des publications sur les réseaux sociaux",
   "marketplace.plugin.trypost.description":
-    "TryPost permet aux agents de lister vos canaux connectés, et de rédiger, planifier, mettre en file d'attente et publier des posts sur X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest et plus encore. Les agents peuvent aussi lire les statistiques, gérer les idées et les approbations, et définir les horaires de publication. Connectez-vous à votre compte TryPost dans le navigateur et choisissez un espace de travail. Les agents peuvent publier un post immédiatement, donc vérifiez chaque post avant de l'approuver.",
+    "TryPost permet aux agents de lister vos canaux connectés, et de rédiger, planifier, mettre en file d’attente et publier des posts sur X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest et plus encore. Les agents peuvent aussi lire les statistiques, gérer les idées et les validations, et définir les horaires de publication. Connectez-vous à votre compte TryPost dans le navigateur et choisissez un espace de travail. Les agents peuvent publier un post immédiatement : relisez chaque post avant de l’approuver.",
   "marketplace.plugin.trypost.app":
-    "Canaux, posts, file d'attente, idées et statistiques, via le serveur MCP de TryPost avec connexion dans le navigateur.",
-  "marketplace.plugin.trypost.prompt.week": "Quels posts sont planifiés cette semaine ?",
+    "Canaux, posts, file d’attente, idées et statistiques, via le serveur MCP de TryPost avec connexion dans le navigateur.",
+  "marketplace.plugin.trypost.prompt.week": "Quels posts sont planifiés pour cette semaine ?",
   "marketplace.plugin.trypost.prompt.draft":
-    "Rédige un post LinkedIn sur notre nouvelle version, mais ne le planifie pas.",
-  "marketplace.plugin.trypost.prompt.analytics": "Lesquels de mes posts du mois dernier ont eu le plus d'engagement ?",
+    "Rédigez un post LinkedIn sur notre nouvelle version, mais ne le planifiez pas.",
+  "marketplace.plugin.trypost.prompt.analytics": "Lesquels de mes posts du mois dernier ont eu le plus d’engagement ?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub et plus de 1 000 autres apps",
   "marketplace.plugin.composio.description":
     "Composio connecte vos agents à Gmail, Slack, GitHub et plus de 1 000 autres apps via un seul serveur MCP. Connectez-vous avec votre compte Composio. Quand un agent a besoin d’une app, il vous demande de la connecter.",
@@ -649,15 +649,16 @@ export const messages = {
   "marketplace.plugin.googleCalendar.prompt.week": "Résume mes réunions de cette semaine.",
   "marketplace.plugin.googleCalendar.prompt.freeTime":
     "Trouve une heure libre la semaine prochaine et ajoute une réunion avec Alex à mon agenda.",
-  "marketplace.plugin.clickup.tagline": "Tâches, documents et nouvelles de l'équipe",
+  "marketplace.plugin.clickup.tagline": "Tâches, documents et actualités de l’équipe",
   "marketplace.plugin.clickup.description":
-    "ClickUp permet aux agents de rechercher des tâches, des documents, des commentaires et des messages de chat, de créer et modifier des tâches, des listes et des documents, de publier des commentaires, d'envoyer des messages de chat et de suivre le temps. Chaque utilisateur se connecte à son propre compte ClickUp dans le navigateur. Les agents ont les mêmes droits que l'utilisateur. Ils peuvent mettre des tâches à la corbeille et supprimer des commentaires.",
+    "ClickUp permet aux agents de rechercher des tâches, des documents, des commentaires et des discussions, de créer et de mettre à jour des tâches, des listes et des documents, de publier des commentaires, d’envoyer des messages et de suivre le temps. Chaque utilisateur se connecte à son propre compte ClickUp dans le navigateur. Les agents ont les mêmes autorisations que l’utilisateur. Ils peuvent mettre des tâches à la corbeille et supprimer des commentaires.",
   "marketplace.plugin.clickup.app":
-    "Tâches, documents, commentaires, chat et suivi du temps, via le serveur MCP de ClickUp avec connexion dans le navigateur.",
-  "marketplace.plugin.clickup.prompt.findTasks": "Trouve mes tâches ClickUp ouvertes à échéance cette semaine.",
-  "marketplace.plugin.clickup.prompt.createTask": "Crée une tâche ClickUp avec ces actions et assigne-la-moi.",
+    "Tâches, documents, commentaires, discussions et suivi du temps, via le serveur MCP de ClickUp avec connexion dans le navigateur.",
+  "marketplace.plugin.clickup.prompt.findTasks": "Trouvez mes tâches ClickUp ouvertes à rendre cette semaine.",
+  "marketplace.plugin.clickup.prompt.createTask":
+    "Créez une tâche ClickUp pour ces actions à mener et assignez-la-moi.",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "Trouve la dernière mise à jour du projet dans ClickUp et résume les questions ouvertes.",
+    "Trouvez la dernière mise à jour du projet dans ClickUp et résumez les questions en suspens.",
   "marketplace.plugin.coinbase.tagline": "Cours crypto, portefeuilles et trading",
   "marketplace.plugin.coinbase.description":
     "Coinbase permet aux agents de lire les cours, soldes, portefeuilles, ordres et frais dans Coinbase Advanced Trade, de prévisualiser et passer des ordres, de convertir entre actifs et de déplacer des fonds entre portefeuilles. Chaque utilisateur se connecte à son propre compte Coinbase dans le navigateur. Les agents ont les mêmes autorisations que l'utilisateur. Les ordres et conversions utilisent des fonds réels, et les agents peuvent payer des requêtes x402 avec le solde en USDC.",

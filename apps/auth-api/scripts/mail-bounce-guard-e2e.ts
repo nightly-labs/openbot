@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -12,6 +13,7 @@ import { EmailDeliveryError } from "../src/server/email-delivery";
 import { createD1MailGuard, mailAddressHasher } from "../src/server/mail-guard";
 import { checkMailReputation } from "../src/server/mail-reputation-alert";
 import { handleResendWebhook, ResendWebhookError } from "../src/server/resend-webhook";
+import { handleSesWebhook, SesWebhookError } from "../src/server/ses-webhook";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -20,6 +22,10 @@ const OUT_DIR = join(ROOT, ".openbot-build", "mail-bounce-guard");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const DAY_MS = 24 * 60 * 60_000;
 const START = Date.UTC(2026, 11, 9, 1, 0, 0);
+const SES_TOPIC = "arn:aws:sns:us-east-1:123456789012:openbot-ses-events";
+const SNS_ORIGIN = "https://sns.us-east-1.amazonaws.com";
+const SES_CERT_URL = `${SNS_ORIGIN}/SimpleNotificationService-e2e.pem`;
+const SUBSCRIBE_URL = `${SNS_ORIGIN}/?Action=ConfirmSubscription&TopicArn=${encodeURIComponent(SES_TOPIC)}&Token=e2e-token`;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 const check = (name: string, passed: boolean, detail?: unknown) => {
@@ -41,6 +47,7 @@ const refusal = (error: Error): Outcome => {
     };
   }
   if (error instanceof ResendWebhookError) return { accepted: false, code: error.code, status: error.status };
+  if (error instanceof SesWebhookError) return { accepted: false, code: error.code, status: error.status };
   return { accepted: false, code: error.message };
 };
 
@@ -71,6 +78,48 @@ async function svixSignature(secret: string, id: string, timestamp: string, payl
     await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${timestamp}.${payload}`)),
   );
   return `v1,${btoa(String.fromCharCode(...signed))}`;
+}
+
+const SNS_SIGNED_FIELDS = {
+  Notification: ["Message", "MessageId", "Subject", "Timestamp", "TopicArn", "Type"],
+  SubscriptionConfirmation: ["Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"],
+  UnsubscribeConfirmation: ["Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"],
+} as const;
+
+type SnsType = keyof typeof SNS_SIGNED_FIELDS;
+
+interface SesTestRecipient {
+  readonly emailAddress: string;
+}
+
+interface SesTestEvent {
+  readonly eventType?: string;
+  readonly notificationType?: string;
+  readonly bounce?: {
+    readonly bounceType: string;
+    readonly bounceSubType: string;
+    readonly timestamp: string;
+    readonly bouncedRecipients: readonly SesTestRecipient[];
+  };
+  readonly complaint?: { readonly timestamp: string; readonly complainedRecipients: readonly SesTestRecipient[] };
+}
+
+interface SnsTestOptions {
+  readonly id?: string;
+  readonly at?: number;
+  readonly topic?: string;
+  readonly certificateUrl?: string;
+  readonly version?: string;
+  readonly subscribeUrl?: string;
+  readonly key?: string | KeyObject;
+}
+
+function signSns(type: SnsType, fields: Readonly<Record<string, string>>, key: string | KeyObject) {
+  const text = SNS_SIGNED_FIELDS[type]
+    .filter((name) => fields[name] !== undefined)
+    .map((name) => `${name}\n${fields[name]}\n`)
+    .join("");
+  return createSign("RSA-SHA256").update(text).sign(key, "base64");
 }
 
 const work = await mkdtemp(join(tmpdir(), "mail-bounce-guard-e2e-"));
@@ -316,6 +365,236 @@ try {
     await Effect.runPromise(mailGuard.isSuppressed("spam@gmail.com", afterExpiry)),
   );
 
+  await run(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      join(work, "sns-key.pem"),
+      "-out",
+      join(work, "sns-cert.pem"),
+      "-subj",
+      "/CN=sns.amazonaws.com",
+      "-days",
+      "1",
+    ],
+    { cwd: work },
+  );
+  const snsKey = await readFile(join(work, "sns-key.pem"), "utf8");
+  const snsCertificate = await readFile(join(work, "sns-cert.pem"), "utf8");
+  const strangerKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const fetched: string[] = [];
+  const snsFetch = async (input: string) => {
+    fetched.push(input);
+    if (input === SES_CERT_URL) return new Response(snsCertificate);
+    if (input.endsWith(".pem")) return new Response("missing", { status: 500 });
+    return new Response("<ConfirmSubscriptionResponse/>");
+  };
+  const snsMessage = (type: SnsType, message: string, options: SnsTestOptions = {}) => {
+    const fields: Record<string, string> = {
+      Type: type,
+      MessageId: options.id ?? crypto.randomUUID(),
+      TopicArn: options.topic ?? SES_TOPIC,
+      Message: message,
+      Timestamp: new Date(options.at ?? clock).toISOString(),
+      SignatureVersion: options.version ?? "2",
+      SigningCertURL: options.certificateUrl ?? SES_CERT_URL,
+      ...(type === "Notification" ? {} : { SubscribeURL: options.subscribeUrl ?? SUBSCRIBE_URL, Token: "e2e-token" }),
+    };
+    return JSON.stringify({ ...fields, Signature: signSns(type, fields, options.key ?? snsKey) });
+  };
+  const deliverSns = (payload: string) =>
+    outcome(
+      handleSesWebhook({ database, topicArn: SES_TOPIC, addressHash, now: () => clock, fetch: snsFetch }, payload),
+    );
+  const sesEvent = (event: SesTestEvent) =>
+    JSON.stringify({ mail: { timestamp: new Date(clock).toISOString() }, ...event });
+  const sesBounce = (
+    address: string,
+    bounceType = "Permanent",
+    typeKey: "eventType" | "notificationType" = "eventType",
+  ) =>
+    sesEvent({
+      ...(typeKey === "eventType" ? { eventType: "Bounce" } : { notificationType: "Bounce" }),
+      bounce: {
+        bounceType,
+        bounceSubType: "General",
+        timestamp: new Date(clock).toISOString(),
+        bouncedRecipients: [{ emailAddress: address }],
+      },
+    });
+  const storedRows = async () =>
+    (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions")) +
+    (await countRows("SELECT COUNT(*) AS n FROM mail_delivery_events"));
+  const rowsBeforeSes = await storedRows();
+
+  const otherTopic = await deliverSns(
+    snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), {
+      topic: "arn:aws:sns:us-east-1:210987654321:openbot-ses-events",
+    }),
+  );
+  check(
+    "the SES webhook refuses another SNS topic before it loads a certificate",
+    failedWith(otherTopic, "unknown_topic") && fetched.length === 0,
+    otherTopic,
+  );
+  for (const certificateUrl of [
+    "http://sns.us-east-1.amazonaws.com/SimpleNotificationService-e2e.pem",
+    "https://sns.us-east-1.amazonaws.com.example.net/SimpleNotificationService-e2e.pem",
+    "https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-e2e.pem",
+    "https://sns.us-east-1.amazonaws.com/SimpleNotificationService-e2e.pem?next=1",
+    "https://sns.us-east-1.amazonaws.com/SimpleNotificationService-e2e.txt",
+  ]) {
+    const result = await deliverSns(snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), { certificateUrl }));
+    check(
+      `the SES webhook does not load the certificate from ${certificateUrl}`,
+      failedWith(result, "invalid_signature") && fetched.length === 0,
+      result,
+    );
+  }
+  const versionOne = await deliverSns(snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), { version: "1" }));
+  check("the SES webhook refuses SNS signature version 1", failedWith(versionOne, "invalid_signature"));
+  const staleSns = await deliverSns(
+    snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), { at: clock - 2 * 60 * 60_000 }),
+  );
+  check("the SES webhook refuses a message older than 1 hour", failedWith(staleSns, "invalid_signature"));
+  const missingCertificate = await deliverSns(
+    snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), {
+      certificateUrl: `${SNS_ORIGIN}/SimpleNotificationService-missing.pem`,
+    }),
+  );
+  check(
+    "the SES webhook asks SNS to try again when the certificate does not load",
+    failedWith(missingCertificate, "certificate_unavailable") &&
+      !missingCertificate.accepted &&
+      missingCertificate.status === 503,
+    missingCertificate,
+  );
+  const strangerSigned = await deliverSns(
+    snsMessage("Notification", sesBounce("ses-bounce@gmail.com"), { key: strangerKey }),
+  );
+  check("the SES webhook refuses a message signed with another key", failedWith(strangerSigned, "invalid_signature"));
+  const tamperedSns = await deliverSns(
+    snsMessage("Notification", sesBounce("ses-bounce@gmail.com")).replace("ses-bounce@", "victim@"),
+  );
+  check("the SES webhook refuses a changed message", failedWith(tamperedSns, "invalid_signature"));
+  const foreignSubscribe = await deliverSns(
+    snsMessage("SubscriptionConfirmation", "Confirm", {
+      subscribeUrl: "https://sns.us-east-1.amazonaws.com.example.net/?Action=ConfirmSubscription",
+    }),
+  );
+  const otherTopicSubscribe = await deliverSns(
+    snsMessage("SubscriptionConfirmation", "Confirm", {
+      subscribeUrl: `${SNS_ORIGIN}/?Action=ConfirmSubscription&TopicArn=${encodeURIComponent("arn:aws:sns:us-east-1:210987654321:other")}`,
+    }),
+  );
+  check(
+    "the SES webhook does not open a subscription link to another host or topic",
+    failedWith(foreignSubscribe, "invalid_event") &&
+      failedWith(otherTopicSubscribe, "invalid_event") &&
+      !fetched.some((url) => url.includes("ConfirmSubscription")),
+    { foreignSubscribe, otherTopicSubscribe },
+  );
+  check("refused SES messages store nothing", (await storedRows()) === rowsBeforeSes);
+
+  const subscribed = await deliverSns(snsMessage("SubscriptionConfirmation", "Confirm"));
+  check(
+    "a signed subscription confirmation opens the SNS subscription link once",
+    subscribed.accepted &&
+      subscribed.value === "subscribed" &&
+      fetched.filter((url) => url === SUBSCRIBE_URL).length === 1,
+    { subscribed, fetched },
+  );
+  const unsubscribed = await deliverSns(snsMessage("UnsubscribeConfirmation", "Unsubscribed"));
+  check(
+    "an unsubscribe confirmation does not subscribe again",
+    unsubscribed.accepted &&
+      unsubscribed.value === "ignored" &&
+      fetched.filter((url) => url === SUBSCRIBE_URL).length === 1,
+    unsubscribed,
+  );
+
+  const sesBounced = await deliverSns(snsMessage("Notification", sesBounce("SES-Bounce@Gmail.com")));
+  check(
+    "a signed SES hard bounce suppresses the address",
+    sesBounced.accepted &&
+      sesBounced.value === "recorded" &&
+      (await Effect.runPromise(mailGuard.isSuppressed("ses-bounce@gmail.com", clock))),
+    sesBounced,
+  );
+  const sesSuppressedSignIn = await signIn("ses-bounce@gmail.com");
+  check(
+    "sign-in refuses an address that SES reported as a hard bounce",
+    failedWith(sesSuppressedSignIn.result, "email_undeliverable") && !sesSuppressedSignIn.delivered,
+    sesSuppressedSignIn.result,
+  );
+  const identityBounce = await deliverSns(
+    snsMessage("Notification", sesBounce("identity-bounce@gmail.com", "Permanent", "notificationType")),
+  );
+  check(
+    "an SES identity notification (notificationType) also suppresses the address",
+    identityBounce.accepted && (await Effect.runPromise(mailGuard.isSuppressed("identity-bounce@gmail.com", clock))),
+    identityBounce,
+  );
+  const sesSoftBounce = await deliverSns(snsMessage("Notification", sesBounce("ses-soft@gmail.com", "Transient")));
+  check(
+    "an SES soft bounce is not counted and does not suppress the address",
+    sesSoftBounce.accepted &&
+      sesSoftBounce.value === "ignored" &&
+      !(await Effect.runPromise(mailGuard.isSuppressed("ses-soft@gmail.com", clock))),
+    sesSoftBounce,
+  );
+  const sesComplaint = await deliverSns(
+    snsMessage(
+      "Notification",
+      sesEvent({
+        eventType: "Complaint",
+        complaint: {
+          timestamp: new Date(clock).toISOString(),
+          complainedRecipients: [{ emailAddress: "ses-spam@gmail.com" }],
+        },
+      }),
+    ),
+  );
+  check(
+    "an SES complaint suppresses the address as a complaint",
+    sesComplaint.accepted &&
+      (
+        await database
+          .prepare("SELECT reason FROM mail_suppressions WHERE address_hash = ?")
+          .bind(await Effect.runPromise(addressHash("ses-spam@gmail.com")))
+          .first<{ reason: string }>()
+      )?.reason === "complaint",
+    sesComplaint,
+  );
+  const sendId = crypto.randomUUID();
+  const firstSend = await deliverSns(snsMessage("Notification", sesEvent({ eventType: "Send" }), { id: sendId }));
+  const repeatedSend = await deliverSns(snsMessage("Notification", sesEvent({ eventType: "Send" }), { id: sendId }));
+  check(
+    "an SES send is counted once for each SNS message ID",
+    firstSend.accepted &&
+      repeatedSend.accepted &&
+      (await countRows(
+        "SELECT COUNT(*) AS n FROM mail_delivery_events WHERE event_id = ? AND kind = 'sent'",
+        `sns_${sendId}`,
+      )) === 1,
+    { firstSend, repeatedSend },
+  );
+  const sesDelivery = await deliverSns(snsMessage("Notification", sesEvent({ eventType: "Delivery" })));
+  check(
+    "an SES event kind that the guard does not use is ignored",
+    sesDelivery.accepted && sesDelivery.value === "ignored",
+  );
+  check(
+    "the SNS certificate loads once and stays cached",
+    fetched.filter((url) => url === SES_CERT_URL).length === 1,
+    fetched,
+  );
+
   const capped = "capped@gmail.com";
   const capResults: Outcome[] = [];
   for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -459,7 +738,7 @@ try {
       (await countRows("SELECT COUNT(*) AS n FROM mail_recipient_days")) === 0 &&
       (await countRows("SELECT COUNT(*) AS n FROM mail_delivery_events")) === 0 &&
       (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions WHERE reason = 'bounce'")) === 0 &&
-      (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions WHERE reason = 'complaint'")) === 1,
+      (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions WHERE reason = 'complaint'")) === 2,
     pruned,
   );
 } finally {

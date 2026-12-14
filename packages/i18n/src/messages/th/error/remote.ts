@@ -215,6 +215,10 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot โหลดเซิร์ฟเวอร์ไม่สำเร็จ ลองอีกครั้ง",
   "error.remote.localServerNotStarted":
     "เซิร์ฟเวอร์ในคอมพิวเตอร์นี้ไม่เริ่มทำงาน ลองอีกครั้ง หากยังไม่เริ่ม ให้รีสตาร์ต OpenBot ในคอมพิวเตอร์นี้",
+  "error.remote.restoreConflict": "ไฟล์เซิร์ฟเวอร์บางไฟล์หายไปหรือมีการเปลี่ยนแปลง OpenBot จึงกู้คืนเซิร์ฟเวอร์อย่างปลอดภัยไม่ได้",
+  "error.remote.localServerShared": "บัญชีอื่นใช้พื้นที่ทำงานในเครื่องนี้อยู่ OpenBot จึงไม่สามารถลบพื้นที่ทำงานนี้จากบัญชีนี้ได้",
+  "error.remote.localServerCleanupPending": "OpenBot ย้ายไฟล์เซิร์ฟเวอร์บางไฟล์ไม่ได้ จะลองอีกครั้งเมื่อเริ่มครั้งถัดไป",
+  "error.remote.localServerBusy": "รอให้เอเจนต์ เวิร์กโฟลว์ และการถ่ายโอนไฟล์ในคอมพิวเตอร์เครื่องนี้ทำงานเสร็จ แล้วลองอีกครั้ง",
   "error.remote.localServerNotFound": "เซิร์ฟเวอร์นี้ไม่ได้อยู่ในคอมพิวเตอร์นี้",
   "error.remote.localServerAccountRemovalFailed":
     "ลบเซิร์ฟเวอร์ในคอมพิวเตอร์ของเซิร์ฟเวอร์แล้ว แต่บัญชียังแสดงเซิร์ฟเวอร์อยู่ ลบอีกครั้งเพื่อนำออกจากบัญชี",

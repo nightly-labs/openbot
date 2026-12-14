@@ -24,7 +24,7 @@ import { PRIVACY_POLICY_ROUTE, PRIVACY_POLICY_UPDATED_AT } from "../lib/privacy-
 import { OPENBOT_SITE_TITLE, OPENBOT_SITE_URL } from "../lib/site-metadata";
 import { type EnglishPagePath, localizedPagePath, TRANSLATED_SITE_LOCALES } from "../lib/site-paths";
 import { TEAMS_PAGE_UPDATED_AT, TEAMS_ROUTE } from "../lib/teams-page";
-import { readMarketplaceSitemapListings } from "./marketplace-catalog";
+import type { readMarketplaceSitemapListings } from "./marketplace-catalog";
 
 function escapeXml(value: string): string {
   return value
@@ -178,7 +178,9 @@ export const FEED_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=
 type MarketplaceSitemapListings = Awaited<ReturnType<typeof readMarketplaceSitemapListings>>;
 
 export async function contentSitemapResponse(): Promise<Response> {
-  const listings = await readMarketplaceSitemapListings().catch(() => null);
+  const listings = await import("./site-data")
+    .then(({ siteData }) => siteData.readMarketplaceSitemapListings())
+    .catch(() => null);
   return new Response(contentSitemapXml(listings), {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",

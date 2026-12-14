@@ -2,7 +2,7 @@ import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH, hostLiveHostId } from "@o
 import { Effect, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
-import { OPENBOT_SECURITY_HEADERS, OPENBOT_SITE_URL } from "../lib/site-metadata";
+import { OPENBOT_SITE_URL } from "../lib/site-metadata";
 import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
@@ -31,6 +31,7 @@ import { CreditMediaService } from "./credit-media-service";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { hostD1, hostD1Main, tickHostD1 } from "./host-d1";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
@@ -42,8 +43,6 @@ import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketpl
 import { mediaGatewayFromBinding } from "./media-gateway";
 import { flushMembershipTruthCounts } from "./membership-truth";
 import { d1OverloadedRecently, observedD1 } from "./observed-d1";
-import { sharedPageCache } from "./page-cache";
-import { pageMarkdownResponse } from "./page-markdown";
 import {
   deliverDueRemoteAuthEvents,
   notifyAccountProfileChanged,
@@ -67,9 +66,14 @@ import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from ".
 import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
 import { flushTicketTruthCounts } from "./ticket-truth";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
+import { withStrictTransportSecurity } from "./transport-security";
 import type { WorkerBindings } from "./types";
 
-type WorkerFetch = (request: Request) => Response | Promise<Response>;
+type WorkerFetch = (
+  request: Request,
+  bindings: WorkerFetchBindings,
+  context?: WorkerExecutionContext,
+) => Response | Promise<Response>;
 type AuthDataPruner = typeof pruneExpiredAuthData;
 type RetentionLogger = (result: AuthRetentionResult) => void;
 type WorkerExecutionContext = Pick<ExecutionContext, "waitUntil">;
@@ -81,6 +85,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITES"
       | "SITE_LOCAL_ORIGIN"
       | "DB"
+      | "HOST_DB"
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
       | "SITE_REPORT_HASH_SECRET"
@@ -88,6 +93,10 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "ACCOUNT_LIVE"
       | "HOST_STATE"
       | "HOST_LIVE_PUSH"
+      | "HOST_DB"
+      | "HOST_D1_MODE"
+      | "HOST_D1_COMPARE_SAMPLE"
+      | "TRUTH_ADD_BACK_CUTS"
     >
   >;
 
@@ -138,7 +147,9 @@ export function createWorkerHandler(
     workerBindings: WorkerFetchBindings,
     context: WorkerExecutionContext | undefined,
   ): Promise<Response> {
-    const bindings = workerBindings.DB ? { ...workerBindings, DB: observedD1(workerBindings.DB) } : workerBindings;
+    const bindings = workerBindings.DB
+      ? { ...workerBindings, DB: hostD1Main({ ...workerBindings, DB: observedD1(workerBindings.DB) }) }
+      : workerBindings;
     const hostRedirect = canonicalHostRedirect(request) ?? passkeyWalletHostResponse(request, OPENBOT_SITE_URL);
     if (hostRedirect) return hostRedirect;
     if (isAccountLiveRequest(request)) {
@@ -183,16 +194,9 @@ export function createWorkerHandler(
       ),
     );
     if (earlyResponse) return earlyResponse;
-    const markdown = await pageMarkdownResponse(request, fetchHandler);
-    if (markdown) return markdown;
-    const sharedPage = sharedPageCache(request, bindings.CF_VERSION_METADATA?.id, context);
-    const cachedPage = await sharedPage?.cached();
-    if (cachedPage) return cachedPage;
-    const response = Promise.resolve(fetchHandler(sharedPage?.render ?? request)).then((result) => {
-      const finished = withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result));
-      sharedPage?.remember(finished);
-      return finished;
-    });
+    const response = Promise.resolve(fetchHandler(request, bindings, context)).then((result) =>
+      withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result)),
+    );
     if (context && isEmailSignInStart(request)) {
       context.waitUntil(
         response.then(
@@ -209,7 +213,12 @@ export function createWorkerHandler(
       return withStrictTransportSecurity(
         await withRequestContinent(request, () =>
           withRequestAuthEventLeases(() =>
-            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+            withD1RequestSession(
+              request,
+              workerBindings.DB,
+              () => handleFetch(request, workerBindings, context),
+              workerBindings.HOST_DB,
+            ),
           ),
         ),
       );
@@ -229,6 +238,10 @@ export function createWorkerHandler(
             | "APPS_DB"
             | "APPS_D1_MODE"
             | "APPS_D1_BACKFILL_ROWS"
+            | "HOST_DB"
+            | "HOST_D1_MODE"
+            | "HOST_D1_BACKFILL_ROWS"
+            | "TRUTH_ADD_BACK_CUTS"
             | "AVATARS"
           > &
             SignalEntryBindings
@@ -248,6 +261,7 @@ export function createWorkerHandler(
               applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
             ),
           ),
+          runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime))),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
@@ -306,6 +320,7 @@ export function createWorkerHandler(
                     undefined,
                     false,
                     appsD1Main(bindings),
+                    hostD1(bindings),
                   ).cleanup(now)
                 : Effect.succeed(null),
             ),
@@ -368,15 +383,6 @@ type SessionTruthBindingKey =
   | "TRUTH_COUNTERS"
   | "TRUTH_COUNTER_SINK";
 
-const STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security";
-
-function withStrictTransportSecurity(response: Response): Response {
-  if (response.status === 101 || response.headers.has(STRICT_TRANSPORT_SECURITY)) return response;
-  const copy = new Response(response.body, response);
-  copy.headers.set(STRICT_TRANSPORT_SECURITY, OPENBOT_SECURITY_HEADERS[STRICT_TRANSPORT_SECURITY]);
-  return copy;
-}
-
 async function runSignalEntryCheck(bindings: Partial<SignalEntryBindings>): Promise<void> {
   const result = await Effect.runPromise(
     Effect.result(checkSignalEntry(bindings, { fetch: (input, init) => fetch(input, init) })),
@@ -430,7 +436,7 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
 
 type AnalyticsBindings = Pick<
   WorkerBindings,
-  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE"
+  "DB" | "BILLING_DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE" | "TRUTH_ADD_BACK_CUTS"
 >;
 
 function tickAnalytics(bindings: AnalyticsBindings) {
@@ -504,7 +510,7 @@ const tickAccountActivity = Effect.fn("AccountActivity.tick")(function* (binding
 
 const tickHostedPool = Effect.fn("HostedPool.tick")(function* (bindings: SalesBindings, now: number) {
   if (!bindings.OPENPANEL_CLIENT_ID?.trim() || !bindings.OPENPANEL_CLIENT_SECRET?.trim()) return;
-  const groups = yield* readHostedPool(bindings.DB, now);
+  const groups = yield* readHostedPool({ database: bindings.DB, hosts: hostD1(bindings) }, now);
   if (groups.length === 0) return;
   const { analytics, flush } = tickAnalytics(bindings);
   for (const group of groups) analytics.track(null, { name: "hosted_pool_snapshot", group });
@@ -660,6 +666,7 @@ function tickAccountDeletion(
   let remote: RemoteControlPlane | null = null;
   const deletion = createAccountDeletion({
     database: bindings.DB,
+    hosts: hostD1(bindings),
     repository: new D1AuthRepository(bindings.DB, {
       sessionTruth: sessionTruth(bindings, later),
       remoteSessionEnds: remoteSessionEndPush(bindings, later),

@@ -1,8 +1,9 @@
 # Session truth copy
 
-Status: read phase. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
-`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere. `ACTIVITY_TRUTH_MODE` is `off` in
-production and `env.preview`, and `object` in `env.test` (see [Activity truth](#activity-truth)).
+Status: object source. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
+`env.test`. `SESSION_TRUTH_SOURCE` is `object` in production (from 2026-12-12, `d1` before) and `d1`
+in `env.preview` and `env.test`. `ACTIVITY_TRUTH_MODE` is `object` in production (from 2026-12-12,
+`off` before) and `env.test`, and `off` in `env.preview` (see [Activity truth](#activity-truth)).
 With `SESSION_TRUTH_SOURCE` `d1`, D1 stays the source of truth in every mode. In `read` mode, the
 object can give the answer of the access-token check, and D1 gives every other answer. Step 5.4 of
 the D1 load plan. With `SESSION_TRUTH_SOURCE` `object`, the object is the source of truth for each
@@ -193,7 +194,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
 in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
-(`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
+(`read.verified` and `diff.read.*`). Sessions that changed in the last 120 s (the change list bound of the
+session cache) are skipped.
 
 With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
 at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
@@ -237,7 +239,7 @@ write for each session each day.
 A revoke reaches the object before the response: the auth repository, sign-out, an owner transfer,
 a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
 the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
-takes effect in at most 60 s, and the existing auth-event path tells the clients.
+takes effect in at most 120 s (the change list bound of the session cache), and the existing auth-event path tells the clients.
 
 ### Backfill and check before the switch
 

@@ -97,7 +97,7 @@ export const messages = {
   "settings.keepRunning.title": "Utrzymuj OpenBot w tle",
   "settings.keepRunning.description": "Aktywne zadania działają dalej po zamknięciu okna.",
   "settings.menuBar.title": "Pokazuj OpenBot na pasku menu",
-  "settings.menuBar.description": "Otwieraj i zamykaj OpenBot z ikony na pasku menu.",
+  "settings.menuBar.description": "Z paska menu możesz zadać pytanie o zawartość ekranu lub otworzyć OpenBot.",
   "settings.keepAwake.title": "Nie usypiaj komputera",
   "settings.keepAwake.description":
     "Rutyny działają o czasie, gdy komputer jest podłączony do zasilania. Ekran nadal może się wyłączyć.",
@@ -736,9 +736,9 @@ export const messages = {
     "OpenBot uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie twoich serwerów zostają na krótko rozłączeni.",
   "settings.updates.idleRestart.title": "Uruchom ponownie OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot uruchomi się ponownie, gdy żaden agent nie będzie pracować. Rutyny nadal działają do tego czasu.",
+    "OpenBot uruchamia się ponownie, gdy żaden agent nie pracuje. Do tego czasu rutyny nadal się wykonują.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot zainstaluje {target}, gdy żaden agent nie będzie pracować. Rutyny nadal działają do tego czasu.",
+    "OpenBot instaluje {target}, gdy żaden agent nie pracuje. Do tego czasu rutyny nadal się wykonują.",
   "settings.updates.idleRestart.relaunch": "Uruchom ponownie, gdy bezczynny",
   "settings.updates.idleRestart.update": "Zainstaluj, gdy bezczynny",
   "settings.updates.allowRemote.title": "Zezwalaj członkom serwera na aktualizacje",
@@ -875,6 +875,8 @@ export const messages = {
   "settings.voice.pause.description":
     "W rozmowie głosowej OpenBot wysyła Twoje słowa, gdy przestaniesz mówić na tak długo. Wybierz dłuższą pauzę, jeśli mówisz wolno lub zatrzymujesz się, by pomyśleć. Głos na żywo Codex sam rozpoznaje koniec.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Własna",
+  "settings.voice.pause.range": "Wpisz czas od {min} do {max} sekund.",
   "settings.voice.loadFailed": "Nie udało się odczytać modeli głosu.",
   "settings.voice.saveFailed": "Nie udało się zapisać ustawienia głosu. Spróbuj ponownie.",
   "settings.voice.downloadFailed": "Nie udało się rozpocząć pobierania. Spróbuj ponownie.",
@@ -917,13 +919,13 @@ export const messages = {
   "settings.voice.speech.sample": "Cześć. Tak będą brzmieć Twoje odpowiedzi.",
   "settings.voice.speech.listenFailed": "Nie udało się odtworzyć próbki.",
   "settings.voice.live.section": "Głos na żywo",
-  "settings.voice.talk.section": "Rozmowa głosowa",
-  "settings.voice.talkKey.title": "Klawisz do mówienia",
-  "settings.voice.talkKey.description": "Przytrzymaj te klawisze, aby mówić w rozmowie głosowej.",
-  "settings.voice.talkKey.change": "Zmień klawisz do mówienia",
-  "settings.voice.talkKey.recording": "Naciśnij klawisze",
-  "settings.voice.talkKey.refused": "Dodaj jeszcze jeden klawisz",
-  "settings.voice.talkKey.reset": "Przywróć",
+  "settings.voice.talk.section": "Rozmowy głosowe",
+  "settings.voice.talkKey.title": "Klawisz „naciśnij i mów”",
+  "settings.voice.talkKey.description": "Przytrzymaj te klawisze, kiedy chcesz mówić podczas rozmowy głosowej.",
+  "settings.voice.talkKey.change": "Zmień klawisz „naciśnij i mów”",
+  "settings.voice.talkKey.recording": "Wciśnij klawisze",
+  "settings.voice.talkKey.refused": "Dodaj kolejny klawisz",
+  "settings.voice.talkKey.reset": "Resetuj",
   "settings.tab.keyboard.title": "Klawiatura",
   "settings.tab.keyboard.description": "Zmień skróty klawiszowe na tym urządzeniu.",
   "settings.shortcuts.section": "Skróty",
@@ -1200,4 +1202,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Według aplikacji",
   "settings.googleApps.apps.description": "Wszystkie konta Google i członkowie na tym serwerze.",
   "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
+  "settings.googleApps.tierNotice":
+    "Google zmienia zasady dla tych aplikacji {date}. Od tego dnia darmowe wywołania i ceny mogą się zmienić.",
 } as const satisfies PartialTranslation<typeof source>;

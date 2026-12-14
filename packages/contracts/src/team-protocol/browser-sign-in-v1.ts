@@ -96,7 +96,7 @@ function signInCookie(value: unknown): BrowserSignInCookie {
 export function decodeBrowserSignInImport(input: unknown): BrowserSignInImport {
   if (!isDynamicRecord(input) || !Array.isArray(input.cookies) || input.cookies.length > 150)
     throw new Error("Invalid browser sign-in request.");
-  return { tabId: String(identifier(input.tabId)), cookies: input.cookies.map(signInCookie) };
+  return { tabId: identifier(input.tabId), cookies: input.cookies.map(signInCookie) };
 }
 
 const COOKIE_DOMAIN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/u;

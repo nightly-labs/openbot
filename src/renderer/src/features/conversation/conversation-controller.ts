@@ -43,6 +43,7 @@ import type {
   SidebarFilePreview,
   VoiceLiveTranscript,
 } from "./conversation-types";
+import type { PromptSuggestion } from "./prompt-suggestions";
 import { readStoredSidePanels, writeSidePanelsOnChange } from "./side-panel-storage";
 import type { TurnRuntime } from "./stores/activity-store";
 import { createAttachmentUploadStore } from "./stores/attachment-upload-store";
@@ -166,6 +167,7 @@ export function createStableConversationState(
   );
   const pendingSends = createPendingSendStore();
   const attachmentUploads = createAttachmentUploadStore();
+  const [promptSuggestions, setPromptSuggestions] = createStore<Record<string, PromptSuggestion>>({});
   const [conversationErrors, setConversationErrors] = createSignal<Record<string, string>>({});
   const [conversationErrorRuns, setConversationErrorRuns] = createSignal<
     Record<
@@ -379,6 +381,18 @@ export function createStableConversationState(
       setComposerFocusRequest((value) => value + 1);
     },
     feedbackFixes,
+    promptSuggestions,
+    showPromptSuggestion(key: string, suggestion: PromptSuggestion) {
+      setPromptSuggestions((current) => {
+        current[key] = suggestion;
+      });
+    },
+    clearPromptSuggestion(key: string) {
+      if (!untrack(() => promptSuggestions[key])) return;
+      setPromptSuggestions((current) => {
+        delete current[key];
+      });
+    },
     appendChannelText(target: { serverId: string; channelId: string }, text: string) {
       const key = composerDraftKey({ serverId: target.serverId, agentId: target.channelId });
       setChannelDrafts((current) => ({ ...current, [key]: appendDraftText(current[key] ?? EMPTY_DRAFT, text) }));
@@ -470,7 +484,7 @@ export function createServerConversationState(keepSidePanelFiles = false) {
   const [sidePanelShown, setSidePanelShown] = createSignal(storedSidePanels.shown);
   if (keepSidePanelFiles) writeSidePanelsOnChange(sidePanels, rightPanels);
   const [settingsProvider, setSettingsProvider] = createSignal<AgentProviderId>("codex");
-  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6-luna");
+  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6.3-astra");
   const [settingsReasoning, setSettingsReasoning] = createSignal<AgentReasoningEffort>("medium");
   const [browserAddress, setBrowserAddress] = createSignal("https://www.google.com");
   const [sidebarFilePreview, writeSidebarFilePreview] = createSignal<SidebarFilePreview | null>(null);

@@ -156,7 +156,8 @@ async function account(request: Request, url: URL): Promise<Response> {
       d1Reads: count.reads,
       d1Writes: count.writes,
     });
-    return Response.json(body, { status, headers: { Date: new Date(now()).toUTCString() } });
+    const init = { status, headers: { Date: new Date(now()).toUTCString() } };
+    return status === 204 ? new Response(null, init) : Response.json(body, init);
   };
   const sessionUser = () => runApiEffect(repository.authenticate(token, now()).pipe(Effect.orDie));
   if (url.pathname === "/v1/auth/access-token" && request.method === "POST") {
@@ -185,6 +186,10 @@ async function account(request: Request, url: URL): Promise<Response> {
     await runApiEffect(repository.revokeSession(token, now()).pipe(Effect.orDie));
     sessionTokens.delete(token);
     return answer(200, { ok: true });
+  }
+  if (url.pathname === "/v2/hosting/servers/host-1/activity" && request.method === "POST") {
+    if (bearer !== "session") return answer(401, errorBody("unauthorized", "Sign in again."));
+    return answer(204, null);
   }
   if (url.pathname === "/v1/me") return answer(200, USER);
   if (url.pathname === "/v2/remote/hosts/") return answer(200, { hosts: [] });

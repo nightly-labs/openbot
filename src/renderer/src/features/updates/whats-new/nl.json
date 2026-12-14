@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Werk je aangesloten server bij naar 0.89.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stel een agent een vraag over een deel van je scherm. Druk op Option+Space op Mac of Alt+Q op Windows of Linux, selecteer een gebied en typ of dicteer daarna je vraag.",
+          "Dashboardpagina’s. Vraag een agent om een pagina te maken met getallen, grafieken, tabellen en knoppen, en publiceer die op het web als je wilt.",
+          "Nadat een Claude- of Codex-agent heeft gereageerd, kan het berichtenveld een volgend bericht voorstellen. Druk op Tab om het te gebruiken.",
+          "Codex-agents op GPT-6.3 Astra kunnen de modus Doorlopend gebruiken om door te werken aan een lange taak zonder een nieuw bericht van jou.",
+          "Je kunt de standaard lokale server verwijderen en binnen 30 dagen herstellen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Aangesloten servers maken sneller verbinding en verbinden sneller opnieuw, en sturen minder data.",
+          "De zijbalk toont één gebruiksring per aanbieder. Selecteer een ring om accountlimieten en resettijden te vergelijken."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "De knop Stoppen stopt nu ook een Claude-agent die aan een lange stap werkt, en de berichten in de wachtrij.",
+          "Gemini vraagt je niet meer om opnieuw in te loggen na een korte onderbreking van het netwerk."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Werk je aangesloten server bij naar 0.88.0 om de nieuwe serverfuncties te gebruiken."],

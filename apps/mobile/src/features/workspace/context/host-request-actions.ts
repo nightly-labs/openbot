@@ -1,4 +1,5 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import {
   type AvatarColor,
   agentSpeed,
@@ -30,7 +31,6 @@ import {
   decodeStorageDisk,
   decodeStorageUsage,
   type HiddenAgent,
-  INSTANCE_TRANSFER_LIMITS,
   isAgentMemory,
   isClientAgentModelOption,
   isKnownAgentProvider,
@@ -39,6 +39,8 @@ import {
   isRoutineRun,
   LEGACY_RESPONSE_STYLE,
   MCP_SERVERS_CAPABILITY,
+  type RoutineCalendar,
+  type RoutineCalendarInput,
   type RoutineCalendarOwner,
   type RoutineFields,
   type SetAgentHiddenInput,
@@ -181,6 +183,7 @@ import { HOST_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-up
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
+import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_REMOTE_BYTES,
@@ -220,6 +223,13 @@ import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/pro
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import {
+  compactRoutineCalendar,
+  decodeCompactRoutineCalendar,
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
@@ -253,6 +263,7 @@ import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
@@ -269,7 +280,12 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { sourceText } from "@openbot/i18n/source";
 import { readHostAnalytics } from "@openbot/team-client";
 import { readPlanLimits } from "@openbot/team-client/plan-limits";
-import type { RemoteDownloadWatch, RemoteFileUpload, RemoteLargeDownload } from "@openbot/team-client/remote-peer";
+import {
+  MOBILE_ATTACHMENT_BYTES,
+  type RemoteDownloadWatch,
+  type RemoteFileUpload,
+  type RemoteLargeDownload,
+} from "@openbot/team-client/remote-peer";
 import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
 import {
   createOnceAgentRoutine,
@@ -447,6 +463,7 @@ import {
   discardAgentImport,
   discardInstanceTransfer,
   downloadInstanceTransfer,
+  instanceTransferSizeRefusal,
   listAgentTasks,
   listAgentThreadBranches,
   listAgentThreadReads,
@@ -455,6 +472,7 @@ import {
   listMessagePins,
   loadInstanceTransferSummary,
   markAgentThreadRead,
+  prepareVoiceAgent,
   readAgentMemories,
   readAgentMemorySelection,
   readAgentTask,
@@ -483,6 +501,7 @@ import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationSearchPage } from "@/features/workspace/model/conversation";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { attachmentDownloadKey, type DownloadQueue } from "@/features/workspace/model/request-lanes";
+import { sharedRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import { saveAgentRecord } from "@/features/workspace/model/save-agent-record";
 import {
   hasCapability,
@@ -538,6 +557,7 @@ type HostRequestActions = Pick<
   | "loadAgentRoutines"
   | "loadOnceAgentRoutines"
   | "loadRoutineCalendar"
+  | "loadCompactRoutineCalendar"
   | "listEventRoutines"
   | "saveEventRoutine"
   | "loadRoutineResultOptions"
@@ -616,6 +636,7 @@ type HostRequestActions = Pick<
   | "loadAgentVoices"
   | "setAgentLiveVoice"
   | "startLiveVoice"
+  | "prepareVoiceAgent"
   | "stopLiveVoice"
   | "compactContext"
   | "deleteAgentHistory"
@@ -780,6 +801,11 @@ type HostRequestActions = Pick<
   | "downloadMessageFile"
 >;
 
+const savedDownloads = new Map<
+  string,
+  { promise: Promise<RemoteFileUpload>; wanted: ((() => boolean) | undefined)[] }
+>();
+
 function decodeHostFile(value: unknown, savedFile?: string): RemoteFileUpload {
   if (!isDynamicRecord(value) || !isString(value.name) || !isString(value.mimeType) || !isString(value.base64))
     throw new Error("The host returned an invalid file.");
@@ -871,6 +897,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadServerStorage: (serverId) => has(serverId, STORAGE_CAPABILITY),
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
+    canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
     canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
@@ -944,6 +971,26 @@ export function createHostRequestActions({
     (serverId: string): RoutinesOncePost =>
     (path, decode, body) =>
       teamApi(serverId)("POST", path, decode, body);
+  const builtRoutineCalendar = (
+    input: RoutineCalendarInput,
+    serverId: string,
+    owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
+  ) =>
+    runTeamRequest(
+      buildRoutineCalendar(
+        { from: new Date(input.from), to: new Date(input.to) },
+        new Date(),
+        routineCalendarSource(
+          sharedRoutineReads(queryScope, serverId, teamApi(serverId)),
+          has(serverId, CHANNEL_CHATS_CAPABILITY),
+          onceRoutines(serverId),
+          owners,
+        ),
+        upcomingRunLimit,
+        OLDER_HOST_CALENDAR_REQUESTS,
+      ),
+    );
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
   const checkScriptsAdmin = (serverId: string) =>
@@ -1202,8 +1249,9 @@ export function createHostRequestActions({
       runTeamRequest(stageInstanceTransfer(transferAdmin(serverId, onProgress), upload)),
     stageInstanceTransferFile: async (file, serverId, onProgress) => {
       if (has(serverId, INSTANCE_TRANSFER_CHUNKS_CAPABILITY)) {
-        if (file.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
-          throw new Error(sourceText("error.import.transferTooLarge"));
+        const large = has(serverId, INSTANCE_TRANSFER_LARGE_CAPABILITY);
+        const refusal = instanceTransferSizeRefusal(file.size, large);
+        if (refusal) throw new Error(sourceText(refusal));
         let part = { offset: 0, length: 0 };
         const request = transferAdmin(serverId, (fraction) =>
           onProgress?.((part.offset + fraction * part.length) / file.size),
@@ -1212,7 +1260,9 @@ export function createHostRequestActions({
           part = { offset, length };
           return file.readBytes(offset, length);
         };
-        return runTeamRequest(stageInstanceTransferInParts(request, { name: file.name, size: file.size, readBytes }));
+        return runTeamRequest(
+          stageInstanceTransferInParts(request, { name: file.name, size: file.size, readBytes }, undefined, large),
+        );
       }
       if (file.size > INSTANCE_TRANSFER_REMOTE_BYTES)
         throw new Error(sourceText("error.import.transferRemoteTooLarge"));
@@ -1591,20 +1641,32 @@ export function createHostRequestActions({
             serverId,
           ),
       ),
-    loadRoutineCalendar: (input, serverId, owners, upcomingRunLimit) =>
-      runTeamRequest(
-        buildRoutineCalendar(
-          { from: new Date(input.from), to: new Date(input.to) },
-          new Date(),
-          routineCalendarSource(
-            teamApi(serverId),
-            capabilities.get(serverId)?.includes(CHANNEL_CHATS_CAPABILITY) ?? false,
-            capabilities.get(serverId)?.includes(ROUTINES_ONCE_CAPABILITY) ?? false,
-            owners,
-          ),
-          upcomingRunLimit,
-        ),
-      ),
+    loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
+      if (has(serverId, ROUTINE_CALENDAR_CAPABILITY)) {
+        const calendar = await teamApi(serverId)(
+          "POST",
+          ROUTINE_CALENDAR_ROUTES.calendar,
+          decodeRoutineCalendarResponse,
+          {
+            ...hostCalendarRange(input),
+            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+          },
+        );
+        if (calendar) return owners ? ownersCalendar(calendar, owners) : calendar;
+      }
+      return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
+    },
+    loadCompactRoutineCalendar: async (input, serverId) => {
+      const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? await teamApi(serverId)(
+            "POST",
+            ROUTINE_CALENDAR_ROUTES.calendar,
+            decodeCompactRoutineCalendar,
+            hostCalendarRange(input),
+          )
+        : null;
+      return fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId));
+    },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
     searchMessages: (query, serverId, cursor) =>
@@ -1635,7 +1697,8 @@ export function createHostRequestActions({
       runTeamRequest(
         listAttentionQueue(capabilityApi(serverId, ATTENTION_QUEUE_CAPABILITY, "mobile.agent.attention.unsupported")),
       ),
-    loadAgentTaskConversation: async (input, serverId) => runTeamRequest(readAgentTask(tasksApi(serverId), input)),
+    loadAgentTaskConversation: async (input, serverId, openingChat = false) =>
+      runTeamRequest(readAgentTask(tasksApi(serverId), input, openingChat && has(serverId, FEEDBACK_CHECK_CAPABILITY))),
     loadOlderAgentTaskMessages: async (input, serverId) =>
       runTeamRequest(
         readAgentThreadPage(
@@ -1983,6 +2046,10 @@ export function createHostRequestActions({
           }),
         )
       ).agents,
+    prepareVoiceAgent: async (agentId, serverId) => {
+      if (has(serverId, VOICE_AGENT_PREPARE_CAPABILITY))
+        await runTeamRequest(prepareVoiceAgent(teamApi(serverId), agentId));
+    },
     startLiveVoice: async (input, serverId) =>
       runTeamRequest(
         startLiveVoice(capabilityApi(serverId, LIVE_VOICE_CAPABILITY, "mobile.chat.liveVoice.gptUnsupported"), input),
@@ -2121,8 +2188,23 @@ export function createHostRequestActions({
       }
     },
     downloadAttachment: (serverId, attachmentId, largeDownload, progress, tapped, wanted) => {
+      const key = attachmentDownloadKey(serverId, attachmentId);
+      const file = largeDownload?.file;
+      const savedKey = file ? `${key}\n${file}` : null;
+      const queue =
+        largeDownload && largeDownload.maxBytes > MOBILE_ATTACHMENT_BYTES
+          ? largeAttachmentDownloads
+          : attachmentDownloads;
+      const running = savedKey ? savedDownloads.get(savedKey) : undefined;
+      if (running) {
+        running.wanted.push(wanted);
+        if (tapped) queue.prioritize(key);
+        return running.promise;
+      }
+      const wants = [wanted];
+      const stillWanted = () => wants.some((check) => check?.() !== false);
       const download = () =>
-        wanted?.() === false
+        !stillWanted()
           ? Promise.reject(new Error(sourceText("error.remote.downloadStopped")))
           : request(
               "GET",
@@ -2135,8 +2217,10 @@ export function createHostRequestActions({
               largeDownload,
               progress,
             );
-      const queue = largeDownload ? largeAttachmentDownloads : attachmentDownloads;
-      return queue.run(attachmentDownloadKey(serverId, attachmentId), download, tapped);
+      if (!savedKey) return queue.run(key, download, tapped);
+      const started = queue.run(key, download, tapped).finally(() => savedDownloads.delete(savedKey));
+      savedDownloads.set(savedKey, { promise: started, wanted: wants });
+      return started;
     },
     hasAttachmentCopies: (serverId) => has(serverId, ATTACHMENT_PREVIEW_CAPABILITY),
     downloadAttachmentCopy: (serverId, attachmentId, wanted) =>
@@ -2173,6 +2257,24 @@ export function createHostRequestActions({
       ),
   };
   return { checks, actions };
+}
+
+const OLDER_HOST_CALENDAR_REQUESTS = 24;
+
+function hostCalendarRange(input: RoutineCalendarInput): { from: string; to: string } {
+  const from = Date.parse(input.from);
+  return { from: input.from, to: new Date(Math.max(Date.parse(input.to), from + 1)).toISOString() };
+}
+
+function ownersCalendar(calendar: RoutineCalendar, owners: readonly RoutineCalendarOwner[]): RoutineCalendar {
+  const wanted = new Set(owners.map(routineOwnerKey));
+  const routines = calendar.routines.filter((routine) => wanted.has(routineOwnerKey(routine.owner)));
+  const routineIds = new Set(routines.map((routine) => routine.id));
+  return { routines, runs: calendar.runs.filter((run) => routineIds.has(run.routineId)) };
+}
+
+function routineOwnerKey(owner: RoutineCalendarOwner): string {
+  return owner.kind === "agent" ? `agent:${owner.agentId}` : `channel:${owner.channelId}`;
 }
 
 function routineCalendarSource(

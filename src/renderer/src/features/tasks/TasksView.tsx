@@ -7,7 +7,6 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentApproval,
   AgentTask,
-  AgentTaskInput,
   AgentTasksSnapshot,
   AttachmentDataInput,
   AttachmentSummary,
@@ -52,6 +51,7 @@ import { toAgentMessages } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { readPanelWidth, savePanelWidth } from "../../components/panel-width-storage";
 import { usePlatform } from "../../platform";
+import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
 import { rowAttachments } from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
@@ -111,7 +111,7 @@ interface TasksViewProps {
   onRespondApproval: (approval: AgentApproval, decision: "accept" | "decline") => Promise<boolean>;
   mediaApproval?: MediaApprovalControls | undefined;
   approvalCard?: ((approval: AgentApproval) => JSX.Element | undefined) | undefined;
-  onRead?: ((input: AgentTaskInput, messageId: string) => void) | undefined;
+  taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
@@ -717,15 +717,12 @@ export function TasksView(props: TasksViewProps) {
       return current && !current.id.startsWith("pending:") ? current : null;
     };
     const owner = () => agentOf(task()?.agentId ?? "");
-    const messages = createProjection<AgentMessage[]>(
-      () => {
-        const conversation = state.conversations[taskId];
-        const shown = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
-        return shown ? toAgentMessages(shown, task()?.agentId) : [];
-      },
-      [],
-      { key: "id" },
-    );
+    const convertedMessages = createMemo(() => {
+      const conversation = state.conversations[taskId];
+      const shown = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
+      return shown ? toAgentMessages(shown, task()?.agentId) : [];
+    });
+    const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
     const streamHeld = createTurnStreamHold(() => hosted()?.activeTurnId);
     const shownMessages = createMemo(() =>
       props.responseStyle === "natural"
@@ -776,9 +773,14 @@ export function TasksView(props: TasksViewProps) {
       return <TaskAnswerCard agentName={agentName} onAnswer={chatAction()} />;
     };
     createEffect(
-      () => ({ target: input(), messageId: appFocused() ? latestVisibleAgentMessageId(messages) : null }),
-      ({ target, messageId }) => {
-        if (target && messageId) props.onRead?.(target, messageId);
+      () => {
+        const target = input();
+        if (!target || !appFocused()) return null;
+        const messageId = latestVisibleAgentMessageId(messages);
+        return messageId ? { messageId, read: props.taskReadHandler?.(target.agentId, target.taskId) } : null;
+      },
+      (latest) => {
+        latest?.read?.(latest.messageId);
       },
     );
     const panelVoice = voice && taskVoice(voice, taskId);

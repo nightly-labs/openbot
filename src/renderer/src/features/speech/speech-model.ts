@@ -1,4 +1,4 @@
-import { cloudSpeechModel, type SpeechModelStatus } from "@openbot/contracts/ipc";
+import { cloudSpeechModel, SPEECH_MODEL_ID, type SpeechModelStatus } from "@openbot/contracts/ipc";
 import { createSignal } from "solid-js";
 import { speechPort } from "./speech-port";
 import { voiceServer } from "./voice-server";
@@ -26,6 +26,14 @@ function speechModelStatus(): SpeechModelStatus | null {
 
 export function speechModelReady(): boolean {
   return speechModelStatus()?.phase === "ready" || voiceServer()?.routes.speech === true;
+}
+
+export function localSpeechReady(): boolean {
+  const model = speechModelStatus();
+  const server = voiceServer();
+  return (
+    server !== undefined && !server?.routes.speech && model?.modelId === SPEECH_MODEL_ID && model.phase === "ready"
+  );
 }
 
 export function speechModelMissing(): boolean {

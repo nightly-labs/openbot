@@ -1539,6 +1539,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "mobile.server.providers.promptSuggestions": "הצעה להודעה הבאה",
+  "mobile.server.providers.promptSuggestionsHint":
+    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
@@ -1875,6 +1879,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "מתאפס {time}",
   "mobile.server.planLimits.empty": "אף ספק עדיין לא דיווח על המגבלות שלו.",
   "mobile.server.planLimits.notReported": "אין נתוני שימוש",
+  "mobile.server.planLimits.readFailed": "לא ניתן לקרוא את השימוש",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "מגבלה",
   "mobile.server.planLimits.window.weekly": "שבועי",
@@ -2275,6 +2280,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "הזזה למעלה",
   "mobile.server.dashboard.moveDown": "הזזה למטה",
   "mobile.server.dashboard.chartUnavailable": "לא ניתן להציג את התרשים.",
+  "mobile.server.dashboard.up": "עלייה",
+  "mobile.server.dashboard.down": "ירידה",
+  "mobile.server.dashboard.flat": "ללא שינוי",
+  "mobile.server.dashboard.trend": "מגמה",
   "mobile.server.dashboard.autoUpdate": "מתעדכן אוטומטית",
   "mobile.server.dashboard.autoUpdateFailed": "העדכון האוטומטי האחרון נכשל",
   "mobile.server.dashboard.source": "{agent} · „{request}”",
@@ -2297,6 +2306,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "הקריאות לאפליקציות Google נעצרו. לשרת לא נשארו קרדיטים.",
   "mobile.server.googleApps.pricing":
     "כל אפליקציות Google בשרת הזה חולקות {free} קריאות חינם בחודש. אחר כך, קרדיט אחד = {perCredit} קריאות. חיפוש נספר כ-{search} קריאות.",
+  "mobile.server.googleApps.tierNotice":
+    "Google משנה את המדיניות שלה לאפליקציות האלה ב-{date}. מתאריך זה, הקריאות החינמיות והמחירים עשויים להשתנות.",
   "mobile.server.googleApps.usageSection": "החודש",
   "mobile.server.googleApps.freeCalls": "קריאות חינם",
   "mobile.server.googleApps.ofFree": "{used} מתוך {free}",

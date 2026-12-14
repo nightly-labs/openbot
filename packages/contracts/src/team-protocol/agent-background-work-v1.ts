@@ -1,4 +1,5 @@
 import { isIdentifier } from "../ipc-bounded-values";
+import { copyJsonArray } from "../json-value";
 import { isDynamicRecord, isNumber } from "../runtime-values";
 import type { TeamProtocolV8BaseJsonObject, TeamProtocolV8BaseJsonValue } from "./v8-base";
 
@@ -22,7 +23,7 @@ function isV1Entry(entry: TeamProtocolV8BaseJsonValue): boolean {
 
 function v1Entries(entries: unknown, sending: boolean): TeamProtocolV8BaseJsonValue {
   if (!Array.isArray(entries)) throw new Error("Invalid background work.");
-  const json: TeamProtocolV8BaseJsonValue[] = JSON.parse(JSON.stringify(entries));
+  const json: TeamProtocolV8BaseJsonValue[] = copyJsonArray(entries);
   const projected = json.map((entry) => {
     if (!isJsonObject(entry)) return entry;
     const picked: TeamProtocolV8BaseJsonObject = {};

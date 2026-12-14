@@ -7,6 +7,7 @@ import {
   type RoutineFields,
   type RoutineRunFields,
 } from "@openbot/contracts/ipc";
+import { errorReference } from "@openbot/user-errors/reference";
 import { Effect } from "effect";
 import { nextValidRoutineOccurrence, validateStoredRoutineSchedule } from "./routine-schedule";
 
@@ -23,12 +24,13 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
   now: Date,
   source: RoutineCalendarSource<E>,
   upcomingRunLimit?: number,
+  concurrency = PARALLEL_REQUESTS,
 ): Effect.fn.Return<RoutineCalendar, E> {
   const owners = yield* source.owners();
   const lists = yield* Effect.forEach(
     owners,
     (owner) => source.routines(owner).pipe(Effect.map((routines) => routines.map((routine) => ({ owner, routine })))),
-    { concurrency: PARALLEL_REQUESTS },
+    { concurrency },
   );
   const routines = lists.flat();
   const runLists = yield* Effect.forEach(
@@ -37,7 +39,9 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
       Effect.gen(function* () {
         const history =
           range.from.getTime() < now.getTime()
-            ? yield* source.runs(owner, routine.id, INPUT_LIMITS.routineRunsPage)
+            ? yield* source
+                .runs(owner, routine.id, INPUT_LIMITS.routineRunsPage)
+                .pipe(Effect.catchIf(isReplyTooLarge, () => Effect.succeed([])))
             : [];
         yield* Effect.callback<void>((resume) => {
           const timer = setTimeout(() => resume(Effect.void), 0);
@@ -45,7 +49,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
         });
         return routineRuns(routine, history, range, now, upcomingRunLimit);
       }),
-    { concurrency: PARALLEL_REQUESTS },
+    { concurrency },
   );
   return {
     routines: routines.map(({ owner, routine }) => ({
@@ -59,6 +63,10 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
     runs: runLists.flat(),
   };
 });
+
+function isReplyTooLarge(error: unknown): boolean {
+  return errorReference(error)?.endsWith("/413/response_too_large") ?? false;
+}
 
 function routineRuns(
   routine: RoutineFields,

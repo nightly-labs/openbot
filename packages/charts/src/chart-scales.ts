@@ -12,6 +12,9 @@ import type {
 } from "./chart-types";
 
 const LABEL_CHARACTER_WIDTH = 7;
+const WIDE_CHARACTER_WIDTH = 12;
+const WIDE_CHARACTER =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
 const X_TICK_SPACING = 96;
 const Y_TICK_SPACING = 56;
 const MIN_TIME_TICKS = 4;
@@ -79,11 +82,14 @@ export function buildXAxis(
   }
   const span = Math.max(1, last - first);
   const position = (index: number) => ((index - first) / span) * width;
+  const labels = visible.map((value) => labelFor(value ?? "", format));
+  const labelRoom = estimateLabelWidth(labels) + X_LABEL_SPACING;
+  const categoryTickCount = Math.max(tickCount, Math.floor(width / labelRoom));
   return {
     positions: values.map((_, index) => position(index)),
-    ticks: evenIndexes(visible.length, tickCount).map((offset) => ({
+    ticks: evenIndexes(visible.length, categoryTickCount).map((offset) => ({
       position: position(first + offset),
-      label: labelFor(values[first + offset] ?? "", format),
+      label: labels[offset] ?? "",
     })),
   };
 }
@@ -126,8 +132,15 @@ export function nearestIndex(positions: readonly number[], target: number): numb
   return best;
 }
 
+function labelWidth(label: string): number {
+  return [...label].reduce(
+    (width, character) => width + (WIDE_CHARACTER.test(character) ? WIDE_CHARACTER_WIDTH : LABEL_CHARACTER_WIDTH),
+    0,
+  );
+}
+
 export function estimateLabelWidth(labels: readonly string[]): number {
-  return Math.max(0, ...labels.map((label) => label.length)) * LABEL_CHARACTER_WIDTH;
+  return Math.max(0, ...labels.map(labelWidth));
 }
 
 export function xPosition(
@@ -209,8 +222,8 @@ function xNumber(value: ChartX | null, values: readonly (ChartX | null)[]): numb
 function evenIndexes(count: number, wanted: number): number[] {
   if (count <= wanted || wanted < 2)
     return Array.from({ length: Math.min(count, Math.max(wanted, 0)) }, (_, index) => index);
-  const step = (count - 1) / (wanted - 1);
-  return [...new Set(Array.from({ length: wanted }, (_, index) => Math.round(index * step)))];
+  const step = Math.ceil((count - 1) / (wanted - 1));
+  return Array.from({ length: Math.floor((count - 1) / step) + 1 }, (_, index) => index * step);
 }
 
 function timeTicks(

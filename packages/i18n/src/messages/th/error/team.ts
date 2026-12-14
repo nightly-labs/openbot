@@ -81,6 +81,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคิวของเอเจนต์ทั้งหมด",
   "error.team.routinesOnceUnsupported": "การเชื่อมต่อนี้ไม่สามารถบันทึกงานประจำที่ทำงานครั้งเดียว",
   "error.team.routineRunCommandUnsupported": "การเชื่อมต่อนี้ไม่สามารถให้คำสั่งเรียกใช้ของงานประจำ",
+  "error.team.routineCalendarUnsupported": "การเชื่อมต่อนี้โหลดตารางเวลาของรูทีนไม่ได้",
+  "error.team.routineCalendarInvalid": "คำขอตารางเวลาของรูทีนไม่ถูกต้อง",
   "error.team.threadQueueUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคิวของเธรดย่อย",
   "error.team.threadRequestsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคำขอของเธรดย่อยที่ส่งถึงเอเจนต์อื่น",
   "error.team.hostTurnLimitsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงหรือเปลี่ยนขีดจำกัดเธรดของเซิร์ฟเวอร์",
@@ -93,6 +95,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
   "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
+  "error.team.dashboardPagesUnsupported": "การเชื่อมต่อนี้ไม่รองรับหน้าแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บระดับการแจ้งเตือนของคุณสำหรับแต่ละเอเจนต์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
@@ -115,6 +118,8 @@ export const messages = {
   "error.team.voiceTranscriptionUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับการพิมพ์ด้วยเสียง อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับแท็บ Chrome ที่แชร์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserCommandUnknown": "เอเจนต์ไม่ได้รอการกระทำ Chrome นี้แล้ว",
+  "error.team.clientComputerUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับคอมพิวเตอร์ที่แชร์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.clientComputerCommandUnknown": "เอเจนต์ไม่ได้รอการกระทำนี้บนคอมพิวเตอร์ของคุณแล้ว",
   "error.team.routineFlowsUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับโฟลว์งานประจำ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.routineCanvasTooLarge":
     "แคนวาสของงานประจำนี้ใหญ่เกินกว่าจะส่งไปยังอุปกรณ์นี้ ย่อคำสั่งของงานประจำบนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
@@ -148,6 +153,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
   "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
+  "error.team.promptSuggestionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแนะนำข้อความถัดไป",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
   "error.team.googleAppsUsageUnsupported": "การเชื่อมต่อนี้ไม่รองรับการใช้งานแอป Google",

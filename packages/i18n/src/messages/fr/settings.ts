@@ -100,7 +100,7 @@ export const messages = {
   "settings.keepRunning.title": "Garder OpenBot actif en arrière-plan",
   "settings.keepRunning.description": "Poursuivre les tâches en cours après la fermeture de la fenêtre.",
   "settings.menuBar.title": "Afficher OpenBot dans la barre des menus",
-  "settings.menuBar.description": "Ouvrir ou quitter OpenBot depuis une icône dans la barre des menus.",
+  "settings.menuBar.description": "Posez une question sur l’écran ou ouvrez OpenBot depuis la barre des menus.",
   "settings.keepAwake.title": "Empêcher la mise en veille",
   "settings.keepAwake.description":
     "Les routines s’exécutent à l’heure tant que l’ordinateur est branché. L’écran peut quand même s’éteindre.",
@@ -728,9 +728,9 @@ export const messages = {
     "OpenBot redémarre sur une mise à jour téléchargée quand les agents sont inactifs. Les membres de vos serveurs sont déconnectés brièvement.",
   "settings.updates.idleRestart.title": "Redémarrer OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot redémarre quand aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
+    "OpenBot redémarre dès qu’aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installe {target} quand aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
+    "OpenBot installe {target} dès qu’aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
   "settings.updates.idleRestart.relaunch": "Redémarrer si inactif",
   "settings.updates.idleRestart.update": "Installer si inactif",
   "settings.updates.allowRemote.title": "Autoriser les mises à jour par les membres du serveur",
@@ -853,6 +853,8 @@ export const messages = {
   "settings.voice.pause.description":
     "Dans une conversation vocale, OpenBot envoie vos mots quand vous arrêtez de parler pendant cette durée. Choisissez une pause plus longue si vous parlez lentement ou vous arrêtez pour réfléchir. La voix en direct Codex détecte la fin elle-même.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personnalisée",
+  "settings.voice.pause.range": "Saisissez une durée de {min} à {max} secondes.",
   "settings.voice.loadFailed": "Impossible de lire les modèles vocaux.",
   "settings.voice.saveFailed": "Impossible d’enregistrer le réglage vocal. Réessayez.",
   "settings.voice.downloadFailed": "Impossible de lancer le téléchargement. Réessayez.",
@@ -895,13 +897,13 @@ export const messages = {
   "settings.voice.speech.sample": "Bonjour. Voici comment vos réponses sonneront.",
   "settings.voice.speech.listenFailed": "Impossible de lire l’extrait.",
   "settings.voice.live.section": "Voix en direct",
-  "settings.voice.talk.section": "Conversation vocale",
-  "settings.voice.talkKey.title": "Touche pour parler",
-  "settings.voice.talkKey.description": "Maintenez ces touches enfoncées pour parler dans une conversation vocale.",
-  "settings.voice.talkKey.change": "Changer la touche pour parler",
-  "settings.voice.talkKey.recording": "Appuyez sur les touches",
-  "settings.voice.talkKey.refused": "Ajoutez une autre touche",
-  "settings.voice.talkKey.reset": "Rétablir",
+  "settings.voice.talk.section": "Échange vocal",
+  "settings.voice.talkKey.title": "Touche Push-to-talk",
+  "settings.voice.talkKey.description": "Gardez ces touches enfoncées pour parler pendant une conversation vocale.",
+  "settings.voice.talkKey.change": "Modifier la touche pour parler",
+  "settings.voice.talkKey.recording": "Pressez les touches",
+  "settings.voice.talkKey.refused": "Ajoutez une touche de plus",
+  "settings.voice.talkKey.reset": "Réinitialiser",
   "settings.tab.keyboard.title": "Clavier",
   "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
   "settings.shortcuts.section": "Raccourcis",
@@ -1151,4 +1153,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Par application",
   "settings.googleApps.apps.description": "Tous les comptes Google et membres de ce serveur.",
   "settings.googleApps.apps.bar": "{app} : {calls} en {month}",
+  "settings.googleApps.tierNotice":
+    "Google modifie sa politique pour ces apps le {date}. À cette date, les appels gratuits et les prix peuvent changer.",
 } as const satisfies PartialTranslation<typeof source>;

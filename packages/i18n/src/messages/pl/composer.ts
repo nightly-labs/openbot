@@ -105,6 +105,10 @@ export const messages = {
   "composer.placeholder.message": "Wiadomość do: {name}",
   "composer.placeholder.messageAgent": "Wiadomość do agenta",
   "composer.placeholder.answer": "Wpisz odpowiedź",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Użyj sugerowanej wiadomości",
+  "composer.suggestion.description":
+    "Sugerowana wiadomość: {text}. Naciśnij Tab, aby jej użyć, lub Esc, aby ją usunąć.",
   "composer.add.label": "Dodaj do promptu",
   "composer.add.files": "Załącz pliki",
   "composer.add.teach": "Naucz zadania",

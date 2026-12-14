@@ -38,9 +38,9 @@ export const messages = {
   "error.billing.vatIdInvalid":
     "AB KDV sistemi bu KDV numarasını tanımıyor. Numarayı kontrol edin veya KDV numarası olmadan devam edin.",
   "error.billing.vatUnavailable": "Ödeme şu anda kullanılamıyor. Daha sonra yeniden deneyin.",
-  "error.billing.invalidRequest": "Faturalandırma isteği geçersiz.",
-  "error.billing.invalidResponse": "Faturalandırma yanıtı geçersiz.",
-  "error.billing.notStripePage": "Faturalandırma sayfası bir Stripe sayfası değil.",
+  "error.billing.invalidRequest": "Faturalama isteği geçerli değil.",
+  "error.billing.invalidResponse": "Faturalama yanıtı geçerli değil.",
+  "error.billing.notStripePage": "Faturalama sayfası bir Stripe sayfası değil.",
   "error.billing.customServerOfferMissing": "Bu sunucunun ödenecek bir planı yok.",
   "error.billing.checkoutUnavailable": "Ödeme şu anda başlatılamıyor. Bir dakika sonra yeniden deneyin.",
 } as const satisfies PartialTranslation<typeof source>;

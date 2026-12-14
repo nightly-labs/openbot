@@ -14,7 +14,6 @@ import { ChatAgentNotice } from "@/features/chat/components/chat-agent-notice";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
-import { useRowsAfterOpenTransition } from "@/features/chat/components/chat-view";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
 import {
   useComposerDictation,
@@ -133,15 +132,8 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
     "background",
   ]);
   const appActive = useAppActive();
-  const rowsShown = useRowsAfterOpenTransition();
   const lastUserId = messages.findLast((row) => row.kind === "message" && row.author === "user")?.id ?? null;
-  const motion = useChatMotion(
-    insets.top + 84,
-    keyboardOffset,
-    rowsShown,
-    rowsShown && messages.length > 0,
-    lastUserId,
-  );
+  const motion = useChatMotion(insets.top + 84, keyboardOffset, true, messages.length > 0, lastUserId);
   const dictation = useComposerDictation({
     enabled: isFocused && canAsk,
     focused: isFocused,
@@ -168,7 +160,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
     const question = value.trim();
     if (!question || !canAsk || asking) {
       setIgnoredSends((count) => count + 1);
-      return;
+      return false;
     }
     Keyboard.dismiss();
     void haptics.impact();
@@ -180,6 +172,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
       (input) => askHost(input, serverId),
       (error) => errorMessage(error, t("mobile.chat.sideQuestion.error")),
     );
+    return true;
   };
 
   const remove = () => {
@@ -220,7 +213,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           title={t("mobile.chat.sideQuestion.title")}
           deleteAction={{
             label: t("mobile.chat.sideQuestion.delete"),
-            disabled: sideQuestion === undefined,
+            disabled: sideQuestion === undefined || dictation.phase === "stopping",
             onPress: remove,
           }}
           fallbackBackground={fieldBackground}
@@ -232,7 +225,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
         <ChatMessageList
           bubbleSurface={String(background)}
           agents={serverAgents}
-          rowsShown={rowsShown}
           target={target}
           motion={motion}
           sending={false}

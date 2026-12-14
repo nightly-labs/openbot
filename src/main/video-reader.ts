@@ -271,8 +271,11 @@ function captionTrack(info: Info): { key: string; automatic: boolean } | null {
   const automatic = vttTracks(info.automatic_captions);
   const writtenKey = language === null ? undefined : written.find((key) => inLanguage(key, language));
   if (writtenKey) return { key: writtenKey, automatic: false };
+  const originals = automatic.filter((key) => key.endsWith("-orig"));
   const automaticKey =
-    automatic.find((key) => key.endsWith("-orig")) ?? automatic.find((key) => key.toLowerCase() === language);
+    originals.find((key) => language !== null && inLanguage(key, language)) ??
+    (originals.length === 1 ? originals[0] : undefined) ??
+    automatic.find((key) => key.toLowerCase() === language);
   if (automaticKey) return { key: automaticKey, automatic: true };
   if (language !== null) return null;
   const otherKey = written.length === 1 ? written[0] : written.find((key) => inLanguage(key, "en"));

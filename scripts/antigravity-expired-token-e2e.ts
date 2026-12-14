@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
@@ -22,6 +23,7 @@ interface LogEntry {
 interface Report {
   passed: boolean;
   firstTurn?: TurnResult;
+  falseRefusal?: { error: string; clientRunning: boolean; turnAfter: TurnResult };
   refusedStart?: { error: string; elapsedMs: number; processEnded: boolean };
   requests?: LogEntry[];
   error?: string;
@@ -54,9 +56,14 @@ try {
   const executable = join(root, "agy", "1.5.4", "bin", "antigravity");
   const workspace = join(root, "workspace");
   const refused = join(root, "token-refused");
+  const newProcessRefused = join(root, "new-process-refused");
   const log = join(root, "requests.jsonl");
   await mkdir(workspace, { recursive: true });
-  await installFakeAgent(executable, "antigravity-expired-token", { FAKE_LOG: log, FAKE_TOKEN_REFUSED: refused });
+  await installFakeAgent(executable, "antigravity-expired-token", {
+    FAKE_LOG: log,
+    FAKE_TOKEN_REFUSED: refused,
+    FAKE_NEW_PROCESS_REFUSED: newProcessRefused,
+  });
   const cli: AgentCliInfo = { executable, version: "1.5.4", source: "managed" };
   const client = requireProviderDriver("antigravity").createClient(cli, FAIL_LIMIT_MS, NO_PROVIDER_CREDENTIALS);
   clients.push(client);
@@ -67,6 +74,23 @@ try {
   report.firstTurn = await runTurn(client, first, { text: "Reply with OK only.", timeoutMs: FAIL_LIMIT_MS });
   assert.equal(report.firstTurn.reply, "OK", "The chat answers while the token works.");
 
+  await writeFile(newProcessRefused, "");
+  const falseError = await startThread(client, { cwd: workspace }).then(
+    () => "The chat opened.",
+    (failure: unknown) => (failure instanceof Error ? failure.message : String(failure)),
+  );
+  await rm(newProcessRefused);
+  const turnAfter = await runTurn(client, first, { text: "Reply with OK only.", timeoutMs: FAIL_LIMIT_MS });
+  report.falseRefusal = { error: falseError, clientRunning: client.running, turnAfter };
+  assert.equal(
+    falseError,
+    sourceText("error.provider.stoppedBeforeStart", { provider: agentProviderName("antigravity") }),
+    "A new process that refuses while the main connection is signed in does not sign Gemini out.",
+  );
+  assert.ok(client.running, "Gemini keeps running after a refusal that the main connection does not confirm.");
+  assert.equal(turnAfter.reply, "OK", "The open chat still answers after the refusal.");
+
+  const requestsBeforeExpiry = (await readJsonl<LogEntry>(log)).length;
   await writeFile(refused, "");
   const started = Date.now();
   const error = await Promise.race([
@@ -79,7 +103,7 @@ try {
   const elapsedMs = Date.now() - started;
   const requests = await readJsonl<LogEntry>(log);
   report.requests = requests;
-  refusedPid = requests.find((request) => request.refused)?.pid;
+  refusedPid = requests.slice(requestsBeforeExpiry).find((request) => request.refused)?.pid;
   assert.ok(refusedPid, "The new chat's process asked for a sign-in.");
   const pid = refusedPid;
   await waitFor("the process that asked for a sign-in to end", () => !running(pid));

@@ -393,10 +393,10 @@ async function cacheRemoteFile(
   cacheKeyInput: string,
   downloaded: { name: string; bytes: Uint8Array },
 ): Promise<string> {
-  const cacheRoot = join(app.getPath("userData"), directory);
-  await mkdir(cacheRoot, { recursive: true, mode: 0o700 });
   const cacheKey = createHash("sha256").update(cacheKeyInput).digest("hex");
-  const target = join(cacheRoot, `${cacheKey}-${safeFileName(downloaded.name) || "file"}`);
+  const cacheFolder = join(app.getPath("userData"), directory, cacheKey);
+  await mkdir(cacheFolder, { recursive: true, mode: 0o700 });
+  const target = join(cacheFolder, safeFileName(downloaded.name) || "file");
   await writeFile(target, downloaded.bytes, { mode: 0o600 });
   await chmod(target, 0o600);
   return target;

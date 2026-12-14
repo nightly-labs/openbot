@@ -100,7 +100,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot im Hintergrund weiter ausführen",
   "settings.keepRunning.description": "Aktive Aufgaben nach dem Schließen des Fensters weiter ausführen.",
   "settings.menuBar.title": "OpenBot in der Menüleiste zeigen",
-  "settings.menuBar.description": "OpenBot über ein Symbol in der Menüleiste öffnen oder beenden.",
+  "settings.menuBar.description": "Über die Menüleiste kannst du zum Bildschirminhalt fragen oder OpenBot öffnen.",
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",
@@ -204,9 +204,9 @@ export const messages = {
   "settings.backgroundProcesses.stop": "Stoppen",
   "settings.backgroundProcesses.stopLabel": "Prozess {pid} stoppen",
   "settings.backgroundProcesses.stopFailed": "Der Prozess konnte nicht gestoppt werden.",
-  "settings.keepRemoteSessions.title": "Schnelle Verbindung zu Servern",
+  "settings.keepRemoteSessions.title": "Schnelle Serververbindung",
   "settings.keepRemoteSessions.description":
-    "Die Verbindung zu deinen beigetretenen Servern zwischen Starts beibehalten. OpenBot startet etwa eine Sekunde schneller. Wenn du OpenBot beendest, schließt der OpenBot-Dienst die Verbindung nicht.",
+    "Behalte die Verbindung zu den Servern, denen du beigetreten bist, zwischen Starts bei. OpenBot startet etwa eine Sekunde schneller. Wenn du OpenBot beendest, trennt der OpenBot-Dienst die Verbindung nicht.",
   "settings.permissions.title": "Berechtigungen",
   "settings.notifications.whatYouHear": "Worüber du informiert wirst",
   "settings.notifications.allDevices": "Alle meine Geräte",
@@ -539,7 +539,7 @@ export const messages = {
   "settings.mobileConnect.devices.via.code": "Einmalcode",
   "settings.mobileConnect.devices.via.link": "Dauerhafter Link",
   "settings.mobileConnect.devices.disconnectLabel": "Verbindung zu {name} trennen",
-  "settings.mobileConnect.platform.mobile": "Mobil",
+  "settings.mobileConnect.platform.mobile": "Mobilgerät",
   "settings.mobileConnect.error.loadBeforeGenerate":
     "Die verbundenen Geräte konnten vor dem Erstellen eines Codes nicht geladen werden.",
   "settings.mobileConnect.error.generate": "Ein Code für die Mobilverbindung konnte nicht erstellt werden.",
@@ -723,9 +723,9 @@ export const messages = {
     "OpenBot startet mit einem heruntergeladenen Update neu, wenn die Agenten inaktiv sind. Die Verbindungen der Servermitglieder werden kurz getrennt.",
   "settings.updates.idleRestart.title": "OpenBot neu starten",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot startet neu, wenn kein Agent arbeitet. Routinen laufen bis dahin weiter.",
+    "OpenBot startet neu, sobald kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installiert {target}, wenn kein Agent arbeitet. Routinen laufen bis dahin weiter.",
+    "OpenBot installiert {target}, sobald kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.relaunch": "Im Leerlauf neu starten",
   "settings.updates.idleRestart.update": "Im Leerlauf installieren",
   "settings.updates.allowRemote.title": "Updates durch Servermitglieder erlauben",
@@ -858,6 +858,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In einem Sprachgespräch sendet OpenBot deine Worte, wenn du so lange nicht sprichst. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst. Codex-Live-Sprache erkennt das Ende selbst.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Eigene Zeit",
+  "settings.voice.pause.range": "Gib einen Wert von {min} bis {max} Sekunden ein.",
   "settings.voice.loadFailed": "Die Sprachmodelle konnten nicht gelesen werden.",
   "settings.voice.saveFailed": "Die Spracheinstellung konnte nicht gespeichert werden. Versuche es erneut.",
   "settings.voice.downloadFailed": "Der Download konnte nicht starten. Versuche es erneut.",
@@ -900,12 +902,12 @@ export const messages = {
   "settings.voice.speech.sample": "Hallo. So klingen deine Antworten.",
   "settings.voice.speech.listenFailed": "Die Probe konnte nicht abgespielt werden.",
   "settings.voice.live.section": "Live-Sprache",
-  "settings.voice.talk.section": "Sprachgespräch",
-  "settings.voice.talkKey.title": "Push-to-Talk-Taste",
-  "settings.voice.talkKey.description": "Halte diese Tasten gedrückt, um in einem Sprachgespräch zu sprechen.",
-  "settings.voice.talkKey.change": "Push-to-Talk-Taste ändern",
-  "settings.voice.talkKey.recording": "Drücke die Tasten",
-  "settings.voice.talkKey.refused": "Füge noch eine Taste hinzu",
+  "settings.voice.talk.section": "Sprachunterhaltung",
+  "settings.voice.talkKey.title": "Taste für Push-to-Talk",
+  "settings.voice.talkKey.description": "Halte diese Tasten gedrückt, um in einer Sprachunterhaltung zu sprechen.",
+  "settings.voice.talkKey.change": "Taste für Push-to-Talk ändern",
+  "settings.voice.talkKey.recording": "Tasten drücken",
+  "settings.voice.talkKey.refused": "Eine weitere Taste hinzufügen",
   "settings.voice.talkKey.reset": "Zurücksetzen",
   "settings.tab.keyboard.title": "Tastatur",
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
@@ -1161,4 +1163,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Nach App",
   "settings.googleApps.apps.description": "Alle Google-Konten und Mitglieder auf diesem Server.",
   "settings.googleApps.apps.bar": "{app}: {calls} im {month}",
+  "settings.googleApps.tierNotice":
+    "Google ändert am {date} seine Richtlinie für diese Apps. Ab diesem Datum können sich die kostenlosen Aufrufe und die Preise ändern.",
 } as const satisfies PartialTranslation<typeof source>;

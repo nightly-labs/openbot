@@ -54,13 +54,16 @@ export class ChannelRequestReturns {
     this.#restored = true;
   }
 
-  awaitsResult(agentId: string, taskId: string | null): boolean {
+  awaitsResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean {
     return this.#channels.store.ids().some((channelId) =>
       this.#channels.store.tasksInStates(channelId, OPEN_STATES).some((task) => {
         if (task.parentTaskId !== null) return false;
         const request = this.#handoffRequest(channelId, task);
         return (
-          request !== null && channelHandoffSenderAgentId(request) === agentId && this.#returnTaskId(request) === taskId
+          request !== null &&
+          channelHandoffSenderAgentId(request) === agentId &&
+          this.#returnTaskId(request) === taskId &&
+          (turnIds === null || turnIds.has(this.#channels.handoffTurnId(request.id) ?? ""))
         );
       }),
     );

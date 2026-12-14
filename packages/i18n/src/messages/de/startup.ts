@@ -5,6 +5,8 @@ export const messages = {
   "startup.failedTitle": "OpenBot konnte nicht starten",
   "startup.failedBody":
     "{message}\n\nDeine lokalen Daten wurden weder zurückgesetzt noch überschrieben. Schritte zur Wiederherstellung findest du in der Anleitung zur Fehlerbehebung.",
+  "startup.damagedDataBody":
+    "Die OpenBot-Daten auf diesem Computer sind beschädigt, und OpenBot kann sie nicht öffnen. Deine lokalen Daten wurden weder zurückgesetzt noch überschrieben.\n\nLösche den OpenBot-Datenordner nicht. Erstelle eine Kopie davon, bevor du es erneut versuchst. Wenn OpenBot nach mehreren Versuchen nicht öffnet, zeigt es ein Wiederherstellungsfenster. Dort kannst du die Diagnosedaten exportieren und die Datei mit deinem Bericht senden.",
   "startup.archiveChangedTitle": "OpenBot-Dateien wurden geändert",
   "startup.archiveChangedBody":
     "Ein anderes Programm hat die OpenBot-Datei app.asar geändert. OpenBot läuft jetzt, startet aber nicht mehr, wenn du es beendest.\n\nInstalliere OpenBot erneut, um es zu reparieren. Deine lokalen Daten bleiben erhalten.",
@@ -35,6 +37,8 @@ export const messages = {
     "Versuche es erneut oder installiere die letzte Version, die sich geöffnet hat. Für Hilfe exportiere die Diagnosedaten und sende die Datei mit deinem Bericht.",
   "startup.recoveryHintLatest":
     "OpenBot hat keine frühere Version gefunden, die deine Daten öffnen kann. Versuche es erneut oder installiere die neueste Version. Für Hilfe exportiere die Diagnosedaten und sende die Datei mit deinem Bericht.",
+  "startup.recoveryHintDamagedData":
+    "Die OpenBot-Daten auf diesem Computer sind beschädigt. Eine andere OpenBot-Version kann sie auch nicht öffnen. Lösche den Datenordner nicht: Öffne ihn und erstelle eine Kopie. Exportiere dann die Diagnosedaten und sende die Datei mit deinem Bericht.",
   "startup.recoveryRetry": "Wiederholen",
   "startup.recoveryPreviousVersion": "Vorherige Version laden",
   "startup.recoveryLatestVersion": "Neueste Version laden",

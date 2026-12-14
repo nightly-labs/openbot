@@ -59,7 +59,8 @@ const Agents = createSimpleContext({
     const [activeAgentId, updateActiveAgentId] = createSignal("");
     const [agentChatOpenRevision, setAgentChatOpenRevision] = createSignal(0);
     const [agentSetupOpen, setAgentSetupOpen] = createSignal(false);
-    const [agentSetupDraft, setAgentSetupDraft] = createSignal<FirstAgentDraft>(createFirstAgentDraft());
+    const [setupDraft, setAgentSetupDraft] = createSignal<FirstAgentDraft>();
+    const agentSetupDraft = createMemo(() => setupDraft() ?? createFirstAgentDraft());
     const [agentSetupModelTouched, setAgentSetupModelTouched] = createSignal(false);
     const [agentSetupError, setAgentSetupError] = createSignal<string | null>(null);
     const [creatingAgent, setCreatingAgent] = createSignal(false);

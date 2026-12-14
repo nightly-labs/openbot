@@ -199,6 +199,11 @@ export const queryKeys = {
     ...scope,
     serverId,
   ],
+  providerPromptSuggestions: (scope: QueryScope, serverId: string) => [
+    "provider-prompt-suggestions",
+    ...scope,
+    serverId,
+  ],
   providerCompactWindow: (scope: QueryScope, serverId: string) => ["provider-compact-window", ...scope, serverId],
   providerEnvironment: (scope: QueryScope, serverId: string, provider: string) => [
     "provider-environment",

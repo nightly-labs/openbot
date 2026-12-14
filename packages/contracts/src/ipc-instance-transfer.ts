@@ -14,8 +14,8 @@ import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bo
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
 
 export const INSTANCE_TRANSFER_LIMITS = {
-  archiveBytes: 2 * 1024 ** 3 - 1,
-  files: 50_000,
+  archiveBytes: 64 * 1024 ** 3,
+  files: 500_000,
   appVersion: 64,
 } as const;
 

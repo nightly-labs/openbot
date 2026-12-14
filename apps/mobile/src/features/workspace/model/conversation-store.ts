@@ -2,10 +2,12 @@ import {
   type AgentEvent,
   type ConversationMessage,
   type ConversationPage,
+  keepsEarlierMessages,
   openExchangesOutside,
 } from "@openbot/contracts/ipc";
 
 import { replaceEqualDeep } from "@tanstack/react-query";
+import { perfMarks } from "../../screen-metrics/perf-marks";
 
 type Delta = Extract<AgentEvent, { type: "conversation-delta" }>;
 export interface MobileConversation extends ConversationPage {
@@ -49,6 +51,7 @@ export class MobileConversationStore {
   #cached = new Set<string>();
   #warmed = new Set<string>();
   #journals = new Map<string, { base: number; deltas: Delta[] }>();
+  #beforeDetach = new Map<string, ConversationPage>();
 
   constructor(private schedule: (flush: () => void) => () => void) {}
 
@@ -58,6 +61,10 @@ export class MobileConversationStore {
 
   has(agentId: string) {
     return this.#entries.has(agentId);
+  }
+
+  hasObserved() {
+    return this.#listeners.size > 0;
   }
 
   isObserved(agentId: string) {
@@ -117,8 +124,11 @@ export class MobileConversationStore {
       if (!listeners.size) {
         this.#listeners.delete(agentId);
         const entry = this.#entries.get(agentId);
-        if (entry?.detached) this.remove(agentId);
-        else if (entry) this.#publish(agentId, entry);
+        if (entry?.detached) {
+          const latest = this.#beforeDetach.get(agentId);
+          this.remove(agentId);
+          if (latest) this.restore(latest);
+        } else if (entry) this.#publish(agentId, entry);
       }
     };
   }
@@ -161,11 +171,21 @@ export class MobileConversationStore {
     this.#loads.delete(agentId);
     this.#journals.delete(agentId);
     this.#olderLoads.delete(agentId);
+    this.#beforeDetach.delete(agentId);
     for (const listener of this.#listeners.get(agentId) ?? []) listener();
   }
 
   removeMessage(agentId: string, messageId: string) {
     this.flush();
+    const saved = this.#beforeDetach.get(agentId);
+    if (saved) {
+      const { [messageId]: _deleted, ...references } = saved.references;
+      this.#beforeDetach.set(agentId, {
+        ...saved,
+        messages: saved.messages.filter((message) => message.id !== messageId),
+        references,
+      });
+    }
     const previews = this.#pushPreviews.get(agentId);
     let previewRemoved = false;
     if (previews?.length) {
@@ -307,7 +327,8 @@ export class MobileConversationStore {
 
   cachedPage(agentId: string): ConversationPage | undefined {
     const current = this.#entries.get(agentId);
-    const entry = current && !current.detached ? this.#trim(agentId, current) : undefined;
+    if (current?.detached) return this.#beforeDetach.get(agentId);
+    const entry = current ? this.#trim(agentId, current) : undefined;
     if (!entry) return undefined;
     const { olderLoading: _loading, olderError: _error, detached: _detached, ...page } = entry;
     return page;
@@ -322,15 +343,9 @@ export class MobileConversationStore {
     const current = this.#entries.get(page.agentId);
     if (cursor && (!current || current.threadId !== page.threadId || current.pageInfo.olderCursor !== cursor)) return;
     const journal = cursor ? undefined : this.#journals.get(page.agentId);
-    const heldRevision = journal ? journal.base : current?.revision;
-    if (
-      !cursor &&
-      current &&
-      heldRevision !== undefined &&
-      page.revision < heldRevision &&
-      !this.#cached.has(page.agentId)
-    )
-      return;
+    const saved = current?.detached ? this.#beforeDetach.get(page.agentId) : undefined;
+    const heldRevision = Math.max(journal?.base ?? current?.revision ?? 0, saved?.revision ?? 0);
+    if (!cursor && current && page.revision < heldRevision && !this.#cached.has(page.agentId)) return;
     if (!cursor && !fromRestore) {
       this.#cached.delete(page.agentId);
       this.#pushPreviews.delete(page.agentId);
@@ -338,9 +353,15 @@ export class MobileConversationStore {
     const sameThread = current?.threadId === page.threadId;
     const indices = sameThread ? this.#indices.get(page.agentId) : undefined;
     const overlap = page.messages.find((message) => indices?.has(message.id));
-    if (!cursor && current?.detached && !overlap && !attach) return;
-    const retain = Boolean(sameThread && (cursor || overlap));
-    const oldMessages = retain && current ? current.messages : [];
+    if (!cursor && current?.detached && sameThread && !overlap && !attach && page.pageInfo.hasOlder) {
+      this.#beforeDetach.set(page.agentId, replaceEqualDeep(saved, page));
+      return;
+    }
+    if (!cursor) this.#beforeDetach.delete(page.agentId);
+    const oldMessages = sameThread && current ? current.messages : [];
+    const retain =
+      sameThread &&
+      (Boolean(cursor) || keepsEarlierMessages(oldMessages, current?.pageInfo, page.messages[0], page.pageInfo));
     const oldById = new Map(oldMessages.map((message) => [message.id, message]));
     const fetched = page.messages.map((message) => {
       const old = oldById.get(message.id);
@@ -350,7 +371,7 @@ export class MobileConversationStore {
     });
     const fetchedById = new Map(fetched.map((message) => [message.id, message]));
     const fetchedIds = new Set(fetchedById.keys());
-    const first = overlap ? (indices?.get(overlap.id) ?? 0) : 0;
+    const first = retain && overlap ? (indices?.get(overlap.id) ?? 0) : 0;
     let messages: ConversationMessage[];
     if (cursor)
       messages = [
@@ -384,11 +405,16 @@ export class MobileConversationStore {
     this.#publish(page.agentId, replayed?.entry ?? next);
   }
 
-  openExchangesBeforeLatest(agentId: string): string[] {
+  unsettledRowsBeforeLatest(agentId: string): string[] {
     const current = this.#entries.get(agentId);
     const firstId = this.#latestPages.get(agentId)?.firstId;
     const first = current && firstId ? current.messages.findIndex((message) => message.id === firstId) : -1;
-    return current && first > 0 ? openExchangesOutside(current.messages.slice(0, first), []) : [];
+    if (!current || first <= 0) return [];
+    const before = current.messages.slice(0, first);
+    const endedStreaming = before.flatMap((message) =>
+      message.status === "streaming" && message.turnId !== current.activeTurnId ? [message.id] : [],
+    );
+    return [...new Set([...openExchangesOutside(before, []), ...endedStreaming])];
   }
 
   replaceMessage(page: ConversationPage, messageId: string) {
@@ -421,6 +447,8 @@ export class MobileConversationStore {
       });
       return;
     }
+    const latest = current && !current.detached ? this.cachedPage(page.agentId) : undefined;
+    if (latest) this.#beforeDetach.set(page.agentId, latest);
     this.#latestPages.delete(page.agentId);
     this.#upToDate.delete(page.agentId);
     this.#publish(page.agentId, { ...page, olderLoading: false, olderError: false, detached: true });
@@ -462,6 +490,7 @@ export class MobileConversationStore {
           this.#upToDate.add(agentId);
           this.#missedLatest.delete(agentId);
           this.#latestReads.set(agentId, serial);
+          perfMarks.fresh("agent", agentId);
           return page;
         })
         .catch((error: unknown) => {

@@ -84,6 +84,7 @@ export interface CreditSweepResult {
 
 export interface CreditSpendingOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   now: () => number;
   analytics?: AccountAnalytics;
@@ -161,26 +162,37 @@ function walletIds(wallet: CreditWallet): { userId: string | null; serverId: str
   return "userId" in wallet ? { userId: wallet.userId, serverId: null } : { userId: null, serverId: wallet.serverId };
 }
 
-interface SpenderParams {
-  user: string;
-  server: string;
-  actor: string;
-  via: string;
-}
+const USER_SPENDER_HOST_SQL = `SELECT CASE
+    WHEN ?4 IS NULL THEN ?3 IS NOT NULL AND ?3 = ?1
+    ELSE EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?4 AND owner_user_id = ?1) AND (?3 IS NULL OR ?3 = ?1 OR EXISTS (
+      SELECT 1 FROM remote_memberships m WHERE m.host_id = ?4 AND m.user_id = ?3 AND m.status = 'active'
+    ))
+  END AS allowed`;
 
-const CHECK_SPENDER: SpenderParams = { user: "?1", server: "?2", actor: "?3", via: "?4" };
+const SERVER_SPENDER_HOST_SQL = `SELECT ?4 IS NULL AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?2) AND (?3 IS NULL OR EXISTS (
+    SELECT 1 FROM remote_memberships m WHERE m.host_id = ?2 AND m.user_id = ?3 AND m.status = 'active'
+  )) AS allowed`;
 
-function spenderSql(wallet: CreditWallet, { user, server, actor, via }: SpenderParams): string {
-  if ("userId" in wallet)
-    return `EXISTS (SELECT 1 FROM users WHERE id = ${user}) AND CASE
-      WHEN ${via} IS NULL THEN ${actor} IS NOT NULL AND ${actor} = ${user}
-      ELSE EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ${via} AND owner_user_id = ${user}) AND (${actor} IS NULL OR ${actor} = ${user} OR EXISTS (
-        SELECT 1 FROM remote_memberships m WHERE m.host_id = ${via} AND m.user_id = ${actor} AND m.status = 'active'
-      ))
-    END`;
-  return `${via} IS NULL AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ${server}) AND (${actor} IS NULL OR EXISTS (
-    SELECT 1 FROM remote_memberships m WHERE m.host_id = ${server} AND m.user_id = ${actor} AND m.status = 'active'
-  ))`;
+const SPENDER_ACCOUNT_SQL = "SELECT EXISTS (SELECT 1 FROM users WHERE id = ?) AS allowed";
+
+function spenderAllowed(
+  databases: { readonly database: D1Database; readonly hosts: D1Database },
+  wallet: CreditWallet,
+  actorUserId: string | null,
+  viaServerId: string | null,
+): Effect.Effect<boolean, BillingError | BillingOperationError> {
+  const ids = walletIds(wallet);
+  const allowed = (statement: D1PreparedStatement) =>
+    billingCall(() => statement.first<{ allowed: number }>()).pipe(Effect.map((row) => row?.allowed === 1));
+  const host = allowed(
+    databases.hosts
+      .prepare("userId" in wallet ? USER_SPENDER_HOST_SQL : SERVER_SPENDER_HOST_SQL)
+      .bind(ids.userId, ids.serverId, actorUserId, viaServerId),
+  );
+  if (!("userId" in wallet)) return host;
+  return Effect.all([allowed(databases.database.prepare(SPENDER_ACCOUNT_SQL).bind(wallet.userId)), host], {
+    concurrency: "unbounded",
+  }).pipe(Effect.map(([known, member]) => known && member));
 }
 
 function toHold(row: HoldRow): CreditHold {
@@ -250,12 +262,14 @@ function checkResult(check: CreditJobCheck): CreditJobResult | null {
 
 export class CreditSpending {
   readonly #database: D1Database;
+  readonly #hosts: D1Database;
   readonly #billing: D1Database;
   readonly #now: () => number;
   readonly #analytics: AccountAnalytics;
 
   constructor(options: CreditSpendingOptions) {
     this.#database = options.database;
+    this.#hosts = options.hosts ?? options.database;
     this.#billing = options.billing;
     this.#now = options.now;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
@@ -304,11 +318,11 @@ export class CreditSpending {
     const now = this.#now();
     const welcome = `(?11 = 1 AND ${welcomeTenthsSql(column, "?10")} >= ?6)`;
     const viaServerId = "userId" in input.wallet ? (input.viaServerId ?? null) : null;
-    const allowed = yield* billingCall(() =>
-      this.#database
-        .prepare(`SELECT 1 AS allowed WHERE ${spenderSql(input.wallet, CHECK_SPENDER)}`)
-        .bind(ids.userId, ids.serverId, input.actorUserId, viaServerId)
-        .first<{ allowed: number }>(),
+    const allowed = yield* spenderAllowed(
+      { database: this.#database, hosts: this.#hosts },
+      input.wallet,
+      input.actorUserId,
+      viaServerId,
     );
     yield* billingCall(() =>
       this.#billing

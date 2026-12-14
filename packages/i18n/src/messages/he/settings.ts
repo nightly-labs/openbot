@@ -95,7 +95,7 @@ export const messages = {
   "settings.keepRunning.title": "השארת OpenBot פועל ברקע",
   "settings.keepRunning.description": "משימות פעילות ממשיכות לפעול גם אחרי סגירת החלון.",
   "settings.menuBar.title": "הצגת OpenBot בשורת התפריטים",
-  "settings.menuBar.description": "פתיחה או יציאה מ-OpenBot באמצעות סמל בשורת התפריטים.",
+  "settings.menuBar.description": "אפשר לשאול על המסך או לפתוח את OpenBot משורת התפריטים.",
   "settings.keepAwake.title": "השארת המחשב הזה ער",
   "settings.keepAwake.description": "שגרות רצות בזמן כשהמחשב מחובר לחשמל. התצוגה עדיין יכולה להיכבות.",
   "settings.keepAwakeOnBattery.title": "גם על סוללה",
@@ -691,10 +691,9 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "OpenBot מופעל מחדש לתוך עדכון שהורד כשהסוכנים אינם פעילים. חברים בשרתים שלך מנותקים לזמן קצר.",
   "settings.updates.idleRestart.title": "הפעלה מחדש של OpenBot",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot מופעל מחדש כשאף סוכן אינו עובד. השגרות ממשיכות לרוץ עד אז.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot מופעל מחדש כשאף סוכן לא עובד. שגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot מתקין את {target} כשאף סוכן אינו עובד. השגרות ממשיכות לרוץ עד אז.",
+    "OpenBot מתקין את {target} כשאף סוכן לא עובד. שגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.relaunch": "הפעלה מחדש במצב סרק",
   "settings.updates.idleRestart.update": "התקנה במצב סרק",
   "settings.updates.allowRemote.title": "אישור עדכונים מחברי שרת",
@@ -820,6 +819,8 @@ export const messages = {
   "settings.voice.pause.description":
     "בשיחה קולית, OpenBot שולח את המילים שלך כשמפסיקים לדבר למשך הזמן הזה. מומלץ לבחור השהיה ארוכה יותר אם מדברים לאט או עוצרים לחשוב. הקול החי של Codex מזהה את הסוף בעצמו.",
   "settings.voice.pause.seconds": "{seconds} שנ'",
+  "settings.voice.pause.custom": "מותאם אישית",
+  "settings.voice.pause.range": "יש להזין ערך בין {min} ל־{max} שניות.",
   "settings.voice.loadFailed": "לא ניתן לקרוא את מודלי הקול.",
   "settings.voice.saveFailed": "לא ניתן לשמור את הגדרת הקול. יש לנסות שוב.",
   "settings.voice.downloadFailed": "לא ניתן להתחיל את ההורדה. יש לנסות שוב.",
@@ -860,12 +861,12 @@ export const messages = {
   "settings.voice.speech.sample": "שלום. כך יישמעו התשובות שלך.",
   "settings.voice.speech.listenFailed": "לא ניתן להשמיע את הדוגמה.",
   "settings.voice.live.section": "קול חי",
-  "settings.voice.talk.section": "שיחה קולית",
-  "settings.voice.talkKey.title": "מקש לחיצה לדיבור",
-  "settings.voice.talkKey.description": "החזיקו את המקשים האלה כדי לדבר בשיחה קולית.",
-  "settings.voice.talkKey.change": "שינוי מקש הלחיצה לדיבור",
-  "settings.voice.talkKey.recording": "הקישו על המקשים",
-  "settings.voice.talkKey.refused": "הוסיפו מקש נוסף",
+  "settings.voice.talk.section": "שיחת קול",
+  "settings.voice.talkKey.title": "מקש ללחיצה ודיבור",
+  "settings.voice.talkKey.description": "החזק את המקשים האלה לחוצים כדי לדבר בשיחה קולית.",
+  "settings.voice.talkKey.change": "שינוי המקש ללחיצה ודיבור",
+  "settings.voice.talkKey.recording": "לחץ על המקשים",
+  "settings.voice.talkKey.refused": "הוסף עוד מקש",
   "settings.voice.talkKey.reset": "איפוס",
   "settings.tab.keyboard.title": "מקלדת",
   "settings.tab.keyboard.description": "שנו את קיצורי המקלדת במכשיר הזה.",
@@ -1133,4 +1134,6 @@ export const messages = {
   "settings.googleApps.apps.title": "לפי אפליקציה",
   "settings.googleApps.apps.description": "כל חשבונות Google והחברים בשרת הזה.",
   "settings.googleApps.apps.bar": "{app}: {calls} ב-{month}",
+  "settings.googleApps.tierNotice":
+    "Google משנה את המדיניות שלה לאפליקציות האלה ב-{date}. מתאריך זה, הקריאות החינמיות והמחירים עשויים להשתנות.",
 } as const satisfies PartialTranslation<typeof source>;
