@@ -19,6 +19,7 @@ import { hostCopySinkName } from "../src/server/host-copy-sink-shard";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type {
   HostTruthAnswer,
+  HostTruthHostSessionsAnswer,
   HostTruthMembersAnswer,
   HostTruthOutboxRow,
   HostTruthPending,
@@ -186,6 +187,10 @@ export class DownHostState extends SourceHostState {
   }
 
   override async readTruthSession(): Promise<HostTruthSessionAnswer> {
+    throw new Error("host state unavailable");
+  }
+
+  override async readTruthHostSessions(): Promise<HostTruthHostSessionsAnswer> {
     throw new Error("host state unavailable");
   }
 
