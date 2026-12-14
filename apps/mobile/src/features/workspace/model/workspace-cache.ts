@@ -12,11 +12,15 @@ import {
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { optionalServerAppearanceField } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { AGENT_MESSAGES_SYNC_LOG, CHANNEL_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
+import { SYNC_LIMITS, syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import type { RemoteTeamHost } from "@openbot/team-client";
 import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
+import type { SyncSeedEntry, SyncSeedLog } from "../sync/server-sync";
 import { decodeConversationPage } from "./conversation";
 import { type DrawerSnapshot, decodeDrawerSnapshot } from "./drawer-snapshot";
 import { StrictUtf8Decoder } from "./strict-utf8-decoder";
@@ -38,10 +42,29 @@ interface WorkspaceCacheWarmIds {
   channels?: ReadonlySet<string>;
 }
 
+export const WORKSPACE_CACHE_SYNC_COLLECTIONS: ReadonlySet<string> = new Set([
+  AGENTS_SYNC_COLLECTION.name,
+  CHANNELS_SYNC_COLLECTION.name,
+]);
+
+export interface WorkspaceSyncState {
+  collections: ReadonlyMap<string, readonly SyncSeedEntry[]>;
+  logs: ReadonlyMap<string, SyncSeedLog>;
+}
+
+export function workspaceSyncFingerprint(state: WorkspaceSyncState): string {
+  const collections = [...state.collections].map(
+    ([name, entries]) => `${name}=${entries.map((entry) => `${entry.key}@${entry.version}`).join(",")}`,
+  );
+  const logs = [...state.logs].map(([name, log]) => `${name}@${log.cursor}`);
+  return [...collections, ...logs].join("\n");
+}
+
 export interface CachedPages {
   conversations: ConversationPage[];
   channelPages: ChannelPage[];
   warmed?: { conversations: string[]; channels: string[] } | null;
+  syncLogs?: ReadonlyMap<string, SyncSeedLog>;
 }
 
 export interface CachedWorkspace {
@@ -52,6 +75,7 @@ export interface CachedWorkspace {
   capabilities: readonly string[] | null;
   drawer: DrawerSnapshot | null;
   channels: ChannelSummary[] | null;
+  syncCollections?: ReadonlyMap<string, readonly SyncSeedEntry[]>;
   readPages(): Promise<CachedPages | null>;
   pagesIfRead(): CachedPages | null | undefined;
 }
@@ -63,7 +87,12 @@ export interface CachedStart {
 
 export interface WorkspaceCache {
   read(serverId: string): Promise<CachedWorkspace | null>;
-  write(serverId: string, value: CachedServer, warmed?: WorkspaceCacheWarmIds): Promise<boolean>;
+  write(
+    serverId: string,
+    value: CachedServer,
+    warmed?: WorkspaceCacheWarmIds,
+    sync?: WorkspaceSyncState,
+  ): Promise<boolean>;
   remove(serverId: string): Promise<void>;
   retain(serverIds: readonly string[]): Promise<void>;
   readHosts(): Promise<RemoteTeamHost[] | null>;
@@ -96,6 +125,7 @@ interface PageFile {
 interface WrittenPage {
   messages: readonly unknown[];
   shell: string;
+  log: string;
   file: string;
   length: number;
 }
@@ -285,13 +315,146 @@ function isPageFile(value: unknown): value is PageFile {
   );
 }
 
+interface SavedSyncLog {
+  cursor: string;
+  olderCursor: string | null;
+  complete: boolean;
+  orders: [string, string][];
+  references: string[];
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function logName(base: string, param: string): string | null {
+  try {
+    return syncName(base, param);
+  } catch {
+    return null;
+  }
+}
+
+function savedVersions<Entity>(
+  entities: readonly Entity[],
+  key: (entity: Entity) => string,
+  entries: readonly SyncSeedEntry[] | undefined,
+): [string, string][] {
+  if (!entries?.length) return [];
+  const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+  return entities.flatMap((entity): [string, string][] => {
+    const entry = byKey.get(key(entity));
+    return entry && sameJson(entry.value, entity) ? [[entry.key, entry.version]] : [];
+  });
+}
+
+function savedLog<Entity>(
+  checkpoint: SyncSeedLog | undefined,
+  rows: readonly Entity[],
+  key: (entity: Entity) => string,
+  references: DynamicRecord = {},
+): SavedSyncLog | null {
+  if (!checkpoint || checkpoint.rows.length !== rows.length || rows.length > SYNC_LIMITS.logRows) return null;
+  const byKey = new Map(rows.map((row) => [key(row), row]));
+  for (const row of checkpoint.rows) if (!sameJson(byKey.get(row.key), row.value)) return null;
+  return {
+    cursor: checkpoint.cursor,
+    olderCursor: checkpoint.olderCursor,
+    complete: checkpoint.complete,
+    orders: checkpoint.rows.map((row) => [row.key, row.order]),
+    references: checkpoint.references.flatMap((reference) =>
+      Object.hasOwn(references, reference.key) && sameJson(references[reference.key], reference.value)
+        ? [reference.key]
+        : [],
+    ),
+  };
+}
+
+function rawById(value: unknown): Map<string, unknown> {
+  const byId = new Map<string, unknown>();
+  if (!Array.isArray(value)) return byId;
+  for (const item of value) if (isDynamicRecord(item) && isString(item.id)) byId.set(item.id, item);
+  return byId;
+}
+
+function decodeSyncVersions(value: unknown, sources: DynamicRecord): Map<string, SyncSeedEntry[]> {
+  const collections = new Map<string, SyncSeedEntry[]>();
+  if (!isDynamicRecord(value)) return collections;
+  for (const [name, source] of Object.entries(sources)) {
+    const pairs = value[name];
+    if (!Array.isArray(pairs)) continue;
+    const byId = rawById(source);
+    const entries: SyncSeedEntry[] = [];
+    for (const pair of pairs) {
+      if (!Array.isArray(pair) || !isString(pair[0]) || !isString(pair[1])) {
+        entries.length = 0;
+        break;
+      }
+      const raw = byId.get(pair[0]);
+      if (raw !== undefined) entries.push({ key: pair[0], version: pair[1], value: raw });
+    }
+    if (entries.length) collections.set(name, entries);
+  }
+  return collections;
+}
+
+function decodeSavedLog(
+  value: unknown,
+  rows: ReadonlyMap<string, unknown>,
+  references: DynamicRecord,
+): SyncSeedLog | null {
+  if (!isDynamicRecord(value) || !isString(value.cursor) || !isBoolean(value.complete)) return null;
+  const olderCursor = isString(value.olderCursor) ? value.olderCursor : null;
+  const { orders } = value;
+  if ((olderCursor === null && value.olderCursor !== null) || !Array.isArray(orders) || orders.length !== rows.size)
+    return null;
+  const seeded: { key: string; order: string; value: unknown }[] = [];
+  for (const pair of orders) {
+    if (!Array.isArray(pair) || !isString(pair[0]) || !isString(pair[1]) || !rows.has(pair[0])) return null;
+    seeded.push({ key: pair[0], order: pair[1], value: rows.get(pair[0]) });
+  }
+  const keys = Array.isArray(value.references) ? value.references.filter(isString) : [];
+  return {
+    cursor: value.cursor,
+    olderCursor,
+    complete: value.complete,
+    rows: seeded,
+    references: keys.flatMap((key) => (Object.hasOwn(references, key) ? [{ key, value: references[key] }] : [])),
+  };
+}
+
+function decodeSyncLogs(value: DynamicRecord): Map<string, SyncSeedLog> {
+  const logs = new Map<string, SyncSeedLog>();
+  const saved = value.syncLogs;
+  if (!isDynamicRecord(saved)) return logs;
+  const add = (name: string | null, rows: unknown, references: unknown) => {
+    if (!name || !Object.hasOwn(saved, name)) return;
+    const log = decodeSavedLog(saved[name], rawById(rows), isDynamicRecord(references) ? references : {});
+    if (log) logs.set(name, log);
+  };
+  for (const page of Array.isArray(value.conversations) ? value.conversations : [])
+    if (isDynamicRecord(page) && isString(page.agentId))
+      add(logName(AGENT_MESSAGES_SYNC_LOG.name, page.agentId), page.messages, page.references);
+  for (const page of Array.isArray(value.channelPages) ? value.channelPages : [])
+    if (isDynamicRecord(page) && isDynamicRecord(page.channel) && isString(page.channel.id))
+      add(logName(CHANNEL_MESSAGES_SYNC_LOG.name, page.channel.id), page.messages, undefined);
+  return logs;
+}
+
 function decodeWorkspacePart(value: unknown) {
   if (!isDynamicRecord(value) || value.format !== SPLIT_FORMAT || !isString(value.pagesId))
     throw new Error("The workspace cache is invalid.");
   return {
     pagesId: value.pagesId,
     pageFiles: Array.isArray(value.pageFiles) ? value.pageFiles.filter(isPageFile) : null,
-    workspace: { ...decodeWorkspaceFields(value), channels: decodeCachedChannelSummaries(value.channels) },
+    workspace: {
+      ...decodeWorkspaceFields(value),
+      channels: decodeCachedChannelSummaries(value.channels),
+      syncCollections: decodeSyncVersions(value.syncVersions, {
+        [AGENTS_SYNC_COLLECTION.name]: value.agents,
+        [CHANNELS_SYNC_COLLECTION.name]: value.channels,
+      }),
+    },
   };
 }
 
@@ -309,6 +472,7 @@ function pagesDecoder(pagesId: string) {
       conversations: value.conversations.map(decodeConversationPage),
       channelPages: value.channelPages.map(decodeChannelPage),
       warmed: decodeCachedWarmed(value.warmed),
+      syncLogs: decodeSyncLogs(value),
     };
   };
 }
@@ -360,6 +524,30 @@ function decodePageFile(page: PageFile, value: unknown): ConversationPage | Chan
   }
   const decoded = decodeChannelPage(value);
   return decoded.channel.id === page.id ? decoded : null;
+}
+
+function logMark(checkpoint: SyncSeedLog | null | undefined): string {
+  return checkpoint
+    ? [checkpoint.cursor, checkpoint.olderCursor ?? "", checkpoint.complete, checkpoint.rows.length].join("\u0000")
+    : "";
+}
+
+function pageFileJson(page: unknown, log: SavedSyncLog | null): string {
+  const json = pageJson(page);
+  return log ? `${json.slice(0, -1)},"syncLog":${pageJson(log)}}` : json;
+}
+
+function pageLogName(page: PageFile): string | null {
+  return logName(page.kind === "conversation" ? AGENT_MESSAGES_SYNC_LOG.name : CHANNEL_MESSAGES_SYNC_LOG.name, page.id);
+}
+
+function decodePageFileWithLog(page: PageFile, value: unknown) {
+  if (!isDynamicRecord(value)) return null;
+  const { syncLog, ...rest } = value;
+  const decoded = decodePageFile(page, rest);
+  if (!decoded) return null;
+  const references = page.kind === "conversation" && isDynamicRecord(rest.references) ? rest.references : {};
+  return { page: decoded, log: decodeSavedLog(syncLog, rawById(rest.messages), references) };
 }
 
 function newerFirst(left: string, right: string) {
@@ -482,8 +670,8 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         output: "bytes",
         additionalData: await pageBinding(serverId, page),
       });
-      const decoded = decodePageFile(page, JSON.parse(utf8Decoder.decode(plain)));
-      return decoded ? { page: decoded, length: plain.length } : null;
+      const decoded = decodePageFileWithLog(page, JSON.parse(utf8Decoder.decode(plain)));
+      return decoded ? { ...decoded, length: plain.length } : null;
     } catch {
       return null;
     }
@@ -496,17 +684,26 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
       const pages = await Promise.all(pageFiles.map((page) => readPageFile(key, serverId, page, directory)));
       const conversations: ConversationPage[] = [];
       const channelPages: ChannelPage[] = [];
+      const syncLogs = new Map<string, SyncSeedLog>();
       const { written } = state();
       const known = written.get(serverId) ?? new Map<string, WrittenPage>();
       for (const [index, read] of pages.entries()) {
         const pageFile = pageFiles[index];
         if (!read || !pageFile) continue;
-        const { page, length } = read;
+        const { page, log, length } = read;
         if ("agentId" in page) conversations.push(page);
         else channelPages.push(page);
+        const logKey = log ? pageLogName(pageFile) : null;
+        if (log && logKey) syncLogs.set(logKey, log);
         const entryKey = `${pageFile.kind}\u0000${pageFile.id}`;
         if (!known.has(entryKey))
-          known.set(entryKey, { messages: page.messages, shell: pageShell(page), file: pageFile.file, length });
+          known.set(entryKey, {
+            messages: page.messages,
+            shell: pageShell(page),
+            log: logMark(logKey ? log : null),
+            file: pageFile.file,
+            length,
+          });
       }
       if (!written.has(serverId)) written.set(serverId, known);
       const warmedConversations = pageFiles.filter((page) => page.warmed && page.kind === "conversation");
@@ -518,6 +715,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
           warmedConversations.length || warmedChannels.length
             ? { conversations: warmedConversations.map(({ id }) => id), channels: warmedChannels.map(({ id }) => id) }
             : null,
+        syncLogs,
       };
     });
   const readPages = (serverId: string, pagesId: string) =>
@@ -609,7 +807,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         if (key) await seal(null, undefined, key, asciiJson({ format: FORMAT, hosts }));
       });
     },
-    write: (serverId, value, warmed) => {
+    write: (serverId, value, warmed, sync) => {
       earlyServers.delete(serverId);
       return inOrder(serverId, async () => {
         const key = await cacheKey();
@@ -623,27 +821,52 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const { written, retired } = state();
         const previous = written.get(serverId) ?? new Map<string, WrittenPage>();
         const listing = FileSystem.readDirectoryAsync(directory).catch(() => null);
+        const logOf = (base: string, param: string) => {
+          const logKey = logName(base, param);
+          const checkpoint = logKey ? sync?.logs.get(logKey) : undefined;
+          return { checkpoint, mark: logMark(checkpoint) };
+        };
         const candidates = [
           ...value.conversations.map((page) => {
             const messages = page.messages.filter(({ itemType }) => itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE);
+            const log = logOf(AGENT_MESSAGES_SYNC_LOG.name, page.agentId);
             return {
               kind: "conversation" as const,
               id: page.agentId,
               source: page.messages,
               page: messages.length === page.messages.length ? page : { ...page, messages },
+              log: log.mark,
+              savedLog: () => savedLog(log.checkpoint, messages, AGENT_MESSAGES_SYNC_LOG.key, page.references),
               at: messages.at(-1)?.createdAt ?? "",
               warmed: warmed?.conversations?.has(page.agentId) ?? false,
             };
           }),
-          ...(value.channels?.pages ?? []).map((page) => ({
-            kind: "channel" as const,
-            id: page.channel.id,
-            source: page.messages,
-            page: releasedChannelPage(page),
-            at: page.messages.at(-1)?.message.createdAt ?? "",
-            warmed: warmed?.channels?.has(page.channel.id) ?? false,
-          })),
+          ...(value.channels?.pages ?? []).map((page) => {
+            const log = logOf(CHANNEL_MESSAGES_SYNC_LOG.name, page.channel.id);
+            return {
+              kind: "channel" as const,
+              id: page.channel.id,
+              source: page.messages,
+              page: releasedChannelPage(page),
+              log: log.mark,
+              savedLog: () => savedLog(log.checkpoint, page.messages, CHANNEL_MESSAGES_SYNC_LOG.key),
+              at: page.messages.at(-1)?.message.createdAt ?? "",
+              warmed: warmed?.channels?.has(page.channel.id) ?? false,
+            };
+          }),
         ].sort((a, b) => Number(a.warmed) - Number(b.warmed) || newerFirst(a.at, b.at));
+        const syncVersions = {
+          [AGENTS_SYNC_COLLECTION.name]: savedVersions(
+            agents,
+            (agent) => agent.id,
+            sync?.collections.get(AGENTS_SYNC_COLLECTION.name),
+          ),
+          [CHANNELS_SYNC_COLLECTION.name]: savedVersions(
+            value.channels?.channels ?? [],
+            CHANNELS_SYNC_COLLECTION.key,
+            sync?.collections.get(CHANNELS_SYNC_COLLECTION.name),
+          ),
+        };
         const head = {
           format: SPLIT_FORMAT,
           pagesId: Crypto.randomUUID(),
@@ -654,9 +877,10 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
           capabilities: value.capabilities,
           drawer: value.drawer,
           channels: value.channels?.channels ?? null,
+          ...(Object.values(syncVersions).some((pairs) => pairs.length) ? { syncVersions } : {}),
         };
         const headJson = asciiJson(head);
-        let length = headJson.length;
+        let length = headJson.length + ',"pageFiles":[]'.length;
         const listed = await listing;
         if (!listed) await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
         const present = new Set(listed ?? []);
@@ -671,18 +895,19 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
             known &&
             sameItems(known.messages, candidate.source) &&
             known.shell === shell &&
+            known.log === candidate.log &&
             present.has(pageFileName(name, known.file)) &&
             !retired.has(pageFileName(name, known.file))
               ? known
               : null;
-          const bytes = reuse ? null : asciiBytes(pageJson(candidate.page));
+          const bytes = reuse ? null : asciiBytes(pageFileJson(candidate.page, candidate.savedLog()));
           const pageLength = reuse ? reuse.length : (bytes?.length ?? 0);
-          length += pageLength + 64;
-          if (length > MAX_JSON_LENGTH) break;
           const file = reuse ? reuse.file : Crypto.randomUUID();
           const pageFile = { kind: candidate.kind, id: candidate.id, file, warmed: candidate.warmed };
+          length += pageLength + asciiJson(pageFile).length + 1;
+          if (length > MAX_JSON_LENGTH) break;
           pageFiles.push(pageFile);
-          kept.set(entryKey, { messages: candidate.source, shell, file, length: pageLength });
+          kept.set(entryKey, { messages: candidate.source, shell, log: candidate.log, file, length: pageLength });
           if (bytes !== null) pending.push({ page: pageFile, bytes });
         }
         const sealedHead = sealText(

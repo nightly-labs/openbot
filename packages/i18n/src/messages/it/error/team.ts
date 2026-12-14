@@ -89,6 +89,8 @@ export const messages = {
   "error.team.routinesOnceUnsupported": "Questa connessione non può salvare routine che vengono eseguite una volta.",
   "error.team.routineRunCommandUnsupported":
     "Questa connessione non può fornire il comando di esecuzione di una routine.",
+  "error.team.routineCalendarUnsupported": "Questa connessione non può caricare il calendario delle routine.",
+  "error.team.routineCalendarInvalid": "La richiesta del calendario delle routine non è valida.",
   "error.team.threadQueueUnsupported": "Questa connessione non può mostrare la coda di un thread secondario.",
   "error.team.threadRequestsUnsupported":
     "Questa connessione non può mostrare le richieste di un thread secondario ad altri agenti.",
@@ -107,6 +109,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Le cartelle nelle cartelle non sono supportate da questa connessione.",
   "error.team.libraryFoldersUnsupported": "Le cartelle della Libreria non sono supportate da questa connessione.",
   "error.team.dashboardUnsupported": "La Dashboard non è supportata da questa connessione.",
+  "error.team.dashboardPagesUnsupported": "Le pagine della Dashboard non sono supportate da questa connessione.",
   "error.team.workflowFoldersUnsupported": "Questa connessione non supporta le cartelle di workflow.",
   "error.team.agentNotificationLevelsUnsupported":
     "Questo server non può salvare il tuo livello di notifiche per ogni agente. Aggiorna OpenBot sul computer che lo esegue.",
@@ -129,6 +132,9 @@ export const messages = {
     "Questo server non supporta la voce dal vivo di Codex. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.geminiLiveVoiceUnsupported":
     "Questo server non supporta la voce dal vivo di Gemini. Aggiorna OpenBot sul computer che lo esegue.",
+  "error.team.clientComputerUnsupported":
+    "Questo server non supporta i computer condivisi. Aggiorna OpenBot sul computer che lo esegue.",
+  "error.team.clientComputerCommandUnknown": "L’agente non attende più questa azione sul tuo computer.",
   "error.team.routineFlowsUnsupported":
     "Questo server non supporta i flussi delle routine. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.routineCanvasTooLarge":
@@ -170,6 +176,7 @@ export const messages = {
     "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
+  "error.team.promptSuggestionsUnsupported": "Questa connessione non supporta i suggerimenti del messaggio successivo.",
   "error.team.mediaApprovalCreditsUnsupported":
     "Questa connessione non supporta la soglia di approvazione dei crediti.",
   "error.team.mediaApprovalCreditsInvalid": "Inserisci un numero intero di crediti da 0 a 100.000.",

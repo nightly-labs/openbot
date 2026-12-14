@@ -82,6 +82,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "この接続では、すべてのエージェントのキューを表示できません。",
   "error.team.routinesOnceUnsupported": "この接続では 1 回のみ実行するルーティンを保存できません。",
   "error.team.routineRunCommandUnsupported": "この接続ではルーティンの実行コマンドを取得できません。",
+  "error.team.routineCalendarUnsupported": "この接続ではルーティンのスケジュールを読み込めません。",
+  "error.team.routineCalendarInvalid": "ルーティンのスケジュールの要求が無効です。",
   "error.team.threadQueueUnsupported": "この接続ではサイドスレッドのキューを表示できません。",
   "error.team.threadRequestsUnsupported": "この接続ではサイドスレッドから他のエージェントへの依頼を表示できません。",
   "error.team.hostTurnLimitsUnsupported": "この接続ではサーバーのスレッド上限を表示または変更できません。",
@@ -94,6 +96,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "この接続ではフォルダー内のフォルダーを使用できません。",
   "error.team.libraryFoldersUnsupported": "この接続ではライブラリのフォルダーを使用できません。",
   "error.team.dashboardUnsupported": "この接続ではダッシュボードを使用できません。",
+  "error.team.dashboardPagesUnsupported": "この接続ではダッシュボードのページを使用できません。",
   "error.team.workflowFoldersUnsupported": "この接続はワークフローのフォルダーに対応していません。",
   "error.team.agentNotificationLevelsUnsupported":
     "このサーバーはエージェントごとの通知レベルを保存できません。サーバーを実行しているコンピューターで OpenBot を更新してください。",
@@ -115,6 +118,9 @@ export const messages = {
     "このサーバーは Codex ライブ音声に対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "error.team.geminiLiveVoiceUnsupported":
     "このサーバーは Gemini ライブ音声に対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
+  "error.team.clientComputerUnsupported":
+    "このサーバーは共有コンピューターに対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
+  "error.team.clientComputerCommandUnknown": "エージェントは、このコンピューターでのこの操作をもう待っていません。",
   "error.team.routineFlowsUnsupported":
     "このサーバーはルーティンフローに対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "error.team.routineCanvasTooLarge":
@@ -150,6 +156,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "この接続は Claude の圧縮サイズに対応していません。",
   "error.team.contextCompactionSizesUnsupported": "この接続はこのプロバイダーの圧縮サイズに対応していません。",
   "error.team.cacheExpiryCompactionUnsupported": "この接続はキャッシュの期限切れ前の圧縮に対応していません。",
+  "error.team.promptSuggestionsUnsupported": "この接続は次のメッセージの提案に対応していません。",
   "error.team.mediaApprovalCreditsUnsupported": "この接続はクレジット確認の上限に対応していません。",
   "error.team.mediaApprovalCreditsInvalid": "0 から 100,000 までの整数でクレジットを入力してください。",
   "error.team.googleAppsUsageUnsupported": "この接続は Google アプリの利用に対応していません。",

@@ -6,7 +6,9 @@ import {
   type AgentModelOption,
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
+  type ConversationMessage,
 } from "@openbot/contracts/ipc";
+import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
@@ -38,8 +40,10 @@ import {
   CURRENT_MESSAGE_SEPARATOR,
   combinedPromptInput,
   deliveryPromptInput,
+  type OpenThreadNote,
   restartedResultInput,
   restatedContinuationInput,
+  type ShownReport,
   type TagReferenceSource,
   type TaskReportState,
 } from "./delivery-content";
@@ -117,6 +121,7 @@ export interface DrainHooks {
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   mayFailOver(agentId: string): boolean;
@@ -153,6 +158,9 @@ export interface TaskLanes {
   oneTurnAtATime(agentId: string): boolean;
   isRoutineThread(taskId: string): boolean;
   taskReport(taskId: string): TaskReportState | null;
+  openThreads(agentId: string): OpenThreadNote[];
+  shownReports(agentId: string, messages: readonly ConversationMessage[], batchIds: ReadonlySet<string>): ShownReport[];
+  reportsNoted(reports: readonly ShownReport[]): void;
 }
 
 interface Lane {
@@ -277,9 +285,9 @@ export class DrainScheduler {
       isWaiting: (key) => {
         const lane = laneOf(key);
         return (
-          this.#mayStartNow(lane) &&
+          this.#mailbox.nextQueued(lane.agentId, lane.taskId) !== null &&
           this.#memory.mayDrain(lane.agentId) &&
-          this.#mailbox.nextQueued(lane.agentId, lane.taskId) !== null
+          this.#mayStartNow(lane)
         );
       },
       head: (key) => {
@@ -952,9 +960,14 @@ export class DrainScheduler {
         ),
         toDeliveryStartFailed,
       );
+      const deliveryStart: DeliveryStart = {
+        pickedAt,
+        providerStartMs: providerRunning ? null : Date.now() - providerStartedAt,
+        session: null,
+      };
       this.#hooks.deliveriesStarting(
         batch.map((item) => item.delivery.id),
-        { pickedAt, providerStartMs: providerRunning ? null : Date.now() - providerStartedAt },
+        deliveryStart,
       );
       const messaging = this.#messaging;
       const channels = this.#channels;
@@ -1010,6 +1023,7 @@ export class DrainScheduler {
       let threadId =
         routineThreadId ??
         (yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed));
+      deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
@@ -1034,10 +1048,18 @@ export class DrainScheduler {
           .filter((recipientId) => !stillWorking.has(recipientId)),
       );
       const sentRecapWorkSteps = new Map<string, string>();
+      const mainLane = taskId === null && !channelDelivery && !messagingDelivery;
+      const shownReports = mainLane
+        ? this.#tasks.shownReports(agent.id, snapshot.messages, new Set(batch.map((item) => item.delivery.id)))
+        : [];
+      const openThreads = mainLane ? this.#tasks.openThreads(agent.id) : [];
+      const openThreadsItem = batch.findIndex((item) => item.delivery.sender.kind === "user");
+      let shownReportsSent = false;
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
+        shownReportsSent ||= shownReports.length > 0;
         const input = combinedPromptInput(
-          batch.map((item) => {
+          batch.map((item, index) => {
             const { resumeAfterUsageLimit, ...rest } = item;
             const repeated =
               resumeAfterUsageLimit !== undefined &&
@@ -1068,9 +1090,12 @@ export class DrainScheduler {
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
+              openThreads: index === openThreadsItem ? openThreads : [],
+              shownReports: index === 0 ? shownReports : [],
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
+              sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(item.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
@@ -1216,6 +1241,7 @@ export class DrainScheduler {
                   delivery.expectsReply === false &&
                   (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
                 wakeAfterCommands: inOwnChat(providerThreadId),
+                promptSuggestions: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
                 ...stopNoteFor(providerThreadId),
@@ -1250,6 +1276,7 @@ export class DrainScheduler {
           this.#conversation.unloadThread(unavailableThreadId);
         }
         threadId = yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed);
+        deliveryStart.session = this.#threads.takeSessionStart(threadId);
         if (threadId !== unavailableThreadId)
           this.#hooks.clearStopNote(unavailableThreadId, sentStopNotes.get(unavailableThreadId));
         response = yield* startTurn(threadId);
@@ -1268,6 +1295,7 @@ export class DrainScheduler {
       });
       for (const item of batch)
         yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
+      if (shownReportsSent) this.#tasks.reportsNoted(shownReports);
       if (sentRecapWorkSteps.size > 0)
         yield* this.#mailbox.markContinuationRecapsSent(agent.id, sentRecapWorkSteps, laneId).pipe(
           Effect.catch((failure) =>

@@ -83,6 +83,8 @@ export const messages = {
   "mobile.workflow.trigger.discordHint": "Biri bir Discord sunucusunda OpenBot'u andığında çalışır.",
   "mobile.workflow.trigger.slack": "Slack",
   "mobile.workflow.trigger.slackHint": "Biri bir Slack kanalında OpenBot'u andığında çalışır.",
+  "mobile.workflow.trigger.email": "Yeni e-posta",
+  "mobile.workflow.trigger.emailHint": "Sunucunun bir posta kutusuna yeni bir e-posta geldiğinde çalışır.",
   "mobile.workflow.trigger.telegram": "Telegram",
   "mobile.workflow.trigger.telegramHint": "Biri bağlı bir Telegram grubunda OpenBot'u andığında çalışır.",
   "mobile.workflow.trigger.startsWhen": "Başlangıç",
@@ -261,6 +263,7 @@ export const messages = {
   "mobile.workflow.output.githubHint": "GitHub'da yorum veya etiket gibi tek bir değişiklik yapar.",
   "mobile.workflow.output.discord": "Discord",
   "mobile.workflow.output.slack": "Slack",
+  "mobile.workflow.output.email": "E-posta",
   "mobile.workflow.output.telegram": "Telegram",
   "mobile.workflow.output.telegramHint":
     "Bağlı bir Telegram sohbetinde yanıt verir, gönderi paylaşır veya tepki ekler.",

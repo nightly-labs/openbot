@@ -17,6 +17,7 @@ import { errorReference } from "@openbot/user-errors/reference";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { type ConnectPhase, MobileConnectionAnalytics } from "@/features/analytics/connection";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { appStartTime } from "@/features/analytics/startup-timing";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { phoneVpn } from "@/features/support/model/phone-network-capture";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
@@ -117,7 +118,7 @@ export const ServerConnection = memo(function ServerConnection({
   const fullLoadRef = useRef(fullLoad);
   fullLoadRef.current = fullLoad;
   const generation = useRef(0);
-  const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn));
+  const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn, appStartTime));
   const membershipRefreshPending = useRef(false);
   const inactiveSince = useRef<number | null>(null);
   const lastStatus = useRef<{ status: RemoteRecoveryStatus; failure: RemoteConnectionFailure | null } | null>(null);
@@ -183,7 +184,7 @@ export const ServerConnection = memo(function ServerConnection({
       if (update.hostOffline && activeRef.current) onUnavailableRef.current?.(hostId);
       if (update.state === "online" && update.lostAfterMs !== undefined) lostAfterMs.current = update.lostAfterMs;
       if (update.state === "offline") {
-        if (activeRef.current && !backgroundRef.current) analytics.lost();
+        if (activeRef.current && !backgroundRef.current) analytics.lost(update.reference);
         if (update.code === "session_revoked") {
           if (activeRef.current) void onMembershipChangedRef.current?.().catch(() => undefined);
           else membershipRefreshPending.current = true;
@@ -335,11 +336,11 @@ export const ServerConnection = memo(function ServerConnection({
             supportLog.add("info", "connection", `${hostId} attempt ${attempt} loaded (${Date.now() - started} ms)`);
           },
           (error) => {
+            const reference = errorReference(error);
             if (initiatingContext.isCurrent()) {
-              finish?.("failed", initiatingContext.stage);
+              finish?.("failed", initiatingContext.stage, reference);
               onUnavailableRef.current?.(hostId);
             }
-            const reference = errorReference(error);
             supportLog.add(
               "warn",
               "connection",

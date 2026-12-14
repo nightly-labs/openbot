@@ -16,7 +16,8 @@
 
 .message-entry-with-author,
 .message-author-gutter,
-.chat-visual-with-author {
+.chat-visual-with-author,
+.question-prompt-with-author {
   --message-author-face-size: var(--openbot-space-8);
   --message-author-column: calc(var(--message-author-face-size) + var(--openbot-space-1));
 }
@@ -509,7 +510,7 @@
 }
 
 .message-action-button svg circle:not(:first-child),
-.message-action-button svg:has(circle:nth-child(3)) circle {
+.message-action-button svg:has(circle:nth-child(3)) circle:where([r]) {
   fill: currentColor;
   stroke: none;
 }

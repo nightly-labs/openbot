@@ -62,6 +62,11 @@ const SERVER_ISSUE_CODES = [
   "network_unavailable",
 ] as const;
 
+export function decodeServerRecoveryAvailable(value: unknown): boolean {
+  if (!isBoolean(value)) throw new Error("Invalid server recovery state.");
+  return value;
+}
+
 export function decodeServer(value: unknown): ServerSummary {
   return server(decodeRecord(value, "server"));
 }
@@ -291,6 +296,7 @@ function server(summary: DynamicRecord): ServerSummary {
     customPlan,
     keyChangedAt,
     thisComputer,
+    mobileConnectAvailable,
     hidden,
     appearance,
     username,
@@ -316,6 +322,8 @@ function server(summary: DynamicRecord): ServerSummary {
   ) {
     throw new Error("Invalid keyChangedAt.");
   }
+  if (mobileConnectAvailable !== undefined && mobileConnectAvailable !== true)
+    throw new Error("Invalid mobileConnectAvailable.");
   if (thisComputer !== undefined && thisComputer !== true) throw new Error("Invalid thisComputer.");
   if (hidden !== undefined && !isBoolean(hidden)) throw new Error("Invalid hidden.");
   if (username !== undefined && !isString(username)) throw new Error("Invalid username.");
@@ -360,6 +368,7 @@ function server(summary: DynamicRecord): ServerSummary {
     ...(paymentRequired === undefined ? {} : { paymentRequired }),
     ...(plan === undefined ? {} : { customPlan: plan }),
     ...(keyChangedAt === undefined ? {} : { keyChangedAt }),
+    ...(mobileConnectAvailable === undefined ? {} : { mobileConnectAvailable }),
     ...(thisComputer === undefined ? {} : { thisComputer }),
     ...(hidden === undefined ? {} : { hidden }),
   };

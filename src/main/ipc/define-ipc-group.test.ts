@@ -11,7 +11,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { agentRequest, agentScope } from "./agent-inputs";
+import { agentRequest, agentScope, parseAgentId } from "./agent-inputs";
 import { eventPayloadHandler, handler, payloadHandler, registerIpcGroup } from "./define-ipc-group";
 import {
   parseGeminiLiveAsk,
@@ -97,6 +97,7 @@ function registerVoice(
     removeSpeechModel: handler(() => SPEECH_READY),
     speak: payloadHandler(parseSpeechInput, () => ({ pcm: new Uint8Array(2), sampleRate: 44_100 })),
     warmSpeech: handler(() => undefined),
+    prepareAgent: payloadHandler(agentRequest(parseAgentId), () => undefined),
     keepRecording: payloadHandler(decodeNote, () => RECORDING),
     getServer: handler(() => null),
     probeServer: payloadHandler(parseVoiceServerConnection, () => ({ ok: false, field: "address", message: "" })),

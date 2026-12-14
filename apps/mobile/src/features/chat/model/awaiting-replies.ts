@@ -1,5 +1,5 @@
 import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileAgentWait } from "@/features/workspace/model/agent-activity";
 
 export type AwaitingReplyState = "asked" | "working" | "replied" | "failed";
@@ -85,6 +85,6 @@ function deliveryState(status: QueueDelivery["status"]): Exclude<AwaitingReplySt
 
 function replyPreview(reply: QueueDelivery): string {
   const result = /^\s*Result:[ \t]*(.*?)(?=^\s*Evidence:|(?![\s\S]))/imsu.exec(reply.text)?.[1]?.trim();
-  const text = markdownPreviewText(result || reply.text);
+  const text = markdownPreviewText(markdownPreviewSource(result || reply.text));
   return text || reply.attachments.map((file) => file.name).join(", ");
 }

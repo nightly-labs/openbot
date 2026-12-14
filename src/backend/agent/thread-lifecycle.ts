@@ -118,6 +118,17 @@ const RUNTIME_RELOADED_ON_RESUME: ReadonlySet<AgentProvider> = new Set(["claude"
 
 export type RuntimeRefreshTiming = "now" | "after-background-work";
 
+type ProviderSessionStartReason =
+  | "configuration-change"
+  | "missing-session"
+  | "retired-session"
+  | "provider-switch"
+  | "new-session";
+
+const SESSION_START_LIMIT = 256;
+
+export type SessionStart = "loaded" | "reopened" | "resumed" | "routine-session" | ProviderSessionStartReason;
+
 type CodexToolApprovals = Array<[string, DynamicRecord]>;
 const SESSION_NAME_PREFIX = "OpenBot · ";
 
@@ -277,6 +288,7 @@ export class ThreadLifecycle {
   readonly #pendingStarts = new Map<string, number>();
   readonly #pendingMainStarts = new Map<string, number>();
   readonly #idleReleases = new Map<string, Deferred.Deferred<void>>();
+  readonly #turnSessionStarts = new Map<string, SessionStart>();
 
   constructor(options: ThreadLifecycleOptions) {
     this.#store = options.store;
@@ -486,6 +498,7 @@ export class ThreadLifecycle {
     this.#mcpRuntimeRefreshes.clear();
     this.#pendingStarts.clear();
     this.#pendingMainStarts.clear();
+    this.#turnSessionStarts.clear();
   }
 
   readonly ensureThread = Effect.fn("ThreadLifecycle.ensureThread")(function* (
@@ -548,12 +561,30 @@ export class ThreadLifecycle {
           this.#hooks.logRecovery(currentAgent.id, client.provider, "replaced");
           return replacement;
         }
-      }
+      } else
+        this.#keepSessionStart(
+          session.externalSessionId,
+          client.threadOpen?.(session.externalSessionId) === false ? "reopened" : "loaded",
+        );
       this.#conversation.bindThread(session.externalSessionId, agent.id, publicThreadId);
       return session.externalSessionId;
     }
     return yield* this.startProviderThread(currentAgent, client, publicThreadId);
   }, Effect.uninterruptible).bind(this);
+
+  takeSessionStart(externalThreadId: string): SessionStart | null {
+    const start = this.#turnSessionStarts.get(externalThreadId) ?? null;
+    this.#turnSessionStarts.delete(externalThreadId);
+    return start;
+  }
+
+  #keepSessionStart(externalThreadId: string, start: SessionStart): void {
+    this.#turnSessionStarts.delete(externalThreadId);
+    this.#turnSessionStarts.set(externalThreadId, start);
+    const oldest = this.#turnSessionStarts.keys().next();
+    if (this.#turnSessionStarts.size > SESSION_START_LIMIT && !oldest.done)
+      this.#turnSessionStarts.delete(oldest.value);
+  }
 
   holdRuntimeRefresh(agentId: string, sideThread = false): () => void {
     const counts = sideThread ? [this.#pendingStarts] : [this.#pendingStarts, this.#pendingMainStarts];
@@ -619,7 +650,7 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
     publicThreadId: string,
-    reason?: "configuration-change" | "missing-session",
+    reason?: Extract<ProviderSessionStartReason, "configuration-change" | "missing-session">,
   ) {
     return yield* Effect.acquireUseRelease(
       Effect.sync(() => this.holdRuntimeRefresh(agent.id, this.#conversation.isSideThread(publicThreadId))),
@@ -707,6 +738,7 @@ export class ThreadLifecycle {
     this.#conversation.bindThread(externalThreadId, owner.id, publicThreadId);
     this.#conversation.markThreadLoaded(externalThreadId, client);
     this.#conversation.registerRoutineSession(owner.id, externalThreadId);
+    this.#keepSessionStart(externalThreadId, "routine-session");
     if (handoff) this.#pendingHandoffs.set(externalThreadId, handoff);
     return externalThreadId;
   }, Effect.uninterruptible).bind(this);
@@ -836,7 +868,7 @@ export class ThreadLifecycle {
     owner: AgentSummary,
     client: AgentClient,
     publicThreadId: string,
-    reason?: "configuration-change" | "missing-session",
+    reason?: Extract<ProviderSessionStartReason, "configuration-change" | "missing-session">,
   ) {
     const givenContext = yield* this.#turnContextKey(owner, client);
     const { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params } =
@@ -844,7 +876,7 @@ export class ThreadLifecycle {
     const mcpSet = this.#mcpSetFingerprint(mcpServers, toolRuntimes);
     const sessions = this.#store.database.listProviderSessions(publicThreadId);
     const previousSession = sessions.at(-1);
-    const startReason =
+    const startReason: ProviderSessionStartReason =
       reason ??
       (previousSession
         ? previousSession.provider === client.provider
@@ -866,6 +898,7 @@ export class ThreadLifecycle {
     this.#sessionStarts.set(key, count);
     logger.info("Started a provider session.", { provider: client.provider, reason: startReason, count });
     const externalThreadId = response.thread.id;
+    this.#keepSessionStart(externalThreadId, startReason);
     const prepared = yield* Effect.result(
       Effect.gen({ self: this }, function* () {
         if (client.provider === "codex") {
@@ -1600,6 +1633,7 @@ export class ThreadLifecycle {
     } else response = resumed.success;
     this.#rememberTurnContext(client, externalThreadId, givenContext);
     this.#conversation.markThreadLoaded(externalThreadId, client);
+    this.#keepSessionStart(externalThreadId, "resumed");
     yield* this.#nameSession(client, externalThreadId, agent, getString(getRecord(response, "thread"), "name"));
     yield* this.#archiveRetries.retry(client);
   }).bind(this);
@@ -1630,13 +1664,12 @@ export class ThreadLifecycle {
     );
   }
 
-  readonly loadSessionForCompaction = Effect.fn("ThreadLifecycle.loadSessionForCompaction")(function* (
+  readonly loadExistingSession = Effect.fn("ThreadLifecycle.loadExistingSession")(function* (
     this: ThreadLifecycle,
     agentId: string,
     client: AgentClient,
     externalThreadId: string,
   ) {
-    if (this.#conversation.openClientFor(externalThreadId) === client) return true;
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return false;
     const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);

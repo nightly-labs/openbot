@@ -8,6 +8,7 @@ import {
   GOOGLE_APPS_CREDITS_PATH,
   GOOGLE_APPS_DEFAULT_LIMIT,
   GOOGLE_APPS_FREE_CALLS,
+  GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT,
   type GoogleApp,
   type GoogleAppCalls,
   type GoogleAppsCredits,
@@ -17,7 +18,6 @@ import {
   type GoogleAppsUsage,
   googleAppsAllowance,
   googleAppsCallTotal,
-  googleAppsCharged,
   googleAppsMonth,
   googleAppsMonthEnd,
   isGoogleAppsLimit,
@@ -51,6 +51,7 @@ export interface GoogleAppsState {
 interface StoredGoogleAppsState extends GoogleAppsState {
   receipt: string | null;
   receiptPaid: number;
+  defaultLimit: number;
 }
 
 const DEFAULT_STATE: StoredGoogleAppsState = {
@@ -60,6 +61,7 @@ const DEFAULT_STATE: StoredGoogleAppsState = {
   limitCredits: GOOGLE_APPS_DEFAULT_LIMIT,
   receipt: null,
   receiptPaid: 0,
+  defaultLimit: GOOGLE_APPS_DEFAULT_LIMIT,
 };
 
 function isCount(value: unknown): value is number {
@@ -68,10 +70,19 @@ function isCount(value: unknown): value is number {
 
 function parseState(value: unknown): StoredGoogleAppsState | null {
   if (!isDynamicRecord(value) || value.version !== 1) return null;
-  const state = parseGoogleAppsState(value);
-  if (!state) return null;
-  if (!isGoogleAppsReceipt(value.receipt)) return { ...state, receipt: null, receiptPaid: 0 };
-  return { ...state, receipt: value.receipt, receiptPaid: isCount(value.receiptPaid) ? value.receiptPaid : 0 };
+  const parsed = parseGoogleAppsState(value);
+  if (!parsed) return null;
+  const state = { ...parsed, limitCredits: currentDefaultLimit(parsed.limitCredits, value.defaultLimit) };
+  const defaultLimit = GOOGLE_APPS_DEFAULT_LIMIT;
+  if (!isGoogleAppsReceipt(value.receipt)) return { ...state, receipt: null, receiptPaid: 0, defaultLimit };
+  const receiptPaid = isCount(value.receiptPaid) ? value.receiptPaid : 0;
+  return { ...state, receipt: value.receipt, receiptPaid, defaultLimit };
+}
+
+function currentDefaultLimit(limitCredits: number | null, storedDefault: unknown): number | null {
+  return storedDefault === undefined && limitCredits === GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT
+    ? GOOGLE_APPS_DEFAULT_LIMIT
+    : limitCredits;
 }
 
 function blockCredits(state: GoogleAppsState): number {
@@ -242,8 +253,7 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
     let counted = false;
     yield* this.#store.update((stored) => {
       const state = this.#roll(stored, month);
-      counted =
-        !googleAppsCharged(month) || googleAppsCallTotal(state.calls) + calls <= googleAppsAllowance(this.#paid(state));
+      counted = googleAppsCallTotal(state.calls) + calls <= googleAppsAllowance(this.#paid(state));
       return counted ? { ...state, calls: { ...state.calls, [app]: state.calls[app] + calls } } : state;
     });
     return counted;
@@ -336,6 +346,7 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
       limitCredits: state.limitCredits,
       receipt: null,
       receiptPaid: 0,
+      defaultLimit: state.defaultLimit,
     };
   }
 }

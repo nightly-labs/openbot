@@ -12,6 +12,7 @@ import type {
   LiveWorkspaceStore,
 } from "@/features/workspace/model/live-workspace-store";
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
+import { withoutPromptSuggestion } from "@/features/workspace/model/prompt-suggestions";
 import type { MobileThreadWait } from "@/features/workspace/model/thread-waits";
 
 const NO_REQUESTS: BrowserTakeoverRequest[] = [];
@@ -175,4 +176,26 @@ export function useThreadWaits(serverId: string) {
   const subscribe = useLiveKeySubscription(liveState, "threadWaitsByServer");
   const select = useCallback(() => liveState.get().threadWaitsByServer[serverId] ?? NO_WAITS, [liveState, serverId]);
   return useSyncExternalStore(subscribe, select);
+}
+export function usePromptSuggestion(serverId: string, agentId: string) {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const subscribe = useLiveKeySubscription(liveState, "promptSuggestionsByServer");
+  const select = useCallback(
+    () => liveState.get().promptSuggestionsByServer[serverId]?.[agentId],
+    [liveState, serverId, agentId],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+export function useClearPromptSuggestion(serverId: string, agentId: string) {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  return useCallback(
+    () =>
+      liveState.update("promptSuggestionsByServer", (current) => {
+        const previous = current[serverId];
+        if (!previous) return current;
+        const next = withoutPromptSuggestion(previous, agentId);
+        return next === previous ? current : { ...current, [serverId]: next };
+      }),
+    [liveState, serverId, agentId],
+  );
 }

@@ -539,6 +539,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Oturum açma, tamamlanmadan durdu.",
   "error.provider.geminiNoBrowserUseCode":
     "Bu bilgisayarda Google ile oturum açmak için tarayıcı yok. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla hesap ekle”yi seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini oturum açma sayfasını açamadı. Bir tarayıcı ve xdg-utils yükleyin, ardından bu ana makinede bir masaüstü oturumundan bağlanın. Masaüstü olmayan bir sunucu bu oturum açma işlemini tamamlayamaz.",
   "error.provider.geminiBrowserOpenFailed":
@@ -623,6 +627,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} en fazla {limit} hesap destekler.",
   "error.provider.accountNotFound": "Bu {provider} hesabı bu bilgisayarda yok. Yenileyip tekrar deneyin.",
   "error.provider.accountAlreadyAdded": "Bu {provider} hesabı zaten bağlı.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google, zaten bağlı olan bir {provider} hesabıyla oturum açtı. Google, web tarayıcısında oturum açık olan hesabı kullanır. Başka bir hesap eklemek için Kodla hesap ekle'yi seçin, ardından Google sayfasında hesabı seçin.",
   "error.provider.accountDefault": "İlk {provider} hesabı kaldırılamaz.",
   "error.provider.accountUsesKey":
     "Bu {provider} hesabı kayıtlı API anahtarını kullanır ve oturum açma içermez. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde değiştirin.",
@@ -683,6 +689,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Desteklenmeyen Muse sunucu isteği.",
   "error.provider.museConnectionFailed":
     "Muse bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
+  "error.provider.museChatStopped": "Muse bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
   "error.provider.museUnknownSession": "Bilinmeyen Muse oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
   "error.provider.museMcpRequired": "Muse oturum MCP sunucularını desteklemelidir.",

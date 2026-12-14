@@ -1412,17 +1412,35 @@ try {
     },
   );
 
-  await check("an empty main-chat turn for the report of the agent's own task ends quietly", async () => {
-    const outcome = await taskReportTurn(lead.id, "report-quiet", () =>
-      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-quiet" })),
+  await check("the answer of the agent's own task shows in the main chat with no report turn", async () => {
+    const mode = "report-quiet";
+    const since = events.length;
+    const taskAnswers = async () =>
+      (await runCauseEffect(agents.readConversation(lead.id))).messages.filter((message) =>
+        message.id.startsWith("task-report:"),
+      );
+    const before = new Set((await taskAnswers()).map((message) => message.id));
+    await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `ASK-LEAD-TASK mode:${mode}` }));
+    await waitFor("the task turn to end", () =>
+      events
+        .slice(since)
+        .some(
+          (event) =>
+            event.type === "thread-turn-completed" &&
+            event.turn.agentId === lead.id &&
+            event.turn.status === "completed",
+        ),
     );
-    assert.equal(outcome.turns.length, 1, `The report turn does not run again: ${JSON.stringify(outcome)}`);
-    assert.ok(
-      outcome.completed.status === "completed" && outcome.completed.quiet === true,
-      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
-    );
+    await waitFor("the lead to be idle", () => agents.listQueue(lead.id).deliveries.every((d) => ended(d.status)));
+    const shown = (await taskAnswers()).filter((message) => !before.has(message.id));
+    const outcome = {
+      turns: fakeTurns().filter((turn) => turn.kind === "report" && turn.mode === mode),
+      errors: errorsFor(lead.id, since),
+      shown: shown.map((message) => message.text),
+    };
+    assert.deepEqual(outcome.shown, ["All good."], `The task answer shows once: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.turns.length, 0, `No report turn runs: ${JSON.stringify(outcome)}`);
     assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
-    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
     return outcome;
   });
 

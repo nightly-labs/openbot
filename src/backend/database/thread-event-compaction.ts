@@ -38,6 +38,7 @@ interface SupersededUpdates {
   openItems: Map<number, number>;
 }
 
+const BATCH_THREADS = 64;
 const BATCH_EVENTS = 256;
 const REFOLD_MIN_NEW_EVENTS = 1000;
 const BATCH_BYTES = 4 * 1024 * 1024;
@@ -83,53 +84,67 @@ export class ThreadEventCompaction {
       completedThread: false,
       failedThread: null,
     };
-    const current = this.#current ?? this.#startNextThread(db);
+    const started = performance.now();
+    const current = this.#current ?? this.#startNextThread(db, started);
+    if (current === "pending") return empty;
     if (!current) {
       this.#afterThreadId = "";
       return { ...empty, done: true };
     }
-    this.#current = current;
+    if (!this.#current) {
+      this.#current = current;
+      if (performance.now() - started >= BATCH_MILLISECONDS) return empty;
+    }
     try {
-      return withTransaction(db, () => this.#compactBatch(db, current));
+      return withTransaction(db, () => this.#compactBatch(db, current, started));
     } catch (error) {
       this.#current = null;
       return { ...empty, failedThread: error instanceof Error ? error.name : typeof error };
     }
   }
 
-  #startNextThread(db: DatabaseSync): ThreadProgress | null {
+  #startNextThread(db: DatabaseSync, started: number): ThreadProgress | "pending" | null {
     const now = Date.now();
-    const row = databaseRow(
-      db
-        .prepare(
-          `SELECT t.thread_id, t.agent_id FROM projection_threads t
-           WHERE t.thread_id > ?
-             AND NOT EXISTS (
-               SELECT 1 FROM thread_event_compaction c
-               WHERE c.thread_id = t.thread_id AND (
-                 c.compacted_at BETWEEN ? AND ? OR (
-                   SELECT count(*) FROM orchestration_events e
-                   WHERE e.aggregate_type = 'thread' AND e.aggregate_id = t.thread_id AND e.sequence > c.through_sequence
-                 ) < max(?, (SELECT count(*) FROM projection_thread_messages m WHERE m.thread_id = t.thread_id))
-               )
-             )
-           ORDER BY t.thread_id LIMIT 1`,
-        )
-        .get(
-          this.#afterThreadId,
-          new Date(now - RECENTLY_COMPACTED_MILLISECONDS).toISOString(),
-          new Date(now).toISOString(),
-          REFOLD_MIN_NEW_EVENTS,
-        ),
+    const candidates = db.prepare(
+      `SELECT t.thread_id, t.agent_id, CASE
+         WHEN c.thread_id IS NULL THEN 1
+         WHEN c.compacted_at BETWEEN ? AND ? THEN 0
+         WHEN NOT EXISTS (
+           SELECT 1 FROM orchestration_events e
+           WHERE e.aggregate_type = 'thread' AND e.aggregate_id = t.thread_id AND e.sequence > c.through_sequence
+           LIMIT 1 OFFSET ?
+         ) THEN 0
+         ELSE (
+           SELECT count(*) FROM orchestration_events e
+           WHERE e.aggregate_type = 'thread' AND e.aggregate_id = t.thread_id AND e.sequence > c.through_sequence
+         ) >= (SELECT count(*) FROM projection_thread_messages m WHERE m.thread_id = t.thread_id)
+       END AS eligible
+       FROM projection_threads t LEFT JOIN thread_event_compaction c ON c.thread_id = t.thread_id
+       WHERE t.thread_id > ? ORDER BY t.thread_id LIMIT ?`,
     );
-    if (!row) return null;
-    const threadId = requiredStringColumn(row, "thread_id");
-    this.#afterThreadId = threadId;
+    let visited = 0;
+    for (const row of candidates.iterate(
+      new Date(now - RECENTLY_COMPACTED_MILLISECONDS).toISOString(),
+      new Date(now).toISOString(),
+      REFOLD_MIN_NEW_EVENTS - 1,
+      this.#afterThreadId,
+      BATCH_THREADS,
+    )) {
+      visited++;
+      const threadId = requiredStringColumn(row, "thread_id");
+      this.#afterThreadId = threadId;
+      if (row.eligible === 1) return this.#startThread(db, threadId, requiredStringColumn(row, "agent_id"));
+      if (performance.now() - started >= BATCH_MILLISECONDS) return "pending";
+    }
+    return visited === BATCH_THREADS ? "pending" : null;
+  }
+
+  #startThread(db: DatabaseSync, threadId: string, agentId: string): ThreadProgress {
     const lastSequence = threadLastSequence(db, threadId);
     return {
       threadId,
       cutoff: lastSequence,
-      fold: new ThreadMessageFold(requiredStringColumn(row, "agent_id"), threadId),
+      fold: new ThreadMessageFold(agentId, threadId),
       through: 0,
       count: 0,
       sequenceSum: 0,
@@ -140,8 +155,7 @@ export class ThreadEventCompaction {
     };
   }
 
-  #compactBatch(db: DatabaseSync, progress: ThreadProgress): ThreadEventCompactionBatch {
-    const started = performance.now();
+  #compactBatch(db: DatabaseSync, progress: ThreadProgress, started: number): ThreadEventCompactionBatch {
     const batch: ThreadEventCompactionBatch = {
       done: false,
       events: 0,

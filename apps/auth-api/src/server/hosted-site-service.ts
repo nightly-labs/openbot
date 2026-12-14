@@ -1,3 +1,4 @@
+import { DASHBOARD_ARTIFACT_DESCRIPTION, isArtifactLabel } from "@openbot/contracts/artifact-links";
 import {
   type HostedSiteRouteManifest,
   hostedSiteBlockKey,
@@ -20,7 +21,11 @@ import {
   type DeploymentRow,
   deploymentResultIds,
   descriptiveSlug,
+  HOSTED_SITE_PAGE_SQL,
+  type HostedSitePageRow,
   type HostedSiteSummary,
+  hostedSiteHostname,
+  hostedSitePage,
   inactiveSiteError,
   mapSite,
   parseManifest,
@@ -88,6 +93,7 @@ export class HostedSiteService {
     private readonly localSiteOrigin?: string,
     private readonly batchUploadReads = false,
     private readonly main: D1Database | null = null,
+    private readonly hosts?: D1Database,
   ) {}
 
   readonly list = Effect.fn("HostedSites.list")(
@@ -110,7 +116,7 @@ export class HostedSiteService {
           .bind(...binds)
           .all<SiteRow & { file_count: number; total_bytes: number }>(),
       );
-      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main, this.hosts);
       const { limit, used, reason } = yield* hostedSiteSlots(database, scope.userId, bucket, now);
       const sites = rows.results.map((row) => mapSite(row, this.localSiteOrigin));
       return reason === null ? { sites, limit, used } : { sites, limit, used, limitReason: reason };
@@ -229,13 +235,17 @@ export class HostedSiteService {
       }
 
       yield* this.enforceCreationRateEffect(userId, now);
-      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, this.main, this.hosts);
       if (!(yield* this.bucketHasRoomEffect(userId, bucket, null, now))) {
         yield* this.abandonIdleNewSiteUploadsEffect(userId, bucket, now);
       }
       const room = bucketHasRoomSql(bucket, userId, null, now);
       const siteId = crypto.randomUUID();
-      const hostname = yield* this.uniqueHostnameEffect(`${request.title} ${request.description}`);
+      const hostname = yield* this.uniqueHostnameEffect(
+        request.description === DASHBOARD_ARTIFACT_DESCRIPTION
+          ? request.title
+          : `${request.title} ${request.description}`,
+      );
       const statements = [
         database
           .prepare(
@@ -679,6 +689,23 @@ export class HostedSiteService {
     (operation) => operation.pipe(Effect.provide(HostedSiteStorage.layer(this.database, this.bucket))),
   );
 
+  readonly page = Effect.fn("HostedSites.page")(
+    { self: this },
+    function* (label: string) {
+      const { database } = yield* HostedSiteStorage;
+      if (!isArtifactLabel(label)) return hostedSitePage("", null, this.now());
+      const hostname = hostedSiteHostname(label);
+      const row = yield* siteCall(() =>
+        database
+          .prepare(HOSTED_SITE_PAGE_SQL)
+          .bind(hostname, DASHBOARD_ARTIFACT_DESCRIPTION)
+          .first<HostedSitePageRow>(),
+      );
+      return hostedSitePage(hostname, row, this.now(), this.localSiteOrigin);
+    },
+    (operation) => operation.pipe(Effect.provide(HostedSiteStorage.layer(this.database, this.bucket))),
+  );
+
   readonly report = Effect.fn("HostedSites.report")(
     { self: this },
     function* (hostname: string, reason: string, details: string | null, sourceIp: string) {
@@ -991,7 +1018,7 @@ export class HostedSiteService {
       const { database } = yield* HostedSiteStorage;
 
       const previousDeployment = deployment.base_deployment_id;
-      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now, this.main, this.hosts);
       const room = bucketHasRoomSql(bucket, userId, site.id, now);
       const results = yield* siteCall(() =>
         database.batch([

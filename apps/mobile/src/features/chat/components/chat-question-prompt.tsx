@@ -106,6 +106,7 @@ export function ChatQuestionPrompt({
           <QuestionText
             question={formTitle ?? prompt.questions[0]?.question ?? ""}
             variant="body"
+            header={formTitle ? undefined : prompt.questions[0]?.header}
             remoteContent={remoteContent}
           />
         )}
@@ -145,7 +146,12 @@ export function ChatQuestionPrompt({
         ) : (
           prompt.questions.map((item) => (
             <View key={item.id} className="gap-1">
-              <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
+              <QuestionText
+                question={item.question}
+                variant="secondary"
+                header={item.header}
+                remoteContent={remoteContent}
+              />
               {resolution.status === "answered" ? (
                 <Typography>
                   {item.id === UI_CHOICE_QUESTION_ID
@@ -200,7 +206,12 @@ export function ChatQuestionPrompt({
         {pageTitle ? <QuestionText question={pageTitle} variant="title" remoteContent={remoteContent} /> : null}
         {givenQuestions.map((item) => (
           <View key={item.id} className="gap-0.5 pb-1">
-            <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
+            <QuestionText
+              question={item.question}
+              variant="secondary"
+              header={item.header}
+              remoteContent={remoteContent}
+            />
             <Typography type="body-sm" weight="medium">
               {promptAnswerLabel(item, givenResolution, t)}
             </Typography>
@@ -209,6 +220,7 @@ export function ChatQuestionPrompt({
         <QuestionText
           question={question.question}
           variant={pageTitle ? "body" : "title"}
+          header={question.header}
           remoteContent={remoteContent}
         />
         {question.detail ? <QuestionDetail detail={question.detail} remoteContent={remoteContent} /> : null}

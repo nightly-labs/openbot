@@ -83,6 +83,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "To połączenie nie może pokazać kolejek wszystkich agentów.",
   "error.team.routinesOnceUnsupported": "To połączenie nie może zapisać jednorazowych rutyn.",
   "error.team.routineRunCommandUnsupported": "To połączenie nie może podać polecenia uruchomienia rutyny.",
+  "error.team.routineCalendarUnsupported": "To połączenie nie może wczytać harmonogramu rutyn.",
+  "error.team.routineCalendarInvalid": "Żądanie harmonogramu rutyn jest nieprawidłowe.",
   "error.team.threadQueueUnsupported": "To połączenie nie może pokazać kolejki wątku pobocznego.",
   "error.team.threadRequestsUnsupported": "To połączenie nie może pokazać próśb wątku pobocznego do innych agentów.",
   "error.team.hostTurnLimitsUnsupported": "To połączenie nie może pokazać ani zmienić limitów wątków serwera.",
@@ -95,6 +97,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "To połączenie nie obsługuje folderów w folderach.",
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
   "error.team.dashboardUnsupported": "To połączenie nie obsługuje Pulpitu.",
+  "error.team.dashboardPagesUnsupported": "To połączenie nie obsługuje stron Pulpitu.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj OpenBot na komputerze, na którym działa.",
@@ -116,6 +119,9 @@ export const messages = {
     "Ten serwer nie obsługuje głosu na żywo Codex. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.geminiLiveVoiceUnsupported":
     "Ten serwer nie obsługuje głosu na żywo Gemini. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerUnsupported":
+    "Ten serwer nie obsługuje udostępnionych komputerów. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerCommandUnknown": "Agent nie czeka już na tę akcję na twoim komputerze.",
   "error.team.routineFlowsUnsupported":
     "Ten serwer nie obsługuje przepływów rutyn. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.routineCanvasTooLarge":
@@ -153,6 +159,7 @@ export const messages = {
     "To połączenie nie obsługuje rozmiaru kompaktowania dla tego dostawcy.",
   "error.team.cacheExpiryCompactionUnsupported":
     "To połączenie nie obsługuje kompaktowania przed wygaśnięciem pamięci podręcznej.",
+  "error.team.promptSuggestionsUnsupported": "To połączenie nie obsługuje sugestii następnej wiadomości.",
   "error.team.mediaApprovalCreditsUnsupported": "To połączenie nie obsługuje progu zatwierdzania kredytów.",
   "error.team.mediaApprovalCreditsInvalid": "Wpisz liczbę całkowitą kredytów od 0 do 100 000.",
   "error.team.googleAppsUsageUnsupported": "To połączenie nie obsługuje użycia aplikacji Google.",

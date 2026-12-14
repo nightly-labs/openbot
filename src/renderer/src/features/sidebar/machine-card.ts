@@ -103,10 +103,8 @@ export function createMachineCard(server: () => ServerSummary | undefined, port:
       if (!state.critical && readDismissed(current.serverId) === signature(state)) return null;
       return { ...state, serverId: current.serverId, responsibleMemberId: current.alerts.responsibleMemberId };
     }),
-    refresh: () => {
-      const serverId = target();
-      if (serverId) refresh(serverId);
-    },
+    target,
+    refresh,
     dismiss: (serverId: string, state: MachineCardState) => {
       writeDismissed(serverId, signature(state));
       setDismissals((count) => count + 1);

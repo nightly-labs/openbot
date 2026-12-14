@@ -5,6 +5,8 @@ export const messages = {
   "startup.failedTitle": "OpenBot을 시작할 수 없어요",
   "startup.failedBody":
     "{message}\n\n로컬 데이터는 초기화되거나 덮어쓰이지 않았어요. 복구 방법은 문제 해결 가이드를 확인해 주세요.",
+  "startup.damagedDataBody":
+    "이 컴퓨터의 OpenBot 데이터가 손상되어 OpenBot이 데이터를 열 수 없습니다. 로컬 데이터는 초기화되거나 덮어쓰이지 않았습니다.\n\nOpenBot 데이터 폴더를 삭제하지 마세요. 다시 시도하기 전에 폴더를 복사해 두세요. 여러 번 시도해도 OpenBot이 열리지 않으면 복구 창이 표시됩니다. 그곳에서 진단 정보를 내보내고 보고서와 함께 파일을 보낼 수 있습니다.",
   "startup.archiveChangedTitle": "OpenBot 파일이 변경됨",
   "startup.archiveChangedBody":
     "다른 프로그램이 OpenBot 파일 app.asar를 변경했습니다. OpenBot은 지금 실행 중이지만 종료하면 다시 열리지 않습니다.\n\n복구하려면 OpenBot을 다시 설치하세요. 로컬 데이터는 그대로 유지됩니다.",
@@ -34,6 +36,8 @@ export const messages = {
     "다시 시도하거나 마지막으로 열린 버전을 설치하세요. 도움이 필요하면 진단 정보를 내보내고 보고서와 함께 파일을 보내세요.",
   "startup.recoveryHintLatest":
     "데이터를 열 수 있는 이전 버전을 찾지 못했습니다. 다시 시도하거나 최신 버전을 설치하세요. 도움이 필요하면 진단 정보를 내보내고 보고서와 함께 파일을 보내세요.",
+  "startup.recoveryHintDamagedData":
+    "이 컴퓨터의 OpenBot 데이터가 손상되었습니다. 다른 버전의 OpenBot도 이 데이터를 열 수 없습니다. 데이터 폴더를 삭제하지 말고, 폴더를 열어 복사해 두세요. 그런 다음 진단 정보를 내보내고 보고서와 함께 파일을 보내세요.",
   "startup.recoveryRetry": "다시 시도",
   "startup.recoveryPreviousVersion": "이전 버전 다운로드",
   "startup.recoveryLatestVersion": "최신 버전 다운로드",

@@ -25,3 +25,21 @@ export const perfMarks = {
   replyVisible: (id: string, visible: number, total: number) => sink?.replyVisible(id, visible, total),
   cacheStage: (name: string) => cacheStageSink?.(name),
 };
+
+export type RoutinePerfState = "shown" | "complete" | "failed";
+
+export interface RoutinePerfSink {
+  request: () => Promise<void> | null;
+  routines: (state: RoutinePerfState) => void;
+}
+
+let routineSink: RoutinePerfSink | null = null;
+
+export function setRoutinePerfSink(next: RoutinePerfSink) {
+  routineSink = next;
+}
+
+export const routinePerfMarks = {
+  request: () => routineSink?.request() ?? null,
+  routines: (state: RoutinePerfState) => routineSink?.routines(state),
+};

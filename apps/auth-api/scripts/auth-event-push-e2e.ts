@@ -24,7 +24,13 @@ import {
   RemoteControlPlane,
   remoteSessionEndPush,
 } from "../src/server/remote-control-plane";
-import type { PushedEventRow, PushObject, PushObjectState, PushProbeRequest } from "./auth-event-push-object-worker";
+import type {
+  PushedEventRow,
+  PushObject,
+  PushObjectState,
+  PushProbeRequest,
+  RegisterQueries,
+} from "./auth-event-push-object-worker";
 import { sqliteD1 } from "./sqlite-d1";
 
 const execFileAsync = promisify(execFile);
@@ -823,6 +829,8 @@ interface PushProbeAnswer {
   readonly sessionId?: string;
   readonly object?: PushObjectState;
   readonly events?: PushedEventRow[];
+  readonly authEpoch?: number;
+  readonly queries?: RegisterQueries;
   readonly workerPushes: string[];
 }
 
@@ -839,8 +847,8 @@ function objectSeedSql(authSessionHash: string): string {
 
 const objectHosts: ChildProcess[] = [];
 
-async function startObjectProbe(webhookUrls: readonly string[], authSessionHash: string) {
-  const work = join(STATE_DIR, "object");
+async function startObjectProbe(webhookUrls: readonly string[], authSessionHash: string, name = "object") {
+  const work = join(STATE_DIR, name);
   const state = join(work, "state");
   const config = join(work, "wrangler.jsonc");
   await mkdir(work, { recursive: true });
@@ -1088,6 +1096,55 @@ async function objectSourcePushesFromTheObject(signal: SignalProcess) {
   }
 }
 
+async function registerSkipsTheEmptyClaim(signal: SignalProcess) {
+  const home = await fakeTarget("register Signal", true);
+  const { probe, stop } = await startObjectProbe([signalUrl(signal), home.url], tokenHash(randomUUID()), "register");
+  try {
+    const register = async (cuts: string) => {
+      const answer = await probe({ op: "register", cuts, userId: OWNER_ID, hostId: HOST_ID });
+      if (!answer.ok || !answer.queries || answer.authEpoch === undefined) {
+        throw new Error(`The host registration failed: ${JSON.stringify(answer)}`);
+      }
+      const epochEvent = `"authEpoch":${answer.authEpoch}`;
+      const received = home.received.filter(
+        (entry) => entry.body.includes("remote-auth-changed") && entry.body.includes(epochEvent),
+      );
+      const rows = ((await probe({ op: "d1-events" })).events ?? []).filter(
+        (row) => row.payload.includes("account-servers-changed") || row.payload.includes("remote-auth-changed"),
+      );
+      return {
+        authEpoch: answer.authEpoch,
+        queries: answer.queries,
+        received: received.length,
+        signed: received.every((entry) => entry.signed),
+        undelivered: rows.filter((row) => row.next_attempt_at !== REMOTE_AUTH_EVENT_DELIVERED).length,
+      };
+    };
+    const off = await register("");
+    const on = await register("claim");
+    check(
+      "with the claim cut off, a host registration makes 2 claim UPDATEs and 1 leased event SELECT",
+      off.queries.claims === 2 && off.queries.leasedReads === 1,
+      off,
+    );
+    check(
+      "with the claim cut on, a host registration makes 1 claim UPDATE and no leased event SELECT",
+      on.queries.claims === 1 && on.queries.leasedReads === 0 && on.queries.marks === off.queries.marks,
+      { off: off.queries, on: on.queries },
+    );
+    check(
+      "with the claim cut off and on, each Signal home gets the new auth epoch once and each D1 row is delivered",
+      [off, on].every((result) => result.received === 1 && result.signed && result.undelivered === 0) &&
+        on.authEpoch === off.authEpoch + 1,
+      { off, on },
+    );
+    return { off: off.queries, on: on.queries };
+  } finally {
+    await stop();
+    await closeServer(home.server);
+  }
+}
+
 const controlPlanePort = await freePort();
 const controlPlane = await startControlPlane(controlPlanePort);
 const report: {
@@ -1098,6 +1155,7 @@ const report: {
   failClosed?: Awaited<ReturnType<typeof pushBeforeCommitFailsClosed>>;
   guard?: Awaited<ReturnType<typeof missedSessionsGetAGuardRow>>;
   object?: Awaited<ReturnType<typeof objectSourcePushesFromTheObject>>;
+  register?: Awaited<ReturnType<typeof registerSkipsTheEmptyClaim>>;
   modeOff?: ScenarioWrites;
 } = { platform: process.platform };
 let fatal: string | null = null;
@@ -1111,6 +1169,7 @@ try {
   report.failClosed = await pushBeforeCommitFailsClosed(restarted);
   report.guard = await missedSessionsGetAGuardRow(restarted);
   report.object = await objectSourcePushesFromTheObject(restarted);
+  report.register = await registerSkipsTheEmptyClaim(restarted);
   report.modeOff = await modeOffWritesRowsAsToday(restarted);
 } catch (error) {
   fatal = error instanceof Error ? (error.stack ?? error.message) : String(error);

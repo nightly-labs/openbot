@@ -3,6 +3,7 @@ import { sealDiscordGuildGrant } from "@openbot/contracts/discord-guild-grant";
 import { isRawP256PublicKey } from "@openbot/contracts/host-grant";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Schema } from "effect";
+import type { AuthEventOutbox } from "./auth-event-push";
 import { hmacSha256 } from "./crypto";
 import type { RemoteFailure } from "./remote-control-plane";
 import { authEventStatement } from "./remote-control-plane";
@@ -58,6 +59,7 @@ export class DiscordAppService {
   readonly #now: () => number;
   readonly #developmentOrigin: string | null;
   readonly #flushAuthEvents: () => Effect.Effect<void, RemoteFailure>;
+  readonly #routeWrites: { readonly database: D1Database; readonly outbox: AuthEventOutbox };
   readonly #routeCache: SignalRouteCache | null;
 
   constructor(
@@ -71,7 +73,12 @@ export class DiscordAppService {
       | "SIGNAL_ROUTE_CACHE"
       | "SIGNAL_ROUTE_CACHE_TTL_S"
     >,
-    options: { fetch?: Fetch; now?: () => number; flushAuthEvents?: () => Effect.Effect<void, RemoteFailure> } = {},
+    options: {
+      fetch?: Fetch;
+      now?: () => number;
+      flushAuthEvents?: () => Effect.Effect<void, RemoteFailure>;
+      hostTruth?: D1Database;
+    } = {},
   ) {
     const clientId = bindings.DISCORD_CLIENT_ID?.trim();
     const clientSecret = bindings.DISCORD_CLIENT_SECRET?.trim();
@@ -87,6 +94,9 @@ export class DiscordAppService {
     this.#now = options.now ?? Date.now;
     this.#developmentOrigin = bindings.DISCORD_DEV_PUBLIC_ORIGIN?.trim() || null;
     this.#flushAuthEvents = options.flushAuthEvents ?? (() => Effect.void);
+    this.#routeWrites = options.hostTruth
+      ? { database: options.hostTruth, outbox: "host" }
+      : { database: bindings.DB, outbox: "main" };
     this.#routeCache = signalRouteCache(bindings);
   }
 
@@ -156,8 +166,8 @@ export class DiscordAppService {
     );
     const now = this.#now();
     const [linked] = yield* discordCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#routeWrites.database.batch([
+        this.#routeWrites.database
           .prepare(
             `INSERT INTO discord_guild_routes (guild_id, host_id, account_id, connected_at)
            VALUES (?, ?, ?, ?)
@@ -166,13 +176,15 @@ export class DiscordAppService {
           )
           .bind(guild.id, state.h, state.u, now),
         authEventStatement(
-          this.#database,
+          this.#routeWrites.database,
           { type: "discord-route-revoked", guildId: guild.id, through: now - 1 },
           now,
           {
             sql: "EXISTS (SELECT 1 FROM discord_guild_routes WHERE guild_id = ? AND account_id = ? AND connected_at = ?)",
             binds: [guild.id, state.u, now],
           },
+          undefined,
+          this.#routeWrites.outbox,
         ),
       ]),
     );

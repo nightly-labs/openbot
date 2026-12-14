@@ -83,6 +83,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "لا يمكن لهذا الاتصال عرض قوائم انتظار جميع الوكلاء.",
   "error.team.routinesOnceUnsupported": "لا يمكن لهذا الاتصال حفظ المهام الدورية التي تعمل مرة واحدة.",
   "error.team.routineRunCommandUnsupported": "لا يمكن لهذا الاتصال إعطاء أمر تشغيل المهمة الدورية.",
+  "error.team.routineCalendarUnsupported": "لا يمكن لهذا الاتصال تحميل جدول الروتينات.",
+  "error.team.routineCalendarInvalid": "طلب جدول الروتينات غير صالح.",
   "error.team.threadQueueUnsupported": "لا يمكن لهذا الاتصال عرض قائمة انتظار محادثة جانبية.",
   "error.team.threadRequestsUnsupported": "لا يمكن لهذا الاتصال عرض طلبات محادثة جانبية إلى الوكلاء الآخرين.",
   "error.team.hostTurnLimitsUnsupported": "لا يمكن لهذا الاتصال عرض حدود السلاسل للخادم أو تغييرها.",
@@ -95,6 +97,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "المجلدات داخل المجلدات غير مدعومة في هذا الاتصال.",
   "error.team.libraryFoldersUnsupported": "مجلدات المكتبة غير مدعومة في هذا الاتصال.",
   "error.team.dashboardUnsupported": "لوحة المعلومات غير مدعومة في هذا الاتصال.",
+  "error.team.dashboardPagesUnsupported": "صفحات لوحة المعلومات غير مدعومة في هذا الاتصال.",
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
     "لا يمكن لهذا الخادم حفظ مستوى الإشعارات الخاص بك لكل وكيل. حدّث OpenBot على الحاسوب الذي يشغّله.",
@@ -114,6 +117,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "الأسئلة الجانبية غير مدعومة في هذا الاتصال.",
   "error.team.liveVoiceUnsupported": "لا يدعم هذا الخادم صوت Codex المباشر. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.geminiLiveVoiceUnsupported": "لا يدعم هذا الخادم صوت Gemini المباشر. حدّث OpenBot على الحاسوب الذي يشغّله.",
+  "error.team.clientComputerUnsupported": "لا يدعم هذا الخادم الحواسيب المشتركة. حدّث OpenBot على الحاسوب الذي يشغّله.",
+  "error.team.clientComputerCommandUnknown": "لم يعد الوكيل ينتظر هذا الإجراء على حاسوبك.",
   "error.team.routineFlowsUnsupported": "لا يدعم هذا الخادم تدفقات المهام الدورية. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.routineCanvasTooLarge":
     "لوحة هذه المهمة الدورية كبيرة جدًا لإرسالها إلى هذا الجهاز. اختصر تعليمات المهمة الدورية على الحاسوب الذي يشغّل الخادم.",
@@ -148,6 +153,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",
   "error.team.contextCompactionSizesUnsupported": "هذا الاتصال لا يدعم حجم الضغط لهذا المزود.",
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
+  "error.team.promptSuggestionsUnsupported": "هذا الاتصال لا يدعم اقتراحات الرسالة التالية.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",
   "error.team.googleAppsUsageUnsupported": "هذا الاتصال لا يدعم استخدام تطبيقات Google.",

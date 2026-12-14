@@ -224,7 +224,7 @@ function ChannelChat({
       if (!name) return [];
       const reset = planLimitResetDate(wait);
       return [
-        reset && reset.getTime() > Date.now()
+        reset
           ? t("mobile.channel.chat.waitLimitReset", { name, reset: format.date(reset, PLAN_LIMIT_RESET_FORMAT) })
           : t("mobile.channel.chat.waitLimit", { name }),
       ];

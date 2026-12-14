@@ -1,5 +1,3 @@
-import emojiRegex from "emoji-regex";
-
 import { INPUT_LIMITS } from "./input-limits";
 import { type AgentInstructionsChange, isAgentInstructionsChange } from "./ipc-agent-instructions";
 import { type AttachmentSummary, isAttachmentSummary } from "./ipc-attachments";
@@ -14,6 +12,7 @@ import {
 import { type ConversationTurnTrace, isConversationTurnTrace } from "./ipc-conversation-trace";
 import { type ConversationNearPayment, isConversationNearPayment } from "./ipc-near-wallet";
 import { QUEUE_DELIVERY_STATUSES, type QueueDelivery } from "./ipc-queue";
+import { RGI_EMOJI_PATTERN } from "./reaction-pattern";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 import { type ConversationSkillSuggestion, isConversationSkillSuggestion } from "./skill-suggestion-events";
 import { type ConversationUiBlock, isConversationUiBlock } from "./ui-blocks";
@@ -180,8 +179,6 @@ export interface ConversationReaction {
   emoji: MessageReaction;
   actor: ConversationReactionActor;
 }
-
-const RGI_EMOJI_PATTERN = emojiRegex();
 
 export function isMessageReaction(value: unknown): value is MessageReaction {
   if (!isString(value)) return false;
