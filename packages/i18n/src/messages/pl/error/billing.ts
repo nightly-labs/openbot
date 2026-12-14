@@ -31,6 +31,7 @@ export const messages = {
     "Ten zakup wywołań aplikacji Google został zatrzymany. Wyślij go ponownie z nowym identyfikatorem żądania.",
   "error.billing.mediaContentRefused":
     "Kontrola bezpieczeństwa modelu odrzuciła prompt lub obrazy. Często odrzuca prawdziwe osoby, znane postacie, marki, przemoc i treści dla dorosłych. Zmień je i spróbuj ponownie. Nie użyto żadnych kredytów.",
+  "error.billing.mediaResultInvalid": "Model zwrócił plik, który nie jest obrazem ani filmem. Spróbuj innego modelu.",
   "error.billing.licenseOneUser": "Ta licencja obejmuje 1 użytkownika. Zmień ją na Team, aby dodać użytkowników.",
   "error.billing.licensePlanChange": "Tej licencji nie można zmienić na ten plan. Anuluj ją i kup nowy plan.",
   "error.billing.noLicense": "To konto nie ma licencji.",

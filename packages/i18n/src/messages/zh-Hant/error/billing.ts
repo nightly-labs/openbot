@@ -26,6 +26,7 @@ export const messages = {
   "error.billing.googleAppsBlockReleased": "此次 Google 應用呼叫次數的購買已停止。請使用新的請求 ID 重新發送。",
   "error.billing.mediaContentRefused":
     "模型的安全檢查拒絕了提示詞或圖片。它常常拒絕真實人物、知名角色、品牌、暴力和成人內容。請修改後重試。未使用任何點數。",
+  "error.billing.mediaResultInvalid": "模型返回的檔案不是圖片或影片。請換一個模型。",
   "error.billing.licenseOneUser": "該許可證只包含 1 位使用者。如需新增使用者，請改為團隊版。",
   "error.billing.licensePlanChange": "該許可證無法改為該方案。請取消它，然後購買新方案。",
   "error.billing.noLicense": "該帳戶沒有許可證。",

@@ -30,6 +30,8 @@ export const messages = {
     "Esta compra de llamadas a apps de Google se detuvo. Envíala de nuevo con un ID de solicitud nuevo.",
   "error.billing.mediaContentRefused":
     "El control de seguridad del modelo rechazó el prompt o las imágenes. Suele rechazar personas reales, personajes famosos, marcas, violencia y contenido para adultos. Cámbialos e inténtalo de nuevo. No se usaron créditos.",
+  "error.billing.mediaResultInvalid":
+    "El modelo devolvió un archivo que no es una imagen ni un video. Prueba con otro modelo.",
   "error.billing.licenseOneUser": "Esta licencia es para 1 usuario. Cámbiala a Team para añadir usuarios.",
   "error.billing.licensePlanChange": "Esta licencia no puede cambiar a ese plan. Cancélala y compra el plan nuevo.",
   "error.billing.noLicense": "Esta cuenta no tiene licencia.",

@@ -245,6 +245,30 @@ export function creditMediaInputType(bytes: Uint8Array): (typeof CREDIT_MEDIA_IN
   return CREDIT_MEDIA_INPUT_TYPES.find((type) => hasImageSignature(type, bytes)) ?? null;
 }
 
+export const CREDIT_MEDIA_OUTPUT_PREFIX_BYTES = 64;
+
+const UTF8_BOM = [0xef, 0xbb, 0xbf];
+const BLANK_BYTES: ReadonlySet<number> = new Set([0x09, 0x0a, 0x0c, 0x0d, 0x20]);
+const DOCUMENT_START_BYTES: ReadonlySet<number> = new Set([0x3c, 0x5b, 0x7b]);
+const MARKUP_MEDIA_TYPE = "image/svg+xml";
+
+function firstContentByte(bytes: Uint8Array): number | undefined {
+  const start = UTF8_BOM.every((value, index) => bytes[index] === value) ? UTF8_BOM.length : 0;
+  const end = Math.min(bytes.length, CREDIT_MEDIA_OUTPUT_PREFIX_BYTES);
+  for (let index = start; index < end; index += 1) {
+    const value = bytes[index];
+    if (value !== undefined && !BLANK_BYTES.has(value)) return value;
+  }
+  return undefined;
+}
+
+export function isCreditMediaOutput(mimeType: string, bytes: Uint8Array): boolean {
+  const first = firstContentByte(bytes);
+  if (first === undefined) return false;
+  const declared = mimeType.split(";")[0]?.trim().toLowerCase();
+  return declared === MARKUP_MEDIA_TYPE || !DOCUMENT_START_BYTES.has(first);
+}
+
 export function creditMediaRequiredInput(model: CreditMediaModel): CreditMediaInputRole | null {
   if (model.promptRequired) return null;
   return model.kind === "video" && model.frames > 0 ? "first" : "reference";

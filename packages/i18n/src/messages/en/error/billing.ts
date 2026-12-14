@@ -47,6 +47,8 @@ export const messages = defineMessages("error.billing", {
   "error.billing.mediaBusy": "Generation is busy now. Try again in a moment.",
   "error.billing.mediaJobNotFound": "This generation was not found.",
   "error.billing.mediaResultUnavailable": "The result of this generation is not available now. Try again later.",
+  "error.billing.mediaResultInvalid":
+    "The model sent back a file that is not an image or a video. Try a different model.",
   "error.billing.mediaSignInRequired": "Sign in or use a server to generate with credits.",
   "error.billing.licenseOneUser": "This license is for 1 user. Change it to Team to add users.",
   "error.billing.licensePlanChange": "This license cannot change to that plan. Cancel it and buy the new plan.",
