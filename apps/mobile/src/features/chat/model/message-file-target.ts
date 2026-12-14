@@ -41,7 +41,7 @@ export function messageFileDirectory(body: string): MessageFileDirectory | null 
 
 export function isMessageFileReference(text: string): boolean {
   const written = text.trim();
-  return isFileReference(written) && !webLink(written);
+  return isFileReference(written) && !webLink(written) && !isMaskedLinkTarget(written);
 }
 
 export function messageFileTarget(
