@@ -65,6 +65,8 @@ interface World {
   readonly service: HostedServerService;
   readonly plans: BillingService;
   readonly remote: RemoteControlPlane;
+  readonly noticed: RemoteControlPlane;
+  readonly synced: string[];
   readonly billing: EndedPlans;
   readonly notices: { flushes: number };
   readonly mainQueries: string[];
@@ -178,7 +180,43 @@ function world(ordered: boolean): World {
       ticketTruth: null,
       truthSource: null,
       membershipTruth: null,
-      ...(hostTruth ? { hostTruthD1: hostTruth } : {}),
+      ...(hostTruth ? { hostTruthDatabase: hostTruth } : {}),
+    },
+  );
+  const synced: string[] = [];
+  const noticed = new RemoteControlPlane(
+    {
+      DB: mainD1,
+      REMOTE_TICKET_PRIVATE_JWK: TICKET_PRIVATE_JWK,
+      REMOTE_TICKET_PUBLIC_JWKS: TICKET_PUBLIC_JWKS,
+      REMOTE_TICKET_KEY_ID: "ticket-1",
+    },
+    {
+      now: () => NOW,
+      sessionTruth: {
+        source: "d1",
+        activity: null,
+        read: null,
+        answer: () => Effect.succeed(null),
+        watch: () => Effect.succeed(null),
+        changedNow: (userIds) =>
+          Effect.sync(() => {
+            for (const userId of userIds) if (userId) synced.push(userId);
+          }),
+        readWait: () => ({ ms: 0, far: false, at: "test" }),
+        count: () => undefined,
+        verifyRead: () => undefined,
+        forget: () => Effect.void,
+        touched: () => undefined,
+        compareAuth: () => undefined,
+        compareWatch: () => undefined,
+        compareList: () => undefined,
+      },
+      hostTruth: null,
+      ticketTruth: null,
+      truthSource: null,
+      membershipTruth: null,
+      ...(hostTruth ? { hostTruthDatabase: hostTruth } : {}),
     },
   );
   return {
@@ -188,6 +226,8 @@ function world(ordered: boolean): World {
     service,
     plans,
     remote,
+    noticed,
+    synced,
     billing,
     notices,
     mainQueries,
@@ -1460,6 +1500,24 @@ async function issueTransferredOwnerSession() {
     { between, movedAfter },
   );
   moved.close();
+  const noticed = await ordered((state) => {
+    seed(state);
+    carol(state);
+  });
+  noticed.hooks.host = async (query) => {
+    if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
+    noticed.hooks.host = null;
+    secondTransfer(noticed);
+    noticed.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
+  };
+  const noticedExit = await run(noticed.noticed.issueTransferredOwnerSession("h1", MACHINE_TOKEN, PREVIOUS_TOKEN));
+  check(
+    "issueTransferredOwnerSession: a 409 after the revoke sends the session notice for the owner and the old owner",
+    failureCode(noticedExit) === "owner_session_superseded" &&
+      [OWNER, "from"].every((userId) => noticed.synced.includes(userId)),
+    { synced: noticed.synced, failure: failureCode(noticedExit) },
+  );
+  noticed.close();
 }
 
 async function startSession() {

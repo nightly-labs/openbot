@@ -795,8 +795,8 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 
 #### Main guard writes in `write` mode
 
-The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthD1` option
-of `RemoteControlPlane`, gate these writes, as in
+The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthDatabase`
+option of `RemoteControlPlane`, gate these writes, as in
 [Ordered writes in `write` mode](#ordered-writes-in-write-mode). The name `hostTruth` of
 `RemoteControlPlane` is already the host truth store. No code sets these options yet. Without them,
 each statement is the same SQL as before on the main D1, so production does not change. With them,
@@ -812,7 +812,7 @@ bookmarks) also use `HOST_DB`. Without the option, `hostD1(bindings)` gives `bin
 object as the main D1, so these statements do not change. No main D1 statement of the ordered path
 names a host table.
 
-With `hostTruthD1`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
+With `hostTruthDatabase`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
 `authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
 `hostD1(bindings)`, the same object as the main D1. The other host statements of `BillingService`
 and `RemoteControlPlane` still use the main D1; the `write` step moves them.
@@ -951,11 +951,11 @@ Failure and retry for each function:
   change (B to C) is written between the read and step 2, step 2 changes no row and the call
   returns 409; the next call reads owner C and the transfer to C.
 
-  A 409 after step 1 does not call `sessionTruth.changedNow`. So the session caches can keep the
-  sessions that step 1 revoked until their TTL ends. The other call, which changed the transfer,
-  calls `changedNow` for the same users when it succeeds. When no other call succeeds (a newer owner
-  change), the window stays until the TTL ends. The `write` step must send this notice on the 409, or
-  accept the window. The test has no session truth, so it does not check the notice.
+  A 409 of the ordered path also calls `sessionTruth.changedNow` for the owner and the old owner,
+  because step 1 revoked their sessions. So the session caches do not keep these sessions until
+  their TTL ends, also when no other call succeeds (a newer owner change). The batch path revokes
+  nothing on a 409, so it sends no notice. The test records the session truth sync of each user
+  after a 409.
 - `startSession` (`remote-control-plane.ts`, the insert of a new remote session): read on the main
   D1 if the account session is live. If not, only end the expired remote sessions of the user on
   `HOST_DB`; the call returns 401 `auth_session_revoked`, as in the batch path. If live, end the
@@ -1011,7 +1011,9 @@ It writes `.openbot-build/host-d1-main-guard/report.json`.
 #### Auth event outbox in `write` mode
 
 The `hostTruthDatabase` option of `RemoteControlPlane` and the `hostTruth` option of
-`SlackAppService` and `DiscordAppService` give `HOST_DB`. No code sets these options yet, because
+`SlackAppService` and `DiscordAppService` give `HOST_DB`. `RemoteControlPlane` has one option for
+`HOST_DB`: the same `hostTruthDatabase` gates the outbox, the main guard writes and the host reads,
+so the outbox and the ordered paths cannot use different databases. No code sets these options yet, because
 `write` is not a valid mode. Without them, each function runs its current batch on the main D1 with
 the same SQL, so production does not change.
 

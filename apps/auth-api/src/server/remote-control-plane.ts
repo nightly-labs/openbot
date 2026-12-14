@@ -1974,7 +1974,6 @@ class RemoteDependencies extends Context.Service<
   {
     database: D1Database;
     hosts: D1Database;
-    hostTruthD1: D1Database | null;
     hostTruthDatabase: D1Database | null;
     signer: RemoteTicketSigner;
     routeSigner: RouteSigner | null;
@@ -2075,11 +2074,11 @@ export class RemoteControlPlane {
       hostCredentials?: HostCredentialCache;
       hostState?: HostStateStore | null;
       hostTruth?: HostTruthStore | null;
-      hostTruthD1?: D1Database | null;
       ticketTruth?: TicketTruth | null;
       truthSource?: HostTruthSourceStore | null;
       membershipTruth?: MembershipTruth | null;
       hostTruthDatabase?: D1Database | null;
+      sessionTruth?: SessionTruth | null;
     } = {},
   ) {
     if (!bindings.REMOTE_TICKET_PRIVATE_JWK || !bindings.REMOTE_TICKET_PUBLIC_JWKS || !bindings.REMOTE_TICKET_KEY_ID) {
@@ -2107,7 +2106,12 @@ export class RemoteControlPlane {
     const fetcher: RemoteFetch = options.fetch ?? ((input, init) => fetch(input, init));
     const now = options.now ?? Date.now;
     const schedule = options.schedule ?? null;
-    const sessions = schedule ? sessionTruth(bindings, schedule, now) : null;
+    const sessions =
+      options.sessionTruth !== undefined
+        ? options.sessionTruth
+        : schedule
+          ? sessionTruth(bindings, schedule, now)
+          : null;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
     const tickets =
       options.ticketTruth !== undefined
@@ -2136,8 +2140,7 @@ export class RemoteControlPlane {
           : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
       database: this.#database,
-      hosts: options.hostTruthD1 ?? hostD1(bindings),
-      hostTruthD1: options.hostTruthD1 ?? null,
+      hosts: options.hostTruthDatabase ?? hostD1(bindings),
       hostTruthDatabase: options.hostTruthDatabase ?? null,
       signer: this.#signer,
       routeSigner,
@@ -3795,9 +3798,9 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
       const now = dependencies.now();
-      const hostTruthD1 = dependencies.hostTruthD1;
+      const hostTruthDatabase = dependencies.hostTruthDatabase;
       const transfer = yield* remoteCall(() =>
-        (hostTruthD1 ?? dependencies.database)
+        (hostTruthDatabase ?? dependencies.database)
           .prepare(
             `SELECT transfer_id, from_user_id, host_session_id FROM remote_owner_transfers
            WHERE host_id = ? AND status = 'accepted' AND to_user_id = ?
@@ -3830,9 +3833,9 @@ export class RemoteControlPlane {
         binds: [transfer.transfer_id, sessionId],
       };
       this.#authEvents().unleased = true;
-      const [claimed] = hostTruthD1
+      const [claimed] = hostTruthDatabase
         ? [
-            yield* this.#issueOrderedOwnerSession(hostTruthD1, {
+            yield* this.#issueOrderedOwnerSession(hostTruthDatabase, {
               transfer,
               hostId,
               ownerUserId: host.owner_user_id,
@@ -3881,6 +3884,8 @@ export class RemoteControlPlane {
             ]),
           );
       if (!d1Wrote(claimed)) {
+        if (hostTruthDatabase && dependencies.sessionTruth)
+          yield* dependencies.sessionTruth.changedNow([host.owner_user_id, transfer.from_user_id], now);
         return yield* new RemoteControlPlaneError(
           409,
           "owner_session_superseded",
@@ -4033,11 +4038,11 @@ export class RemoteControlPlane {
       if (current) return started(current.sessionId, current.expiresAt);
       const sessionId = crypto.randomUUID();
       const expiresAt = PERSISTENT_SESSION_EXPIRES_AT;
-      const hostTruthD1 = dependencies.hostTruthD1;
-      const [, insert] = hostTruthD1
+      const hostTruthDatabase = dependencies.hostTruthDatabase;
+      const [, insert] = hostTruthDatabase
         ? [
             null,
-            yield* this.#startOrderedSession(hostTruthD1, {
+            yield* this.#startOrderedSession(hostTruthDatabase, {
               sessionId,
               hostId,
               userId,
@@ -4100,7 +4105,7 @@ export class RemoteControlPlane {
   ).bind(this);
 
   readonly #startOrderedSession = Effect.fn("RemoteControlPlane.startOrderedSession")(function* (
-    hostTruthD1: D1Database,
+    hostTruthDatabase: D1Database,
     start: {
       sessionId: string;
       hostId: string;
@@ -4114,7 +4119,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const { sessionId, hostId, userId, now, authSessionHash } = start;
     const live = yield* accountSessionLive(dependencies.database, authSessionHash, userId, now);
-    const endExpired = hostTruthD1
+    const endExpired = hostTruthDatabase
       .prepare(
         "UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND expires_at <= ?",
       )
@@ -4124,9 +4129,9 @@ export class RemoteControlPlane {
       return null;
     }
     const [, insert] = yield* remoteCall(() =>
-      hostTruthD1.batch([
+      hostTruthDatabase.batch([
         endExpired,
-        hostTruthD1
+        hostTruthDatabase
           .prepare(
             `INSERT OR IGNORE INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -4137,7 +4142,7 @@ export class RemoteControlPlane {
     if (!insert || !d1Wrote(insert)) return null;
     if (yield* accountSessionLive(dependencies.database, authSessionHash, userId, now)) return insert;
     yield* remoteCall(() =>
-      hostTruthD1
+      hostTruthDatabase
         .prepare("UPDATE remote_sessions SET ended_at = ? WHERE session_id = ? AND ended_at IS NULL")
         .bind(now, sessionId)
         .run(),
@@ -4146,7 +4151,7 @@ export class RemoteControlPlane {
   });
 
   readonly #issueOrderedOwnerSession = Effect.fn("RemoteControlPlane.issueOrderedOwnerSession")(function* (
-    hostTruthD1: D1Database,
+    hostTruthDatabase: D1Database,
     issue: {
       transfer: { transfer_id: string; from_user_id: string; host_session_id: string | null };
       hostId: string;
@@ -4176,7 +4181,7 @@ export class RemoteControlPlane {
       ]),
     );
     const claimed = yield* remoteCall(() =>
-      hostTruthD1
+      hostTruthDatabase
         .prepare(
           `UPDATE remote_owner_transfers SET host_session_id = ?
            WHERE transfer_id = ? AND host_session_id IS ?
