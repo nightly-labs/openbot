@@ -2,13 +2,13 @@ import type { AgentDefaultChoice, AgentDefaultSetting, AgentDefaultsOverview } f
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
-import { agentDefaultOn, type useAgentDefaults } from "@/features/settings/model/agent-defaults";
+import { agentDefaultOn, type useAgentDefaults } from "@/features/servers/model/agent-defaults";
+import { SettingsNote } from "@/features/settings/components/settings-content";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { SaveError } from "@/shared/components/save-error";
 import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
-import { SettingsNote } from "./settings-content";
 
 const AVATAR_SIZE = 26;
 

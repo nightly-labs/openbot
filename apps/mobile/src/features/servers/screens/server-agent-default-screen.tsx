@@ -7,9 +7,7 @@ import {
   AgentDefaultsError,
   AgentDefaultsStatus,
   agentDefaultChoiceLabel,
-} from "@/features/settings/components/agent-defaults-parts";
-import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
+} from "@/features/servers/components/agent-defaults-parts";
 import {
   AGENT_DEFAULT_CHOICE_ORDER,
   type AgentDefaultsRow,
@@ -18,7 +16,9 @@ import {
   agentDefaultOn,
   agentDefaultSettingInfo,
   useAgentDefaults,
-} from "@/features/settings/model/agent-defaults";
+} from "@/features/servers/model/agent-defaults";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { type MobileText, useText } from "@/shared/lib/text";
@@ -61,7 +61,7 @@ function commonChoice(
   return first !== undefined && rest.every((choice) => choice === first) ? first : undefined;
 }
 
-export function AgentDefaultSettingScreen() {
+export function ServerAgentDefaultScreen() {
   const text = useText();
   const { t, format } = text;
   const { theme } = useUniwind();

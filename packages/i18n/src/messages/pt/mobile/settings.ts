@@ -632,15 +632,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Não foi possível remover o servidor de voz.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "O OpenBot transmite sua fala para a ElevenLabs com um token de uso único, e a ElevenLabs cobra na sua conta. A chave fica neste celular.",
-  "mobile.settings.agents.title": "Agentes",
-  "mobile.settings.agents.serversFooter":
-    "Escolha um servidor. Aqui aparecem só os servidores em que você é proprietário ou administrador.",
   "mobile.settings.agents.offline": "Conecte-se a este servidor para alterar as configurações dos agentes.",
   "mobile.settings.agents.loadFailed": "Não foi possível ler os agentes.",
   "mobile.settings.agents.defaults": "Padrões",
-  "mobile.settings.agents.defaultsFooter":
-    "Os agentes seguem estes padrões, a menos que você os altere para um agente.",
-  "mobile.settings.agents.value": "Padrão: {value}",
   "mobile.settings.agents.on": "Ligado",
   "mobile.settings.agents.off": "Desligado",
   "mobile.settings.agents.count": "Ligado para {on} de {total}",
