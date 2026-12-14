@@ -3032,6 +3032,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#store.agentLimit();
   }
 
+  backgroundCompactionChanged(enabled: boolean): void {
+    this.#compaction.backgroundCompactionChanged(enabled);
+  }
+
   turnLimitsChanged(): void {
     const agentIds = this.#store.list().map((agent) => agent.id);
     for (const agentId of agentIds) this.#tasks.changed(agentId);

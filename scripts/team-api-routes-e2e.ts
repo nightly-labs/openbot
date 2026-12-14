@@ -4122,6 +4122,7 @@ try {
       ),
       backgroundCompaction: backgroundCompactionControl(
         createBackgroundCompactionPreferenceStore(join(root, "background-compaction.json")),
+        () => {},
       ),
       promptSuggestions: promptSuggestionsControl(
         createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),

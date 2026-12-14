@@ -16,11 +16,16 @@ export function createBackgroundCompactionPreferenceStore(path: string): Backgro
 
 export type BackgroundCompactionControl = ReturnType<typeof backgroundCompactionControl>;
 
-export function backgroundCompactionControl(store: BackgroundCompactionPreferenceStore) {
+export function backgroundCompactionControl(
+  store: BackgroundCompactionPreferenceStore,
+  changed: (enabled: boolean) => void,
+) {
   return {
     get: () => store.get(),
     set: Effect.fn("BackgroundCompaction.set")(function* (enabled: boolean) {
-      return yield* store.set({ enabled });
+      const saved = yield* store.set({ enabled });
+      changed(saved.enabled);
+      return saved;
     }),
   };
 }

@@ -826,6 +826,10 @@ export class ContextCompaction {
     this.#background.forgetAgent(agentId);
   }
 
+  backgroundCompactionChanged(enabled: boolean): void {
+    if (!enabled) this.#background.dropAll();
+  }
+
   finish(agentId: string, threadId: string, status: string): void {
     const budget = this.#budgets.get(threadId);
     if (budget && status === "completed") budget.failedCompactions = 0;

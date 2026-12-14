@@ -60,6 +60,10 @@ export class BackgroundCompaction {
 
   ready(threadId: string): boolean {
     const preparation = this.#threads.get(threadId);
+    if (preparation && !this.#enabled()) {
+      this.drop(threadId);
+      return false;
+    }
     if (preparation?.phase !== "ready" || !preparation.client.applyPreparedCompaction) return false;
     if (preparation.client.holdsPreparedCompaction?.(threadId) !== false) return true;
     preparation.phase = "tried";
@@ -68,6 +72,10 @@ export class BackgroundCompaction {
 
   adopted(threadId: string): void {
     this.#forget(threadId);
+  }
+
+  dropAll(): void {
+    for (const threadId of [...this.#threads.keys()]) this.drop(threadId);
   }
 
   forgetAgent(agentId: string): void {
