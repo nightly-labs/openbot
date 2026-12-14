@@ -373,6 +373,7 @@ export interface TurnHooks {
     memoryCommitted: boolean,
   ): Effect.Effect<void>;
   turnStopped(agentId: string, taskId: string | null, turnId: string): boolean;
+  isStopping(): boolean;
   newChatRequested(agentId: string): boolean;
   hasOpenWait(agentId: string, deliveryIds: readonly string[]): boolean;
   closeRoutineSession(externalThreadId: string, archive?: boolean): Effect.Effect<void>;
@@ -707,6 +708,14 @@ export class TurnLifecycle {
 
   clearStopNote(threadId: string, sent: StopNote | undefined): void {
     if (sent !== undefined && this.#stopNotes.get(threadId) === sent) this.#stopNotes.delete(threadId);
+  }
+
+  #leftForRestartRecovery(agentId: string, threadId: string, turnId: string, reported: string): boolean {
+    return (
+      reported === "interrupted" &&
+      this.#hooks.isStopping() &&
+      !this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId)
+    );
   }
 
   #keepStopNote(agentId: string, threadId: string, turnId: string, status: string): void {
@@ -2347,8 +2356,9 @@ export class TurnLifecycle {
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
-        this.#releaseQuietAnswers(turnId);
         const reported = getString(turn, "status") ?? "completed";
+        if (this.#leftForRestartRecovery(agentId, threadId, turnId, reported)) return;
+        this.#releaseQuietAnswers(turnId);
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
