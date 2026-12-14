@@ -5,6 +5,7 @@ import {
 } from "@openbot/contracts/signal-protocol/auth-events";
 import { Effect, Result, Schema } from "effect";
 import { hmacSha256 } from "./crypto";
+import { replicaD1 } from "./observed-d1";
 import type { WorkerBindings } from "./types";
 
 export type AuthEventPushMode = "off" | "on";
@@ -24,6 +25,11 @@ const AUTH_EVENT_SEND_TIMEOUT_MS = 5_000;
 export type AuthEventFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 class AuthEventSendError extends Schema.TaggedError<AuthEventSendError>()("AuthEventSendError", {}) {}
+
+export class HostRemoteSessionEndError extends Schema.TaggedError<HostRemoteSessionEndError>()(
+  "HostRemoteSessionEndError",
+  {},
+) {}
 
 export interface EndedRemoteSession {
   readonly host_id: string;
@@ -47,7 +53,13 @@ export interface RemoteSessionEndPush {
     database: D1Database,
     sessions: readonly EndedRemoteSession[],
     now: number,
+    outbox?: AuthEventOutbox,
   ) => Effect.Effect<PushedSessionEnds>;
+}
+
+export interface RevokedAccountSession {
+  readonly user_id: string;
+  readonly token_hash: string;
 }
 
 export interface AuthEventSender {
@@ -101,6 +113,27 @@ export function boundRemoteSessions(revoking: string, binds: readonly (string | 
   };
 }
 
+export const REVOKED_ACCOUNT_SESSIONS_SQL =
+  "SELECT user_id, token_hash FROM auth_sessions WHERE id IN (SELECT value FROM json_each(?))";
+
+export function revokedAccountRemoteSessions(revoked: readonly RevokedAccountSession[]): RemoteSessionScope {
+  return {
+    where: `user_id IN (SELECT value FROM json_each(?)) AND ended_at IS NULL
+          AND (auth_session_hash IS NULL OR auth_session_hash IN (SELECT value FROM json_each(?)))`,
+    binds: [
+      JSON.stringify([...new Set(revoked.map((session) => session.user_id))]),
+      JSON.stringify([...new Set(revoked.map((session) => session.token_hash))]),
+    ],
+  };
+}
+
+export function listedRemoteSessions(sessionIds: readonly string[]): RemoteSessionScope {
+  return {
+    where: "session_id IN (SELECT value FROM json_each(?)) AND ended_at IS NULL",
+    binds: [JSON.stringify(sessionIds)],
+  };
+}
+
 export function userRemoteSessions(userId: string): RemoteSessionScope {
   return { where: "user_id = ? AND ended_at IS NULL", binds: [userId] };
 }
@@ -140,6 +173,32 @@ export function endRemoteSessionsStatement(
     .prepare(`UPDATE remote_sessions SET ended_at = ? WHERE ${scope.where} RETURNING host_id, session_id`)
     .bind(now, ...scope.binds);
 }
+
+function hostCall<A>(operation: () => Promise<A>): Effect.Effect<A, HostRemoteSessionEndError> {
+  return Effect.tryPromise({ try: operation, catch: () => new HostRemoteSessionEndError({}) });
+}
+
+export const endRemoteSessionsOnHost = Effect.fn("AuthEventPush.endRemoteSessionsOnHost")(function* (
+  hosts: D1Database,
+  push: RemoteSessionEndPush | null,
+  scope: RemoteSessionScope,
+  now: number,
+) {
+  const open = push
+    ? ((yield* hostCall(() => openRemoteSessionsStatement(replicaD1(hosts), scope).all<EndedRemoteSession>()))
+        .results ?? [])
+    : [];
+  const pushed = push ? yield* push.push(hosts, open, now, "host") : null;
+  const [missed, ended] = (yield* hostCall(() =>
+    hosts.batch<EndedRemoteSession>([
+      ...(pushed?.kept ?? []),
+      missedRemoteSessionEndsStatement(hosts, scope, open, now, "host"),
+      endRemoteSessionsStatement(hosts, scope, now),
+    ]),
+  )).slice(-2);
+  if (pushed) yield* pushed.committed((missed?.meta.changes ?? 0) > 0);
+  return ended?.results ?? [];
+});
 
 export const sendAuthEvent = Effect.fn("AuthEventPush.send")(function* (
   sender: Pick<AuthEventSender, "webhookSecret" | "fetch" | "now">,
