@@ -101,6 +101,7 @@ function sessionSource(session: ProbeSession): HostTruthSourceStore {
   return {
     host: () => Effect.succeed({ state: "unavailable" }),
     session: () => Effect.succeed(valid),
+    hostSessions: () => Effect.succeed(null),
     start: () => Effect.succeed({ state: "unavailable" }),
     end: () => Effect.succeed({ state: "unavailable" }),
     copy: () => Effect.void,

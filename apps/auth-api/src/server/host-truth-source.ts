@@ -5,6 +5,7 @@ import type {
   HostTruthEnded,
   HostTruthEndInput,
   HostTruthHost,
+  HostTruthHostSessionsAnswer,
   HostTruthSessionAnswer,
   HostTruthStarted,
   HostTruthStartInput,
@@ -16,6 +17,8 @@ const HOST_TRUTH_ANSWER_MAX_AGE_MS = 60_000;
 export const HOST_TRUTH_UNAVAILABLE_RETRY_S = 5;
 
 const OBJECT_CALL_LIMIT = "2 seconds";
+const JOINED_READ_UNSUPPORTED_MS = 60_000;
+const MISSING_RPC_METHOD = "The RPC receiver does not implement the method";
 
 export interface HostTruthSourceBindings {
   readonly HOST_STATE?: DurableObjectNamespace<HostState> | undefined;
@@ -26,10 +29,13 @@ export interface HostTruthSourceBindings {
 
 type Unavailable = { readonly state: "unavailable" };
 type ObjectReply<A> = A | { readonly state: "slow" | "failed" };
+type JoinedReply =
+  | { readonly state: "joined"; readonly answer: HostTruthHostSessionsAnswer }
+  | { readonly state: "slow" | "failed" | "unsupported" };
 
 type Valid<A> = Extract<A, { state: "valid" }>;
 
-type SourceHost =
+export type SourceHost =
   | { readonly state: "valid"; readonly host: HostTruthHost }
   | { readonly state: "deleted" }
   | Unavailable;
@@ -43,9 +49,19 @@ type SourceEnded =
   | { readonly state: "deleted" | "missing" | "foreign" | "forbidden" | "protected" }
   | Unavailable;
 
+export interface SourceHostSessions {
+  readonly host: SourceHost;
+  readonly sessions: ReadonlyMap<string, SourceSession>;
+}
+
 export interface HostTruthSourceStore {
   readonly host: (hostId: string, now: number) => Effect.Effect<SourceHost>;
   readonly session: (hostId: string, sessionId: string, now: number) => Effect.Effect<SourceSession>;
+  readonly hostSessions: (
+    hostId: string,
+    sessionIds: readonly string[],
+    now: number,
+  ) => Effect.Effect<SourceHostSessions | null>;
   readonly start: (input: HostTruthStartInput) => Effect.Effect<SourceStarted>;
   readonly end: (input: HostTruthEndInput) => Effect.Effect<SourceEnded>;
   readonly copy: (hostId: string) => Effect.Effect<void>;
@@ -104,6 +120,28 @@ function objectCall<A>(call: () => Promise<A>): Effect.Effect<ObjectReply<A>> {
   );
 }
 
+function missingRpcMethod(error: unknown): boolean {
+  return error instanceof TypeError && error.message.startsWith(MISSING_RPC_METHOD);
+}
+
+function joinedCall(call: () => Promise<HostTruthHostSessionsAnswer>): Effect.Effect<JoinedReply> {
+  return Effect.tryPromise({ try: call, catch: (error) => error }).pipe(
+    Effect.map((answer): JoinedReply => ({ state: "joined", answer })),
+    Effect.timeoutOrElse({
+      duration: OBJECT_CALL_LIMIT,
+      orElse: () => Effect.succeed<JoinedReply>({ state: "slow" }),
+    }),
+    Effect.catch((error) => Effect.succeed<JoinedReply>({ state: missingRpcMethod(error) ? "unsupported" : "failed" })),
+  );
+}
+
+function joinedNeedsRepair(reply: JoinedReply): boolean {
+  if (reply.state !== "joined") return false;
+  return needsRepair(reply.answer.host.state) || reply.answer.sessions.some((session) => needsRepair(session.state));
+}
+
+const joinedReadUnsupported = new WeakMap<DurableObjectNamespace<HostState>, number>();
+
 const UNAVAILABLE: Unavailable = { state: "unavailable" };
 
 function needsRepair(state: string): boolean {
@@ -145,9 +183,12 @@ export function hostTruthSourceStore(
     return yield* objectCall(call);
   });
 
-  const host = Effect.fn("HostTruthSource.host")(function* (hostId: string, now: number): Effect.fn.Return<SourceHost> {
+  const settleHost = Effect.fn("HostTruthSource.settleHost")(function* (
+    hostId: string,
+    reply: ObjectReply<HostTruthAnswer>,
+    now: number,
+  ): Effect.fn.Return<SourceHost> {
     const key = `host:${hostId}`;
-    const reply = yield* ask<HostTruthAnswer>(hostId, now, async () => await stub(hostId).readTruth());
     const state = reply.state;
     const answer: SourceHost | null =
       reply.state === "valid" ? { state: "valid", host: reply.host } : state === "deleted" ? { state } : null;
@@ -160,17 +201,18 @@ export function hostTruthSourceStore(
     return found ?? UNAVAILABLE;
   });
 
-  const session = Effect.fn("HostTruthSource.session")(function* (
+  const host = Effect.fn("HostTruthSource.host")(function* (hostId: string, now: number): Effect.fn.Return<SourceHost> {
+    const reply = yield* ask<HostTruthAnswer>(hostId, now, async () => await stub(hostId).readTruth());
+    return yield* settleHost(hostId, reply, now);
+  });
+
+  const settleSession = Effect.fn("HostTruthSource.settleSession")(function* (
     hostId: string,
     sessionId: string,
+    reply: ObjectReply<HostTruthSessionAnswer>,
     now: number,
   ): Effect.fn.Return<SourceSession> {
     const key = `session:${hostId}:${sessionId}`;
-    const reply = yield* ask<HostTruthSessionAnswer>(
-      hostId,
-      now,
-      async () => await stub(hostId).readTruthSession(sessionId, now),
-    );
     const state = reply.state;
     const answer: SourceSession | null =
       reply.state === "valid"
@@ -186,6 +228,54 @@ export function hostTruthSourceStore(
     const found: SourceSession | null = cached === null ? null : Option.getOrNull(decodeSession(cached));
     if (found?.state === "valid" && found.session.expires_at <= now) return { state: "closed" };
     return found ?? UNAVAILABLE;
+  });
+
+  const session = Effect.fn("HostTruthSource.session")(function* (
+    hostId: string,
+    sessionId: string,
+    now: number,
+  ): Effect.fn.Return<SourceSession> {
+    const reply = yield* ask<HostTruthSessionAnswer>(
+      hostId,
+      now,
+      async () => await stub(hostId).readTruthSession(sessionId, now),
+    );
+    return yield* settleSession(hostId, sessionId, reply, now);
+  });
+
+  const askJoined = Effect.fn("HostTruthSource.askJoined")(function* (
+    hostId: string,
+    sessionIds: readonly string[],
+    now: number,
+  ) {
+    const call = async () => await stub(hostId).readTruthHostSessions(sessionIds, now);
+    const first = yield* joinedCall(call);
+    if (!joinedNeedsRepair(first)) return first;
+    yield* options.repair(hostId, now);
+    return yield* joinedCall(call);
+  });
+
+  const hostSessions = Effect.fn("HostTruthSource.hostSessions")(function* (
+    hostId: string,
+    sessionIds: readonly string[],
+    now: number,
+  ): Effect.fn.Return<SourceHostSessions | null> {
+    const unsupportedUntil = joinedReadUnsupported.get(namespace);
+    if (unsupportedUntil !== undefined && now < unsupportedUntil) return null;
+    const uniqueIds = [...new Set(sessionIds)];
+    const reply = yield* askJoined(hostId, uniqueIds, now);
+    if (reply.state === "unsupported") {
+      joinedReadUnsupported.set(namespace, now + JOINED_READ_UNSUPPORTED_MS);
+      return null;
+    }
+    const joined = reply.state === "joined" ? reply.answer : null;
+    const missed: ObjectReply<never> = { state: reply.state === "slow" ? "slow" : "failed" };
+    const hostAnswer = yield* settleHost(hostId, joined?.host ?? missed, now);
+    const sessions = new Map<string, SourceSession>();
+    for (const [index, sessionId] of uniqueIds.entries()) {
+      sessions.set(sessionId, yield* settleSession(hostId, sessionId, joined?.sessions[index] ?? missed, now));
+    }
+    return { host: hostAnswer, sessions };
   });
 
   const start = Effect.fn("HostTruthSource.start")(function* (
@@ -230,5 +320,5 @@ export function hostTruthSourceStore(
     yield* objectCall(async () => await stub(hostId).flushTruth());
   });
 
-  return { host, session, start, end, copy };
+  return { host, session, hostSessions, start, end, copy };
 }

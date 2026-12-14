@@ -5,7 +5,13 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
-import type { D1Session, ProbeObjectState, ProbeOptions, ProbeRequest } from "./host-truth-source-worker";
+import type {
+  D1Session,
+  ProbeClaimSession,
+  ProbeObjectState,
+  ProbeOptions,
+  ProbeRequest,
+} from "./host-truth-source-worker";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -34,6 +40,10 @@ interface ProbeResult {
   object?: ProbeObjectState;
   sessions?: D1Session[];
   endedSessions?: string[];
+  open?: boolean;
+  revoked?: boolean | null;
+  valid?: boolean[];
+  objectCalls: string[];
   background: number;
   d1: D1Call[];
   backgroundD1: D1Call[];
@@ -62,6 +72,8 @@ const HOSTS = [
   "h-delete",
   "h-fresh",
   "h-elsewhere",
+  "h-joined",
+  "h-old",
 ] as const;
 
 function seedSql(usedAt: number): string {
@@ -98,7 +110,13 @@ async function ticketKeys() {
   };
 }
 
-const OBJECT_CLASSES = ["SourceHostState", "FastOutboxHostState", "SwitchHostState", "DownHostState"] as const;
+const OBJECT_CLASSES = [
+  "SourceHostState",
+  "FastOutboxHostState",
+  "SwitchHostState",
+  "DownHostState",
+  "OldHostState",
+] as const;
 
 async function startProbe(vars: Record<string, string>) {
   const work = join(OUT, "probe");
@@ -122,6 +140,7 @@ async function startProbe(vars: Record<string, string>) {
           { name: "FAST_HOST_STATE", class_name: "FastOutboxHostState" },
           { name: "SWITCH_HOST_STATE", class_name: "SwitchHostState" },
           { name: "DOWN_HOST_STATE", class_name: "DownHostState" },
+          { name: "OLD_HOST_STATE", class_name: "OldHostState" },
           { name: "ACCOUNT_LIVE", class_name: "ProbeAccountLive" },
         ],
       },
@@ -217,6 +236,41 @@ const once = (events: string[], sessionId: string | undefined) =>
 
 const open = (sessions: D1Session[]) =>
   sessions.filter((session) => session.ended_at === null).map((s) => s.session_id);
+
+const READ_CALLS = new Set(["readTruth", "readTruthSession", "readTruthHostSessions"]);
+const reads = (result: ProbeResult) => result.objectCalls.filter((name) => READ_CALLS.has(name));
+
+const hostSession = (
+  options: ProbeOptions,
+  hostId: string,
+  sessionId: string,
+  path: "joined" | "split",
+  extra: { token?: string; revokeBetween?: string } = {},
+) =>
+  call(options, {
+    op: "host-session",
+    hostId,
+    token: extra.token ?? `token-${hostId}`,
+    sessionId,
+    path,
+    ...(extra.revokeBetween === undefined ? {} : { revokeBetween: extra.revokeBetween }),
+  });
+
+const validateBatch = (options: ProbeOptions, hostIds: string[], sessions: ProbeClaimSession[]) =>
+  call(options, { op: "validate-batch", hostIds, sessions });
+
+const answerOf = (result: ProbeResult) => ({
+  ok: result.ok,
+  status: result.status,
+  code: result.code,
+  open: result.open,
+  valid: result.valid,
+});
+
+const sameAnswer = (left: ProbeResult, right: ProbeResult) =>
+  JSON.stringify(answerOf(left)) === JSON.stringify(answerOf(right));
+
+const counted = (result: ProbeResult) => ({ ...answerOf(result), objectReads: reads(result) });
 
 try {
   const warm = await start(OBJECT, "a", "h-quiet");
@@ -487,6 +541,140 @@ try {
       ticket: summary(elsewhereTicket),
       objectDown: summary(elsewhereDown),
       otherUser: summary(elsewhereStranger),
+    },
+  );
+
+  const joinedA = await start(OBJECT, "a", "h-joined");
+  const joinedB = await start(OBJECT, "b", "h-joined");
+  const joinedC = await start(OBJECT, "c", "h-joined");
+  const sessionA = joinedA.sessionId ?? "";
+  const notifyCases = [
+    { name: "open session", sessionId: sessionA, token: undefined },
+    { name: "unknown session", sessionId: "missing-session", token: undefined },
+    { name: "wrong host credential", sessionId: sessionA, token: "token-wrong" },
+  ];
+  const joinedRowsBefore = (await objectState(OBJECT, "h-joined")).rowsWritten;
+  const notifyPairs = [];
+  for (const notifyCase of notifyCases) {
+    const extra = notifyCase.token === undefined ? {} : { token: notifyCase.token };
+    const joined = await hostSession(OBJECT, "h-joined", notifyCase.sessionId, "joined", extra);
+    const split = await hostSession(OBJECT, "h-joined", notifyCase.sessionId, "split", extra);
+    notifyPairs.push({ name: notifyCase.name, joined, split });
+  }
+  const joinedRowsWritten = (await objectState(OBJECT, "h-joined")).rowsWritten - joinedRowsBefore;
+  const [openPair, unknownPair, wrongPair] = notifyPairs;
+  check(
+    "joined read: a notification check makes 1 object call in place of 2 and writes 0 object rows, with the same answers as the two-call path",
+    joinedA.ok &&
+      openPair !== undefined &&
+      unknownPair !== undefined &&
+      wrongPair !== undefined &&
+      notifyPairs.every((pair) => sameAnswer(pair.joined, pair.split)) &&
+      openPair.joined.open === true &&
+      unknownPair.joined.open === false &&
+      wrongPair.joined.status === 401 &&
+      JSON.stringify(reads(openPair.joined)) === JSON.stringify(["readTruthHostSessions"]) &&
+      JSON.stringify(reads(openPair.split)) === JSON.stringify(["readTruth", "readTruthSession"]) &&
+      reads(unknownPair.joined).length === 1 &&
+      reads(unknownPair.split).length === 2 &&
+      joinedRowsWritten === 0,
+    {
+      objectRowsWritten: joinedRowsWritten,
+      cases: notifyPairs.map((pair) => ({ name: pair.name, joined: counted(pair.joined), split: counted(pair.split) })),
+    },
+  );
+
+  const batchHosts = ["h-joined", "h-quiet"];
+  const batchSessions: ProbeClaimSession[] = [
+    { hostId: "h-joined", sessionId: sessionA },
+    { hostId: "h-joined", sessionId: joinedB.sessionId ?? "" },
+    { hostId: "h-joined", sessionId: "missing-session" },
+  ];
+  const HIDDEN: ProbeOptions = { ...OBJECT, joined: "hidden" };
+  const batchJoined = await validateBatch(OBJECT, batchHosts, batchSessions);
+  const batchFirstFallback = await validateBatch(HIDDEN, batchHosts, batchSessions);
+  const batchSplit = await validateBatch(HIDDEN, batchHosts, batchSessions);
+  const countOf = (result: ProbeResult, name: string) => reads(result).filter((read) => read === name).length;
+  check(
+    "joined read: a validate-batch call makes 1 object call for each host in place of 1 + N, with the same answers",
+    batchJoined.ok &&
+      JSON.stringify(batchJoined.valid) === JSON.stringify([true, true, true, true, false]) &&
+      sameAnswer(batchJoined, batchSplit) &&
+      sameAnswer(batchJoined, batchFirstFallback) &&
+      countOf(batchJoined, "readTruthHostSessions") === 1 &&
+      countOf(batchJoined, "readTruth") === 1 &&
+      countOf(batchJoined, "readTruthSession") === 0 &&
+      countOf(batchSplit, "readTruthHostSessions") === 0 &&
+      countOf(batchSplit, "readTruth") === 2 &&
+      countOf(batchSplit, "readTruthSession") === 3,
+    { joined: counted(batchJoined), firstFallback: counted(batchFirstFallback), split: counted(batchSplit) },
+  );
+
+  const joinedBefore = await hostSession(OBJECT, "h-joined", joinedC.sessionId ?? "", "joined");
+  const joinedRevoked = await hostSession(OBJECT, "h-joined", joinedC.sessionId ?? "", "joined", {
+    revokeBetween: "c",
+  });
+  const splitBefore = await hostSession(OBJECT, "h-joined", joinedB.sessionId ?? "", "split");
+  const splitRevoked = await hostSession(OBJECT, "h-joined", joinedB.sessionId ?? "", "split", {
+    revokeBetween: "b",
+  });
+  check(
+    "joined read: a sign-in revoke between the object read and the send check still refuses, as on the two-call path",
+    joinedC.ok &&
+      joinedB.ok &&
+      joinedBefore.open === true &&
+      splitBefore.open === true &&
+      joinedRevoked.ok &&
+      joinedRevoked.revoked === true &&
+      joinedRevoked.open === false &&
+      splitRevoked.ok &&
+      splitRevoked.revoked === true &&
+      splitRevoked.open === false,
+    {
+      joined: { before: counted(joinedBefore), revoked: counted(joinedRevoked) },
+      split: { before: counted(splitBefore), revoked: counted(splitRevoked) },
+    },
+  );
+
+  const OLD: ProbeOptions = { source: "object", object: "old" };
+  const OLD_LATER: ProbeOptions = { ...OLD, clockOffsetMs: ANSWER_MAX_AGE_MS + 1_000 };
+  const oldStart = await start(OLD, "a", "h-old");
+  const oldSession = oldStart.sessionId ?? "";
+  const oldFirst = await hostSession(OLD, "h-old", oldSession, "joined");
+  const oldSecond = await hostSession(OLD, "h-old", oldSession, "joined");
+  const oldWrong = await hostSession(OLD, "h-old", oldSession, "joined", { token: "token-wrong" });
+  const oldBatch = await validateBatch(
+    OLD,
+    ["h-old"],
+    [
+      { hostId: "h-old", sessionId: oldSession },
+      { hostId: "h-old", sessionId: "missing-session" },
+    ],
+  );
+  const oldLater = await hostSession(OLD_LATER, "h-old", oldSession, "joined");
+  const oldSplit = await hostSession(OLD, "h-old", oldSession, "split");
+  check(
+    "old object Worker: a caller without the new method on the object uses the two old calls and gets the same answers",
+    oldStart.ok &&
+      oldFirst.ok &&
+      oldFirst.open === true &&
+      sameAnswer(oldFirst, oldSplit) &&
+      JSON.stringify(reads(oldFirst)) === JSON.stringify(["readTruthHostSessions", "readTruth", "readTruthSession"]) &&
+      JSON.stringify(reads(oldSecond)) === JSON.stringify(["readTruth", "readTruthSession"]) &&
+      oldSecond.open === true &&
+      oldWrong.status === 401 &&
+      oldBatch.ok &&
+      JSON.stringify(oldBatch.valid) === JSON.stringify([true, true, false]) &&
+      countOf(oldBatch, "readTruthHostSessions") === 0 &&
+      oldLater.open === true &&
+      countOf(oldLater, "readTruthHostSessions") === 1,
+    {
+      first: counted(oldFirst),
+      second: counted(oldSecond),
+      wrongCredential: counted(oldWrong),
+      batch: counted(oldBatch),
+      after60Seconds: counted(oldLater),
+      split: counted(oldSplit),
     },
   );
 } finally {

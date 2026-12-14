@@ -478,6 +478,32 @@ That cache is on only with `TRUTH_LOCAL_CACHE` `on`, so the outage fallback woul
 off. It has no isolate copy, so each object answer would add a Cache API write. Its `host:` key
 already holds another value in `read` mode.
 
+### Joined host and session read
+
+When one request needs the host credential and one or more sessions of the same host, the Worker
+asks HostState once: `readTruthHostSessions(sessionIds, now)` gives the `readTruth` answer and the
+`readTruthSession` answer of each session, in the order of the IDs. `hostSessions` in
+`host-truth-source.ts` applies the same rules to each answer as the two old calls: the 2 s limit,
+one inline sync for `unsynced` and `stale`, and the cached answer when the object does not answer.
+
+| Request | Old object calls | Object calls now |
+| --- | --- | --- |
+| Push to a phone (`notification`, `android-notification`, `android-live-update`) when the isolate does not know the credential | 2 (`readTruth`, `readTruthSession`) | 1 |
+| Push to a phone when the isolate knows the credential | 1 (`readTruthSession`) | 1 (`readTruthSession`) |
+| `validate-batch`, for each host with more than one claim (host claim and session claims) | 1 + N | 1 |
+| `validate-batch`, a host with one claim | 1 | 1 (the old call) |
+
+The push routes keep their order of answers: 401 for a bad credential, then 503 when the relay is
+off, 429 for the rate limit, and 410 when the session is not open. The joined read happens before
+the rate limit check. The sign-in check (`#objectSessionsLive`) still happens after the rate limit
+check, so a sign-in revoke between the read and the send still refuses.
+
+The objects Worker is deployed before the account Worker. An account Worker can still call an
+objects Worker that does not have the method, for example during a rollback of the objects Worker.
+The runtime then throws a `TypeError` ("The RPC receiver does not implement the method"). The
+Worker then uses the two old calls, and does not try the joined read from this isolate for 60 s.
+Other errors and a slow answer follow the usual rules above.
+
 ### Session lookup for a ticket
 
 The session ticket request has no host ID. The Worker first reads the session directory of its
