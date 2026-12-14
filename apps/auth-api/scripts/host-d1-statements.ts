@@ -25,7 +25,10 @@ const COMPANY_USERS =
   "Writes the user and the company user together. In write mode, write the user first, then the company user; a retry completes it.";
 const ORDERED_WRITES_TEST = "host-d1-ordered-writes";
 const TRUTH_COPY =
-  "Copies host truth with the auth state of each session. Before write mode, read the auth state first, then write the copy with the read values.";
+  "Copies host truth with the auth state of each session. In write mode, read the auth state first, then write the copy with the read values.";
+const TRUTH_COPY_EVENTS =
+  "Writes the end events of the truth copy from the copied sessions. In write mode, the end events come from the copy result, with fixed event ids.";
+const TRUTH_COPY_TEST = "host-d1-truth-copy-order";
 const APPS_ROWS =
   "Writes Apps D1 rows from host rows. Before write mode, read the host rows first, then write the ids to Apps D1.";
 
@@ -59,9 +62,21 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   },
   { key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae", reason: MOBILE_REDEEM },
   { key: "src/server/discord-app.ts#batch:cb78a7b0ff8a", reason: AUTH_EVENTS },
-  { key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2", reason: TRUTH_COPY },
-  { key: "src/server/host-truth-outbox.ts#statement:4df21b1ff778", reason: AUTH_EVENTS },
-  { key: "src/server/host-truth-outbox.ts#statement:730a85f21afb", reason: AUTH_EVENTS },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2",
+    reason: TRUTH_COPY,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:4df21b1ff778",
+    reason: TRUTH_COPY_EVENTS,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:730a85f21afb",
+    reason: TRUTH_COPY_EVENTS,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
   { key: "src/server/hosted-server-service.ts#batch:6c966d45d35e", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#batch:d2acb4053fd6", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#statement:04ea549985c2", reason: MAIN_GUARD },
