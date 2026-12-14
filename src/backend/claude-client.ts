@@ -149,6 +149,7 @@ import {
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  providerMcpServerName,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
@@ -415,6 +416,8 @@ interface ActiveTurn {
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
   toolCalls: Map<string, { name: string; input: Record<string, string> }>;
+  mcpFormToolCalls: Map<string, AbortController>;
+  endedToolNames: Set<string>;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
@@ -2505,6 +2508,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
       toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
+      mcpFormToolCalls: new Map(),
+      endedToolNames: new Set<string>(),
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
@@ -3152,6 +3157,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         const call = turn.toolCalls.get(toolCallId);
         if (!call) continue;
         turn.toolCalls.delete(toolCallId);
+        turn.endedToolNames.add(call.name);
+        turn.mcpFormToolCalls.get(toolCallId)?.abort();
+        turn.mcpFormToolCalls.delete(toolCallId);
         if (turn.toolCalls.size === 0) turn.modelStep = "working";
         this.#emitToolCall(
           runtime,
@@ -3996,13 +4004,22 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     request: Parameters<OnElicitation>[0],
     signal: AbortSignal,
   ): Effect.fn.Return<ElicitationResult> {
+    const turn = this.#threads.get(threadId)?.activeTurn ?? null;
+    const form = request.mode !== "url";
+    const prefix = claudeMcpToolPrefix(request.serverName);
+    const serverCalls = turn ? [...turn.toolCalls].filter(([, call]) => call.name.startsWith(prefix)) : [];
+    if (form && turn && serverCalls.length === 0 && [...turn.endedToolNames].some((name) => name.startsWith(prefix)))
+      return { action: "cancel" };
+    const toolCallEnded = new AbortController();
+    const toolCallId = form && serverCalls.length === 1 ? (serverCalls[0]?.[0] ?? null) : null;
+    if (turn && toolCallId) turn.mcpFormToolCalls.set(toolCallId, toolCallEnded);
     const result = yield* this.#awaitPerson(
       threadId,
       this.#serverRequests.call(
         "mcpServer/elicitation/request",
         {
           threadId,
-          turnId: this.#threads.get(threadId)?.activeTurn?.id ?? randomUUID(),
+          turnId: turn?.id ?? randomUUID(),
           serverName: request.serverName,
           mode: request.mode ?? "form",
           message: request.message,
@@ -4010,9 +4027,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           url: request.url ?? null,
           elicitationId: request.elicitationId ?? null,
         },
-        signal,
+        AbortSignal.any([signal, toolCallEnded.signal]),
       ),
-    ).pipe(Effect.orElseSucceed(() => ({ action: "cancel" })));
+    ).pipe(
+      Effect.orElseSucceed(() => ({ action: "cancel" })),
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (turn && toolCallId && turn.mcpFormToolCalls.get(toolCallId) === toolCallEnded)
+            turn.mcpFormToolCalls.delete(toolCallId);
+        }),
+      ),
+    );
     const action = getString(result, "action");
     if (action !== "accept") return { action: action === "decline" ? "decline" : "cancel" };
     const content: NonNullable<ElicitationResult["content"]> = {};
@@ -4964,6 +4989,12 @@ function claudeStepTarget(name: string, input: unknown): Record<string, string> 
     ...(query ? { query } : {}),
     ...(url ? { url } : {}),
   };
+}
+
+function claudeMcpToolPrefix(serverName: string): string {
+  const name = providerMcpServerName(serverName);
+  const shown = serverName.startsWith("claude.ai ") ? name.replace(/_+/gu, "_").replace(/^_|_$/gu, "") : name;
+  return `mcp__${shown}__`;
 }
 
 function completedToolInput(input: unknown): Record<string, string> {
