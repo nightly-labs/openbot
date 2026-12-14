@@ -55,6 +55,30 @@ export function calendarHourOf(instant: Date, timeZone: string): number {
   return wallClock(instant, timeZone).hour;
 }
 
+export function calendarMinutesOfDay(instant: Date, timeZone: string): number {
+  const clock = wallClock(instant, timeZone);
+  return clock.hour * 60 + clock.minute;
+}
+
+export function calendarHourExists(day: CalendarDay, hour: number, timeZone: string): boolean {
+  const year = Number.parseInt(day.slice(0, 4), 10);
+  const month = Number.parseInt(day.slice(5, 7), 10);
+  const date = Number.parseInt(day.slice(8, 10), 10);
+  const baseUtc = Date.UTC(year, month - 1, date, hour, 0);
+  const offsets = [
+    zoneOffsetMinutes(calendarDayDate(addCalendarDays(day, -1)), timeZone),
+    zoneOffsetMinutes(calendarDayDate(day), timeZone),
+    zoneOffsetMinutes(calendarDayDate(addCalendarDays(day, 1)), timeZone),
+  ];
+  for (const offset of offsets) {
+    const clock = wallClock(new Date(baseUtc - offset * 60_000), timeZone);
+    if (clock.year === year && clock.month === month && clock.day === date && clock.hour === hour) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function calendarDayDate(day: CalendarDay): Date {
   return new Date(`${day}T12:00:00.000Z`);
 }
@@ -85,9 +109,10 @@ export function calendarDays(first: CalendarDay, count: number): CalendarDay[] {
 }
 
 function zoneOffsetMinutes(instant: Date, timeZone: string): number {
-  const clock = wallClock(instant, timeZone);
+  const floored = Math.floor(instant.getTime() / 60_000) * 60_000;
+  const clock = wallClock(new Date(floored), timeZone);
   const asUtc = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute);
-  return Math.round((asUtc - instant.getTime()) / 60_000);
+  return Math.round((asUtc - floored) / 60_000);
 }
 
 export function clockChangeDay(days: readonly CalendarDay[], timeZone: string): CalendarDay | null {
