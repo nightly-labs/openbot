@@ -91,24 +91,14 @@ async function turnItems(
   text: string,
   expectedError: string | null = null,
 ): Promise<CompletedItem[]> {
-  const items: CompletedItem[] = [];
-  const listener = (notification: { method: string; params?: unknown }) => {
-    if (notification.method !== "item/completed" || !isRecord(notification.params)) return;
-    if (getString(notification.params, "threadId") !== thread || !isRecord(notification.params.item)) return;
-    items.push({
-      id: getString(notification.params.item, "id"),
-      phase: getString(notification.params.item, "phase"),
-      text: getString(notification.params.item, "text"),
-    });
-  };
-  client.on("notification", listener);
+  const recorded = recordItems(client, thread);
   try {
     const turn = await runTurn(client, thread, { text });
     assert.equal(turn.error, expectedError, `${text}: the turn error`);
   } finally {
-    client.off("notification", listener);
+    recorded.stop();
   }
-  return items;
+  return recorded.items;
 }
 
 try {
