@@ -39,7 +39,13 @@ import {
   mcpAgentParam,
   usableMcpServers,
 } from "./mcp-provider-shapes";
-import { mcpSecretValues, redactMcpModelText, redactMcpRecord, redactMcpValues } from "./mcp-redaction";
+import {
+  mcpModelTextValues,
+  mcpSecretValues,
+  redactMcpModelText,
+  redactMcpRecord,
+  redactMcpValues,
+} from "./mcp-redaction";
 import type { CustomProviderSource } from "./opencode-config";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
@@ -310,8 +316,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #secretValues(): string[] {
-    const values = [...this.#secrets, ...mcpSecretValues(this.options.mcpServers?.() ?? [])];
-    return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
+    return withJsonForms([...this.#secrets, ...mcpSecretValues(this.options.mcpServers?.() ?? [])]);
+  }
+
+  #modelTextValues(): string[] {
+    return withJsonForms([...this.#secrets, ...mcpModelTextValues(this.options.mcpServers?.() ?? [])]);
   }
 
   readonly stop = Effect.fn("PiAgentClient.stop")(function* (this: PiAgentClient) {
@@ -1438,24 +1447,29 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   #safeParams(method: string, params: DynamicRecord): LogValue {
-    const values = this.#secretValues();
-    const safe = withOwnIds(redactMcpRecord(params, values), params);
+    const safe = withOwnIds(redactMcpRecord(params, this.#secretValues()), params);
     if (!isRecord(safe)) return safe;
     const delta = MODEL_TEXT_DELTAS.has(method) && isString(params.delta) ? params.delta : null;
+    const modelTextValues = this.#modelTextValues();
     return {
       ...safe,
-      ...(delta === null ? {} : { delta: redactMcpModelText(delta, values) }),
-      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, values) } : {}),
+      ...(delta === null ? {} : { delta: redactMcpModelText(delta, modelTextValues) }),
+      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, modelTextValues) } : {}),
     };
   }
 
   #safeItems(items: ThreadItem[]): ThreadItem[] {
     const values = this.#secretValues();
+    const modelTextValues = this.#modelTextValues();
     return items.flatMap((item) => {
-      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
+      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, modelTextValues);
       return isRecord(value) && isString(value.type) ? [{ ...value, type: value.type }] : [];
     });
   }
+}
+
+function withJsonForms(values: readonly string[]): string[] {
+  return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
 }
 
 const MODEL_TEXT_ITEMS = new Set(["agentMessage", "reasoning"]);

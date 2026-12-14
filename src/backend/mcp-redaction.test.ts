@@ -5,7 +5,8 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mcpSecretValues, redactMcpModelText, redactMcpRecord } from "./mcp-redaction";
+import { McpHandoffLog } from "./mcp-handoff-log";
+import { mcpModelTextValues, mcpSecretValues, redactMcpModelText, redactMcpRecord } from "./mcp-redaction";
 import { piCustomEndpointSecrets } from "./pi-custom-endpoints";
 import { createPiMcpExtension } from "./pi-mcp";
 
@@ -225,5 +226,77 @@ describe("mcpSecretValues", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe("mcpModelTextValues", () => {
+  const link = "https://n8n.example.org/webhook/form-intake/3f9c2a7e1b4d4e8fa0c6";
+  const n8n = (env: McpServerConfig["env"], headers: McpServerConfig["headers"] = []): McpServerConfig => ({
+    id: "n8n",
+    name: "n8n",
+    transport: "stdio",
+    enabled: true,
+    command: "npx",
+    args: ["-y", "n8n-mcp"],
+    env,
+    envPassthrough: [],
+    workingDirectory: "",
+    url: "",
+    headers,
+  });
+  const reply = (configs: McpServerConfig[]) =>
+    redactMcpModelText(`Open ${link} or [the form](${link}).`, mcpModelTextValues(configs));
+
+  it("keeps a link to a saved server address in a reply", () => {
+    for (const value of ["https://n8n.example.org/", "https://n8n.example.org"]) {
+      const configs = [n8n([{ key: "N8N_API_URL", value }])];
+      expect(reply(configs)).toBe(`Open ${link} or [the form](${link}).`);
+      expect(JSON.stringify(redactMcpRecord({ text: link }, mcpSecretValues(configs)))).not.toContain(
+        "n8n.example.org",
+      );
+    }
+  });
+
+  it("masks a saved address that holds a path, a query, a fragment or a password", () => {
+    for (const value of [
+      "https://n8n.example.org/webhook",
+      "https://n8n.example.org/?key=s3cr3t-value",
+      "https://n8n.example.org/#s3cr3t-value",
+      "https://user:s3cr3t-value@n8n.example.org/",
+      "https://N8N.example.org/",
+      "ftp://n8n.example.org/",
+    ]) {
+      expect(mcpModelTextValues([n8n([{ key: "N8N_API_URL", value }])])).toEqual([value]);
+    }
+  });
+
+  it("masks a server address under a secret name, also when another app saves it under a plain name", () => {
+    const value = "https://n8n.example.org/";
+    expect(mcpModelTextValues([n8n([{ key: "N8N_API_TOKEN", value }])])).toEqual([value]);
+    expect(mcpModelTextValues([n8n([], [{ key: "Authorization", value }])])).toEqual([value]);
+    expect(mcpModelTextValues([n8n([{ key: "N8N_API_URL", value }]), n8n([{ key: "N8N_API_KEY", value }])])).toEqual([
+      value,
+    ]);
+  });
+
+  it("keeps the other values of the app masked in a reply", () => {
+    const configs = [
+      n8n([
+        { key: "N8N_API_URL", value: "https://n8n.example.org/" },
+        { key: "N8N_API_KEY", value: "eyJhbGciOiJIUzI1NiJ9.abc.def" },
+        { key: "MCP_MODE", value: "stdio" },
+      ]),
+    ];
+    expect(mcpModelTextValues(configs)).toEqual(["eyJhbGciOiJIUzI1NiJ9.abc.def", "stdio"]);
+  });
+
+  it("keeps the handoff log and its tokens masked", () => {
+    const value = "https://n8n.example.org/";
+    const handoff = new McpHandoffLog();
+    handoff.record([n8n([{ key: "N8N_API_URL", value }])]);
+    expect(handoff.values()).toEqual([value]);
+    expect(handoff.modelTextValues()).toEqual([]);
+    handoff.recordSecret(value);
+    expect(handoff.modelTextValues()).toEqual([value]);
   });
 });

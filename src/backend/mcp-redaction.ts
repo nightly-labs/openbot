@@ -84,6 +84,35 @@ export function mcpSecretValues(configs: readonly McpServerConfig[]): string[] {
   return [...values].filter((value) => value.length >= 4);
 }
 
+export function mcpModelTextValues(configs: readonly McpServerConfig[]): string[] {
+  const shown = shownServerOrigins(configs);
+  return mcpSecretValues(configs).filter((value) => !shown.has(value));
+}
+
+function shownServerOrigins(configs: readonly McpServerConfig[]): Set<string> {
+  const origins = new Set<string>();
+  const masked = new Set<string>();
+  for (const config of configs) {
+    const named: [string, string][] = [
+      ...Object.entries(mcpEnvironment(config)),
+      ...config.headers.map((pair): [string, string] => [pair.key, pair.value]),
+    ];
+    for (const [name, value] of named) {
+      if (!isSecretName(name) && isServerOrigin(value)) origins.add(value);
+      else masked.add(value);
+    }
+    for (const value of urlQueryValues(config.url)) masked.add(value);
+  }
+  for (const value of masked) origins.delete(value);
+  return origins;
+}
+
+function isServerOrigin(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { origin, protocol } = new URL(value);
+  return (protocol === "https:" || protocol === "http:") && (value === origin || value === `${origin}/`);
+}
+
 const USER_PROFILE_VARIABLES = new Set([
   "HOME",
   "USER",
