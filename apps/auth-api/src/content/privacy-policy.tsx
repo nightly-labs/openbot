@@ -70,8 +70,8 @@ export function PrivacyPolicy() {
         <li>
           <strong>OpenBot as Data Controller</strong> – OpenBot acts as a Data Controller when it determines the
           purposes and means of processing personal data in connection with the operation and provision of the Services.
-          This includes managing user accounts, authentication, subscriptions, payments, customer support, platform
-          security, and service analytics.
+          This includes managing user accounts, authentication, subscriptions, payments, credits, customer support,
+          platform security, and service analytics.
         </li>
       </ul>
       <p>
@@ -118,6 +118,11 @@ export function PrivacyPolicy() {
         <li>
           <strong>Security information</strong> – IP addresses and other network information processed where necessary
           for authentication, protection against unauthorised access, abuse prevention, and service security.
+        </li>
+        <li>
+          <strong>Credits information</strong> – information relating to the allocation, purchase, balance, and use of
+          credits, including complimentary credits, credit consumption, generation history, selected AI models, and
+          related transaction records.
         </li>
       </ul>
       <p>
@@ -169,7 +174,7 @@ export function PrivacyPolicy() {
         </li>
         <li>
           <strong>Subscription and billing information</strong> – subscription plans, billing periods, payment status,
-          transaction references, and information required to administer paid Services.
+          credits purchases, taxes, transaction references, and information required to administer paid Services.
         </li>
         <li>
           <strong>Support and communication information</strong> – information voluntarily provided when contacting
@@ -179,6 +184,10 @@ export function PrivacyPolicy() {
           <strong>Marketplace and publicly shared information</strong> – agent templates, descriptions, instructions,
           skills, publication details, profile information, and other content users choose to publish or share through
           supported features.
+        </li>
+        <li>
+          <strong>Contractual declarations and acknowledgements</strong> – records of declarations, requests, and
+          acknowledgements submitted by users during the purchase process.
         </li>
       </ul>
       <p>
@@ -207,8 +216,9 @@ export function PrivacyPolicy() {
         <li>any other content processed by AI agents or related functionalities.</li>
       </ul>
       <p>
-        Customer Data is stored on the computer or server running OpenBot and is not stored in OpenBot's central account
-        database.
+        Customer Data is generally stored on the computer or server running OpenBot and is not stored in OpenBot's
+        central account database. As an exception, images generated through the Platform are temporarily stored by
+        OpenBot for recovery purposes, as described in this Privacy Policy.
       </p>
       <p>
         Where users operate their own computers or servers, they retain control over the storage environment. Where they
@@ -253,7 +263,10 @@ export function PrivacyPolicy() {
       <h2>How We Use Information</h2>
       <p>OpenBot processes personal data for the following purposes:</p>
       <ul>
-        <li>to provide, operate, maintain, and secure the Services;</li>
+        <li>
+          to provide, operate, maintain, and secure the Services, including the temporary storage and recovery of
+          generated images;
+        </li>
         <li>to create, authenticate, and manage user accounts;</li>
         <li>to enable AI agents to perform tasks and collaborate within user-defined environments;</li>
         <li>to support team management, invitations, permissions, and remote access;</li>
@@ -273,8 +286,14 @@ export function PrivacyPolicy() {
         </li>
         <li>
           to comply with applicable legal obligations, resolve disputes, enforce agreements, and protect the rights and
-          legitimate interests of OpenBot, its users, and third parties.
+          legitimate interests of OpenBot, its users, and third parties;
         </li>
+        <li>to administer the allocation, purchase, balance, and use of credits;</li>
+        <li>
+          to provide image and video generation functionalities and calculate the corresponding credit consumption;
+        </li>
+        <li>to process refunds, withdrawal requests, complaints, and payment-related disputes;</li>
+        <li>to record contractual declarations and acknowledgements and provide purchase confirmations.</li>
       </ul>
       <p>
         Where OpenBot processes Customer Data on behalf of a customer acting as a Data Controller, such processing is
@@ -291,7 +310,7 @@ export function PrivacyPolicy() {
         <li>
           <strong>Performance of a Contract – Article 6(1)(b) GDPR</strong> – where processing is necessary to provide
           the Services, manage user accounts, enable authentication and access to platform functionalities, administer
-          subscriptions and payments, or fulfil our contractual obligations.
+          subscriptions, payments and credits, or fulfil our contractual obligations.
         </li>
         <li>
           <strong>Legitimate Interests – Article 6(1)(f) GDPR</strong> – where processing is necessary to operate,
@@ -320,7 +339,7 @@ export function PrivacyPolicy() {
       <p>
         Providing certain personal data is necessary to create and manage an OpenBot account, access account-related
         functionalities, and use paid Services. This includes information required for authentication, account
-        administration, and subscription management.
+        administration, and the purchase and management of paid Services.
       </p>
       <p>
         Failure to provide the information necessary for these purposes may prevent users from creating an account,
@@ -417,7 +436,7 @@ export function PrivacyPolicy() {
           <strong>Service Providers</strong> – third-party providers that support the operation, maintenance, and
           security of the Services, including cloud infrastructure, hosted servers, authentication, payment processing,
           email delivery, technical support, and communication services. These providers include Cloudflare, Dedale AI,
-          Corp. (operating as boat), Leaseweb, Contabo, Backblaze, and Stripe.
+          Corp. (operating as boat), Leaseweb, Contabo, Backblaze and Stripe.
         </li>
         <li>
           <strong>Third-Party AI Providers</strong> – external AI providers, including OpenAI, Anthropic, Google, xAI,
@@ -483,15 +502,16 @@ export function PrivacyPolicy() {
           and in the United States used to host OpenBot Hosted Server environments.
         </li>
         <li>
+          <strong>Stripe</strong> – processes payments and manages subscriptions and one-time purchases, including
+          purchases of credits.
+        </li>
+        <li>
           <strong>Contabo GmbH</strong> – provides virtual servers in Germany used to host OpenBot Hosted Server
           environments.
         </li>
         <li>
           <strong>Backblaze, Inc.</strong> – stores encrypted archives of Hosted Servers whose subscription ended, in
           its European Union region, until the archive is deleted. Backblaze does not receive the key to the archive.
-        </li>
-        <li>
-          <strong>Stripe</strong> – processes payments and manages subscriptions for paid Services.
         </li>
       </ul>
       <p>
@@ -589,7 +609,7 @@ export function PrivacyPolicy() {
         within the infrastructure allocated to the relevant server.
       </p>
       <p>
-        OpenBot's central account service only relays the exchange of authorisation codes and access tokens between the
+        OpenBot's central account service only relays the exchange of authorization codes and access tokens between the
         user's OpenBot environment and Google. It does not store access tokens, refresh tokens, or any other Google User
         Data, and Google User Data is not stored in OpenBot's central account database.
       </p>
@@ -680,9 +700,12 @@ export function PrivacyPolicy() {
       <h2>Data Storage and Local Processing</h2>
       <p>
         OpenBot allows users to store and manage their conversations, files, and other content either on their own
-        devices or on hosted servers, depending on how they choose to use the Services. Account information and other
-        data necessary for the operation of the Services may be processed through OpenBot's central infrastructure, as
-        described in this Privacy Policy.
+        devices or on hosted servers, depending on how they choose to use the Services.
+      </p>
+      <p>
+        Account information and other data necessary for the operation of the Services may be processed through
+        OpenBot's central infrastructure. This includes the temporary storage of generated images for 3 days from the
+        date of generation to enable their recovery by the User who generated them.
       </p>
 
       <h2>Product Analytics and Anonymisation</h2>
@@ -754,8 +777,8 @@ export function PrivacyPolicy() {
       <h2>International Data Transfers</h2>
       <p>
         OpenBot is established in Poland and processes personal data primarily within the European Economic Area (EEA),
-        including data stored on hosted servers located in the European Union. A hosted server bought in US dollars or
-        Brazilian reais can be located in the United States.
+        including data stored on hosted servers located in the European Union. A hosted server purchased in US dollars
+        or Brazilian reais may be located in the United States at the user's request.
       </p>
       <p>
         However, the provision of the Services may involve transfers of personal data outside the EEA, particularly
@@ -813,6 +836,18 @@ export function PrivacyPolicy() {
           information no longer constitutes personal data under the GDPR.
         </li>
         <li>
+          <strong>Generated images</strong> – images generated through the Platform are temporarily stored by OpenBot
+          for 3 days from the date of generation to enable their recovery by the User who generated them. After this
+          period, the images are automatically and permanently deleted.
+        </li>
+        <li>
+          <strong>Credits Data</strong> – information relating to credit balances, allocations, purchases, and
+          consumption is retained for as long as necessary to administer the user's account and provide the relevant
+          Services. Transaction records and related contractual declarations may be retained for longer periods where
+          necessary to comply with applicable legal, tax, and accounting obligations, resolve disputes, or establish,
+          exercise, or defend legal claims.
+        </li>
+        <li>
           <strong>Publicly Shared Content</strong> – agent templates and other content published through the Services
           remain available until removed or unpublished by the user. Limited technical records may be retained where
           necessary to maintain the integrity and security of the Services.
@@ -844,8 +879,8 @@ export function PrivacyPolicy() {
       </p>
       <p>
         Upon account deletion, OpenBot removes personal data associated with the account from its central account
-        services, except where continued retention is necessary to comply with legal obligations, protect legitimate
-        interests, or maintain essential security and operational records.
+        services, including temporarily stored generated images, except where continued retention is necessary to comply
+        with legal obligations, protect legitimate interests, or maintain essential security and operational records.
       </p>
       <p>
         Because OpenBot allows users to store Customer Data on their own devices or independently managed servers,
