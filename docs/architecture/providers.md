@@ -1047,6 +1047,17 @@ does not answer the retry fails the turn after about 11 minutes, with the stall 
 after all four attempts with OpenCode's raw error text. A retry after a rate limit, a provider
 failure or a lost network comes sooner, and each of its notices keeps the turn open as before.
 
+OpenCode 2.4.4 and later wait 600 s, not 300 s, for the headers of a model whose catalog family
+starts with `gemini` or `deepseek`: Gemini can think for minutes before a large tool call, and
+DeepSeek keeps a queued request open for up to 10 minutes. With the plain limit, OpenBot ended these
+turns at 360 s, before OpenCode could retry (#31317). `modelStallFactor` of `OPENCODE_ACP_FLAVOR`
+doubles the limit for a model whose ID, after its last `/`, starts with one of these names, so the
+first retry notice again comes first: about 12 minutes, or about 22 minutes when the retry also gets
+no answer. The rule reads the model ID, not OpenCode's catalog family, so a model that OpenCode
+counts in one of these families under another name keeps the plain limit. A custom endpoint keeps its
+own 30-minute limit. OpenCode waits 15 minutes between streamed chunks, so OpenBot still ends a
+stream that stops for longer than its limit after the first token.
+
 A provider failure, such as the 502 or 504 of an overloaded endpoint, gets 10 attempts in about 90 s.
 `retryUpdate` of `OPENCODE_ACP_FLAVOR` shows each retry after a provider failure (`provider.internal`),
 a timeout, a lost connection or a rate limit (`provider.rate-limit`) as the turn's status, with the

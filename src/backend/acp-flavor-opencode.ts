@@ -32,6 +32,19 @@ function isOpenCodeTimeoutRetry(update: SessionUpdate): boolean {
   return isRecord(retry) && isRecord(retry.error) && /\btimed out\b/iu.test(String(retry.error.message ?? ""));
 }
 
+const OPENCODE_HEADER_WAIT_MS = 300_000;
+
+const OPENCODE_LONG_HEADER_WAIT_MS = 600_000;
+
+const OPENCODE_LONG_HEADER_MODELS = ["gemini", "deepseek"];
+
+function openCodeHeaderWaitFactor(modelId: string | null): number {
+  const model = modelId?.toLowerCase().split("/").at(-1) ?? "";
+  return OPENCODE_LONG_HEADER_MODELS.some((prefix) => model.startsWith(prefix))
+    ? OPENCODE_LONG_HEADER_WAIT_MS / OPENCODE_HEADER_WAIT_MS
+    : 1;
+}
+
 function openCodeFinishedCompaction(update: SessionUpdate): string | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const compaction = update._meta["opencode/compaction"];
@@ -407,6 +420,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   reopenKeepsPrompts: true,
   keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
+  modelStallFactor: openCodeHeaderWaitFactor,
   retryUpdate: openCodeRetryUpdate,
   attemptRetry: isOpenCodeAttemptRetry,
   finishedCompaction: openCodeFinishedCompaction,
