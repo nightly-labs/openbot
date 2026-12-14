@@ -74,8 +74,9 @@ export function ServerSharedInstructionsPage({ serverId }: { serverId: string })
   }
 
   function toggle(enabled: boolean) {
-    if (current && enabled !== current.enabled)
-      setting.save(() => setServerSharedInstructions({ ...current, enabled }, serverId));
+    if (!current || enabled === current.enabled) return;
+    if (!enabled) setDrafts({});
+    setting.save(() => setServerSharedInstructions({ ...current, enabled }, serverId));
   }
 
   function field(name: SharedInstructionsField, label: string, placeholder: string) {

@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import {
   AgentDefaultsError,
@@ -15,20 +16,35 @@ import {
   agentDefaultOn,
   useAgentDefaults,
 } from "@/features/servers/model/agent-defaults";
-import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import {
+  SettingsContent,
+  SettingsNote,
+  SettingsRow,
+  SettingsSection,
+} from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 export function ServerAgentDefaultsSections({ serverId }: { serverId: string }) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const state = useAgentDefaults(serverId);
-  const { overview, agents } = state;
+  const { overview, agents, query } = state;
   const processes = useBackgroundProcesses(serverId, state.online);
-  if (state.rowState === "hidden") return null;
+  if (state.rowState === "hidden" || query.data === null) return null;
   return (
     <>
-      <AgentDefaultsStatus state={state} />
+      {!state.online ? <SettingsNote>{t("mobile.settings.agents.offline")}</SettingsNote> : null}
+      {!overview && query.isError ? (
+        <View className="px-4">
+          <RetryLine
+            message={errorMessage(query.error, t("mobile.settings.agents.loadFailed"))}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        </View>
+      ) : null}
       <AgentDefaultsError error={state.error} />
       {overview ? (
         <SettingsSection title={t("mobile.settings.agents.defaults")}>
