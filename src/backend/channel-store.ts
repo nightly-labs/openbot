@@ -324,11 +324,11 @@ export class ChannelStore {
     channelId: string,
     memberId: string,
     excludedId: string,
-    hiddenAgentIds: string | null,
+    hiddenAgentIdsJson: string | null,
     keep: boolean,
   ): number {
     const key =
-      hiddenAgentIds === null ? `${memberId}\n${excludedId}` : `${memberId}\n${excludedId}\n${hiddenAgentIds}`;
+      hiddenAgentIdsJson === null ? `${memberId}\n${excludedId}` : `${memberId}\n${excludedId}\n${hiddenAgentIdsJson}`;
     const kept = keep ? this.#unreadCounts.get(channelId)?.get(key) : undefined;
     if (kept !== undefined) return kept;
     const parameters = [
@@ -343,9 +343,9 @@ export class ChannelStore {
     ];
     const connection = this.database.connection;
     const row = databaseRow(
-      hiddenAgentIds === null
+      hiddenAgentIdsJson === null
         ? cachedStatement(connection, UNREAD_COUNT_SQL).get(...parameters)
-        : cachedStatement(connection, UNREAD_COUNT_WITHOUT_AGENTS_SQL).get(...parameters, hiddenAgentIds),
+        : cachedStatement(connection, UNREAD_COUNT_WITHOUT_AGENTS_SQL).get(...parameters, hiddenAgentIdsJson),
     );
     const count = Number(row?.unread ?? 0);
     if (keep) {
@@ -435,7 +435,7 @@ export class ChannelStore {
     hiddenAgentIds: ReadonlySet<string>,
   ): ChannelSummary[] {
     const excludedId = signedOutMessagesAreTheirs ? SIGNED_OUT_CHANNEL_MEMBER_ID : memberId;
-    const hidden = hiddenAgentIds.size === 0 ? null : JSON.stringify([...hiddenAgentIds].sort());
+    const hiddenAgentIdsJson = hiddenAgentIds.size === 0 ? null : JSON.stringify([...hiddenAgentIds].sort());
     const keepsCounts = this.#keepsCounts();
     const threads = new Map<string, ChannelThread[]>();
     for (const row of threadRows) {
@@ -452,7 +452,7 @@ export class ChannelStore {
       const tasks = this.#taskCountsOf(channel.id, keepsCounts);
       return {
         ...channel,
-        unreadCount: this.#unreadCount(channel.id, memberId, excludedId, hidden, keepsCounts),
+        unreadCount: this.#unreadCount(channel.id, memberId, excludedId, hiddenAgentIdsJson, keepsCounts),
         activeTasks: tasks.running,
         openTasks: tasks.open,
         lastMessage: latest ? channelPreview(latest) : null,

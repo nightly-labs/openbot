@@ -15142,7 +15142,8 @@ try {
         ),
         "unreadCount",
       );
-    const bobMember = { id: typeof bobId === "string" ? bobId : "", role: "member" as const };
+    if (typeof bobId !== "string") throw new Error("The member Bob has no member id.");
+    const bobMember = { id: bobId, role: "member" as const };
     const adaAgentHidden: ReadonlySet<string> = new Set(["agent-ada"]);
     const syncUnread = (hidden: ReadonlySet<string>) =>
       visiblePeerChannelsByIds(pictures, bobMember, hidden, [mixedChannel.id])[0]?.unreadCount;
