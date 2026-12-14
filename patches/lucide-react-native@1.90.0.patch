@@ -1,4 +1,4 @@
-diff --git a/node_modules/lucide-react-native/dist/types/context.d.ts b/dist/types/context.d.ts
+diff --git a/dist/types/context.d.ts b/dist/types/context.d.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..19506309c05cbde79378e446c36e4a91e2cf5423
 --- /dev/null
@@ -6,10 +6,10 @@ index 0000000000000000000000000000000000000000..19506309c05cbde79378e446c36e4a91
 @@ -0,0 +1 @@
 +export { LucideProvider } from "./lucide-react-native";
 diff --git a/package.json b/package.json
-index 4129435d5b9c94db5ae04277127debfd7f6f3318..6ce7c683782e021b0995f722dbff20b06145991f 100644
+index e40ab87a38b6d995f1665c5908d37044e2646ed8..f162d073444544d2673b4161ee2511b29ee67b75 100644
 --- a/package.json
 +++ b/package.json
-@@ -35,6 +35,13 @@
+@@ -38,6 +38,13 @@
        "browser": "./dist/esm/lucide-react-native.mjs",
        "require": "./dist/cjs/lucide-react-native.js"
      },
@@ -21,5 +21,5 @@ index 4129435d5b9c94db5ae04277127debfd7f6f3318..6ce7c683782e021b0995f722dbff20b0
 +      "require": "./dist/cjs/context.js"
 +    },
      "./icons": {
-       "types": "./dist/types/icons.d.ts",
-       "react-native": "./dist/esm/icons/index.mjs",
+       "types": {
+         "import": "./dist/types/icons.d.mts",

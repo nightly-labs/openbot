@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
-index bc44b70..86bd5bf 100644
+index bc44b70db9510294ff487d8f458346c36f319e9d..86bd5bf606daeafd294c2c94bc846a1871295382 100644
 --- a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
 +++ b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
 @@ -41,6 +41,15 @@ object SplashScreenManager {

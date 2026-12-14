@@ -141,7 +141,7 @@ Rules for the build table:
   - **Android tap.** Upstream `expo-widgets` 58.0.28 has no action that opens
     the app: a button with a `target` only runs its `onPress`, which returns
     new props. This repository patches it
-    (`patches/expo-widgets@58.0.28.patch`): the modifier
+    (`patches/expo-widgets@58.0.32.patch`): the modifier
     `{ $type: "widgetURL", url }` on a `Row`, `Column`, `Box`, `Text` or
     `Image` opens the deep link. Check that the patch is still in
     `package.json` `patchedDependencies` for the installed version. Without
