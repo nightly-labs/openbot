@@ -697,6 +697,7 @@
     "test:host-d1-bookmarks": "bun apps/auth-api/scripts/host-d1-bookmarks-e2e.ts",
     "test:host-d1-capture": "bun apps/auth-api/scripts/host-d1-capture-e2e.ts",
     "test:host-d1-capture-writes": "bun apps/auth-api/scripts/host-d1-capture-writes-e2e.ts",
+    "test:host-d1-mobile-revoke-order": "bun apps/auth-api/scripts/host-d1-mobile-revoke-order-e2e.ts",
     "test:host-d1-ordered-writes": "bun apps/auth-api/scripts/host-d1-ordered-writes-e2e.ts",
     "test:host-d1-statements": "bun apps/auth-api/scripts/host-d1-statements-e2e.ts",
     "test:activity-truth": "bun apps/auth-api/scripts/activity-truth-e2e.ts --no-build",
