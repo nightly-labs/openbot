@@ -15,7 +15,7 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
   HostD1ModeBindings &
   Partial<Pick<WorkerBindings, "HOST_D1_BACKFILL_ROWS">>;
 
-const DEFAULT_BACKFILL_ROWS = 400;
+const DEFAULT_BACKFILL_ROWS = 2000;
 
 export function hostD1(bindings: Pick<WorkerBindings, "DB">): D1Database {
   return bindings.DB;

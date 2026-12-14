@@ -277,8 +277,9 @@ capture off and clears the outbox. `HOST_DB` keeps its copy. The next `shadow` s
 wipes the copy and backfills again.
 
 `HOST_D1_BACKFILL_ROWS` is the number of rows that one cron run backfills, for all tables together.
-The default is 400, as for Apps D1. `HOST_D1_COMPARE_SAMPLE` is the sample rate of
-[Compare](#compare). The default is 100. No environment sets them.
+The default is 2000, the value that the Apps D1 and Billing D1 backfills used in production.
+`HOST_D1_COMPARE_SAMPLE` is the sample rate of [Compare](#compare). The default is 100. No environment
+sets them.
 
 ### Cron
 
