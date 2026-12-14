@@ -97,7 +97,9 @@ async function main() {
     clients: { phone: { activeMembers: 2, messages: 5 }, web: { activeMembers: 1, messages: 1 } },
   });
   const recordDay = async (caller: string, serverId: string, day: string) => {
-    const result = await Effect.runPromise(recordServerUsage(database, analytics, caller, report(serverId, day)));
+    const result = await Effect.runPromise(
+      recordServerUsage({ database, hosts: database }, analytics, caller, report(serverId, day)),
+    );
     await Effect.runPromise(Effect.all(scheduled.splice(0), { discard: true }));
     return result;
   };

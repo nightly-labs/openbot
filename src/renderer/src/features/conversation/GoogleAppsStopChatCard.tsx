@@ -96,22 +96,20 @@ export function GoogleAppsStopChatCard(props: GoogleAppsStopChatCardProps) {
       when={shown()}
       fallback={<ChatActionMarker marker={props.marker} agents={view.agents} onSelectAgent={view.onSelectAgent} />}
     >
-      <div class="requests-inbox-item">
-        <GoogleAppsStopCard
-          stop={props.marker.stop}
-          app={props.marker.app}
-          agent={view.agent}
-          admin={admin()}
-          phase={phase() === "thanks" ? "thanks" : "stopped"}
-          freeCalls={usage()?.freeCalls ?? GOOGLE_APPS_FREE_CALLS}
-          limitCredits={limitCredits()}
-          balance={admin() ? balance() : undefined}
-          onClose={() => dismissGoogleAppsStop(props.messageId)}
-          onBuy={buy()}
-          onRaiseLimit={raiseLimit()}
-          onTryAgain={tryAgain}
-        />
-      </div>
+      <GoogleAppsStopCard
+        stop={props.marker.stop}
+        app={props.marker.app}
+        agent={view.agent}
+        admin={admin()}
+        phase={phase() === "thanks" ? "thanks" : "stopped"}
+        freeCalls={usage()?.freeCalls ?? GOOGLE_APPS_FREE_CALLS}
+        limitCredits={limitCredits()}
+        balance={admin() ? balance() : undefined}
+        onClose={() => dismissGoogleAppsStop(props.messageId)}
+        onBuy={buy()}
+        onRaiseLimit={raiseLimit()}
+        onTryAgain={tryAgain}
+      />
     </Show>
   );
 }

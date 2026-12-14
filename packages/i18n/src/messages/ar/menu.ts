@@ -29,6 +29,7 @@ export const messages = {
     "إذا أنهيت OpenBot، يتوقف الوكلاء. أبقه قيد التشغيل ليُكملوا عملهم. لإظهار النافذة مرة أخرى، افتح OpenBot.",
   "menu.closeKeepRunning": "إبقاء التشغيل",
   "menu.trayOpen": "فتح OpenBot",
+  "menu.trayToggle": "إظهار OpenBot أو إخفاؤه",
   "menu.trayQuit": "إنهاء OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "التحكم في الحاسوب",

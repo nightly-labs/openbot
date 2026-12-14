@@ -457,6 +457,11 @@ export const messages = {
   "error.backend.dashboardContent": "O título ou o conteúdo do cartão está vazio ou é longo demais.",
   "error.backend.dashboardRefresh":
     "A atualização automática precisa de um comando e de um intervalo de 10 segundos a 1 dia.",
+  "error.backend.dashboardPageLimit": "O Painel pode ter apenas {limit} páginas.",
+  "error.backend.dashboardPageGone": "A página não existe ou já foi removida.",
+  "error.backend.dashboardPagePublishUnavailable": "Entre no OpenBot para publicar uma página.",
+  "error.backend.dashboardPageContent":
+    "O título ou o texto da página está vazio ou é longo demais, ou suas fontes ou sua rotina não são válidas.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser únicos.",
@@ -621,4 +626,5 @@ export const messages = {
     "O OpenBot não conseguiu acessar https://{domain}. Verifique o registro DNS e o certificado TLS e tente novamente.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} não envia as solicitações de webhook sem alterações para hooks.openbot.run. Verifique o proxy e tente novamente.",
+  "error.backend.dashboardPageChanged": "A página do painel mudou. Confira e tente novamente.",
 } as const satisfies PartialTranslation<typeof source>;

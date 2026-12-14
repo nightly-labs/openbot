@@ -1492,6 +1492,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
+  "mobile.server.providers.promptSuggestionsHint":
+    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":
     "Claude Code кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
@@ -1691,6 +1695,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Сброс: {time}",
   "mobile.server.planLimits.empty": "Ни один провайдер ещё не сообщил свои лимиты.",
   "mobile.server.planLimits.notReported": "Нет данных об использовании",
+  "mobile.server.planLimits.readFailed": "Не удалось прочитать данные",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Лимит",
   "mobile.server.planLimits.window.weekly": "Неделя",
@@ -2161,6 +2166,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Выше",
   "mobile.server.dashboard.moveDown": "Ниже",
   "mobile.server.dashboard.chartUnavailable": "Не удаётся показать график.",
+  "mobile.server.dashboard.up": "Рост",
+  "mobile.server.dashboard.down": "Снижение",
+  "mobile.server.dashboard.flat": "Без изменений",
+  "mobile.server.dashboard.trend": "Динамика",
   "mobile.server.dashboard.autoUpdate": "Обновляется автоматически",
   "mobile.server.dashboard.autoUpdateFailed": "Последнее автоматическое обновление не удалось",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2194,6 +2203,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Вызовы приложений Google остановлены. У сервера закончились кредиты.",
   "mobile.server.googleApps.pricing":
     "Все приложения Google на этом сервере делят {free} бесплатных вызовов в месяц. Дальше 1 кредит = {perCredit} вызовов. Поиск считается как {search} вызовов.",
+  "mobile.server.googleApps.tierNotice":
+    "Google меняет правила для этих приложений {date}. С этой даты бесплатные вызовы и цены могут измениться.",
   "mobile.server.googleApps.usageSection": "Этот месяц",
   "mobile.server.googleApps.freeCalls": "Бесплатные вызовы",
   "mobile.server.googleApps.ofFree": "{used} из {free}",

@@ -6,8 +6,8 @@ export const STILL_FACES_ATTRIBUTE = "data-openbot-still-faces";
 
 export const DRAWS_ON_CPU_ATTRIBUTE = "data-openbot-draws-on-cpu";
 
-function read(): boolean {
-  return document.documentElement.hasAttribute(STILL_FACES_ATTRIBUTE);
+export function stillFacesEnabled(): boolean {
+  return typeof document !== "undefined" && document.documentElement.hasAttribute(STILL_FACES_ATTRIBUTE);
 }
 
 let stillFaces: (() => boolean) | undefined;
@@ -15,8 +15,8 @@ let stillFaces: (() => boolean) | undefined;
 export function documentStillFaces(): boolean {
   if (typeof document === "undefined") return false;
   if (!stillFaces) {
-    const [current, setCurrent] = createSignal(read());
-    new MutationObserver(() => setCurrent(read())).observe(document.documentElement, {
+    const [current, setCurrent] = createSignal(stillFacesEnabled());
+    new MutationObserver(() => setCurrent(stillFacesEnabled())).observe(document.documentElement, {
       attributeFilter: [STILL_FACES_ATTRIBUTE],
     });
     stillFaces = current;

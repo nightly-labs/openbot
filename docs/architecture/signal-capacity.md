@@ -106,6 +106,10 @@ stored home; the [home check](signal-restart.md#home-check) then moves each host
    takes new hosts near Japan and East Asia. A new home is one Worker deploy, and a Worker deploy
    also removes it. The hosts of `us` keep their home. To move some of them, set `REMOTE_SIGNAL_SPREAD_HOMES=us`.
    To retire `us`, remove it from the Worker variables. The `sg` replacement waits for its machine.
+   Since 2026-12-11, `REMOTE_SIGNAL_SPREAD_HOMES=us,sg` and the country rule `sg+jp` for `TH`, `VN`,
+   `PH`, `HK`, `MY` and `ID` move about half of those hosts from `sg` to `jp`, and the other hosts of
+   `sg` take the home that the distance rule gives a new host (`a`, `b` or `au` for some of them)
+   ([country rule](../remote-session-deployment.md#regional-signal-machines)).
 3. Until then, do not restart `us` or `sg` while steal is above 10%: the handoff script refuses.
    Leaseweb says (ticket 1991862, 2026-12-05) that the steal on `us` is an automatic Fair Use limit
    for sustained high CPU use, not a busy host. The limit stops after the CPU use stays low for

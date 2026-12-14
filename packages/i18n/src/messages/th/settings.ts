@@ -93,7 +93,7 @@ export const messages = {
   "settings.keepRunning.title": "ให้ OpenBot ทำงานในพื้นหลังต่อไป",
   "settings.keepRunning.description": "ให้งานที่กำลังทำงานอยู่ทำต่อหลังจากปิดหน้าต่าง",
   "settings.menuBar.title": "แสดง OpenBot ในแถบเมนู",
-  "settings.menuBar.description": "เปิดหรือออกจาก OpenBot ผ่านไอคอนในแถบเมนู",
+  "settings.menuBar.description": "ถามเกี่ยวกับหน้าจอหรือเปิด OpenBot จากแถบเมนู",
   "settings.keepAwake.title": "ไม่ให้คอมพิวเตอร์นี้เข้าสู่โหมดพัก",
   "settings.keepAwake.description": "งานประจำจะทำงานตรงเวลาขณะที่คอมพิวเตอร์เสียบไฟอยู่ หน้าจอยังคงปิดได้",
   "settings.keepAwakeOnBattery.title": "ใช้กับแบตเตอรี่ด้วย",
@@ -783,6 +783,8 @@ export const messages = {
   "settings.voice.pause.description":
     "ในบทสนทนาด้วยเสียง OpenBot จะส่งคำพูดของคุณเมื่อคุณหยุดพูดนานเท่านี้ เลือกช่วงหยุดที่นานขึ้นหากคุณพูดช้าหรือหยุดคิด เสียงสดของ Codex จะตรวจหาจุดจบเอง",
   "settings.voice.pause.seconds": "{seconds} วินาที",
+  "settings.voice.pause.custom": "กำหนดเอง",
+  "settings.voice.pause.range": "ป้อนระยะเวลาตั้งแต่ {min} ถึง {max} วินาที",
   "settings.voice.loadFailed": "ไม่สามารถอ่านโมเดลเสียง",
   "settings.voice.saveFailed": "ไม่สามารถบันทึกการตั้งค่าเสียง ลองอีกครั้ง",
   "settings.voice.downloadFailed": "ไม่สามารถเริ่มดาวน์โหลด ลองอีกครั้ง",
@@ -1110,4 +1112,6 @@ export const messages = {
   "settings.googleApps.apps.title": "ตามแอป",
   "settings.googleApps.apps.description": "บัญชี Google และสมาชิกทั้งหมดในเซิร์ฟเวอร์นี้",
   "settings.googleApps.apps.bar": "{app}: {calls} ใน{month}",
+  "settings.googleApps.tierNotice":
+    "Google จะเปลี่ยนนโยบายสำหรับแอปเหล่านี้ในวันที่ {date} ตั้งแต่วันนั้น จำนวนการเรียกใช้ฟรีและราคาอาจเปลี่ยนแปลง",
 } as const satisfies PartialTranslation<typeof source>;

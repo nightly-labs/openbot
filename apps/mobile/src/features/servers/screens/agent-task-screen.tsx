@@ -236,6 +236,8 @@ function AgentTaskChat({
     retry: false,
     queryFn: () => loadAgentTasks(agentId, serverId),
   });
+  const isFocused = useIsFocused();
+  const foregroundVisit = useAppForeground();
   const conversationKey = queryKeys.agentTaskConversation(queryScope, serverId, taskId);
   const conversation = useQuery({
     queryKey: conversationKey,
@@ -243,7 +245,7 @@ function AgentTaskChat({
     retry: false,
     queryFn: () =>
       loadNewestTaskConversation(queryClient, conversationKey, () =>
-        loadAgentTaskConversation({ agentId, taskId }, serverId),
+        loadAgentTaskConversation({ agentId, taskId }, serverId, isFocused && foregroundVisit),
       ),
   });
   const task = list.data?.tasks.find((item) => item.id === taskId);
@@ -403,8 +405,6 @@ function AgentTaskChat({
     [serverApprovals, agentId, threadId],
   );
 
-  const isFocused = useIsFocused();
-  const foregroundVisit = useAppForeground();
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
   const keyboardOffset = Math.max(insets.bottom, 10) - 10;
@@ -432,6 +432,12 @@ function AgentTaskChat({
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [selectingMessageId, setSelectingMessageId] = useState<string | null>(null);
+  const selectText = useCallback((message: ChatBubbleMessage) => {
+    Keyboard.dismiss();
+    setSelectingMessageId((current) => (current === message.id ? null : message.id));
+  }, []);
+  const dismissSelection = useCallback(() => setSelectingMessageId(null), []);
   const attachments = useChatAttachments([], undefined, () => readWorkspace().attachmentSupport(serverId));
   const menuProgress = useSharedValue(0);
   const [awaitingTurn, setAwaitingTurn] = useState(false);
@@ -487,7 +493,7 @@ function AgentTaskChat({
   );
   const endPull = useChatEndPull({
     motion,
-    enabled: pullOn && !attachments.menuOpen && !dictating,
+    enabled: pullOn && !selectingMessageId && !attachments.menuOpen && !dictating,
     onOpen: openInfo,
   });
   const showBrowserRequests = online && foregroundVisit && isFocused;
@@ -515,22 +521,23 @@ function AgentTaskChat({
     return () => clearTimeout(timer);
   }, [awaitingTurn]);
 
-  async function send(value: string) {
+  async function send(value: string): Promise<boolean> {
     const text = value.trim();
     const files = filesAllowed ? attachments.items : [];
-    if ((!text && files.length === 0) || !canSend || (sending && (isDraft || files.length > 0))) return;
+    if ((!text && files.length === 0) || !canSend || (sending && (isDraft || files.length > 0))) return false;
+    if (answersQuestion && files.length === 0 && questionForm.disabled) return false;
     if (files.length > INPUT_LIMITS.attachments) {
       void haptics.notification("error");
       setSendError(t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments }));
-      return;
+      return false;
     }
     setDraft("");
     setSendError(null);
+    setSelectingMessageId(null);
     Keyboard.dismiss();
     void haptics.impact();
     if (answersQuestion && files.length === 0) {
-      if (!questionForm.disabled) questionForm.answerText(mentionDraft(text).text);
-      return;
+      return questionForm.answerText(mentionDraft(text).text);
     }
     const withFiles = <R,>(deliver: (attachmentDraftIds: string[]) => Promise<R>) =>
       uploadChatAttachments(files, {
@@ -559,8 +566,9 @@ function AgentTaskChat({
         setDraft((current) => (current.trim() ? current : value));
         setSendError(errorMessage(error, t("mobile.server.threads.error.start")));
         setSending(false);
+        return false;
       }
-      return;
+      return true;
     }
     const startsTurn = activeTurnId === null;
     if (startsTurn && ready) motion.beginSend();
@@ -573,12 +581,14 @@ function AgentTaskChat({
       );
       attachments.clear();
       if (startsTurn) setAwaitingTurn(true);
+      return true;
     } catch (error) {
       message.failed();
       motion.cancelSend();
       void haptics.notification("error");
       setDraft((current) => (current.trim() ? current : value));
       setSendError(errorMessage(error, t("mobile.server.threads.error.send")));
+      return false;
     } finally {
       setSending(false);
     }
@@ -768,6 +778,9 @@ function AgentTaskChat({
           focusMessageId={focus ?? (opensAtUnread && unreadLineMessageIds ? unreadLineMessageId : null)}
           focusUnread={focus === null && opensAtUnread}
           onFocusPlaced={clearFocus}
+          selectingMessageId={selectingMessageId}
+          onSelectText={selectText}
+          onDismissSelection={dismissSelection}
           muted={muted}
           showStarter={false}
           topInset={insets.top}
@@ -887,7 +900,7 @@ function AgentTaskChat({
               muted={muted}
               raised={raised}
               onChangeDraft={setDraft}
-              onSend={(text) => void send(text)}
+              onSend={send}
               onStop={task?.state === "running" && !answersQuestion ? () => threadActions.run(task, "stop") : undefined}
               stopping={task ? threadActions.acting(task) : false}
               keyboardProgress={motion.keyboardProgress}

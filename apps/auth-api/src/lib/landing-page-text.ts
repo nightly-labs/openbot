@@ -83,8 +83,6 @@ function providersDescription(t: AppTranslate): FeatureDescriptionPart[] {
   });
 }
 
-const lines = (text: string) => text.split("\n").filter((line) => line.trim() !== "");
-
 function questions(t: AppTranslate): LandingQuestion[] {
   return [
     { question: t("sitePage.landing.faq.free.question"), answer: t("sitePage.landing.faq.free.answer") },
@@ -107,6 +105,8 @@ export function landingPageText(t: AppTranslate) {
   const [titleBefore = "", titleAfter = ""] = t("sitePage.landing.hero.title", { name: slot("name") })
     .split(slot("name"))
     .map((part) => part.trim());
+  const taskSlots = { agent: slot("agent"), provider: slot("provider") };
+  const morning = t("sitePage.landing.machine.morning");
   const channel = t("sitePage.landing.picture.channel");
   const downloadFor = (platform: DownloadPlatform) =>
     t("sitePage.marketplace.downloadFor", { platform: DOWNLOAD_PLATFORMS[platform].label });
@@ -183,24 +183,32 @@ export function landingPageText(t: AppTranslate) {
       title: t("sitePage.landing.preview.title"),
       loading: t("sitePage.landing.preview.loading"),
     },
-    network: {
-      title: t("sitePage.landing.network.title").split(/\s+/).filter(Boolean),
-      description: t("sitePage.landing.network.description"),
-      eggs: {
-        greetings: lines(t("sitePage.landing.network.eggs.greetings")),
-        konami: lines(t("sitePage.landing.network.eggs.konami")),
-        party: lines(t("sitePage.landing.network.eggs.party")),
-        sudo: lines(t("sitePage.landing.network.eggs.sudo")),
-        tickle: lines(t("sitePage.landing.network.eggs.tickle")),
-        awake: lines(t("sitePage.landing.network.eggs.awake")),
-        busy: lines(t("sitePage.landing.network.eggs.busy")),
-        wonder: lines(t("sitePage.landing.network.eggs.wonder")),
-        sneeze: lines(t("sitePage.landing.network.eggs.sneeze")),
-        blessings: lines(t("sitePage.landing.network.eggs.blessings")),
-        wake: lines(t("sitePage.landing.network.eggs.wake")),
-        chats: lines(t("sitePage.landing.network.eggs.chats")),
-        hover: lines(t("sitePage.landing.network.eggs.hover")),
+    machine: {
+      title: t("sitePage.landing.machine.title"),
+      description: t("sitePage.landing.machine.description"),
+      tagline: t("sitePage.landing.machine.tagline"),
+      voice: t("sitePage.landing.machine.voice"),
+      tasks: t("sitePage.landing.machine.tasks"),
+      build: t("sitePage.landing.machine.build"),
+      test: t("sitePage.landing.machine.test"),
+      write: t("sitePage.landing.machine.write"),
+      status: {
+        write: t("sitePage.landing.machine.status.write", taskSlots),
+        build: t("sitePage.landing.machine.status.build", taskSlots),
+        test: t("sitePage.landing.machine.status.test", taskSlots),
       },
+      channels: t("sitePage.landing.machine.channels"),
+      routines: t("sitePage.landing.machine.routines"),
+      morning,
+      hour: t("routine.time.hour", { label: morning }),
+      minute: t("routine.time.minute", { label: morning }),
+      paused: t("routine.settings.paused"),
+      daily: t("sitePage.landing.machine.daily"),
+      play: t("sitePage.landing.machine.play"),
+      pause: t("sitePage.landing.machine.pause"),
+      sound: t("sitePage.landing.machine.sound"),
+      patch: t("sitePage.landing.machine.patch"),
+      face: t("sitePage.landing.machine.face"),
     },
     features: {
       title: t("sitePage.landing.features.title"),

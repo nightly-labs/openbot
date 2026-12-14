@@ -63,6 +63,10 @@ export const messages = {
   "error.import.transferEmpty": "O arquivo não contém agentes nem configurações.",
   "error.import.transferTooLarge":
     "Um arquivo de transferência deve ter menos de 2 GB e de 50.000 arquivos. Desative os arquivos do espaço de trabalho ou exporte menos agentes.",
+  "error.import.transferOverLimit":
+    "Um arquivo de transferência deve ter menos de 64 GB e de 500.000 arquivos. Desative os arquivos do espaço de trabalho ou exporte menos agentes.",
+  "error.import.transferHostUpdate":
+    "Este servidor aceita arquivos de transferência com menos de 2 GB e de 50.000 arquivos. Atualize o servidor para enviar um arquivo maior.",
   "error.import.transferAgentInvalid": "O agente {number} no arquivo é inválido e por isso foi ignorado.",
   "error.import.transferSettingsInvalid":
     "As configurações do app no arquivo são inválidas e por isso não foram importadas.",

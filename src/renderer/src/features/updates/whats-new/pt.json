@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.89.0 para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pergunte a um agente sobre parte da sua tela. Pressione Option+Space no Mac ou Alt+Q no Windows ou Linux, selecione uma área e depois digite ou dite sua pergunta.",
+          "Páginas do Painel. Peça a um agente uma página com números, gráficos, tabelas e botões, e publique-a na web se quiser.",
+          "Depois que um agente do Claude ou do Codex responder, o campo de mensagem pode mostrar uma sugestão de próxima mensagem. Pressione Tab para usá-la.",
+          "Agentes do Codex no GPT-6.3 Astra podem usar o modo Persistente para continuar trabalhando em uma tarefa longa sem uma nova mensagem sua.",
+          "Você pode excluir o servidor local padrão e restaurá-lo em até 30 dias."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Servidores em que você entrou se conectam e reconectam mais rápido e enviam menos dados.",
+          "A barra lateral mostra um anel de uso para cada provedor. Selecione um anel para comparar os limites da conta e os horários de redefinição."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Parar agora interrompe um agente do Claude que trabalha em uma etapa longa, e também as mensagens dele que estão na fila.",
+          "O Gemini não pede mais que você entre de novo depois de uma breve perda de rede."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Atualize o servidor em que você entrou para a versão 0.88.0 para usar os novos recursos do servidor."],

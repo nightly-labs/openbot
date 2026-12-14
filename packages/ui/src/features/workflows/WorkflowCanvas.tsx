@@ -83,6 +83,7 @@ import { useText } from "../../text";
 import {
   type AddItem,
   addGroups,
+  addOption,
   dropKinds,
   insertKinds,
   KIND_LABEL,
@@ -110,7 +111,7 @@ import { WorkflowMediaComposer } from "./WorkflowMediaComposer";
 import { minimapLayout, WorkflowMinimap } from "./WorkflowMinimap";
 import { NoteNode } from "./WorkflowNoteNode";
 import { OutputNode } from "./WorkflowOutputNode";
-import { type PickerGroup, PickerMenu } from "./WorkflowPicker";
+import { type PickerGroup, PickerMenu, pickerMatches } from "./WorkflowPicker";
 import { PromptNode } from "./WorkflowPromptNode";
 import { WorkflowSearch } from "./WorkflowSearch";
 import { SHAPES, ShapeIcon, ShapeNode, ShapeSurface, shapeSize } from "./WorkflowShapeNode";
@@ -367,7 +368,7 @@ const BUILD_LINGER = 900;
 const BUILD_FADE = 240;
 const FIT_MARGIN = 64;
 const FOLDED_STATUS: readonly WfnRunStatus[] = ["failed", "approval", "running"];
-const HOST_TRIGGERS: readonly string[] = ["github", "discord", "telegram", "slack"];
+const HOST_TRIGGERS: readonly string[] = ["github", "discord", "telegram", "slack", "email"];
 const HOST_OUTPUTS: readonly string[] = [...HOST_TRIGGERS, "chat-channel"];
 const TOOLBAR_GAP = 12;
 const STRIP_ROOM = 8 + 52 + 8;
@@ -2581,7 +2582,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return addGroups(allowed)
       .map((group) => ({
         label: group.label,
-        items: group.items.filter((item) => kinds.includes(item) && t(item.label).toLowerCase().includes(words)),
+        items: group.items.filter((item) => kinds.includes(item) && pickerMatches(addOption(t, item), words)),
       }))
       .filter((group) => group.items.length > 0);
   };

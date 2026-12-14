@@ -1,8 +1,14 @@
 import { Effect } from "effect";
 
+export type ForkRoutineRun = (run: Effect.Effect<void>) => void;
+
 export interface RoutineDueSource {
   nextDueAt(): string | null;
-  processDue(now: Date, active: () => boolean): Effect.Effect<void, { readonly cause: unknown }>;
+  processDue(
+    now: Date,
+    active: () => boolean,
+    forkRun?: ForkRoutineRun,
+  ): Effect.Effect<void, { readonly cause: unknown }>;
 }
 
 const MAX_DELAY = 60_000;
@@ -20,6 +26,7 @@ export class RoutineTimer {
     private readonly sources: () => Iterable<RoutineDueSource>,
     private readonly isRunning: () => boolean,
     private readonly onError: (code: string, error: unknown) => void,
+    private readonly forkRun?: ForkRoutineRun,
   ) {}
 
   arm(): void {
@@ -107,12 +114,13 @@ export class RoutineTimer {
 
   readonly #fire = Effect.fn("RoutineTimer.fire")(function* (this: RoutineTimer) {
     const now = new Date();
+    const active = () => this.isRunning() && !this.#paused();
     this.#firing = true;
     yield* Effect.gen({ self: this }, function* () {
       for (const source of this.sources()) {
-        if (this.#paused()) break;
+        if (!active()) break;
         yield* source
-          .processDue(now, () => !this.#paused())
+          .processDue(now, active, this.forkRun)
           .pipe(Effect.catch((failure) => Effect.sync(() => this.onError("routine_scheduler_failed", failure.cause))));
       }
     }).pipe(

@@ -36,6 +36,32 @@ export async function openServerPlanCheckout(
   }
 }
 
+export function refreshMissingPlanDates(
+  servers: () => readonly ServerSummary[],
+  loaded: () => boolean,
+  planDeletesAt: (serverId: string) => number | null,
+  refresh: () => Promise<boolean>,
+): void {
+  createEffect(
+    () => {
+      const missing = new Set<string>();
+      if (loaded()) {
+        for (const server of servers()) {
+          if (server.hostedIssue === "plan_ended" && planDeletesAt(server.id) === null) missing.add(server.id);
+        }
+      }
+      return missing;
+    },
+    (missing, previous) => {
+      for (const id of missing) {
+        if (previous?.has(id)) continue;
+        void refresh();
+        return;
+      }
+    },
+  );
+}
+
 export function refreshEndedPlansOnFocus(hasEndedPlan: () => boolean, refresh: () => Promise<unknown>): () => void {
   let running = false;
   let refreshedAt = 0;

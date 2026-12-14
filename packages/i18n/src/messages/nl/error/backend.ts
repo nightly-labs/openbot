@@ -452,6 +452,11 @@ export const messages = {
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
   "error.backend.dashboardRefresh":
     "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
+  "error.backend.dashboardPageLimit": "Het Dashboard kan maar {limit} pagina's bevatten.",
+  "error.backend.dashboardPageGone": "De pagina bestaat niet of is al verwijderd.",
+  "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
+  "error.backend.dashboardPageContent":
+    "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -621,4 +626,5 @@ export const messages = {
     "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} stuurt webhookverzoeken niet ongewijzigd naar hooks.openbot.run. Controleer de proxy en probeer het opnieuw.",
+  "error.backend.dashboardPageChanged": "De dashboardpagina is gewijzigd. Controleer deze en probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

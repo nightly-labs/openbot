@@ -8,6 +8,8 @@ export const messages = {
   "status.messaging.requestRefused":
     "Un message de {name} n’a pas atteint l’agent, car trop de demandes étaient en attente. Renvoyez-le quand l’agent sera libre.",
   "status.messaging.failed": "OpenBot n’a pas pu terminer cette demande. L’hôte OpenBot dispose des détails.",
+  "status.messaging.stalled":
+    "L’agent n’a montré aucun progrès pendant longtemps, donc OpenBot a arrêté cette demande. Envoyez le message à nouveau.",
   "status.messaging.noAnswer": "OpenBot a terminé sans réponse écrite.",
   "status.messaging.noAgent": "Aucun agent ne peut encore répondre ici. Ajoutez l’Orchestrateur Slack dans OpenBot.",
   "status.messaging.delegated": "Un coéquipier s’en occupe. La réponse arrivera ici.",

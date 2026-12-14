@@ -259,3 +259,7 @@ export function clientReplicaD1(database: D1Database): D1DatabaseSession | null 
   const target = d1RequestClientReplicaTarget(database instanceof ObservedDatabase ? database.source : database);
   return target ? new ObservedSession(target) : null;
 }
+
+export function d1Wrote(result: { readonly meta: { readonly changes: number } } | null | undefined): boolean {
+  return (result?.meta.changes ?? 0) > 0;
+}

@@ -208,6 +208,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
           <MarkdownPreview
             source={entry.source}
             remoteContent={remoteContent}
+            looseTables={entry.looseTables === true}
             insets={{ top: headerBottom, bottom: insets.bottom }}
           />
         ) : entry.kind === "mermaid" ? (
@@ -403,10 +404,12 @@ function PageFailed({ file }: { file: NonNullable<CodePreviewEntry["file"]> }) {
 function MarkdownPreview({
   source,
   remoteContent,
+  looseTables,
   insets,
 }: {
   source: string;
   remoteContent: boolean;
+  looseTables: boolean;
   insets: { top: number; bottom: number };
 }) {
   const sides = useSafeAreaInsets();
@@ -440,7 +443,14 @@ function MarkdownPreview({
           {item.kind === "code" ? (
             <ScrollingCodeBlock text={item.text} pieces={item.pieces} language={item.language} />
           ) : (
-            <ChatMarkdown body={item.source} color={undefined} finished selectable remoteContent={remoteContent} />
+            <ChatMarkdown
+              body={item.source}
+              color={undefined}
+              finished
+              selectable
+              remoteContent={remoteContent}
+              looseTables={looseTables}
+            />
           )}
         </View>
       )}

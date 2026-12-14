@@ -1,5 +1,6 @@
 import { isConversationPlan } from "../ipc-conversation-plan";
-import { isDynamicRecord, isString } from "../runtime-values";
+import { copyJsonValue } from "../json-value";
+import { isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import type { TeamProtocolV4BaseJsonObject, TeamProtocolV4BaseJsonValue } from "./v4-base";
 
 export function withConversationPlans(
@@ -9,12 +10,12 @@ export function withConversationPlans(
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
   const plans = new Map<string, TeamProtocolV4BaseJsonValue>();
   for (const message of [
-    ...(Array.isArray(source.messages) ? source.messages : []),
+    ...(isValueArray(source.messages) ? source.messages : []),
     ...(isDynamicRecord(source.references) ? Object.values(source.references) : []),
   ]) {
     if (!isDynamicRecord(message) || message.plan === undefined) continue;
     if (!isConversationPlan(message.plan)) throw new Error("Invalid conversation plan.");
-    if (isString(message.id)) plans.set(message.id, JSON.parse(JSON.stringify(message.plan)));
+    if (isString(message.id)) plans.set(message.id, copyJsonValue(message.plan));
   }
   if (plans.size === 0) return projected;
   const withPlan = (message: TeamProtocolV4BaseJsonValue): TeamProtocolV4BaseJsonValue => {

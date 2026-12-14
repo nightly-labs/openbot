@@ -2669,9 +2669,9 @@ export class BrowserCdpEngine {
       this.#viewDialogWatches -= 1;
     };
     let sequence = 0;
-    const pacer = createFramePacer<Omit<BrowserScreencastFrame, "sequence">>((frame) => {
+    const pacer = createFramePacer<{ data: string; width: number; height: number }>(({ data, width, height }) => {
       sequence += 1;
-      onFrame({ ...frame, sequence });
+      onFrame({ image: Buffer.from(data, "base64"), width, height, sequence });
     });
     const listener = (_event: unknown, method: string, params?: DynamicRecord | unknown, sessionId?: string): void => {
       if (method !== "Page.screencastFrame" || !isDynamicRecord(params)) return;
@@ -2683,7 +2683,7 @@ export class BrowserCdpEngine {
         .catch(() => undefined);
       if (!data) return;
       pacer.offer({
-        image: Buffer.from(data, "base64"),
+        data,
         width: Math.max(1, Math.round(numberValue(metadata?.deviceWidth))),
         height: Math.max(1, Math.round(numberValue(metadata?.deviceHeight))),
       });

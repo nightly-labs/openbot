@@ -128,7 +128,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Насыщенность",
   "mobile.settings.appearance.messageColorLightness": "Светлота",
   "mobile.settings.appearance.messageColorFooter":
-    "С цветом агента ваши сообщения в чате с агентом окрашиваются в цвет этого агента. Со своим цветом ваши сообщения во всех чатах окрашиваются в выбранный цвет. Цвет текста меняется, чтобы текст оставался читаемым.",
+    "С цветом агента ваши сообщения в чате с агентом окрашиваются в цвет этого агента. Со своим цветом ваши сообщения во всех чатах окрашиваются в выбранный цвет. Свой цвет — это цвет чата вашего аккаунта: его видят и другие ваши устройства, и люди на ваших серверах. Цвет текста меняется, чтобы текст оставался читаемым.",
   "mobile.settings.appearance.bubbleStyle": "Стиль пузырей",
   "mobile.settings.appearance.bubbleStyleSolid": "Заливка",
   "mobile.settings.appearance.bubbleStyleTint": "Оттенок",

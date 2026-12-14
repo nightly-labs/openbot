@@ -54,6 +54,7 @@ const TRIGGER_LABEL = {
   discord: "mobile.workflow.trigger.discord",
   telegram: "mobile.workflow.trigger.telegram",
   slack: "mobile.workflow.trigger.slack",
+  email: "mobile.workflow.trigger.email",
 } as const satisfies Record<WorkflowTriggerType, MobileTextKey>;
 
 export const RUN_STATUS_LABEL = {
@@ -97,6 +98,7 @@ const TRIGGER_TEXT = {
   discord: "mobile.workflow.trigger.discordHint",
   telegram: "mobile.workflow.trigger.telegramHint",
   slack: "mobile.workflow.trigger.slackHint",
+  email: "mobile.workflow.trigger.emailHint",
 } as const satisfies Record<WorkflowTriggerType, MobileTextKey>;
 
 export const VERSION_KIND_LABEL = {
@@ -207,6 +209,8 @@ function outputText(node: WorkflowNode, t: MobileTranslate): string {
       return t("mobile.workflow.telegram.outputSummary", { action: t(TELEGRAM_ACTION_LABEL[telegramAction(node)]) });
     case "slack":
       return t("mobile.workflow.slack.outputSummary", { action: t(SLACK_ACTION_LABEL[slackAction(node)]) });
+    case "email":
+      return t("mobile.workflow.output.email");
     default:
       return t("mobile.workflow.output.notify");
   }

@@ -537,6 +537,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Het inloggen is gestopt voordat het klaar was.",
   "error.provider.geminiNoBrowserUseCode":
     "Deze computer heeft geen browser voor de Google-aanmelding. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Kies ‘Account toevoegen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini kon de inlogpagina niet openen. Installeer een browser en xdg-utils en verbind vanuit een desktopsessie op deze host. Een server zonder desktop kan deze inlog niet afronden.",
   "error.provider.geminiBrowserOpenFailed":
@@ -623,6 +627,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dit {provider}-account staat niet op deze computer. Vernieuw en probeer het opnieuw.",
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google heeft een {provider}-account gebruikt dat al verbonden is. Google gebruikt het account waarmee je in je webbrowser bent ingelogd. Kies Account toevoegen met code om een ander account toe te voegen, en kies daarna het account op de Google-pagina.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":
     "Dit {provider}-account gebruikt de opgeslagen API-sleutel en heeft geen inlog. Wijzig de sleutel in Serverinstellingen → Aanbieders.",
@@ -686,6 +692,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Niet-ondersteund serververzoek van Muse.",
   "error.provider.museConnectionFailed":
     "Verbinding met Muse is mislukt. Hervat het gesprek om de opgeslagen geschiedenis te herstellen.",
+  "error.provider.museChatStopped": "Muse is tijdens dit antwoord gestopt. Stuur je bericht opnieuw.",
   "error.provider.museUnknownSession": "Onbekende Muse-sessie.",
   "error.provider.museInvalidToolResult": "Ongeldig resultaat van een OpenBot-tool.",
   "error.provider.museMcpRequired": "Muse moet MCP-servers per sessie ondersteunen.",

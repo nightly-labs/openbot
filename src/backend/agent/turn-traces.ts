@@ -1,3 +1,4 @@
+import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
@@ -19,16 +20,67 @@ export interface ToolOutcome {
 }
 
 interface RunningTrace {
+  provider: AgentProviderId;
   startedAt: string;
   steps: Map<string, ConversationTraceStep>;
   outcomes: Map<string, ToolOutcome>;
+  commands: Set<string>;
+  startedTools: Set<string>;
+  limited: boolean;
+  modelRequests: number | null;
+}
+
+function measuredSteps(trace: RunningTrace, end: string) {
+  const start = Date.parse(trace.startedAt);
+  const finish = Date.parse(end);
+  let commandMs = 0;
+  let toolMs = 0;
+  let lastToolEnd = start;
+  let lastCommandEnd = start;
+  let timedCommands = 0;
+  for (const step of trace.steps.values()) {
+    if (!trace.startedTools.has(step.id) || !step.endedAt) continue;
+    const from = Date.parse(step.startedAt);
+    const to = Math.min(finish, Date.parse(step.endedAt));
+    toolMs += Math.max(0, to - Math.max(from, lastToolEnd));
+    lastToolEnd = Math.max(lastToolEnd, to);
+    if (!trace.commands.has(step.id)) continue;
+    timedCommands += 1;
+    commandMs += Math.max(0, to - Math.max(from, lastCommandEnd));
+    lastCommandEnd = Math.max(lastCommandEnd, to);
+  }
+  return {
+    provider: trace.provider,
+    turnMs: Math.max(0, finish - start),
+    toolMs,
+    commands: trace.commands.size,
+    timedCommands,
+    commandMs,
+    modelRequests: trace.modelRequests,
+    stepsLimited: trace.limited,
+  };
 }
 
 export class TurnTraces {
   readonly #turns = new Map<string, RunningTrace>();
 
-  begin(turnId: string, startedAt: string): void {
-    this.#turns.set(turnId, { startedAt, steps: new Map(), outcomes: new Map() });
+  begin(turnId: string, startedAt: string, provider: AgentProviderId): void {
+    this.#turns.set(turnId, {
+      provider,
+      startedAt,
+      steps: new Map(),
+      outcomes: new Map(),
+      commands: new Set(),
+      startedTools: new Set(),
+      limited: false,
+      modelRequests: null,
+    });
+  }
+
+  observeModelRequests(turnId: string, count: unknown): void {
+    const trace = this.#turns.get(turnId);
+    if (trace && typeof count === "number" && Number.isSafeInteger(count) && count > 0)
+      trace.modelRequests = (trace.modelRequests ?? 0) + count;
   }
 
   observe(
@@ -40,6 +92,7 @@ export class TurnTraces {
       failed?: boolean;
       text?: string | null;
       command?: string | null;
+      shell?: boolean;
       recipientAgentIds?: string[] | null;
       error?: string | null;
       tool?: string | null;
@@ -52,11 +105,16 @@ export class TurnTraces {
     const now = new Date().toISOString();
     let step = trace.steps.get(itemId);
     if (!step) {
-      if (trace.steps.size >= CONVERSATION_TRACE_STEP_LIMIT) return;
+      if (trace.steps.size >= CONVERSATION_TRACE_STEP_LIMIT) {
+        trace.limited = true;
+        return;
+      }
       step = { id: itemId, kind, startedAt: now, endedAt: null };
       trace.steps.set(itemId, step);
     }
     if (step.kind !== "tool") step.kind = kind;
+    if (kind === "tool" && !event.completed) trace.startedTools.add(itemId);
+    if (event.shell) trace.commands.add(itemId);
     if (kind === "tool" && step.text === undefined && event.text)
       step.text = event.text.slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
     const command = event.command?.trim();
@@ -81,11 +139,12 @@ export class TurnTraces {
     return this.#turns.get(turnId)?.outcomes ?? new Map();
   }
 
-  take(turnId: string, endedAt: string): ConversationTurnTrace | null {
+  take(turnId: string, endedAt: string) {
     const trace = this.#turns.get(turnId);
     this.#turns.delete(turnId);
     if (!trace) return null;
-    return { startedAt: trace.startedAt, endedAt, steps: [...trace.steps.values()] };
+    const result: ConversationTurnTrace = { startedAt: trace.startedAt, endedAt, steps: [...trace.steps.values()] };
+    return { trace: result, metrics: measuredSteps(trace, endedAt) };
   }
 
   drop(turnId: string): void {

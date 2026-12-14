@@ -6,7 +6,11 @@ source (see [Object source](#object-source)), which is off in production. In the
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
 checks; see [Read mode](#read-mode). Production went to `read` on 2026-12-05 after 2 full days with 0
 `compare.host.*` rows (2026-12-03 and 2026-12-04), and went back to `compare` on the same day: see
-[Read mode result](#read-mode-result-2026-12-05). `compare.session.*` rows do not stop a switch:
+[Read mode result](#read-mode-result-2026-12-05). Production goes to `read` again after 2 more full
+days with 0 `compare.host.*` and 0 `misordered.*` rows (2026-12-11 and 2026-12-12). The two causes of
+2026-12-05 are fixed: the read counters go to the counter sink (`TRUTH_COUNTER_SINK` `object`), and
+the local answer cache (`TRUTH_LOCAL_CACHE` `on`) answers repeated host reads in each location.
+`compare.session.*` rows do not stop a switch:
 `read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.
@@ -17,7 +21,7 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"compare"` in production and `"off"`
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"read"` in production and `"off"`
 in preview and test.
 
 | Mode | Behavior |
@@ -306,8 +310,8 @@ lane round is deferred or runs past its time limit. 1 counter upsert for each st
 ## Ticket truth
 
 Step 5.3, part 3. `TICKET_TRUTH_MODE` (`off`, `compare`, `read`) lets the session ticket and the
-session start get their answer from the objects, with no D1 query. It is `off` in production,
-`env.preview` and `env.test`. It works only when `HOST_TRUTH_MODE` and `SESSION_TRUTH_MODE` are each
+session start get their answer from the objects, with no D1 query. It is `read` in production
+(from 2026-12-12, `compare` before) and `off` in `env.preview` and `env.test`. It works only when `HOST_TRUTH_MODE` and `SESSION_TRUTH_MODE` are each
 `shadow`, `compare` or `read`, because these keep the copies current. Code:
 `apps/auth-api/src/server/ticket-truth.ts`. E2E: `apps/auth-api/scripts/ticket-truth-e2e.ts`
 (`bun run test:ticket-truth`).
@@ -335,14 +339,17 @@ The Worker uses the object answer only when each of these is true:
 4. The session cache change list is loaded, and it shows no change of the caller, of the owner
    sign-in or of the user at or after the AccountLive sync time minus 2 s. A revoke in this isolate is
    seen at once. A revoke in another isolate is seen within one change list poll (30 s).
-5. In `read`: the D1 bookmark of the client is not newer than the bookmark of the HostState copy.
-   A D1 bookmark is for the full database, so each write to any row makes it newer. The copy
-   bookmark changes only when the host syncs. In `compare` this rule is counted (`<route>.newer`) and
-   not applied, so the sampled compare shows whether the copy is correct for these requests. On
-   2026-12-11, 91% of the compared tickets gave `missing`, most of them because of this rule.
-   Revoking writes sync the copy inline or set the stale mark (rules 2 and 3), and an added session
-   or member that the copy does not have gives an answer that is not `valid`. Remove the rule in
-   `read` only when 2 days of `compare` show `extra` 0 and no `diff.*` with `<route>.newer` counts.
+5. The D1 bookmark of the client is not used to refuse the object answer. A D1 bookmark is for
+   the full database, so each write to any row makes it newer than the copy bookmark, which changes
+   only when the host syncs. Each mode counts a newer client bookmark (`<route>.newer`). Before
+   2026-12-12, `read` sent these requests to D1, so about half of all tickets and starts would have
+   read D1. On 2026-12-12, `compare` gave `ticket.newer` 9,170 with `ticket.compare.same` 8,060,
+   `missing` 16, `extra` 0 and no `diff.*`, and `start.newer` 344 with `start.compare.same` 304,
+   `extra` 0 and no `diff.*`. The rules above protect a client from its own writes: revoking writes
+   sync the copy inline or set the stale mark (rules 2 and 3), and an added session or member that
+   the copy does not have gives an answer that is not `valid`. `start.compare.extra.new` (1 on
+   2026-12-12) is not a wrong answer: the compare starts before the D1 insert of a new session, and
+   the object can read the session that the same request has just added.
 6. For a bound browser sign-in, the caller is the sign-in that owns the remote session.
 7. For a start: the role is allowed, and the copy has exactly one open session for this sign-in.
 
@@ -381,7 +388,8 @@ replica statement in `off`. A start of a known session makes 0 D1 statements in 
 ## Object source
 
 Plan item B1. `HOST_TRUTH_SOURCE` (`d1`, `drain`, `object`) makes HostState the source of truth for
-the open remote sessions of its host. It is `d1` in production, `env.preview` and `env.test`. The
+the open remote sessions of its host. It is `object` in production (from 2026-12-13, `d1` before)
+and `d1` in `env.preview` and `env.test`. The
 object source is on only when the value is `object` or `drain`, `HOST_TRUTH_MODE` and
 `TICKET_TRUTH_MODE` are both `read`, and `HOST_STATE` is bound. Code:
 `apps/auth-api/src/server/host-truth-source.ts` (Worker side), `host-truth-outbox.ts` (D1 copy),
@@ -492,9 +500,11 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07) and `off` in each test environment of
-`wrangler.jsonc`. The value is `on`, `off`, or a list of
-cut names separated by commas:
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members,host-d1-compare` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
+cut names separated by commas. The members `host-d1-shadow` and `host-d1-compare` are not cuts: they
+select the mode of the host D1 split (see [Host D1 mode](host-d1.md#mode)). `truthAddBackCuts`
+ignores them, and `on` does not select them:
 
 - **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
   objects first (`TicketTruth.session`: the directory, the session change feed, HostState
@@ -564,6 +574,84 @@ cut names separated by commas:
   bookmark, so a request that was just made shows at once and an answered request goes away. When
   AccountLive has no bookmark (a new or evicted object), the read uses the request replica session,
   as with the mode off. `apps/auth-api/scripts/extension-sign-in-list-e2e.ts` checks it.
+- **`list-store`.** With `EXTENSION_SIGN_IN_LIST_MODE` `object`, AccountLive keeps an empty extension
+  sign-in list in SQLite (`sign_in_list`, 1 row) for 24 h, so a list after an eviction or a
+  hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
+  the list does not show clears it too. The cut is on in production (from 2026-12-12) and in env.test. See
+  [Stored empty list](extension-sign-in.md#stored-empty-list).
+- **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
+  owner in the colo Cache API for 5 s. See
+  [Hosted server list cache](hosted-server-d1-cuts.md#hosted-server-list-cache).
+- **`claim`.** This cut lowers the primary statements of the `remote_auth_events` delivery
+  (`remote-control-plane.ts`). A flush (`#flushAuthEvents`) that has no leased event and no unleased
+  row does not claim. Before the cut, each such flush ran one claim `UPDATE` on the primary. A host
+  register made one such flush after the flush of the member notice. Due rows and rows with an
+  expired lease stay for the `*/1` cron, as before. Also, a host register gets its
+  `remote-auth-changed` row back from its batch (`INSERT ... RETURNING`), so the delivery does not
+  read the row again by event ID. The row is still in the same batch as the `auth_epoch` increase,
+  and the request sends it at once. When the isolate stops before the send, the lease ends after 2
+  minutes and the cron sends the row, as before the cut. `bun run test:auth-event-push` checks a
+  register with the cut on and off.
+- **`hosted-lifecycle`.** The hosted server activity report and the pool machine poll make fewer
+  main D1 queries. The cut is on in production (from 2026-12-12) and in env.test. See
+  [Activity report and pool poll](hosted-server-d1-cuts.md#activity-report-and-pool-poll).
+- **`credits`.** A credit action that changes a balance tells AccountLive about the `credits` topic
+  (`withAccountLiveCredits` in `account-live.ts`). Without the cut, the Worker first reads `SELECT 1`
+  in a `first-primary` session of the main D1 to get a bookmark. With the cut, the Worker sends no
+  bookmark (null) and makes no main D1 read when the billing D1 truth of this isolate is settled on
+  `BILLING_DB` (`settledD1SplitTruth` in `d1-split-route.ts`): the cached truth is `billing` with the
+  60 s settled TTL, so the mode is `write`, `closed` is 0, `reverse` is 1, `hold` is null and the
+  sync is current. Then the credit rows are only in `BILLING_DB`, and a main D1 bookmark does not
+  apply to them. A credit action does not write the main D1 rows that the credits state reads
+  (`billing_subscriptions`, `licenses`, `remote_hosts`, `remote_memberships`). A null bookmark does not
+  change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
+  settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is on in
+  production (from 2026-12-12) and in env.test.
+- **`register`.** This cut lowers the primary statements of a host register (`registerHost` in
+  `remote-control-plane.ts`). One primary statement reads the host, the membership of the caller and
+  the hosted server reservation. Before the cut, these were three statements. The reservation is
+  always read from the primary. The hosted absence cache is used as before when there is no
+  reservation row. When the read shows that the caller is the active owner of the host, the register
+  does not write the owner membership again. Then the host write has a condition: the caller must
+  still be the active owner. When an owner transfer or a host removal occurs between the read and the
+  write, the host write changes no row, and the register is refused with `host_owner_mismatch`. The
+  credential does not change and the owner membership does not come back. One statement reads back
+  the host and the active membership of the caller. The ownership checks, the reservation rule, the
+  credential rotation, the `DELETE` of the key handovers and the `remote-auth-changed` row do not
+  change. The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
+- **`ingress`.** This cut moves the reads of a host ingress ticket (`issueIngressTickets` in
+  `remote-control-plane.ts`, `POST /v2/remote/hosts/$id/ingress-tickets`) off the primary. A POST
+  request reads the primary. Thus, before the cut, each ticket read the home row (`SELECT signal_home,
+  ingress_signal_home FROM remote_hosts`) and the route batch on the primary. With the cut:
+  - The home row (`#ingressHomeRow`) comes from the session at the client bookmark. When the host
+    sends no bookmark, the home row comes from a replica session (`first-unconstrained`). When that
+    session has no row, the Worker reads the primary. The home row is not an auth check. A replica
+    home that is less than 1 s old is the same risk that the colo cache of the homes
+    (`SIGNAL_ROUTE_CACHE_TTL_S`) and `ingressHome` accept now: one ticket can use the old home, and
+    the Worker can write `ingress_signal_home` one more time.
+  - When the ticket asks only for webhook and Telegram routes, the route batch runs in the session at
+    the client bookmark when the host sends `X-OpenBot-D1-Bookmark`. That session shows all the writes
+    that the host saw before. Thus, a route
+    that the host registered is in the ticket. The desktop host sends the bookmark that it got from
+    its last account request. When the host sends no bookmark, the route batch stays on the primary.
+    The reason is the webhook route: after a host registers a webhook route
+    (`host-events-service.ts`), it calls `WebhookRelay.refresh()` at once. This reconnects the ingress
+    socket and asks for a new ticket less than 1 s after the primary write. The host does not ask
+    for a ticket on a timer, and Signal resumes the ingress socket with the routes of the old ticket.
+    Thus, a replica that does not have the new route yet keeps the route out of the ticket until the
+    next reconnect, and Signal sends 503 for that route. A replica read without a bookmark is not
+    safe for this case. A ticket that also asks for Slack or Discord routes reads all routes on the
+    primary: the browser writes those routes in the OAuth callback, and the host bookmark does not
+    show that write.
+  - The webhook query compares `account_id` with the `owner_user_id` of the authenticated host, not
+    with a subquery on `remote_hosts`. The ticket signs the same value as `userId`. Thus, the owner
+    guard uses no replica data. The host authentication (`authenticateHost`) does not change.
+  - A route that is removed less than 1 s before the ticket can be in a ticket from the session. A
+    primary read can also occur just before a remove, so this is not a new risk. Signal removes a
+    webhook route that has a `linkedAt` before the revoke (`#webhookRouteFloor`). Signal adds a new
+    Telegram chat to the ingress socket directly (`linkTelegramChat`), so the ticket does not have to
+    show a new chat.
+  - The cut is on in production (from 2026-12-13) and off in env.test and in env.preview.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -588,6 +676,23 @@ retry. For the other cuts, the script checks:
   read. A plan change keeps the D1 read. With HostState down, a register succeeds, sends no notice and
   reads no member list from D1, and a plan change reads the members from D1. With the cut off, both
   read the members from D1.
+- `credits`: with a settled `billing` truth, a credit change reads no main D1 bookmark, and
+  AccountLive gets the `credits` change. With the truth `main` or with a hold, the change keeps the
+  `first-primary` bookmark read. With the cut off, each credit change reads the bookmark.
+- `register`: a repeat register of an owned host with its stored credential makes 1 statement
+  (3 with the cut off). A repeat register with a new credential makes 8 statements (11 with the cut
+  off), writes no owner membership, rotates the credential and increases the auth epoch. A first
+  register makes the host and the owner membership. A member that is not the owner and a host that
+  another account reserved, or that has a deleted reservation, are refused on both sides. An owner
+  transfer between the read and the write is refused on both sides and does not give the owner role
+  back. A host removal between the read and the write is refused with the cut on and gives no owner
+  membership. With the cut off, the register gives the owner membership back.
+- `ingress`: with a client bookmark, a ticket reads the home row and the webhook routes from no
+  primary session. Without a bookmark, a ticket reads the home row from no primary session, and the
+  routes come from the primary. Each ticket has only the routes of the host owner and no revoked
+  route. When the replica session has no home row, the ticket reads the primary and keeps the stored
+  home. A wrong machine token gets no ticket. With the cut off, the two checks of the primary reads
+  fail.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.
@@ -617,9 +722,9 @@ is not `off` and `HOST_STATE` is bound.
 
 | Mode | Behavior |
 | --- | --- |
-| `off` | All environments. The role checks read D1 as before, with the same queries. |
-| `compare` | The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
-| `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
+| `off` | `env.test` and `env.preview`. The role checks read D1 as before, with the same queries. |
+| `compare` | Production until 2026-12-13. The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `read` | Production (from 2026-12-13). The role check reads the object. It does not read D1 and never falls back to D1. |
 
 ### Reads that move
 
@@ -676,8 +781,23 @@ the next role check syncs it inline or refuses.
 The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
 prefix `membership.`:
 
-- `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
-  `stale`, `slow`, `failed`.
+- `membership.compare.<kind>`: `same`, `missing`, `missing.lag`, `missing.new`, `extra`,
+  `extra.lag`, `extra.new`, `diff.id`, `diff.role`, `unsynced`, `stale`, `slow`, `failed`.
+  - When the object and the request D1 read do not agree on the membership (`extra` or `missing`),
+    the compare reads the row from the D1 primary (any status) before it counts.
+  - `extra.lag`: the primary row is active and is the same as the object. The request read a
+    replica that was late.
+  - `extra.new`: the primary row was removed less than 60 s ago. In `compare`, the writer syncs the
+    object in `waitUntil`, so a role check soon after a removal can come before the sync.
+  - `extra`: all other cases, which include a row that the primary does not have.
+  - `missing.lag`: the primary row is not active. The request read a
+    replica that was late, and the object is correct.
+  - `missing.new`: the primary row is active and changed less than 60 s ago. In `compare`, the
+    writer syncs the object in `waitUntil`. In `read`, a membership change syncs the object before
+    the response (`hostChanged` gives `revoking`), so this race does not occur.
+  - `missing`: all other cases, and also a failed primary read. In `read`, this member gets 403.
+  - The gate to `read` is 2 days with `extra` 0, `missing` 0 and no `diff.*`. The developer
+    reduced it to 1 day on 2026-12-12.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
 - `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 

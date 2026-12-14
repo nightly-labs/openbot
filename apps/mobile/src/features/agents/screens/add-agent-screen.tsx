@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AgentAppearancePicker, type AgentColorValue } from "@/features/agents/components/agent-appearance-picker";
 import { AgentRuntimeFields } from "@/features/agents/components/agent-runtime-fields";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
+import { showProviderSetupFailure } from "@/features/agents/components/provider-setup-failure";
 import { newAvatarSeed } from "@/features/agents/model/avatar-candidates";
 import { useMobileWorkspace, useMobileWorkspaceReader } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
@@ -73,7 +74,8 @@ export function AddAgentScreen() {
       void haptics.notification("success");
       setFinished(true);
     } catch (cause) {
-      fail(cause, errorMessage(cause, t("mobile.agent.add.failed")));
+      if (!showProviderSetupFailure(cause, serverId, workspace().canManageProviders(serverId)))
+        fail(cause, errorMessage(cause, t("mobile.agent.add.failed")));
       pending.current = false;
       setSaving(false);
     }
