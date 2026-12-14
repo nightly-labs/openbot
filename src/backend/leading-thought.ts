@@ -33,10 +33,6 @@ export class LeadingThoughtSplitter {
     return this.#state === "inside";
   }
 
-  continues(messageId: string | null): boolean {
-    return this.thinking && (messageId === null || this.messageId === null || messageId === this.messageId);
-  }
-
   feed(text: string): LeadingThoughtSplit {
     if (this.#state === "answer") return { thought: "", answer: text };
     this.#held += text;
@@ -79,7 +75,7 @@ export class LeadingThoughtSplitter {
       this.#state = "answer";
       return { thought: "", answer };
     }
-    const thought = this.#takeOpenThought();
+    const thought = this.#takeThought(this.#held.length);
     this.#moved += this.#held;
     this.#held = "";
     this.#state = "answer";

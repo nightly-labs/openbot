@@ -4137,7 +4137,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.providerError = null;
       }
       const messageId = contentMessageId(update);
-      const continuesThought = this.#flavor.leadingTaggedThoughts && turn.leadingThought.continues(messageId);
+      const continuesThought = this.#flavor.leadingTaggedThoughts && turn.leadingThought.thinking;
       if (update.content.text && !continuesThought) this.#completeThought(thread, turn);
       let text = update.content.text;
       if (this.#flavor.leadingTaggedThoughts) {
@@ -4588,6 +4588,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.thought = "";
     turn.thoughtStarted = false;
     turn.thoughtPart = null;
+    turn.leadingThought.thoughtFrom = null;
     turn.thoughtItemId = `${turn.id}:thought:${turn.messages.length}`;
   }
 
