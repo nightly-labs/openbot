@@ -560,7 +560,6 @@ export const messages = {
     "Perderá el acceso a {server}. Necesitará una nueva invitación para volver a unirse.",
   "mobile.server.members.expires": "Caduca",
   "mobile.server.members.revokeInvitation": "Revocar invitación",
-  "mobile.server.settings.yourRole": "Tu rol",
   "mobile.server.settings.memberCount": { one: "{count} de {limit}", other: "{count} de {limit}" },
   "mobile.server.settings.aiSection": "IA y herramientas",
   "mobile.server.settings.dataSection": "Datos",

@@ -218,12 +218,9 @@ export class MailboxSync {
   }
 
   #reconcileThread(agent: AgentSummary, threadId: string): boolean {
-    const page = this.#database.readConversationPage(agent.id, agent.threadId, { type: "latest" }, 100);
+    const page = this.#database.readLatestConversation(agent.id, threadId);
     const persisted: ConversationSnapshot = {
-      agentId: page.agentId,
-      threadId: page.threadId,
-      activeTurnId: page.activeTurnId,
-      revision: page.revision,
+      ...page,
       messages: page.messages.map((message) => ({ ...message })),
     };
     const oldest = persisted.messages[0]?.createdAt;

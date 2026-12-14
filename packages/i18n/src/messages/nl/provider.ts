@@ -373,6 +373,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
+  "provider.settings.voice": "Spraak",
+  "provider.settings.voiceAudio": "Spraak als audio sturen",
+  "provider.settings.voiceAudioDescription":
+    "In een spraakgesprek hoort het model je opname, niet alleen het transcript. De opname gaat samen met het transcript, zodat het model fouten in het transcript kan verbeteren.",
+  "provider.settings.voiceAudioLoadFailed": "Kan de spraakinstelling van deze server niet laden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mijn Claude Code-configuratie gebruiken",
   "provider.settings.claudeUserSetupDescription":

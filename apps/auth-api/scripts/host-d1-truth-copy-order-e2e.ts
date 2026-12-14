@@ -182,6 +182,10 @@ function eventsAt(events: readonly unknown[], sessionIds: ReadonlySet<string>, f
   );
 }
 
+function onHost(flushes: readonly OutboxFlush[]): OutboxFlush[] {
+  return flushes.map((flush) => (flush.copied ? { ...flush, database: "host" } : flush));
+}
+
 async function batchReference() {
   const target = pair(false);
   const flushed = await copyGroups(target);
@@ -202,8 +206,8 @@ async function sameRowsAsBatch(reference: Awaited<ReturnType<typeof batchReferen
   );
   const singleState = state(single);
   check(
-    "with the host truth on HOST_DB, the truth copy gives the same sessions, end events and flush results as the batch path",
-    same(flushed, reference.flushed) &&
+    "with the host truth on HOST_DB, the truth copy gives the same sessions, end events and flush results as the batch path, and each flush result names HOST_DB",
+    same(flushed, onHost(reference.flushed)) &&
       same(ordered.sessions, reference.sessions) &&
       same(ordered.events, reference.events) &&
       reference.events.length === 6,
@@ -240,7 +244,8 @@ async function authReadFails(reference: Awaited<ReturnType<typeof batchReference
   );
   check(
     "a retry after the failed account read gives the same rows as the batch path",
-    same(retried, reference.flushed) && same(retriedState, { sessions: reference.sessions, events: reference.events }),
+    same(retried, onHost(reference.flushed)) &&
+      same(retriedState, { sessions: reference.sessions, events: reference.events }),
     { retried, retriedState },
   );
 }
@@ -261,7 +266,8 @@ async function hostCopyFails(reference: Awaited<ReturnType<typeof batchReference
   );
   check(
     "a retry after the failed copy on HOST_DB gives the same rows as the batch path",
-    same(retried, reference.flushed) && same(retriedState, { sessions: reference.sessions, events: reference.events }),
+    same(retried, onHost(reference.flushed)) &&
+      same(retriedState, { sessions: reference.sessions, events: reference.events }),
     { retried, retriedState },
   );
 }
@@ -281,7 +287,8 @@ async function eventWriteFails(reference: Awaited<ReturnType<typeof batchReferen
   );
   check(
     "a retry after the failed end events writes each end event once, with the same rows as the batch path",
-    same(retried, reference.flushed) && same(retriedState, { sessions: reference.sessions, events: reference.events }),
+    same(retried, onHost(reference.flushed)) &&
+      same(retriedState, { sessions: reference.sessions, events: reference.events }),
     { retried, retriedState },
   );
 }

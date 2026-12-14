@@ -452,7 +452,7 @@ export function sweepTheme(apply: () => void): void {
       if (stopped) return;
       const mask = new KeyframeEffect(root, null, {
         duration: SWEEP_MS,
-        pseudoElement: "::view-transition-new(root)",
+        pseudoElement: "::view-transition-image-pair(root)",
       });
       const clock = new Animation(mask);
       clock.play();

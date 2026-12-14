@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "To połączenie nie obsługuje ukrywania agentów.",
   "error.team.agentColorsUnsupported": "To połączenie nie obsługuje kolorów agentów.",
   "error.team.agentVoicesUnsupported": "To połączenie nie obsługuje głosów agentów.",
+  "error.team.voiceAudioUnsupported": "To połączenie nie może wysyłać nagrań głosowych do modeli.",
   "error.team.chatColorsUnsupported": "To połączenie nie obsługuje kolorów czatu.",
   "error.team.routineRunPlaceUnsupported": "To połączenie nie może zmienić miejsca uruchamiania rutyny.",
   "error.team.routinePauseReasonsUnsupported": "To połączenie nie może pokazać, dlaczego rutyna jest wstrzymana.",

@@ -9,22 +9,29 @@ import Bell from "lucide-react-native/icons/bell";
 import BellOff from "lucide-react-native/icons/bell-off";
 import Calendar from "lucide-react-native/icons/calendar";
 import ChartColumn from "lucide-react-native/icons/chart-column";
+import Check from "lucide-react-native/icons/check";
 import Circle from "lucide-react-native/icons/circle";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import CirclePlus from "lucide-react-native/icons/circle-plus";
 import CircleStop from "lucide-react-native/icons/circle-stop";
 import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
 import Code from "lucide-react-native/icons/code";
 import Copy from "lucide-react-native/icons/copy";
 import CopyPlus from "lucide-react-native/icons/copy-plus";
 import Crosshair from "lucide-react-native/icons/crosshair";
+import Download from "lucide-react-native/icons/download";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import File from "lucide-react-native/icons/file";
+import FileText from "lucide-react-native/icons/file-text";
 import Folder from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import Globe from "lucide-react-native/icons/globe";
+import Hash from "lucide-react-native/icons/hash";
+import Image from "lucide-react-native/icons/image";
+import Images from "lucide-react-native/icons/images";
 import Info from "lucide-react-native/icons/info";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import Link from "lucide-react-native/icons/link";
@@ -36,6 +43,7 @@ import MailOpen from "lucide-react-native/icons/mail-open";
 import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
+import Pause from "lucide-react-native/icons/pause";
 import Pencil from "lucide-react-native/icons/pencil";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
@@ -90,6 +98,7 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "bubble.left.and.bubble.right": MessagesSquare,
   calendar: Calendar,
   "chart.bar": ChartColumn,
+  checkmark: Check,
   "checkmark.circle": CircleCheck,
   "circle.fill": Circle,
   "circlebadge.fill": Circle,
@@ -99,6 +108,7 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   doc: File,
   "doc.on.clipboard": ClipboardPaste,
   "doc.on.doc": Copy,
+  "doc.text": FileText,
   ellipsis: Ellipsis,
   "exclamationmark.triangle": TriangleAlert,
   "envelope.badge": MailBadge,
@@ -112,16 +122,23 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "info.circle": Info,
   link: Link,
   "list.bullet": List,
+  number: Hash,
   "person.2": Users,
+  photo: Image,
+  "photo.on.rectangle": Images,
   pin: Pin,
   "pin.slash": PinOff,
   pencil: Pencil,
+  pause: Pause,
   play: Play,
   plus: Plus,
+  "plus.circle": CirclePlus,
   "plus.square.on.square": CopyPlus,
   "questionmark.bubble": MessageCircleQuestionMark,
   "rectangle.portrait.and.arrow.right": LogOut,
+  "square.and.arrow.down": Download,
   "square.and.arrow.up": Share,
+  "square.and.arrow.up.on.square": Share,
   scope: Crosshair,
   "square.grid.2x2": LayoutGrid,
   star: Star,
@@ -176,7 +193,7 @@ function MenuItem({ action, colors, onPressAction }: ItemProps) {
       <SubMenu isDisabled={attributes?.disabled}>
         <SubMenu.Trigger textValue={title}>
           {icon}
-          <Typography.Paragraph className="flex-1" weight="medium" numberOfLines={1} style={{ color }}>
+          <Typography.Paragraph className="flex-1" weight="normal" numberOfLines={1} style={{ color }}>
             {title}
           </Typography.Paragraph>
           <SubMenu.TriggerIndicator iconProps={{ color: colors.muted }} />
@@ -286,7 +303,7 @@ function OpenedMenu({
     "--openbot-text-primary",
     "--openbot-text-muted",
     "--openbot-danger-text",
-    "--openbot-border-grouped",
+    "--openbot-text-dim",
     "--openbot-bg-control-active",
   ]);
   const colors: MenuColors = {
@@ -341,7 +358,9 @@ function OpenedMenu({
   const menuGroups = groups(actions);
   const items = menuGroups.map((group, index) => (
     <Fragment key={group.map(actionId).join("|")}>
-      {index > 0 ? <Separator className="mx-2.5 my-1.5" style={{ backgroundColor: colors.separator }} /> : null}
+      {index > 0 ? (
+        <Separator className="mx-3 my-2" thickness={1} style={{ backgroundColor: colors.separator, opacity: 0.5 }} />
+      ) : null}
       {group.map((action) => (
         <MenuItem key={actionId(action)} action={action} colors={colors} onPressAction={onPressAction} />
       ))}
@@ -367,11 +386,11 @@ function OpenedMenu({
           presentation="popover"
           placement={room?.placement ?? "bottom"}
           align="start"
-          className="w-52"
+          className="w-64"
           style={scrolls ? { maxHeight: room?.height ?? height - safeArea.top - safeArea.bottom - 24 } : undefined}
         >
           {title ? (
-            <Menu.Label className="mb-1" numberOfLines={3} style={{ color: colors.muted }}>
+            <Menu.Label className="mb-2" numberOfLines={3} style={{ color: colors.muted }}>
               {title}
             </Menu.Label>
           ) : null}

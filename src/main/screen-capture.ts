@@ -203,17 +203,18 @@ export class ScreenCapturer implements ScreenCaptureHost {
     ask: boolean,
   ) {
     if (this.#options.platform !== "darwin") return;
-    const status = yield* Effect.try({
+    const screenAccess = Effect.try({
       try: () => this.#options.screenAccess(),
       catch: () => failure(sourceText("error.agent.screenCapturePermissionMissing")),
     });
-    if (status === "granted") return;
+    if ((yield* screenAccess) === "granted") return;
     if (!ask && !this.#askedForPermission) {
       return yield* failure(sourceText("error.agent.screenCaptureListPermission"));
     }
     if (!this.#askedForPermission) {
       this.#askedForPermission = true;
       yield* this.#sources(["screen"], { width: 1, height: 1 }).pipe(Effect.ignore);
+      if ((yield* screenAccess) === "granted") return;
     }
     return yield* failure(sourceText("error.agent.screenCapturePermissionMissing"));
   });

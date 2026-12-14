@@ -271,6 +271,9 @@ export const messages = {
     many: "Skonfigurowane: {count}",
     other: "Skonfigurowane: {count}",
   },
+  "agentSettings.checkIn.label": "Sprawdza sam z siebie",
+  "agentSettings.checkIn.routineName": "Sprawdzanie",
+  "agentSettings.checkIn.failed": "Nie udało się zmienić sprawdzania. Spróbuj ponownie.",
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
   "agentSettings.runtime.workspaceEnforcedCommand":

@@ -343,6 +343,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
   "provider.settings.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
+  "provider.settings.voice": "Ses",
+  "provider.settings.voiceAudio": "Sesi ses kaydı olarak gönder",
+  "provider.settings.voiceAudioDescription":
+    "Sesli sohbette model yalnızca dökümü değil, kaydını da duyar. Kayıt dökümle birlikte gönderilir, böylece model dökümdeki hataları düzeltebilir.",
+  "provider.settings.voiceAudioLoadFailed": "Bu sunucunun ses ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",
   "provider.settings.claudeUserSetupDescription":

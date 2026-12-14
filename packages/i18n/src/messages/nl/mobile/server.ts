@@ -559,7 +559,6 @@ export const messages = {
     "Deze persoon verliest de toegang tot {server} en heeft een nieuwe uitnodiging nodig om weer lid te worden.",
   "mobile.server.members.expires": "Verloopt",
   "mobile.server.members.revokeInvitation": "Uitnodiging intrekken",
-  "mobile.server.settings.yourRole": "Je rol",
   "mobile.server.settings.memberCount": { other: "{count} van {limit}" },
   "mobile.server.settings.aiSection": "AI en tools",
   "mobile.server.settings.dataSection": "Gegevens",

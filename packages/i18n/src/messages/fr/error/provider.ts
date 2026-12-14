@@ -738,6 +738,12 @@ export const messages = {
   "error.provider.museSignIn": "Connectez-vous à Muse sur l’ordinateur hôte pour continuer.",
   "error.provider.inceptionSignIn": "Ajoutez une clé d’API Inception pour continuer.",
   "error.provider.deepseekSignIn": "Ajoutez une clé d’API DeepSeek pour continuer.",
+  "error.provider.openrouterKeyLimit":
+    "Cette demande dépasse le plafond de dépenses de la clé API OpenRouter enregistrée. Vérifiez ce plafond dans la page Keys d’OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Vos demandes en cours ont atteint le plafond de dépenses temporaire d’OpenRouter. Patientez un instant, puis réessayez.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter a refusé cette demande. Dans OpenRouter, vérifiez le plafond de la clé API sous Keys et le solde sous Credits. Vous pouvez aussi essayer un modèle moins cher.",
   "error.provider.openrouterSignIn": "Ajoutez une clé d’API OpenRouter pour continuer.",
   "error.provider.terminalLoginFailed":
     "Le terminal de connexion n’a pas pu s’ouvrir. Ouvrez la CLI du fournisseur sur cet hôte et connectez-vous-y, puis actualisez les fournisseurs.",

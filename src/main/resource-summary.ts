@@ -54,6 +54,8 @@ type ChildGonePropertyName = `child_gone_${ChildType}_count`;
 export const RESOURCE_PROPERTY_NAMES = [
   "total_rss_mb_p95",
   "total_rss_mb_max",
+  "main_js_heap_mb_p95",
+  "main_js_heap_mb_max",
   "total_cpu_pct_p95",
   "total_cpu_pct_max",
   ...PROCESS_GROUPS.flatMap((group): GroupPropertyName[] => [
@@ -325,6 +327,7 @@ export const METRIC = {
   database: "db_ms",
   databaseCommit: "db_commit_ms.main",
   rendererInput: "renderer_input_ms",
+  mainJsHeap: "js_heap_mb.main",
   windowJsHeap: "js_heap_mb.window",
   windowJsHeapTotal: "js_heap_total_mb.window",
   windowDomHeap: "dom_heap_mb.window",
@@ -358,6 +361,8 @@ export function resourceEventProperties(day: ResourceDay, device: DeviceClass): 
   const properties: { [Name in ResourcePropertyName]?: string | number | boolean | undefined } = {
     total_rss_mb_p95: roundMb(percentile(day, METRIC.rss("total"), 0.95)),
     total_rss_mb_max: roundMb(day.peaks[METRIC.rss("total")]),
+    main_js_heap_mb_p95: roundMb(percentile(day, METRIC.mainJsHeap, 0.95)),
+    main_js_heap_mb_max: roundMb(day.peaks[METRIC.mainJsHeap]),
     total_cpu_pct_p95: roundWhole(percentile(day, METRIC.cpu("total"), 0.95)),
     total_cpu_pct_max: roundWhole(day.peaks[METRIC.cpu("total")]),
     main_loop_delay_ms_p95: roundWhole(percentile(day, METRIC.mainLoop, 0.95)),

@@ -440,6 +440,7 @@
     "./team-protocol/gemini-live-voice-v1": "./src/team-protocol/gemini-live-voice-v1.ts",
     "./team-protocol/host-voice-model-v1": "./src/team-protocol/host-voice-model-v1.ts",
     "./team-protocol/voice-transcription-v1": "./src/team-protocol/voice-transcription-v1.ts",
+    "./team-protocol/voice-message-audio-v1": "./src/team-protocol/voice-message-audio-v1.ts",
     "./team-protocol/client-browser-v1": "./src/team-protocol/client-browser-v1.ts",
     "./team-protocol/client-computer-v1": "./src/team-protocol/client-computer-v1.ts",
     "./team-protocol/reasoning-efforts-v1": "./src/team-protocol/reasoning-efforts-v1.ts",

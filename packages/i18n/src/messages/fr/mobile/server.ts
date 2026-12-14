@@ -565,7 +565,6 @@ export const messages = {
     "Cette personne perd l’accès à {server}. Une nouvelle invitation sera nécessaire pour revenir.",
   "mobile.server.members.expires": "Expire",
   "mobile.server.members.revokeInvitation": "Révoquer l’invitation",
-  "mobile.server.settings.yourRole": "Votre rôle",
   "mobile.server.settings.memberCount": { one: "{count} sur {limit}", other: "{count} sur {limit}" },
   "mobile.server.settings.aiSection": "IA et outils",
   "mobile.server.settings.dataSection": "Données",

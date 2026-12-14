@@ -85,6 +85,7 @@ import type {
   HostPromptSuggestionsOptions,
   ProviderPromptSuggestionsSource,
 } from "../settings/provider-prompt-suggestions";
+import type { HostVoiceAudioOptions, ProviderVoiceAudioSource } from "../settings/provider-voice-audio";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
 import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
@@ -180,6 +181,7 @@ export interface ServerSettingsModalProps {
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
   promptSuggestions?: HostPromptSuggestionsOptions | undefined;
+  voiceAudio?: HostVoiceAudioOptions | undefined;
   compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -372,6 +374,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function promptSuggestionsSource(): ProviderPromptSuggestionsSource | undefined {
     const options = props.promptSuggestions;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "prompt-suggestion-v1")) return undefined;
+    return { ...options, serverId: props.server.id };
+  }
+  function voiceAudioSource(): ProviderVoiceAudioSource | undefined {
+    const options = props.voiceAudio;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "voice-message-audio-v1"))
+      return undefined;
     return { ...options, serverId: props.server.id };
   }
   function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
@@ -1016,6 +1024,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
                   promptSuggestions={promptSuggestionsSource()}
+                  voiceAudio={voiceAudioSource()}
                   compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}

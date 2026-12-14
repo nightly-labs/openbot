@@ -194,6 +194,7 @@ export type ResponseDecoder<T> = (value: unknown) => T;
 export interface ModelListResponse {
   nextCursor?: string;
   steersTurns?: boolean;
+  hearsAudio?: boolean;
   data: Array<{
     model?: string;
     displayName?: string;
@@ -205,6 +206,7 @@ export interface ModelListResponse {
     serviceTiers?: Array<{ id: string; name?: string }>;
     additionalSpeedTiers?: string[];
     steersTurns?: boolean;
+    hearsAudio?: boolean;
   }>;
 }
 
@@ -212,9 +214,11 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
   const data = getArray(value, "data");
   const nextCursor = getString(value, "nextCursor");
   const steersTurns = isRecord(value) && value.steersTurns === true;
+  const hearsAudio = isRecord(value) && value.hearsAudio === true;
   return {
     ...(nextCursor ? { nextCursor } : {}),
     ...(steersTurns ? { steersTurns } : {}),
+    ...(hearsAudio ? { hearsAudio } : {}),
     data: data.filter(isRecord).map((item) => ({
       ...(isString(item.model) ? { model: item.model } : {}),
       ...(isString(item.displayName) ? { displayName: item.displayName } : {}),
@@ -222,6 +226,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
       ...(isBoolean(item.hidden) ? { hidden: item.hidden } : {}),
       ...(isString(item.upgrade) ? { upgrade: item.upgrade } : {}),
       ...(item.steersTurns === true ? { steersTurns: true } : {}),
+      ...(item.hearsAudio === true ? { hearsAudio: true } : {}),
       ...(isBoolean(item.reasoningEffortConfigurable)
         ? { reasoningEffortConfigurable: item.reasoningEffortConfigurable }
         : {}),
