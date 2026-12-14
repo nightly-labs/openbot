@@ -50,6 +50,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} eliminado",
   "agent.deleteUndo.action": "Deshacer",
   "agent.screenAsk.title": "Preguntar sobre la pantalla",
+  "agent.screenAsk.welcome":
+    "Selecciona una parte de cualquier app, como un gráfico o un mensaje de error. Escribe o dicta tu pregunta. Cuando la envíes, tu agente recibirá una imagen solo de esa zona.",
+  "agent.screenAsk.startSelection": "Seleccionar una zona",
   "agent.screenAsk.select": "Haz clic en un área resaltada o arrastra para seleccionar una zona",
   "agent.screenAsk.question": "Pregunta sobre esta selección…",
   "agent.screenAsk.reselect": "Seleccionar otra zona",

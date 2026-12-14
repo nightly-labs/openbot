@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} נמחק",
   "agent.deleteUndo.action": "ביטול",
   "agent.screenAsk.title": "שאלה על המסך",
+  "agent.screenAsk.welcome":
+    "בחרו חלק מכל יישום, למשל תרשים או הודעת שגיאה. הקלידו או הכתיבו את השאלה. כשתשלחו אותה, הסוכן יקבל תמונה של האזור שבחרתם בלבד.",
+  "agent.screenAsk.startSelection": "בחירת אזור",
   "agent.screenAsk.select": "לחצו על אזור מודגש או גררו כדי לבחור אזור",
   "agent.screenAsk.question": "שאלו על האזור שנבחר…",
   "agent.screenAsk.reselect": "בחירת אזור אחר",

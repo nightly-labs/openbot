@@ -660,6 +660,56 @@ export function canSendFromEmailAddress(owner: EmailOwner, address: string): boo
   return owner.catchAll && isEmailAddress(key) && emailDomainOf(key) === emailDomainOf(owner.address);
 }
 
+function ownAddressIn(
+  owner: EmailOwner,
+  people: readonly EmailPerson[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  const person = people.find((candidate) => owns(owner, candidate.address));
+  if (!person) return undefined;
+  const key = person.address.toLowerCase();
+  return [owner.address, ...owner.aliases].find((address) => address.toLowerCase() === key) ?? person.address;
+}
+
+function replyFromWith(
+  owner: EmailOwner,
+  messages: readonly EmailMessage[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  for (const message of [...messages].reverse()) {
+    const people = message.outgoing ? [message.from] : [...message.to, ...message.cc];
+    const match = ownAddressIn(owner, people, owns);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+export function emailReplyFrom(owner: EmailOwner, messages: readonly EmailMessage[]): string {
+  return (
+    replyFromWith(owner, messages, ownsEmailAddress) ??
+    replyFromWith(owner, messages, canSendFromEmailAddress) ??
+    owner.address
+  );
+}
+
+export function emailReplyAllAddresses(
+  owner: EmailOwner,
+  messages: readonly EmailMessage[],
+  skip: readonly string[],
+): string[] {
+  const source = [...messages].reverse().find((message) => !message.outgoing) ?? messages.at(-1);
+  if (!source) return [];
+  const seen = new Set(skip.map((address) => address.trim().toLowerCase()));
+  const addresses: string[] = [];
+  for (const person of [...source.to, ...source.cc]) {
+    const key = person.address.trim().toLowerCase();
+    if (seen.has(key) || !isEmailAddress(key) || ownsEmailAddress(owner, key)) continue;
+    seen.add(key);
+    addresses.push(person.address.trim());
+  }
+  return addresses.slice(0, EMAIL_LIMITS.recipients);
+}
+
 function isErrorCode(value: unknown): value is EmailErrorCode {
   return isOneOf(EMAIL_ERROR_CODES, value);
 }

@@ -51,6 +51,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} supprimé",
   "agent.deleteUndo.action": "Annuler",
   "agent.screenAsk.title": "Poser une question sur l’écran",
+  "agent.screenAsk.welcome":
+    "Sélectionnez une partie d’une app, par exemple un graphique ou un message d’erreur. Écrivez ou dictez votre question. Quand vous l’envoyez, votre agent reçoit une image de cette zone uniquement.",
+  "agent.screenAsk.startSelection": "Sélectionner une zone",
   "agent.screenAsk.select":
     "Cliquez sur une zone en surbrillance ou faites glisser le pointeur pour sélectionner une zone",
   "agent.screenAsk.question": "Posez une question sur cette sélection…",
