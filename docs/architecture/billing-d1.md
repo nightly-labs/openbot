@@ -369,7 +369,8 @@ The mode is `off` when the Worker has no `ACCOUNT_LIVE` binding.
   120 s of a wrong display.
 - **Rows written.** A read writes 0 object rows. A sync with new values writes 1 row (the first one
   also creates the table, 2 more rows). A sync with the same values writes 0 rows, or 1 row when the
-  stored `read_at` is older than 60 s.
+  stored `read_at` is older than 60 s. A writer notice writes 2 rows: the stale mark, then the sync
+  that clears it. So each wallet write costs 2 object rows.
 
 The notice is not critical state: the 120 s age limit and the next truth read repair a lost notice.
 So it has no outbox and no retry.
@@ -441,7 +442,7 @@ out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
 
 ### E2E results
 
-From `.openbot-build/billing-object/report.json` (17 checks, all pass):
+From `.openbot-build/billing-object/report.json` (18 checks, all pass):
 
 | Action | Wallet reads on D1 | Object rows written |
 | --- | --- | --- |
@@ -450,7 +451,7 @@ From `.openbot-build/billing-object/report.json` (17 checks, all pass):
 | `compare`: read, copy agrees | 2 | 0 |
 | `compare`: read, copy differs (repaired) | 2 | 1 |
 | `read`: 3 reads from a valid copy | 0 | 0 |
-| `read`: transfer of 3 credits, copy below the truth | 2 | 1 |
+| `read`: transfer of 3 credits, copy below the truth | 2 | 2 (stale mark, then sync) |
 | `read`: 2 reads after the debit | 0 or 1 (1 when a read comes before the sync) | 0 |
 | `read`: read with a stale copy | 1 | 1 |
 | `read`: read with a copy older than 120 s | 1 | 1 |
