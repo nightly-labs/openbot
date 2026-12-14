@@ -38,15 +38,20 @@
 
 .keyboard-shortcut-command {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-1);
   min-width: 0;
 }
 
 .keyboard-shortcut-command code {
+  flex-basis: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
   color: var(--openbot-text-secondary);
+  font-family: var(--openbot-font-mono);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  overflow-wrap: anywhere;
 }
 
 .ui-item-description.keyboard-shortcut-refusal {
