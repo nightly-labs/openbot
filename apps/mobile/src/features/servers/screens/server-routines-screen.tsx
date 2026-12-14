@@ -1,4 +1,5 @@
-import type { RoutineCalendarRoutine, RoutineCalendarRun, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
+import type { RoutineCalendarRoutine, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
+import { type CompactRoutineCalendar, scheduledRunId } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   addCalendarDays,
@@ -21,14 +22,15 @@ import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
+import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
+import { SCHEDULE_WEEK_STARTS_ON, scheduleWeekQuery } from "@/features/servers/model/schedule-weeks";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { MenuView } from "@/shared/components/menu-view";
@@ -56,12 +58,70 @@ const STATUS_LABEL = {
 } as const satisfies Record<RunStatus, MobileTextKey>;
 
 interface Entry {
-  run: RoutineCalendarRun;
+  historyId: string | null;
   routine: RoutineCalendarRoutine;
   status: RunStatus;
   day: CalendarDay;
-  agents: MobileAgent[];
-  owner: string | undefined;
+  at: number;
+}
+
+type WeekEntries = ReadonlyMap<CalendarDay, Entry[]>;
+
+const DAY_BUCKET_MS = 15 * 60_000;
+const weekEntriesCache = new WeakMap<CompactRoutineCalendar, Map<string, WeekEntries>>();
+
+function dayFinder(timeZone: string): (at: number) => CalendarDay {
+  const days = new Map<number, CalendarDay>();
+  return (at) => {
+    const bucket = Math.floor(at / DAY_BUCKET_MS);
+    const known = days.get(bucket);
+    if (known) return known;
+    const day = calendarDayOf(new Date(bucket * DAY_BUCKET_MS), timeZone);
+    days.set(bucket, day);
+    return day;
+  };
+}
+
+function weekEntries(calendar: CompactRoutineCalendar, weekStart: CalendarDay, timeZone: string): WeekEntries {
+  const key = `${timeZone}\n${weekStart}`;
+  const cached = weekEntriesCache.get(calendar)?.get(key);
+  if (cached) return cached;
+  const ownDays = new Set(calendarDays(weekStart, 7));
+  const routines = new Map(calendar.routines.map((routine) => [routine.id, routine]));
+  const dayOf = dayFinder(timeZone);
+  const byDay = new Map<CalendarDay, Entry[]>();
+  const add = (entry: Entry) => {
+    const list = byDay.get(entry.day);
+    if (list) list.push(entry);
+    else byDay.set(entry.day, [entry]);
+  };
+  for (const run of calendar.runs) {
+    const routine = routines.get(run.routineId);
+    if (!routine) continue;
+    const at = Date.parse(run.at);
+    const day = dayOf(at);
+    if (ownDays.has(day)) add({ historyId: run.id, routine, status: runStatus(run.status, routine.active), day, at });
+  }
+  for (const { routineId, times } of calendar.scheduled) {
+    const routine = routines.get(routineId);
+    if (!routine) continue;
+    const status = runStatus("scheduled", routine.active);
+    let pausedDay: CalendarDay | null = null;
+    for (const at of times) {
+      const day = dayOf(at);
+      if (!ownDays.has(day)) continue;
+      if (status === "paused") {
+        if (day === pausedDay) continue;
+        pausedDay = day;
+      }
+      add({ historyId: null, routine, status, day, at });
+    }
+  }
+  for (const list of byDay.values()) list.sort((left, right) => left.at - right.at);
+  const forCalendar = weekEntriesCache.get(calendar) ?? new Map<string, WeekEntries>();
+  forCalendar.set(key, byDay);
+  weekEntriesCache.set(calendar, forCalendar);
+  return byDay;
 }
 
 function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): RunStatus {
@@ -81,11 +141,16 @@ function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): Ru
   }
 }
 
-function rangeAround(first: CalendarDay, last: CalendarDay) {
-  return {
-    from: new Date(Date.parse(first) - DAY).toISOString(),
-    to: new Date(Date.parse(last) + 2 * DAY).toISOString(),
-  };
+function upcomingEntries(entriesByDay: ReadonlyMap<CalendarDay, Entry[]>, today: CalendarDay, now: number): Entry[] {
+  const found: Entry[] = [];
+  for (const day of [...entriesByDay.keys()].filter((key) => key >= today).sort()) {
+    for (const entry of entriesByDay.get(day) ?? []) {
+      if (entry.status !== "active" || entry.at < now) continue;
+      found.push(entry);
+      if (found.length === UPCOMING_LIMIT) return found;
+    }
+  }
+  return found;
 }
 
 export function ServerRoutinesScreen() {
@@ -96,7 +161,7 @@ export function ServerRoutinesScreen() {
   const queryScope = useQueryScope();
   const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
   const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
-  const { loadRoutineCalendar } = useMobileWorkspaceActions();
+  const { loadCompactRoutineCalendar } = useMobileWorkspaceActions();
   const { channels } = useChannels(serverId);
   const online = server?.state === "online";
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -104,99 +169,78 @@ export function ServerRoutinesScreen() {
   const today = calendarDayOf(now, timeZone);
   const [view, setView] = useState<CalendarView>("week");
   const [anchor, setAnchor] = useState(today);
-  const [start, setStart] = useState(() => calendarWeekStart(today, 1));
+  const [start, setStart] = useState(() => calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON));
   const shownDays = calendarDays(start, DAY_STRIP_LENGTH);
   const lastDay = shownDays.at(-1) ?? start;
   const days = view === "week" ? shownDays : [anchor];
 
-  const firstWeek = calendarWeekStart(start, 1);
-  const lastWeek = calendarWeekStart(lastDay, 1);
+  const firstWeek = calendarWeekStart(start, SCHEDULE_WEEK_STARTS_ON);
+  const lastWeek = calendarWeekStart(lastDay, SCHEDULE_WEEK_STARTS_ON);
   const neededWeeks = firstWeek === lastWeek ? [firstWeek] : [firstWeek, lastWeek];
-  const loadedWeeks = [addCalendarDays(firstWeek, -7), ...neededWeeks, addCalendarDays(lastWeek, 7)];
-  const weeks = useQueries({
-    queries: loadedWeeks.map((weekStart) => {
-      const range = rangeAround(weekStart, addCalendarDays(weekStart, 6));
-      return {
-        queryKey: queryKeys.serverRoutines(queryScope, serverId, range.from, range.to),
-        enabled: online,
-        retry: false,
-        staleTime: 60_000,
-        queryFn: () => loadRoutineCalendar(range, serverId),
-      };
-    }),
+  const sideWeeks = [addCalendarDays(firstWeek, -7), addCalendarDays(lastWeek, 7)];
+  const loadedWeeks = [sideWeeks[0] ?? firstWeek, ...neededWeeks, sideWeeks[1] ?? lastWeek];
+  const needed = useQueries({
+    queries: neededWeeks.map((weekStart) => ({
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
+      enabled: online,
+    })),
   });
-  const needed = weeks.slice(1, 1 + neededWeeks.length);
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
   const ready = neededData.length === needed.length;
+  const sides = useQueries({
+    queries: sideWeeks.map((weekStart) => ({
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
+      enabled: online && ready,
+    })),
+  });
+  const weeks = [sides[0], ...needed, sides[1]];
+
+  const allLoaded = weeks.every((week) => week?.data !== undefined);
+  const failed = needed.some((week) => week.isError);
+  useEffect(() => {
+    if (ready) routinePerfMarks.routines("shown");
+  }, [ready]);
+  useEffect(() => {
+    if (allLoaded) routinePerfMarks.routines("complete");
+  }, [allLoaded]);
+  useEffect(() => {
+    if (failed) routinePerfMarks.routines("failed");
+  }, [failed]);
 
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(clock);
   }, []);
 
-  const entries = (() => {
-    const routines = new Map<string, RoutineCalendarRoutine>();
-    const runs: RoutineCalendarRun[] = [];
-    loadedWeeks.forEach((weekStart, index) => {
-      const data = weeks[index]?.data;
-      if (!data) return;
-      for (const routine of data.routines) routines.set(routine.id, routine);
-      const ownDays = new Set(calendarDays(weekStart, 7));
-      for (const run of data.runs) if (ownDays.has(calendarDayOf(new Date(run.at), timeZone))) runs.push(run);
-    });
-    const serverAgents = new Map(
-      agents.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]),
-    );
-    const channelById = new Map(channels.map((channel) => [channel.id, channel]));
-    return runs
-      .flatMap((run): Entry[] => {
-        const routine = routines.get(run.routineId);
-        if (!routine) return [];
-        const channel = routine.owner.kind === "channel" ? channelById.get(routine.owner.channelId) : undefined;
-        const agentIds =
-          routine.owner.kind === "agent"
-            ? [routine.owner.agentId]
-            : (channel?.members.map((member) => member.agentId) ?? []);
-        const runAgents = agentIds.flatMap((id) => serverAgents.get(id) ?? []);
-        return [
-          {
-            run,
-            routine,
-            status: runStatus(run.status, routine.active),
-            day: calendarDayOf(new Date(run.at), timeZone),
-            agents: runAgents,
-            owner: routine.owner.kind === "agent" ? runAgents[0]?.name : channel?.name,
-          },
-        ];
-      })
-      .sort((left, right) => Date.parse(left.run.at) - Date.parse(right.run.at));
-  })();
-
   const entriesByDay = new Map<CalendarDay, Entry[]>();
-  const pausedDays = new Set<string>();
-  for (const entry of entries) {
-    if (entry.status === "paused") {
-      const pausedDay = `${entry.routine.id}@${entry.day}`;
-      if (pausedDays.has(pausedDay)) continue;
-      pausedDays.add(pausedDay);
-    }
-    const list = entriesByDay.get(entry.day);
-    if (list) list.push(entry);
-    else entriesByDay.set(entry.day, [entry]);
-  }
+  loadedWeeks.forEach((weekStart, index) => {
+    const data = weeks[index]?.data;
+    if (!data) return;
+    for (const [day, list] of weekEntries(data, weekStart, timeZone)) entriesByDay.set(day, list);
+  });
   const countByDay = new Map([...entriesByDay].map(([day, list]) => [day, list.length]));
-  const upcoming = entries
-    .filter((entry) => entry.status === "active" && Date.parse(entry.run.at) >= now.getTime())
-    .slice(0, UPCOMING_LIMIT);
+  const upcoming = upcomingEntries(entriesByDay, today, now.getTime());
+
+  const serverAgents = new Map(agents.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]));
+  const channelById = new Map(channels.map((channel) => [channel.id, channel]));
+  const ownerOf = (routine: RoutineCalendarRoutine) => {
+    const channel = routine.owner.kind === "channel" ? channelById.get(routine.owner.channelId) : undefined;
+    const agentIds =
+      routine.owner.kind === "agent"
+        ? [routine.owner.agentId]
+        : (channel?.members.map((member) => member.agentId) ?? []);
+    const runAgents = agentIds.flatMap((id) => serverAgents.get(id) ?? []);
+    return { agents: runAgents, name: routine.owner.kind === "agent" ? runAgents[0]?.name : channel?.name };
+  };
 
   const dayText = (day: CalendarDay, options: Intl.DateTimeFormatOptions) =>
     format.date(calendarDayDate(day), { ...options, timeZone: "UTC" });
   const longDay = (day: CalendarDay) => dayText(day, { weekday: "long", month: "long", day: "numeric" });
   const dayTitle = (day: CalendarDay) =>
     day === today ? t("mobile.server.routines.todayTitle", { day: longDay(day) }) : longDay(day);
-  const timeText = (at: string) => format.date(new Date(at), { hour: "numeric", minute: "2-digit", timeZone });
+  const timeText = (at: number) => format.date(new Date(at), { hour: "numeric", minute: "2-digit", timeZone });
   const upcomingWhen = (entry: Entry) => {
-    const time = timeText(entry.run.at);
+    const time = timeText(entry.at);
     if (entry.day === today) return t("mobile.server.routines.todayAt", { time });
     if (entry.day === addCalendarDays(today, 1)) return t("mobile.server.routines.tomorrowAt", { time });
     return t("mobile.server.routines.dayAt", {
@@ -236,19 +280,20 @@ export function ServerRoutinesScreen() {
 
   function showToday() {
     setAnchor(today);
-    if (!shownDays.includes(today)) setStart(calendarWeekStart(today, 1));
+    if (!shownDays.includes(today)) setStart(calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON));
   }
 
   const renderEntry = (entry: Entry, when: string) => {
     const status = t(STATUS_LABEL[entry.status]);
+    const owner = ownerOf(entry.routine);
     return (
       <SettingsRow
-        key={entry.run.id}
+        key={entry.historyId ?? scheduledRunId(entry.routine.id, entry.at)}
         leading={<StatusMark status={entry.status} />}
-        trailing={entry.agents.length > 0 ? <AgentStack agents={entry.agents} serverId={serverId} /> : undefined}
+        trailing={owner.agents.length > 0 ? <AgentStack agents={owner.agents} serverId={serverId} /> : undefined}
         supportingText={
-          entry.owner
-            ? t("mobile.server.routines.entryMeta", { when, owner: entry.owner, status })
+          owner.name
+            ? t("mobile.server.routines.entryMeta", { when, owner: owner.name, status })
             : t("mobile.server.routines.entryMetaShort", { when, status })
         }
         onPress={() => openRoutine(entry.routine)}
@@ -392,7 +437,7 @@ export function ServerRoutinesScreen() {
                 return (
                   <SettingsSection key={day} title={dayTitle(day)}>
                     {dayEntries.length > 0
-                      ? dayEntries.slice(0, WEEK_DAY_LIMIT).map((entry) => renderEntry(entry, timeText(entry.run.at)))
+                      ? dayEntries.slice(0, WEEK_DAY_LIMIT).map((entry) => renderEntry(entry, timeText(entry.at)))
                       : emptyRow("mobile.server.routines.dayEmpty")}
                     {hidden > 0 ? (
                       <SettingsRow
@@ -413,7 +458,7 @@ export function ServerRoutinesScreen() {
             ) : (
               <SettingsSection title={dayTitle(anchor)}>
                 {(entriesByDay.get(anchor) ?? []).length > 0
-                  ? (entriesByDay.get(anchor) ?? []).map((entry) => renderEntry(entry, timeText(entry.run.at)))
+                  ? (entriesByDay.get(anchor) ?? []).map((entry) => renderEntry(entry, timeText(entry.at)))
                   : emptyRow("mobile.server.routines.dayEmpty")}
               </SettingsSection>
             )}

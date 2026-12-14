@@ -19,3 +19,21 @@ export const perfMarks = {
   fresh: (kind: PerfChatKind, id: string) => sink?.fresh(kind, id),
   replyVisible: (id: string, visible: number, total: number) => sink?.replyVisible(id, visible, total),
 };
+
+export type RoutinePerfState = "shown" | "complete" | "failed";
+
+export interface RoutinePerfSink {
+  request: () => Promise<void> | null;
+  routines: (state: RoutinePerfState) => void;
+}
+
+let routineSink: RoutinePerfSink | null = null;
+
+export function setRoutinePerfSink(next: RoutinePerfSink) {
+  routineSink = next;
+}
+
+export const routinePerfMarks = {
+  request: () => routineSink?.request() ?? null,
+  routines: (state: RoutinePerfState) => routineSink?.routines(state),
+};
