@@ -149,7 +149,7 @@ export const NotUnderstood: Story = {
   args: {
     talkMode: "open",
     error:
-      "OpenBot could not understand this recording. Speak again. If this keeps happening, check the language and the speech recognition model in Settings → Voice.",
+      "OpenBot could not understand this recording. Speak again, or check the language and the speech recognition model in Settings → Voice.",
     onOpenVoiceSettings: fn(),
   },
 };
