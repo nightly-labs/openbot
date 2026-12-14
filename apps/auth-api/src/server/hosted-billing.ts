@@ -15,6 +15,7 @@ import {
   type EmailDeliveryError,
 } from "./email-delivery";
 import type { LicenseEmailInput } from "./email-templates";
+import { hostD1 } from "./host-d1";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
 import {
   type HostedServerBindings,
@@ -90,6 +91,7 @@ export function createHostedBilling(
   const billing = secretKey
     ? new BillingService({
         database: bindings.DB,
+        hosts: hostD1(bindings),
         billing: billingD1(bindings),
         billingReads: billingD1Reads(bindings),
         walletCopy: billingWalletCopy(bindings, options.schedule),

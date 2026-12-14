@@ -7,6 +7,7 @@ import {
   type RoutineFields,
   type RoutineRunFields,
 } from "@openbot/contracts/ipc";
+import { errorReference } from "@openbot/user-errors/reference";
 import { Effect } from "effect";
 import { nextValidRoutineOccurrence, validateStoredRoutineSchedule } from "./routine-schedule";
 
@@ -37,7 +38,9 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
       Effect.gen(function* () {
         const history =
           range.from.getTime() < now.getTime()
-            ? yield* source.runs(owner, routine.id, INPUT_LIMITS.routineRunsPage)
+            ? yield* source
+                .runs(owner, routine.id, INPUT_LIMITS.routineRunsPage)
+                .pipe(Effect.catchIf(isReplyTooLarge, () => Effect.succeed([])))
             : [];
         yield* Effect.callback<void>((resume) => {
           const timer = setTimeout(() => resume(Effect.void), 0);
@@ -59,6 +62,10 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
     runs: runLists.flat(),
   };
 });
+
+function isReplyTooLarge(error: unknown): boolean {
+  return errorReference(error)?.endsWith("/413/response_too_large") ?? false;
+}
 
 function routineRuns(
   routine: RoutineFields,

@@ -71,7 +71,7 @@ export const messages = {
   "provider.action.signIn": "Войти",
   "provider.action.apiKey": "Ключ API",
   "provider.action.signInWithCode": "Войти с помощью кода",
-  "provider.action.signInMainlandChina": "Войти через {site} (Китай)",
+  "provider.action.signInWithCodeAt": "Войти по коду ({site})",
   "provider.action.pasteAddress": "Вставить адрес",
   "provider.aria.download": "Скачать {name}",
   "provider.aria.cancel": "Отменить {name}",
@@ -131,6 +131,10 @@ export const messages = {
   "provider.useApp.description":
     "Вход в {name} возвращается на компьютер, который его начал, а вкладка браузера не может его принять. Подключите {name} в приложении OpenBot. Приложение завершит вход само.",
   "provider.useApp.download": "Загрузить приложение",
+  "provider.region.title": "Где ваш аккаунт {name}?",
+  "provider.region.description": "Выберите сайт, на котором вы создали аккаунт {name}.",
+  "provider.region.mainlandChina": "{site} (Китай)",
+  "provider.region.global": "{site} (глобальный)",
   "provider.picker.noEndpoints": "Эндпоинтов ещё нет",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Модель для агента",
@@ -198,6 +202,7 @@ export const messages = {
   "provider.effort.xhigh": "Очень высокий",
   "provider.effort.max": "Максимум",
   "provider.effort.ultra": "Ультра",
+  "provider.effort.persistent": "Непрерывный",
   "provider.museKey.title": "Ключ API Meta для Muse",
   "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse.",
   "provider.museKey.label": "Ключ API Meta",
@@ -342,6 +347,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "provider.settings.suggestions": "Подсказки",
+  "provider.settings.promptSuggestions": "Предлагать следующее сообщение",
+  "provider.settings.promptSuggestionsDescription":
+    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
+  "provider.settings.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",
   "provider.settings.claudeUserSetupDescription":

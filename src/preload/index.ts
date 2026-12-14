@@ -86,6 +86,7 @@ import {
   decodeMediaApprovalRead,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
+  decodeOptionalComputerAccessSetting,
   decodeOptionalDashboardPageList,
   decodeOptionalDashboardPageView,
   decodeOptionalDashboardSnapshot,
@@ -95,6 +96,7 @@ import {
   decodeOptionalStorageDisk,
   decodeOptionalStorageUsage,
   decodePromptCacheTtlSetting,
+  decodePromptSuggestionsSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
   decodeProviderEnvironment,
@@ -402,6 +404,13 @@ import {
   decodeRoutineResultOptions,
 } from "./routine-result-decoding";
 import {
+  decodeScreenAskReplies,
+  decodeScreenAskSnapshot,
+  decodeScreenAskStatus,
+  decodeScreenAskTarget,
+  decodeScreenChat,
+} from "./screen-ask-decoding";
+import {
   decodeAgentInstallation,
   decodeAgentPublicationPreview,
   decodeAgentSubmission,
@@ -441,6 +450,7 @@ import {
   decodeScopedDirectTyping,
   decodeScopedTeamPresence,
   decodeServer,
+  decodeServerRecoveryAvailable,
   decodeServers,
   decodeTeamInvites,
   decodeTeamMember,
@@ -521,6 +531,27 @@ type GroupDecoders<Group extends IpcEndpointGroup> = { -readonly [Key in keyof G
 type BridgeDecoder = ((value: unknown) => unknown) | DroppingDecoder<unknown>;
 type BridgeMethod = (...args: never[]) => Promise<unknown> | (() => void);
 
+function bridgeEvent(endpoint: EventEndpoint, decode: BridgeDecoder) {
+  let subscribers: Array<{ listener: (payload: unknown) => void }> = [];
+  let stop: (() => void) | undefined;
+  const dispatch = (value: unknown) => {
+    const payload = typeof decode === "function" ? decode(value) : decode.drop(value);
+    if (typeof decode !== "function" && payload === null) return;
+    for (const { listener } of subscribers) listener(payload);
+  };
+  return (listener: (payload: unknown) => void) => {
+    stop ??= listen(endpoint, dispatch);
+    const subscription = { listener };
+    subscribers = [...subscribers, subscription];
+    return () => {
+      subscribers = subscribers.filter((other) => other !== subscription);
+      if (subscribers.length !== 0) return;
+      stop?.();
+      stop = undefined;
+    };
+  };
+}
+
 function bridgeGroup<Group extends IpcEndpointGroup>(
   group: Group,
   decoders: NoInfer<GroupDecoders<Group>>,
@@ -542,14 +573,8 @@ function bridgeGroup(group: IpcEndpointGroup, decoders: Readonly<Record<string, 
         scope === undefined
           ? (...args: unknown[]) => ipcRenderer.invoke(endpoint.channel, ...args.slice(0, 1)).then(decode)
           : (...args: unknown[]) => ipcRenderer.invoke(endpoint.channel, scopedRequest(scope, args)).then(decode);
-    } else if (typeof decode === "function") {
-      api[name] = (listener: (payload: unknown) => void) => listen(endpoint, (value) => listener(decode(value)));
     } else {
-      api[name] = (listener: (payload: unknown) => void) =>
-        listen(endpoint, (value) => {
-          const payload = decode.drop(value);
-          if (payload !== null) listener(payload);
-        });
+      api[name] = bridgeEvent(endpoint, decode);
     }
   }
   return api;
@@ -566,7 +591,7 @@ function rememberActiveServer(servers: ServerSummary[]): ServerSummary[] {
     selectedServerId = pinned;
     return servers.map((server) => ({ ...server, active: server.id === pinned }));
   }
-  selectedServerId = servers.find((server) => server.active)?.id ?? LOCAL_SERVER_ID;
+  selectedServerId = servers.find((server) => server.active)?.id ?? "";
   return servers;
 }
 
@@ -934,6 +959,20 @@ const openbotApi: OpenBotDesktopApi = {
     setFrame: decodeVoid,
     shown: decodeBrowserDockShown,
   }),
+  screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
+    configure: decodeScreenAskStatus,
+    open: decodeVoid,
+    takeSnapshot: decodeScreenAskSnapshot,
+    ready: decodeVoid,
+    rememberDraft: decodeVoid,
+    setSending: decodeVoid,
+    showChat: decodeVoid,
+    openMainChat: decodeVoid,
+    focusChat: decodeScreenChat,
+    watch: decodeScreenAskTarget,
+    publishReplies: decodeVoid,
+    replies: decodeScreenAskReplies,
+  }),
   agentDock: bridgeGroup(IPC_ENDPOINTS.agentDock, {
     publishPresentation: decodeVoid,
     getPresentation: decodeAgentDockPresentation,
@@ -945,6 +984,7 @@ const openbotApi: OpenBotDesktopApi = {
     setExtent: decodeVoid,
     setXWayland: decodeVoid,
     closeChat: decodeVoid,
+    screenChat: decodeScreenChat,
     listDisplays: decodeAgentDockDisplays,
     drag: decodeVoid,
     moved: decodeAgentDockOffset,
@@ -1112,6 +1152,7 @@ const openbotApi: OpenBotDesktopApi = {
     removeSpeechModel: decodeSpeechModelStatus,
     speak: decodeSpeechAudio,
     warmSpeech: decodeVoid,
+    prepareAgent: decodeVoid,
     keepRecording: decodeAttachment,
     speechModelStatus: decodeSpeechModelStatus,
     getServer: decodeVoiceServerSettings,
@@ -1336,6 +1377,9 @@ const openbotApi: OpenBotDesktopApi = {
     createServerClaim: decodeServerClaim,
   }),
   localServers: bridgeGroup(IPC_ENDPOINTS.localServers, {
+    recoveryAvailable: decodeServerRecoveryAvailable,
+    restoreDefault: decodeVoid,
+    discardDefault: decodeVoid,
     create: decodeServer,
     restart: decodeVoid,
     delete: decodeVoid,
@@ -1530,6 +1574,8 @@ const openbotApi: OpenBotDesktopApi = {
     setPromptCacheTtl: decodePromptCacheTtlSetting,
     getCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
     setCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
+    getPromptSuggestions: decodePromptSuggestionsSetting,
+    setPromptSuggestions: decodePromptSuggestionsSetting,
     getMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     getGoogleAppsUsage: decodeGoogleAppsUsage,
@@ -1683,6 +1729,8 @@ const openbotApi: OpenBotDesktopApi = {
       setBrowserProfileProxy: decodeVoid,
       getBrowserComputerSharing: decodeOptionalBrowserComputerSharing,
       setBrowserComputerSharing: decodeVoid,
+      getComputerAccess: decodeOptionalComputerAccessSetting,
+      setComputerAccess: decodeVoid,
       listBrowserTabProfiles: decodeBrowserTabProfiles,
       updateAgentAdminSettings: decodeAgentAdminSettings,
       listAgentSkills: decodeInstalledSkillsFromMain,

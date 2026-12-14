@@ -111,6 +111,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",
   "error.team.liveVoiceUnsupported": "该服务器不支持 Codex 实时语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "该服务器不支持 Gemini 实时语音，请更新运行它的电脑上的 OpenBot。",
+  "error.team.clientComputerUnsupported": "该服务器不支持共享电脑。请在运行它的电脑上更新 OpenBot。",
+  "error.team.clientComputerCommandUnknown": "助手不再等待你电脑上的这项操作。",
   "error.team.routineFlowsUnsupported": "该服务器不支持自动化任务流程。请在运行它的电脑上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "该自动化任务画布太大，无法发送到此设备。请在运行该服务器的电脑上缩短自动化任务的指令。",
@@ -145,6 +147,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
   "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
+  "error.team.promptSuggestionsUnsupported": "此连接不支持下一条消息建议。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
   "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",

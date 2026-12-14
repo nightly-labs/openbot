@@ -10,7 +10,6 @@ import {
   sameAgentModelChoice,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
-import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import { Typography } from "heroui-native";
@@ -20,7 +19,11 @@ import { useState } from "react";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { useAgentAdminSettings } from "@/features/agents/components/agent-access-fields";
 import { type AgentHostFieldsProps, useAgentHostRecord } from "@/features/agents/components/agent-host-fields";
-import { useProviderAccountName, useProviderAccounts } from "@/features/agents/components/agent-runtime-fields";
+import {
+  EFFORT_LABELS,
+  useProviderAccountName,
+  useProviderAccounts,
+} from "@/features/agents/components/agent-runtime-fields";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { ProviderMark } from "@/features/servers/components/provider-mark";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -35,17 +38,6 @@ import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
-
-const EFFORT_LABELS = {
-  none: "mobile.agent.runtime.effort.none",
-  minimal: "mobile.agent.runtime.effort.minimal",
-  low: "mobile.agent.runtime.effort.low",
-  medium: "mobile.agent.runtime.effort.medium",
-  high: "mobile.agent.runtime.effort.high",
-  xhigh: "mobile.agent.runtime.effort.xhigh",
-  max: "mobile.agent.runtime.effort.max",
-  ultra: "mobile.agent.runtime.effort.ultra",
-} as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
 interface WorkerModelOption {
   key: string;

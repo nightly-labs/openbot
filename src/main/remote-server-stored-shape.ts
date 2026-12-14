@@ -10,6 +10,12 @@ import {
   isString,
 } from "@openbot/contracts/runtime-values";
 import {
+  CLIENT_COMPUTER_ACCESS,
+  CLIENT_COMPUTER_LIMITS,
+  type ClientComputerAccess,
+  clientComputerName,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
+import {
   optionalServerAppearanceField,
   type ServerAppearance,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
@@ -54,8 +60,33 @@ export interface StoredRemoteServers {
   mutedServerIds: string[];
   serverNotifications: Record<string, StoredServerNotifications>;
   browserEgressServerIds: string[];
+  computerSharing: Record<string, ClientComputerAccess>;
+  computerId: string | null;
+  computerName: string | null;
   unreadableServers: PreservedRemoteServer[];
   unreadableActiveServerId: string | null;
+}
+
+function readComputerSharing(value: unknown): Record<string, ClientComputerAccess> {
+  const sharing: Record<string, ClientComputerAccess> = {};
+  if (!isDynamicRecord(value)) return sharing;
+  for (const [serverId, access] of Object.entries(value))
+    if (isOneOf(CLIENT_COMPUTER_ACCESS, access)) sharing[serverId] = access;
+  return sharing;
+}
+
+function readComputerId(value: unknown): string | null {
+  return isString(value) && /^[A-Za-z0-9-]+$/u.test(value) && value.length <= CLIENT_COMPUTER_LIMITS.computerId
+    ? value
+    : null;
+}
+
+function readComputerName(value: unknown): string | null {
+  try {
+    return clientComputerName(value);
+  } catch {
+    return null;
+  }
 }
 
 export function emptyStoredRemoteServers(): StoredRemoteServers {
@@ -67,6 +98,9 @@ export function emptyStoredRemoteServers(): StoredRemoteServers {
     mutedServerIds: [],
     serverNotifications: {},
     browserEgressServerIds: [],
+    computerSharing: {},
+    computerId: null,
+    computerName: null,
     unreadableServers: [],
     unreadableActiveServerId: null,
   };
@@ -103,6 +137,9 @@ export function readStoredRemoteServers(value: unknown): StoredRemoteServers | n
     browserEgressServerIds: Array.isArray(value.browserEgressServerIds)
       ? value.browserEgressServerIds.filter(isString)
       : [],
+    computerSharing: readComputerSharing(value.computerSharing),
+    computerId: readComputerId(value.computerId),
+    computerName: readComputerName(value.computerName),
     unreadableServers,
     unreadableActiveServerId: !selectable && preservedActive ? value.activeServerId : null,
   };
@@ -116,6 +153,9 @@ export function serializeStoredRemoteServers(state: StoredRemoteServers): {
   mutedServerIds: string[];
   serverNotifications: Record<string, StoredServerNotifications>;
   browserEgressServerIds: string[];
+  computerSharing: Record<string, ClientComputerAccess>;
+  computerId?: string;
+  computerName?: string;
 } {
   const readableIds = new Set(state.servers.map((server) => server.id));
   const claims = new Map<string, PreservedRemoteServer>();
@@ -145,6 +185,9 @@ export function serializeStoredRemoteServers(state: StoredRemoteServers): {
     mutedServerIds: state.mutedServerIds,
     serverNotifications: state.serverNotifications,
     browserEgressServerIds: state.browserEgressServerIds,
+    computerSharing: state.computerSharing,
+    ...(state.computerId === null ? {} : { computerId: state.computerId }),
+    ...(state.computerName === null ? {} : { computerName: state.computerName }),
   };
 }
 

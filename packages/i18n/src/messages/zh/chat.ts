@@ -189,6 +189,7 @@ export const messages = {
   "chat.marker.openRoutine": "打开例行任务 {name}",
   "chat.marker.openRoutineThread": "打开话题",
   "chat.marker.openRoutineThreadOf": "打开 {name} 的话题",
+  "chat.marker.openThread": "打开话题 {name}",
   "chat.marker.unavailable": "无法使用",
   "chat.marker.contextReset": "已开始新聊天",
   "chat.marker.instructionsView": "查看",

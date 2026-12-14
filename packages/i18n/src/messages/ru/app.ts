@@ -32,7 +32,6 @@ export const messages = {
   "app.provider.restartFailed": "{name} не удалось перезапустить",
   "app.provider.included": "{name} уже входит в состав OpenBot.",
   "app.clipboard.copyFailed": "Текст не удалось скопировать.",
-  "app.voice.tooLong": "Голосовые записи ограничены 10 минутами.",
   "app.avatar.type": "Выберите изображение PNG, JPEG, GIF или WebP.",
   "app.avatar.size": "Выберите изображение меньше 10 МБ.",
   "app.avatar.processingUnavailable": "Изображения сейчас нельзя обработать.",

@@ -83,6 +83,18 @@ export const messages = {
     "To wyjście działa na wiadomość ze Slacka, która uruchomiła przepływ. Uruchom przepływ ze wzmianki na Slacku albo wybierz Opublikuj na kanale.",
   "error.workflow.telegramNoMessage":
     "To wyjście działa na wiadomość z Telegrama, która uruchomiła przepływ. Uruchom przepływ ze wzmianki na Telegramie albo wybierz Opublikuj na czacie.",
+  "error.workflow.emailNoMessage":
+    "To wyjście odpowiada na e-mail, który uruchomił przepływ. Uruchom przepływ nowym e-mailem w tej skrzynce albo wybierz Nowy e-mail.",
+  "error.workflow.emailNoRecipient": "Dodaj adres w polu Do.",
+  "error.workflow.emailNoSubject": "Dodaj temat e-maila.",
+  "error.workflow.emailMailboxGone": "Skrzynka tego wyjścia została usunięta. Wybierz skrzynkę ponownie.",
+  "error.workflow.emailOff":
+    "OpenBot nie może teraz połączyć się ze skrzynką. Sprawdź skrzynkę w Poczcie, a potem spróbuj ponownie.",
+  "error.workflow.emailRefused": "Serwer poczty odrzucił e-mail. Sprawdź adresy i rozmiar e-maila.",
+  "error.workflow.emailUncertain":
+    "E-mail zatrzymał się w drodze. Mógł zostać wysłany. Zajrzyj do folderu Wysłane, zanim spróbujesz ponownie.",
+  "error.workflow.emailDisabled":
+    "Poczta e-mail jest wyłączona na tym serwerze. Właściciel lub administrator może ją włączyć w ustawieniach serwera.",
   "error.workflow.outputConnectionOff":
     "Połączenie komunikatora tego wyjścia jest wyłączone lub usunięte. Wybierz miejsce ponownie.",
   "error.workflow.outputNotRunning": "Połączenie komunikatora teraz nie działa. Spróbuj ponownie, gdy zacznie działać.",

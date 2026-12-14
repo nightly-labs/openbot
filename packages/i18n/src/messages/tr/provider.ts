@@ -66,7 +66,7 @@ export const messages = {
   "provider.action.signIn": "Oturum aç",
   "provider.action.apiKey": "API anahtarı",
   "provider.action.signInWithCode": "Kodla oturum aç",
-  "provider.action.signInMainlandChina": "{site} ile oturum aç (Çin)",
+  "provider.action.signInWithCodeAt": "Kodla oturum aç ({site})",
   "provider.action.pasteAddress": "Adresi yapıştır",
   "provider.aria.download": "{name} indir",
   "provider.aria.cancel": "{name} iptal et",
@@ -125,6 +125,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} oturum açma işlemi onu başlatan bilgisayara döner ve bir tarayıcı sekmesi bunu alamaz. {name} bağlantısını OpenBot uygulamasında yapın. Uygulama oturum açmayı kendiliğinden tamamlar.",
   "provider.useApp.download": "Uygulamayı edinin",
+  "provider.region.title": "{name} hesabınız hangi sitede?",
+  "provider.region.description": "{name} hesabınızı oluşturduğunuz siteyi seçin.",
+  "provider.region.mainlandChina": "{site} (Çin)",
+  "provider.region.global": "{site} (küresel)",
   "provider.picker.noEndpoints": "Henüz hiç uç nokta yok",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Ajanın modeli",
@@ -192,6 +196,7 @@ export const messages = {
   "provider.effort.xhigh": "Çok yüksek",
   "provider.effort.max": "En yüksek",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Kalıcı",
 
   "provider.museKey.title": "Muse için Meta API anahtarı",
   "provider.museKey.description":
@@ -333,6 +338,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "provider.settings.suggestions": "Öneriler",
+  "provider.settings.promptSuggestions": "Sonraki mesajı öner",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
+  "provider.settings.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",
   "provider.settings.claudeUserSetupDescription":

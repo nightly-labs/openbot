@@ -236,6 +236,8 @@ function AgentTaskChat({
     retry: false,
     queryFn: () => loadAgentTasks(agentId, serverId),
   });
+  const isFocused = useIsFocused();
+  const foregroundVisit = useAppForeground();
   const conversationKey = queryKeys.agentTaskConversation(queryScope, serverId, taskId);
   const conversation = useQuery({
     queryKey: conversationKey,
@@ -243,7 +245,7 @@ function AgentTaskChat({
     retry: false,
     queryFn: () =>
       loadNewestTaskConversation(queryClient, conversationKey, () =>
-        loadAgentTaskConversation({ agentId, taskId }, serverId),
+        loadAgentTaskConversation({ agentId, taskId }, serverId, isFocused && foregroundVisit),
       ),
   });
   const task = list.data?.tasks.find((item) => item.id === taskId);
@@ -403,8 +405,6 @@ function AgentTaskChat({
     [serverApprovals, agentId, threadId],
   );
 
-  const isFocused = useIsFocused();
-  const foregroundVisit = useAppForeground();
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
   const keyboardOffset = Math.max(insets.bottom, 10) - 10;

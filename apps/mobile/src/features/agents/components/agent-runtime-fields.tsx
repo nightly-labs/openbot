@@ -38,7 +38,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
-const EFFORT_LABELS = {
+export const EFFORT_LABELS = {
   none: "mobile.agent.runtime.effort.none",
   minimal: "mobile.agent.runtime.effort.minimal",
   low: "mobile.agent.runtime.effort.low",
@@ -47,6 +47,7 @@ const EFFORT_LABELS = {
   xhigh: "mobile.agent.runtime.effort.xhigh",
   max: "mobile.agent.runtime.effort.max",
   ultra: "mobile.agent.runtime.effort.ultra",
+  persistent: "mobile.agent.runtime.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
 const MAX_PICKER_LABEL = 28;

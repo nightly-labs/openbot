@@ -1,4 +1,5 @@
 import { REMOTE_RETRY_DELAYS_MS, remoteCooldownDelay } from "@openbot/team-client/remote-recovery";
+import { hostProblem } from "./host-connection-error";
 
 export type ReconnectTimers = (run: () => void, delayMs: number) => () => void;
 
@@ -15,7 +16,6 @@ function reconnectDelayMs(tries: number, random: () => number = Math.random): nu
 
 export function createReconnectLoop(options: {
   connectAgain(hostId: string, connected: () => void): Promise<void>;
-  retryable(error: unknown): boolean;
   fail(hostId: string, error: unknown): void;
   timers?: ReconnectTimers;
   random?: () => number;
@@ -41,6 +41,11 @@ export function createReconnectLoop(options: {
     }, delayMs);
   }
 
+  function waitForServer(hostId: string) {
+    tries = Math.max(tries, REMOTE_RETRY_DELAYS_MS.length);
+    later(hostId);
+  }
+
   async function reconnect(hostId: string) {
     if (running || cancelTimer) return;
     running = true;
@@ -51,7 +56,9 @@ export function createReconnectLoop(options: {
       });
     } catch (error) {
       if (current !== generation) return;
-      if (options.retryable(error)) later(hostId);
+      const problem = hostProblem(error);
+      if (problem === "server_off") waitForServer(hostId);
+      else if (problem === null || problem === "unavailable") later(hostId);
       else options.fail(hostId, error);
     } finally {
       running = false;
@@ -74,5 +81,5 @@ export function createReconnectLoop(options: {
     void reconnect(hostId);
   }
 
-  return { reconnect, retryLater: later, reset, stop, networkRestored };
+  return { reconnect, waitForServer, reset, stop, networkRestored };
 }

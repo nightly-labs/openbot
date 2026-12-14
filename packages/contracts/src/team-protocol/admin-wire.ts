@@ -6,7 +6,7 @@ type Fields = Record<string, AdminDecoder>;
 
 export interface OptionalRouteCodec {
   request(value: unknown): TeamProtocolV2Json;
-  response(status: number, value: unknown): TeamProtocolV2Json;
+  response(this: void, status: number, value: unknown): TeamProtocolV2Json;
 }
 
 export const string =
@@ -15,7 +15,7 @@ export const string =
     if (!isString(value) || value.length > maximum) throw new Error("Invalid admin text.");
     return value;
   };
-export const identifier: AdminDecoder = (value) => {
+export const identifier = (value: unknown): string => {
   if (!isString(value) || !value.length || value.length > 128) throw new Error("Invalid admin identifier.");
   return value;
 };

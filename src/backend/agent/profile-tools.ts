@@ -72,7 +72,7 @@ export const createAgentToolSchema = z
     reasoningEffort: z
       .enum(AGENT_REASONING_EFFORTS)
       .describe(
-        "An effort of the model from list_models. Omit for your own effort when the new agent gets your model, else the model's default.",
+        "Effort from list_models. Omit for your effort if the new agent gets your model, else the model default.",
       )
       .optional(),
     folders: agentFoldersArgument
@@ -147,9 +147,7 @@ export const updateProfileToolSchema = z
     model: z.string().trim().min(1).max(INPUT_LIMITS.modelName).describe("New model id from list_models.").optional(),
     reasoningEffort: z
       .enum(AGENT_REASONING_EFFORTS)
-      .describe(
-        "New effort of the model from list_models. Omit to keep the current effort when the model supports it, else the model's default.",
-      )
+      .describe("New effort from list_models. Omit to keep it if the model supports it, else the model default.")
       .optional(),
     providerAccountId: providerAccountId
       .nullable()

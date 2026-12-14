@@ -6,11 +6,8 @@ import type { HostedSitePage } from "../server/hosted-site-records";
 export const readHostedArtifact = createServerFn({ method: "GET" })
   .validator((label: unknown) => (isString(label) ? label : ""))
   .handler(async ({ data }): Promise<HostedSitePage> => {
-    const [{ requestHostedSiteService }, { runApiEffect }] = await Promise.all([
-      import("../server/request-auth"),
-      import("../server/effect-runtime"),
-    ]);
-    return runApiEffect(requestHostedSiteService().page(data));
+    const { siteData } = await import("../server/site-data");
+    return siteData.hostedArtifact(data);
   });
 
 export const setArtifactResponseStatus = createIsomorphicFn()

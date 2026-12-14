@@ -94,7 +94,7 @@ export const messages = {
   "settings.keepRunning.title": "إبقاء OpenBot يعمل في الخلفية",
   "settings.keepRunning.description": "إبقاء المهام النشطة قيد التشغيل بعد إغلاق النافذة.",
   "settings.menuBar.title": "عرض OpenBot في شريط القوائم",
-  "settings.menuBar.description": "فتح OpenBot أو إنهاؤه من أيقونة في شريط القوائم.",
+  "settings.menuBar.description": "اطرح سؤالًا عن الشاشة أو افتح OpenBot من شريط القوائم.",
   "settings.keepAwake.title": "إبقاء هذا الحاسوب في وضع التشغيل",
   "settings.keepAwake.description":
     "تعمل المهام الدورية في موعدها ما دام الحاسوب متصلًا بالكهرباء. يمكن أن تنطفئ الشاشة مع ذلك.",
@@ -873,6 +873,8 @@ export const messages = {
   "settings.voice.pause.description":
     "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما تتوقف عن الكلام لهذه المدة. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير. صوت Codex المباشر يحدد النهاية بنفسه.",
   "settings.voice.pause.seconds": "{seconds} ث",
+  "settings.voice.pause.custom": "مخصّص",
+  "settings.voice.pause.range": "أدخل مدة من {min} إلى {max} ثوانٍ.",
   "settings.voice.loadFailed": "تعذّرت قراءة نماذج الصوت.",
   "settings.voice.saveFailed": "تعذّر حفظ إعداد الصوت. حاول مرة أخرى.",
   "settings.voice.downloadFailed": "تعذّر بدء التنزيل. حاول مرة أخرى.",

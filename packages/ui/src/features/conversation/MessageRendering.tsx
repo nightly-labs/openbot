@@ -523,7 +523,7 @@ export function MessageBody(props: {
   });
   const loadedImages = new Set<string>();
   const loadingImages = new Set<string>();
-  let loadingSource = untrack(imageSource);
+  let loadingSource: AttachmentMediaSource | undefined;
   const loadRetryTimers = new Set<ReturnType<typeof setTimeout>>();
   onCleanup(() => {
     for (const timer of loadRetryTimers) clearTimeout(timer);
@@ -550,22 +550,25 @@ export function MessageBody(props: {
         });
       });
   createEffect(
-    () => standaloneImageAttachments().filter((attachment) => !attachment.previewUrl),
-    (arriving) => {
-      const source = imageSource();
+    () => ({
+      source: imageSource(),
+      arriving: standaloneImageAttachments()
+        .filter((attachment) => !attachment.previewUrl)
+        .map((attachment) => ({ attachment, limit: loadLimit(attachment) }) as const),
+    }),
+    ({ source, arriving }) => {
       if (source !== loadingSource) {
         loadingImages.clear();
         loadingSource = source;
       }
       const unloaded = (attachment: AttachmentSummary) =>
         setUnloadedImages((current) => new Set(current).add(attachment.id));
-      for (const attachment of arriving) {
+      for (const { attachment, limit } of arriving) {
         if (loadedImages.has(attachment.id)) {
           unloaded(attachment);
           continue;
         }
         if (!source) continue;
-        const limit = loadLimit(attachment);
         const loading = `${attachment.id}:${limit}`;
         if (loadingImages.has(loading)) continue;
         loadingImages.add(loading);

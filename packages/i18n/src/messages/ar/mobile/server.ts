@@ -1690,6 +1690,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
+  "mobile.server.providers.promptSuggestions": "اقتراح الرسالة التالية",
+  "mobile.server.providers.promptSuggestionsHint":
+    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",

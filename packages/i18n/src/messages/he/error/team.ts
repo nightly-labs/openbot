@@ -115,6 +115,8 @@ export const messages = {
   "error.team.liveVoiceUnsupported": "השרת הזה אינו תומך בקול החי של Codex. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.geminiLiveVoiceUnsupported":
     "השרת הזה אינו תומך בקול החי של Gemini. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.clientComputerUnsupported": "השרת הזה אינו תומך במחשבים משותפים. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.clientComputerCommandUnknown": "הסוכן כבר לא ממתין לפעולה הזו במחשב שלך.",
   "error.team.routineFlowsUnsupported": "השרת הזה אינו תומך בתהליכי שגרה. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.routineCanvasTooLarge":
     "קנבס השגרה הזה גדול מדי לשליחה למכשיר הזה. יש לקצר את הוראות השגרה במחשב שמריץ את השרת.",
@@ -149,6 +151,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של Claude.",
   "error.team.contextCompactionSizesUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של הספק הזה.",
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
+  "error.team.promptSuggestionsUnsupported": "החיבור הזה לא תומך בהצעות להודעה הבאה.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",
   "error.team.googleAppsUsageUnsupported": "החיבור הזה לא תומך בשימוש באפליקציות של Google.",

@@ -10,6 +10,7 @@ import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
+import type { ClientComputerEvent } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   supportsTeamCapability,
   type TeamCurrentCapability,
@@ -50,6 +51,8 @@ import type { RemoteServerDirectory, StoredRemoteServerView } from "./remote-ser
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
 const REMOTE_EVENT_RECONNECT_BASE_MS = 500;
+const REMOTE_EVENT_LIVE_DROP_RETRY_MIN_MS = 50;
+const REMOTE_EVENT_LIVE_DROP_RETRY_SPREAD_MS = 100;
 const REMOTE_EVENT_RECONNECT_MAX_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS = 60_000;
 const REMOTE_EVENT_RECONNECT_JITTER = 0.2;
@@ -119,6 +122,7 @@ export interface RemoteEventStreamOptions {
   onMachineAlert: (serverId: string, event: MachineAlertEvent) => void;
   onLiveVoice: (serverId: string, event: LiveVoiceEvent) => void;
   onGeminiLive: (serverId: string, event: GeminiLiveVoiceEvent) => void;
+  onClientComputerCommand: (serverId: string, event: ClientComputerEvent) => void;
   onOffline: (serverId: string) => void;
   onChanged: () => void;
   onEventsOpen: (serverId: string) => void;
@@ -145,6 +149,7 @@ export class RemoteEventStream {
   readonly #onMachineAlert: RemoteEventStreamOptions["onMachineAlert"];
   readonly #onLiveVoice: RemoteEventStreamOptions["onLiveVoice"];
   readonly #onGeminiLive: RemoteEventStreamOptions["onGeminiLive"];
+  readonly #onClientComputerCommand: RemoteEventStreamOptions["onClientComputerCommand"];
   readonly #onOffline: RemoteEventStreamOptions["onOffline"];
   readonly #onChanged: RemoteEventStreamOptions["onChanged"];
   readonly #onEventsOpen: RemoteEventStreamOptions["onEventsOpen"];
@@ -161,6 +166,8 @@ export class RemoteEventStream {
   readonly #seenOnlineAt = new Map<string, number>();
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
+  readonly #liveDrops = new Set<string>();
+  readonly #liveDropRetried = new Set<string>();
   readonly #startingHosts = new Set<string>();
   readonly #snapshotRequests = new Map<string, number>();
   #appFocused = true;
@@ -183,6 +190,7 @@ export class RemoteEventStream {
     this.#onMachineAlert = options.onMachineAlert;
     this.#onLiveVoice = options.onLiveVoice;
     this.#onGeminiLive = options.onGeminiLive;
+    this.#onClientComputerCommand = options.onClientComputerCommand;
     this.#onOffline = options.onOffline;
     this.#onChanged = options.onChanged;
     this.#onEventsOpen = options.onEventsOpen;
@@ -211,6 +219,8 @@ export class RemoteEventStream {
     this.#seenOnlineAt.clear();
     this.#transportConnectedAt.clear();
     this.#transportDrops.clear();
+    this.#liveDrops.clear();
+    this.#liveDropRetried.clear();
     this.#transportAttempts.clear();
     this.#authenticationPaused.clear();
     this.#snapshotRequests.clear();
@@ -309,6 +319,7 @@ export class RemoteEventStream {
     const drops = this.#transportDrops.get(serverId);
     if (drops) this.#reconnectAttempts.set(serverId, drops);
     else this.#reconnectAttempts.delete(serverId);
+    this.#liveDrops.delete(serverId);
     this.#transportConnectedAt.set(serverId, Date.now());
   }
 
@@ -317,9 +328,11 @@ export class RemoteEventStream {
     const connectedAt = this.#transportConnectedAt.get(serverId);
     this.#transportConnectedAt.delete(serverId);
     if (connectedAt === undefined) return;
+    this.#liveDrops.add(serverId);
     if (Date.now() - connectedAt >= REMOTE_EVENT_HEALTHY_MS) {
       this.#transportDrops.delete(serverId);
       this.#reconnectAttempts.delete(serverId);
+      this.#liveDropRetried.delete(serverId);
       return;
     }
     this.#transportDrops.set(serverId, (this.#transportDrops.get(serverId) ?? 0) + 1);
@@ -329,6 +342,8 @@ export class RemoteEventStream {
     this.#cancelPendingReconnect(serverId);
     this.#reconnectAttempts.delete(serverId);
     this.#transportDrops.delete(serverId);
+    this.#liveDrops.delete(serverId);
+    this.#liveDropRetried.delete(serverId);
   }
 
   #cancelPendingReconnect(serverId: string): void {
@@ -477,6 +492,8 @@ export class RemoteEventStream {
     this.#seenOnlineAt.delete(serverId);
     this.#transportConnectedAt.delete(serverId);
     this.#transportDrops.delete(serverId);
+    this.#liveDrops.delete(serverId);
+    this.#liveDropRetried.delete(serverId);
     this.#startingHosts.delete(serverId);
     this.#authenticationPaused.delete(serverId);
     this.#sockets.delete(serverId);
@@ -551,21 +568,35 @@ export class RemoteEventStream {
     if (!this.#enabled || this.#reconnectTimers.has(serverId)) return;
     if (!this.#servers.has(serverId)) return;
     if (this.#authenticationPaused.has(serverId)) return;
+    const liveDrop = this.#liveDrops.delete(serverId);
     const attempt = (this.#reconnectAttempts.get(serverId) ?? 0) + 1;
-    this.#reconnectAttempts.set(serverId, attempt);
     const seenOnlineAt = this.#seenOnlineAt.get(serverId);
     const recentlyOnline = seenOnlineAt !== undefined && Date.now() - seenOnlineAt < REMOTE_HOST_RECENTLY_ONLINE_MS;
     const hostOffline =
       this.#presenceOfflineHosts.has(serverId) || (this.#offlineHosts.has(serverId) && !recentlyOnline);
+    const starting = this.#startingHosts.has(serverId);
+    if (liveDrop && attempt === 1 && !this.#liveDropRetried.has(serverId) && !hostOffline && !starting) {
+      this.#liveDropRetried.add(serverId);
+      this.#armReconnect(
+        serverId,
+        REMOTE_EVENT_LIVE_DROP_RETRY_MIN_MS + Math.round(Math.random() * REMOTE_EVENT_LIVE_DROP_RETRY_SPREAD_MS),
+      );
+      return;
+    }
+    this.#reconnectAttempts.set(serverId, attempt);
     const offlineDelay = this.#appFocused ? REMOTE_HOST_OFFLINE_RETRY_MS : REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS;
     const maximumDelay = hostOffline ? offlineDelay : REMOTE_EVENT_RECONNECT_MAX_MS;
     const exponentialDelay = hostOffline
       ? offlineDelay
       : Math.min(REMOTE_EVENT_RECONNECT_MAX_MS, REMOTE_EVENT_RECONNECT_BASE_MS * 2 ** (attempt - 1));
     const jitter = exponentialDelay * REMOTE_EVENT_RECONNECT_JITTER * (Math.random() * 2 - 1);
-    const delay = this.#startingHosts.has(serverId)
+    const delay = starting
       ? HOSTED_SERVER_START_RETRY_MS
       : Math.min(maximumDelay, Math.max(REMOTE_EVENT_RECONNECT_FLOOR_MS, Math.round(exponentialDelay + jitter)));
+    this.#armReconnect(serverId, delay);
+  }
+
+  #armReconnect(serverId: string, delay: number): void {
     const timer = setTimeout(() => {
       this.#reconnectTimers.delete(serverId);
       this.#offlineHosts.delete(serverId);
@@ -713,6 +744,8 @@ export class RemoteEventStream {
             } else if (event.type === "gemini-live-voice") {
               this.#onGeminiLive(serverId, event);
             } else if (event.type === "client-browser-command") {
+            } else if (event.type === "client-computer-command") {
+              this.#onClientComputerCommand(serverId, event);
             } else {
               if (!agentEventsReady) {
                 if (bufferedAgentEvents.length >= REMOTE_EVENT_INITIAL_BUFFER_LIMIT) {

@@ -500,34 +500,50 @@ try {
     return receipt;
   };
 
+  const directAnswerShown = (worker: RecordedTurn | undefined, taskId = nextToolTaskId) => {
+    if (!worker || !taskId) return false;
+    const reports = database
+      .readConversation(agent.id, mainThreadId)
+      .messages.filter((message) => message.id === `task-report:${taskId}:${worker.turnId}`);
+    return (
+      reports.length === 1 &&
+      reports[0]?.author === "assistant" &&
+      reports[0]?.status === "completed" &&
+      reports[0]?.text === `Handled by ${worker.provider}:${worker.model}`
+    );
+  };
+  const waitForSingleTask = async (label: string, before: number, taskId?: string) => {
+    await waitFor(label, () => directAnswerShown(recordedTurns[before + 1], taskId));
+    assert.equal(recordedTurns.length, before + 2, "A single task should not spend another main-chat turn.");
+  };
+
   const countBefore1 = recordedTurns.length;
   await sendMain("[CALL_START_TASK:Matrix1|Check status 1]");
-  await waitFor("Matrix 1 main + worker + report", () => recordedTurns.length >= countBefore1 + 3);
+  await waitForSingleTask("Matrix 1 main + worker + report", countBefore1);
   const m1Turns = recordedTurns.slice(countBefore1);
   recordCheck(
-    "Matrix (off, follow main): main turn has no background block, worker inherits codex, report has no block",
+    "Matrix (off, follow main): main turn has no background block, worker inherits codex, answer is shown directly",
     m1Turns[0]?.provider === "codex" &&
       m1Turns[0]?.hasBackgroundBlock === false &&
       m1Turns[1]?.provider === "codex" &&
       m1Turns[1]?.model === CODEX_MODEL &&
       m1Turns[1]?.hasBackgroundBlock === false &&
-      m1Turns[2]?.provider === "codex" &&
-      m1Turns[2]?.hasBackgroundBlock === false,
+      m1Turns.length === 2,
     m1Turns.map((t) => ({ p: t.provider, m: t.model, bg: t.hasBackgroundBlock })),
   );
 
   await runCauseEffect(service.updateAgent({ agentId: agent.id, preferBackgroundTasks: true, workerModel: null }));
   const countBefore2 = recordedTurns.length;
   await sendMain("[CALL_START_TASK:Matrix2|Check status 2]");
-  await waitFor("Matrix 2 main + worker + report", () => recordedTurns.length >= countBefore2 + 3);
+  await waitForSingleTask("Matrix 2 main + worker + report", countBefore2);
   const m2Turns = recordedTurns.slice(countBefore2);
   recordCheck(
-    "Matrix (on, follow main): main user turn has <openbot_background_tasks>, worker inherits codex, report omits block",
+    "Matrix (on, follow main): main user turn has <openbot_background_tasks>, worker inherits codex, answer is shown directly",
     m2Turns[0]?.hasBackgroundBlock === true &&
       m2Turns[1]?.provider === "codex" &&
       m2Turns[1]?.model === CODEX_MODEL &&
       m2Turns[1]?.hasBackgroundBlock === false &&
-      m2Turns[2]?.hasBackgroundBlock === false,
+      m2Turns.length === 2,
     m2Turns.map((t) => ({ p: t.provider, m: t.model, bg: t.hasBackgroundBlock })),
   );
 
@@ -550,7 +566,7 @@ try {
   );
   const countBefore3 = recordedTurns.length;
   await sendMain("[CALL_START_TASK:Matrix3|Cross provider work]");
-  await waitFor("Matrix 3 main + claude worker + report", () => recordedTurns.length >= countBefore3 + 3);
+  await waitForSingleTask("Matrix 3 main + claude worker + report", countBefore3);
   const m3Turns = recordedTurns.slice(countBefore3);
   const m3TaskId = nextToolTaskId;
   recordCheck(
@@ -561,8 +577,7 @@ try {
       m3Turns[1]?.model === CLAUDE_WORKER &&
       m3Turns[1]?.effort === "low" &&
       m3Turns[1]?.hasBackgroundBlock === false &&
-      m3Turns[2]?.provider === "codex" &&
-      m3Turns[2]?.hasBackgroundBlock === false,
+      m3Turns.length === 2,
     m3Turns.map((t) => ({ p: t.provider, m: t.model, e: t.effort, bg: t.hasBackgroundBlock })),
   );
 
@@ -605,7 +620,7 @@ try {
   );
   const countBefore4 = recordedTurns.length;
   await sendMain("[CALL_START_TASK:Matrix4|Extra account worker]");
-  await waitFor("Matrix 4 main + extra account worker + report", () => recordedTurns.length >= countBefore4 + 3);
+  await waitForSingleTask("Matrix 4 main + extra account worker + report", countBefore4);
   const m4TaskId = nextToolTaskId ?? "";
   if (!m4TaskId) throw new Error("Expected start_task to record m4TaskId");
   const m4Worker = recordedTurns[countBefore4 + 1];
@@ -626,7 +641,7 @@ try {
   );
   const countBeforeFollowUp = recordedTurns.length;
   await sendMain(`[CALL_MESSAGE_TASK:${m4TaskId}|Continue on bound model]`);
-  await waitFor("Follow-up on existing bound task", () => recordedTurns.length >= countBeforeFollowUp + 3);
+  await waitForSingleTask("Follow-up on existing bound task", countBeforeFollowUp, m4TaskId);
   const followUpWorker = recordedTurns[countBeforeFollowUp + 1];
   recordCheck(
     "Changing workerModel does not affect existing bound task follow-ups via message_task",
@@ -638,7 +653,7 @@ try {
 
   const countBeforeNewAfterChange = recordedTurns.length;
   await sendMain("[CALL_START_TASK:Matrix4New|New task gets new model]");
-  await waitFor("New task after workerModel change", () => recordedTurns.length >= countBeforeNewAfterChange + 3);
+  await waitForSingleTask("New task after workerModel change", countBeforeNewAfterChange);
   const newWorker = recordedTurns[countBeforeNewAfterChange + 1];
   recordCheck(
     "New start_task after workerModel change uses the new model and reasoningEffort",
@@ -673,10 +688,7 @@ try {
   const persistedAgent = runtime.store.get(agent.id);
   const countBeforeAfterRestart = recordedTurns.length;
   await sendMain(`[CALL_MESSAGE_TASK:${m4TaskId}|Continue after restart]`);
-  await waitFor(
-    "Follow-up after restart on persisted bound task",
-    () => recordedTurns.length >= countBeforeAfterRestart + 3,
-  );
+  await waitForSingleTask("Follow-up after restart on persisted bound task", countBeforeAfterRestart, m4TaskId);
   const restartedFollowUp = recordedTurns[countBeforeAfterRestart + 1];
   recordCheck(
     "Settings and bound task modelChoice survive restart",
@@ -773,8 +785,11 @@ try {
   await waitFor(
     "Automatic worker failover moves task to CLAUDE_BACKUP and reports back",
     () =>
-      recordedTurns.slice(countBeforeAutoFailover).some((t) => t.provider === "claude" && t.model === CLAUDE_BACKUP) &&
-      recordedTurns.slice(countBeforeAutoFailover).filter((t) => t.provider === "codex").length >= 2,
+      directAnswerShown(
+        recordedTurns
+          .slice(countBeforeAutoFailover)
+          .find((turn) => turn.provider === "claude" && turn.model === CLAUDE_BACKUP),
+      ),
     15_000,
   );
   const autoTaskId = nextToolTaskId ?? "";
@@ -790,7 +805,8 @@ try {
     .messages.slice(mainThreadMessagesBeforeAuto);
   recordCheck(
     "Automatic failover scopes to worker task only (task switches to CLAUDE_BACKUP with marker; main stays codex without switch marker)",
-    mainAfterAuto?.provider === "codex" &&
+    recordedTurns.slice(countBeforeAutoFailover).filter((turn) => turn.provider === "codex").length === 1 &&
+      mainAfterAuto?.provider === "codex" &&
       mainAfterAuto?.model === CODEX_MODEL &&
       autoTaskMessages.some((m) => m.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"]) &&
       !mainAddedAfterAuto.some((m) => m.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"]),

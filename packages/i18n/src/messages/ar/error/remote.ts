@@ -225,6 +225,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
     "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+  "error.remote.restoreConflict": "بعض ملفات الخادم مفقودة أو تغيّرت. لا يمكن لـ OpenBot استعادة الخادم بأمان.",
+  "error.remote.localServerShared": "يستخدم حساب آخر مساحة العمل المحلية هذه. لا يمكن لـ OpenBot حذفها من هذا الحساب.",
+  "error.remote.localServerCleanupPending":
+    "تعذّر على OpenBot نقل جميع ملفات الخادم. سيعيد المحاولة عند التشغيل التالي.",
+  "error.remote.localServerBusy":
+    "انتظر حتى تنتهي مهام الوكلاء وسير العمل ونقل الملفات على هذا الكمبيوتر. ثم حاول مرة أخرى.",
   "error.remote.localServerNotFound": "هذا الخادم ليس على هذا الحاسوب.",
   "error.remote.localServerAccountRemovalFailed":
     "حُذف الخادم على حاسوبه، لكن الحساب لا يزال يُدرجه. احذفه مرة أخرى لإزالته من الحساب.",

@@ -40,6 +40,12 @@ function stream(kind: "thinking_delta" | "text_delta", contentIndex: number, tex
 function noteThenTool(): void {
   const toolCallId = "call_read";
   const args = { path: "notes.txt" };
+  const shells = ["bash", "powershell"].map((name) => ({
+    type: "toolCall",
+    id: `call_${name}`,
+    name,
+    arguments: { command: "echo PRIVATE_COMMAND_FIXTURE" },
+  }));
   const thinking = "The user wants the notes checked.";
   const note = "Let me check the notes first.";
   stream("thinking_delta", 0, thinking);
@@ -49,6 +55,7 @@ function noteThenTool(): void {
       { type: "thinking", thinking },
       { type: "text", text: note },
       { type: "toolCall", id: toolCallId, name: "read", arguments: args },
+      ...shells,
     ],
     "toolUse",
   );
@@ -61,6 +68,16 @@ function noteThenTool(): void {
     isError: false,
     result: { content: [{ type: "text", text: "Read." }] },
   });
+  for (const shell of shells) {
+    const call = { toolCallId: shell.id, toolName: shell.name, args: shell.arguments };
+    write({ type: "tool_execution_start", ...call });
+    write({
+      type: "tool_execution_end",
+      ...call,
+      isError: false,
+      result: { content: [{ type: "text", text: "PRIVATE_OUTPUT_FIXTURE" }] },
+    });
+  }
 }
 
 function turn(text: string): void {

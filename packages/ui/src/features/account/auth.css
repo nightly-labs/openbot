@@ -1,3 +1,5 @@
+@import "./provider-setup.css";
+
 .account-login-screen,
 .initial-setup-screen {
   position: absolute;

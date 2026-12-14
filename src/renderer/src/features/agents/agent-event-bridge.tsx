@@ -25,7 +25,7 @@ import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { classifyUserError } from "@openbot/user-errors";
 import { flush, onSettled } from "solid-js";
-import { showNewAgentBackdrop } from "../../agent-backdrops";
+import { agentBackdropPages, showNewAgentBackdrop } from "../../agent-backdrops";
 import { withoutAgent } from "../../app-message-projection";
 import { playCompletionSoundForAgentEvent, prepareCompletionSound } from "../../completion-sound";
 import { rendererPerfCount } from "../../perf-count";
@@ -43,6 +43,7 @@ import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { agentConversationKey, composerDraftKey, promptRequestKey } from "../conversation/conversation-keys";
 import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
+import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-prompt";
 import { appendTurnStepLine } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
@@ -116,7 +117,9 @@ export function AgentEventBridge() {
     applyOwnAgentLevels,
     hostAccountsChanged,
   } = useAgents();
-  const { setConversationErrors, setConversationErrorRuns } = useConversationController();
+  const conversationController = useConversationController();
+  const { setConversationErrors, setConversationErrorRuns } = conversationController;
+  const trackPromptSuggestion = createPromptSuggestionTracker(conversationController);
   const { setUiErrors } = useUiErrors();
   const agentTasks = useAgentTasks();
   const {
@@ -192,6 +195,7 @@ export function AgentEventBridge() {
     ) {
       flushConversationDeltas();
     }
+    trackPromptSuggestion(event, activeServerId(), isMainThread);
     switch (event.type) {
       case "status":
         applyAgentStatus(event.status);
@@ -228,9 +232,9 @@ export function AgentEventBridge() {
         applyOwnAgentLevels(event);
         return;
       case "conversation":
-        showNewAgentBackdrop<AttachmentSummary, ConversationMessage>(
+        showNewAgentBackdrop(
           event.snapshot.agentId,
-          event.snapshot.messages,
+          agentBackdropPages<AttachmentSummary, ConversationMessage>(event.snapshot.messages),
           backdropPage,
         );
         scheduleConversation(event.snapshot);
@@ -245,9 +249,9 @@ export function AgentEventBridge() {
             (existingUnreadCount === 0 ||
               explicitlyOpenedAgentChatId() === event.page.agentId ||
               agentChatsToRetryRead.has(trackingKey));
-          showNewAgentBackdrop<AttachmentSummary, ConversationMessage>(
+          showNewAgentBackdrop(
             event.page.agentId,
-            event.page.messages,
+            agentBackdropPages<AttachmentSummary, ConversationMessage>(event.page.messages),
             backdropPage,
           );
           const pageApplied = applyConversationPage(event.page, "latest", "latest");

@@ -65,6 +65,7 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ClientComputerHub } from "../client-computer-hub";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
@@ -100,6 +101,7 @@ import type { OnePasswordConnectorService } from "../onepassword-connector-servi
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
+import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderAccountsHost } from "../provider-accounts-host";
 import type { ProviderCredentialStore } from "../provider-credential-store";
 import type { ProviderDetection } from "../provider-detection";
@@ -575,6 +577,7 @@ export interface TeamApiAdmin {
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
+  promptSuggestions?: PromptSuggestionsControl;
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   googleAppsUsage?: GoogleAppsUsageControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
@@ -731,7 +734,7 @@ export type TeamApiNearWallet = Pick<
   | "receiveSignature"
 >;
 
-export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
+export type TeamApiLiveVoice = Pick<AgentService, "prepareVoiceAgent" | "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
 
@@ -742,6 +745,16 @@ export interface TeamApiVoiceTranscription {
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
   "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
+>;
+
+export type TeamApiClientComputer = Pick<
+  ClientComputerHub,
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
+>;
+
+export type TeamApiClientSessionHub = Pick<
+  TeamApiClientBrowser & TeamApiClientComputer,
+  "sessionEnded" | "connectionLost" | "connectionBack" | "shares"
 >;
 
 export interface TeamApiWatchRelay {
@@ -784,6 +797,7 @@ export interface TeamApiOptions {
   geminiLive?: TeamApiGeminiLiveVoice;
   voiceTranscription?: TeamApiVoiceTranscription;
   clientBrowser?: TeamApiClientBrowser;
+  clientComputer?: TeamApiClientComputer;
   hostedSites?: TeamApiHostedSites;
   agentImport?: TeamApiAgentImport;
   hermesImport?: TeamApiHermesImport;

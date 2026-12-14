@@ -1290,6 +1290,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "mobile.server.providers.promptSuggestions": "建議下一條訊息",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "mobile.server.providers.compactWindow": "壓縮聊天的大小",
   "mobile.server.providers.compactWindowHint":
     "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",

@@ -49,7 +49,7 @@ export function createSetupNext(providers: SetupProviders) {
     return undefined;
   }
 
-  function connectSelected(): void {
+  const selectedAction = createMemo(() => {
     const option = selectedOption();
     const runtimePhase = option?.runtimeStatus?.phase ?? "ready";
     if (
@@ -57,16 +57,18 @@ export function createSetupNext(providers: SetupProviders) {
       (runtimePhase === "not-downloaded" || runtimePhase === "download-error") &&
       providers.props.onDownloadProvider
     ) {
-      void providers.downloadProvider(option.id);
-      return;
+      return () => void providers.downloadProvider(option.id);
     }
-    const connect =
-      option &&
+    return option &&
       !providers.props.refreshingProviders &&
       runtimePhase === "ready" &&
       option.connectionState !== "connecting"
-        ? connectAction(option.id)
-        : undefined;
+      ? connectAction(option.id)
+      : undefined;
+  });
+
+  function connectSelected(): void {
+    const connect = selectedAction();
     if (!connect) {
       toast.info(blockedReason());
       return;
@@ -74,5 +76,5 @@ export function createSetupNext(providers: SetupProviders) {
     connect();
   }
 
-  return { blockedReason, connectSelected };
+  return { selectedOption, selectedAction, blockedReason, connectSelected };
 }

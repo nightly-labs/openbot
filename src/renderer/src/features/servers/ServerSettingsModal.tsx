@@ -81,12 +81,17 @@ import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
+import type {
+  HostPromptSuggestionsOptions,
+  ProviderPromptSuggestionsSource,
+} from "../settings/provider-prompt-suggestions";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
 import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
+import type { ServerComputerAccessOptions } from "./ServerComputerAccessSetting";
 import { ServerCrmSetting } from "./ServerCrmSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
 import { ServerEmailSetting } from "./ServerEmailSetting";
@@ -174,6 +179,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  promptSuggestions?: HostPromptSuggestionsOptions | undefined;
   compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -183,6 +189,7 @@ export interface ServerSettingsModalProps {
   agentDefaults?: ServerAgentDefaultsOptions | undefined;
   routineFeed?: ServerRoutineFeedOptions | undefined;
   browserProfiles?: ServerBrowserProfilesOptions | undefined;
+  computerAccess?: ServerComputerAccessOptions | undefined;
   vault?: ServerVaultOptions | undefined;
   crm?: CrmHost | undefined;
   email?: EmailHost | undefined;
@@ -255,6 +262,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.settings.name",
     "server.settings.logo",
     "server.settings.remoteChatContent",
+    "server.settings.email",
     "server.settings.hostKeyTitle",
     "server.settings.leaveTitle",
     "server.settings.removeTitle",
@@ -288,7 +296,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
   "google-apps": ["settings.googleApps.limit.title", "settings.googleApps.balance.title"],
-  experimental: ["server.settings.experimentalCrm", "server.settings.experimentalEmail"],
+  experimental: ["server.settings.experimentalCrm"],
 };
 
 const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group?: AppTextKey }> = [
@@ -361,6 +369,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
   }
+  function promptSuggestionsSource(): ProviderPromptSuggestionsSource | undefined {
+    const options = props.promptSuggestions;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "prompt-suggestion-v1")) return undefined;
+    return { ...options, serverId: props.server.id };
+  }
   function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
     const options = props.compactionSizes;
     if (!options || !actionsAvailable()) return undefined;
@@ -425,7 +438,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!props.email || !actionsAvailable() || !serverCanAdminister(props.server, EMAIL_CAPABILITY)) return undefined;
     return props.email;
   }
-  const experimentalAvailable = () => Boolean(crmHost() || emailHost());
+  const experimentalAvailable = () => Boolean(crmHost());
   function googleAppsOptions(): ServerGoogleAppsOptions | undefined {
     const options = props.googleApps;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY))
@@ -850,7 +863,24 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         }
       >
         <Tabs.Content value="general" class="settings-modal-tab-panel server-settings-panel" data-tab="general">
-          <general.Panel />
+          <general.Panel
+            features={
+              <Show when={emailHost()}>
+                {(email) => (
+                  <SettingsSection title={t("server.settings.email")}>
+                    <ItemGroup class="settings-modal-card">
+                      <ServerEmailSetting
+                        host={email()}
+                        disabled={Boolean(busy())}
+                        defaultMailbox={serverHasEmailMultiAccount(props.server)}
+                        run={run}
+                      />
+                    </ItemGroup>
+                  </SettingsSection>
+                )}
+              </Show>
+            }
+          />
         </Tabs.Content>
         <Show when={memory.available()}>
           <Tabs.Content value="memory" class="settings-modal-tab-panel server-settings-panel" data-tab="memory">
@@ -985,6 +1015,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  promptSuggestions={promptSuggestionsSource()}
                   compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}
@@ -1067,16 +1098,6 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
               <ItemGroup class="settings-modal-card">
                 <Show when={crmHost()}>
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
-                </Show>
-                <Show when={emailHost()}>
-                  {(email) => (
-                    <ServerEmailSetting
-                      host={email()}
-                      disabled={Boolean(busy())}
-                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
-                      run={run}
-                    />
-                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>

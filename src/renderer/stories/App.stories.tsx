@@ -45,6 +45,79 @@ export const ExpandedSidebar: Story = {
   render: () => <SidebarStatePlayground compact={false} />,
 };
 
+export const ProviderAccounts: Story = {
+  render: () => {
+    const now = Math.floor(Date.now() / 1000);
+    const providers = [
+      {
+        id: "claude",
+        remaining: [
+          [95, 82],
+          [78, 94],
+          [100, 92],
+          [91, 63],
+          [67, 54],
+          [87, 80],
+          [42, 68],
+          [16, 46],
+          [2, 42],
+        ],
+      },
+      {
+        id: "codex",
+        remaining: [
+          [71, 64],
+          [94, 78],
+        ],
+      },
+    ] as const;
+    const accountId = (index: number) => (index ? `a1a2b3c4d5e6f708${index}` : "default");
+    return (
+      <SidebarStatePlayground
+        compact={false}
+        options={{
+          agentStatus: {
+            ...STORY_AGENT_STATUS,
+            providers: providers.map(({ id, remaining }) => ({
+              id,
+              state: "available",
+              version: null,
+              message: null,
+              ...(id === "claude" ? { accountPool: { leftOut: [accountId(0)], inUse: accountId(1) } } : {}),
+              accounts: remaining.map((_, index) => ({
+                id: accountId(index),
+                label: index === 1 ? "Work" : null,
+                email:
+                  index === 3
+                    ? null
+                    : index === 6
+                      ? "alexandra.morgan+client@example.org"
+                      : `alex+${index + 1}@example.org`,
+                state: "connected",
+                message: null,
+              })),
+            })),
+          },
+          usage: {
+            limits: providers.flatMap(({ id, remaining }) =>
+              remaining.map(([session, week], index) => ({
+                id,
+                ...(index ? { accountId: accountId(index) } : {}),
+                primary: { usedPercent: 100 - session, windowDurationMins: 300, resetsAt: now + 10200 - 600 * index },
+                secondary: {
+                  usedPercent: 100 - week,
+                  windowDurationMins: 10080,
+                  resetsAt: now + 414000 - 19800 * index,
+                },
+              })),
+            ),
+          },
+        }}
+      />
+    );
+  },
+};
+
 export const ServerRailView: Story = {
   render: () => <SidebarStatePlayground compact={false} serverView="rail" />,
 };

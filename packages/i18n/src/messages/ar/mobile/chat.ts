@@ -323,6 +323,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "إلغاء الرد",
   "mobile.chat.composer.messageAgent": "مراسلة {name}",
   "mobile.chat.composer.pasteFailed": "تعذّر إرفاق النص الملصق",
+  "mobile.chat.composer.suggestionUse": "مسافة للاستخدام",
+  "mobile.chat.composer.suggestionHint": "رسالة مقترحة: {text}. اكتب مسافة لاستخدامها.",
   "mobile.chat.voice.listening": "جارٍ الاستماع…",
   "mobile.chat.liveVoice.start": "بدء محادثة صوتية",
   "mobile.chat.liveVoice.status": "{name} · {phase}",

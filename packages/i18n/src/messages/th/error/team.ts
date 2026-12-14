@@ -116,6 +116,8 @@ export const messages = {
   "error.team.voiceTranscriptionUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับการพิมพ์ด้วยเสียง อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับแท็บ Chrome ที่แชร์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserCommandUnknown": "เอเจนต์ไม่ได้รอการกระทำ Chrome นี้แล้ว",
+  "error.team.clientComputerUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับคอมพิวเตอร์ที่แชร์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.clientComputerCommandUnknown": "เอเจนต์ไม่ได้รอการกระทำนี้บนคอมพิวเตอร์ของคุณแล้ว",
   "error.team.routineFlowsUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับโฟลว์งานประจำ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.routineCanvasTooLarge":
     "แคนวาสของงานประจำนี้ใหญ่เกินกว่าจะส่งไปยังอุปกรณ์นี้ ย่อคำสั่งของงานประจำบนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
@@ -149,6 +151,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
   "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
+  "error.team.promptSuggestionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแนะนำข้อความถัดไป",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
   "error.team.googleAppsUsageUnsupported": "การเชื่อมต่อนี้ไม่รองรับการใช้งานแอป Google",

@@ -173,6 +173,8 @@ export interface ChatViewProps {
   activityAccessory?: ReactNode;
   threadMenu?: ChatThreadMenu;
   contextMeter?: ComposerContextMeter;
+  promptSuggestion?: string | null;
+  onPromptSuggestionUsed?: () => void;
   threadId?: string | null;
   channelThreadIds?: ReadonlySet<string> | null;
   approvals?: readonly PendingApproval[];
@@ -283,6 +285,8 @@ export function ChatView({
   activityAccessory,
   threadMenu,
   contextMeter,
+  promptSuggestion = null,
+  onPromptSuggestionUsed,
   threadId = null,
   channelThreadIds = null,
   approvals,
@@ -1565,6 +1569,8 @@ export function ChatView({
                     voicePalette={palette}
                     voiceAvatar={voiceAvatar}
                     contextMeter={contextMeter}
+                    promptSuggestion={answersQuestion || selection ? null : promptSuggestion}
+                    onPromptSuggestionUsed={onPromptSuggestionUsed}
                   />
                 )}
               </Animated.View>

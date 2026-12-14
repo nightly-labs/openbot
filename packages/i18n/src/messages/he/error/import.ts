@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "הקובץ אינו מכיל סוכנים ואינו מכיל הגדרות.",
   "error.import.transferTooLarge":
     "קובץ העברה חייב להיות קטן מ-2 GB ומ-50,000 קבצים. יש לכבות את קובצי סביבת העבודה, או לייצא פחות סוכנים.",
+  "error.import.transferOverLimit":
+    "קובץ העברה חייב להיות קטן מ-64 GB ומ-500,000 קבצים. יש לכבות את קובצי סביבת העבודה, או לייצא פחות סוכנים.",
+  "error.import.transferHostUpdate":
+    "שרת זה מקבל קובצי העברה קטנים מ-2 GB ומ-50,000 קבצים. יש לעדכן את השרת כדי לשלוח קובץ גדול יותר.",
   "error.import.transferAgentInvalid": "סוכן {number} בקובץ אינו תקין, ולכן הוא מדולג.",
   "error.import.transferSettingsInvalid": "הגדרות האפליקציה בקובץ אינן תקינות, ולכן הן לא מיובאות.",
   "error.import.transferModelMissing":

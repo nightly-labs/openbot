@@ -104,6 +104,27 @@ const answer = (message) => {
           reportItem(3, "Report C: the last full report.");
           return finish();
         }
+        const cut = (n) => {
+          const id = "msg_" + (Number(turnId.split("-")[1]) * 16 + n).toString(16).padStart(32, "0");
+          write({ method: "item/started", params: { threadId: params.threadId, turnId, item: { type: "agentMessage", id, phase: "final_answer", text: "" } } });
+          write({ method: "item/agentMessage/delta", params: { threadId: params.threadId, turnId, itemId: id, delta: "Report part " + n + ": the table starts and then the stream dro" } });
+          retry();
+        };
+        if (caseId === "STEERCUT") {
+          cut(1);
+          item({ type: "userMessage", id: "steer-" + turnId, content: [{ type: "text", text: "Also check the docs." }] });
+          reportItem(2, "Answer two to the steered message.");
+          cut(3);
+          reportItem(4, "Answer four after the second retry.");
+          return finish();
+        }
+        if (caseId === "MIDCUT" || caseId === "CUTONLY") {
+          command(1);
+          for (let n = 1; n <= (caseId === "MIDCUT" ? 3 : 1); n += 1) cut(n);
+          if (caseId === "MIDCUT") reportItem(9, "Report C: the last full report.");
+          else command(2);
+          return finish();
+        }
         if (caseId === "NOREPLACE") {
           command(1);
           reportItem(1, "Report A: the only report.");
@@ -312,6 +333,32 @@ try {
   report.cases.CHAT = { answers: chat };
   pass("A chat turn with a retry shows one reply", finals(chat).length === 1 && replacedShown(chat) === 0, chat);
 
+  const cutOnly = await routineCase("CUTONLY");
+  pass("An answer cut by a retry with no replacement stays", finals(cutOnly.answers).length === 1, cutOnly.answers);
+
+  const steerCut = await routineCase("STEERCUT");
+  pass(
+    "An answer cut before a steered message stays after a later retry",
+    steerCut.answers.some((answer) => answer.text.startsWith("Report part 1")) &&
+      !steerCut.answers.some((answer) => answer.text.startsWith("Report part 3")),
+    steerCut.answers,
+  );
+
+  const cutAgent = await createAgent("Cut chat");
+  const cutReceipt = await runCauseEffect(
+    service.agents.sendMessage({ agentId: cutAgent, text: "CASE-MIDCUT: check and report." }),
+  );
+  const cutDelivery = cutReceipt.deliveries[0]?.id;
+  assert.ok(cutDelivery);
+  await settled(cutDelivery, "chat message with answers cut by retries");
+  const cut = answersOf((await runCauseEffect(service.agents.readConversation(cutAgent))).messages);
+  report.cases.MIDCUT = { answers: cut };
+  pass(
+    "Answers cut by retries are replaced by the full answer",
+    finals(cut).length === 1 && replacedShown(cut) === 0,
+    cut,
+  );
+
   await runCauseEffect(service.agents.stop());
   service.database.close();
   service = startService();
@@ -324,6 +371,12 @@ try {
     "The replaced chat answer does not come back after a restart",
     finals(restarted).length === 1 && replacedShown(restarted) === 0,
     restarted,
+  );
+  const cutRestarted = answersOf((await runCauseEffect(service.agents.readConversation(cutAgent))).messages);
+  pass(
+    "Answers cut by retries do not come back after a restart",
+    finals(cutRestarted).length === 1 && replacedShown(cutRestarted) === 0,
+    cutRestarted,
   );
   report.passed = true;
 } catch (error) {

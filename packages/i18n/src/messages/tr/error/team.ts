@@ -118,6 +118,9 @@ export const messages = {
     "Bu sunucu Codex canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.geminiLiveVoiceUnsupported":
     "Bu sunucu Gemini canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerUnsupported":
+    "Bu sunucu paylaşılan bilgisayarları desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerCommandUnknown": "Ajan artık bilgisayarınızdaki bu işlemi beklemiyor.",
   "error.team.routineFlowsUnsupported":
     "Bu sunucu rutin akışlarını desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.routineCanvasTooLarge":
@@ -153,6 +156,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
   "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
+  "error.team.promptSuggestionsUnsupported": "Bu bağlantı sonraki mesaj önerilerini desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",
   "error.team.googleAppsUsageUnsupported": "Bu bağlantı Google uygulamaları kullanımını desteklemiyor.",

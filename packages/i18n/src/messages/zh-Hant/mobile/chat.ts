@@ -233,6 +233,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "不再回復",
   "mobile.chat.composer.messageAgent": "發訊息給 {name}",
   "mobile.chat.composer.pasteFailed": "貼上的文字附加失敗",
+  "mobile.chat.composer.suggestionUse": "空格鍵使用",
+  "mobile.chat.composer.suggestionHint": "建議的訊息：{text}。輸入空格即可使用。",
   "mobile.chat.voice.listening": "聆聽中…",
   "mobile.chat.liveVoice.start": "開始語音對話",
   "mobile.chat.liveVoice.status": "{name} · {phase}",

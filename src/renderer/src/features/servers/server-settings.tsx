@@ -388,16 +388,15 @@ const ServerSettings = createSimpleContext({
     async function leaveServer(): Promise<void> {
       const server = serverSettingsTarget();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
-      await removeMembership(server);
+      await removeOrDelete(server);
       setServerSettingsOpen(false);
     }
 
     async function leaveConfirmedServer(): Promise<void> {
       const server = leaveConfirmServer();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
-      if (server.thisComputer) await serversPort().localServers.delete(server.id);
-      else await removeMembership(server);
-      if (serverSettingsTarget()?.id === server.id) setServerSettingsOpen(false);
+      await removeOrDelete(server);
+      if (serverSettingsTargetId() === server.id) setServerSettingsOpen(false);
     }
 
     async function restartConfirmedServer(): Promise<void> {
@@ -409,7 +408,8 @@ const ServerSettings = createSimpleContext({
       else await serversPort().hostedServers.restart(server.id);
     }
 
-    async function removeMembership(server: ServerSummary): Promise<void> {
+    async function removeOrDelete(server: ServerSummary): Promise<void> {
+      if (server.kind === "local" || server.thisComputer) return serversPort().localServers.delete(server.id);
       const analytics = desktopAnalytics.scope();
       const action = server.role === "owner" ? "server_removed" : "server_left";
       try {

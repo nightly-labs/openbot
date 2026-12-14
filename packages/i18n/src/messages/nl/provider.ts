@@ -54,7 +54,7 @@ export const messages = {
   "provider.action.signIn": "Inloggen",
   "provider.action.apiKey": "API-sleutel",
   "provider.action.signInWithCode": "Inloggen met code",
-  "provider.action.signInMainlandChina": "Inloggen met {site} (China)",
+  "provider.action.signInWithCodeAt": "Inloggen met code ({site})",
   "provider.action.pasteAddress": "Plak het adres",
   "provider.aria.download": "{name} downloaden",
   "provider.aria.cancel": "{name} annuleren",
@@ -110,6 +110,10 @@ export const messages = {
   "provider.useApp.description":
     "Het inloggen bij {name} keert terug naar de computer die het startte, en een browsertabblad kan dat niet ontvangen. Verbind {name} in de OpenBot-app. De app rondt het inloggen vanzelf af.",
   "provider.useApp.download": "App downloaden",
+  "provider.region.title": "Waar staat je {name}-account?",
+  "provider.region.description": "Kies de site waar je je {name}-account hebt gemaakt.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (wereldwijd)",
   "provider.picker.noEndpoints": "Nog geen endpoints",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agentmodel",
@@ -177,6 +181,7 @@ export const messages = {
   "provider.effort.xhigh": "Extra hoog",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Doorlopend",
   "provider.museKey.title": "Meta-API-sleutel voor Muse",
   "provider.museKey.description": "Sla een Meta-API-sleutel op de host op, of log in met de Muse CLI.",
   "provider.museKey.label": "Meta-API-sleutel",
@@ -363,6 +368,11 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "provider.settings.suggestions": "Suggesties",
+  "provider.settings.promptSuggestions": "Volgend bericht voorstellen",
+  "provider.settings.promptSuggestionsDescription":
+    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
+  "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mijn Claude Code-configuratie gebruiken",
   "provider.settings.claudeUserSetupDescription":

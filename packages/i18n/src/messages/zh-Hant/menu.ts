@@ -23,6 +23,7 @@ export const messages = {
     "退出 OpenBot 後，智慧體會停止。請讓它繼續執行，以便它們完成工作。要再次顯示視窗，請開啟 OpenBot。",
   "menu.closeKeepRunning": "繼續執行",
   "menu.trayOpen": "開啟 OpenBot",
+  "menu.trayToggle": "顯示或隱藏 OpenBot",
   "menu.trayQuit": "退出 OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Computer Use",

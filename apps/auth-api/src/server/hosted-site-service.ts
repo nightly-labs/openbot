@@ -93,6 +93,7 @@ export class HostedSiteService {
     private readonly localSiteOrigin?: string,
     private readonly batchUploadReads = false,
     private readonly main: D1Database | null = null,
+    private readonly hosts?: D1Database,
   ) {}
 
   readonly list = Effect.fn("HostedSites.list")(
@@ -115,7 +116,7 @@ export class HostedSiteService {
           .bind(...binds)
           .all<SiteRow & { file_count: number; total_bytes: number }>(),
       );
-      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main, this.hosts);
       const { limit, used, reason } = yield* hostedSiteSlots(database, scope.userId, bucket, now);
       const sites = rows.results.map((row) => mapSite(row, this.localSiteOrigin));
       return reason === null ? { sites, limit, used } : { sites, limit, used, limitReason: reason };
@@ -234,7 +235,7 @@ export class HostedSiteService {
       }
 
       yield* this.enforceCreationRateEffect(userId, now);
-      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, this.main, this.hosts);
       if (!(yield* this.bucketHasRoomEffect(userId, bucket, null, now))) {
         yield* this.abandonIdleNewSiteUploadsEffect(userId, bucket, now);
       }
@@ -1017,7 +1018,7 @@ export class HostedSiteService {
       const { database } = yield* HostedSiteStorage;
 
       const previousDeployment = deployment.base_deployment_id;
-      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now, this.main);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now, this.main, this.hosts);
       const room = bucketHasRoomSql(bucket, userId, site.id, now);
       const results = yield* siteCall(() =>
         database.batch([

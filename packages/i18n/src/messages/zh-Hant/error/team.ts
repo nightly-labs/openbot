@@ -112,6 +112,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此連線不支援順帶提問。",
   "error.team.liveVoiceUnsupported": "該伺服器不支援 Codex 即時語音，請更新執行它的電腦上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "該伺服器不支援 Gemini 即時語音，請更新執行它的電腦上的 OpenBot。",
+  "error.team.clientComputerUnsupported": "該伺服器不支援共享電腦。請在執行它的電腦上更新 OpenBot。",
+  "error.team.clientComputerCommandUnknown": "助手不再等待你電腦上的這項操作。",
   "error.team.routineFlowsUnsupported": "該伺服器不支援自動化任務流程。請在執行它的電腦上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "該自動化任務畫布太大，無法傳送到此裝置。請在執行該伺服器的電腦上縮短自動化任務的指令。",
@@ -146,6 +148,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此連線不支援 Claude 壓縮大小。",
   "error.team.contextCompactionSizesUnsupported": "此連線不支援此供應商的壓縮大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此連線不支援在快取過期前壓縮。",
+  "error.team.promptSuggestionsUnsupported": "此連線不支援下一條訊息建議。",
   "error.team.mediaApprovalCreditsUnsupported": "此連線不支援點數審批額度。",
   "error.team.mediaApprovalCreditsInvalid": "請輸入 0 到 100,000 之間的整數點數。",
   "error.team.googleAppsUsageUnsupported": "此連線不支援 Google 應用用量。",

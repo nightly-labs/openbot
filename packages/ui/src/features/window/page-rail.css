@@ -1,3 +1,5 @@
+@import "./rail-usage.css";
+
 .window-rail {
   position: relative;
   display: flex;
@@ -132,47 +134,12 @@
   background: var(--openbot-badge-new);
 }
 
-.window-rail-usage-card .account-usage-refresh {
-  display: none;
-}
-
 .account-usage-popover.window-rail-usage-card {
   display: flex;
   overflow: hidden;
   flex-direction: column;
   transition: none;
   transform-origin: var(--kb-tooltip-content-transform-origin);
-}
-
-.window-rail-usage-card .account-usage-popover-header {
-  flex: none;
-}
-
-.window-rail-usage-card .account-usage-providers {
-  --window-rail-usage-fade-top: 0px;
-  --window-rail-usage-fade-bottom: 0px;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(
-    to bottom,
-    var(--openbot-transparent),
-    var(--openbot-text-primary) var(--window-rail-usage-fade-top),
-    var(--openbot-text-primary) calc(100% - var(--window-rail-usage-fade-bottom)),
-    var(--openbot-transparent)
-  );
-}
-
-.window-rail-usage-card .account-usage-providers::-webkit-scrollbar {
-  display: none;
-}
-
-.window-rail-usage-card .account-usage-providers.scroll-fade-top {
-  --window-rail-usage-fade-top: calc(var(--openbot-space-1) * 6);
-}
-
-.window-rail-usage-card .account-usage-providers.scroll-fade-bottom {
-  --window-rail-usage-fade-bottom: calc(var(--openbot-space-1) * 6);
 }
 
 .window-rail-button.window-rail-usage {
@@ -238,7 +205,7 @@
   stroke: var(--openbot-text-primary);
 }
 
-.window-rail-usage-more .window-rail-usage-count {
+.window-rail-provider .window-rail-usage-count {
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-semibold);

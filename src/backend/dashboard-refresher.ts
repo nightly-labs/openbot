@@ -10,6 +10,7 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { DashboardStore } from "./dashboard-store";
+import { limitProcessOutputDrain, releaseProcessOutput } from "./process-launch";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 
@@ -83,7 +84,11 @@ function runPowerShellCommand({ command, context, timeout, signal }: DashboardCo
         reject(timedOut ? Object.assign(error, { killed: true }) : error);
       },
     );
-    const stopTree = () => void Effect.runPromise(stopWindowsProcessTree(child).pipe(Effect.ignore));
+    limitProcessOutputDrain(child);
+    const stopTree = () => {
+      releaseProcessOutput(child);
+      void Effect.runPromise(stopWindowsProcessTree(child).pipe(Effect.ignore));
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       stopTree();

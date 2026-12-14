@@ -67,6 +67,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     return active !== null && shown(agentId, active) && openIds(agentId).includes(active) ? active : MAIN_THREAD_ID;
   }
 
+  function mainThreadSelected(agentId: string): boolean {
+    const active = storedTabs(agentId).active;
+    if (active && active !== DRAFT_THREAD_ID && tasks.available() && !tasks.snapshot(agentId)) return false;
+    return activeId(agentId) === MAIN_THREAD_ID;
+  }
+
   function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
     const server = serverId();
     const stored = readThreadTabs();
@@ -435,7 +441,8 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (!agentId) return null;
       const snapshot = tasks.snapshot(agentId);
       if (!snapshot) return null;
-      const stored = readThreadsSeenThrough(serverId(), agentId);
+      const server = serverId();
+      const stored = readThreadsSeenThrough(server, agentId);
       let newest = stored ?? BEFORE_ANY_THREAD;
       const added: string[] = [];
       for (const entry of snapshot.tasks) {
@@ -443,12 +450,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
         const unseen = entry.createdAt >= sessionStart || (stored !== undefined && entry.createdAt > stored);
         if (unseen && entry.state !== "closed" && !seen.has(entry.id)) added.push(entry.id);
       }
-      return added.length === 0 && newest === stored ? null : [agentId, newest, ...added].join("\n");
+      return added.length === 0 && newest === stored ? null : { server, agentId, newest, added };
     },
-    (key) => {
-      if (!key) return;
-      const [agentId = "", newest = "", ...added] = key.split("\n");
-      writeThreadsSeenThrough(serverId(), agentId, newest);
+    (update) => {
+      if (!update) return;
+      const { server, agentId, newest, added } = update;
+      writeThreadsSeenThrough(server, agentId, newest);
       if (added.length === 0) return;
       for (const id of added) seen.add(id);
       untrack(() => {
@@ -464,6 +471,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     sideIds,
     hasDraft,
     activeId,
+    mainThreadSelected,
     hidden,
     open,
     openConversation,

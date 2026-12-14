@@ -1109,7 +1109,7 @@ async function measure() {
     NOW,
     NOW,
   );
-  clock.offset += 61_000;
+  clock.offset += 121_000;
   const feedPrimary = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
   const feedPrimaryReads = feedPrimary.statements.filter(sessionChange);
   check(
@@ -1125,16 +1125,16 @@ async function measure() {
   const feedReplica = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
   const feedReplicaReads = feedReplica.statements.filter(sessionChange);
   check(
-    "the next session change poll within 60 s of the primary read reads a replica at the bookmark of that read",
+    "the next session change poll within 120 s of the primary read reads a replica at the bookmark of that read",
     feedReplicaReads.length > 0 &&
       feedReplicaReads.every((entry) => entry.constraint === "bookmark" && entry.instance === "replica"),
     { status: feedReplica.status, reads: feedReplicaReads.map(describe) },
   );
-  clock.offset += 30_000;
+  clock.offset += 90_000;
   const feedRecheck = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
   const feedRecheckReads = feedRecheck.statements.filter(sessionChange);
   check(
-    "60 s after the last primary read the poll reads the primary again and a revoked session is refused",
+    "120 s after the last primary read the poll reads the primary again and a revoked session is refused",
     feedRecheck.status === 401 &&
       feedRecheckReads.length > 0 &&
       feedRecheckReads.every((entry) => entry.constraint === "first-primary" && entry.instance === "primary"),
@@ -1205,7 +1205,7 @@ async function measure() {
   await catchUp();
   world.lag = false;
 
-  clock.offset += 61_000;
+  clock.offset += 121_000;
   world.feedDown = true;
   const unmarkedMe = await send("/v1/me", { token: readerToken });
   world.feedDown = false;
@@ -1256,7 +1256,7 @@ async function measure() {
   );
   world.lag = true;
   await primaryOnly("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'auth-elsewhere'", Date.now());
-  clock.offset += 61_000;
+  clock.offset += 121_000;
   const revokedElsewhere = await send("/v1/me", { token: elsewhereToken });
   const revokedElsewhereReads = sessionReads(revokedElsewhere);
   const revokedElsewhereFeed = revokedElsewhere.statements.filter(sessionChange);
@@ -1382,14 +1382,19 @@ async function measure() {
     const list = answer.body[field];
     return Array.isArray(list) ? list.map((entry) => (isDynamicRecord(entry) ? entry.transferId : null)) : null;
   };
-  const transferReads = (answer: Answer) => answer.statements.filter((entry) => /\bfrom_email\b/u.test(entry.sql));
+  const transferReads = (answer: Answer) =>
+    answer.statements.filter((entry) => /\bincoming_owner_transfers\b/u.test(entry.sql));
+  const senderReads = (answer: Answer) =>
+    answer.statements.filter((entry) => /^SELECT id, email, name FROM users WHERE id IN/u.test(entry.sql));
+  const replicaReads = (entries: readonly Statement[]) =>
+    entries.length === 1 && entries.every((entry) => entry.instance === "replica" && !entry.write);
   const listedWithTransfers = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
   const listedTransferReads = transferReads(listedWithTransfers);
   const listedFirstTransfer = Array.isArray(listedWithTransfers.body.pendingIncomingTransfers)
     ? listedWithTransfers.body.pendingIncomingTransfers[0]
     : null;
   check(
-    "a host list reads the servers and the pending owner transfers in one replica statement",
+    "a host list reads the servers and the pending owner transfers in one replica host statement, and the senders in one replica main statement",
     listedWithTransfers.status === 200 &&
       Array.isArray(listedWithTransfers.body.hosts) &&
       listedWithTransfers.body.hosts.some((host) => isDynamicRecord(host) && host.hostId === HOST_ID) &&
@@ -1402,7 +1407,8 @@ async function measure() {
       listedTransferReads.length === 1 &&
       listedTransferReads.every(
         (entry) => entry.instance === "replica" && /\bremote_memberships\b/u.test(entry.sql) && !entry.write,
-      ),
+      ) &&
+      replicaReads(senderReads(listedWithTransfers)),
     {
       status: listedWithTransfers.status,
       body: listedWithTransfers.body,
@@ -1421,14 +1427,14 @@ async function measure() {
   await catchUp();
   const serverlessList = serverless.token ? await send("/v2/remote/hosts", { token: serverless.token }) : null;
   check(
-    "a host list of an account with no server answers its pending transfer from the same statement",
+    "a host list of an account with no server answers its pending transfer from the same host statement and one sender read",
     serverlessList?.status === 200 &&
       Array.isArray(serverlessList.body.hosts) &&
       serverlessList.body.hosts.length === 0 &&
       JSON.stringify(transferIds(serverlessList, "pendingIncomingTransfers")) ===
         JSON.stringify(["transfer-serverless"]) &&
-      transferReads(serverlessList).length === 1 &&
-      transferReads(serverlessList).every((entry) => entry.instance === "replica" && !entry.write),
+      replicaReads(transferReads(serverlessList)) &&
+      replicaReads(senderReads(serverlessList)),
     {
       status: serverlessList?.status,
       body: serverlessList?.body,

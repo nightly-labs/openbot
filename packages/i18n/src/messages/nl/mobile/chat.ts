@@ -231,6 +231,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Annuleer antwoord",
   "mobile.chat.composer.messageAgent": "Bericht aan {name}",
   "mobile.chat.composer.pasteFailed": "Kan geplakte tekst niet bijvoegen",
+  "mobile.chat.composer.suggestionUse": "Spatie om te gebruiken",
+  "mobile.chat.composer.suggestionHint": "Voorgesteld bericht: {text}. Typ een spatie om het te gebruiken.",
   "mobile.chat.voice.listening": "Luisteren…",
   "mobile.chat.liveVoice.voiceMissingTitle": "De antwoordstem is niet klaar",
   "mobile.chat.liveVoice.voiceModelMissing":

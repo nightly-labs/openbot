@@ -37,6 +37,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "Kies een aanbieder",
   "onboarding.setup.providerList": "{providers} of {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus- of Pro-abonnement",
+  "onboarding.provider.claudePlan": "Claude Pro- of Max-abonnement",
+  "onboarding.provider.installing": "Installeren…",
+  "onboarding.provider.waiting": "Wachten op aanmelding",
+  "onboarding.provider.useCode": "Code gebruiken",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Gratis modellen, geen account nodig",
   "onboarding.provider.googlePlan": "Google AI Pro- of Ultra-abonnement",
   "onboarding.provider.cursorPlan": "Cursor-abonnement of API-sleutel",
@@ -112,6 +119,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot bevat geen AI-abonnement. Verbind je eigen aanbieder met deze server voordat je een agent maakt.",
   "onboarding.server.label": "Kies de AI-aanbieder van deze server",
-  "onboarding.server.hint": "Het inloggen blijft op de server. Je kunt de aanbieder van elke agent later wijzigen.",
+  "onboarding.server.hint": "Je blijft op deze server aangemeld.",
   "onboarding.server.continue": "Doorgaan",
 } as const satisfies PartialTranslation<typeof source>;

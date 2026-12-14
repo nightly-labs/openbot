@@ -446,6 +446,36 @@ Move this pin at release preparation, with the release-upgrade-safety audit, and
 a pinned runtime is OpenBot's supply chain, and a Bun security release only reaches users through an
 OpenBot release. One reviewed commit per release.
 
+## Release the Obsidian plugin
+
+Publish the plugin in [nightly-labs/openbot-obsidian](https://github.com/nightly-labs/openbot-obsidian).
+Obsidian reads the root manifest on the default branch of that repository. Keep the
+plugin tags and downloads there. The OpenBot desktop updater uses this repository's releases.
+
+1. Update the [plugin manifest](../apps/obsidian-plugin/manifest.json). Check the minimum
+   Obsidian version and the [submission requirements](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins).
+   Include new network use or account requirements in the plugin README and privacy notice.
+2. Follow the [plugin guide](../apps/obsidian-plugin/README.md) to build and test the ZIP.
+   Check sign-in, a note, a selection, a reply and sign-out.
+3. In the plugin repository, run `npm ci --ignore-scripts` and
+   `node scripts/sync.mjs /path/to/openbot`. Use the OpenBot checkout that you tested.
+   Check the source files, translations, license notices and dependency versions.
+   Match the package and lockfile versions to the manifest.
+4. In a clean copy of the plugin repository, run `npm ci --ignore-scripts`, `npm run typecheck`
+   and `npm run build`. Compare the three release files with the tested files in
+   `apps/obsidian-plugin/dist/openbot/`. Resolve any difference before release.
+5. Tag the tested commit on the plugin's default branch. Use the exact plugin version
+   without a `v` prefix. In the plugin repository, run `gh workflow run release.yml --ref <version>`.
+   The workflow builds the files and creates GitHub attestations. After both jobs pass, run
+   `gh run download <run-id> --name openbot --dir <empty-directory>`.
+6. Compare the four downloads with the tested build. For each file, run
+   `gh attestation verify <file> --repo nightly-labs/openbot-obsidian --source-ref refs/tags/<version> --source-digest <commit> --signer-workflow nightly-labs/openbot-obsidian/.github/workflows/release.yml`.
+   Publish the verified `main.js`, `manifest.json`, `styles.css` and `openbot.zip` on the release
+   for that tag. Check the update in Obsidian and the scan on the Community site.
+7. For the first release, follow [Obsidian’s submission procedure](https://docs.obsidian.md/plugins/releasing/submit-plugin).
+   Link the maintainer's GitHub account, submit `nightly-labs/openbot-obsidian` and resolve
+   any review errors. Check installation in **Settings → Community plugins** in a clean vault.
+
 ## Release notes
 
 `CHANGELOG.md` is the text of the `/changelog` page on the public site. Each pull request writes its

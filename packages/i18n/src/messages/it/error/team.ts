@@ -130,6 +130,9 @@ export const messages = {
     "Questo server non supporta la voce dal vivo di Codex. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.geminiLiveVoiceUnsupported":
     "Questo server non supporta la voce dal vivo di Gemini. Aggiorna OpenBot sul computer che lo esegue.",
+  "error.team.clientComputerUnsupported":
+    "Questo server non supporta i computer condivisi. Aggiorna OpenBot sul computer che lo esegue.",
+  "error.team.clientComputerCommandUnknown": "L’agente non attende più questa azione sul tuo computer.",
   "error.team.routineFlowsUnsupported":
     "Questo server non supporta i flussi delle routine. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.routineCanvasTooLarge":
@@ -171,6 +174,7 @@ export const messages = {
     "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
+  "error.team.promptSuggestionsUnsupported": "Questa connessione non supporta i suggerimenti del messaggio successivo.",
   "error.team.mediaApprovalCreditsUnsupported":
     "Questa connessione non supporta la soglia di approvazione dei crediti.",
   "error.team.mediaApprovalCreditsInvalid": "Inserisci un numero intero di crediti da 0 a 100.000.",

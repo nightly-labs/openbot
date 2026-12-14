@@ -1,4 +1,4 @@
-import { feedbackSentIssue } from "@openbot/contracts/feedback";
+import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import { serverInstallEvent } from "@openbot/contracts/hosted-servers";
 import type { ConversationMessage, ConversationSearchPage, QueueDeliveryStatus } from "@openbot/contracts/ipc";
 import {
@@ -57,6 +57,7 @@ function feedbackSentTitle(text: string): string {
 }
 
 function conversationMessageBody(message: ConversationMessage): string {
+  if (feedbackRequest(message)) return currentText().sourceText(message.text);
   return message.author === "user" ? message.text : cleanAgentMessageText(message.text);
 }
 

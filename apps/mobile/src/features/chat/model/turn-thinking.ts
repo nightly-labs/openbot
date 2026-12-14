@@ -1,4 +1,5 @@
 import { type ChannelMessage, type ConversationMessage, isAgentAnswer } from "@openbot/contracts/ipc";
+import { markdownPreviewSource } from "@openbot/contracts/markdown-preview-text";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { isTurnThought, type TurnStepLine, type TurnStepLines } from "../../workspace/model/turn-step-lines";
 import { messageTime } from "./message-time";
@@ -27,7 +28,7 @@ export function turnThinkingSteps(
     steps.push({
       id: message.id,
       kind: "thought",
-      text: cleanAgentMessageText(message.text).trim(),
+      text: markdownPreviewSource(cleanAgentMessageText(message.text).trim()),
       createdAt: message.createdAt,
       streaming: message.status === "streaming",
     });

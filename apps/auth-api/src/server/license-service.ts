@@ -143,6 +143,7 @@ interface LicenseUserRow {
 
 export interface LicenseServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
   stripe: StripeClient;
   secretKey: string;
   trialEnd?: number | null;
@@ -160,7 +161,7 @@ export interface LicenseServiceOptions {
 
 class LicenseDependencies extends Context.Service<
   LicenseDependencies,
-  { database: D1Database; stripe: StripeClient; now: () => number }
+  { database: D1Database; hosts: D1Database; stripe: StripeClient; now: () => number }
 >()("auth-api/LicenseService/Dependencies") {}
 
 export class LicenseService {
@@ -193,6 +194,7 @@ export class LicenseService {
     this.#onPurchase = options.onPurchase ?? null;
     this.#layer = Layer.succeed(LicenseDependencies, {
       database: options.database,
+      hosts: options.hosts ?? options.database,
       stripe: options.stripe,
       now: options.now,
     });
@@ -212,40 +214,13 @@ export class LicenseService {
         [
           this.#latestLicense(userId),
           this.#lockedCurrency(userId),
-          billingCall(() =>
-            dependencies.database
-              .prepare(
-                `SELECT u.id, u.name, u.email, NULL AS server_name FROM users u WHERE u.id = ?1
-                 UNION ALL
-                 SELECT u.id, u.name, u.email, h.name AS server_name
-                   FROM remote_hosts h
-                   JOIN remote_memberships m ON m.host_id = h.host_id AND m.status = 'active'
-                   JOIN users u ON u.id = m.user_id
-                  WHERE h.owner_user_id = ?1 AND m.user_id <> ?1
-                  ORDER BY server_name COLLATE NOCASE`,
-              )
-              .bind(userId)
-              .all<LicenseUserRow>(),
-          ),
-          billingCall(() =>
-            dependencies.database
-              .prepare(
-                `SELECT DISTINCT o.name AS owner_name, o.email AS owner_email
-                   FROM remote_memberships m
-                   JOIN remote_hosts h ON h.host_id = m.host_id AND h.owner_user_id <> ?1
-                   JOIN licenses l ON l.user_id = h.owner_user_id AND l.status IN ${OPEN_STATUSES_SQL}
-                   JOIN users o ON o.id = h.owner_user_id
-                  WHERE m.user_id = ?1 AND m.status = 'active'
-                  ORDER BY o.name COLLATE NOCASE, o.email`,
-              )
-              .bind(userId)
-              .all<{ owner_name: string | null; owner_email: string }>(),
-          ),
+          licenseUserRows(dependencies, userId),
+          licenseCoverageRows(dependencies, userId),
           this.#bundle(userId),
         ],
         { concurrency: "unbounded" },
       );
-      const users = licenseUsers(userId, userRows.results);
+      const users = licenseUsers(userId, userRows);
       const trialEnd = this.trialEnd();
       return {
         available: true,
@@ -253,7 +228,7 @@ export class LicenseService {
         license: license ? licenseFromRow(license) : null,
         used: users.length,
         users,
-        coveredBy: coveredBy.results.map(
+        coveredBy: coveredBy.map(
           (row): LicenseCoverage => ({ ownerName: row.owner_name, ownerEmail: row.owner_email }),
         ),
         bundle,
@@ -1114,7 +1089,7 @@ export class LicenseService {
     userId: string,
   ): Effect.fn.Return<boolean, BillingOperationError, LicenseDependencies> {
     const dependencies = yield* LicenseDependencies;
-    return yield* accountHasServerPlan(dependencies.database, userId, dependencies.now()).pipe(
+    return yield* accountHasServerPlan(dependencies, userId, dependencies.now()).pipe(
       Effect.mapError(() => new BillingOperationError({})),
     );
   });
@@ -1123,6 +1098,73 @@ export class LicenseService {
     <T>(call: () => Effect.Effect<T, StripeRequestError | StripeTransportError>) =>
       stripeRequest(call).pipe(Effect.mapError(stripeFailure)),
   );
+}
+
+const LICENSE_MEMBERS_SQL = `SELECT m.user_id, h.name AS server_name
+   FROM remote_hosts h
+   JOIN remote_memberships m ON m.host_id = h.host_id AND m.status = 'active'
+  WHERE h.owner_user_id = ?1 AND m.user_id <> ?1
+  ORDER BY h.name COLLATE NOCASE`;
+
+const LICENSE_OWNERS_SQL = `SELECT DISTINCT h.owner_user_id
+   FROM remote_memberships m
+   JOIN remote_hosts h ON h.host_id = m.host_id AND h.owner_user_id <> ?1
+  WHERE m.user_id = ?1 AND m.status = 'active'`;
+
+const LICENSE_COVERAGE_SQL = `SELECT o.name AS owner_name, o.email AS owner_email
+   FROM users o
+  WHERE o.id IN (SELECT value FROM json_each(?))
+    AND EXISTS (SELECT 1 FROM licenses l WHERE l.user_id = o.id AND l.status IN ${OPEN_STATUSES_SQL})
+  ORDER BY o.name COLLATE NOCASE, o.email`;
+
+const LICENSE_ACCOUNTS_SQL = "SELECT id, name, email FROM users WHERE id IN (SELECT value FROM json_each(?))";
+
+type LicenseDatabases = { readonly database: D1Database; readonly hosts: D1Database };
+
+function licenseUserRows(
+  databases: LicenseDatabases,
+  userId: string,
+): Effect.Effect<LicenseUserRow[], BillingError | BillingOperationError> {
+  return Effect.gen(function* () {
+    const members = yield* billingCall(() =>
+      databases.hosts.prepare(LICENSE_MEMBERS_SQL).bind(userId).all<{ user_id: string; server_name: string }>(),
+    );
+    const ids = [userId, ...new Set(members.results.map((member) => member.user_id))];
+    const accounts = yield* billingCall(() =>
+      databases.database
+        .prepare(LICENSE_ACCOUNTS_SQL)
+        .bind(JSON.stringify(ids))
+        .all<Omit<LicenseUserRow, "server_name">>(),
+    );
+    const byId = new Map(accounts.results.map((account) => [account.id, account]));
+    const owner = byId.get(userId);
+    return [
+      ...(owner ? [{ ...owner, server_name: null }] : []),
+      ...members.results.flatMap((member) => {
+        const account = byId.get(member.user_id);
+        return account ? [{ ...account, server_name: member.server_name }] : [];
+      }),
+    ];
+  });
+}
+
+function licenseCoverageRows(
+  databases: LicenseDatabases,
+  userId: string,
+): Effect.Effect<{ owner_name: string | null; owner_email: string }[], BillingError | BillingOperationError> {
+  return Effect.gen(function* () {
+    const owners = yield* billingCall(() =>
+      databases.hosts.prepare(LICENSE_OWNERS_SQL).bind(userId).all<{ owner_user_id: string }>(),
+    );
+    if (owners.results.length === 0) return [];
+    const coverage = yield* billingCall(() =>
+      databases.database
+        .prepare(LICENSE_COVERAGE_SQL)
+        .bind(JSON.stringify(owners.results.map((owner) => owner.owner_user_id)))
+        .all<{ owner_name: string | null; owner_email: string }>(),
+    );
+    return coverage.results;
+  });
 }
 
 function licenseUsers(ownerId: string, rows: readonly LicenseUserRow[]): LicenseUser[] {

@@ -36,22 +36,12 @@ import {
   readHostProtocols,
   saveHostProtocol,
 } from "./extension-storage";
+import { HostConnectionError, hostProblem } from "./host-connection-error";
 
 const FILE_DOWNLOAD: RemoteLargeDownload = { maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES };
 const TRANSCRIPTION_TIMEOUT_MS = 125_000;
 
-type HostProblem = "identity_changed" | "update_required" | "unavailable" | "server_off";
-
 const SERVER_OFF_REFERENCE = "signal/host_unavailable";
-
-class HostConnectionError extends Error {
-  constructor(
-    readonly problem: HostProblem,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export interface HostConnectionEvents {
   event: (event: RemoteTeamEvent) => void;
@@ -63,6 +53,7 @@ export interface HostConnectionEvents {
 export interface HostConnection {
   listHosts: () => Promise<RemoteTeamHost[]>;
   connect: (host: RemoteTeamHost) => Promise<string[]>;
+  disconnect: () => Promise<void>;
   request: TeamApiRequest;
   sendSync: (message: SyncClientMessage) => Promise<void>;
   download: (attachmentId: string) => Promise<HostFile>;
@@ -159,10 +150,15 @@ export async function createHostConnection(
     return result.body ?? null;
   }
 
-  async function connectTo(host: RemoteTeamHost): Promise<string[]> {
+  async function disconnect() {
     generation += 1;
-    if (connectedHostId !== null && connectedHostId !== host.hostId)
-      await peer.execute({ id: crypto.randomUUID(), type: "disconnect" });
+    connectedHostId = null;
+    await peer.execute({ id: crypto.randomUUID(), type: "disconnect" });
+  }
+
+  async function connectTo(host: RemoteTeamHost): Promise<string[]> {
+    if (connectedHostId !== null && connectedHostId !== host.hostId) await disconnect();
+    else generation += 1;
     connectedHostId = host.hostId;
     const pinned = await keys.get(host.hostId);
     if (pinned && pinned !== host.devicePublicKey)
@@ -209,6 +205,7 @@ export async function createHostConnection(
 
   return {
     listHosts: () => runTeamEffect(directory.listHosts()),
+    disconnect,
     async connect(host) {
       try {
         return await connectTo(host);
@@ -254,18 +251,9 @@ function serverOffText(host: RemoteTeamHost): string {
     : t("server.connection.computerOffline", { name: host.name });
 }
 
-export function canRetryConnection(error: unknown): boolean {
-  return !(error instanceof HostConnectionError) || error.problem === "unavailable" || error.problem === "server_off";
-}
-
-export function isServerOff(error: unknown): boolean {
-  return error instanceof HostConnectionError && error.problem === "server_off";
-}
-
 function listMayBeStale(error: unknown): boolean {
-  return (
-    error instanceof HostConnectionError && (error.problem === "identity_changed" || error.problem === "unavailable")
-  );
+  const problem = hostProblem(error);
+  return problem === "identity_changed" || problem === "unavailable";
 }
 
 export function isRefusedSession(error: unknown): boolean {

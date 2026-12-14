@@ -109,6 +109,7 @@ import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-v
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
@@ -164,6 +165,7 @@ import {
   getHostModelVisibility,
   getHostPersonality,
   getHostPromptCacheTtl,
+  getHostPromptSuggestions,
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
@@ -187,6 +189,7 @@ import {
   setHostModelVisibility,
   setHostPersonality,
   setHostPromptCacheTtl,
+  setHostPromptSuggestions,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
   setHostSharedInstructions,
@@ -357,6 +360,7 @@ import {
   createAgentMessageDeleteAccess,
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
+import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
@@ -390,7 +394,7 @@ import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../serve
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
-import { ServerPlanReminder } from "../servers/ServerPlanReminder";
+import { refreshMissingPlanDates, ServerPlanReminder } from "../servers/ServerPlanReminder";
 import type { HostAgentAccessCalls } from "../servers/ServerRolesSection";
 import type { ServerHostedSitesOptions, ServerSettingsSection } from "../servers/ServerSettingsModal";
 import type { HostSharedInstructionsCalls } from "../servers/ServerSharedInstructionsSetting";
@@ -424,6 +428,7 @@ import type { HostContextCompactionSizesCalls } from "../settings/provider-conte
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
+import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -863,14 +868,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       : null;
   });
   const planScreenShown = () => serverPlanScreenShown(blockedServer(), hostedServers.planDeletesAt);
-  createEffect(
-    () =>
-      hostedServers.loaded() &&
-      servers().some((item) => item.hostedIssue === "plan_ended" && hostedServers.planDeletesAt(item.id) === null),
-    (dateMissing) => {
-      if (dateMissing) void hostedServers.refresh();
-    },
-  );
+  refreshMissingPlanDates(servers, hostedServers.loaded, hostedServers.planDeletesAt, hostedServers.refresh);
   const connectionShown = () => !noHost() && workspace.state.status !== "online" && !blockedServer();
   const frameFirstLoad = () =>
     workspace.state.workspaceLoaded &&
@@ -1202,6 +1200,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return agentAccountChoice() ? accountUsage() : undefined;
   }
   const usageRows = createMemo(() => accountUsageProviderRows(accountUsage(), providerAdmin.status().providers, text));
+  async function refreshRailUsage() {
+    await Promise.all([
+      providerAdmin.hostAccounts.refreshUsage(),
+      usageReading.usageTargetKey() && usageReading.refreshUsage(),
+    ]);
+  }
   createUsageRefreshPoll({
     target: () => (usageReading.usageReady() ? usageReading.usageTargetKey() : null),
     refreshAtStart: false,
@@ -1984,12 +1988,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         ),
     },
   };
-  const alertCards = createSidebarAlertCards(server, () => machineCalls);
-  createEffect(
+  const alertCards = createSidebarAlertCards(
+    server,
     () => serverSettings.state.open,
-    (open, wasOpen) => {
-      if (!open && wasOpen) alertCards.refresh();
-    },
+    () => machineCalls,
   );
   const hostedSiteCalls: ServerHostedSitesOptions["api"] = {
     list: async (serverId) =>
@@ -2028,6 +2030,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     saveFile,
     fullCopy: () => instanceTransferFullCopy(),
     sendsParts: () => workspace.state.capabilities.includes(INSTANCE_TRANSFER_CHUNKS_CAPABILITY),
+    large: () => workspace.state.capabilities.includes(INSTANCE_TRANSFER_LARGE_CAPABILITY),
   });
   const instanceTransferFullCopy = () =>
     workspace.state.capabilities.includes(INSTANCE_TRANSFER_CHUNKS_CAPABILITY) &&
@@ -2241,6 +2244,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setCacheExpiryCompaction: async (enabled, serverId) =>
       runTeamEffect(
         setHostCacheExpiryCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const hostPromptSuggestionsCalls: HostPromptSuggestionsCalls = {
+    getPromptSuggestions: async (serverId) =>
+      runTeamEffect(getHostPromptSuggestions(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setPromptSuggestions: async (enabled, serverId) =>
+      runTeamEffect(
+        setHostPromptSuggestions(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
   const hostClaudeUserSetupCalls: HostClaudeUserSetupCalls = {
@@ -2563,9 +2574,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const errorBanners = createTurnErrorBanners();
   const isMainThread = (agentId: string, threadId: string) =>
     workspace.state.agents.some((agent) => agent.id === agentId && agent.threadId === threadId);
+  const trackPromptSuggestion = createPromptSuggestionTracker(controller);
   onCleanup(
     workspace.onHostEvent((event) => {
       const serverId = server()?.id;
+      if (serverId) trackPromptSuggestion(event, serverId, isMainThread);
       if (event.type === "turn-started") {
         if (serverId && isMainThread(event.agentId, event.threadId))
           errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId }));
@@ -2853,6 +2866,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return () => compactContext(agent.id);
   });
   const [selectedWaits, setSelectedWaits] = createSignal<AgentWaitsSnapshot | null>(null);
+  const cachedWaits = new Map<string, AgentWaitsSnapshot>();
   let waitsRequest = 0;
   const loadSelectedWaits = (agentId: string | null, supported: boolean) => {
     waitsRequest += 1;
@@ -2862,27 +2876,47 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setSelectedWaits(null);
       return;
     }
+    const cached = cachedWaits.get(agentId);
+    if (cached) setSelectedWaits(cached);
     void listWaits(agentId).then(
       (snapshot) => {
+        cachedWaits.set(agentId, snapshot);
         if (request === waitsRequest) setSelectedWaits(snapshot);
       },
       () => {
-        if (request === waitsRequest) setSelectedWaits(null);
+        if (request === waitsRequest && !cached) setSelectedWaits(null);
       },
     );
   };
   const waitsKey = createMemo(
-    () => ({
-      agentId: workspace.state.selectedId ?? null,
-      turnId: workspace.conversation()?.page?.activeTurnId ?? null,
-      supported: workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY),
-    }),
+    () => {
+      const page = workspace.conversation()?.page;
+      return {
+        agentId: workspace.state.selectedId ?? null,
+        turnId: page?.activeTurnId ?? null,
+        ready: workspace.state.status === "online" && Boolean(page),
+        supported: workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY),
+      };
+    },
     {
       equals: (before, after) =>
-        before.agentId === after.agentId && before.turnId === after.turnId && before.supported === after.supported,
+        before.agentId === after.agentId &&
+        before.turnId === after.turnId &&
+        before.ready === after.ready &&
+        before.supported === after.supported,
     },
   );
-  createEffect(waitsKey, ({ agentId, supported }) => loadSelectedWaits(agentId, supported));
+  createEffect(waitsKey, ({ agentId, ready, supported }) => {
+    if (!agentId || !supported) {
+      loadSelectedWaits(null, false);
+      return;
+    }
+    if (!ready) {
+      setSelectedWaits(cachedWaits.get(agentId) ?? null);
+      return;
+    }
+    loadSelectedWaits(agentId, true);
+  });
   const visibleWaits = () => {
     const snapshot = selectedWaits();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot.waits : undefined;
@@ -2998,8 +3032,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     routines: RoutineFields[];
     current: boolean;
   } | null>(null);
+  const cachedRoutines = new Map<string, RoutineFields[]>();
   let routinesRequest = 0;
-  function loadSelectedRoutines(agentId: string | null): void {
+  function loadSelectedRoutines(agentId: string | null, force = false): void {
     routinesRequest += 1;
     const request = routinesRequest;
     const api = runtime.routines;
@@ -3007,9 +3042,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setSelectedRoutines(null);
       return;
     }
+    const cached = cachedRoutines.get(agentId);
+    if (!force && cached) {
+      setSelectedRoutines({ agentId, routines: cached, current: true });
+      return;
+    }
     setSelectedRoutines((snapshot) => (snapshot?.agentId === agentId ? { ...snapshot, current: false } : null));
     void api.listRoutines(agentId).then(
       (routines) => {
+        cachedRoutines.set(agentId, routines);
         if (request === routinesRequest) setSelectedRoutines({ agentId, routines, current: true });
       },
       () => undefined,
@@ -3019,12 +3060,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => (workspace.state.status === "online" ? (workspace.state.selectedId ?? null) : null),
     (agentId) => loadSelectedRoutines(agentId),
   );
-  onSettled(() =>
-    runtime.routines?.onEvent((event) => {
-      if (event.type === "routines-changed" && event.agentId === untrack(() => workspace.state.selectedId))
-        loadSelectedRoutines(event.agentId);
-    }),
-  );
+  onSettled(() => {
+    const stopRoutines = runtime.routines?.onEvent((event) => {
+      if (event.type !== "routines-changed") return;
+      cachedRoutines.delete(event.agentId);
+      if (event.agentId === untrack(() => workspace.state.selectedId)) loadSelectedRoutines(event.agentId, true);
+    });
+    const stopResync = workspace.onHostResync(() => {
+      cachedRoutines.clear();
+      cachedWaits.clear();
+      const agentId = untrack(() => workspace.state.selectedId);
+      if (agentId && untrack(() => workspace.state.status) === "online") loadSelectedRoutines(agentId, true);
+    });
+    return () => {
+      stopRoutines?.();
+      stopResync();
+    };
+  });
   const routineSnapshot = () => {
     const snapshot = selectedRoutines();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot : undefined;
@@ -3230,6 +3282,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   createEffect(
     () => workspace.state.host?.hostId,
     () => {
+      cachedRoutines.clear();
+      cachedWaits.clear();
       usageReading.reset();
       view.reset();
       setCreating(false);
@@ -3527,6 +3581,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}
+              onRefreshUsage={refreshRailUsage}
               usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
               serverResources={serverResources()}
               onAgents={showAgentsPage}
@@ -4369,6 +4424,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
+                        promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
@@ -4510,9 +4566,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         await workspace.approve({ requestId: approval.requestId, decision });
                         return true;
                       }}
-                      onRead={(input, messageId) =>
-                        agentThreads()?.tasks.markTaskRead(input.agentId, input.taskId, messageId)
-                      }
+                      taskReadHandler={agentThreads()?.tasks.taskReadHandler}
                       waitsForAnswer={(task) =>
                         workspace.state.prompts.some(
                           (prompt) => prompt.agentId === task.agentId && prompt.threadId === task.threadId,
@@ -4781,7 +4835,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   loaded={Boolean(workspace.conversation()?.page)}
                   hasOlder={workspace.conversation()?.page?.pageInfo.hasOlder}
                   unloadedHistory={unloadedHistory(workspace.conversation()?.page?.pageInfo)}
-                  loadingOlder={workspace.conversation()?.loading}
+                  loadingOlder={workspace.conversation()?.olderLoading === true}
                   olderError={workspace.conversation()?.olderError ?? null}
                   activeTurnId={workspace.conversation()?.page?.activeTurnId}
                   activityDetail={

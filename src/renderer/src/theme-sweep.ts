@@ -75,7 +75,7 @@ const RIPPLE_EDGE = gradientImage(
   false,
   Array.from({ length: 41 }, (_, index) => stop(index / 40, (index / 20 - 1) ** 2)),
 );
-const MAX_PIXEL_RATIO = 1;
+const MAX_BAND_SIDE = 960;
 
 const VERTEX_SHADER = `
 attribute vec2 a_position;
@@ -98,12 +98,9 @@ uniform float u_alpha;
 const float AHEAD = ${AHEAD.toFixed(3)};
 const float BEHIND = ${BEHIND.toFixed(3)};
 
-vec3 spectrum(float t) {
-  return vec3(0.74, 0.72, 0.76) + vec3(0.5, 0.52, 0.48) * cos(6.28318 * (t + vec3(0.92, 0.25, 0.58)));
-}
-
 vec3 washColor(float t) {
-  return spectrum(t) * 0.5 + spectrum(t - 0.18) * 0.25 + spectrum(t + 0.18) * 0.25;
+  const float gain = 0.5 + 0.5 * cos(6.28318 * 0.18);
+  return vec3(0.74, 0.72, 0.76) + gain * vec3(0.5, 0.52, 0.48) * cos(6.28318 * (t + vec3(0.92, 0.25, 0.58)));
 }
 
 void main() {
@@ -113,10 +110,16 @@ void main() {
   float around = 0.0;
   if (u_circle > 0.5) {
     vec2 p = (gl_FragCoord.xy - u_origin) / u_resolution.y;
+    float distanceFromOrigin = length(p);
+    if (distanceFromOrigin > 1.14 * u_radius + 2.5 * AHEAD * u_spread ||
+        distanceFromOrigin < 0.86 * u_radius - 2.5 * BEHIND * u_spread) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
     float angle = atan(p.y, p.x);
     float ring = u_radius * (1.0 + 0.08 * sin(angle * 5.0 - t * 3.2) + 0.04 * sin(angle * 11.0 + t * 4.1)
       + 0.02 * sin(angle * 23.0 - t * 5.3));
-    s = length(p) - ring;
+    s = distanceFromOrigin - ring;
     around = 0.3 * smoothstep(0.05, 0.4, u_radius) * sin(angle * 3.0 + t * 1.5);
   } else {
     if (u_down > 0.5) uv.y = 1.0 - uv.y;
@@ -138,6 +141,7 @@ void main() {
 
 interface Band {
   canvas: HTMLCanvasElement;
+  isLost(): boolean;
   setDown(down: boolean): void;
   setCircle(x: number, y: number, spread: number): void;
   draw(radius: number, progress: number, seconds: number, alpha: number): void;
@@ -158,7 +162,11 @@ function createBand(className: string): Band | null {
   const canvas = document.createElement("canvas");
   canvas.className = className;
   canvas.setAttribute("aria-hidden", "true");
-  const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+  const ratio = Math.min(
+    window.devicePixelRatio || 1,
+    1,
+    MAX_BAND_SIDE / Math.max(window.innerWidth, window.innerHeight),
+  );
   canvas.width = Math.max(1, Math.round(window.innerWidth * ratio));
   canvas.height = Math.max(1, Math.round(window.innerHeight * ratio));
   const gl = canvas.getContext("webgl", {
@@ -198,6 +206,7 @@ function createBand(className: string): Band | null {
 
   return {
     canvas,
+    isLost: () => gl.isContextLost(),
     setDown(down) {
       gl.uniform1f(downUniform, down ? 1 : 0);
     },
@@ -237,7 +246,7 @@ function maskStop(radius: number, offset: number): string {
   return `${Math.max(0, 1 + offset / radius) * 100}%`;
 }
 
-function sweepProperties(radius: number, down: boolean): Record<string, string> {
+function sweepProperties(radius: number, down: boolean): Keyframe {
   return {
     "--theme-sweep-origin": down ? "0%" : "100%",
     "--theme-sweep-radius": `${radius * 100}%`,
@@ -268,7 +277,7 @@ function onSource(input: string, result: string) {
   return merge;
 }
 
-function splitChannels(red: string, green: string, blue: string, result: string) {
+function splitChannels(red: string, green: string, blue: string, result: string, mask = "SourceGraphic") {
   const sum = (input: string, other: string, sumResult: string) =>
     svgElement("feComposite", { in: input, in2: other, operator: "arithmetic", k2: "1", k3: "1", result: sumResult });
   return [
@@ -277,7 +286,7 @@ function splitChannels(red: string, green: string, blue: string, result: string)
     colorMatrix(blue, "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 1", `${result}Blue`),
     sum(`${result}Red`, `${result}Green`, `${result}RedGreen`),
     sum(`${result}RedGreen`, `${result}Blue`, `${result}Opaque`),
-    svgElement("feComposite", { in: `${result}Opaque`, in2: "SourceGraphic", operator: "in", result }),
+    svgElement("feComposite", { in: `${result}Opaque`, in2: mask, operator: "in", result }),
   ];
 }
 
@@ -413,9 +422,6 @@ export function sweepTheme(apply: () => void): void {
   let transition: ViewTransition | undefined;
   const before = root.dataset.openbotColorScheme;
   let down = false;
-  const show = (radius: number) => {
-    for (const [name, value] of Object.entries(sweepProperties(radius, down))) root.style.setProperty(name, value);
-  };
   const stop = () => {
     if (stopped) return;
     stopped = true;
@@ -423,12 +429,10 @@ export function sweepTheme(apply: () => void): void {
     cancelAnimationFrame(frame);
     band.dispose();
     ripple.element.remove();
-    for (const name of Object.keys(sweepProperties(1, down))) root.style.removeProperty(name);
     if (stopCurrent === stop) stopCurrent = undefined;
   };
   stopCurrent = stop;
   const radiusAt = (progress: number) => Math.max(0.001, END_RADIUS * easeInOut(progress));
-  show(radiusAt(0));
 
   transition = document.startViewTransition({
     types: [SWEEP_TYPE],
@@ -436,7 +440,6 @@ export function sweepTheme(apply: () => void): void {
       apply();
       if (stopped) return;
       down = before === "dark" && root.dataset.openbotColorScheme === "light";
-      show(radiusAt(0));
       band.setDown(down);
       ripple.setDown(down);
       band.draw(radiusAt(0), 0, 0, 0);
@@ -447,16 +450,19 @@ export function sweepTheme(apply: () => void): void {
   void transition.ready
     .then(() => {
       if (stopped) return;
-      const clock = root.animate([{ opacity: 1 }, { opacity: 1 }], {
+      const mask = new KeyframeEffect(root, null, {
         duration: SWEEP_MS,
         pseudoElement: "::view-transition-new(root)",
       });
+      const clock = new Animation(mask);
+      clock.play();
       const tick = () => {
         if (stopped) return;
         const elapsed = Number(clock.currentTime ?? 0);
         const progress = Math.min(1, elapsed / SWEEP_MS);
         const radius = radiusAt(progress);
-        show(radius);
+        const properties = sweepProperties(radius, down);
+        mask.setKeyframes([properties, properties]);
         band.draw(radius, progress, elapsed / 1000, sweepAlpha(progress));
         ripple.draw(radius, progress);
         if (progress < 1) frame = requestAnimationFrame(tick);
@@ -471,237 +477,94 @@ const RING_RIPPLE_ID = "theme-sweep-ring-ripple";
 const RING_CREST = 0.12;
 const RING_PUSH = 44;
 const RING_IMAGE = 256;
-const EDGE_BAND = 64;
-const EDGE_BEND = 20;
-const MAP_NEUTRAL = 128 / 255;
+const RING_AHEAD = 2.5;
+const RING_BEHIND = 5.75;
+const RING_FADE_START = 0.03;
 
 type RingDirection = "in" | "out";
 
 function ringReach(direction: RingDirection): number {
-  return 1 + (direction === "out" ? RIPPLE_AHEAD : RIPPLE_BEHIND) * RING_CREST;
+  return 1 + (direction === "out" ? RING_AHEAD : RING_BEHIND) * RING_CREST;
 }
 
-function ringStill(direction: RingDirection): number {
-  return 1 - (direction === "out" ? RIPPLE_BEHIND : RIPPLE_AHEAD) * RING_CREST;
-}
+const ringImageCache = new Map<RingDirection, string>();
 
-const FILTER_PAD = Math.ceil(RING_PUSH * Math.max(ringReach("in"), ringReach("out")) * (1 + CHANNEL_SPREAD)) + 2;
-
-type RingImages = [across: string, down: string, band: string];
-
-function ringImages(direction: RingDirection): RingImages {
+function ringImage(direction: RingDirection): string {
+  const cached = ringImageCache.get(direction);
+  if (cached) return cached;
   const reach = ringReach(direction);
   const canvas = document.createElement("canvas");
   canvas.width = RING_IMAGE;
   canvas.height = RING_IMAGE;
   const context = canvas.getContext("2d");
-  if (!context) return ["", "", ""];
+  if (!context) return "";
   const half = RING_IMAGE / 2;
-  const images = [0, 1, 2].map(() => context.createImageData(RING_IMAGE, RING_IMAGE));
-  const [across, down, band] = images.map((image) => image.data);
-  if (!across || !down || !band) return ["", "", ""];
+  const image = context.createImageData(RING_IMAGE, RING_IMAGE);
   for (let row = 0; row < RING_IMAGE; row++) {
     for (let column = 0; column < RING_IMAGE; column++) {
-      const radius = (Math.hypot(column + 0.5 - half, row + 0.5 - half) / half) * reach;
+      const dx = (column + 0.5 - half) / half;
+      const dy = (row + 0.5 - half) / half;
+      const radius = Math.hypot(dx, dy) * reach;
       const u = (direction === "out" ? radius - 1 : 1 - radius) / RING_CREST;
-      const move = radius > reach ? 0 : 2 * rippleMove(u) - 1;
-      const alpha = (row * RING_IMAGE + column) * 4 + 3;
-      across[alpha] = Math.round((0.5 + (0.5 * move * (column + 0.5 - half)) / half) * 255);
-      down[alpha] = Math.round((0.5 + (0.5 * move * (row + 0.5 - half)) / half) * 255);
-      if (radius > reach) continue;
-      band[alpha] = Math.round(Math.min(1, rippleBlur(u)) * 255);
+      const move = radius > reach ? 0 : rippleMove(u) - 0.5;
+      const pixel = (row * RING_IMAGE + column) * 4;
+      image.data[pixel] = (0.5 + move * dx) * 255;
+      image.data[pixel + 1] = (0.5 + move * dy) * 255;
+      image.data[pixel + 3] = 255;
     }
   }
-  const urls = images.map((image) => {
-    context.putImageData(image, 0, 0);
-    return canvas.toDataURL("image/png");
-  });
-  return [urls[0] ?? "", urls[1] ?? "", urls[2] ?? ""];
+  context.putImageData(image, 0, 0);
+  const url = canvas.toDataURL("image/png");
+  ringImageCache.set(direction, url);
+  return url;
 }
-
-const ringImageCache = new Map<RingDirection, RingImages>();
 
 interface RingRipple {
   element: SVGSVGElement;
   draw(radius: number, progress: number): void;
 }
 
-function edgeImage(vertical: boolean, length: number): string {
-  const band = Math.min(EDGE_BAND, length / 4) / length;
-  const steps = Array.from({ length: 9 }, (_, index) => index / 8);
-  return gradientImage(vertical, [
-    ...steps.map((t) => stop(t * band, 0.5 + 0.5 * (1 - t) ** 2)),
-    ...steps.map((t) => stop(1 - band + t * band, 0.5 - 0.5 * t ** 2)),
-  ]);
-}
-
-function ringArea(direction: RingDirection, x: number, y: number, radius: number, margin: number) {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const box = radius * height * ringReach(direction);
-  let left = Math.max(0, x - box);
-  let top = Math.max(0, y - box);
-  let right = Math.min(width, x + box);
-  let bottom = Math.min(height, y + box);
-  const still = Math.max(0, radius * height * ringStill(direction) - margin);
-  const across = Math.sqrt(Math.max(0, still ** 2 - Math.max(y, height - y) ** 2));
-  const down = Math.sqrt(Math.max(0, still ** 2 - Math.max(x, width - x) ** 2));
-  if (x - across <= left) left = Math.max(left, Math.min(right, x + across));
-  else if (x + across >= right) right = Math.min(right, Math.max(left, x - across));
-  if (y - down <= top) top = Math.max(top, Math.min(bottom, y + down));
-  else if (y + down >= bottom) bottom = Math.min(bottom, Math.max(top, y - down));
-  return { box, left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
-}
-
 function createRingRipple(direction: RingDirection, x: number, y: number): RingRipple {
-  const images = ringImageCache.get(direction) ?? ringImages(direction);
-  ringImageCache.set(direction, images);
   const element = svgElement("svg", { class: "theme-sweep-ripple", "aria-hidden": "true", width: "0", height: "0" });
   const filter = svgElement("filter", {
     id: RING_RIPPLE_ID,
-    filterUnits: "userSpaceOnUse",
+    x: "0",
+    y: "0",
+    width: "100%",
+    height: "100%",
     "color-interpolation-filters": "sRGB",
   });
-  const inArea: SVGElement[] = [];
-  const step = <T extends SVGElement>(primitive: T): T => {
-    inArea.push(primitive);
-    return primitive;
-  };
-  const image = (href: string, result: string) => svgElement("feImage", { href, preserveAspectRatio: "none", result });
-  const round = [image(images[0], "acrossRipple"), image(images[1], "downRipple"), image(images[2], "band")];
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const edgeAcross = image(edgeImage(false, width), "edgeAcrossStrip");
-  const edgeDown = image(edgeImage(true, height), "edgeDownStrip");
-  for (const [strip, stripWidth, stripHeight] of [
-    [edgeAcross, width, STRIP],
-    [edgeDown, STRIP, height],
-  ] as const) {
-    strip.setAttribute("x", "0");
-    strip.setAttribute("y", "0");
-    strip.setAttribute("width", String(stripWidth));
-    strip.setAttribute("height", String(stripHeight));
-  }
-  const bends = ["edgeAcross", "edgeDown"].map((input) =>
-    step(
-      svgElement("feComposite", {
-        in: input,
-        in2: "band",
-        operator: "arithmetic",
-        k4: String(MAP_NEUTRAL),
-        result: `${input}Bend`,
-      }),
-    ),
+  const map = svgElement("feImage", { href: ringImage(direction), preserveAspectRatio: "none", result: "ring" });
+  const neutral = svgElement("feFlood", { "flood-color": "rgb(128, 128, 128)", result: "neutral" });
+  const field = svgElement("feMerge", { result: "map" });
+  field.append(svgElement("feMergeNode", { in: "neutral" }), svgElement("feMergeNode", { in: "ring" }));
+  const moves = ["red", "green", "blue"].map((result) =>
+    svgElement("feDisplacementMap", {
+      in: "SourceGraphic",
+      in2: "map",
+      xChannelSelector: "R",
+      yChannelSelector: "G",
+      result,
+    }),
   );
-  const map = (ripple: string, bend: string, result: string) => [
-    step(
-      svgElement("feComposite", {
-        in: ripple,
-        in2: bend,
-        operator: "arithmetic",
-        k2: "1",
-        k3: "1",
-        k4: String(-MAP_NEUTRAL),
-        result: `${result}Raw`,
-      }),
-    ),
-    step(colorMatrix(`${result}Raw`, "0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0", result)),
-  ];
-  const moves = ["movedRed", "moved", "movedBlue"].map((result) => {
-    const shiftDown = svgElement("feOffset", { in: "SourceGraphic", result: `${result}SourceShifted` });
-    const movedDown = step(
-      svgElement("feDisplacementMap", {
-        in: `${result}SourceShifted`,
-        in2: "mapDown",
-        xChannelSelector: "R",
-        yChannelSelector: "A",
-        result: `${result}Down`,
-      }),
-    );
-    const shiftAcross = svgElement("feOffset", { in: `${result}Down`, result: `${result}DownShifted` });
-    const movedAcross = step(
-      svgElement("feDisplacementMap", {
-        in: `${result}DownShifted`,
-        in2: "mapAcross",
-        xChannelSelector: "A",
-        yChannelSelector: "R",
-        result,
-      }),
-    );
-    return { shiftDown, movedDown, shiftAcross, movedAcross, page: step(onSource(result, `${result}Page`)) };
-  });
-
-  const merge = svgElement("feMerge", {});
-  merge.append(...["outside", "split"].map((input) => svgElement("feMergeNode", { in: input })));
-  filter.append(
-    ...round,
-    edgeAcross,
-    svgElement("feTile", { in: "edgeAcrossStrip", result: "edgeAcross" }),
-    edgeDown,
-    svgElement("feTile", { in: "edgeDownStrip", result: "edgeDown" }),
-    ...bends,
-    ...map("acrossRipple", "edgeAcrossBend", "mapAcross"),
-    ...map("downRipple", "edgeDownBend", "mapDown"),
-    ...moves.flatMap(({ shiftDown, movedDown, shiftAcross, movedAcross, page }) => [
-      shiftDown,
-      movedDown,
-      shiftAcross,
-      movedAcross,
-      page,
-    ]),
-    ...splitChannels("movedRedPage", "movedPage", "movedBluePage", "split").map(step),
-    step(svgElement("feFlood", { "flood-opacity": "1", result: "area" })),
-    svgElement("feComposite", { in: "SourceGraphic", in2: "area", operator: "out", result: "outside" }),
-    merge,
-  );
+  const split = splitChannels("red", "green", "blue", "split", "red");
+  const page = svgElement("feComposite", { in: "split", in2: "SourceGraphic", operator: "atop" });
+  filter.append(neutral, map, field, ...moves, ...split, page);
   element.append(filter);
   const sign = direction === "out" ? -1 : 1;
   const reach = ringReach(direction);
   return {
     element,
     draw(radius, progress) {
-      filter.setAttribute("x", String(-FILTER_PAD));
-      filter.setAttribute("y", String(-FILTER_PAD));
-      filter.setAttribute("width", String(window.innerWidth + 2 * FILTER_PAD));
-      filter.setAttribute("height", String(window.innerHeight + 2 * FILTER_PAD));
-      const strength = Math.sin(Math.PI * Math.min(1, progress));
+      const strength = Math.sin(Math.PI * progress) * smoothstep(RING_FADE_START, 0.09, radius);
       const halves = channelHalves(sign * RING_PUSH * reach * strength);
-      const area = ringArea(direction, x, y, radius, 2 * Math.max(...halves.map(Math.abs)) + 2);
-      const box = Math.max(1, area.box);
-      for (const element of round) {
-        element.setAttribute("x", (x - box).toFixed(1));
-        element.setAttribute("y", (y - box).toFixed(1));
-        element.setAttribute("width", (2 * box).toFixed(1));
-        element.setAttribute("height", (2 * box).toFixed(1));
-      }
-      for (const primitive of inArea) {
-        primitive.setAttribute("x", area.left.toFixed(1));
-        primitive.setAttribute("y", area.top.toFixed(1));
-        primitive.setAttribute("width", area.width.toFixed(1));
-        primitive.setAttribute("height", area.height.toFixed(1));
-      }
-      for (const [index, { shiftDown, movedDown, shiftAcross, movedAcross }] of moves.entries()) {
-        const half = halves[index] ?? 0;
-        movedDown.setAttribute("scale", String(2 * half));
-        movedAcross.setAttribute("scale", String(2 * half));
-        shiftDown.setAttribute("dx", String(half));
-        shiftAcross.setAttribute("dy", String(half));
-        const left = area.left + Math.min(0, half);
-        const top = area.top + Math.min(0, half);
-        shiftDown.setAttribute("x", left.toFixed(1));
-        shiftDown.setAttribute("y", area.top.toFixed(1));
-        shiftDown.setAttribute("width", (area.width + Math.abs(half)).toFixed(1));
-        shiftDown.setAttribute("height", area.height.toFixed(1));
-        shiftAcross.setAttribute("x", area.left.toFixed(1));
-        shiftAcross.setAttribute("y", top.toFixed(1));
-        shiftAcross.setAttribute("width", area.width.toFixed(1));
-        shiftAcross.setAttribute("height", (area.height + Math.abs(half)).toFixed(1));
-      }
-      const greenHalf = halves[1];
-      const bend = greenHalf ? Math.min(0.5, Math.max(-0.5, (EDGE_BEND * strength) / (2 * greenHalf))) : 0;
-      for (const element of bends) {
-        element.setAttribute("k1", String(2 * bend));
-        element.setAttribute("k3", String(-bend));
+      const box = Math.max(1, radius * window.innerHeight * reach);
+      map.setAttribute("x", (x - box).toFixed(1));
+      map.setAttribute("y", (y - box).toFixed(1));
+      map.setAttribute("width", (2 * box).toFixed(1));
+      map.setAttribute("height", (2 * box).toFixed(1));
+      for (const [index, move] of moves.entries()) {
+        move.setAttribute("scale", String(2 * (halves[index] ?? 0)));
       }
     },
   };
@@ -712,12 +575,48 @@ const BEAM_DEADLINE_MS = BEAM_MS * 2;
 const BEAM_SPREAD = 0.55;
 const BEAM_ALPHA = 0.7;
 
+const preparedBands = new WeakMap<Element, Band>();
+
+export function prepareBeam(button: HTMLButtonElement, direction: RingDirection) {
+  const prepare = () => {
+    if (!canAnimate() || preparedBands.has(button)) return;
+    const band = createBand("theme-sweep-beam");
+    if (!band) return;
+    band.setCircle(0, 0, BEAM_SPREAD);
+    band.draw(0.001, 0, 0, 0);
+    preparedBands.set(button, band);
+  };
+  const clear = () => {
+    preparedBands.get(button)?.dispose();
+    preparedBands.delete(button);
+  };
+  const idle = window.requestIdleCallback?.(() => {
+    if (canAnimate()) ringImage(direction);
+    if (button.matches(":hover, :focus")) prepare();
+  });
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  button.addEventListener("pointerenter", prepare, options);
+  button.addEventListener("focus", prepare, options);
+  button.addEventListener("pointerleave", clear, options);
+  button.addEventListener("blur", clear, options);
+  window.addEventListener("resize", clear, options);
+  window.addEventListener("blur", clear, options);
+  return () => {
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+    listeners.abort();
+    clear();
+  };
+}
+
 let stopBeam: (() => void) | undefined;
 
 export function beam(element: Element, direction: RingDirection): Promise<void> | null {
   stopBeam?.();
   if (!canAnimate()) return null;
-  const band = createBand("theme-sweep-beam");
+  const prepared = preparedBands.get(element);
+  preparedBands.delete(element);
+  const band = prepared && !prepared.isLost() ? prepared : createBand("theme-sweep-beam");
   if (!band) return null;
   const rect = element.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
@@ -733,19 +632,20 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
   const endRadius = (corner / height + 2 * BEHIND * BEAM_SPREAD) / 0.86;
   band.setCircle(x, y, BEAM_SPREAD);
   const ripple = createRingRipple(direction, x, y);
+  const glass = document.documentElement.hasAttribute("data-openbot-window-glass");
+  const body = document.body.style;
+  const previousFilter = [body.getPropertyValue("filter"), body.getPropertyPriority("filter")] as const;
 
   let frame = 0;
   let end = () => {};
   const ended = new Promise<void>((resolve) => {
     end = resolve;
   });
-  const body = document.body.style;
-  const previousFilter = [body.getPropertyValue("filter"), body.getPropertyPriority("filter")] as const;
   let deadline = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
     window.clearTimeout(deadline);
-    body.setProperty("filter", ...previousFilter);
+    if (glass) body.setProperty("filter", ...previousFilter);
     ripple.element.remove();
     band.dispose();
     if (stopBeam === stop) stopBeam = undefined;
@@ -760,16 +660,16 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
     const forward = direction === "out" ? progress : 1 - progress;
     const reach = easeInOut(forward);
     const radius = Math.max(0.001, endRadius * reach);
-    const alpha = BEAM_ALPHA * smoothstep(0.03, 0.18, radius) * (1 - smoothstep(0.75, 1, forward));
+    const alpha = BEAM_ALPHA * smoothstep(RING_FADE_START, 0.18, radius) * (1 - smoothstep(0.75, 1, forward));
     band.draw(radius, progress, elapsed / 1000, alpha);
     ripple.draw(radius, progress);
     if (progress < 1) frame = requestAnimationFrame(tick);
     else stop();
   };
-  band.draw(0.001, 0, 0, 0);
-  ripple.draw(direction === "out" ? 0.001 : endRadius, 0);
+  const filter = `url("#${RING_RIPPLE_ID}")`;
+  if (glass) body.setProperty("filter", filter);
+  else band.canvas.style.backdropFilter = filter;
   document.documentElement.append(ripple.element, band.canvas);
-  body.setProperty("filter", `url("#${RING_RIPPLE_ID}")`);
   frame = requestAnimationFrame(tick);
   deadline = window.setTimeout(stop, BEAM_DEADLINE_MS);
   return ended;

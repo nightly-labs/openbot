@@ -121,6 +121,9 @@ export const messages = defineMessages("error.team", {
   "error.team.clientBrowserUnsupported":
     "This server does not support shared Chrome tabs. Update OpenBot on the computer that runs it.",
   "error.team.clientBrowserCommandUnknown": "The agent no longer waits for this Chrome action.",
+  "error.team.clientComputerUnsupported":
+    "This server does not support shared computers. Update OpenBot on the computer that runs it.",
+  "error.team.clientComputerCommandUnknown": "The agent no longer waits for this action on your computer.",
   "error.team.routineFlowsUnsupported":
     "This server does not support routine flows. Update OpenBot on the computer that runs it.",
   "error.team.routineCanvasTooLarge":
@@ -159,6 +162,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support the compaction size for this provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
+  "error.team.promptSuggestionsUnsupported": "This connection does not support next message suggestions.",
   "error.team.mediaApprovalCreditsUnsupported": "This connection does not support the credit approval limit.",
   "error.team.mediaApprovalCreditsInvalid": "Enter a whole number of credits from 0 to 100,000.",
   "error.team.googleAppsUsageUnsupported": "This connection does not support Google app usage.",

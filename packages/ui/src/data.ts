@@ -50,6 +50,37 @@ export type MessageKind =
   | "near-payment"
   | "error";
 
+export type AgentStep =
+  | { id: string; kind: "thinking"; text: string }
+  | { id: string; kind: "progress"; text: string; error?: string | undefined }
+  | { id: string; kind: "memory"; change: ConversationMemoryChange }
+  | { id: string; kind: "memory-summary"; text: string };
+
+export interface AgentStepsFacts {
+  durationMs: number;
+  failed: number;
+}
+
+export type TraceSpanKind = "model" | "tool" | "waiting" | "handoff";
+
+export type TraceSpanIcon = "agent" | "thinking" | "text" | "search" | "read" | "edit" | "command" | "web" | "tool";
+
+export interface TraceSpan {
+  id: string;
+  parentId: string | null;
+  name: string;
+  detail?: string;
+  kind: TraceSpanKind;
+  icon?: TraceSpanIcon;
+  failed?: boolean;
+  error?: string | undefined;
+  start: number;
+  end: number | null;
+  tokens?: number;
+  cachedInput?: number;
+  costUsd?: number;
+}
+
 export interface AgentMessagePlan extends ConversationPlan {
   stopped: boolean;
 }

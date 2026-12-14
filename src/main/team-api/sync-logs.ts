@@ -13,7 +13,8 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
-import { SYNC_SNAPSHOT_KEY, type SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_SNAPSHOT_KEY } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -38,7 +39,7 @@ import type { OpenBotDatabase } from "../../backend/openbot-database";
 import type { TeamApiAgents } from "./dependencies";
 import { markerExclusionsForCapabilities, messageTextCut } from "./request-helpers";
 import { channelReadPage, channelVisible, peerChannel, shownChannelMessage } from "./route-channels";
-import { type TeamSyncViewer, teamSyncSharedKey } from "./sync-collections";
+import { type TeamSyncViewer, teamSyncSharedKey, wireRowKey } from "./sync-collections";
 import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLogPage, SyncLogWindow } from "./sync-hub";
 
 type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
@@ -139,26 +140,32 @@ function conversationPageMeta(sources: TeamSyncLogSources): SyncHostCollection<T
     async read(viewer, agentId): Promise<SyncEntries | null> {
       if (agentId === null || !readableAgent(sources, viewer, agentId)) return null;
       const page = await readConversationPage(sources, viewer, agentId, { type: "latest" }, 1);
-      const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(agentId), {
-        ...page,
-        messages: [],
-        references: {},
-      });
-      if (!isDynamicRecord(body)) throw new Error("Team sync conversation page is not a record.");
-      const meta = {
-        agentId,
-        threadId: body.threadId,
-        activeTurnId: body.activeTurnId,
-        revision: body.revision,
-        messageCount: (page.pageInfo.olderCount ?? 0) + page.messages.length,
-        oldestAt: page.pageInfo.oldestAt ?? null,
-        historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
-        ...(body.readState === undefined ? {} : { readState: body.readState }),
-      };
-      const decoded: ConversationPageMeta = CONVERSATION_PAGE_META_SYNC_COLLECTION.decode(meta);
-      return [[SYNC_SNAPSHOT_KEY, decoded]];
+      return [[SYNC_SNAPSHOT_KEY, conversationMeta(sources, viewer, page)]];
     },
   };
+}
+
+function conversationMeta(
+  sources: TeamSyncLogSources,
+  viewer: TeamSyncViewer,
+  page: ConversationPage,
+): ConversationPageMeta {
+  const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(page.agentId), {
+    ...page,
+    messages: [],
+    references: {},
+  });
+  if (!isDynamicRecord(body)) throw new Error("Team sync conversation page is not a record.");
+  return CONVERSATION_PAGE_META_SYNC_COLLECTION.decode({
+    agentId: page.agentId,
+    threadId: body.threadId,
+    activeTurnId: body.activeTurnId,
+    revision: body.revision,
+    messageCount: (page.pageInfo.olderCount ?? 0) + page.messages.length,
+    oldestAt: page.pageInfo.oldestAt ?? null,
+    historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
+    ...(body.readState === undefined ? {} : { readState: body.readState }),
+  });
 }
 
 function channelPageMeta(sources: TeamSyncLogSources): SyncHostCollection<TeamSyncViewer> {
@@ -169,18 +176,31 @@ function channelPageMeta(sources: TeamSyncLogSources): SyncHostCollection<TeamSy
     read(viewer, channelId): SyncEntries | null {
       const channels = channelId === null ? null : readableChannels(sources, viewer, channelId);
       if (channelId === null || !channels) return null;
-      const page = channelReadPage(channels, channelId, undefined, {
-        capabilities: viewer.capabilities,
-        hiddenAgentIds: viewer.hiddenAgentIds,
-        channelHiddenAgentIds: channelHiddenAgentIds(viewer),
-      });
-      const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, { ...page, messages: [] });
-      if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
-      const { messages: _messages, ...meta } = body;
-      CHANNEL_PAGE_META_SYNC_COLLECTION.decode(meta);
-      return [[SYNC_SNAPSHOT_KEY, meta]];
+      return [[SYNC_SNAPSHOT_KEY, channelMeta(sources, viewer, channels, channelId)]];
     },
   };
+}
+
+function channelMeta(
+  sources: TeamSyncLogSources,
+  viewer: TeamSyncViewer,
+  channels: TeamSyncChannels,
+  channelId: string,
+): DynamicRecord {
+  const page = channelReadPage(channels, channelId, undefined, {
+    capabilities: viewer.capabilities,
+    hiddenAgentIds: viewer.hiddenAgentIds,
+    channelHiddenAgentIds: channelHiddenAgentIds(viewer),
+  });
+  const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, { ...page, messages: [] });
+  if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
+  const { messages: _messages, ...meta } = body;
+  CHANNEL_PAGE_META_SYNC_COLLECTION.decode(meta);
+  return meta;
+}
+
+function sendsInlineMeta(viewer: TeamSyncViewer): boolean {
+  return viewer.capabilities.has(SYNC_LOG_META_CAPABILITY);
 }
 
 function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer> {
@@ -224,6 +244,10 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
       if (!database || !readableAgent(sources, viewer, agentId)) return null;
       const page = await readPage(viewer, agentId, { type: "before", cursor: before }, limit);
       return pageRows(viewer, database.connection, page);
+    },
+    async meta(viewer, agentId): Promise<ConversationPageMeta | undefined> {
+      if (!sendsInlineMeta(viewer) || !readableAgent(sources, viewer, agentId)) return undefined;
+      return conversationMeta(sources, viewer, await readPage(viewer, agentId, { type: "latest" }, 1));
     },
     async since(viewer, agentId, cursor): Promise<SyncLogDiff | "reset" | null> {
       const database = sources.database();
@@ -356,6 +380,7 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
   return {
     name: CHANNEL_MESSAGES_SYNC_LOG.name,
     shared: true,
+    sharedMeta: true,
     latest(viewer, channelId, limit): SyncLogWindow | null {
       const database = sources.database();
       const channels = readableChannels(sources, viewer, channelId);
@@ -371,6 +396,10 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       const sequence = /^\d{1,15}$/u.test(before) ? Number(before) : null;
       if (!channels || sequence === null) return null;
       return pageRows(viewer, channels, channelId, sequence, limit);
+    },
+    meta(viewer, channelId): DynamicRecord | undefined {
+      const channels = sendsInlineMeta(viewer) ? readableChannels(sources, viewer, channelId) : null;
+      return channels ? channelMeta(sources, viewer, channels, channelId) : undefined;
     },
     since(viewer, channelId, cursor): SyncLogDiff | "reset" | null {
       const database = sources.database();
@@ -476,12 +505,12 @@ function agentRows(
     messages: page.messages.map(fittedMessage),
     references: Object.fromEntries(Object.entries(page.references).map(([id, item]) => [id, fittedMessage(item)])),
   });
-  const rows = encodedRows(AGENT_MESSAGES_SYNC_LOG, body, (message) => {
-    const order = orders.get(message.id);
+  const rows = encodedRows(body, (_message, key) => {
+    const order = orders.get(key);
     if (!order) throw new Error("Team sync log message has no order.");
     return order.order;
   });
-  return { rows, references: encodedReferences(AGENT_MESSAGES_SYNC_LOG, body) };
+  return { rows, references: encodedReferences(body) };
 }
 
 function fittedMessage(message: ConversationMessage): ConversationMessage {
@@ -489,11 +518,11 @@ function fittedMessage(message: ConversationMessage): ConversationMessage {
   return bytes <= ROW_BODY_BUDGET ? message : messageTextCut([message], bytes - ROW_BODY_BUDGET)(message);
 }
 
-function encodedReferences<Entity>(spec: SyncLogSpec<Entity>, body: unknown): SyncLogReference[] {
+function encodedReferences(body: unknown): SyncLogReference[] {
   if (!isDynamicRecord(body) || !isDynamicRecord(body.references))
     throw new Error("Team sync log page has no references.");
   return Object.entries(body.references).map(([key, value]) => {
-    if (spec.key(spec.decode(value)) !== key) throw new Error("Team sync log reference has a different key.");
+    if (wireRowKey(value, "id") !== key) throw new Error("Team sync log reference has a different key.");
     return { key, value };
   });
 }
@@ -503,18 +532,22 @@ function channelRows(sources: TeamSyncLogSources, viewer: TeamSyncViewer, page: 
     ...page,
     messages: page.messages.map((item) => ({ ...item, message: fittedMessage(item.message) })),
   });
-  return encodedRows(CHANNEL_MESSAGES_SYNC_LOG, body, (message) => orderNumber(message.sequence));
+  return encodedRows(body, (message) => orderNumber(wireSequence(message)));
 }
 
-function encodedRows<Entity>(
-  spec: SyncLogSpec<Entity>,
-  body: unknown,
-  order: (entity: Entity) => string,
-): SyncLogRow[] {
+function wireSequence(message: DynamicRecord): number {
+  const sequence = message.sequence;
+  if (typeof sequence !== "number" || !Number.isInteger(sequence))
+    throw new Error("Team sync log message has no valid sequence.");
+  return sequence;
+}
+
+function encodedRows(body: unknown, order: (message: DynamicRecord, key: string) => string): SyncLogRow[] {
   if (!isDynamicRecord(body) || !Array.isArray(body.messages)) throw new Error("Team sync log page has no messages.");
   return body.messages.map((value: unknown) => {
-    const entity = spec.decode(value);
-    return { key: spec.key(entity), order: order(entity), value };
+    const key = wireRowKey(value, "id");
+    if (!isDynamicRecord(value)) throw new Error("Team sync log message is not a record.");
+    return { key, order: order(value, key), value };
   });
 }
 

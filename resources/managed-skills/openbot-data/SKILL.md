@@ -11,7 +11,7 @@ There is one shared database and many tables in it. Every OpenBot agent reads an
 
 ## Order of work
 
-1. `openbot.list_tables` first. It gives each table, its `CREATE` statement, its row count, and the agent that created it.
+1. Call `openbot.list_tables` first. It gives each table, its row count and its owner. If the `CREATE` statements do not fit, use `query_data` with `SELECT sql FROM sqlite_master WHERE type='table' AND name=?` and the table name in `params`.
 2. Add to a table that already holds this kind of record. Make a new one only when nothing fits.
 3. `openbot.execute_data` to create a table and to write rows. A table you create is yours.
 4. `openbot.query_data` to read rows.
@@ -36,7 +36,7 @@ The database is your own tool, not something the user asked for. Do the work qui
 - Name a table for what it holds, such as `people` or `invoices`, because every agent sees it.
 - Give each table a primary key and a `UNIQUE` natural key, then write with `INSERT ... ON CONFLICT DO UPDATE`. A task that runs twice then updates a row instead of adding a duplicate.
 - Write many rows in one call with one multi-row statement: `INSERT INTO people (name, email) VALUES (?, ?), (?, ?)`. Do not send one call per row.
-- End an exploratory `SELECT` with `LIMIT`. A result stops at 500 rows and reports that it was truncated.
+- Use `LIMIT` for an exploratory `SELECT`. For all rows, use a unique, stable order such as `ORDER BY id LIMIT -1 OFFSET ?`. Start at zero. While `truncated` is true, add `returnedRows` to the offset. A page can reach the byte limit before 500 rows. If the data can change, use a unique key after the last row instead of an offset.
 - Transactions, `ATTACH`, `PRAGMA`, `VACUUM`, and extensions are unavailable. Use `list_tables` instead of `PRAGMA`.
 - Everything together holds at most 256 MB. Keep large files on disk and keep their paths in a table.
 

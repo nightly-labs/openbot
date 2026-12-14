@@ -26,6 +26,10 @@ export interface WorkerBindings {
   APPS_D1_COMPARE_SAMPLE?: string;
   APPS_D1_BACKFILL_ROWS?: string;
   APPS_D1_REPLICA_READS?: string;
+  HOST_DB?: D1Database;
+  HOST_D1_MODE?: string;
+  HOST_D1_COMPARE_SAMPLE?: string;
+  HOST_D1_BACKFILL_ROWS?: string;
   SIGNIN_DB?: D1Database;
   SIGNIN_D1_MODE?: string;
   SIGNIN_D1_MAIN_READS?: string;
@@ -267,6 +271,7 @@ export interface MobileAuthDevice {
   connectedAt: number;
   lastActiveAt: number;
   via: "code" | "link";
+  connectLinkHostId?: string;
 }
 
 export interface MobileAuthDeviceIdentity {
