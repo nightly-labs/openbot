@@ -30,7 +30,7 @@ type ObjectReply<A> = A | { readonly state: "slow" | "failed" };
 type Valid<A> = Extract<A, { state: "valid" }>;
 
 type SourceHost =
-  | { readonly state: "valid"; readonly host: HostTruthHost }
+  | { readonly state: "valid"; readonly host: HostTruthHost; readonly recalled: boolean }
   | { readonly state: "deleted" }
   | Unavailable;
 export type SourceSession =
@@ -149,14 +149,17 @@ export function hostTruthSourceStore(
     const key = `host:${hostId}`;
     const reply = yield* ask<HostTruthAnswer>(hostId, now, async () => await stub(hostId).readTruth());
     const state = reply.state;
-    const answer: SourceHost | null =
-      reply.state === "valid" ? { state: "valid", host: reply.host } : state === "deleted" ? { state } : null;
-    if (answer) {
-      yield* keep(key, answer, now);
-      return answer;
+    if (reply.state === "valid") {
+      yield* keep(key, { state: "valid", host: reply.host }, now);
+      return { state: "valid", host: reply.host, recalled: false };
+    }
+    if (state === "deleted") {
+      yield* keep(key, { state }, now);
+      return { state };
     }
     const cached = yield* cache.get(key, now, HOST_TRUTH_ANSWER_MAX_AGE_MS);
-    const found: SourceHost | null = cached === null ? null : Option.getOrNull(decodeHost(cached));
+    const found = cached === null ? null : Option.getOrNull(decodeHost(cached));
+    if (found?.state === "valid") return { ...found, recalled: true };
     return found ?? UNAVAILABLE;
   });
 

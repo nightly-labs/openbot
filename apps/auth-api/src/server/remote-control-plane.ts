@@ -6077,15 +6077,7 @@ export class RemoteControlPlane {
       );
       if (this.#hostCredentials.accepts(hostId, provided, dependencies.now())) return;
       const source = dependencies.truthSource;
-      if (source) {
-        const answer = yield* source.host(hostId, dependencies.now());
-        if (answer.state === "unavailable") return yield* hostTruthUnavailable();
-        if (answer.state !== "valid" || !machineTokenMatches(answer.host, provided)) {
-          return yield* new RemoteControlPlaneError(401, "host_unauthorized", "The host credential is invalid.");
-        }
-        this.#hostCredentials.remember(hostId, provided, dependencies.now());
-        return;
-      }
+      if (source) return yield* this.#objectHostCredential(source, hostId, provided);
       const stored = yield* this.#storedHost(hostId, provided);
       const truth = stored ? null : yield* this.#truthHost(hostId, provided);
       const replica = stored || truth ? null : yield* this.#host(hostId, "replica");
@@ -6742,6 +6734,32 @@ export class RemoteControlPlane {
       const row = sessions.get(claimSessionKey(claims));
       return row !== undefined && signedIn.has(row.session_id) && sessionResumeClaimsMatch(claims, row, now);
     });
+  });
+
+  readonly #objectHostCredential = Effect.fn("RemoteControlPlane.objectHostCredential")(function* (
+    this: RemoteControlPlane,
+    source: HostTruthSourceStore,
+    hostId: string,
+    providedHash: string,
+  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const hostTruth = dependencies.hostTruth;
+    const now = dependencies.now();
+    const checkedAt = hostTruth ? yield* hostTruth.acceptedCredential(hostId, providedHash, now) : null;
+    if (checkedAt !== null) {
+      this.#hostCredentials.remember(hostId, providedHash, checkedAt);
+      return;
+    }
+    const answer = yield* source.host(hostId, now);
+    if (answer.state === "unavailable") return yield* hostTruthUnavailable();
+    if (answer.state !== "valid" || !machineTokenMatches(answer.host, providedHash)) {
+      return yield* new RemoteControlPlaneError(401, "host_unauthorized", "The host credential is invalid.");
+    }
+    this.#hostCredentials.remember(hostId, providedHash, now);
+    if (!hostTruth || answer.recalled) return;
+    const kept = hostTruth.keepCredential(hostId, providedHash, now);
+    if (dependencies.schedule) dependencies.schedule(kept);
+    else yield* kept;
   });
 
   readonly #objectHost = Effect.fn("RemoteControlPlane.objectHost")(function* (
