@@ -123,11 +123,14 @@ async function runLauncher(testCase: LauncherCase): Promise<LauncherResult> {
   child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk.toString()));
   const wanted = testCase.mode === "self" ? ["openbot", "desktop"] : ["openbot"];
   const deadline = Date.now() + DEADLINE_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const exited = new Promise<number | null>((resolveExit) => child.once("exit", resolveExit));
     const status = await Promise.race([
       exited,
-      new Promise<"timeout">((resolveTimeout) => setTimeout(() => resolveTimeout("timeout"), DEADLINE_MS)),
+      new Promise<"timeout">((resolveTimeout) => {
+        timer = setTimeout(() => resolveTimeout("timeout"), DEADLINE_MS);
+      }),
     ]);
     assert.notEqual(status, "timeout", `${testCase.name}: the launcher did not end. ${stderr.join("")}`);
     let lines = readFileSync(log, "utf8").trim().split("\n");
@@ -138,6 +141,7 @@ async function runLauncher(testCase: LauncherCase): Promise<LauncherResult> {
     }
     return { name: testCase.name, lines, pidFileWritten: existsSync(join(runtime, "openbot.pid")) };
   } finally {
+    clearTimeout(timer);
     try {
       if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
     } catch {}
