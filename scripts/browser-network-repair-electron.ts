@@ -20,6 +20,7 @@ const runId = argument("run-id");
 
 const NETWORK_SERVICE = "network.mojom.NetworkService";
 const PAGE_TITLE = "Network repair fixture";
+const LATE_OPEN_DELAY_MS = 25_000;
 
 const cases: string[] = [];
 const observed: Record<string, string | number> = {};
@@ -102,16 +103,22 @@ async function main(): Promise<void> {
     phase("stalled-service-repairs");
     stoppedPid = firstPid;
     process.kill(firstPid, "SIGSTOP");
-    const repaired = await agentOpen(`${origin}/after-stall`);
+    const repairing = agentOpen(`${origin}/after-stall`);
+    await new Promise((resolve) => setTimeout(resolve, LATE_OPEN_DELAY_MS));
+    const lateOpen = agentOpen(`${origin}/late-during-stall`);
+    const [repaired, late] = await Promise.all([repairing, lateOpen]);
     observed.afterStall = repaired.text.slice(0, 400);
+    observed.lateDuringStall = late.text.slice(0, 400);
     assert(repaired.success, `An open with a stopped network service failed: ${repaired.text}`);
     assert(repaired.text.includes(PAGE_TITLE), "The repaired open did not read the fixture page.");
+    assert(late.success, `A second open that started during the stall failed: ${late.text}`);
+    assert(late.text.includes(PAGE_TITLE), "The second open did not read the fixture page.");
     const secondPid = networkServicePid();
     observed.secondNetworkServicePid = secondPid;
     assert.notEqual(secondPid, firstPid, "The stopped network service was not replaced.");
     assert(!processAlive(firstPid), "The stopped network service is still alive.");
     stoppedPid = undefined;
-    recordCases("stopped-network-service-is-replaced-and-open-succeeds");
+    recordCases("stopped-network-service-is-replaced-and-open-succeeds", "open-that-started-during-the-stall-succeeds");
 
     phase("later-open");
     const later = await agentOpen(`${origin}/later`);
