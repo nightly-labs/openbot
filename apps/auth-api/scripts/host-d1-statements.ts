@@ -26,6 +26,7 @@ const COMPANY_USERS =
 const ORDERED_WRITES_TEST = "host-d1-ordered-writes";
 const AUTH_EVENT_OUTBOX_TEST = "host-d1-auth-event-outbox";
 const MOBILE_REVOKE_ORDER_TEST = "host-d1-mobile-revoke-order";
+const MAIN_GUARD_TEST = "host-d1-main-guard";
 const TRUTH_COPY =
   "Copies host truth with the auth state of each session. In write mode, read the auth state first, then write the copy with the read values.";
 const TRUTH_COPY_EVENTS =
@@ -103,20 +104,76 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: TRUTH_COPY_EVENTS,
     writeModeTest: TRUTH_COPY_TEST,
   },
-  { key: "src/server/hosted-server-service.ts#batch:6c966d45d35e", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#batch:d2acb4053fd6", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:04ea549985c2", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:1771d4fed6a3", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:1bcf18c74f56", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:363eb9b43d4c", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:4e4f4e052a6e", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:5007ab3e21aa", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:5ad68476f316", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:6be69b5b02f0", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:6dde1ccdf6eb", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:7ca0c5b45e6f", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:b1353e72509a", reason: MAIN_GUARD },
-  { key: "src/server/hosted-server-service.ts#statement:ebd5adf1b3b5", reason: MAIN_GUARD },
+  {
+    key: "src/server/hosted-server-service.ts#batch:6c966d45d35e",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#batch:d2acb4053fd6",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:04ea549985c2",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:1771d4fed6a3",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:1bcf18c74f56",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:363eb9b43d4c",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:4e4f4e052a6e",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:5007ab3e21aa",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:5ad68476f316",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:6be69b5b02f0",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:6dde1ccdf6eb",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:7ca0c5b45e6f",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:b1353e72509a",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
+  {
+    key: "src/server/hosted-server-service.ts#statement:ebd5adf1b3b5",
+    reason: MAIN_GUARD,
+    writeModeTest: MAIN_GUARD_TEST,
+  },
   {
     key: "src/server/remote-control-plane.ts#batch:0c696c9e23e3",
     reason: AUTH_EVENTS,
