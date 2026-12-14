@@ -532,6 +532,11 @@ import {
   MEDIA_APPROVAL_CREDITS_CODECS,
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -2025,6 +2030,10 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
+  getMemberMessageStats: (senderIds) => {
+    record("getMemberMessageStats", senderIds);
+    return Effect.succeed({ firstSentAt: "2026-10-01T10:00:00.000Z", sentCount: 24 });
+  },
   getServerRecap: (timeZone, person, hiddenAgentIds = [], people = []) => {
     record("getServerRecap", timeZone, person, hiddenAgentIds, people);
     return Effect.succeed({
@@ -8068,6 +8077,28 @@ try {
       list(field(compatibility.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY),
       [summary(compatibility), summary(older)],
+    );
+    const unsupportedStats = await call("POST", MEMBER_MESSAGE_STATS_ROUTE, { token: bobToken, json: {} });
+    const stats = await call("POST", MEMBER_MESSAGE_STATS_ROUTE, {
+      token: bobToken,
+      json: { memberId: adaId },
+      capabilities: [MEMBER_MESSAGE_STATS_CAPABILITY],
+    });
+    const accountId = store.getMemberAccountId(bobId);
+    check(
+      "Only the signed-in member can read their message count and first send date with member-message-stats-v1",
+      list(field(compatibility.body, "capabilities")).includes(MEMBER_MESSAGE_STATS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(MEMBER_MESSAGE_STATS_CAPABILITY) &&
+        unsupportedStats.status === 404 &&
+        stats.status === 200 &&
+        isDeepStrictEqual(callsOf("getMemberMessageStats"), [
+          [accountId ? [bobId, `local-user:${accountId}`] : [bobId]],
+        ]) &&
+        isDeepStrictEqual(decodeMemberMessageStats(stats.body), {
+          firstSentAt: "2026-10-01T10:00:00.000Z",
+          sentCount: 24,
+        }),
+      [summary(unsupportedStats), summary(stats), callsOf("getMemberMessageStats")],
     );
     const request = { year: SERVER_RECAP_EDITION.year };
     hostReaderId = adaId;

@@ -101,6 +101,7 @@
     "./features/billing/BillingStorageDialog": "./src/features/billing/BillingStorageDialog.tsx",
     "./features/billing/billing-store": "./src/features/billing/billing-store.ts",
     "./features/billing/billing.css": "./src/features/billing/billing.css",
+    "./features/billing/LicenseReminderDialog": "./src/features/billing/LicenseReminderDialog.tsx",
     "./features/billing/LicenseSection": "./src/features/billing/LicenseSection.tsx",
     "./features/billing/money": "./src/features/billing/money.ts",
     "./features/billing/OrderForm": "./src/features/billing/OrderForm.tsx",
