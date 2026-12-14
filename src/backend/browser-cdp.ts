@@ -15,7 +15,7 @@ import { BROWSER_VIEW_MAX_CLIPBOARD_TEXT } from "@openbot/contracts/team-protoco
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
-import { type NativeImage, nativeImage, type WebContents } from "electron";
+import type { NativeImage, WebContents } from "electron";
 import {
   BROWSER_CARD_FIELDS,
   type BrowserCardField,
@@ -131,7 +131,6 @@ const REQUEST_BUSY_MS = 800;
 const REQUEST_POLL_MS = 25;
 const CHOOSER_WAIT_MS = 5_000;
 const DROP_FRAME_WAIT_MS = 1_500;
-const EMULATED_CAPTURE_WAIT_MS = 3_000;
 const DROP_FRAME_SCRIPT = "new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))";
 const NEW_PAGE_MS = 1_500;
 const NEW_PAGE_FRAME_SCRIPT = `performance.now() - (performance.getEntriesByType("navigation")[0]?.responseStart ?? 0) < ${NEW_PAGE_MS} && ${DROP_FRAME_SCRIPT}`;
@@ -378,27 +377,12 @@ const PAGE_COPY_SCRIPT = `(() => {
   return new Promise((resolve) => { state.waits.push(resolve); });
 })()`;
 
-const emulatedViewportShot = Effect.fn("Browser.emulatedViewportShot")(function* (
-  send: SendCommand,
-  deadline: number | undefined,
-) {
-  const waitMs =
-    deadline === undefined
-      ? EMULATED_CAPTURE_WAIT_MS
-      : Math.min(EMULATED_CAPTURE_WAIT_MS, deadline - Date.now() - SETTLE_RESERVE_MS);
-  if (waitMs <= 0) return undefined;
-  const result = yield* send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false }).pipe(
-    Effect.timeoutOption(waitMs),
-    Effect.orElseSucceed(() => Option.none()),
-  );
-  const data = Option.isSome(result) ? stringValue(result.value.data) : "";
-  if (!data) return undefined;
-  const image = nativeImage.createFromBuffer(Buffer.from(data, "base64"));
-  return image.isEmpty() ? undefined : image;
-});
-
 function sameShape(size: { width: number; height: number }, cssSize: { width: number; height: number }): boolean {
   return Math.abs(size.width * cssSize.height - size.height * cssSize.width) <= Math.max(size.height, cssSize.height);
+}
+
+function fitsInside(size: { width: number; height: number }, cssSize: { width: number; height: number }): boolean {
+  return size.width <= cssSize.width && size.height <= cssSize.height;
 }
 
 function fitWithin(size: { width: number; height: number }, cssSize: { width: number; height: number }) {
@@ -2651,19 +2635,21 @@ export class BrowserCdpEngine {
           cssSize = { width: Math.round(clip.width / zoom), height: Math.round(clip.height / zoom) };
         }
         return yield* Effect.gen({ self: this }, function* () {
-          const image = yield* browserCall(() => this.#contents.capturePage(clip));
+          let image = yield* browserCall(() => this.#contents.capturePage(clip));
           if (!cssPixels || !cssSize || cssSize.width < 1 || cssSize.height < 1) return image;
-          const size = image.getSize();
-          if (size.width < 1 || size.height < 1) return image;
-          if (!fill && !clip && !sameShape(size, cssSize)) {
-            const shot = yield* emulatedViewportShot(send, deadline);
-            if (!shot || !sameShape(shot.getSize(), cssSize)) {
+          const viewport = cssSize;
+          const misshapen = (capture: NativeImage) =>
+            !sameShape(capture.getSize(), viewport) && !fitsInside(capture.getSize(), viewport);
+          if (environment && !fill && !clip && misshapen(image)) {
+            yield* this.#applyEnvironmentEffect(send, environment);
+            image = yield* browserCall(() => this.#contents.capturePage());
+            if (misshapen(image)) {
               return yield* browserFailure(new Error(sourceText("error.backend.browserScreenshotViewportCut")));
             }
-            return shot.resize({ ...cssSize, quality: "good" });
           }
-          if (size.width <= cssSize.width && size.height <= cssSize.height) return image;
-          return image.resize({ ...fitWithin(size, cssSize), quality: "good" });
+          const size = image.getSize();
+          if (size.width < 1 || size.height < 1 || fitsInside(size, viewport)) return image;
+          return image.resize({ ...fitWithin(size, viewport), quality: "good" });
         }).pipe(
           Effect.ensuring(
             Effect.gen({ self: this }, function* () {
