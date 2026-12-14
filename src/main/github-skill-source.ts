@@ -207,10 +207,7 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
     const bytes = yield* raw(address, address.path ? `${address.path}/SKILL.md` : "SKILL.md");
     const text = new TextDecoder("utf-8").decode(bytes);
     const metadata = yield* Effect.result(
-      sync(() => {
-        const markdown = new TextEncoder().encode(text);
-        return inspectSkillMarkdown(new TextDecoder("utf-8").decode(quotedSkillMarkdown(markdown) ?? markdown));
-      }),
+      sync(() => inspectSkillMarkdown(new TextDecoder("utf-8").decode(quotedSkillMarkdown(bytes) ?? bytes))),
     );
     if (Result.isFailure(metadata)) return null;
     const skill: GithubSkill = {

@@ -78,10 +78,8 @@ const agentBoundary: AgentImportAgents = {
   setAvatar: () => Effect.die("The export has no avatars."),
   deleteAgent: (agentId) =>
     Effect.sync(() => {
-      agents.splice(
-        agents.findIndex((agent) => agent.id === agentId),
-        1,
-      );
+      const index = agents.findIndex((agent) => agent.id === agentId);
+      if (index >= 0) agents.splice(index, 1);
     }),
   channels: { command: () => Effect.die("The export has no group chats.") },
   createChannelMemory: () => undefined,

@@ -152,8 +152,17 @@ export function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
 }
 
+function strictUtf8(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
+  const text = strictUtf8(skillFile);
+  if (text === null) return null;
   const match = SKILL_FRONTMATTER.exec(text);
   const frontmatter = match?.[1];
   if (!match || frontmatter === undefined || parsesAsYaml(frontmatter)) return null;
