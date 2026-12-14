@@ -279,7 +279,8 @@ export class AgentMemories {
     }
     if (params.tool === "list_memories") {
       const parsed = listMemoriesInput.safeParse(params.arguments);
-      if (!parsed.success) return openBotToolFailure("after must be a memory ID or null.");
+      if (!parsed.success)
+        return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
       const result = memoryRecallResult(this.#memories.listPage(senderAgentId, parsed.data.after ?? null), redact);
       this.#emitRecallProgress(params, senderAgentId, result.count);
       return result.response;
