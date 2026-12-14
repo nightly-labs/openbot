@@ -165,7 +165,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/status/dist
-          key: status-page-${{ hashFiles('apps/status/**', 'packages/brand/**', 'apps/auth-api/public/favicon-32x32.png', 'apps/auth-api/public/apple-touch-icon.png', 'bun.lock') }}
+          key: status-page-${{ hashFiles('apps/status/**', 'packages/brand/**', 'packages/ui/src/*icons*', 'packages/ui/src/interface-icon.tsx', 'packages/ui/src/styles/icons.css', 'packages/ui/package.json', 'apps/auth-api/public/favicon-32x32.png', 'apps/auth-api/public/apple-touch-icon.png', 'bun.lock') }}
 
       - name: Build the page
         if: steps.publish.outputs.publish == 'true' && steps.build-cache.outputs.cache-hit != 'true'

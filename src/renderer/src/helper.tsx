@@ -2,7 +2,6 @@ import { installPointerFocusGuard } from "@openbot/ui/pointer-focus";
 import { render } from "@solidjs/web";
 import { syncAppearance } from "./appearance-choice";
 import "./dev-worktree";
-import "./motion-preference";
 import { AgentDockSurface } from "./features/agent-dock/AgentDockSurface";
 import { BrowserDockSurface } from "./features/browser/BrowserDockSurface";
 import { ComputerUseHighlightSurface } from "./features/computer-use/ComputerUseHighlightSurface";
@@ -13,6 +12,7 @@ import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSur
 import { ScreenAskSurface } from "./features/screen-ask/ScreenAskSurface";
 import { I18nProvider } from "./i18n-context";
 import { syncLogoColor } from "./logo-color";
+import { markSoftwareRendering } from "./software-rendering";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -22,6 +22,7 @@ if (!root) {
 }
 
 installPointerFocusGuard();
+markSoftwareRendering();
 
 const query = new URLSearchParams(window.location.search);
 const surface = query.get("surface");

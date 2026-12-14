@@ -50,7 +50,6 @@ import {
   Keyboard,
   KeyboardOff,
 } from "@/shared/ui/icons";
-import { menuIcon } from "../model/menu-icons";
 import {
   endRemoteDesktopSession,
   type RemoteDesktopHost,
@@ -404,20 +403,20 @@ export function RemoteDesktopScreen() {
     {
       id: "trackpad",
       title: t("mobile.server.remoteDesktop.trackpadMode"),
-      image: menuIcon("trackpad", "cursorarrow.motionlines"),
+      image: "cursorarrow.motionlines",
       state: touchMode === "trackpad" ? "on" : "off",
     },
     {
       id: "fit",
       title: t("mobile.server.remoteDesktop.zoomFit"),
-      image: menuIcon("fit", "arrow.down.right.and.arrow.up.left"),
+      image: "arrow.down.right.and.arrow.up.left",
     },
     ...(displays.length > 1
       ? [
           {
             id: "display",
             title: t("mobile.server.remoteDesktop.display"),
-            image: menuIcon("display", "display.2"),
+            image: "display.2",
             subactions: displays.map(
               (display): MenuAction => ({
                 id: `display:${display.id}`,
@@ -431,7 +430,7 @@ export function RemoteDesktopScreen() {
     {
       id: "quality",
       title: t("mobile.server.remoteDesktop.quality"),
-      image: menuIcon("quality", "speedometer"),
+      image: "speedometer",
       subactions: (
         [
           ["fast", "mobile.server.remoteDesktop.qualityFast"],
@@ -446,7 +445,7 @@ export function RemoteDesktopScreen() {
         }),
       ),
     },
-    { id: "stats", title: t("mobile.server.remoteDesktop.stats"), image: menuIcon("stats", "chart.bar.xaxis") },
+    { id: "stats", title: t("mobile.server.remoteDesktop.stats"), image: "chart.bar.xaxis" },
   ];
   const runOption = (id: string) => {
     const connection = remoteDesktopConnection(serverId);

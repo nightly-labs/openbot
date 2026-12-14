@@ -24,7 +24,10 @@ import {
 import type { Point, Rect, Zoom } from "../model/live-view-geometry";
 
 const CURSOR_SIZE = 26;
-const UNITS = 24;
+const ARROW_UNITS = 24;
+const ICON_UNITS = 20;
+const CENTER = { x: 10, y: 10 };
+const LENS = { x: 8.6, y: 8.6 };
 const INK = "#000000";
 const EDGE = "#ffffff";
 
@@ -32,25 +35,25 @@ const GLYPHS: Record<
   Exclude<BrowserViewCursor, "default" | "none" | "progress">,
   { icon: OpenBotIcon; hotspot: Point }
 > = {
-  pointer: { icon: Pointer, hotspot: { x: 8, y: 2 } },
-  text: { icon: TextCursor, hotspot: { x: 12, y: 12 } },
-  "vertical-text": { icon: TextCursor, hotspot: { x: 12, y: 12 } },
-  crosshair: { icon: Crosshair, hotspot: { x: 12, y: 12 } },
-  cell: { icon: Plus, hotspot: { x: 12, y: 12 } },
-  wait: { icon: LoaderCircle, hotspot: { x: 12, y: 12 } },
-  help: { icon: CircleHelp, hotspot: { x: 12, y: 12 } },
-  move: { icon: Move, hotspot: { x: 12, y: 12 } },
-  grab: { icon: Hand, hotspot: { x: 12, y: 12 } },
-  grabbing: { icon: Grab, hotspot: { x: 12, y: 12 } },
-  "not-allowed": { icon: Ban, hotspot: { x: 12, y: 12 } },
-  "zoom-in": { icon: ZoomIn, hotspot: { x: 11, y: 11 } },
-  "zoom-out": { icon: ZoomOut, hotspot: { x: 11, y: 11 } },
-  "ew-resize": { icon: MoveHorizontal, hotspot: { x: 12, y: 12 } },
-  "col-resize": { icon: MoveHorizontal, hotspot: { x: 12, y: 12 } },
-  "ns-resize": { icon: MoveVertical, hotspot: { x: 12, y: 12 } },
-  "row-resize": { icon: MoveVertical, hotspot: { x: 12, y: 12 } },
-  "nesw-resize": { icon: MoveDiagonal, hotspot: { x: 12, y: 12 } },
-  "nwse-resize": { icon: MoveDiagonal2, hotspot: { x: 12, y: 12 } },
+  pointer: { icon: Pointer, hotspot: { x: 8.5, y: 2 } },
+  text: { icon: TextCursor, hotspot: CENTER },
+  "vertical-text": { icon: TextCursor, hotspot: CENTER },
+  crosshair: { icon: Crosshair, hotspot: CENTER },
+  cell: { icon: Plus, hotspot: CENTER },
+  wait: { icon: LoaderCircle, hotspot: CENTER },
+  help: { icon: CircleHelp, hotspot: CENTER },
+  move: { icon: Move, hotspot: CENTER },
+  grab: { icon: Hand, hotspot: CENTER },
+  grabbing: { icon: Grab, hotspot: CENTER },
+  "not-allowed": { icon: Ban, hotspot: CENTER },
+  "zoom-in": { icon: ZoomIn, hotspot: LENS },
+  "zoom-out": { icon: ZoomOut, hotspot: LENS },
+  "ew-resize": { icon: MoveHorizontal, hotspot: CENTER },
+  "col-resize": { icon: MoveHorizontal, hotspot: CENTER },
+  "ns-resize": { icon: MoveVertical, hotspot: CENTER },
+  "row-resize": { icon: MoveVertical, hotspot: CENTER },
+  "nesw-resize": { icon: MoveDiagonal, hotspot: CENTER },
+  "nwse-resize": { icon: MoveDiagonal2, hotspot: CENTER },
 };
 const ARROW_HOTSPOT: Point = { x: 5, y: 3 };
 
@@ -71,8 +74,9 @@ export function BrowserCursor({
 }) {
   const shape = glyph(cursor);
   const hotspot = shape?.hotspot ?? ARROW_HOTSPOT;
-  const offsetX = (hotspot.x / UNITS) * CURSOR_SIZE;
-  const offsetY = (hotspot.y / UNITS) * CURSOR_SIZE;
+  const units = shape ? ICON_UNITS : ARROW_UNITS;
+  const offsetX = (hotspot.x / units) * CURSOR_SIZE;
+  const offsetY = (hotspot.y / units) * CURSOR_SIZE;
   const style = useAnimatedStyle(() => {
     const rect = fitted.value;
     const { scale, x, y } = zoom.value;
@@ -99,7 +103,7 @@ export function BrowserCursor({
 
 function Arrow() {
   return (
-    <Svg width={CURSOR_SIZE} height={CURSOR_SIZE} viewBox={`0 0 ${UNITS} ${UNITS}`}>
+    <Svg width={CURSOR_SIZE} height={CURSOR_SIZE} viewBox={`0 0 ${ARROW_UNITS} ${ARROW_UNITS}`}>
       <Path
         d="M5 3 L5 19.6 L9.3 15.5 L12.1 21.6 L14.9 20.4 L12.2 14.4 L18 14.4 Z"
         fill={INK}
@@ -115,10 +119,10 @@ function OutlinedIcon({ icon: Icon }: { icon: OpenBotIcon }) {
   return (
     <View style={{ width: CURSOR_SIZE, height: CURSOR_SIZE }}>
       <View style={{ position: "absolute", inset: 0 }}>
-        <Icon size={CURSOR_SIZE} color={EDGE} strokeWidth={5} absoluteStrokeWidth={false} />
+        <Icon size={CURSOR_SIZE} color={EDGE} strokeWidth={(5 * CURSOR_SIZE) / ARROW_UNITS} />
       </View>
       <View style={{ position: "absolute", inset: 0 }}>
-        <Icon size={CURSOR_SIZE} color={INK} strokeWidth={2} absoluteStrokeWidth={false} />
+        <Icon size={CURSOR_SIZE} color={INK} strokeWidth={(2 * CURSOR_SIZE) / ARROW_UNITS} />
       </View>
     </View>
   );

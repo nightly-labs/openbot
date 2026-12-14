@@ -207,13 +207,13 @@ body:not(.is-mobile) .openbot-panel.view-content {
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   body:not(.openbot-still-icons) .openbot-ribbon:hover > svg,
-  body:not(.openbot-still-icons) .openbot-panel button:enabled:hover > svg {
+  .openbot-panel:not(.openbot-still-icons) button:enabled:hover > svg {
     overflow: visible;
     animation: openbot-icon-pop 540ms ease-in-out 40ms;
   }
 
   body:not(.openbot-still-icons) .openbot-ribbon:hover > svg [data-icon-motion],
-  body:not(.openbot-still-icons) .openbot-panel button:enabled:hover > svg [data-icon-motion] {
+  .openbot-panel:not(.openbot-still-icons) button:enabled:hover > svg [data-icon-motion] {
     transform-box: fill-box;
     transform-origin: center;
     animation: openbot-icon-action 540ms ease-in-out 40ms;

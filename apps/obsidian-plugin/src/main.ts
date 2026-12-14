@@ -21,6 +21,9 @@ class IconSettings extends PluginSettingTab {
         toggle.setValue(this.app.loadLocalStorage(ICON_ANIMATIONS) !== false).onChange((on) => {
           this.app.saveLocalStorage(ICON_ANIMATIONS, on);
           document.body.toggleClass("openbot-still-icons", !on);
+          for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+            if (leaf.view instanceof OpenBotView) leaf.view.setIconAnimations(on);
+          }
         }),
       );
   }
@@ -93,6 +96,7 @@ class OpenBotView extends ItemView {
 
   protected override async onOpen(): Promise<void> {
     this.contentEl.addClass("openbot-panel");
+    this.setIconAnimations(this.app.loadLocalStorage(ICON_ANIMATIONS) !== false);
     this.contentEl.dir = direction;
     if (typeof RTCPeerConnection === "undefined") {
       this.contentEl.setText(t("extension.obsidian.unsupported"));
@@ -111,6 +115,10 @@ class OpenBotView extends ItemView {
     const panel = this.panel;
     this.panel = null;
     await panel?.close();
+  }
+
+  setIconAnimations(on: boolean): void {
+    this.contentEl.toggleClass("openbot-still-icons", !on);
   }
 
   attach(note: NoteContext | null): void {
