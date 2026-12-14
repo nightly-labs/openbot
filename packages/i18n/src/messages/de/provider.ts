@@ -346,7 +346,7 @@ export const messages = {
   "provider.settings.voice": "Sprache",
   "provider.settings.voiceAudio": "Sprache als Audio senden",
   "provider.settings.voiceAudioDescription":
-    "In einem Sprachgespräch hört das Modell deine Aufnahme, nicht nur das Transkript. Die Nachricht wird sofort gesendet, das Transkript folgt danach.",
+    "In einem Sprachgespräch hört das Modell deine Aufnahme, nicht nur das Transkript. Die Aufnahme wird mit dem Transkript gesendet, damit das Modell Fehler im Transkript korrigieren kann.",
   "provider.settings.voiceAudioLoadFailed": "Die Spracheinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",

@@ -425,7 +425,7 @@ export const messages = {
   "provider.settings.voice": "الصوت",
   "provider.settings.voiceAudio": "إرسال الصوت كملف صوتي",
   "provider.settings.voiceAudioDescription":
-    "في المحادثة الصوتية، يسمع النموذج تسجيلك، وليس النص المكتوب فقط. تُرسل الرسالة فورًا، ويأتي النص المكتوب بعدها.",
+    "في المحادثة الصوتية، يسمع النموذج تسجيلك، وليس النص المكتوب فقط. يُرسل التسجيل مع النص المكتوب، فيمكن للنموذج تصحيح أخطاء النص.",
   "provider.settings.voiceAudioLoadFailed": "تعذّر تحميل إعداد الصوت لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",

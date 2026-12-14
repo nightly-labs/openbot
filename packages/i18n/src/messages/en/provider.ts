@@ -389,7 +389,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.voice": "Voice",
   "provider.settings.voiceAudio": "Send voice as audio",
   "provider.settings.voiceAudioDescription":
-    "In a voice conversation, the model hears your recording, not only the transcript. The message is sent at once, and the transcript comes after it.",
+    "In a voice conversation, the model hears your recording, not only the transcript. The recording is sent with the transcript, so the model can correct errors in the transcript.",
   "provider.settings.voiceAudioLoadFailed": "Could not load the voice setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",

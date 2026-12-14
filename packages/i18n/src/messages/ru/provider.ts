@@ -355,7 +355,7 @@ export const messages = {
   "provider.settings.voice": "Голос",
   "provider.settings.voiceAudio": "Отправлять голос как аудио",
   "provider.settings.voiceAudioDescription":
-    "В голосовом разговоре модель слышит вашу запись, а не только расшифровку. Сообщение отправляется сразу, а расшифровка приходит позже.",
+    "В голосовом разговоре модель слышит вашу запись, а не только расшифровку. Запись отправляется вместе с расшифровкой, поэтому модель может исправить ошибки расшифровки.",
   "provider.settings.voiceAudioLoadFailed": "Не удалось загрузить настройку голоса этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",

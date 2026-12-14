@@ -373,7 +373,7 @@ export const messages = {
   "provider.settings.voice": "เสียง",
   "provider.settings.voiceAudio": "ส่งเสียงเป็นไฟล์เสียง",
   "provider.settings.voiceAudioDescription":
-    "ในการสนทนาด้วยเสียง โมเดลจะได้ยินเสียงที่คุณบันทึก ไม่ใช่แค่ข้อความถอดเสียง ข้อความจะส่งทันที และข้อความถอดเสียงจะตามมาทีหลัง",
+    "ในการสนทนาด้วยเสียง โมเดลจะได้ยินเสียงที่คุณบันทึก ไม่ใช่แค่ข้อความถอดเสียง เสียงที่บันทึกจะส่งไปพร้อมข้อความถอดเสียง โมเดลจึงแก้ข้อผิดพลาดในข้อความถอดเสียงได้",
   "provider.settings.voiceAudioLoadFailed": "โหลดการตั้งค่าเสียงของเซิร์ฟเวอร์นี้ไม่ได้",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "ใช้การตั้งค่า Claude Code ของฉัน",

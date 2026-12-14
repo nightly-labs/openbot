@@ -1439,7 +1439,7 @@ export function agentIpcHandlers({
           const { voiceRecordingDraftId, ...message } = input;
           if (voiceRecordingDraftId !== undefined) {
             if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
-              throw new Error(sourceText("error.team.voiceTranscriptionUnsupported"));
+              throw new Error(sourceText("error.team.voiceAudioUnsupported"));
             return runCauseEffect(
               remoteServers.request(serverId, VOICE_MESSAGE_AUDIO_ROUTES.send, decodeQueuedMessageReceipt, {
                 method: "POST",

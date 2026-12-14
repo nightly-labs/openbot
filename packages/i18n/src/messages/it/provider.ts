@@ -348,7 +348,7 @@ export const messages = {
   "provider.settings.voice": "Voce",
   "provider.settings.voiceAudio": "Invia la voce come audio",
   "provider.settings.voiceAudioDescription":
-    "In una conversazione vocale, il modello ascolta la tua registrazione, non solo la trascrizione. Il messaggio parte subito e la trascrizione arriva dopo.",
+    "In una conversazione vocale, il modello ascolta la tua registrazione, non solo la trascrizione. La registrazione parte con la trascrizione, così il modello può correggere gli errori della trascrizione.",
   "provider.settings.voiceAudioLoadFailed": "Impossibile caricare l'impostazione vocale di questo server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usa la mia configurazione di Claude Code",

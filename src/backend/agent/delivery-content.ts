@@ -118,7 +118,7 @@ const WORKFLOW_RUN_KINDS: Record<WorkflowRunSource, string> = {
 export type DeliveryInputItem =
   | { type: "text"; text: string }
   | { type: "localImage"; path: string }
-  | { type: "mention"; name: string; path: string };
+  | { type: "mention"; name: string; path: string; voice?: true };
 
 export interface DeliveryPromptSources {
   agentNames: ReadonlyMap<string, string>;
@@ -236,7 +236,7 @@ const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 
 const VOICE_MESSAGE_NOTE =
-  "The user sent a voice message. Listen to the attached audio: it is the user's request. Answer in the language that the user speaks.";
+  "The user sent a voice message. The attached audio is the user's request. If you can hear it, use the audio over the transcript. Answer in the language that the user speaks.";
 const VOICE_TRANSCRIPT_HEADER = "An automatic transcript, which can have errors:";
 
 function voiceMessagePrompt(transcript: string): string {
@@ -738,7 +738,14 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           : { type: "mention", name: attachment.name, path: attachment.path },
     ),
     ...(context.voiceMessage
-      ? [{ type: "mention" as const, name: context.voiceMessage.name, path: context.voiceMessage.path }]
+      ? [
+          {
+            type: "mention" as const,
+            name: context.voiceMessage.name,
+            path: context.voiceMessage.path,
+            voice: true as const,
+          },
+        ]
       : []),
   ];
 }

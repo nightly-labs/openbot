@@ -442,7 +442,7 @@ export function hostAdminIpcHandlers({
   }
   function remoteVoiceAudio(serverId: string, route: string, body: SetVoiceAudioInput | Record<string, never>) {
     if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
-      throw new Error(sourceText("error.team.voiceTranscriptionUnsupported"));
+      throw new Error(sourceText("error.team.voiceAudioUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeVoiceAudioSetting, { method: "POST", body }));
   }
   function remoteMediaApprovalCredits(serverId: string, route: string, body: MediaApprovalCreditsUpdate) {

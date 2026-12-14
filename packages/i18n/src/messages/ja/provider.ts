@@ -338,7 +338,7 @@ export const messages = {
   "provider.settings.voice": "音声",
   "provider.settings.voiceAudio": "音声をオーディオで送信",
   "provider.settings.voiceAudioDescription":
-    "音声会話で、モデルは文字起こしだけでなく録音も聞きます。メッセージはすぐに送信され、文字起こしは後から届きます。",
+    "音声会話で、モデルは文字起こしだけでなく録音も聞きます。録音は文字起こしと一緒に送信されるため、モデルは文字起こしの誤りを直せます。",
   "provider.settings.voiceAudioLoadFailed": "このサーバーの音声設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",

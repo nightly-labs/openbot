@@ -10000,7 +10000,7 @@ try {
       list(field(compatibility.body, "capabilities")).includes(VOICE_MESSAGE_AUDIO_CAPABILITY) &&
         older.status === 200 &&
         !list(field(older.body, "capabilities")).includes(VOICE_MESSAGE_AUDIO_CAPABILITY) &&
-        errorIs(unsupported, 400, sourceText("error.team.voiceTranscriptionUnsupported")),
+        errorIs(unsupported, 400, sourceText("error.team.voiceAudioUnsupported")),
       [summary(compatibility), summary(older), summary(unsupported)],
     );
     const hearingOff = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, { token: bobToken, json: {}, ...voiceV10 });

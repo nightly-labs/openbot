@@ -360,7 +360,7 @@ export const messages = {
   "provider.settings.voice": "Głos",
   "provider.settings.voiceAudio": "Wysyłaj głos jako audio",
   "provider.settings.voiceAudioDescription":
-    "W rozmowie głosowej model słyszy Twoje nagranie, nie tylko transkrypcję. Wiadomość wysyła się od razu, a transkrypcja dochodzi później.",
+    "W rozmowie głosowej model słyszy Twoje nagranie, nie tylko transkrypcję. Nagranie wysyła się razem z transkrypcją, więc model może poprawić jej błędy.",
   "provider.settings.voiceAudioLoadFailed": "Nie udało się wczytać ustawienia głosu tego serwera.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Używaj mojej konfiguracji Claude Code",

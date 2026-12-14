@@ -23,7 +23,7 @@ export async function routeVoiceMessageAudio(
   const settings = admin?.agentHost;
   const voiceAudio = admin?.voiceAudio;
   if (!settings || !voiceAudio || !capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY))
-    throw new HttpError(400, sourceText("error.team.voiceTranscriptionUnsupported"));
+    throw new HttpError(400, sourceText("error.team.voiceAudioUnsupported"));
   if (path === VOICE_MESSAGE_AUDIO_ROUTES.settings || path === VOICE_MESSAGE_AUDIO_ROUTES.update) {
     requireAdmin(member);
     const change = await readJson(request);

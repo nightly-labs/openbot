@@ -1898,7 +1898,7 @@ export function createWebWorkspaceRuntime(
     async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
-        throw new Error(currentText().t("error.team.voiceTranscriptionUnsupported"));
+        throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
       const result = voiceRecordingDraftId
         ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
             agentId: id,

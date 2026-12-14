@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { agentProviderName } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -166,6 +165,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #persistentThreads = new Set<string>();
   readonly #hostRequests = new Map<string, { threadId: string; turnKey: string }>();
   readonly #steers = new Map<string, SteerInFlight[]>();
+  readonly #hearingModels = new Set<string>();
+  readonly #turnModels = new Map<string, string>();
   readonly #userInputs = new Map<string, Set<string>>();
   readonly #threadClosings = new Map<string, Deferred.Deferred<void>>();
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
@@ -528,7 +529,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
-              try: () => decoder(method === "model/list" && isRecord(value) ? withListedModelIds(value) : value),
+              try: () =>
+                decoder(
+                  method === "model/list" && isRecord(value) ? withListedModelIds(value, this.#hearingModels) : value,
+                ),
               catch: (cause) => new ProviderClientOperationError({ cause }),
             }),
           );
@@ -653,16 +657,23 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #wireParams(method: string, params: unknown): unknown {
     if (method === "thread/start") return withoutTurnContextParams(params);
     if (method === "thread/resume") return { ...withoutTurnContextParams(params), excludeTurns: true };
-    if (method !== "turn/start" || !isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input))
-      return params;
+    if (!isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input)) return params;
+    if (method === "turn/steer")
+      return { ...params, input: this.#heardInput(this.#turnModels.get(params.threadId), params.input) };
+    if (method !== "turn/start") return params;
+    if (isString(params.model)) this.#turnModels.set(params.threadId, params.model);
     this.#turnContext.noteStop(params.threadId, params);
     const blocks = this.#turnContext.take(params.threadId);
-    const input =
-      isString(params.model) && hearingModels.has(params.model)
-        ? params.input.map((item) => (isAudioMention(item) ? { type: "localAudio", path: item.path } : item))
-        : params.input;
-    if (blocks.length === 0) return input === params.input ? params : { ...params, input };
+    const input = this.#heardInput(isString(params.model) ? params.model : undefined, params.input);
     return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...input] };
+  }
+
+  #heardInput(model: string | undefined, input: readonly unknown[]): unknown[] {
+    const hears = model !== undefined && this.#hearingModels.has(model);
+    return input.map((item) => {
+      if (!isVoiceMention(item)) return item;
+      return hears ? { type: "localAudio", path: item.path } : { type: "mention", name: item.name, path: item.path };
+    });
   }
 
   #trackTurnContext(method: string, params: unknown, result: unknown): void {
@@ -692,6 +703,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     else if (method === "thread/archive" || method === "thread/delete") {
       this.#turnContext.forget(params.threadId);
       this.#persistentThreads.delete(params.threadId);
+      this.#turnModels.delete(params.threadId);
     } else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
   }
 
@@ -1237,27 +1249,23 @@ function withProviderModel(params: DynamicRecord): DynamicRecord {
   return isString(params.model) ? { ...params, model: listedModelValue(params.model) } : params;
 }
 
-function withListedModelIds(response: DynamicRecord): DynamicRecord {
+function withListedModelIds(response: DynamicRecord, hearingModels: Set<string>): DynamicRecord {
   if (!Array.isArray(response.data)) return response;
-  return { ...response, data: response.data.map((item) => (isRecord(item) ? withListedModelId(item) : item)) };
+  return {
+    ...response,
+    data: response.data.map((item) => (isRecord(item) ? withListedModelId(item, hearingModels) : item)),
+  };
 }
-
-const hearingModels = new Set<string>();
 
 function hearsAudio(item: DynamicRecord): boolean {
   return Array.isArray(item.inputModalities) && item.inputModalities.includes("audio");
 }
 
-function isAudioMention(item: unknown): item is { type: "mention"; path: string } {
-  return (
-    isRecord(item) &&
-    item.type === "mention" &&
-    isString(item.path) &&
-    attachmentMimeTypeForName(item.path).startsWith("audio/")
-  );
+function isVoiceMention(item: unknown): item is { type: "mention"; name: unknown; path: string } {
+  return isRecord(item) && item.type === "mention" && item.voice === true && isString(item.path);
 }
 
-function withListedModelId(item: DynamicRecord): DynamicRecord {
+function withListedModelId(item: DynamicRecord, hearingModels: Set<string>): DynamicRecord {
   const model = isString(item.model) ? item.model.trim() : "";
   const listed = model && encodedAfterProvider(model);
   const named = isString(item.displayName) && item.displayName.trim() !== "";

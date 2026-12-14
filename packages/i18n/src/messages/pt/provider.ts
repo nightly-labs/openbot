@@ -341,7 +341,7 @@ export const messages = {
   "provider.settings.voice": "Voz",
   "provider.settings.voiceAudio": "Enviar a voz como áudio",
   "provider.settings.voiceAudioDescription":
-    "Em uma conversa por voz, o modelo ouve sua gravação, não só a transcrição. A mensagem é enviada na hora, e a transcrição chega depois.",
+    "Em uma conversa por voz, o modelo ouve sua gravação, não só a transcrição. A gravação é enviada com a transcrição, então o modelo pode corrigir erros da transcrição.",
   "provider.settings.voiceAudioLoadFailed": "Não foi possível carregar a configuração de voz deste servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar minha configuração do Claude Code",

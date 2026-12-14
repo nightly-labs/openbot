@@ -346,7 +346,7 @@ export const messages = {
   "provider.settings.voice": "Ses",
   "provider.settings.voiceAudio": "Sesi ses kaydı olarak gönder",
   "provider.settings.voiceAudioDescription":
-    "Sesli sohbette model yalnızca dökümü değil, kaydını da duyar. Mesaj hemen gönderilir, döküm daha sonra gelir.",
+    "Sesli sohbette model yalnızca dökümü değil, kaydını da duyar. Kayıt dökümle birlikte gönderilir, böylece model dökümdeki hataları düzeltebilir.",
   "provider.settings.voiceAudioLoadFailed": "Bu sunucunun ses ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",

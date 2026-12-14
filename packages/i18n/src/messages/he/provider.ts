@@ -390,7 +390,7 @@ export const messages = {
   "provider.settings.voice": "קול",
   "provider.settings.voiceAudio": "שליחת קול כשמע",
   "provider.settings.voiceAudioDescription":
-    "בשיחה קולית, המודל שומע את ההקלטה שלך, ולא רק את התמלול. ההודעה נשלחת מיד, והתמלול מגיע אחריה.",
+    "בשיחה קולית, המודל שומע את ההקלטה שלך, ולא רק את התמלול. ההקלטה נשלחת יחד עם התמלול, כך שהמודל יכול לתקן שגיאות בתמלול.",
   "provider.settings.voiceAudioLoadFailed": "לא ניתן לטעון את הגדרת הקול של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
