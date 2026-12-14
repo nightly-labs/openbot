@@ -4,7 +4,7 @@ import { BrowserPreviewCard } from "@openbot/ui/features/conversation/BrowserPre
 import { CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
 import { useText } from "@openbot/ui/text";
 import { clamp, holdFlag } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { BrowserAddressRow } from "./BrowserAddressRow";
 import { BrowserHttpSignInPopover } from "./BrowserHttpSignInPopover";
 import BrowserLiveView, { browserPageSite } from "./BrowserLiveView";
@@ -371,7 +371,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
           </div>
           <Show when={props.dock && props.open && props.tabs.length > 0 && !props.teach && !props.pageShownElsewhere}>
             <div class="browser-dock-strip" style={`--browser-dock-strip-height: ${BROWSER_DOCK_STRIP_HEIGHT}px;`}>
-              {props.dock?.()}
+              {untrack(() => props.dock?.())}
             </div>
           </Show>
         </Tabs.Content>
