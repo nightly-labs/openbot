@@ -41,12 +41,13 @@ import {
   type EmailThread,
   type EmailThreadInput,
   type EmailThreadSummary,
+  emailReplyAllAddresses,
+  emailReplyFrom,
   isEmailAddress,
   isEmailDomain,
   isEmailIcon,
   isEmailSignatureInput,
   isEmailTemplateInput,
-  ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import { normalizeUiBlockSpec, UI_BLOCK_LIMITS, type UiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
@@ -676,11 +677,11 @@ export class AgentEmailTools {
         if (!last) return fail("This conversation has no message to reply to.");
         replyTo = last.ref;
         if (subject === "") subject = replySubject(last.subject);
-        const source = incoming ?? last;
-        from = ownedAddress(account, [...source.to, ...source.cc]) ?? account.address;
+        from = emailReplyFrom(account, messages);
         if (recipients.to.length === 0)
           recipients.to = incoming ? [incoming.from.address] : last.to.map((p) => p.address);
-        if (input.replyAll) recipients.cc = merge(recipients.cc, replyAllAddresses(account, source, recipients.to));
+        if (input.replyAll)
+          recipients.cc = merge(recipients.cc, emailReplyAllAddresses(account, messages, [...recipients.to, from]));
       } else {
         const chosen = input.mailbox ? yield* pickAccount(overview, input.mailbox) : defaultAccount(overview);
         if (!chosen) return fail(NO_MAILBOX);
@@ -1137,25 +1138,6 @@ function merge(first: readonly string[], second: readonly string[]): string[] {
     seen.add(key);
     return true;
   });
-}
-
-function ownedAddress(account: EmailAccount, people: readonly EmailPerson[]): string | null {
-  return (
-    people
-      .find((person) => ownsEmailAddress(account, person.address))
-      ?.address.trim()
-      .toLowerCase() ?? null
-  );
-}
-
-function replyAllAddresses(account: EmailAccount, source: EmailMessage, skip: readonly string[]): string[] {
-  const skipped = new Set(skip.map((entry) => entry.toLowerCase()));
-  return [source.from, ...source.to, ...source.cc]
-    .map((person) => person.address.trim())
-    .filter((entry) => {
-      const key = entry.toLowerCase();
-      return isEmailAddress(key) && !skipped.has(key) && !ownsEmailAddress(account, key);
-    });
 }
 
 function replySubject(subject: string): string {

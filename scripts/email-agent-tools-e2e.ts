@@ -1080,6 +1080,45 @@ try {
     return texts;
   });
 
+  await step(
+    "a reply goes from the address of the Email page: a catch-all address, or the alias of a sent follow-up",
+    async () => {
+      const DANA = person("Dana Client", "dana@client.test");
+      addMessage(SUPPORT.id, "t-catch-all", {
+        from: DANA,
+        to: [person("", "sales@acme.test")],
+        subject: "Catch-all question",
+        text: "Hello sales.",
+      });
+      addMessage(SUPPORT.id, "t-follow-up", {
+        from: person("Help", "help@acme.test"),
+        to: [DANA],
+        outgoing: true,
+        subject: "Follow-up offer",
+        text: "Our offer.",
+      });
+      Object.assign(SUPPORT, { catchAll: true });
+      try {
+        const idOf = async (query: string) => {
+          const thread = found((await call("email_find", { mailbox: SUPPORT.address, query })).json).threads[0];
+          assert.ok(thread, `${query} is missing`);
+          return thread.id;
+        };
+        const catchAll = await plan({ replyTo: await idOf("Catch-all question"), text: "Hi." });
+        const followUp = await plan({ replyTo: await idOf("Follow-up offer"), text: "Any news?" });
+        assert.equal(catchAll.kind, "confirm");
+        assert.equal(followUp.kind, "confirm");
+        if (catchAll.kind !== "confirm" || followUp.kind !== "confirm") return;
+        assert.equal(catchAll.letter.from, "sales@acme.test");
+        assert.equal(followUp.letter.from, "help@acme.test");
+        assert.deepEqual(followUp.letter.to, [DANA.address]);
+        return { catchAll: catchAll.letter.from, followUp: followUp.letter.from };
+      } finally {
+        Object.assign(SUPPORT, { catchAll: false });
+      }
+    },
+  );
+
   await step("with Email off, every tool gives the steps to turn it on", async () => {
     live.enabled = false;
     const result = await call("email_find", {});

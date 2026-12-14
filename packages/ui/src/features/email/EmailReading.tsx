@@ -5,6 +5,8 @@ import {
   type EmailMessage,
   type EmailMessageRef,
   type EmailPerson,
+  emailReplyAllAddresses,
+  emailReplyFrom,
 } from "@openbot/contracts/ipc";
 import {
   Archive,
@@ -59,8 +61,6 @@ import {
   editableDraft,
   newestDraft,
   paragraphsOf,
-  replyAllAddresses,
-  replyFrom,
   replyTarget,
   senderName,
   sentMessages,
@@ -644,7 +644,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
     if (!current) return "";
     const picked = chosen();
     if (picked && canSendFromEmailAddress(current, picked)) return picked;
-    return replyFrom(current, sent());
+    return emailReplyFrom(current, sent());
   };
   const initial = untrack(() => view.state.replies[key] ?? existing?.text ?? "");
   const initialCc = untrack(() => view.state.replyCc[key] ?? validAddresses(existing?.cc ?? []));
@@ -697,7 +697,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
   const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
   const replyAll = () => {
     const current = account();
-    return current ? replyAllAddresses(current, props.messages, [target().to.address, from()]) : [];
+    return current ? emailReplyAllAddresses(current, props.messages, [target().to.address, from()]) : [];
   };
   return (
     <Composer
