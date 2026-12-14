@@ -1,10 +1,18 @@
 import { type AgentProviderId, agentProviderName, KEY_ONLY_PROVIDERS } from "@openbot/contracts/agent-providers";
+
+function turnOrigin(kind: string | undefined): AgentTurnOrigin {
+  if (kind === "user" || kind === "agent" || kind === "routine") return kind;
+  if (kind === "remote-agent") return "agent";
+  return "unknown";
+}
+
 import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentEvent,
   type AgentStepActivity,
   type AgentSummary,
+  type AgentTurnOrigin,
   agentProviderDescriptor,
   type BrowserControlState,
   type BrowserTab,
@@ -2169,7 +2177,7 @@ export class TurnLifecycle {
         const snapshot = this.#conversation.ensureSnapshot(agentId, publicThreadId);
         snapshot.activeTurnId = turnId;
         if (laneId === null || laneId === MESSAGING_LANE) this.#failedTurns.delete(agentId);
-        const origin = starting?.sender.kind ?? "unknown";
+        const origin = turnOrigin(starting?.sender.kind);
         if (!unprompted) {
           const association = Deferred.makeUnsafe<void, TurnOperationFailed>();
           this.#turnAssociations.set(turnId, association);
@@ -4111,7 +4119,7 @@ export class TurnLifecycle {
         threadId: publicThreadId,
         turnId,
         status: outcome,
-        origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
+        origin: turnOrigin(deliveries[0]?.delivery.sender.kind),
         ...(quiet ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
         ...(answersUser ? { answersUser: true as const } : {}),
@@ -4272,7 +4280,7 @@ export class TurnLifecycle {
         threadId: publicThreadId,
         turnId,
         status: terminal,
-        origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
+        origin: turnOrigin(deliveries[0]?.delivery.sender.kind),
       });
     }).pipe(Effect.catchCause(report));
     for (const [itemId, itemTurnId] of this.#itemTurns) if (itemTurnId === turnId) this.#itemTurns.delete(itemId);
@@ -4497,7 +4505,7 @@ export class TurnLifecycle {
       threadId: this.#conversation.publicThreadId(agentId, threadId),
       turnId,
       status: "interrupted",
-      origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
+      origin: turnOrigin(deliveries[0]?.delivery.sender.kind),
     });
   }, Effect.uninterruptible);
 

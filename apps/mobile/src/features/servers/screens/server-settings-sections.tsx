@@ -336,6 +336,10 @@ export function useAgentSettingsAvailable(serverId: string): boolean {
   return useMobileWorkspaceSelector((workspace) => permitsAgentSettings(workspace, serverId));
 }
 
+export function useRemoteAgentBridgeAvailable(serverId: string): boolean {
+  return useMobileWorkspaceSelector((workspace) => workspace.canManageRemoteAgentBridge(serverId));
+}
+
 export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const { t, errorMessage, format } = useText();
   const timezone = useServerTimezone(serverId);
@@ -347,6 +351,7 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const signalHomeInUse = signalHome.served
     ? signalHomes?.homes.find((home) => home.id === signalHomes.current)
     : undefined;
+  const remoteAgentsShown = useRemoteAgentBridgeAvailable(serverId);
   const zone = timezone.query.data;
   return (
     <View className="gap-2">
@@ -396,6 +401,14 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
         >
           <Typography.Paragraph>{t("mobile.server.route.agents")}</Typography.Paragraph>
         </SettingsRow>
+        {remoteAgentsShown ? (
+          <SettingsRow
+            leading={<RowIcon icon={Bot} />}
+            onPress={() => router.push({ pathname: "/server-settings/remote-agents", params: { serverId } })}
+          >
+            <Typography.Paragraph>{t("mobile.server.settings.remoteAgents")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
       </SettingsSection>
       {timezone.query.isError ? (
         <View className="px-4">

@@ -489,6 +489,7 @@ import { DESKTOP_USE_MS } from "./push-notifications";
 import { ReferralDesktopService } from "./referral-service";
 import { RelayedMessagingInstalls } from "./relayed-messaging-installs";
 import { RelayedNearSignatures } from "./relayed-near-signatures";
+import { RemoteAgentBridgeReach } from "./remote-agent-bridge-reach";
 import { decodeQueuedMessageReceipt, decodeRemoteAgentTask } from "./remote-agent-decoding";
 import { RemoteChatContentPreferenceStore } from "./remote-chat-content-preference-store";
 import { RemoteConnectTrace } from "./remote-connect-trace";
@@ -905,6 +906,7 @@ export interface ApplicationServices {
   agentInitialization: AgentInitializationGate<AgentLifecycleFailed>;
   sidebarLayout: SidebarLayoutStore;
   host: HostService;
+  remoteAgentBridgeReach: RemoteAgentBridgeReach | null;
   remoteDesktop: RemoteDesktopManager;
   remoteServers: RemoteServerManager;
   localServers: LocalServers | null;
@@ -2619,6 +2621,11 @@ export async function createApplicationServices({
   const service: AgentService = new AgentService({
     store,
     mailbox,
+    remoteAgentBridgeCipher: {
+      encrypt: (value) => safeStorageCipher("error.app.secretStorageUnavailable").encrypt(value),
+      decrypt: (value) => safeStorageCipher("error.app.secretStorageUnavailable").decrypt(value),
+    },
+    serverName: () => teamStore.getIdentity()?.serverName ?? "OpenBot",
     browser,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
     conversationSearch,
@@ -3942,6 +3949,11 @@ export async function createApplicationServices({
     memberServersLimited: () => mcpAccessStore.memberServersLimited(),
     limitMemberServers: (limits) => mcpAccessStore.limitMemberServers(limits),
   };
+  let hostRef: HostService | null = null;
+  const remoteAgentBridgeReach = new RemoteAgentBridgeReach({
+    bridge: service.remoteAgentBridge,
+    teamApiPort: () => hostRef?.teamApiPort() ?? null,
+  });
   const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults, mcpAccess });
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
@@ -4228,6 +4240,9 @@ export async function createApplicationServices({
       },
       routineResults: routineResultRuntime,
       routineRunCommand: service,
+      remoteAgentBridge: service.remoteAgentBridge,
+      remoteAgentBridgeReach,
+      serverName: () => teamStore.getIdentity()?.serverName ?? "OpenBot",
       ...(localServerChild || serverModeEnvironment || hostedServer
         ? {}
         : {
@@ -4429,6 +4444,7 @@ export async function createApplicationServices({
         catch: (cause) => new RemoteWorkflowError({ cause }),
       }),
   });
+  hostRef = host;
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
   providerAccountsHost.watchChanges(service, () => host.providerAccountsListening());
   const hostLive = ManagedRuntime.make(
@@ -5542,6 +5558,7 @@ export async function createApplicationServices({
     describeStuckSetupRestartWork,
     sidebarLayout,
     host,
+    remoteAgentBridgeReach,
     remoteDesktop,
     remoteServers,
     localServers,
