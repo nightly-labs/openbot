@@ -32,7 +32,10 @@ export async function routeConversationUnreadFrom(
   const fromMessageId = stringField(body, "fromMessageId");
   const exclusions = markerExclusionsForCapabilities(capabilities);
   const page = await runCauseEffect(
-    agents.readConversationPageFor(agentId, member.id, { type: "around", messageId: fromMessageId }, 1, exclusions),
+    agents.readConversationPageFor(agentId, member.id, { type: "around", messageId: fromMessageId }, 1, {
+      ...exclusions,
+      history: "cursor",
+    }),
   );
   if (!page.messages.some((message) => message.id === fromMessageId))
     throw new HttpError(404, sourceText("error.backend.readBoundaryUnavailable"));

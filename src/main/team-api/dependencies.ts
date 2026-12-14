@@ -182,6 +182,7 @@ type TeamApiAgentMethods = Pick<
   | "resolveAvatar"
   | "readConversation"
   | "readConversationFor"
+  | "readConversationMetadataFor"
   | "readConversationPageFor"
   | "searchConversationMessages"
   | "searchConversationFiles"
