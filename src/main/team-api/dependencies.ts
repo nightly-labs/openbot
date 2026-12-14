@@ -192,6 +192,7 @@ type TeamApiAgentMethods = Pick<
   | "resolveWorkspaceFile"
   | "resolveLocalWorkspaceFile"
   | "listWorkspaceDirectory"
+  | "listLocalWorkspaceDirectory"
   | "sendMessage"
   | "listQueue"
   | "listActiveQueues"

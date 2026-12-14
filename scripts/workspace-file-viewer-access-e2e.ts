@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,6 +12,7 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V7 } from "@openbot/contracts/team-protocol/v7";
+import { WORKSPACE_DIRECTORY_ROUTES } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -176,16 +177,34 @@ const server = new TeamApiServer({
 });
 const port = await Effect.runPromise(server.start());
 
-async function call(path: string, token: string): Promise<{ status: number; text: string }> {
+interface FolderListBody {
+  agentId: string;
+  path: string;
+}
+
+async function call(path: string, token: string, body?: FolderListBody): Promise<{ status: number; text: string }> {
   const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    method: body ? "POST" : "GET",
     headers: {
       Authorization: `Bearer ${token}`,
       [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V7),
       [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
       [TEAM_CAPABILITIES_HEADER]: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V7).join(","),
+      ...(body ? { "Content-Type": "application/json" } : {}),
     },
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
   return { status: response.status, text: await response.text() };
+}
+
+function listsReport(result: { status: number; text: string }): boolean {
+  if (result.status !== 200) return false;
+  const body = JSON.parse(result.text);
+  return (
+    isDynamicRecord(body) &&
+    Array.isArray(body.entries) &&
+    body.entries.some((entry) => isDynamicRecord(entry) && entry.name === "report.txt")
+  );
 }
 
 async function login(credentials: { username: string; password: string }): Promise<string> {
@@ -288,6 +307,42 @@ try {
     "Team API: a member who is not an admin still reads only the workspace",
     member.status === 404 && !member.text.includes(OUTSIDE_TEXT.trim()),
     { status: member.status },
+  );
+
+  const workspacePath = agents.listAgents().find((agent) => agent.id === created.id)?.workspacePath;
+  assert.ok(workspacePath, "The agent has no workspace.");
+  symlinkSync(outsideFolder, join(workspacePath, "outside-link"), "dir");
+  const listFolder = (path: string, token: string) =>
+    call(WORKSPACE_DIRECTORY_ROUTES.list, token, { agentId: created.id, path });
+  const ownerFolder = await listFolder(outsideFolder, ownerToken);
+  check(
+    "Team API: the owner opens a link to a folder outside the agent's folders as on this computer",
+    listsReport(ownerFolder),
+    { status: ownerFolder.status },
+  );
+  const ownerAddedFolder = await listFolder("plans", ownerToken);
+  check(
+    "Team API: the owner opens a relative link to a folder in an added folder",
+    ownerAddedFolder.status === 200 && ownerAddedFolder.text.includes("launch.md"),
+    { status: ownerAddedFolder.status },
+  );
+  const ownerLinkedFolder = await listFolder("outside-link", ownerToken);
+  check(
+    "Team API: the owner opens a workspace link that points to a folder outside it",
+    listsReport(ownerLinkedFolder),
+    { status: ownerLinkedFolder.status },
+  );
+  const memberFolder = await listFolder(outsideFolder, memberToken);
+  check(
+    "Team API: a member who is not an admin still lists only the workspace",
+    memberFolder.status === 404 && !memberFolder.text.includes("report.txt"),
+    { status: memberFolder.status },
+  );
+  const memberLinkedFolder = await listFolder("outside-link", memberToken);
+  check(
+    "Team API: a member cannot list a folder outside the workspace through a link in it",
+    memberLinkedFolder.status === 404 && !memberLinkedFolder.text.includes("report.txt"),
+    { status: memberLinkedFolder.status },
   );
 
   report.passed = report.checks.every((item) => item.passed);
