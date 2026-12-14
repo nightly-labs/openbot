@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "Ponów pobieranie {name}",
   "attachment.open": "Otwórz {name}",
   "attachment.loadMedia": "Odtwórz: {name}",
+  "attachment.showPicture": "Pokaż: {name}",
   "attachment.previewUnavailable": "Podgląd jest niedostępny.",
   "attachment.error.preview": "Nie udało się wyświetlić podglądu: {name}. Spróbuj ponownie.",
   "attachment.error.download": "Nie udało się pobrać załączników. Spróbuj ponownie.",

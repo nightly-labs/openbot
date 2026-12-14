@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "إعادة محاولة تنزيل {name}",
   "attachment.open": "فتح {name}",
   "attachment.loadMedia": "تشغيل {name}",
+  "attachment.showPicture": "عرض {name}",
   "attachment.previewUnavailable": "المعاينة غير متاحة.",
   "attachment.error.preview": "تعذّرت معاينة {name}. حاول مرة أخرى.",
   "attachment.error.download": "تعذّر تنزيل المرفقات. حاول مرة أخرى.",

@@ -42,6 +42,7 @@ import {
   AttachmentCards,
   type AttachmentDownloads,
   type AttachmentMediaSource,
+  isLargePictureWithoutCopy,
   thumbnailLimitFor,
 } from "./AttachmentCards";
 import { CodeBlock } from "./CodeBlock";
@@ -498,6 +499,11 @@ export function MessageBody(props: {
     );
   });
   const [unloadedImages, setUnloadedImages] = createSignal<ReadonlySet<string>>(new Set());
+  const [shownLargePictures, setShownLargePictures] = createSignal<ReadonlySet<string>>(new Set());
+  const waitsForPictureClick = (attachment: AttachmentSummary) =>
+    isLargePictureWithoutCopy(attachment) && !shownLargePictures().has(attachment.id);
+  const showLargePicture = (attachment: AttachmentSummary) =>
+    setShownLargePictures((current) => new Set(current).add(attachment.id));
   const loadLimit = (attachment: AttachmentSummary) =>
     props.message.imageGeneration && props.message.attachments?.[0]?.id === attachment.id ? "generated" : "thumbnail";
   const arrivingImage = (attachment: AttachmentSummary) => {
@@ -512,14 +518,17 @@ export function MessageBody(props: {
     );
   };
   const standaloneImageAttachments = createMemo(() => {
-    const attachments = standaloneAttachments();
+    const attachments = standaloneAttachments().filter((attachment) => !waitsForPictureClick(attachment));
     const images = attachments.filter(isLightboxImage);
     const arriving = attachments.filter(arrivingImage);
     return images.length + arriving.length === 1 ? [...images, ...arriving] : images;
   });
   const standaloneFileAttachments = createMemo(() => {
     const images = new Set(standaloneImageAttachments());
-    return standaloneAttachments().filter((attachment) => !images.has(attachment) && !isRevealedAgentImage(attachment));
+    return standaloneAttachments().filter(
+      (attachment) =>
+        !images.has(attachment) && (!isRevealedAgentImage(attachment) || waitsForPictureClick(attachment)),
+    );
   });
   const loadedImages = new Set<string>();
   const loadingImages = new Set<string>();
@@ -627,7 +636,9 @@ export function MessageBody(props: {
   const [lightbox, setLightbox] = createSignal<
     (ImageLightboxOpening & { markdown?: boolean; copies?: boolean }) | null
   >(null);
-  const lightboxImages = createMemo(() => shownAttachments().filter(isLightboxImage));
+  const lightboxImages = createMemo(() =>
+    shownAttachments().filter((attachment) => isLightboxImage(attachment) && !waitsForPictureClick(attachment)),
+  );
   const openAttachment = (attachment: AttachmentSummary, origin?: HTMLElement, fromGallery = false) => {
     if (isLightboxImage(attachment)) {
       const named = fileImages().some((image) => image.id === attachment.id);
@@ -974,6 +985,7 @@ export function MessageBody(props: {
             downloads={props.downloads}
             onPreview={openAttachment}
             onAction={props.onAttachmentAction}
+            onShowPicture={showLargePicture}
           />
         </div>
       </Show>

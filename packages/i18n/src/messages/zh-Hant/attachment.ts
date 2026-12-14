@@ -13,6 +13,7 @@ export const messages = {
   "attachment.retryDownload": "重試下載 {name}",
   "attachment.open": "開啟「{name}」",
   "attachment.loadMedia": "播放「{name}」",
+  "attachment.showPicture": "顯示「{name}」",
   "attachment.previewUnavailable": "無法預覽。",
   "attachment.error.preview": "無法預覽 {name}。請重試。",
   "attachment.error.download": "無法下載附件。請重試。",

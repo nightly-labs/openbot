@@ -203,6 +203,7 @@ export function ImageGallery(props: {
                     <img
                       src={url() ?? ""}
                       alt=""
+                      loading="lazy"
                       decoding="async"
                       draggable={false}
                       ref={(node) => {
