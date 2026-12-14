@@ -959,7 +959,8 @@ export class TeamApiServer {
       serverAppearance: () => store.getIdentity()?.appearance ?? null,
       agents,
       layout: () => this.#options.sidebarLayout.getSnapshot(),
-      listChannels: (memberId) => this.#options.channels?.store.list(memberId) ?? [],
+      listChannels: (memberId, hiddenAgentIds) =>
+        this.#options.channels?.store.list(memberId, false, hiddenAgentIds) ?? [],
       latestChannelPreview: (channelId, hiddenAgentIds) =>
         this.#options.channels?.store.latestPreviewWithoutAgents(channelId, hiddenAgentIds) ?? null,
       pins: (memberId, hidden) => this.#options.sidebarPins?.snapshot(memberId, hidden).items ?? [],
