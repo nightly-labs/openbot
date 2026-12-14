@@ -568,7 +568,6 @@ export const messages = {
     "Die Person verliert den Zugriff auf {server}. Für einen erneuten Beitritt braucht sie eine neue Einladung.",
   "mobile.server.members.expires": "Läuft ab",
   "mobile.server.members.revokeInvitation": "Einladung widerrufen",
-  "mobile.server.settings.yourRole": "Deine Rolle",
   "mobile.server.settings.memberCount": { other: "{count} von {limit}" },
   "mobile.server.settings.aiSection": "KI und Tools",
   "mobile.server.settings.dataSection": "Daten",

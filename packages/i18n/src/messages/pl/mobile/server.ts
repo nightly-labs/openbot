@@ -621,7 +621,6 @@ export const messages = {
     "Ta osoba straci dostęp do serwera {server}. Aby dołączyć ponownie, potrzebuje nowego zaproszenia.",
   "mobile.server.members.expires": "Wygasa",
   "mobile.server.members.revokeInvitation": "Unieważnij zaproszenie",
-  "mobile.server.settings.yourRole": "Twoja rola",
   "mobile.server.settings.memberCount": {
     one: "{count} z {limit}",
     few: "{count} z {limit}",
