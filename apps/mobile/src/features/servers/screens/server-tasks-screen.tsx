@@ -130,19 +130,18 @@ export function ServerTasksScreen() {
     : "";
   const queue = useAttentionQueue(serverId).data;
   const liveWaits = useThreadWaits(serverId);
-  const waitKey = [
-    ...(queue?.items ?? []).flatMap((item) =>
-      item.taskId !== null && isWaitReason(item.kind) ? [`${item.taskId}:${item.kind}`] : [],
-    ),
-    ...liveWaits.flatMap((wait) => {
+  const queuedWaits = (queue?.items ?? [])
+    .flatMap((item) => (item.taskId !== null && isWaitReason(item.kind) ? [`${item.taskId}:${item.kind}`] : []))
+    .sort();
+  const liveTaskWaits = liveWaits
+    .flatMap((wait) => {
       const task = wait.task
         ? shownTasks.find((candidate) => candidate.agentId === wait.agentId && candidate.threadId === wait.threadId)
         : undefined;
       return task ? [`${task.id}:${wait.reason}`] : [];
-    }),
-  ]
-    .sort()
-    .join("\n");
+    })
+    .sort();
+  const waitKey = [...queuedWaits, ...liveTaskWaits].join("\n");
   const signals = useMemo(
     () => ({ unread: unreadCounts(unreadKey), waits: waitReasons(waitKey) }),
     [unreadKey, waitKey],
@@ -154,7 +153,9 @@ export function ServerTasksScreen() {
       : serverThreadItems(shownTasks, signals, showAllClosed);
   }, [note, agentId, shownTasks, signals, showAllClosed]);
   const agentWorking = agentId ? shownTasks.some((task) => task.state === "running") : false;
-  const agentUnread = agentId ? shownTasks.reduce((sum, task) => sum + (signals.unread.get(task.id) ?? 0), 0) : 0;
+  const agentUnread = agentId
+    ? shownTasks.reduce((sum, task) => sum + (task.state === "closed" ? 0 : (signals.unread.get(task.id) ?? 0)), 0)
+    : 0;
   const agentWait = agentId
     ? (shownTasks.map((task) => (task.state === "closed" ? undefined : signals.waits.get(task.id))).find(Boolean) ??
       null)

@@ -61,18 +61,20 @@ function threadStatusText(
   unread: number,
   wait: MobileAgentWaitReason | null,
   t: MobileTranslate,
+  errorMessage: (error: unknown, fallback: string) => string,
 ): string {
   if (state === "needsYou" && wait) return t(AGENT_WAIT_STATE[wait]);
   if (state === "working") return task.progress?.trim() || t("mobile.server.threads.state.running");
   if (state === "unread") return t("mobile.server.threads.newReplies", { count: unread });
-  if (state === "problem") return task.error?.trim() || agentTaskStatus(task, t);
+  if (state === "problem")
+    return task.error?.trim() ? errorMessage(task.error, agentTaskStatus(task, t)) : agentTaskStatus(task, t);
   if (state === "waiting")
     return (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t) : null) ?? agentTaskStatus(task, t);
   return task.outcome === "completed" ? t("mobile.server.threads.state.done") : agentTaskStatus(task, t);
 }
 
 function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, menu, slotWidth }: ThreadListRowProps) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const { theme } = useUniwind();
   const [primaryColor, secondaryColor, mutedColor, accentColor, dangerColor, warningColor] = useCSSVariable([
     "--openbot-text-primary",
@@ -96,7 +98,7 @@ function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, m
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const width = slotWidth ?? measuredWidth;
   const state = threadLiveState(task, unread, wait);
-  const status = threadStatusText(task, state, unread, wait, t);
+  const status = threadStatusText(task, state, unread, wait, t, errorMessage);
   const statusColor =
     state === "needsYou" ? warning : state === "unread" ? accent : state === "problem" ? danger : muted;
   const when = formatUpdatedAt(task.closedAt ?? task.updatedAt, format);
