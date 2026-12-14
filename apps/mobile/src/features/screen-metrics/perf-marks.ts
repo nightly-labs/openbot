@@ -8,9 +8,14 @@ export interface PerfMarkSink {
 }
 
 let sink: PerfMarkSink | null = null;
+let cacheStageSink: ((name: string) => void) | null = null;
 
 export function setPerfMarkSink(next: PerfMarkSink) {
   sink = next;
+}
+
+export function setCacheStageSink(next: (name: string) => void) {
+  cacheStageSink = next;
 }
 
 export const perfMarks = {
@@ -18,6 +23,7 @@ export const perfMarks = {
   stage: (name: string) => sink?.stage(name),
   fresh: (kind: PerfChatKind, id: string) => sink?.fresh(kind, id),
   replyVisible: (id: string, visible: number, total: number) => sink?.replyVisible(id, visible, total),
+  cacheStage: (name: string) => cacheStageSink?.(name),
 };
 
 export type RoutinePerfState = "shown" | "complete" | "failed";
