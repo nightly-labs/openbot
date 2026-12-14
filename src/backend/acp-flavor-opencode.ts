@@ -39,8 +39,8 @@ const OPENCODE_LONG_HEADER_WAIT_MS = 600_000;
 const OPENCODE_LONG_HEADER_MODELS = ["gemini", "deepseek"];
 
 function openCodeHeaderWaitFactor(modelId: string | null): number {
-  const model = modelId?.toLowerCase().split("/").at(-1) ?? "";
-  return OPENCODE_LONG_HEADER_MODELS.some((prefix) => model.startsWith(prefix))
+  const parts = modelId?.toLowerCase().split("/") ?? [];
+  return parts.some((part) => OPENCODE_LONG_HEADER_MODELS.some((prefix) => part.startsWith(prefix)))
     ? OPENCODE_LONG_HEADER_WAIT_MS / OPENCODE_HEADER_WAIT_MS
     : 1;
 }
