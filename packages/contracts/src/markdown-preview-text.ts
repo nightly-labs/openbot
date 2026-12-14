@@ -179,3 +179,41 @@ export function markdownPlainText(body: string): string {
     .join("\n\n")
     .trim();
 }
+
+const COPY_SOURCE_TOKENS = new Set(["code", "codespan", "escape", "html", "link", "image", "blockMath", "inlineMath"]);
+const NUMERIC_CHARACTER_REFERENCE = /&#(?:(\d{1,7})|[Xx]([A-Fa-f0-9]{1,6}));/gu;
+const LAST_CODE_POINT = 0x10ffff;
+const AMPERSAND_CODE_POINT = 38;
+const REPLACEMENT_CHARACTER = "�";
+
+function numericCharacterReferenceText(_reference: string, decimal?: string, hex?: string): string {
+  const codePoint = decimal === undefined ? Number.parseInt(hex ?? "", 16) : Number.parseInt(decimal, 10);
+  if (codePoint === 0 || codePoint > LAST_CODE_POINT || (codePoint >= 0xd800 && codePoint <= 0xdfff))
+    return REPLACEMENT_CHARACTER;
+  return codePoint === AMPERSAND_CODE_POINT ? "&amp;" : String.fromCodePoint(codePoint);
+}
+
+function decodedNumericCharacterReferences(text: string): string {
+  return text.replace(NUMERIC_CHARACTER_REFERENCE, numericCharacterReferenceText);
+}
+
+function copySourceSpans(tokens: Token[], spans: string[]): string[] {
+  for (const token of tokens) {
+    if (COPY_SOURCE_TOKENS.has(token.type)) spans.push(token.raw);
+    else copySourceSpans(childTokens(token), spans);
+  }
+  return spans;
+}
+
+export function markdownCopyText(body: string): string {
+  if (!body.includes("&#")) return body;
+  let copy = "";
+  let cursor = 0;
+  for (const span of copySourceSpans(markdown.lexer(body), [])) {
+    const start = body.indexOf(span, cursor);
+    if (start < 0) return copy + body.slice(cursor);
+    copy += decodedNumericCharacterReferences(body.slice(cursor, start)) + span;
+    cursor = start + span.length;
+  }
+  return copy + decodedNumericCharacterReferences(body.slice(cursor));
+}
