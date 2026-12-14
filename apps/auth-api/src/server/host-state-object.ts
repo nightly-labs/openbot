@@ -120,6 +120,7 @@ export interface HostStateSnapshot {
   sessions: Record<string, HostStateCopy<HostStateSession>>;
   listing: HostStateCopy<HostStateListing> | null;
   bookmark?: string | null;
+  hostBookmark?: string | null;
 }
 
 export interface HostStateFill {
@@ -127,6 +128,7 @@ export interface HostStateFill {
   sessions?: readonly HostStateCopy<HostStateSession>[];
   listing?: HostStateCopy<HostStateListing>;
   bookmark?: HostStateCopy<string>;
+  hostBookmark?: HostStateCopy<string>;
 }
 
 export type HostStateInvalidation = "all" | "access";
@@ -138,6 +140,7 @@ const HOST_TRUTH_OUTBOX_ROWS = 1_000;
 const CREDENTIAL_KEY = "v1:credential";
 const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
+const HOST_BOOKMARK_KEY = "v1:host-bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
 const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", HOST_AUTH_PUSH_TABLE, ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
@@ -217,7 +220,7 @@ function closeSocket(socket: WebSocket, code: number): void {
 }
 
 function emptySnapshot(generation: number): HostStateSnapshot {
-  return { generation, credential: null, sessions: {}, listing: null, bookmark: null };
+  return { generation, credential: null, sessions: {}, listing: null, bookmark: null, hostBookmark: null };
 }
 
 export class HostState extends DurableObject<WorkerBindings> {
@@ -570,13 +573,17 @@ export class HostState extends DurableObject<WorkerBindings> {
     ];
     if (keys.length === 0) return snapshot;
     const rows = this.ctx.storage.sql
-      .exec<{ key: string; value: string; checked_at: number }>(COPIES, JSON.stringify([...keys, BOOKMARK_KEY]))
+      .exec<{ key: string; value: string; checked_at: number }>(
+        COPIES,
+        JSON.stringify([...keys, BOOKMARK_KEY, HOST_BOOKMARK_KEY]),
+      )
       .toArray();
     for (const row of rows) {
       const checkedAt = row.checked_at;
       if (row.key === CREDENTIAL_KEY) snapshot.credential = { value: JSON.parse(row.value), checkedAt };
       else if (row.key === LISTING_KEY) snapshot.listing = { value: JSON.parse(row.value), checkedAt };
       else if (row.key === BOOKMARK_KEY) snapshot.bookmark = storedBookmark(row.value);
+      else if (row.key === HOST_BOOKMARK_KEY) snapshot.hostBookmark = storedBookmark(row.value);
       else snapshot.sessions[row.key.slice(SESSION_KEY_PREFIX.length)] = { value: JSON.parse(row.value), checkedAt };
     }
     return snapshot;
@@ -593,6 +600,7 @@ export class HostState extends DurableObject<WorkerBindings> {
       if (entries.credential) store(CREDENTIAL_KEY, entries.credential);
       if (entries.listing) store(LISTING_KEY, entries.listing);
       if (entries.bookmark) store(BOOKMARK_KEY, entries.bookmark);
+      if (entries.hostBookmark) store(HOST_BOOKMARK_KEY, entries.hostBookmark);
       for (const session of entries.sessions ?? []) store(sessionKey(session.value.session_id), session);
       sql.exec(PRUNE_STALE, staleBefore);
       if (entries.sessions?.length) sql.exec(PRUNE_SESSIONS, HOST_STATE_SESSION_COPY_LIMIT);

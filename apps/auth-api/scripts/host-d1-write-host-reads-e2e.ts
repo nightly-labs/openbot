@@ -2,13 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import { type HostKeyHandover, hostKeyHandoverStatement } from "@openbot/contracts/host-key-handover";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import { Effect, Exit, Schema } from "effect";
 import { encodeBase64Url } from "../src/server/crypto";
 import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
-import type { HostStateStore } from "../src/server/host-state";
+import { HOST_STATE_RECHECK_MS, type HostStateStore } from "../src/server/host-state";
+import type { HostStateFill, HostStateSnapshot } from "../src/server/host-state-object";
 import type { HostTruthStore } from "../src/server/host-truth";
 import type { HostTruthSourceStore } from "../src/server/host-truth-source";
 import { sampledD1, setReplicaRoute } from "../src/server/observed-d1";
@@ -54,6 +56,9 @@ const SIGNAL_BINDINGS = {
 const HOST_TABLES = new Set(HOST_D1_TABLES.map((table) => table.name));
 const READ_PATTERN = /^\s*(?:SELECT|WITH)\b/iu;
 const ALL_ROUTES = new Set(["slack", "discord", "telegram", "webhook"] as const);
+const MAIN_BOOKMARK_RANGE = "0000000a";
+const HOST_BOOKMARK_RANGE = "0000000b";
+const COPY_SESSION = "session-write-reads-copy";
 
 function user(id: string): AuthUser {
   return { id, email: `${id}@example.test`, name: id, avatarUrl: null, analyticsEnabled: null, chatColor: null };
@@ -89,7 +94,27 @@ const TICKET_BINDINGS = {
   DISCORD_ROUTE_KEY_ID: "ticket-1",
 };
 
-function recorded(database: DatabaseSync, statements: string[], replicaStatements: string[]): D1Database {
+interface SessionBookmarks {
+  readonly range: string;
+  readonly opened: string[];
+  given: number;
+}
+
+function sessionBookmarks(range: string): SessionBookmarks {
+  return { range, opened: [], given: 0 };
+}
+
+function nextBookmark(bookmarks: SessionBookmarks): string {
+  bookmarks.given += 1;
+  return `${bookmarks.range}-${String(bookmarks.given).padStart(8, "0")}`;
+}
+
+function recorded(
+  database: DatabaseSync,
+  statements: string[],
+  replicaStatements: string[],
+  bookmarks: SessionBookmarks | null = null,
+): D1Database {
   const d1 = sqliteD1(database, async (query) => {
     statements.push(query);
   });
@@ -100,6 +125,14 @@ function recorded(database: DatabaseSync, statements: string[], replicaStatement
     dump: () => d1.dump(),
     withSession: (constraint) => {
       const session = d1.withSession(constraint);
+      if (bookmarks) {
+        bookmarks.opened.push(constraint ?? "first-unconstrained");
+        return {
+          prepare: (query) => session.prepare(query),
+          batch: (statements) => session.batch(statements),
+          getBookmark: () => nextBookmark(bookmarks),
+        };
+      }
       if (constraint !== REPLICA_SESSION) return session;
       return {
         prepare: (query) => {
@@ -152,10 +185,12 @@ interface World {
   readonly hostSql: string[];
   readonly hostReplicaSql: string[];
   readonly clock: { now: number };
+  readonly mainBookmarks: SessionBookmarks | null;
+  readonly hostBookmarks: SessionBookmarks | null;
   plane(options?: PlaneOptions): RemoteControlPlane;
 }
 
-function world(): World {
+function world(bookmarked = false): World {
   const main = new DatabaseSync(":memory:");
   main.exec("PRAGMA foreign_keys = ON");
   migrate(main, MAIN_MIGRATIONS);
@@ -168,8 +203,10 @@ function world(): World {
   const hostSql: string[] = [];
   const mainReplicaSql: string[] = [];
   const hostReplicaSql: string[] = [];
-  const mainD1 = recorded(main, mainSql, mainReplicaSql);
-  const hostD1 = recorded(host, hostSql, hostReplicaSql);
+  const mainBookmarks = bookmarked ? sessionBookmarks(MAIN_BOOKMARK_RANGE) : null;
+  const hostBookmarks = bookmarked ? sessionBookmarks(HOST_BOOKMARK_RANGE) : null;
+  const mainD1 = recorded(main, mainSql, mainReplicaSql, mainBookmarks);
+  const hostD1 = recorded(host, hostSql, hostReplicaSql, hostBookmarks);
   const hostTruth = sampledD1(hostD1, () => undefined);
   const apps = sqliteD1(new DatabaseSync(":memory:"));
   const clock = { now: NOW };
@@ -183,6 +220,8 @@ function world(): World {
     hostSql,
     hostReplicaSql,
     clock,
+    mainBookmarks,
+    hostBookmarks,
     plane: (options = {}) =>
       new RemoteControlPlane(
         {
@@ -374,8 +413,8 @@ async function prepare(plane: RemoteControlPlane, target: World, database: Datab
   return invite.token;
 }
 
-async function hostOnly(): Promise<Prepared> {
-  const target = world();
+async function hostOnly(bookmarked = false): Promise<Prepared> {
+  const target = world(bookmarked);
   const result = await run(
     target.plane().registerHost(OWNER, { hostId: HOST, name: HOST_NAME, ownerMembershipId: "membership-owner" }),
   );
@@ -949,6 +988,85 @@ async function truthHostCredentialsReadHost({ target }: Prepared) {
   );
 }
 
+function keptHostState(): HostStateStore {
+  const copies = new Map<string, HostStateSnapshot>();
+  const kept = (hostId: string) => {
+    const copy = copies.get(hostId) ?? { generation: 1, credential: null, sessions: {}, listing: null };
+    copies.set(hostId, copy);
+    return copy;
+  };
+  const keep = (hostId: string, entries: HostStateFill) => {
+    const copy = kept(hostId);
+    if (entries.credential) copy.credential = entries.credential;
+    if (entries.listing) copy.listing = entries.listing;
+    for (const session of entries.sessions ?? []) copy.sessions[session.value.session_id] = session;
+    if (entries.bookmark) copy.bookmark = entries.bookmark.value;
+    if (entries.hostBookmark) copy.hostBookmark = entries.hostBookmark.value;
+  };
+  return {
+    mode: "read",
+    read: (hostId) => Effect.sync(() => structuredClone(kept(hostId))),
+    fill: (hostId, _generation, _now, entries) => Effect.sync(() => keep(hostId, entries)),
+    invalidate: () => Effect.succeed(false),
+  };
+}
+
+function sessionResumeClaims(sessionId: string): RemoteResumeClaims {
+  return {
+    sessionId,
+    hostId: HOST,
+    userId: OWNER.id,
+    membershipId: "membership-owner",
+    role: "owner",
+    authEpoch: 1,
+    sessionExpiresAt: Math.floor(NOW / 1_000) + 86_400,
+  };
+}
+
+function bookmarksOutside(bookmarks: SessionBookmarks | null, range: string): string[] {
+  return (bookmarks?.opened ?? []).filter((opened) => isAccountBookmark(opened) && !opened.startsWith(`${range}-`));
+}
+
+function bookmarksOf(bookmarks: SessionBookmarks | null, range: string): string[] {
+  return (bookmarks?.opened ?? []).filter((opened) => opened.startsWith(`${range}-`));
+}
+
+async function hostCopyBookmarksStaySeparate() {
+  const { target } = await hostOnly(true);
+  seedSession(target.host, COPY_SESSION);
+  const hostState = keptHostState();
+  const claims = [hostResumeClaims(target.host), sessionResumeClaims(COPY_SESSION)];
+  const plane = () => target.plane({ write: true, hostState });
+  const filled = await attempt(plane().validateResumeClaimsBatch(claims));
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const mainOpened = target.mainBookmarks?.opened.length ?? 0;
+  const hostOpened = target.hostBookmarks?.opened.length ?? 0;
+  const replica = await attempt(plane().validateResumeClaimsBatch(claims));
+  const mainReplica = bookmarksOf(target.mainBookmarks, MAIN_BOOKMARK_RANGE).length;
+  const hostReplica = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length;
+  const hostOnMain = bookmarksOutside(target.mainBookmarks, MAIN_BOOKMARK_RANGE);
+  const mainOnHost = bookmarksOutside(target.hostBookmarks, HOST_BOOKMARK_RANGE);
+  check(
+    "host copy in write mode: the main D1 session gets only main bookmarks and the HOST_DB session gets only HOST_DB bookmarks",
+    filled.ok &&
+      replica.ok &&
+      (target.mainBookmarks?.opened.length ?? 0) > mainOpened &&
+      (target.hostBookmarks?.opened.length ?? 0) > hostOpened &&
+      mainReplica > 0 &&
+      hostReplica > 0 &&
+      hostOnMain.length === 0 &&
+      mainOnHost.length === 0,
+    {
+      filled: filled.ok ? filled.value : filled.code,
+      replica: replica.ok ? replica.value : replica.code,
+      mainOpened: target.mainBookmarks?.opened ?? [],
+      hostOpened: target.hostBookmarks?.opened ?? [],
+      hostOnMain,
+      mainOnHost,
+    },
+  );
+}
+
 async function unsetFlow() {
   const target = world();
   const plane = target.plane();
@@ -1106,6 +1224,10 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["validateResumeClaimsBatch (host truth)", truthHostCredentialsReadHost],
 ];
 
+const separateScenarios: [string, () => Promise<void>][] = [
+  ["host copy bookmarks (write mode)", hostCopyBookmarksStaySeparate],
+];
+
 await mkdir(OUT, { recursive: true });
 const scenarios: [string, () => Promise<void>][] = WRITE_BASELINE
   ? [["option unset", unsetFlow]]
@@ -1114,6 +1236,7 @@ const scenarios: [string, () => Promise<void>][] = WRITE_BASELINE
         name,
         async () => scenario(await hostOnly()),
       ]),
+      ...separateScenarios,
       ["option unset", unsetFlow],
     ];
 for (const [name, scenario] of scenarios) {

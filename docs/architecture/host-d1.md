@@ -520,6 +520,21 @@ functions, so they send the host header from this release.
 `withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
 main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
 
+### Host state copy
+
+The host state copy (`HostState`, `host-state-object.ts`) keeps the main D1 bookmark in `v1:bookmark`
+and the `HOST_DB` bookmark in `v1:host-bookmark`. `hostCopyRows` (`remote-control-plane.ts`) reads the
+host rows with the `HOST_DB` bookmark and the account rows (`auth_sessions`, server payments) with the
+main bookmark, and gives each bookmark back for its own database.
+
+- Without `hostTruthDatabase`, both databases are the main D1. The copy keeps one bookmark in
+  `v1:bookmark`, the newest of all 4 reads, as before. The SQL does not change.
+- With `hostTruthDatabase`, the copy reads a replica only when it has both bookmarks. A copy from
+  before this change has only `v1:bookmark`, so its first read is on the primary of each database.
+
+`bun run test:host-d1-write-host-reads` checks in `write` mode that the main D1 session gets only
+main bookmarks and the `HOST_DB` session gets only `HOST_DB` bookmarks.
+
 ### Test
 
 `bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
