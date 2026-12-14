@@ -768,6 +768,7 @@ function recordingTruthSource(calls: SourceCalls): HostTruthSourceStore {
         calls.sessions.push(hostId);
         return { state: "missing" };
       }),
+    hostSessions: () => Effect.succeed(null),
     start: () => Effect.succeed({ state: "deleted" }),
     end: (input) =>
       Effect.sync(() => {
