@@ -428,8 +428,8 @@ try {
   const productionCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCuts })].sort();
   const cutSetWithoutHost = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCutsWithoutHost })].sort();
   check(
-    "the host-d1-shadow member of the production TRUTH_ADD_BACK_CUTS adds no add-back cut",
-    productionCuts.split(",").includes("host-d1-shadow") &&
+    "the host-d1-compare member of the production TRUTH_ADD_BACK_CUTS adds no add-back cut",
+    productionCuts.split(",").includes("host-d1-compare") &&
       productionCutSet.length === 16 &&
       sameList(productionCutSet, cutSetWithoutHost),
     { productionCuts, cuts: productionCutSet },
@@ -438,7 +438,7 @@ try {
     "HOST_D1_MODE takes precedence over TRUTH_ADD_BACK_CUTS, and an empty HOST_D1_MODE uses TRUTH_ADD_BACK_CUTS",
     hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "shadow", TRUTH_ADD_BACK_CUTS: "host-d1-compare" }) === "shadow" &&
-      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "shadow" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: " host-d1-compare , list" }) === "compare" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off",
   );
@@ -455,11 +455,11 @@ try {
   const shadow = {
     DB: main,
     HOST_DB: countingD1(hosts, shadowCalls),
-    TRUTH_ADD_BACK_CUTS: productionCuts,
+    TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-shadow`,
     HOST_D1_BACKFILL_ROWS: "3",
   };
   check(
-    "the production TRUTH_ADD_BACK_CUTS selects shadow, and the request path keeps the main D1 handle",
+    "the production cuts with host-d1-shadow select shadow, and the request path keeps the main D1 handle",
     hostD1Mode(shadow) === "shadow" && hostD1Main(shadow) === main,
   );
   const runs: HostTick[] = [];
@@ -479,7 +479,7 @@ try {
     .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
     .first<{ truth: string; closed: number }>();
   check(
-    "the production TRUTH_ADD_BACK_CUTS (shadow) turns capture on and backfills each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
+    "the production cuts with host-d1-shadow turn capture on and backfill each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
     (await captureEnabled()) === 1 &&
       sourceRows > 3 &&
       runs.length > 1 &&
@@ -512,13 +512,13 @@ try {
   const compare = {
     DB: main,
     HOST_DB: countingD1(hosts, compareCalls),
-    TRUTH_ADD_BACK_CUTS: "list,host-d1-compare",
+    TRUTH_ADD_BACK_CUTS: productionCuts,
     HOST_D1_COMPARE_SAMPLE: "1",
     HOST_D1_BACKFILL_ROWS: "3",
   };
   const sampled = hostD1Main(compare);
   check(
-    "TRUTH_ADD_BACK_CUTS host-d1-compare selects compare, and the request path gets one sampled main D1 handle for each isolate",
+    "the production TRUTH_ADD_BACK_CUTS (host-d1-compare) selects compare, and the request path gets one sampled main D1 handle for each isolate",
     hostD1Mode(compare) === "compare" && sampled !== main && hostD1Main(compare) === sampled,
   );
   const hostRead = "SELECT host_id, name FROM remote_hosts WHERE host_id = ?1";
@@ -545,6 +545,13 @@ try {
         .all<{ tables: string }>()
     ).results.map((row) => row.tables);
 
+  const backfillEpochs = async () =>
+    (
+      await hosts
+        .prepare("SELECT DISTINCT epoch FROM host_d1_backfill WHERE phase = 'done' ORDER BY epoch")
+        .all<{ epoch: number }>()
+    ).results.map((row) => String(row.epoch));
+  const shadowEpochs = await backfillEpochs();
   await sampleReads();
   const queuedCompares = await pendingCompares();
   check(
@@ -554,6 +561,12 @@ try {
   );
   now += 60_000;
   const firstCompare = await Effect.runPromise(tickHostD1(compare, now));
+  const compareEpochs = await backfillEpochs();
+  check(
+    "a switch from shadow to compare keeps the backfill epoch, so the copy does not start again",
+    shadowEpochs.length === 1 && sameList(compareEpochs, shadowEpochs),
+    { shadowEpochs, compareEpochs },
+  );
   const sameCounts = await compareCounts();
   const firstDifferences = await hosts
     .prepare("SELECT count(*) AS n FROM host_d1_compare_differences")
