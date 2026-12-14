@@ -6,6 +6,7 @@ import type {
   ConversationMessage,
   ConversationPage,
   ConversationPageAnchor,
+  ConversationPageInfo,
   ConversationSearchPage,
   ConversationSnapshot,
   SentMessageStats,
@@ -61,6 +62,10 @@ export interface ConversationMarkerExclusions {
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
   excludeDashboardPageEvents?: boolean;
+}
+
+export interface ConversationPageOptions extends ConversationMarkerExclusions {
+  history?: "exact" | "cursor";
 }
 
 interface ThreadExtent {
@@ -230,15 +235,19 @@ export class ConversationQueries {
     return row ? requiredStringColumn(row, "turn_id") : null;
   }
 
-  #snapshot(agentId: string, threadId: string, readRows: () => DynamicRecord[]): ConversationSnapshot {
-    const thread = decodeConversationThreadRow(
-      this.#core.connection
-        .prepare(
+  #thread(agentId: string, threadId: string) {
+    return decodeConversationThreadRow(
+      this.#core
+        .statement(
           `SELECT active_turn_id, last_event_sequence
            FROM projection_threads WHERE thread_id = ? AND agent_id = ?`,
         )
         .get(threadId, agentId),
     );
+  }
+
+  #snapshot(agentId: string, threadId: string, readRows: () => DynamicRecord[]): ConversationSnapshot {
+    const thread = this.#thread(agentId, threadId);
     return {
       agentId,
       threadId,
@@ -475,35 +484,55 @@ export class ConversationQueries {
     return rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 
+  readConversationMetadata(agentId: string, threadId: string | null, options: ConversationMarkerExclusions) {
+    const thread = threadId ? this.#thread(agentId, threadId) : null;
+    const extent = thread && threadId ? this.#threadExtent(threadId, options) : null;
+    return {
+      agentId,
+      threadId,
+      activeTurnId: thread?.active_turn_id ?? null,
+      revision: thread?.last_event_sequence ?? 0,
+      messageCount: extent?.keyedCount ?? 0,
+      oldestAt: extent?.oldestAt ?? null,
+    };
+  }
+
+  #readWindow(
+    agentId: string,
+    threadId: string | null,
+    anchor: ConversationPageAnchor,
+    requestedLimit: number,
+    options: ConversationMarkerExclusions,
+  ): { snapshot: ConversationSnapshot; rows: DynamicRecord[] } {
+    const limit = threadId ? pageLimit(requestedLimit) : 0;
+    const thread = threadId ? this.#thread(agentId, threadId) : null;
+    const rows = thread && threadId ? this.#conversationPageRows(threadId, anchor, limit, options) : [];
+    return {
+      snapshot: {
+        agentId,
+        threadId,
+        activeTurnId: thread?.active_turn_id ?? null,
+        revision: thread?.last_event_sequence ?? 0,
+        messages: rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json"))),
+      },
+      rows,
+    };
+  }
+
+  readLatestConversation(agentId: string, threadId: string | null, limit = PAGE_MESSAGE_LIMIT): ConversationSnapshot {
+    return this.#readWindow(agentId, threadId, { type: "latest" }, limit, {}).snapshot;
+  }
+
   readConversationPage(
     agentId: string,
     threadId: string | null,
     anchor: ConversationPageAnchor = { type: "latest" },
     requestedLimit = 50,
-    options: ConversationMarkerExclusions = {},
+    options: ConversationPageOptions = {},
   ): ConversationPage {
-    const emptyPage = {
-      agentId,
-      threadId,
-      activeTurnId: null,
-      revision: 0,
-      messages: [],
-      references: {},
-      pageInfo: { hasOlder: false, olderCursor: null },
-    };
-    if (!threadId) return emptyPage;
-    const limit = pageLimit(requestedLimit);
-    const thread = decodeConversationThreadRow(
-      this.#core
-        .statement(
-          `SELECT active_turn_id, last_event_sequence
-           FROM projection_threads WHERE thread_id = ? AND agent_id = ?`,
-        )
-        .get(threadId, agentId),
-    );
-    if (!thread) return emptyPage;
-    const rows = this.#conversationPageRows(threadId, anchor, limit, options);
-    const messages = rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+    const { snapshot, rows } = this.#readWindow(agentId, threadId, anchor, requestedLimit, options);
+    if (!threadId) return { ...snapshot, references: {}, pageInfo: { hasOlder: false, olderCursor: null } };
+    const { messages } = snapshot;
     const messageIds = new Set(messages.map((message) => message.id));
     const referenceIdSet = new Set<string>();
     for (const message of messages) {
@@ -528,26 +557,36 @@ export class ConversationQueries {
         );
       }
     }
+    return {
+      ...snapshot,
+      references,
+      pageInfo: this.#pageInfo(threadId, rows, anchor, options),
+    };
+  }
+
+  #pageInfo(
+    threadId: string,
+    rows: readonly DynamicRecord[],
+    anchor: ConversationPageAnchor,
+    options: ConversationPageOptions,
+  ): ConversationPageInfo {
     const first = rows[0];
-    const older = !first
-      ? { count: 0, oldestAt: null }
-      : anchor.type === "latest"
+    if (!first) return { hasOlder: false, olderCursor: null };
+    if (options.history === "cursor") {
+      const cursor = conversationRowCursor(first);
+      const hasOlder = this.#hasMessage(threadId, cursor, "<", options);
+      return { hasOlder, olderCursor: hasOlder ? encodePageCursor(cursor) : null };
+    }
+    const older =
+      anchor.type === "latest"
         ? this.#latestRowsBefore(threadId, rows, options)
         : this.#conversationRowsBefore(threadId, conversationRowCursor(first), options);
     const hasOlder = older.count > 0;
     return {
-      agentId,
-      threadId,
-      activeTurnId: thread?.active_turn_id ?? null,
-      revision: thread?.last_event_sequence ?? 0,
-      messages,
-      references,
-      pageInfo: {
-        hasOlder,
-        olderCursor: hasOlder && first ? encodePageCursor(conversationRowCursor(first)) : null,
-        ...(hasOlder ? { olderCount: older.count } : {}),
-        ...(older.oldestAt ? { oldestAt: older.oldestAt } : {}),
-      },
+      hasOlder,
+      olderCursor: hasOlder ? encodePageCursor(conversationRowCursor(first)) : null,
+      ...(hasOlder ? { olderCount: older.count } : {}),
+      ...(older.oldestAt ? { oldestAt: older.oldestAt } : {}),
     };
   }
 
@@ -556,24 +595,33 @@ export class ConversationQueries {
     return row ? encodePageCursor(conversationRowCursor(row)) : null;
   }
 
-  conversationCountBefore(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): number {
+  conversationHasBefore(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): boolean {
     const row = this.#messageOrderRow(threadId, messageId);
-    return row ? this.#conversationRowsBefore(threadId, conversationRowCursor(row), options).count : 0;
+    return row !== null && this.#hasMessage(threadId, conversationRowCursor(row), "<", options);
   }
 
   conversationHasAfter(threadId: string, messageId: string, options: ConversationMarkerExclusions = {}): boolean {
     const row = this.#messageOrderRow(threadId, messageId);
-    if (!row) return false;
+    return row !== null && this.#hasMessage(threadId, conversationRowCursor(row), ">", options);
+  }
+
+  #hasMessage(
+    threadId: string,
+    cursor: ConversationPageCursor,
+    comparison: "<" | ">",
+    options: ConversationMarkerExclusions,
+  ): boolean {
     const next = databaseRow(
       this.#core
         .statement(
           `${ORDERED_THREAD_MESSAGES}
            SELECT 1 AS found FROM ordered
-           WHERE (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)
+           WHERE (${ORDER_KEY_COLUMNS}) ${comparison} (?, ?, ?, ?, ?, ?, ?)
            ${conversationMarkerSqlFilter(options)}
+           ORDER BY ${comparison === "<" ? ORDER_KEY_DESC : ORDER_KEY_COLUMNS}
            LIMIT 1`,
         )
-        .get(threadId, ...pageKeyValues(conversationRowCursor(row))),
+        .get(threadId, ...pageKeyValues(cursor)),
     );
     return next !== null;
   }

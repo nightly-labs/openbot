@@ -520,6 +520,21 @@ functions, so they send the host header from this release.
 `withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
 main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
 
+### Host state copy
+
+The host state copy (`HostState`, `host-state-object.ts`) keeps the main D1 bookmark in `v1:bookmark`
+and the `HOST_DB` bookmark in `v1:host-bookmark`. `hostCopyRows` (`remote-control-plane.ts`) reads the
+host rows with the `HOST_DB` bookmark and the account rows (`auth_sessions`, server payments) with the
+main bookmark, and gives each bookmark back for its own database.
+
+- Without `hostTruthDatabase`, both databases are the main D1. The copy keeps one bookmark in
+  `v1:bookmark`, the newest of all 4 reads, as before. The SQL does not change.
+- With `hostTruthDatabase`, the copy reads a replica only when it has both bookmarks. A copy from
+  before this change has only `v1:bookmark`, so its first read is on the primary of each database.
+
+`bun run test:host-d1-write-host-reads` checks in `write` mode that the main D1 session gets only
+main bookmarks and the `HOST_DB` session gets only `HOST_DB` bookmarks.
+
 ### Test
 
 `bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
@@ -1211,14 +1226,39 @@ it finds, `#hostChanged` invalidates the host state and can queue a retry. So in
 reads the `HOST_DB` primary with `hostTruthPrimary`, as the other reads that decide a write do.
 Without the option it reads `dependencies.database` as before.
 
+These reads read only host tables and have their own replica and primary steps. In `write` mode
+they read `HOST_DB`:
+
+- The `remote_hosts` read of `signalHostsHomedElsewhere`: first a `HOST_DB` replica, then the
+  `HOST_DB` primary for each host that the replica finds. The primary step confirms each result,
+  and the function writes nothing.
+- The `remote_hosts` read of `ingressHome`: first a `HOST_DB` replica, then the `HOST_DB` primary
+  when the replica has no row. The result only fills the route cache, as `routeHost` does.
+- `SESSION_HOST_CANDIDATES_SQL` of `#sessionHostsFor` (`remote_sessions` and `remote_memberships`):
+  first a `HOST_DB` replica, then the `HOST_DB` primary for the sessions that the replica does not
+  find. The result only selects the host state objects to ask, and their answer decides if the
+  session is valid.
+- The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`): a `HOST_DB` replica, as the
+  main D1 replica before. The host truth gives the owner, the epoch, the token hash, the device key
+  and the Signal home, and these values replace the values of the row.
+- The `remote_sessions` read of `#sessionHost` decides a write: `#endObjectSession` ends the session
+  on that host, invalidates the host state and sends the auth events. So in `write` mode it reads
+  only the `HOST_DB` primary and opens no `HOST_DB` replica session.
+
+Without the option, each read uses the main D1 with the same SQL, the same order and the same
+replica and primary steps as before.
+
 `bun run test:host-d1-write-host-reads` (`apps/auth-api/scripts/host-d1-write-host-reads-e2e.ts`)
 runs these functions with two databases. The host rows are only on `HOST_DB`, and the main D1 has
 no host rows. With the option, each check fails when the result is not the `HOST_DB` data or when
-the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary read of
-`routeHost`. The `licenseChanged` check runs in a `GET` request session and fails when the owner
-hosts read goes to the main D1 or to a `HOST_DB` replica session. Without the option, the test runs the same functions, sees no statement on the host
-database, and compares the main SQL with `host-d1-write-host-reads.unset.json`. `--write-baseline`
-writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
+the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary step of
+`routeHost`, `signalHostsHomedElsewhere`, `ingressHome` and `#sessionHostsFor` (through
+`issueSessionTicket`), and the `HOST_DB` primary fallback of `validateResumeClaimsBatch` after the
+replica read of `#truthHosts`. The `licenseChanged` check and the `endSession` check of
+`#sessionHost` run in a `GET` request session and fail when the read goes to the main D1 or to a
+`HOST_DB` replica session. Without the option, the test runs the same functions, sees no statement
+on the host database, and compares the main SQL with `host-d1-write-host-reads.unset.json`.
+`--write-baseline` writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
 
 Still blocked:
 
@@ -1229,13 +1269,6 @@ Still blocked:
   outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
   `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
   `#activeMembersChanged`.
-- The reads that read only host tables on the main D1 with their own replica and primary
-  fallback: the `remote_hosts` reads of `signalHostsHomedElsewhere` and `ingressHome`, the
-  `remote_sessions` read of `#sessionHost`, and `SESSION_HOST_CANDIDATES_SQL` of
-  `#sessionHostsFor`. The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`) reads a
-  main D1 replica. Each needs its own decision about the `HOST_DB` replica and primary, so they
-  are not a change of the database only. In `write` mode, a row that a function writes to
-  `HOST_DB` is not in these reads until they read `HOST_DB`.
 - The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
   `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
   each mode. The mode switch changes this wiring.

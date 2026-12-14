@@ -293,6 +293,9 @@ export const messages = {
     many: "{count} مهمةً دورية مضبوطة",
     other: "{count} مهمة دورية مضبوطة",
   },
+  "agentSettings.checkIn.label": "يتابع من تلقاء نفسه",
+  "agentSettings.checkIn.routineName": "متابعة",
+  "agentSettings.checkIn.failed": "تعذّر تغيير المتابعة. حاول مرة أخرى.",
   "agentSettings.runtime.workspaceNote":
     "يحصر خيار «مساحة العمل فقط» الكتابة في مساحة عمل هذا الوكيل والمجلد المشترك والمجلدات المؤقتة. وتبقى القراءة والشبكة متاحتين.",
   "agentSettings.runtime.workspaceEnforcedCommand": "الأمر الذي يجب أن يكتب خارجها يسألك أولًا.",

@@ -123,6 +123,7 @@ import type { SkillLearningPreferenceStore } from "../skill-learning-preference-
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import type { TeamStore } from "../team-store";
 import type { VaultService } from "../vault-service";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import type { VoiceOperationError } from "../voice-model-service";
 import type { WorkflowFileExporter } from "../workflow-file-export";
 import type { WorkflowFoldersService } from "../workflow-folders-service";
@@ -181,6 +182,7 @@ type TeamApiAgentMethods = Pick<
   | "resolveAvatar"
   | "readConversation"
   | "readConversationFor"
+  | "readConversationMetadataFor"
   | "readConversationPageFor"
   | "searchConversationMessages"
   | "searchConversationFiles"
@@ -578,6 +580,7 @@ export interface TeamApiAdmin {
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   promptSuggestions?: PromptSuggestionsControl;
+  voiceAudio?: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   googleAppsUsage?: GoogleAppsUsageControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;

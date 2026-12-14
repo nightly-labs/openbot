@@ -386,6 +386,11 @@ export const messages = defineMessages("provider", {
   "provider.settings.promptSuggestionsDescription":
     "After a Claude or Codex reply, the composer shows a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
   "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
+  "provider.settings.voice": "Voice",
+  "provider.settings.voiceAudio": "Send voice as audio",
+  "provider.settings.voiceAudioDescription":
+    "In a voice conversation, the model hears your recording, not only the transcript. The recording is sent with the transcript, so the model can correct errors in the transcript.",
+  "provider.settings.voiceAudioLoadFailed": "Could not load the voice setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
   "provider.settings.claudeUserSetupDescription":

@@ -245,6 +245,9 @@ export const messages = {
     one: "{count} eingerichtet",
     other: "{count} eingerichtet",
   },
+  "agentSettings.checkIn.label": "Meldet sich selbst",
+  "agentSettings.checkIn.routineName": "Check-in",
+  "agentSettings.checkIn.failed": "Check-in konnte nicht geändert werden. Versuche es erneut.",
   "agentSettings.runtime.workspaceNote":
     "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen und Netzwerkzugriff bleiben verfügbar.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Ein Befehl, der außerhalb schreiben muss, fragt dich zuerst.",

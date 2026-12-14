@@ -244,6 +244,9 @@ export const messages = {
     one: "{count} definida",
     other: "{count} definidas",
   },
+  "agentSettings.checkIn.label": "Verifica por conta própria",
+  "agentSettings.checkIn.routineName": "Verificação",
+  "agentSettings.checkIn.failed": "Não foi possível alterar a verificação. Tente novamente.",
   "agentSettings.runtime.workspaceNote":
     "Somente o espaço de trabalho limita as gravações ao espaço de trabalho deste agente, à pasta compartilhada e às pastas temporárias. A leitura e a rede continuam disponíveis.",
   "agentSettings.runtime.workspaceEnforcedCommand":

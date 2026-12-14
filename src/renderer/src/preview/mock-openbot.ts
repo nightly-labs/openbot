@@ -212,6 +212,7 @@ import {
   type ServerAuditEntry,
   type SetAgentAvatarInput,
   type SetMessageReactionInput,
+  type SetVoiceAudioInput,
   type SharedTable,
   SIDEBAR_PEOPLE_SECTION_ID,
   SIDEBAR_UNASSIGNED_SECTION_ID,
@@ -585,6 +586,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
+  let voiceAudioProviders: string[] = [];
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
   let contextCompactionSizes: ContextCompactionSizes = {
@@ -1664,10 +1666,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     computerUse: {
       getState: async () => computerUseState(),
+      hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
+      reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {
         grantedComputerUsePermissions.add(permission);
         return computerUseState();
       },
+      setPermissionGuideVisible: async () => undefined,
       closePermissionHelp: async () => undefined,
       getPermissionApp: async () => null,
       startPermissionAppDrag: async () => undefined,
@@ -4026,6 +4031,19 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (typeof enabled !== "boolean") throw new Error("Invalid prompt suggestions setting.");
         promptSuggestions = { enabled };
         return clone(promptSuggestions);
+      },
+      getVoiceAudio: async () => ({
+        available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+        enabled: [...voiceAudioProviders],
+      }),
+      setVoiceAudio: async ({ provider, enabled }: SetVoiceAudioInput) => {
+        voiceAudioProviders = enabled
+          ? [...new Set([...voiceAudioProviders, provider])]
+          : voiceAudioProviders.filter((candidate) => candidate !== provider);
+        return {
+          available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+          enabled: [...voiceAudioProviders],
+        };
       },
       getMediaApprovalCredits: async () => clone(mediaApprovalCredits),
       setMediaApprovalCredits: async (update) => {
