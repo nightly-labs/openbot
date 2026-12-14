@@ -113,6 +113,7 @@ export interface EmailModel {
   pictureUrl(id: string): string | null;
   readonly canSuggest: boolean;
   readonly canUseFiles: boolean;
+  readonly canPreviewPdf: boolean;
   readonly canReorder: boolean;
   reorderTags(tagIds: string[]): void;
   reorderFolders(accountId: string, paths: string[]): void;
@@ -152,6 +153,7 @@ export interface EmailModel {
   discardDraft(draft: string): void;
   closeDraft(draft: string): void;
   suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
+  previewPdf(accountId: string, ref: EmailMessageRef, part: string): Promise<EmailPdfPreview | null>;
   saveAttachment(accountId: string, ref: EmailMessageRef, part: string): Promise<void>;
   inlinePictureUrl(accountId: string, ref: EmailMessageRef, part: string): string | null;
   addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
@@ -604,7 +606,13 @@ export function replyAllAddresses(
   return addresses.slice(0, EMAIL_LIMITS.recipients);
 }
 
+export interface EmailPdfPreview {
+  url: string;
+  release(): void;
+}
+
 export interface EmailThreadFile {
+  pdf: boolean;
   key: string;
   ref: EmailMessageRef;
   part: string;
@@ -620,7 +628,8 @@ export function threadFiles(messages: readonly EmailMessage[]): EmailThreadFile[
       const key = `${message.ref.folderPath}\u001f${message.ref.uid}\u001f${part}\u001f${file.name}`;
       const same = file.name === "" ? key : `${file.name}\u001f${file.size}`;
       if (files.has(same)) continue;
-      files.set(same, { key, ref: message.ref, part, name: file.name, size: file.size });
+      const pdf = /^application\/pdf(?:;|$)/iu.test(file.type) || /\.pdf$/iu.test(file.name);
+      files.set(same, { key, ref: message.ref, part, name: file.name, size: file.size, pdf });
     }
   return [...files.values()].reverse();
 }
