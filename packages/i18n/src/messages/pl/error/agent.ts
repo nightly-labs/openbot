@@ -231,6 +231,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows zwrócił pusty obraz. Poproś użytkownika, aby odblokował komputer i zamknął chronione treści. Przechwytywanie ekranu może też blokować zasada organizacji.",
   "error.agent.screenCaptureFailed": "Przechwycenie ekranu nie powiodło się. Spróbuj ponownie.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot nie może ustalić, który monitor przechwycił system. Zamiast tego dołącz zrzut ekranu do czatu.",
   "error.agent.terminalNoAgent": "Folderu tego agenta nie ma na tym komputerze.",
   "error.agent.terminalFailed": "Nie udało się uruchomić terminala.",
   "error.agent.retryUnavailable": "Tej tury nie można teraz ponowić.",

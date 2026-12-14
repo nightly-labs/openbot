@@ -208,6 +208,7 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows ให้ภาพว่างเปล่า ขอให้ผู้ใช้ปลดล็อกคอมพิวเตอร์และปิดเนื้อหาที่มีการป้องกัน นโยบายขององค์กรก็อาจหยุดการจับภาพหน้าจอได้เช่นกัน",
   "error.agent.screenCaptureFailed": "จับภาพหน้าจอไม่สำเร็จ ลองอีกครั้ง",
+  "error.agent.screenCaptureMonitorUnknown": "OpenBot ไม่รู้ว่าระบบจับภาพจอภาพใด แนบภาพหน้าจอในแชทแทน",
   "error.agent.terminalNoAgent": "โฟลเดอร์ของเอเจนต์นี้ไม่ได้อยู่บนคอมพิวเตอร์เครื่องนี้",
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
   "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",

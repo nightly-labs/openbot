@@ -228,6 +228,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows boş bir görüntü verdi. Kullanıcıdan bilgisayarın kilidini açmasını ve korumalı içeriği kapatmasını isteyin. Bir kuruluş ilkesi de ekran yakalamayı engelleyebilir.",
   "error.agent.screenCaptureFailed": "Ekran yakalama başarısız oldu. Tekrar deneyin.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot, sistemin hangi monitörü yakaladığını belirleyemiyor. Bunun yerine sohbete bir ekran görüntüsü ekleyin.",
   "error.agent.terminalNoAgent": "Bu ajanın klasörü bu bilgisayarda değil.",
   "error.agent.terminalFailed": "Terminal başlatılamadı.",
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",

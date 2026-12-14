@@ -40,7 +40,14 @@ interface ScreenAskOptions {
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   showInDock: (target: ScreenAskTarget, displayId: number) => boolean;
-  reportFailure: (reason: "permission" | "capture" | "send") => void;
+  reportFailure: (reason: ScreenAskFailure) => void;
+}
+
+export type ScreenAskFailure = "permission" | "capture" | "monitor" | "send";
+
+function captureFailure(reason: string): ScreenAskFailure {
+  if (reason === sourceText("error.agent.screenCapturePermissionMissing")) return "permission";
+  return reason === sourceText("error.agent.screenCaptureMonitorUnknown") ? "monitor" : "capture";
 }
 
 interface SelectionWindow {
@@ -214,7 +221,7 @@ export class ScreenAskWindowController {
       target: null,
     };
     this.#selection = entry;
-    const deadline = setTimeout(() => this.#fail(entry, false), STARTUP_LIMIT_MS);
+    const deadline = setTimeout(() => this.#fail(entry, "capture"), STARTUP_LIMIT_MS);
     let shown = false;
     window.once("show", () => {
       clearTimeout(deadline);
@@ -226,7 +233,7 @@ export class ScreenAskWindowController {
       this.#forget();
       if (!shown) this.#options.reportFailure("capture");
     });
-    window.webContents.once("render-process-gone", () => this.#fail(entry, false));
+    window.webContents.once("render-process-gone", () => this.#fail(entry, "capture"));
     window.on("blur", () => {
       if (this.#selection !== entry || entry.target || !window.isVisible()) return;
       if (entry.sending) window.hide();
@@ -236,13 +243,13 @@ export class ScreenAskWindowController {
       concurrency: 2,
       discard: true,
     });
-    void Effect.runPromise(prepare, { signal: entry.abort.signal }).catch(() => this.#fail(entry, false));
+    void Effect.runPromise(prepare, { signal: entry.abort.signal }).catch(() => this.#fail(entry, "capture"));
   }
 
-  #fail(entry: SelectionWindow, permission: boolean): void {
+  #fail(entry: SelectionWindow, reason: ScreenAskFailure): void {
     if (this.#selection !== entry) return;
     this.close();
-    this.#options.reportFailure(permission ? "permission" : "capture");
+    this.#options.reportFailure(reason);
   }
 
   readonly #capture = Effect.fn("ScreenAsk.capture")(function* (
@@ -255,7 +262,7 @@ export class ScreenAskWindowController {
     const result = yield* captureDisplay(String(display.id)).pipe(Effect.result);
     if (entry !== this.#selection || !entry.snapshot) return;
     if (result._tag === "Failure") {
-      this.#fail(entry, result.failure.reason === sourceText("error.agent.screenCapturePermissionMissing"));
+      this.#fail(entry, captureFailure(result.failure.reason));
       return;
     }
     const point = screen.getCursorScreenPoint();

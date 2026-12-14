@@ -189,8 +189,12 @@ export function aboveAppsScreenSupport(): AboveAppsSupport | undefined {
   return app.isPackaged && process.env.DISPLAY && runsOnWayland() ? "restart" : "unsupported";
 }
 
+export function inWaylandSession(environment: NodeJS.ProcessEnv): boolean {
+  return Boolean(environment.WAYLAND_DISPLAY?.trim() || environment.XDG_SESSION_TYPE === "wayland");
+}
+
 function onXWayland(): boolean {
-  return usesX11Windows() && Boolean(process.env.WAYLAND_DISPLAY?.trim() || process.env.XDG_SESSION_TYPE === "wayland");
+  return usesX11Windows() && inWaylandSession(process.env);
 }
 
 function aboveAppsXWaylandChosen(userDataPath: string): boolean {

@@ -17,6 +17,7 @@ const MAX_CAPTURE_PIXELS = 4_194_304;
 const MAX_SELECTION_PIXELS = 4096 * 2160;
 const MAX_LISTED_WINDOWS = 100;
 const WINDOW_THUMBNAIL_SIZE = { width: 1920, height: 1920 };
+const SHAPE_TOLERANCE = 0.01;
 
 export interface CaptureImage {
   isEmpty(): boolean;
@@ -45,6 +46,7 @@ export interface ScreenCapturerOptions {
   screenAccess: () => string;
   displays: () => CaptureDisplay[];
   primaryDisplayId: () => number;
+  waylandSession: boolean;
   getSources: (options: {
     types: Array<"screen" | "window">;
     thumbnailSize: { width: number; height: number };
@@ -93,6 +95,16 @@ function regionPixels(
     width: Math.max(1, Math.min(image.width - x, Math.round(region.width * scaleX))),
     height: Math.max(1, Math.min(image.height - y, Math.round(region.height * scaleY))),
   };
+}
+
+function unidentifiedSource(sources: CaptureSource[]): CaptureSource | undefined {
+  const [source] = sources;
+  return sources.length === 1 && source?.display_id === "" ? source : undefined;
+}
+
+function sameShape(image: { width: number; height: number }, display: CaptureDisplay): boolean {
+  const expected = display.bounds.width / display.bounds.height;
+  return Math.abs(image.width / image.height - expected) <= expected * SHAPE_TOLERANCE;
 }
 
 function bounded(image: CaptureImage): CaptureImage {
@@ -183,7 +195,8 @@ export class ScreenCapturer implements ScreenCaptureHost {
     const sources = yield* this.#sources(["screen"], nativeSize(display));
     const source =
       sources.find(({ display_id }) => display_id === String(display.id)) ??
-      (displays.length === 1 && sources.length === 1 ? sources[0] : undefined);
+      (displays.length === 1 && sources.length === 1 ? sources[0] : undefined) ??
+      (output === "selection" ? yield* this.#selectionSource(display, displays, sources) : undefined);
     if (!source) return yield* this.#noScreenSource(display, sources);
     const image = yield* this.#nonEmpty(source.thumbnail);
     const name = display.label || source.name;
@@ -224,6 +237,27 @@ export class ScreenCapturer implements ScreenCaptureHost {
       try: () => this.#options.getSources({ types, thumbnailSize }),
       catch: captureFailed("sources"),
     });
+  }
+
+  #selectionSource(
+    display: CaptureDisplay,
+    displays: CaptureDisplay[],
+    sources: CaptureSource[],
+  ): Effect.Effect<CaptureSource | undefined, ScreenCaptureFailed> {
+    const source = unidentifiedSource(sources);
+    if (this.#options.platform !== "linux" || !this.#options.waylandSession || !source || source.thumbnail.isEmpty()) {
+      return Effect.succeed(undefined);
+    }
+    const size = source.thumbnail.getSize();
+    const matches = displays.filter((candidate) => sameShape(size, candidate));
+    if (matches.length === 1 && matches[0]?.id === display.id) return Effect.succeed(source);
+    logger.warn("The screen source has no display id, and its shape does not identify the display.", {
+      displayId: String(display.id),
+      displayIds: displays.map(({ id }) => String(id)),
+      matchingDisplayIds: matches.map(({ id }) => String(id)),
+      sourceSize: size,
+    });
+    return Effect.fail(failure(sourceText("error.agent.screenCaptureMonitorUnknown")));
   }
 
   #noScreenSource(display: CaptureDisplay, sources: CaptureSource[]): Effect.Effect<never, ScreenCaptureFailed> {
