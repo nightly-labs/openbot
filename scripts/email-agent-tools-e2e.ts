@@ -163,7 +163,11 @@ interface Calls {
 }
 
 const calls: Calls = { list: 0, thread: 0, apply: [], sent: [], drafts: [] };
-const live: { enabled: boolean; sendError: "auth" | null } = { enabled: true, sendError: null };
+const live: { enabled: boolean; sendError: "auth" | null; staleTotals: boolean } = {
+  enabled: true,
+  sendError: null,
+  staleTotals: false,
+};
 
 const setup: {
   folders: EmailFolder[];
@@ -207,6 +211,7 @@ const overview = (): EmailOverview => ({
     const inside = store.filter(
       (stored) => stored.accountId === entry.accountId && stored.ref.folderPath === entry.path,
     );
+    if (live.staleTotals) return { ...entry, total: 0, unread: 0 };
     return { ...entry, total: inside.length, unread: inside.filter((stored) => stored.message.unread).length };
   }),
   tags: setup.tags,
@@ -839,6 +844,11 @@ try {
     const full = await organize({ action: "delete_folder", mailbox: SUPPORT.address, folder: "Clients" });
     assert.equal(full.ok, false);
     assert.match(full.text, /has 1 emails/u);
+    live.staleTotals = true;
+    const stale = await organize({ action: "delete_folder", mailbox: SUPPORT.address, folder: "Clients" });
+    live.staleTotals = false;
+    assert.equal(stale.ok, false);
+    assert.match(stale.text, /has new emails/u);
     const system = await organize({ action: "rename_folder", mailbox: SUPPORT.address, folder: "inbox", name: "Old" });
     assert.match(system.text, /system folder/u);
     assert.equal(
@@ -1010,6 +1020,8 @@ try {
     const result = await plan({ replyTo: orderId, text: "Second try." });
     assert.equal(result.kind, "confirm");
     if (result.kind !== "confirm") return;
+    const many = Array.from({ length: 50 }, (_, index) => `person-${index}-${"x".repeat(40)}@example.test`);
+    assert.equal(emailSendCardSpec({ ...result.card, cc: many }), null, "a card hid part of the recipients");
     const card = showCard(result.card, result.letter, true);
     live.sendError = "auth";
     const message = await refused(press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER));

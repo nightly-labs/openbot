@@ -767,12 +767,13 @@ export function emailSendCardSpec(card: EmailSendCard): UiBlockSpec | null {
   const fence = "`".repeat(Math.max(3, ...[...card.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
   const preview = `${fence}text\n${card.text}\n${fence}`;
   if (preview.length > UI_BLOCK_LIMITS.preview) return null;
+  if (fields.some(([, value]) => value.length > UI_BLOCK_LIMITS.text)) return null;
   return normalizeUiBlockSpec({
     type: "confirm",
     title: sourceText("status.agent.gmailSend.title"),
     fields: fields
       .filter(([, value]) => value.trim() !== "")
-      .map(([label, value]) => ({ label: sourceText(label), value: value.slice(0, UI_BLOCK_LIMITS.text) })),
+      .map(([label, value]) => ({ label: sourceText(label), value })),
     preview,
     actions: [
       { id: EMAIL_SEND_ACTION_ID, label: sourceText("status.agent.gmailSend.send"), style: "primary", confirm: true },
@@ -1395,9 +1396,13 @@ function organize(email: AgentEmail, overview: EmailOverview, input: z.infer<typ
     ).length;
     if (children > 0)
       return openBotToolFailure(`${folder.path} has ${children} folders in it. Delete or move them first.`);
-    if (folder.total > 0)
+    const inside =
+      folder.total > 0
+        ? folder.total
+        : (yield* email.list({ accountId: account.id, folderPath: folder.path, query: "" })).threads.length;
+    if (inside > 0)
       return openBotToolFailure(
-        `${folder.path} has ${folder.total} emails. Move them to another folder first, or ask the user to delete the folder on the Email page.`,
+        `${folder.path} has ${folder.total > 0 ? folder.total : "new"} emails. Move them to another folder first, or ask the user to delete the folder on the Email page.`,
       );
     return yield* apply({ kind: "folder-delete", accountId: account.id, path: folder.path }, {});
   });

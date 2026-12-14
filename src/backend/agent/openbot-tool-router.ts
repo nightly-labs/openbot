@@ -1554,7 +1554,9 @@ export class OpenBotToolRouter {
     if (plan.kind === "result") return plan.response;
     const spec = emailSendCardSpec(plan.card);
     if (!spec)
-      return openBotToolFailure("The email is too long to show. Make the text shorter, or save it as a draft.");
+      return openBotToolFailure(
+        "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
+      );
     const { letter } = plan;
     this.#attention.surfaceUiBlock(client, request, {
       blockId: randomUUID(),
