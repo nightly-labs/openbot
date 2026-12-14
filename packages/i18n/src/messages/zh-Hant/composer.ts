@@ -142,6 +142,7 @@ export const messages = {
   "composer.voice.prepareFailed": "無法準備語音模型。請重試。",
   "composer.voice.noSpeechRecorded": "未錄到語音。",
   "composer.voice.noSpeechDetected": "沒有聽到語音。",
+  "composer.voice.transcriptTooShort": "此錄音只轉寫了一小部分。",
   "composer.voice.silentMicrophone": "麥克風「{microphone}」沒有傳來聲音。",
   "composer.voice.silentMicrophoneUnnamed": "麥克風沒有傳來聲音。",
   "composer.voice.silentMicrophoneHelp.mac":
