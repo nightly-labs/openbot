@@ -174,6 +174,11 @@ export function messageContentBlocks(body: string, streaming = false): MessageCo
       index += 1;
       continue;
     }
+    if (isListItemContent(lines[index] ?? "", textLines)) {
+      textLines.push(...lines.slice(index, table.nextIndex));
+      index = table.nextIndex;
+      continue;
+    }
 
     flushText();
     blocks.push(table.block);
@@ -326,6 +331,32 @@ function parseTableAt(
     },
     nextIndex,
   };
+}
+
+const LIST_ITEM_LINE = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+)\S/u;
+const THEMATIC_BREAK_LINE = /^\s*([-*_])(?:\s*\1){2,}\s*$/u;
+const INDENTED_CODE_DEPTH = 4;
+
+function leadingSpaces(line: string): number {
+  return line.length - line.trimStart().length;
+}
+
+function listItemContentOffset(line: string): number | undefined {
+  if (THEMATIC_BREAK_LINE.test(line)) return undefined;
+  return LIST_ITEM_LINE.exec(line)?.[1]?.length;
+}
+
+function isListItemContent(line: string, textBefore: readonly string[]): boolean {
+  const indent = leadingSpaces(line);
+  if (indent === 0) return false;
+  for (let index = textBefore.length - 1; index >= 0; index -= 1) {
+    const previous = textBefore[index] ?? "";
+    if (previous.trim() === "") continue;
+    const offset = listItemContentOffset(previous);
+    if (offset !== undefined) return indent >= offset && indent < offset + INDENTED_CODE_DEPTH;
+    if (leadingSpaces(previous) === 0) return false;
+  }
+  return false;
 }
 
 function isComparisonValue(value: string): boolean {

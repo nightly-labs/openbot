@@ -386,6 +386,7 @@ import {
   REMOTE_CHAT_CONTENT_EVENT,
   type RemoteChatContentEvent,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
@@ -682,6 +683,7 @@ import { routeProviders } from "./team-api/route-providers";
 import { routePushNotifications } from "./team-api/route-push-notifications";
 import { routeRemoteChatContent } from "./team-api/route-remote-chat-content";
 import { routeRemoteScreen } from "./team-api/route-remote-screen";
+import { routeRoutineCalendar } from "./team-api/route-routine-calendar";
 import { routeRoutineCheckScripts } from "./team-api/route-routine-check-scripts";
 import { routeRoutineFlows } from "./team-api/route-routine-flows";
 import { routeRoutinePauseReasons } from "./team-api/route-routine-pause-reasons";
@@ -1660,7 +1662,11 @@ export class TeamApiServer {
       if (isClientUse(method, url.pathname))
         this.#recordClientUse(authenticated.sessionId, authenticated.member.id, requestClientKind(request));
       const context = this.#requestContext(request, response, url, token, authenticated);
-      if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all && this.#options.agentsReady) {
+      if (
+        ((method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) ||
+          (method === "POST" && url.pathname === ROUTINE_CALENDAR_ROUTES.calendar)) &&
+        this.#options.agentsReady
+      ) {
         await runCauseEffect(this.#options.agentsReady());
       }
       const hidden = this.hiddenAgentIds(context.protocol, context.capabilities, context.member);
@@ -1798,6 +1804,8 @@ export class TeamApiServer {
       )
         return;
       if ((await routeRoutinesOnce(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
+        return;
+      if ((await routeRoutineCalendar(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
         return;
       if ((await routeAgentSessionSettings(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentFolders(context, this.#options.admin, hidden)) === "handled") return;

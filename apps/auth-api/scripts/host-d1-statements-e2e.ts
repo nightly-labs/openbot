@@ -50,6 +50,13 @@ function tableDatabases(): Map<string, Database> {
   for (const table of APPS_D1_TABLES) tables.set(table.name, "apps");
   for (const table of BILLING_D1_TABLES) tables.set(table.name, "billing");
   for (const table of HOST_D1_TABLES) tables.set(table.name, "host");
+  for (const file of readdirSync(join(AUTH_API, "migrations-hosts"))) {
+    const sql = readFileSync(join(AUTH_API, "migrations-hosts", file), "utf8");
+    for (const match of sql.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?([a-z_0-9]+)/giu)) {
+      const name = match[1];
+      if (name && !tables.has(name)) tables.set(name, "host");
+    }
+  }
   return tables;
 }
 

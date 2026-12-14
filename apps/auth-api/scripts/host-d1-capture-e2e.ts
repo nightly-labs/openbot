@@ -17,8 +17,10 @@ import {
   tickHostD1,
 } from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { observedD1, observedD1Session, primaryD1, replicaD1 } from "../src/server/observed-d1";
 import { recordServerUsage } from "../src/server/server-usage";
 import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
+import { requireWorkerBindings } from "../src/server/types";
 import { checkHostD1 } from "./host-d1-check";
 
 const run = promisify(execFile);
@@ -601,6 +603,43 @@ try {
         .prepare("SELECT DISTINCT epoch FROM host_d1_backfill WHERE phase = 'done' ORDER BY epoch")
         .all<{ epoch: number }>()
     ).results.map((row) => String(row.epoch));
+  const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
+  const limiter = { limit: async () => ({ success: true }) };
+  const routeEnv = (cuts: string) => ({
+    ...compare,
+    TRUTH_ADD_BACK_CUTS: cuts,
+    AVATARS: bucket,
+    SKILLS: bucket,
+    SITES: bucket,
+    MARKETPLACE_INGRESS_RATE_LIMITER: limiter,
+    MARKETPLACE_MUTATION_RATE_LIMITER: limiter,
+    MARKETPLACE_UPLOAD_RATE_LIMITER: limiter,
+    SITE_REPORT_RATE_LIMITER: limiter,
+    GITHUB_TOKEN_RATE_LIMITER: limiter,
+  });
+  const routeBindings = requireWorkerBindings(routeEnv(productionCuts));
+  await routeBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1")
+    .bind("host-route")
+    .first();
+  await settleDeferred();
+  const routeQueued = await pendingCompares();
+  check(
+    "in compare, the routes that read the bindings from the cloudflare:workers env also queue sampled host reads",
+    routeBindings.DB !== observedD1(main) && sameList(routeQueued, ['["remote_hosts"]']),
+    routeQueued,
+  );
+  await hosts.prepare("DELETE FROM host_d1_compare_pending").run();
+  const routeOffCalls = compareCalls.calls;
+  const offBindings = requireWorkerBindings(routeEnv(productionCutsWithoutHost));
+  await offBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1").bind("host-route").first();
+  await settleDeferred();
+  check(
+    "with host D1 off, the route bindings keep the observed main D1 and send no statement to HOST_DB",
+    offBindings.DB === observedD1(main) &&
+      compareCalls.calls === routeOffCalls &&
+      (await pendingCompares()).length === 0,
+    { calls: compareCalls.calls - routeOffCalls },
+  );
   const shadowEpochs = await backfillEpochs();
   await sampleReads();
   const queuedCompares = await pendingCompares();
@@ -682,6 +721,24 @@ try {
       backfill: report.backfill.done,
       totals: report.compare.totals,
     },
+  );
+
+  const replicaView = replicaD1(sampled);
+  await replicaView.prepare(hostRead).bind("host-route").first();
+  await primaryD1(sampled).prepare(memberRead).bind("host-shadow").all();
+  await observedD1Session(sampled, "first-primary").prepare(hostRead).bind("host-shadow").first();
+  await replicaD1(main).prepare(memberRead).bind("host-route").all();
+  await settleDeferred();
+  const viewQueued = await pendingCompares();
+  now += 60_000;
+  const viewCompare = await Effect.runPromise(tickHostD1(compare, now));
+  check(
+    "in compare, the replica, primary and session views of the sampled handle queue their host reads, the views are kept for each isolate, and an unsampled handle queues none",
+    sameList([...viewQueued].sort(), ['["remote_hosts"]', '["remote_hosts"]', '["remote_memberships"]']) &&
+      viewCompare?.compared === 3 &&
+      replicaD1(sampled) === replicaView &&
+      (await pendingCompares()).length === 0,
+    { queued: viewQueued, tick: viewCompare },
   );
 
   const readCuts = `${productionCutsWithoutHost},host-d1-read`;

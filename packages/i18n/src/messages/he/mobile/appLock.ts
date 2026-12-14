@@ -57,7 +57,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "להתנתק מ-OpenBot?",
   "mobile.appLock.lock.signOutBody":
     "פעולה זו מסירה את נעילת האפליקציה ומנתקת אותך בטלפון הזה. כדי להתחבר מחדש יש לסרוק קוד חדש מ-OpenBot במחשב.",
-  "mobile.appLock.lock.signedOut": "יותר מדי קודי PIN שגויים. OpenBot ניתק אותך בטלפון הזה.",
   "mobile.appLock.lock.delete": "מחיקת ספרה",
   "mobile.appLock.lock.progress": {
     one: "הוזנה ספרה אחת מתוך 4",

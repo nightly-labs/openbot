@@ -321,6 +321,7 @@ export interface SubscriptionSync {
 export interface BillingServiceOptions {
   database: D1Database;
   hosts?: D1Database;
+  hostTruth?: D1Database | null;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -416,6 +417,7 @@ class BillingDependencies extends Context.Service<
   {
     database: D1Database;
     hosts: D1Database;
+    hostTruth: D1Database | null;
     stripe: StripeClient;
     now: () => number;
     onSubscriptionSynced: ((sync: SubscriptionSync) => Effect.Effect<void, HostedFailure | RemoteFailure>) | null;
@@ -461,7 +463,8 @@ export class BillingService {
     this.#countryRequired = options.countryRequired ?? false;
     this.#layer = Layer.succeed(BillingDependencies, {
       database,
-      hosts: options.hosts ?? database,
+      hosts: options.hostTruth ?? options.hosts ?? database,
+      hostTruth: options.hostTruth ?? null,
       stripe,
       now,
       onSubscriptionSynced,
@@ -1279,24 +1282,57 @@ export class BillingService {
       request: BillingPlanMoveRequest,
     ): Effect.fn.Return<BillingState, BillingError | BillingOperationError, BillingDependencies> {
       const dependencies = yield* BillingDependencies;
-      const requested = yield* billingCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
+      const hostTruth = dependencies.hostTruth;
+      const requested = hostTruth
+        ? yield* this.#requestOrderedPlanMove(hostTruth, userId, request.subscriptionId)
+        : yield* billingCall(() =>
+            dependencies.database
+              .prepare(
+                `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
            WHERE server_id = (
              SELECT hs.server_id FROM billing_subscriptions s
              JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
              JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
              WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.status = 'active' AND ${PLAN_MOVE_PENDING_SQL})`,
-          )
-          .bind(dependencies.now(), request.subscriptionId, userId)
-          .run(),
-      );
+              )
+              .bind(dependencies.now(), request.subscriptionId, userId)
+              .run(),
+          );
       if (!d1Wrote(requested)) return yield* planChangeUnavailable();
       return yield* this.getState(userId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #requestOrderedPlanMove = Effect.fn("BillingService.requestOrderedPlanMove")(function* (
+    hostTruth: D1Database,
+    userId: string,
+    subscriptionId: string,
+  ): Effect.fn.Return<D1Result | null, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const subscription = yield* billingCall(() =>
+      dependencies.database
+        .prepare(
+          `SELECT server_id FROM billing_subscriptions
+           WHERE stripe_subscription_id = ? AND user_id = ? AND status = 'active' AND server_id IS NOT NULL`,
+        )
+        .bind(subscriptionId, userId)
+        .first<{ server_id: string }>(),
+    );
+    if (!subscription) return null;
+    return yield* billingCall(() =>
+      hostTruth
+        .prepare(
+          `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
+           WHERE server_id = (
+             SELECT hs.server_id FROM hosted_servers hs
+             JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
+             WHERE hs.server_id = ? AND hs.owner_user_id = ? AND ${PLAN_MOVE_PENDING_SQL})`,
+        )
+        .bind(dependencies.now(), subscription.server_id, userId)
+        .run(),
+    );
+  });
 
   readonly #planChangeTarget = Effect.fn("BillingService.planChangeTarget")(function* (
     this: BillingService,

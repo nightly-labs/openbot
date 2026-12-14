@@ -183,6 +183,11 @@ is not cut. A touch does not end the hover state of a chart: a tap shows the too
 keeps it until the next tap, a scroll, or a tap in another chart. The `check` CI job fails when the generated document is out of
 date; run `bun run mobile:build:chart-view` after a change to the charts, their text, the brand tokens
 or the shared UI styles. `bun run test:mobile-chart-view` draws each chart type in Chrome.
+The chat uses the same view (`apps/mobile/src/shared/components/chart-view.tsx`) for a closed chart
+block in a message, with the title and an open button above the chart and the table copy actions below
+it. The open button shows the chart on the full-screen preview page, with Preview and Code views, as for
+HTML and Mermaid blocks. A chart block inside a bubble, a list or a quote, and in other surfaces that
+use the chat Markdown, shows as its title and a table.
 
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST
@@ -1471,6 +1476,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-access-v1` | Read and set the roles that give members access to agents (see [Roles](#roles)) | `hostAdmin` |
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
+| `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
