@@ -153,7 +153,7 @@ background (`read.verified`) and compares them with the copy (place `host-read`)
 makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
-With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink instead (see
+With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink after 300 s instead (see
 [Counter sink](#counter-sink)).
 
 | Kind | Meaning |
@@ -377,7 +377,7 @@ The counters stay in the isolate and go to `host_truth_differences` through `sen
 same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
 upsert after 5 min, or with the `*/1` cron. The 1-minute upsert of the host truth read counters cost
 more than it saved (see [Read mode result](#read-mode-result-2026-12-05)). With `object`, the isolate
-sends them to the counter sink after 60 s, and goes to D1 directly when the sink fails.
+sends them to the counter sink after 300 s, and goes to D1 directly when the sink fails.
 
 Object rows written: 0 for each ticket and start read. The E2E measures this.
 
