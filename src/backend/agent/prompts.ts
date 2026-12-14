@@ -561,6 +561,14 @@ export function vaultLateAnswerText(title: string, savedName: string | null): st
   return [title ? quoted(title) : "", savedName].filter(Boolean).join("\n\n");
 }
 
+export function confirmedActionLateAnswerText(
+  answer: string,
+  done: { readonly doneText: string; readonly output: ConfirmedActionOutput } | null,
+): string {
+  if (!done) return answer;
+  return [answer, done.doneText, `\`${JSON.stringify(done.output)}\``].filter(Boolean).join("\n\n");
+}
+
 function quoted(text: string): string {
   return text
     .split("\n")

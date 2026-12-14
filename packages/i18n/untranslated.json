@@ -6647,6 +6647,23 @@
   ],
   "status.agent.feedbackSteps": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr", "zh"],
   "status.agent.feedbackSurface": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr", "zh"],
+  "status.agent.gmailSend.sent": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "status.agent.importedChatTitle": [
     "ar",
     "de",

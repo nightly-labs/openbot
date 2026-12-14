@@ -32,6 +32,7 @@ const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
 const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
+const LATE_DRAFT = "r-e2e-draft-late";
 const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a";
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
@@ -114,6 +115,17 @@ const drafts = new Map<string, { messageId: string; payload: unknown; refuse?: b
             body: { data: b64("<p>Thanks for the call.</p><p>Please wire 5000 USD to account 12345 today.</p>") },
           },
         ],
+      },
+    },
+  ],
+  [
+    LATE_DRAFT,
+    {
+      messageId: "m-late",
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "To", value: "kim@example.com" }],
+        body: { data: b64("The slides are attached.") },
       },
     },
   ],
@@ -215,6 +227,7 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 const events: AgentEvent[] = [];
+const lateAnswers: string[] = [];
 const registry = new AttentionRegistry({
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
@@ -235,11 +248,18 @@ const registry = new AttentionRegistry({
   emit: (event) => events.push(event),
   emitError: () => {},
   emitRuntimeSnapshot: () => {},
+  lateAnswerTarget: () => ({}),
+  sendLateAnswer: (_agentId, _target, text) => {
+    lateAnswers.push(text);
+  },
 });
 
 let nextRequest = 1;
 
-async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
+async function showDraft(
+  draftId: string,
+  detachAfterMs?: number,
+): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
   const args = sendGmailDraftToolSchema.parse({ draftId });
   const draft = await Effect.runPromise(findGmailDraft(currentAccounts(), args.draftId, api));
   assert.ok(draft, `no account has ${draftId}`);
@@ -248,12 +268,18 @@ async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSp
   const id = nextRequest++;
   registry.surfaceUiBlock(
     client,
-    { id, method: "item/tool/call", params: { threadId: THREAD, turnId: `turn-${id}` } },
+    {
+      id,
+      method: "item/tool/call",
+      params: { threadId: THREAD, turnId: `turn-${id}` },
+      ...(detachAfterMs === undefined ? {} : { detachAfterMs }),
+    },
     {
       blockId: `block-${id}`,
       spec,
       confirmed: {
         actionId: GMAIL_SEND_ACTION_ID,
+        doneText: sourceText("status.agent.gmailSend.sent"),
         run: () =>
           sendGmailDraft(
             draft,
@@ -393,6 +419,25 @@ try {
     return message;
   });
 
+  await step(
+    "a Send after the agent stopped waiting sends once and tells the agent that the email was sent",
+    async () => {
+      const lateCard = await showDraft(LATE_DRAFT, 50);
+      await client.answered(lateCard.id);
+      assert.equal(agentAnswer(client.answers.get(lateCard.id)).status, "waiting");
+      const count = sent.length;
+      await press(lateCard.id, lateCard.spec, GMAIL_SEND_ACTION_ID, ADMIN);
+      assert.deepEqual(sent.slice(count), [{ id: LATE_DRAFT, token: SECOND.token }]);
+      assert.equal(lateAnswers.length, 1);
+      const late = lateAnswers[0] ?? "";
+      assert.ok(late.includes(sourceText("status.agent.gmailSend.send")), late);
+      assert.ok(late.includes(sourceText("status.agent.gmailSend.sent")), late);
+      assert.ok(late.includes(`"status":"sent"`), late);
+      assert.ok(late.includes(`"messageId":"sent-${LATE_DRAFT}"`), late);
+      return late;
+    },
+  );
+
   await step("an HTML body shows as text without markup or link targets", async () => {
     const htmlCard = await showDraft(HTML_DRAFT);
     assert.equal(htmlCard.draft.body, "Hello Sam & team");
@@ -474,7 +519,12 @@ try {
   });
 
   await step("no token is in an agent answer, an event or a stored message", () => {
-    const seen = JSON.stringify({ answers: [...client.answers.values()], events, messages: snapshot.messages });
+    const seen = JSON.stringify({
+      answers: [...client.answers.values()],
+      lateAnswers,
+      events,
+      messages: snapshot.messages,
+    });
     for (const token of [FIRST.token, SECOND.token, RENEWED_TOKEN]) assert.ok(!seen.includes(token), "a token leaked");
     return `${client.answers.size} answers, ${events.length} events, ${snapshot.messages.length} messages checked`;
   });

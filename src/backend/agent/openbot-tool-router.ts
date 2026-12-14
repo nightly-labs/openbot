@@ -1550,6 +1550,7 @@ export class OpenBotToolRouter {
       spec,
       confirmed: {
         actionId: GMAIL_SEND_ACTION_ID,
+        doneText: sourceText("status.agent.gmailSend.sent"),
         run: () =>
           sendGmailDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
             Effect.map((sent) => ({ status: "sent", messageId: sent.messageId, threadId: sent.threadId })),
