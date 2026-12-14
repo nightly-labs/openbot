@@ -7,6 +7,7 @@ import { ChatSearch } from "@openbot/ui/features/conversation/ChatSearch";
 import { contextUsageView } from "@openbot/ui/features/conversation/ContextUsage";
 import { AgentThreadView } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import type { AgentThreadBranchSource } from "@openbot/ui/features/conversation/threads/BranchDivider";
+import { DRAFT_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createProjection, createSignal, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -83,6 +84,9 @@ export function ConversationThread() {
     shownSubagentId,
     toggleSubagentPanel,
     browserTabs,
+    channel,
+    canTeachBrowserTask,
+    openBrowserTeach,
   } = useConversationViewScope();
   const remoteChatContent = useRemoteChatContent();
   const backdropAction = useMessageBackdropAction(conversationRuntime(props));
@@ -177,6 +181,11 @@ export function ConversationThread() {
       if (text) threadComposer.setText(threadComposer.openDraftKey(), "");
       openSideQuestion(text);
     };
+  };
+  const teachTask = (threads: ConversationThreads) => {
+    if (channel || !canTeachBrowserTask()) return undefined;
+    const threadId = threads.open?.id ?? DRAFT_THREAD_ID;
+    return () => void openBrowserTeach(threadId);
   };
   const shownAt = untrack(threadFocusRequest);
   const focusRequest = () => {
@@ -322,6 +331,7 @@ export function ConversationThread() {
               )
             }
             onAttachFiles={current().threads.acceptsFiles ? openPicker : undefined}
+            onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
             focusRequest={focusRequest()}
