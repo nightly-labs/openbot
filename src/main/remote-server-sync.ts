@@ -291,8 +291,9 @@ class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
       if (!handle) return resume(Effect.succeed(false));
       const check = () => {
         const status = handle.status();
-        if (status === "synced") resume(Effect.succeed(true));
-        else if (status !== "syncing") resume(Effect.succeed(false));
+        if (status === "syncing") return;
+        unsubscribe();
+        resume(Effect.succeed(status === "synced"));
       };
       const unsubscribe = handle.subscribe(check);
       check();

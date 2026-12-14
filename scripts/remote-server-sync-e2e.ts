@@ -208,7 +208,9 @@ globalThis.fetch = Object.assign(
 );
 
 const { RemoteServerManager } = await import("../src/main/remote-server-manager");
-const { REMOTE_SYNC_CONVERSATION_ROWS, syncedOrRequest } = await import("../src/main/remote-server-sync");
+const { REMOTE_SYNC_CONVERSATION_ROWS, RemoteServerSync, syncedOrRequest } = await import(
+  "../src/main/remote-server-sync"
+);
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { TeamStore } = await import("../src/main/team-store");
 const { createRendererForwarders } = await import("../src/main/renderer-forwarders");
@@ -679,6 +681,57 @@ try {
     assert.equal(classifySyncWriteScope("POST", `${CONTEXT_RESET_ROUTES.clear}?agent=1`), "messages");
     assert.equal(classifySyncWriteScope("DELETE", `${TEAM_API_ROUTES.agent.queue("agent-1")}?item=1#top`), "messages");
     return { readPosts: READ_POSTS.size, writes: cases.length };
+  });
+
+  await step("Repeated reconnects release the listeners that wait for the first sync", async () => {
+    const client = createSyncClient({ send: async () => undefined });
+    const sync = new RemoteServerSync({
+      supports: () => true,
+      send: async () => undefined,
+      onChanged: () => undefined,
+      focused: () => true,
+    });
+    let reads = 0;
+    let collection = "";
+    sync.agents.open(
+      "fixture",
+      {
+        ...client,
+        collection(spec, param, options) {
+          const handle = client.collection(spec, param, options);
+          collection = handle.name;
+          return {
+            ...handle,
+            status() {
+              reads += 1;
+              return handle.status();
+            },
+          };
+        },
+      },
+      () => undefined,
+    );
+    const commit = () => client.receive({ type: "sync-changes", collection, upserts: [], deletes: [], synced: true });
+    client.resubscribe();
+    commit();
+    reads = 0;
+    commit();
+    const baseline = reads;
+    assert(baseline > 0);
+    const reconnects = 100;
+    for (let index = 0; index < reconnects; index += 1) {
+      client.pause();
+      client.resubscribe();
+      const settled = Effect.runPromise(sync.agents.settled("fixture").pipe(Effect.timeout(5_000)));
+      commit();
+      assert.equal(await settled, true);
+    }
+    assert.equal(await Effect.runPromise(sync.agents.settled("fixture")), true);
+    reads = 0;
+    commit();
+    assert.equal(reads, baseline);
+    client.dispose();
+    return { reconnects, baseline, reads };
   });
 
   await step(
