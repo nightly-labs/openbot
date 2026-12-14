@@ -293,12 +293,13 @@ export function useChatMotion(
         if (atScrollEndNow.current && landingSend.current === landing) setSendLanding(false);
       };
       if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
-      const closesKeyboard = sendClosesKeyboard.current;
-      sendClosesKeyboard.current = false;
-      const scrollToEnd = (scrollAnimated: boolean) =>
-        closesKeyboard
+      const scrollToEnd = (scrollAnimated: boolean) => {
+        const closesKeyboard = sendClosesKeyboard.current;
+        sendClosesKeyboard.current = false;
+        return closesKeyboard
           ? scrollMessageToEnd({ animated: scrollAnimated, closeKeyboard: true })
           : (listRef.current?.scrollToEnd({ animated: scrollAnimated }) ?? Promise.resolve());
+      };
       if (animated) {
         sendScrollFrame.current = requestAnimationFrame(() => {
           sendScrollFrame.current = requestAnimationFrame(() => {
