@@ -1242,7 +1242,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       await runCauseEffect(browser.close(stuckTab.id));
     }
     const lostResults: Record<string, { passed: boolean; [detail: string]: boolean | number | string }> = {};
-    for (const ending of ["after-fill", "during-fill"] as const) {
+    for (const ending of ["after-fill", "after-fill-online", "during-fill"] as const) {
       lostPageOffline = false;
       const lostTab = await runCauseEffect(
         browser.open("https://authentication.openbot.test/lost", "secret-thread", "secret-agent"),
@@ -1270,12 +1270,30 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         const loadsBefore = lostPageLoads;
         const title = () => browser.listTabs().find((tab) => tab.id === lostTab.id)?.title;
         let protectedAfterFill = false;
-        if (ending === "after-fill") {
+        let recovery: { cleared: boolean; agentSnapshotAtOnce: boolean } | undefined;
+        if (ending !== "during-fill") {
           await runCauseEffect(handoff.submit("fixture-password-118204", true)).catch(() => undefined);
           protectedAfterFill = title() === "Secure authentication";
-          lostPageOffline = true;
+          lostPageOffline = ending === "after-fill";
           await runCauseEffect(browser.beginTakeover(lostTab.id));
-          browser.endTakeover(lostTab.id);
+          browser.endTakeover(lostTab.id, true);
+          const recovered = browser.takeoverRecovery(lostTab.id);
+          const cleared = recovered ? await runCauseEffect(recovered) : undefined;
+          const agentSnapshot = await runCauseEffect(
+            browser.handleDynamicTool({
+              namespace: "openbot_browser",
+              tool: "snapshot",
+              threadId: "secret-thread",
+              ownerAgentId: "secret-agent",
+              turnId: "secret-turn",
+              callId: `lost-snapshot-${ending}`,
+              arguments: { tabId: lostTab.id },
+            }),
+          ).then(
+            (result) => result.success,
+            () => false,
+          );
+          recovery = cleared === undefined ? undefined : { cleared, agentSnapshotAtOnce: agentSnapshot };
         } else {
           const fill = runCauseEffect(handoff.submit("fixture-password-118204", true)).catch(() => undefined);
           browser.endTakeover(lostTab.id);
@@ -1305,9 +1323,14 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
             result.success || result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join(" "),
           (error: unknown) => (error instanceof Error ? error.message : String(error)),
         );
+        const recoveryPassed =
+          ending === "during-fill" ||
+          (recovery?.agentSnapshotAtOnce === true && recovery.cleared === (ending === "after-fill"));
         lostResults[ending] = {
-          passed: protectedAfterFill && released && snapshotWorks && closed === true,
+          passed: protectedAfterFill && released && snapshotWorks && closed === true && recoveryPassed,
           protectedAfterFill,
+          recoveryCleared: recovery === undefined ? "none" : recovery.cleared,
+          agentSnapshotAtOnce: recovery?.agentSnapshotAtOnce ?? "none",
           reloadAttempts: lostPageLoads - loadsBefore,
           released,
           snapshotWorks,
