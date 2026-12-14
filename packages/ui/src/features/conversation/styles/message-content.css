@@ -757,6 +757,11 @@
   padding: 0 var(--message-block-inset) var(--message-block-inset);
 }
 
+.message-code-block > :not(.message-code-header, .message-code-frame) {
+  overflow: hidden;
+  border-radius: var(--message-block-inner-radius);
+}
+
 .message-code-header {
   min-height: 34px;
   display: flex;

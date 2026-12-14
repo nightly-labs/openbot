@@ -69,6 +69,14 @@ const OWN_BODY = [
   "| 0.48 | Draft |",
 ].join("\n");
 
+const PREVIEW_BODY = [
+  "Here is the card:",
+  "",
+  "```html",
+  '<div style="padding: 24px; font: 16px sans-serif">Release 0.48 is ready.</div>',
+  "```",
+].join("\n");
+
 function reply(id: string, body: string): AgentMessage {
   return { id, author: "agent", body, time: "10:02", kind: "text" };
 }
@@ -109,6 +117,12 @@ function Replies(props: { chatColor?: AvatarColor; solid?: boolean }) {
         {...callbacks}
       />
       <ChatMessageRow message={reply("format-code", CODE_BODY)} author={author} agents={STORY_AGENTS} {...callbacks} />
+      <ChatMessageRow
+        message={reply("format-preview", PREVIEW_BODY)}
+        author={author}
+        agents={STORY_AGENTS}
+        {...callbacks}
+      />
     </main>
   );
 }
