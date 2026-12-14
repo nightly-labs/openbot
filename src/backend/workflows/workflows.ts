@@ -386,6 +386,7 @@ export interface WorkflowWebhookDelivery {
   workflowId: string;
   nodeId: string;
   event: ReceivedWebhookEvent;
+  body?: DynamicRecord | null;
 }
 
 export type WorkflowWebhookResult =
@@ -1828,7 +1829,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 );
                 return { kind: "ignored", reason: "refused" };
               }
-              const checked = webhookAnswerEvent(trigger, event);
+              const checked = webhookAnswerEvent(trigger, event, input.body ?? null);
               if ("problems" in checked) {
                 logger.warn("A workflow webhook request did not match the trigger's answer fields.", {
                   workflowId,

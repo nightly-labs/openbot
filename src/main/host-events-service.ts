@@ -249,7 +249,10 @@ interface DecodedWebhookBody {
   alternateType?: string | undefined;
   occurredAt: string | null;
   data: EventJsonValue;
+  record: DynamicRecord | null;
 }
+
+const WORKFLOW_WEBHOOK_EVENT_TYPE = "webhook";
 
 function parseJsonObject(body: Uint8Array): DynamicRecord | null {
   try {
@@ -264,14 +267,16 @@ function isEventType(value: unknown): value is string {
   return isString(value) && value.length >= 1 && value.length <= WEBHOOK_EVENT_TYPE_MAX_LENGTH;
 }
 
-function decodeWebhookBody(body: Uint8Array): DecodedWebhookBody | null {
+function decodeWebhookBody(body: Uint8Array, workflow: boolean): DecodedWebhookBody | null {
   const value = parseJsonObject(body);
-  if (!value || !isEventType(value.type)) return null;
+  if (!value) return null;
+  const type = workflow && value.type === undefined ? WORKFLOW_WEBHOOK_EVENT_TYPE : value.type;
+  if (!isEventType(type)) return null;
   if (value.occurredAt !== undefined && (!isString(value.occurredAt) || Number.isNaN(Date.parse(value.occurredAt))))
     return null;
   const data = value.data ?? null;
   if (!isEventJsonValue(data)) return null;
-  return { type: value.type, occurredAt: value.occurredAt ?? null, data };
+  return { type, occurredAt: value.occurredAt ?? null, data, record: workflow ? value : null };
 }
 
 const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}T/u;
@@ -284,7 +289,7 @@ function decodeStandardWebhookBody(body: Uint8Array): DecodedWebhookBody | null 
       ? value.timestamp
       : null;
   const alternateType = isEventType(value.event_type) ? value.event_type : undefined;
-  return { type: value.type, alternateType, occurredAt, data: value };
+  return { type: value.type, alternateType, occurredAt, data: value, record: null };
 }
 
 export class HostEventsService implements HostEventsApi {
@@ -677,7 +682,9 @@ export class HostEventsService implements HostEventsApi {
     const verify = standard ? verifyStandardWebhookSignature : verifyWebhookSignature;
     const authenticated = yield* Effect.result(eventStep(() => verify(secret.success, input, input.signature)));
     if (authenticated._tag === "Failure") return refused(401, "bad_signature", ownerKind);
-    const body = standard ? decodeStandardWebhookBody(input.body) : decodeWebhookBody(input.body);
+    const body = standard
+      ? decodeStandardWebhookBody(input.body)
+      : decodeWebhookBody(input.body, ownerKind === "workflow");
     if (!body) return refused(400, "bad_body", ownerKind, true);
     const receivedAt = new Date().toISOString();
     const event = {
@@ -691,7 +698,7 @@ export class HostEventsService implements HostEventsApi {
     const { owner } = route;
     const received: ReceivedDelivery =
       owner.kind === "workflow"
-        ? yield* this.#receiveWorkflow({ workflowId: owner.id, nodeId: route.routineId, event })
+        ? yield* this.#receiveWorkflow({ workflowId: owner.id, nodeId: route.routineId, event, body: body.record })
         : yield* this.#receiveRoutine(owner, route.routineId, event);
     return { status: deliveryStatus(received), received, refusal: null, ownerKind, authenticated: true };
   });

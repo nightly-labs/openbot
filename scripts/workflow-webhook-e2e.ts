@@ -143,17 +143,18 @@ try {
     (await runCauseEffect(workflows.get(workflowId))).triggers.find((entry) => entry.nodeId === "trigger")
       ?.webhookUrl ?? null;
   const routeIdOf = (url: string | null) => new URL(url ?? "").pathname.split("/").at(-1) ?? "";
+  const deliverBody = (routeId: string, secret: string, deliveryId: string, value: unknown) => {
+    const body = new TextEncoder().encode(JSON.stringify(value));
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = signWebhookBody(secret, timestamp, deliveryId, body);
+    return Effect.runPromise(events.receive({ routeId, deliveryId, timestamp, signature, body }));
+  };
   const deliver = (
     routeId: string,
     secret: string,
     deliveryId: string,
     data: Readonly<Record<string, string>> = { order: DATA_MARKER },
-  ) => {
-    const body = new TextEncoder().encode(JSON.stringify({ type: "order.paid", data }));
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = signWebhookBody(secret, timestamp, deliveryId, body);
-    return Effect.runPromise(events.receive({ routeId, deliveryId, timestamp, signature, body }));
-  };
+  ) => deliverBody(routeId, secret, deliveryId, { type: "order.paid", data });
   const runsOf = async (workflowId: string) => (await runCauseEffect(workflows.runs({ workflowId, limit: 50 }))).runs;
   const statuses: Record<string, number> = {};
 
@@ -341,6 +342,39 @@ try {
       typedTrigger?.output?.includes('"total":12.5') === true &&
       !typedTrigger.output.includes("dropped"),
     { statuses, output: typedTrigger?.output },
+  );
+
+  const typedOutput = async (count: number) => {
+    const runs = await runsOf(typed.summary.id);
+    return runs.length === count ? (runs[0]?.steps.find((step) => step.nodeId === "trigger")?.output ?? null) : null;
+  };
+  statuses.flatTyped = (
+    await deliverBody(typedRoute, typedSecret.secret, "typed-2", { type: "order.paid", order: DATA_MARKER, total: 3 })
+  ).status;
+  const flatTypedOutput = await typedOutput(2);
+  check(
+    "a flat body with a type gives the trigger fields from the top level",
+    statuses.flatTyped === 202 && flatTypedOutput?.includes('"total":3') === true,
+    { statuses, output: flatTypedOutput },
+  );
+  statuses.flatUntyped = (
+    await deliverBody(typedRoute, typedSecret.secret, "typed-3", { order: DATA_MARKER, total: "4" })
+  ).status;
+  const flatUntypedOutput = await typedOutput(3);
+  check(
+    "a flat body with no type starts a run with the webhook event type",
+    statuses.flatUntyped === 202 &&
+      flatUntypedOutput?.includes('"total":4') === true &&
+      flatUntypedOutput.includes('"type":"webhook"'),
+    { statuses, output: flatUntypedOutput },
+  );
+  statuses.flatBad = (
+    await deliverBody(typedRoute, typedSecret.secret, "typed-4", { order: DATA_MARKER, total: "many" })
+  ).status;
+  check(
+    "a flat body with a wrong field value is refused with 400 and starts no run",
+    statuses.flatBad === 400 && (await runsOf(typed.summary.id)).length === 3,
+    statuses,
   );
 
   const current = await runCauseEffect(workflows.get(ordersId));
