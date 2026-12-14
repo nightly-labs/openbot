@@ -1,7 +1,7 @@
 {
   "slug": "rankbyai",
   "name": "Rank By AI",
-  "tagline": "Get a local business named in AI answers",
+  "tagline": "AI answer visibility for local businesses",
   "description": "Rank By AI plans, writes and measures the work of getting a local business named by ChatGPT, Gemini and Perplexity. The agent sees which sites the answers cite for a trade in a town, works a step-by-step list, drafts pages and listing texts, and asks the same buyer questions again each month to count how often the business is named. Each user signs in to their own Rank By AI account, and the agent is limited to that account's businesses. Agents can also delete a business, send a website draft to the owner's connected CMS (as a draft, unless the owner lets agents publish in Settings), and start measurements that count against the plan's monthly allowance.",
   "category": "data-analytics",
   "creatorName": "Rank By AI",
