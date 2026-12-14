@@ -65,6 +65,7 @@ import {
   type WebContentsWillFrameNavigateEventParams,
   webContents,
 } from "electron";
+import { getDomain } from "tldts";
 import { writeJsonFileAtomically } from "./atomic-json-file";
 import type { BrowserCardFillResult } from "./browser-card-fill";
 import {
@@ -501,8 +502,19 @@ function tabStorageOrigins(tab: BrowserHostTab): Set<string> {
   if (tab.contents.isDestroyed()) return new Set();
   const pageUrl =
     tab.contents.isLoadingMainFrame() && tab.mainFrameRequestUrl ? tab.mainFrameRequestUrl : tab.contents.getURL();
-  const origins = [storageOrigin(pageUrl), ...frameOrigins(tab.contents).map(storageOrigin)];
-  return new Set(origins.filter((origin) => origin !== null));
+  const pageOrigin = storageOrigin(pageUrl);
+  if (pageOrigin === null) return new Set();
+  const site = originSite(pageOrigin);
+  const frames = frameOrigins(tab.contents).map(storageOrigin);
+  return new Set([
+    pageOrigin,
+    ...frames.filter((origin): origin is string => origin !== null && originSite(origin) === site),
+  ]);
+}
+
+function originSite(origin: string): string {
+  const { protocol, hostname } = new URL(origin);
+  return `${protocol}//${getDomain(hostname, { allowPrivateDomains: true }) ?? hostname}`;
 }
 
 function storageOriginSet(url: string): Set<string> {
