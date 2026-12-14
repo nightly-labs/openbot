@@ -9,7 +9,7 @@ function captureHostRows(database: DatabaseSync) {
   return true;
 }
 
-export function sqliteD1(database: DatabaseSync): D1Database {
+export function sqliteD1(database: DatabaseSync, pause?: (query: string) => Promise<void>): D1Database {
   let hostCaptureOn = process.env.HOST_D1_CAPTURE !== "on";
   const ready = () => {
     if (!hostCaptureOn) hostCaptureOn = captureHostRows(database);
@@ -46,14 +46,17 @@ export function sqliteD1(database: DatabaseSync): D1Database {
           }),
         ),
       async first<T>(column?: string): Promise<T | null> {
+        await pause?.(query);
         ready();
         const row = database.prepare(query).get(...values);
         return row ? JSON.parse(JSON.stringify(column ? row[column] : row)) : null;
       },
       async all<T>(): Promise<D1Result<T>> {
+        await pause?.(query);
         return allNow<T>(query, values);
       },
       async run<T>(): Promise<D1Result<T>> {
+        await pause?.(query);
         ready();
         const before = changes();
         database.prepare(query).run(...values);
@@ -70,6 +73,7 @@ export function sqliteD1(database: DatabaseSync): D1Database {
     throw new Error("Unused");
   };
   const batch = async <T>(statements: D1PreparedStatement[]) => {
+    await pause?.(statements.map((prepared) => queries.get(prepared)?.query ?? "").join(";\n"));
     ready();
     database.exec("BEGIN");
     try {

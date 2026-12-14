@@ -16,14 +16,15 @@ const MAIN_GUARD =
 const MOBILE_READ_FIRST =
   "Reads a host row and writes main rows, or reads a main row and writes host rows. In write mode, read first, then write one batch on the other database.";
 const MOBILE_REVOKE =
-  "Revokes the mobile sessions and the mobile links together. Before write mode, revoke the links on the host first, then the sessions on the main D1, with no undo.";
+  "Revokes the mobile sessions and the mobile links together. In write mode, revoke the links on the host first, then the sessions on the main D1, with no undo; a retry completes it.";
 const MOBILE_REDEEM =
-  "Writes the mobile session and the link use together. Before write mode, write the session first, then the link use, undo on failure, read the link again, and sweep leaks.";
+  "Writes the mobile session and the link use together. In write mode, write a pending session that is already expired, then the link use on the host, then activate the session.";
 const CLOSE_ACCOUNT =
-  "Closes the account and revokes its mobile links together. Before write mode, revoke the links on the host first, then run the main step; the deletion lease retries it.";
+  "Closes the account and revokes its mobile links together. In write mode, revoke the links on the host first, then run the main step; the deletion lease retries it.";
 const COMPANY_USERS =
   "Writes the user and the company user together. In write mode, write the user first, then the company user; a retry completes it.";
 const ORDERED_WRITES_TEST = "host-d1-ordered-writes";
+const MOBILE_REVOKE_ORDER_TEST = "host-d1-mobile-revoke-order";
 const TRUTH_COPY =
   "Copies host truth with the auth state of each session. In write mode, read the auth state first, then write the copy with the read values.";
 const TRUTH_COPY_EVENTS =
@@ -45,11 +46,27 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: COMPANY_USERS,
     writeModeTest: ORDERED_WRITES_TEST,
   },
-  { key: "src/server/d1-auth-repository.ts#batch:8656cbb36968", reason: MOBILE_REVOKE },
-  { key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d", reason: CLOSE_ACCOUNT },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:8656cbb36968",
+    reason: MOBILE_REVOKE,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d",
+    reason: CLOSE_ACCOUNT,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
   { key: "src/server/d1-auth-repository.ts#batch:e2c79e686c62", reason: AUTH_EVENTS },
-  { key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878", reason: MOBILE_REDEEM },
-  { key: "src/server/d1-auth-repository.ts#statement:70e3cd209239", reason: MOBILE_REDEEM },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:70e3cd209239",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
   {
     key: "src/server/d1-auth-repository.ts#statement:b0c9c51a459c",
     reason: MOBILE_READ_FIRST,
@@ -60,7 +77,11 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: MOBILE_READ_FIRST,
     writeModeTest: ORDERED_WRITES_TEST,
   },
-  { key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae", reason: MOBILE_REDEEM },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
   { key: "src/server/discord-app.ts#batch:cb78a7b0ff8a", reason: AUTH_EVENTS },
   {
     key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2",
