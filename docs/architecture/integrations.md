@@ -1054,7 +1054,8 @@ window.
   stored. The worker
   answers the presence (the open web tabs, the active tab first, at most 50), and tells the page with
   the connection when a tab opens, closes or changes. A command groups its tab on attach, unless the tab
-  is in another group.
+  is in another group or in a window that is not a normal browser window (a sign-in popup or an app
+  window): Brave crashes when an extension makes a tab group in such a window.
 - **Connection** (`src/client-browser-link.ts`). The page that holds the server connection (the side
   panel, else the offscreen page) sends the presence when it changes (at most once in 5 s, and an
   unchanged presence only every 30 s) and at once after a reconnection. It passes each `client-browser-command` event to the worker and posts the worker's

@@ -11,7 +11,7 @@ function remember(window: chrome.windows.Window): chrome.windows.WindowType {
   return window.type;
 }
 
-async function windowType(windowId: number): Promise<chrome.windows.WindowType | null> {
+export async function windowType(windowId: number): Promise<chrome.windows.WindowType | null> {
   const known = windowTypes.get(windowId);
   if (known) return known;
   const window = await chrome.windows.get(windowId, ALL_WINDOWS).catch(() => null);
