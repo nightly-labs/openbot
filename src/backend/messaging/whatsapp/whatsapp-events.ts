@@ -136,10 +136,6 @@ export async function whatsAppInbound(
   const mentionsOfMe = await ownMentions(mentioned, context);
   const namesMe = mentionsOfMe.size > 0;
   const repliesToPost = quotedId !== null && context.isOwnPost(quotedId);
-  const repliesToMe =
-    quotedId !== null &&
-    (repliesToPost ||
-      (contextInfo?.participant ? isMe(jidNormalizedUser(contextInfo.participant), context.me) : false));
   const text = textOf(shown);
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   const files = filesOf(shown, chatJid, id);
@@ -191,7 +187,7 @@ export async function whatsAppInbound(
     return null;
   }
   const replyTo =
-    quotedId && contextInfo?.quotedMessage && !repliesToMe
+    quotedId && contextInfo?.quotedMessage && !repliesToPost
       ? quoteOf(contextInfo, { rawChat, chatJid, quotedId, isGroup }, context)
       : null;
   const inbound: InboundMessage = {
@@ -432,7 +428,8 @@ function quoteOf(
   if (!raw) return null;
   const business = businessMessage(raw);
   const quoted = business ?? raw;
-  const author = contextInfo.participant ? userOf(jidNormalizedUser(contextInfo.participant)) : null;
+  const authorJid = contextInfo.participant ? jidNormalizedUser(contextInfo.participant) : null;
+  const author = authorJid ? userOf(authorJid) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(
     (stored?.message ? normalizeMessageContent(stored.message) : null) ?? quoted,
@@ -444,7 +441,7 @@ function quoteOf(
       key: {
         remoteJid: where.rawChat,
         id: where.quotedId,
-        fromMe: false,
+        fromMe: authorJid !== null && isMe(authorJid, context.me),
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
       message: business ? mediaOf(business) : (contextInfo.quotedMessage ?? null),
