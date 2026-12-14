@@ -988,6 +988,9 @@ export class GitHubConnectorService {
       `    user: ${record.login}`,
       "",
     ].join("\n");
+    yield* writeFileAtomically(join(this.#ghConfigDirectory(), "config.yml"), 'version: "1"\n').pipe(
+      toGitHubOperationError,
+    );
     yield* writeFileAtomically(join(this.#ghConfigDirectory(), "hosts.yml"), hosts).pipe(toGitHubOperationError);
     yield* writeFileAtomically(this.#credentialFile(), record.accessToken).pipe(toGitHubOperationError);
     yield* this.#writeRepositoriesFileEffect();
