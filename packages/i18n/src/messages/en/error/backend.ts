@@ -506,7 +506,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserProxyLimit": "You can have up to {limit} proxies.",
   "error.backend.browserProxyTaken": "A proxy with this address already exists.",
   "error.backend.browserProxyChanged": "This proxy changed after you opened it. Look at it again, then try again.",
-  "error.backend.browserProxyUnreachable": "The proxy {name} does not answer, so the page did not open.",
+  "error.backend.browserProxyUnreachable":
+    "The proxy {name} does not answer, so the page did not open. An owner or admin can check the address of this proxy, or change the proxy of this browser profile to Automatic.",
   "error.backend.browserProxySignInRefused": "The proxy {name} refused the sign-in, so the page did not open.",
   "error.backend.browserSystemProxyFailed":
     "The proxy in the settings of the computer that runs OpenBot does not answer or refused the connection, so the page did not open. Check the proxy settings of that computer.",

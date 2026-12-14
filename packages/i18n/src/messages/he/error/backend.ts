@@ -466,7 +466,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "אפשר להחזיק עד {limit} פרוקסי.",
   "error.backend.browserProxyTaken": "כבר קיים פרוקסי עם הכתובת הזו.",
   "error.backend.browserProxyChanged": "הפרוקסי הזה השתנה אחרי שפתחת אותו. יש לעיין בו שוב ולנסות שוב.",
-  "error.backend.browserProxyUnreachable": "הפרוקסי {name} אינו עונה, ולכן הדף לא נפתח.",
+  "error.backend.browserProxyUnreachable":
+    "הפרוקסי {name} אינו עונה, ולכן הדף לא נפתח. בעלים או מנהל יכולים לבדוק את הכתובת של הפרוקסי הזה, או לשנות את הפרוקסי של פרופיל הדפדפן הזה ל„אוטומטי”.",
   "error.backend.browserProxySignInRefused": "הפרוקסי {name} דחה את ההתחברות, ולכן הדף לא נפתח.",
   "error.backend.browserSystemProxyFailed":
     "הפרוקסי בהגדרות של המחשב שמריץ את OpenBot אינו עונה או דחה את החיבור, ולכן הדף לא נפתח. בדקו את הגדרות הפרוקסי של המחשב הזה.",

@@ -472,7 +472,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "يمكن أن يكون لديك {limit} بروكسي كحد أقصى.",
   "error.backend.browserProxyTaken": "يوجد بالفعل بروكسي بهذا العنوان.",
   "error.backend.browserProxyChanged": "تغيّر هذا البروكسي بعد أن فتحته. راجعه مرة أخرى، ثم حاول مجددًا.",
-  "error.backend.browserProxyUnreachable": "الوكيل {name} لا يستجيب، لذلك لم تُفتح الصفحة.",
+  "error.backend.browserProxyUnreachable":
+    "الوكيل {name} لا يستجيب، لذلك لم تُفتح الصفحة. يمكن للمالك أو المسؤول التحقق من عنوان هذا الوكيل، أو تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
   "error.backend.browserProxySignInRefused": "رفض الوكيل {name} تسجيل الدخول، لذلك لم تُفتح الصفحة.",
   "error.backend.browserSystemProxyFailed":
     "الوكيل في إعدادات الكمبيوتر الذي يشغّل OpenBot لا يستجيب أو رفض الاتصال، لذلك لم تُفتح الصفحة. تحقّق من إعدادات الوكيل في ذلك الكمبيوتر.",

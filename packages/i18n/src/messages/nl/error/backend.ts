@@ -522,7 +522,8 @@ export const messages = {
   "error.backend.browserProxyTaken": "Er bestaat al een proxy met dit adres.",
   "error.backend.browserProxyChanged":
     "Deze proxy is gewijzigd nadat je hem opende. Bekijk hem opnieuw en probeer het nog eens.",
-  "error.backend.browserProxyUnreachable": "De proxy {name} reageert niet, dus de pagina is niet geopend.",
+  "error.backend.browserProxyUnreachable":
+    "De proxy {name} reageert niet, dus de pagina is niet geopend. Een eigenaar of beheerder kan het adres van deze proxy controleren of de proxy van dit browserprofiel op ‘Automatisch’ zetten.",
   "error.backend.browserProxySignInRefused":
     "De proxy {name} heeft de aanmelding geweigerd, dus de pagina is niet geopend.",
   "error.backend.browserSystemProxyFailed":
