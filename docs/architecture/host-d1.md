@@ -1232,7 +1232,7 @@ Still blocked:
 - The reads that read only host tables on the main D1 with their own replica and primary
   fallback: the `remote_hosts` reads of `signalHostsHomedElsewhere` and `ingressHome`, the
   `remote_sessions` read of `#sessionHost`, and `SESSION_HOST_CANDIDATES_SQL` of
-  `#sessionHostsFor`. The credentials read of `#hostCopies` (`HOST_COPY_CREDENTIALS_SQL`) reads a
+  `#sessionHostsFor`. The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`) reads a
   main D1 replica. Each needs its own decision about the `HOST_DB` replica and primary, so they
   are not a change of the database only. In `write` mode, a row that a function writes to
   `HOST_DB` is not in these reads until they read `HOST_DB`.
