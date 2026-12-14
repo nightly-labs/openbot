@@ -468,7 +468,7 @@ export class LiveVoice {
     if (!text && !said) return;
     const words = requestWords(text);
     const repeated = last?.words.has(words) ? last : null;
-    if (repeated && !said && this.#hooks.reply(session.agentId, repeated.deliveryId)?.success !== false) return;
+    if (repeated && !said) return;
     session.heard.splice(0, entries.length);
     const since = Date.now();
     const waits = this.#hooks.busy(session.agentId);
