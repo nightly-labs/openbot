@@ -816,7 +816,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   }
 
   type BrowserTeachState =
-    | { phase: "ready"; pending: boolean; threadId: string | undefined }
+    | { phase: "ready"; pending: boolean; threadId: string | undefined; agentId: string | undefined }
     | {
         phase: "recording";
         threadId: string | undefined;
@@ -873,7 +873,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     const tab = activeBrowserTab() ?? (await openBrowserAddress(BROWSER_NEW_TAB_URL, true));
     if (!tab || closingBrowserTabIds.has(tab.id)) return;
     deps.panels.reattachBrowserWindow();
-    setTeach({ phase: "ready", pending: false, threadId });
+    setTeach({ phase: "ready", pending: false, threadId, agentId: deps.props.agent?.id });
   }
 
   function closeBrowserTeach() {
@@ -886,8 +886,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (!tab || current?.phase !== "ready" || current.pending) return;
     const agentId = deps.props.agent?.id;
     const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
-    const { threadId } = current;
-    setTeach({ phase: "ready", pending: true, threadId });
+    const threadId = current.agentId === agentId ? current.threadId : undefined;
+    setTeach({ phase: "ready", pending: true, threadId, agentId });
     try {
       await conversationRuntime(deps.props).browser.startTeach(tab.id);
       takenBrowserTabIds.add(tab.id);
@@ -901,7 +901,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         pending: false,
       });
     } catch (error) {
-      setTeach({ phase: "ready", pending: false, threadId });
+      setTeach({ phase: "ready", pending: false, threadId, agentId });
       const text = currentText();
       deps.setComposerError(text.errorMessage(error, text.t("browser.error.teachStart")), target, error);
     }

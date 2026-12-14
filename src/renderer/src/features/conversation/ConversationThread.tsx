@@ -7,7 +7,6 @@ import { ChatSearch } from "@openbot/ui/features/conversation/ChatSearch";
 import { contextUsageView } from "@openbot/ui/features/conversation/ContextUsage";
 import { AgentThreadView } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import type { AgentThreadBranchSource } from "@openbot/ui/features/conversation/threads/BranchDivider";
-import { DRAFT_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createProjection, createSignal, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -183,8 +182,8 @@ export function ConversationThread() {
     };
   };
   const teachTask = (threads: ConversationThreads) => {
-    if (channel || !canTeachBrowserTask()) return undefined;
-    const threadId = threads.open?.id ?? DRAFT_THREAD_ID;
+    const threadId = threads.open?.id;
+    if (channel || !threadId || !canTeachBrowserTask()) return undefined;
     return () => void openBrowserTeach(threadId);
   };
   const shownAt = untrack(threadFocusRequest);

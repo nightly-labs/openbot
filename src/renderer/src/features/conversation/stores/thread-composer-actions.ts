@@ -280,12 +280,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
   async function sendCardFile(taskId: string, body: string, file: File): Promise<boolean> {
     const target = currentConversationTarget(deps.props);
     const threads = deps.props.threads;
-    const sendTo =
-      taskId === DRAFT_THREAD_ID
-        ? threads?.open === null
-          ? threads.onSend
-          : undefined
-        : threads?.side.thread(taskId)?.onSend;
+    const sendTo = threads?.side.thread(taskId)?.onSend;
     if (!target || !threads?.acceptsFiles || !sendTo) return false;
     const attachments = await importPastedFiles(
       [file],

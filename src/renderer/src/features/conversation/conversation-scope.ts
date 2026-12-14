@@ -2208,7 +2208,9 @@ export function createConversationViewScope(props: ConversationProps) {
 
   function addThreadPageText(threadId: string, text: string) {
     const draftKey = threadComposer.sideDraftKey(threadId);
-    if (draftKey) addToSideDraft({ draftKey }, (draft) => draftWithPageText(draft, text));
+    if (!draftKey) return;
+    props.threads?.header.onOpen(threadId);
+    addToSideDraft({ draftKey }, (draft) => draftWithPageText(draft, text));
   }
 
   function addPreviewPageText(text: string) {
