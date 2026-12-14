@@ -26,14 +26,17 @@ if (mode === "ansi") {
   process.stderr.write("\\u001b[31mError: colored failure\\u001b[0m\\n");
   process.exit(1);
 }
+const hangs = mode.startsWith("hang");
+if (mode === "hang") process.stderr.write('npm warn Unknown cli config "--y @infisical/mcp" (token ' + process.env.WP_TOKEN + ")\\n");
 if (mode === "long") {
   process.stderr.write("first line that is cut away\\n" + "x".repeat(5000) + "\\nlast line: missing WP_URL\\n");
   process.exit(1);
 }
-process.stderr.write("log line\\n".repeat(25000));
+if (!hangs) process.stderr.write("log line\\n".repeat(25000));
 let buffer = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
+  if (hangs) return;
   buffer += chunk;
   let newline;
   while ((newline = buffer.indexOf("\\n")) !== -1) {
@@ -74,7 +77,8 @@ const directory = await mkdtemp(join(tmpdir(), "openbot-mcp-exit-"));
 try {
   const server = join(directory, "server.mjs");
   await writeFile(server, SERVER);
-  const test = (mode: string) => runCauseEffect(testMcpServer(stdioConfig(server, mode), 30_000));
+  const test = (mode: string, timeoutMs = 30_000) =>
+    runCauseEffect(testMcpServer(stdioConfig(server, mode), timeoutMs));
 
   const reason = await test("reason");
   assert.equal(reason.toolCount, 0);
@@ -104,6 +108,16 @@ try {
   assert.match(color.error, /It wrote: Error: colored failure$/u);
   assert.ok(!color.error.includes("\u001b"));
 
+  const hang = await test("hang", 3_000);
+  assert.equal(hang.toolCount, 0);
+  assert.ok(hang.error, "a server that never answers fails");
+  assert.deepEqual(matchingSourceKeys(hang.error), ["error.backend.mcpServerNoAnswerWithOutput"]);
+  assert.match(hang.error, /^The server did not answer in 3 seconds\. It wrote: npm warn Unknown cli config/u);
+  assert.ok(!hang.error.includes(SECRET), "a configured value is masked");
+
+  const hangSilent = await test("hang-silent", 3_000);
+  assert.equal(hangSilent.error, sourceText("error.backend.mcpServerNoAnswer", { seconds: 3 }));
+
   const startedAt = Date.now();
   const slow = await test("slow");
   const slowMs = Date.now() - startedAt;
@@ -115,6 +129,8 @@ try {
     long: long.error,
     split: split.error,
     color: color.error,
+    hang: hang.error,
+    hangSilent: hangSilent.error,
     slow: { ...slow, ms: slowMs },
   };
   const out = resolve(".openbot-build/mcp-stdio-exit-output-e2e.json");
