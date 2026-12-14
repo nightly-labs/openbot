@@ -336,10 +336,8 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const signalHome = useServerSignalHome(serverId);
   const update = useServerUpdate(serverId, { poll: false });
   const signalHomes = signalHome.query.data;
-  const signalHomePending = !signalHome.query.isError && signalHomes === undefined;
-  const signalHomeShown = signalHomePending
-    ? signalHome.available
-    : signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
+  const signalHomePending = signalHome.served && !signalHome.query.isError && signalHomes === undefined;
+  const signalHomeShown = signalHome.served || signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
   const signalHomeInUse = signalHome.served
     ? signalHomes?.homes.find((home) => home.id === signalHomes.current)
     : undefined;
