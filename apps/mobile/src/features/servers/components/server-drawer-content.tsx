@@ -103,7 +103,6 @@ interface ServerDrawerContentProps {
   topInset: number;
   onNavigate: (href: Href) => void;
   onLeave: (serverId: string) => Promise<void>;
-  onRemove: (serverId: string) => Promise<void>;
   onDelete: (serverId: string) => Promise<void>;
   onSetHidden: (serverId: string, hidden: boolean) => Promise<void>;
   localServerKind: (serverId: string) => "computer" | "onComputer" | null;
@@ -117,7 +116,7 @@ function serverDetail(server: MobileServer, t: MobileTranslate): string {
   return pending || server.state === "error" ? `${label} · ${serverStatusLabel(server, t)}` : label;
 }
 
-type ServerExit = "leave" | "remove" | "delete";
+type ServerExit = "leave" | "delete";
 
 const EXIT_TEXT = {
   leave: {
@@ -125,12 +124,6 @@ const EXIT_TEXT = {
     title: "mobile.server.settings.leaveTitle",
     body: "mobile.server.settings.leaveBody",
     failed: "mobile.server.drawer.leaveFailed",
-  },
-  remove: {
-    action: "mobile.server.settings.remove",
-    title: "mobile.server.settings.removeTitle",
-    body: "mobile.server.settings.removeBody",
-    failed: "mobile.server.drawer.removeFailed",
   },
   delete: {
     action: "mobile.server.settings.delete",
@@ -141,7 +134,7 @@ const EXIT_TEXT = {
 } as const;
 
 function isServerExit(value: string): value is ServerExit {
-  return value === "leave" || value === "remove" || value === "delete";
+  return value === "leave" || value === "delete";
 }
 
 const VISIBILITY_TEXT = {
@@ -169,7 +162,6 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
   topInset,
   onNavigate,
   onLeave,
-  onRemove,
   onDelete,
   onSetHidden,
   localServerKind,
@@ -204,14 +196,10 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
     return onReorder(servers.map((server) => (visible.has(server.id) ? (ids[index++] ?? server.id) : server.id)));
   };
   const memberCount = useDrawerMemberCount(activeServer?.id ?? "");
-  const hostedServerIds = useHostedServerAvailability((state) =>
-    state.userId === session.user.id ? state.serverIds : null,
-  );
   const exiting = useRef(false);
   function serverExit(server: MobileServer): ServerExit | null {
     if (server.role !== "owner") return "leave";
-    if (localServerKind(server.id) === "onComputer") return "delete";
-    return hostedServerIds && !hostedServerIds.has(server.id) ? "remove" : null;
+    return localServerKind(server.id) === "onComputer" ? "delete" : null;
   }
   function serverVisibility(server: MobileServer): ServerVisibility | null {
     if (server.hidden) return "show";
@@ -263,7 +251,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
     if (exiting.current) return;
     exiting.current = true;
     try {
-      await (exit === "leave" ? onLeave : exit === "remove" ? onRemove : onDelete)(server.id);
+      await (exit === "leave" ? onLeave : onDelete)(server.id);
       void haptics.notification("success");
     } catch (error) {
       const text = currentText();

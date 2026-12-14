@@ -47,8 +47,6 @@ export interface ServerActionCallbacks {
   onOpenSettings?: ((serverId: string, trigger: HTMLElement | null) => void) | undefined;
   onLeave?: ((serverId: string, trigger: HTMLElement | null) => void) | undefined;
   onDelete?: ((serverId: string, trigger: HTMLElement | null) => void) | undefined;
-  onRemove?: ((serverId: string, trigger: HTMLElement | null) => void) | undefined;
-  canRemove?: ((serverId: string) => boolean) | undefined;
   canDelete?: ((serverId: string) => boolean) | undefined;
   onRestart?: ((serverId: string, trigger: HTMLElement | null) => void) | undefined;
   canRestart?: ((serverId: string) => boolean) | undefined;
@@ -73,11 +71,6 @@ export function ServerActionItems(
   const muteDescription = () => serverMuteDescription(props.server, t, format);
   const canLeave = () => Boolean(props.onLeave) && props.server.kind === "remote" && props.server.role !== "owner";
   const canDelete = () => Boolean(props.onDelete) && Boolean(props.canDelete?.(props.server.id));
-  const canRemove = () =>
-    Boolean(props.onRemove) &&
-    props.server.kind === "remote" &&
-    props.server.role === "owner" &&
-    Boolean(props.canRemove?.(props.server.id));
   const canRestart = () =>
     Boolean(props.onRestart) &&
     props.server.kind === "remote" &&
@@ -144,7 +137,7 @@ export function ServerActionItems(
           <span>{t("server.rail.settings")}</span>
         </Menu.Item>
       </Show>
-      <Show when={canRestart() || canLeave() || canDelete() || canRemove() || canHide()}>
+      <Show when={canRestart() || canLeave() || canDelete() || canHide()}>
         <Menu.Separator />
         <Show when={canHide()}>
           <Menu.Item onSelect={() => props.onHide?.(props.server.id)}>
@@ -165,15 +158,6 @@ export function ServerActionItems(
           >
             <LogOut class="agent-context-icon size-4" aria-hidden="true" />
             <span>{t("server.rail.leave")}</span>
-          </Menu.Item>
-        </Show>
-        <Show when={canRemove()}>
-          <Menu.Item
-            class="ui-action-menu-danger agent-context-danger"
-            onSelect={() => props.onRemove?.(props.server.id, props.trigger())}
-          >
-            <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
-            <span>{t("server.rail.remove")}</span>
           </Menu.Item>
         </Show>
         <Show when={canDelete()}>

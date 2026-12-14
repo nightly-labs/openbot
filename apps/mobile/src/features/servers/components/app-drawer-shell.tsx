@@ -78,8 +78,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
   const activeServerId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const servers = useMobileWorkspaceSelector((current) => current.servers);
   const localServerKind = useMobileWorkspaceSelector((current) => current.localServerKind);
-  const { leaveServer, removeServer, deleteLocalServer, setServerHidden, reorderServers, selectServer } =
-    useMobileWorkspaceActions();
+  const { leaveServer, deleteLocalServer, setServerHidden, reorderServers, selectServer } = useMobileWorkspaceActions();
   const [muted] = useThemeColor(["muted"]);
   const reducedMotion = useReducedMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -356,7 +355,6 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
                 topInset={insets.top}
                 onNavigate={navigateAfterClosing}
                 onLeave={leaveServer}
-                onRemove={removeServer}
                 onDelete={deleteLocalServer}
                 onSetHidden={setServerHidden}
                 localServerKind={localServerKind}

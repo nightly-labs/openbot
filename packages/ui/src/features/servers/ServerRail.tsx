@@ -386,8 +386,6 @@ export function ServerRail(props: ServerRailProps) {
               canDelete={props.canDelete}
               onRestart={props.onRestart}
               canRestart={props.canRestart}
-              onRemove={props.onRemove}
-              canRemove={props.canRemove}
               onHide={props.onHide}
               canHide={props.canHide}
               onSetMuted={props.onSetMuted}
@@ -441,8 +439,6 @@ export function ServerRail(props: ServerRailProps) {
                     canDelete={props.canDelete}
                     onRestart={props.onRestart}
                     canRestart={props.canRestart}
-                    onRemove={props.onRemove}
-                    canRemove={props.canRemove}
                     onHide={props.onHide}
                     canHide={props.canHide}
                     onSetMuted={props.onSetMuted}
@@ -680,8 +676,6 @@ function ServerRailButton(
                 canDelete={props.canDelete}
                 onRestart={props.onRestart}
                 canRestart={props.canRestart}
-                onRemove={props.onRemove}
-                canRemove={props.canRemove}
                 onHide={props.onHide}
                 canHide={props.canHide}
               />
