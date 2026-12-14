@@ -35,7 +35,11 @@ const brief: DraftAttachment = {
   previewKind: "text",
   previewUrl: null,
 };
-const pendingScreenshot: ComposerPendingImage = { id: "pending", name: "image.png", url: desktopScreenshot };
+const pendingScreenshot: ComposerPendingImage = {
+  id: "pending",
+  name: "image.png",
+  preview: Promise.resolve(desktopScreenshot),
+};
 
 const MB = 1024 * 1024;
 const uploadingArchive: ComposerUploadFile = {
@@ -50,6 +54,7 @@ const startingPhoto: ComposerUploadFile = {
   key: "photo",
   uploadId: "photo",
   name: "warehouse-floor.jpg",
+  preview: Promise.resolve(desktopScreenshot),
   size: 4.1 * MB,
   sent: null,
   error: null,

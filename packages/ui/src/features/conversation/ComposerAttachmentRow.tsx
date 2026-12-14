@@ -1,6 +1,7 @@
 import type { DraftAttachment } from "@openbot/contracts/ipc";
 import { Button, CircleAlert, FileNameText, ImageRemoveButton, RadialProgress, RotateCcw, Spinner } from "@openbot/ui";
-import { createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
 import { attachmentReferenceTone } from "./AttachmentReference";
@@ -9,12 +10,13 @@ import { ImageLightbox, type ImageLightboxOpening, isLightboxImage } from "./Ima
 export interface ComposerPendingImage {
   id: string;
   name: string;
-  url: string;
+  preview: Promise<string | null>;
 }
 
 export interface ComposerUploadFile {
   key: string;
   uploadId: string;
+  preview?: Promise<string | null> | undefined;
   name: string;
   size: number;
   sent: number | null;
@@ -92,18 +94,18 @@ export function ComposerAttachmentRow(props: {
         </For>
         <For each={props.uploads ?? []} keyed={(upload) => upload.key}>
           {(upload) => (
-            <ComposerUploadChip upload={upload()} onRemove={props.onRemoveUpload} onRetry={props.onRetryUpload} />
+            <ComposerLocalPreview
+              preview={upload().error === null ? upload().preview : undefined}
+              name={upload().name}
+              remove={props.onRemoveUpload ? () => props.onRemoveUpload?.(upload().uploadId) : undefined}
+              fallback={() => (
+                <ComposerUploadChip upload={upload()} onRemove={props.onRemoveUpload} onRetry={props.onRetryUpload} />
+              )}
+            />
           )}
         </For>
         <For each={props.pending ?? []}>
-          {(image) => (
-            <div class="composer-attachment" data-kind="image" data-pending="">
-              <span class="composer-attachment-preview">
-                <img src={image.url} alt="" />
-              </span>
-              <Spinner size="sm" label={t("composer.attachment.adding", { name: image.name })} />
-            </div>
-          )}
+          {(image) => <ComposerLocalPreview preview={image.preview} name={image.name} />}
         </For>
         <Show when={lightbox()}>
           {(opening) => (
@@ -122,6 +124,49 @@ export function ComposerAttachmentRow(props: {
 
 function opensInViewer(attachment: DraftAttachment): boolean {
   return attachment.kind === "image" && isLightboxImage(attachment);
+}
+
+function ComposerLocalPreview(props: {
+  preview: Promise<string | null> | undefined;
+  fallback?: () => JSX.Element;
+  name: string;
+  remove?: (() => void) | undefined;
+}) {
+  const { t } = useText();
+  const [url, setUrl] = createSignal<string | null>();
+  createEffect(
+    () => props.preview,
+    (value) => {
+      setUrl(value);
+    },
+  );
+  const label = () => t("composer.attachment.adding", { name: props.name });
+  return (
+    <Show when={props.preview && (url() !== null || !props.fallback)} fallback={props.fallback?.()}>
+      <div class="composer-attachment ui-removable-image" data-kind="image">
+        <span class="composer-attachment-preview" role="status" aria-label={label()}>
+          <Show
+            when={url()}
+            fallback={
+              <Show when={url() === null}>
+                <Spinner size="sm" label={label()} />
+              </Show>
+            }
+          >
+            {(src) => <img src={src()} alt={props.name} />}
+          </Show>
+        </span>
+        <Show when={props.remove}>
+          {(remove) => (
+            <ImageRemoveButton
+              label={t("composer.attachment.remove", { name: props.name })}
+              onClick={() => remove()()}
+            />
+          )}
+        </Show>
+      </div>
+    </Show>
+  );
 }
 
 function ComposerUploadChip(props: {

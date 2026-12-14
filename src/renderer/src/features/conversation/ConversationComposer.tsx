@@ -223,6 +223,7 @@ export function ConversationComposer() {
       upload.files.map((file, index) => ({
         key: `${upload.requestId}:${index}`,
         uploadId: upload.requestId,
+        preview: file.preview,
         name: file.name,
         size: file.size,
         sent: upload.files.length === 1 ? upload.sent : null,
