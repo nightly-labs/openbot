@@ -742,7 +742,8 @@ export class VideoReader implements VideoReaderHost {
       if (!transcriptNote && samples > heard)
         transcriptNote = `Only the first ${MAX_TRANSCRIPT_SECONDS / 60} minutes are transcribed.`;
       if (!transcriptNote && samples > 0 && transcript.length === 0)
-        transcriptNote = "No speech was heard in the video.";
+        transcriptNote =
+          "The voice model wrote no words for the sound. This does not prove that the video has no speech: the selected model can miss speech in a language that it does not know. Another model can be selected in Settings → Voice.";
     }
     return { duration, frames, framesNote, transcript, transcriptNote };
   });
