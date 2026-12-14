@@ -178,6 +178,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     this.#options = options;
     this.#schemaChecks = schemaChecks ?? { checks: new Map(), scope: this.#scope };
   }
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#running;
   }
@@ -362,6 +366,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       case "turn/steer": {
         const thread = yield* this.#thread(params);
         if (!thread.turn) return yield* providerFailure(new Error(sourceText("error.provider.museNoActiveTurn")));
+        this.#turnContext.noteTeammateRequests(thread.id, params);
         yield* this.#command("turn/steer", {
           sessionId: thread.id,
           expectedTurnId: thread.turn.id,
@@ -808,6 +813,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     const first = input[0];
     const command = first?.type === "text" && first.text?.startsWith("/") === true;
     this.#turnContext.noteStop(thread.id, params);
+    this.#turnContext.noteTeammateRequests(thread.id, params);
     if (!compact)
       input.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
     if (sendInstructions) {

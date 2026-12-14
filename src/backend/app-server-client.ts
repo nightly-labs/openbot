@@ -202,6 +202,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (modelAddressVariable) this.modelAddressVariable = modelAddressVariable;
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null;
   }
@@ -650,11 +654,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #wireParams(method: string, params: unknown): unknown {
+    if (method === "turn/steer" && isRecord(params) && isString(params.threadId))
+      this.#turnContext.noteTeammateRequests(params.threadId, params);
     if (method === "thread/start") return withoutTurnContextParams(params);
     if (method === "thread/resume") return { ...withoutTurnContextParams(params), excludeTurns: true };
     if (method !== "turn/start" || !isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input))
       return params;
     this.#turnContext.noteStop(params.threadId, params);
+    this.#turnContext.noteTeammateRequests(params.threadId, params);
     const blocks = this.#turnContext.take(params.threadId);
     if (blocks.length === 0) return params;
     return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...params.input] };

@@ -948,6 +948,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#historyOptions = historyOptions;
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    this.#turnContext.noteTeammateRequests(threadId, { teammateRequests });
+  }
+
   get running(): boolean {
     return this.#running;
   }
@@ -2430,6 +2434,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     const turn = this.#beginTurn(runtime, turnId, false);
     this.#turnContext.noteStop(threadId, params);
+    this.#turnContext.noteTeammateRequests(threadId, params);
     const context = this.#turnContext.take(threadId, text.startsWith("/"));
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {
@@ -2620,6 +2625,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!waitsForRunningTools && movingTurn.personRequests === 0)
       yield* this.#backgroundForegroundSubagents(runtime, movingTurn);
     const turn = yield* expectedTurn;
+    this.#turnContext.noteTeammateRequests(threadId, params);
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);

@@ -165,6 +165,11 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     this.#confined = confined;
   }
 
+  noteTeammateRequests(threadId: string, teammateRequests: string | null): void {
+    const held = this.#sessions.get(threadId);
+    held?.child.noteTeammateRequests?.(held.sessionId, teammateRequests);
+  }
+
   get running(): boolean {
     return this.#running;
   }

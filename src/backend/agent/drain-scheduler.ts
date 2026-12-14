@@ -69,6 +69,7 @@ import {
   providerLabel,
 } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
+import { teammateRequestsFor } from "./turn-context";
 import type { DeliveryStart } from "./turn-lifecycle";
 import { TurnSlots } from "./turn-slots";
 import { type RunAccount, runAccountOf, type UsageLimitGate } from "./usage-limit-gate";
@@ -140,6 +141,7 @@ export interface DrainHooks {
   orphanedDeliveryRecovery(agentId: string): Effect.Effect<void> | null;
   turnRestarting(turnId: string): void;
   stopNote(threadId: string): StopNote | undefined;
+  teammateRequests(agentId: string, threadId: string): string | null;
   runsAgainAfterEmptyAnswer(deliveryId: string): boolean;
   clearStopNote(threadId: string, sent: StopNote | undefined): void;
   deliveriesStarting(deliveryIds: readonly string[], start: DeliveryStart): void;
@@ -1245,6 +1247,7 @@ export class DrainScheduler {
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
                 ...stopNoteFor(providerThreadId),
+                ...teammateRequestsFor(client, agent.id, providerThreadId, this.#hooks.teammateRequests),
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),

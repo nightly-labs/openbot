@@ -65,6 +65,7 @@ import { recordRestartActivity } from "./restart-activity";
 const logger = createOpenBotLogger("mailbox-store");
 const MAX_ATTACHMENTS = INPUT_LIMITS.attachments;
 const FAILED_REQUEST_REASON_LIMIT = 2_000;
+const TEAMMATE_REQUEST_STATE_LIMIT = 5;
 const FAILED_REQUEST_KEY_PREFIX = "failed-request:";
 export const AUTO_RESULT_KEY_PREFIX = "auto-result:";
 const RESTARTED_RESULT_KEY_PREFIX = "restarted-result:";
@@ -72,6 +73,12 @@ const RESTARTED_TURN_KEY_PREFIX = "restarted-turn:";
 const WELCOME_PENDING_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
 const KEPT_DRAFT_MAX_AGE_MS = 24 * 60 * 60_000;
 export const KEPT_DRAFT_SWEEP_INTERVAL_MS = 60 * 60_000;
+export interface TeammateRequestState {
+  readonly teammateId: string;
+  readonly request: string;
+  readonly reply: { readonly text: string; readonly failed: boolean } | null;
+}
+
 export interface MessagingOrigin {
   linkId: string;
   authorId: string;
@@ -1447,6 +1454,38 @@ export class MailboxStore {
         this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages) &&
         !this.hasReplyFrom(delivery.recipientAgentId, delivery.messageId),
     );
+  }
+
+  teammateRequestStates(agentId: string, taskId: string | null, answeredAfter: number | null): TeammateRequestState[] {
+    const messages = this.#messagesById();
+    const failedNotes = this.#failedRequestNoteIds();
+    const replies = new Map<string, StoredMessage>();
+    for (const message of this.#state.messages)
+      if (isAnswer(message)) replies.set(`${message.replyToMessageId}:${message.sender.agentId}`, message);
+    const states = this.#state.messages
+      .filter(
+        (request) =>
+          request.sender.kind === "agent" &&
+          request.sender.agentId === agentId &&
+          request.expectsReply !== false &&
+          !request.channelId &&
+          (request.senderTaskId ?? null) === taskId,
+      )
+      .flatMap((request) =>
+        this.#deliveriesOfMessage(request.id).flatMap((delivery): TeammateRequestState[] => {
+          const reply = replies.get(`${request.id}:${delivery.recipientAgentId}`);
+          if (!reply)
+            return this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages)
+              ? [{ teammateId: delivery.recipientAgentId, request: request.text, reply: null }]
+              : [];
+          if (answeredAfter !== null && Date.parse(reply.createdAt) <= answeredAfter) return [];
+          const answer = { text: reply.text, failed: failedNotes.has(reply.id) };
+          return [{ teammateId: delivery.recipientAgentId, request: request.text, reply: answer }];
+        }),
+      );
+    const open = states.filter((state) => state.reply === null).slice(-TEAMMATE_REQUEST_STATE_LIMIT);
+    const answered = states.filter((state) => state.reply !== null);
+    return [...open, ...answered.slice(Math.max(0, answered.length - TEAMMATE_REQUEST_STATE_LIMIT + open.length))];
   }
 
   #awaitsTeammateDelivery(

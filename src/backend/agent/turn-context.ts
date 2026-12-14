@@ -13,6 +13,16 @@ import {
 } from "./developer-instructions";
 import { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER } from "./openbot-personality";
 
+export function teammateRequestsFor(
+  client: { readonly turnContext?: boolean },
+  agentId: string,
+  threadId: string,
+  read: (agentId: string, threadId: string) => string | null,
+): { teammateRequests?: string } {
+  const teammateRequests = client.turnContext === true ? read(agentId, threadId) : null;
+  return teammateRequests ? { teammateRequests } : {};
+}
+
 export class TurnContext {
   readonly #memories = new Map<string, { current: MemoryContext; delivered: MemoryContext | null }>();
   readonly #teammates = new Map<
@@ -31,6 +41,8 @@ export class TurnContext {
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
   readonly #restored = new Map<string, InstructionsFileText | null>();
+  readonly #teammateRequests = new Map<string, string>();
+  readonly #compactionTeammateRequests = new Map<string, string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -74,6 +86,12 @@ export class TurnContext {
       this.#stopNotes.set(threadId, params.openBotStopNote);
   }
 
+  noteTeammateRequests(threadId: string, params: unknown): void {
+    if (isDynamicRecord(params) && isString(params.teammateRequests))
+      this.#teammateRequests.set(threadId, params.teammateRequests);
+    else this.#teammateRequests.delete(threadId);
+  }
+
   take(threadId: string, command = false): string[] {
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
@@ -95,7 +113,9 @@ export class TurnContext {
           logins ? savedLoginsUpdate(logins.delivered, logins.current) : null,
           this.#styleReminders.has(threadId) ? NATURAL_TURN_REMINDER : null,
           this.#compacted.has(threadId) ? COMPACTION_LANGUAGE_REMINDER : null,
+          this.#compactionTeammateRequests.get(threadId) ?? null,
         ].filter((block): block is string => block !== null);
+    if (!command) this.#compactionTeammateRequests.delete(threadId);
     if (memory) memory.delivered = command ? null : memory.current;
     if (!command) {
       this.#memoryOff.delete(threadId);
@@ -129,6 +149,8 @@ export class TurnContext {
     this.resend(threadId);
     if (restored === undefined) {
       this.#compacted.add(threadId);
+      const teammateRequests = this.#teammateRequests.get(threadId);
+      if (teammateRequests) this.#compactionTeammateRequests.set(threadId, teammateRequests);
       return;
     }
     this.#compacted.delete(threadId);
@@ -143,7 +165,12 @@ export class TurnContext {
     if (file) file.delivered = sent;
     if (this.#compacted.delete(threadId)) this.#reminded.add(threadId);
     else this.#restored.set(threadId, sent);
-    return [sent ? instructionsFileUpdate(undefined, sent) : null, COMPACTION_LANGUAGE_REMINDER]
+    this.#compactionTeammateRequests.delete(threadId);
+    return [
+      sent ? instructionsFileUpdate(undefined, sent) : null,
+      COMPACTION_LANGUAGE_REMINDER,
+      this.#teammateRequests.get(threadId) ?? null,
+    ]
       .filter((block): block is string => block !== null)
       .join("\n\n");
   }
@@ -160,6 +187,8 @@ export class TurnContext {
     this.#compacted.delete(threadId);
     this.#reminded.delete(threadId);
     this.#restored.delete(threadId);
+    this.#teammateRequests.delete(threadId);
+    this.#compactionTeammateRequests.delete(threadId);
   }
 }
 
