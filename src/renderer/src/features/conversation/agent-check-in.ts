@@ -1,5 +1,5 @@
 import type { RoutineSchedule } from "@openbot/contracts/ipc";
-import { routineActiveSaveInput } from "./routine-summary";
+import { localTimeZone, routineActiveSaveInput } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 
 export const AGENT_CHECK_IN_INSTRUCTION = [
@@ -40,7 +40,7 @@ export async function setAgentCheckIn(port: RoutinesPort, on: boolean, name: str
     name,
     instruction: AGENT_CHECK_IN_INSTRUCTION,
     active: true,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    timezone: localTimeZone(),
     schedule: AGENT_CHECK_IN_SCHEDULE,
   });
 }
