@@ -197,12 +197,6 @@ const walletChanged = Effect.fn("BillingCopy.walletChanged")(function* (
   userId: string,
   changedAt: number,
 ) {
-  const synced = yield* readTruth(bindings, userId).pipe(
-    Effect.flatMap((snapshot) => syncCopy(bindings, namespace, userId, snapshot)),
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-  );
-  if (synced) return;
   const marked = yield* objectCall(
     () => copyObject(namespace, userId).billingCopyStale(changedAt),
     STALE_CALL_LIMIT,
@@ -210,8 +204,11 @@ const walletChanged = Effect.fn("BillingCopy.walletChanged")(function* (
     Effect.as(true),
     Effect.orElseSucceed(() => false),
   );
-  if (marked) yield* countLater(bindings, Date.now(), "billing.sync.marked_stale");
-  else yield* countNow(bindings, Date.now(), ["billing.stale.failed"]);
+  if (!marked) yield* countNow(bindings, Date.now(), ["billing.stale.failed"]);
+  yield* readTruth(bindings, userId).pipe(
+    Effect.flatMap((snapshot) => syncCopy(bindings, namespace, userId, snapshot)),
+    Effect.ignore,
+  );
 });
 
 function knownBindings(getBindings: () => BillingCopyBindings): BillingCopyBindings | null {
@@ -285,7 +282,11 @@ const compareCopy = Effect.fn("BillingCopy.compare")(function* (
       }),
     READ_CALL_LIMIT,
   ).pipe(Effect.option);
-  if (Option.isSome(again) && laterWrite(again.value, answer.readAt)) {
+  if (Option.isNone(again)) {
+    yield* countNow(bindings, now, ["billing.compare.unchecked"]);
+    return yield* syncCopy(bindings, namespace, userId, truth.value).pipe(Effect.ignore);
+  }
+  if (laterWrite(again.value, answer.readAt)) {
     return yield* countLater(bindings, recheckAt, "billing.compare.different.race");
   }
   yield* countNow(bindings, now, ["billing.compare.different", ...fields.map((field) => `billing.diff.${field}`)]);

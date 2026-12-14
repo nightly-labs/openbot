@@ -875,8 +875,12 @@ async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<n
     (state) => state.copy !== null && state.copy.balance_tenths === afterSpend,
   );
   check(
-    "read: after the debit commits, the writer notice brings the copy to the truth",
-    copied.copy !== null && copied.copy.balance_tenths === afterSpend,
+    "read: after the debit commits, the writer notice marks the copy stale first, then brings it to the truth",
+    copied.copy !== null &&
+      copied.copy.balance_tenths === afterSpend &&
+      copied.copy.stale_at === null &&
+      (spend.action.objectCalls.billingCopyStale ?? 0) >= 1 &&
+      (spend.action.objectCalls.billingCopySync ?? 0) >= 1,
     { copy: copyJson(copied), spend: { ...spend.action } },
   );
   const afterDebit = await measure(worker, "read: 2 reads after the debit", [owner.userId], async () => [
