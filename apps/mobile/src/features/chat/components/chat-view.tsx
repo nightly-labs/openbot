@@ -1071,7 +1071,7 @@ export function ChatView({
   ): OutboxMessage {
     setSelection(null);
     if (detached) showLatest(false);
-    if (!sendsToQueue && ready) motion.beginSend();
+    if (!sendsToQueue && ready) motion.beginSendClosingKeyboard();
     Keyboard.dismiss();
     void haptics.impact();
     setShowStarter(false);

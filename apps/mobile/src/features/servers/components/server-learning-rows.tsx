@@ -1,10 +1,6 @@
-import {
-  isMediaApprovalCredits,
-  isSkillLearningMode,
-  RESPONSE_STYLES,
-  type ResponseStyle,
-} from "@openbot/contracts/ipc";
-import { Input, Typography } from "heroui-native";
+import { isSkillLearningMode, RESPONSE_STYLES, type ResponseStyle } from "@openbot/contracts/ipc";
+import { router } from "expo-router";
+import { Typography } from "heroui-native";
 import BellRing from "lucide-react-native/icons/bell-ring";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Bot from "lucide-react-native/icons/bot";
@@ -15,14 +11,19 @@ import Smile from "lucide-react-native/icons/face-slightly-smiling";
 import Globe from "lucide-react-native/icons/globe";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import { useState } from "react";
-import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import {
+  choicesWithSaved,
+  HostChoicePage,
+  HostSettingLinkRow,
+  HostSwitchPage,
+} from "@/features/servers/components/host-setting-pages";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
 import { useHostSetting } from "@/features/servers/model/use-host-setting";
 import { RESPONSE_STYLE_LABEL_KEYS, useServerPersonality } from "@/features/servers/model/use-server-personality";
-import { SettingsRow } from "@/features/settings/components/settings-content";
-import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
@@ -30,9 +31,13 @@ import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 
-export function ServerPersonalityRow({ serverId }: { serverId: string }) {
+function onOffLabel(t: MobileText["t"], on: boolean | undefined): string | undefined {
+  if (on === undefined) return undefined;
+  return t(on ? "mobile.settings.agents.on" : "mobile.settings.agents.off");
+}
+
+function usePersonality(serverId: string) {
   const { t, errorMessage } = useText();
-  const { theme } = useUniwind();
   const { query, save } = useServerPersonality(serverId);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
@@ -52,130 +57,133 @@ export function ServerPersonalityRow({ serverId }: { serverId: string }) {
       .finally(() => setSaving(false));
   }
 
+  return { query, current, saving, failure, choose };
+}
+
+export function ServerPersonalityRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { current } = usePersonality(serverId);
   return (
-    <HostSettingSection
-      footer={t("mobile.server.settings.responseStyleDescription")}
-      failure={failure}
-      query={query}
-      loadFailed={t("mobile.server.settings.personalityLoadFailed")}
-    >
-      <SettingsRow
-        leading={<RowIcon icon={Smile} />}
-        disclosure={false}
-        trailing={
-          current ? (
-            <SettingsPicker
-              value={current}
-              options={RESPONSE_STYLES.map((style) => ({ value: style, label: t(RESPONSE_STYLE_LABEL_KEYS[style]) }))}
-              enabled={!saving}
-              dark={theme === "dark"}
-              label={t("mobile.server.route.personality")}
-              onChange={choose}
-            />
-          ) : null
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.route.personality")}</Typography.Paragraph>
-      </SettingsRow>
-    </HostSettingSection>
+    <HostSettingLinkRow
+      icon={Smile}
+      title={t("mobile.server.route.personality")}
+      value={current ? t(RESPONSE_STYLE_LABEL_KEYS[current]) : undefined}
+      serverId={serverId}
+      setting="personality"
+    />
   );
 }
 
-function withSaved<T>(saved: T, choices: readonly T[]): readonly T[] {
-  return choices.includes(saved) ? choices : [saved, ...choices];
+export function ServerPersonalityPage({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const personality = usePersonality(serverId);
+  return (
+    <HostChoicePage<ResponseStyle>
+      choices={RESPONSE_STYLES}
+      selected={personality.current}
+      label={(style) => t(RESPONSE_STYLE_LABEL_KEYS[style])}
+      enabled={!personality.saving}
+      footer={t("mobile.server.settings.responseStyleDescription")}
+      failure={personality.failure}
+      query={personality.query}
+      loadFailed={t("mobile.server.settings.personalityLoadFailed")}
+      onChoose={personality.choose}
+    />
+  );
 }
 
-export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
+function useMemoryLimit(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadAgentMemoryLimit, setAgentMemoryLimit } = useMobileWorkspaceActions();
-  const setting = useHostSetting(
+  const { loadAgentMemoryLimit } = useMobileWorkspaceActions();
+  return useHostSetting(
     queryKeys.agentMemoryLimit(useQueryScope(), serverId),
     () => loadAgentMemoryLimit(serverId),
     t("mobile.server.settings.memoryLimitLoadFailed"),
     t("mobile.server.settings.memoryLimitSaveFailed"),
   );
+}
+
+export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const current = useMemoryLimit(serverId).value;
+  return (
+    <HostSettingLinkRow
+      icon={Brain}
+      title={t("mobile.server.settings.memoryLimit")}
+      value={current ? format.number(current.limit) : undefined}
+      serverId={serverId}
+      setting="memoryLimit"
+    />
+  );
+}
+
+export function ServerMemoryLimitPage({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const { setAgentMemoryLimit } = useMobileWorkspaceActions();
+  const setting = useMemoryLimit(serverId);
   const current = setting.value;
   return (
-    <HostSettingSection
+    <HostChoicePage<number>
+      choices={current ? choicesWithSaved(current.choices, current.limit) : []}
+      selected={current?.limit}
+      label={(choice) => format.number(choice)}
+      enabled={!setting.saving}
       footer={t("mobile.server.settings.memoryLimitDescription")}
       failure={setting.failure}
       query={setting.query}
       loadFailed={setting.loadFailed}
-    >
-      <SettingsRow
-        leading={<RowIcon icon={Brain} />}
-        disclosure={false}
-        trailing={
-          current ? (
-            <SettingsPicker
-              value={current.limit}
-              options={withSaved(current.limit, current.choices).map((choice) => ({
-                value: choice,
-                label: String(choice),
-              }))}
-              enabled={!setting.saving}
-              dark={theme === "dark"}
-              label={t("mobile.server.settings.memoryLimit")}
-              onChange={(limit) => {
-                if (limit !== current.limit) setting.save(() => setAgentMemoryLimit(limit, serverId));
-              }}
-            />
-          ) : null
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.memoryLimit")}</Typography.Paragraph>
-      </SettingsRow>
-    </HostSettingSection>
+      onChoose={(limit) => setting.save(() => setAgentMemoryLimit(limit, serverId))}
+    />
   );
 }
 
-export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
+function useMemoryReview(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadMemoryReview, setMemoryReview } = useMobileWorkspaceActions();
+  const { loadMemoryReview } = useMobileWorkspaceActions();
   const setting = useHostSetting(
     queryKeys.memoryReview(useQueryScope(), serverId),
     () => loadMemoryReview(serverId),
     t("mobile.server.settings.memoryReviewLoadFailed"),
     t("mobile.server.settings.learningSaveFailed"),
   );
-  const current = setting.value;
   const label = (interval: number) =>
     interval === 0
       ? t("mobile.server.settings.memoryReviewOff")
       : t("mobile.server.settings.memoryReviewTurns", { count: interval });
+  return { setting, label };
+}
+
+export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { setting, label } = useMemoryReview(serverId);
   return (
-    <HostSettingSection
+    <HostSettingLinkRow
+      icon={BrainCog}
+      title={t("mobile.server.settings.memoryReview")}
+      value={setting.value ? label(setting.value.interval) : undefined}
+      serverId={serverId}
+      setting="memoryReview"
+    />
+  );
+}
+
+export function ServerMemoryReviewPage({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { setMemoryReview } = useMobileWorkspaceActions();
+  const { setting, label } = useMemoryReview(serverId);
+  const current = setting.value;
+  return (
+    <HostChoicePage<number>
+      choices={current ? choicesWithSaved(current.choices, current.interval) : []}
+      selected={current?.interval}
+      label={label}
+      enabled={!setting.saving}
       footer={t("mobile.server.settings.memoryReviewDescription")}
       failure={setting.failure}
       query={setting.query}
       loadFailed={setting.loadFailed}
-    >
-      <SettingsRow
-        leading={<RowIcon icon={BrainCog} />}
-        disclosure={false}
-        trailing={
-          current ? (
-            <SettingsPicker
-              value={current.interval}
-              options={withSaved(current.interval, current.choices).map((choice) => ({
-                value: choice,
-                label: label(choice),
-              }))}
-              enabled={!setting.saving}
-              dark={theme === "dark"}
-              label={t("mobile.server.settings.memoryReview")}
-              onChange={(interval) => {
-                if (interval !== current.interval) setting.save(() => setMemoryReview(interval, serverId));
-              }}
-            />
-          ) : null
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.memoryReview")}</Typography.Paragraph>
-      </SettingsRow>
-    </HostSettingSection>
+      onChoose={(interval) => setting.save(() => setMemoryReview(interval, serverId))}
+    />
   );
 }
 
@@ -186,213 +194,221 @@ function skillLearningLabel(mode: string, t: MobileText["t"]): string {
   return t("mobile.server.settings.skillLearningOff");
 }
 
-export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
+function useSkillLearning(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadSkillLearning, setSkillLearning } = useMobileWorkspaceActions();
-  const setting = useHostSetting(
+  const { loadSkillLearning } = useMobileWorkspaceActions();
+  return useHostSetting(
     queryKeys.skillLearning(useQueryScope(), serverId),
     () => loadSkillLearning(serverId),
     t("mobile.server.settings.skillLearningLoadFailed"),
     t("mobile.server.settings.learningSaveFailed"),
   );
+}
+
+export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const current = useSkillLearning(serverId).value;
+  return (
+    <HostSettingLinkRow
+      icon={BookOpen}
+      title={t("mobile.server.settings.skillLearning")}
+      value={current ? skillLearningLabel(current.mode, t) : undefined}
+      serverId={serverId}
+      setting="skillLearning"
+    />
+  );
+}
+
+export function ServerSkillLearningPage({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { setSkillLearning } = useMobileWorkspaceActions();
+  const setting = useSkillLearning(serverId);
   const current = setting.value;
   return (
-    <HostSettingSection
+    <HostChoicePage<string>
+      choices={current ? choicesWithSaved<string>(current.choices, current.mode) : []}
+      selected={current?.mode}
+      label={(mode) => skillLearningLabel(mode, t)}
+      enabled={!setting.saving}
       footer={t("mobile.server.settings.skillLearningDescription")}
       failure={setting.failure}
       query={setting.query}
       loadFailed={setting.loadFailed}
-    >
-      <SettingsRow
-        leading={<RowIcon icon={BookOpen} />}
-        disclosure={false}
-        trailing={
-          current ? (
-            <SettingsPicker
-              value={current.mode}
-              options={withSaved(current.mode, current.choices).map((choice) => ({
-                value: choice,
-                label: skillLearningLabel(choice, t),
-              }))}
-              enabled={!setting.saving}
-              dark={theme === "dark"}
-              label={t("mobile.server.settings.skillLearning")}
-              onChange={(mode) => {
-                if (mode !== current.mode) setting.save(() => setSkillLearning(mode, serverId));
-              }}
-            />
-          ) : null
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.skillLearning")}</Typography.Paragraph>
-      </SettingsRow>
-    </HostSettingSection>
+      onChoose={(mode) => setting.save(() => setSkillLearning(mode, serverId))}
+    />
   );
 }
 
-export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
+function useBrowsingMemory(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadBrowsingMemory, setBrowsingMemory } = useMobileWorkspaceActions();
-  const setting = useHostSetting(
+  const { loadBrowsingMemory } = useMobileWorkspaceActions();
+  return useHostSetting(
     queryKeys.browsingMemory(useQueryScope(), serverId),
     () => loadBrowsingMemory(serverId),
     t("mobile.server.settings.browsingMemoryLoadFailed"),
     t("mobile.server.settings.learningSaveFailed"),
   );
-  const current = setting.value;
+}
+
+export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const current = useBrowsingMemory(serverId).value;
   return (
-    <HostSettingSection
+    <HostSettingLinkRow
+      icon={MousePointerClick}
+      title={t("mobile.server.settings.browsingMemory")}
+      value={onOffLabel(t, current?.enabled)}
+      serverId={serverId}
+      setting="browsingMemory"
+    />
+  );
+}
+
+export function ServerBrowsingMemoryPage({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { setBrowsingMemory } = useMobileWorkspaceActions();
+  const setting = useBrowsingMemory(serverId);
+  return (
+    <HostSwitchPage
+      icon={MousePointerClick}
+      title={t("mobile.server.settings.browsingMemory")}
+      value={setting.value?.enabled}
+      enabled={!setting.saving}
       footer={t("mobile.server.settings.browsingMemoryDescription")}
       failure={setting.failure}
       query={setting.query}
       loadFailed={setting.loadFailed}
-    >
-      <SettingsRow leading={<RowIcon icon={MousePointerClick} />}>
-        <SettingsSwitch
-          value={current?.enabled ?? false}
-          disabled={!current || setting.saving}
-          label={t("mobile.server.settings.browsingMemory")}
-          dark={theme === "dark"}
-          onValueChange={(enabled) => {
-            if (current && enabled !== current.enabled) setting.save(() => setBrowsingMemory(enabled, serverId));
-          }}
-        />
-      </SettingsRow>
-    </HostSettingSection>
+      onChange={(enabled) => setting.save(() => setBrowsingMemory(enabled, serverId))}
+    />
   );
 }
 
-export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
+function useRemoteChatContent(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadRemoteChatContent, setRemoteChatContent } = useMobileWorkspaceActions();
-  const setting = useHostSetting(
+  const { loadRemoteChatContent } = useMobileWorkspaceActions();
+  return useHostSetting(
     queryKeys.remoteChatContent(useQueryScope(), serverId),
     () => loadRemoteChatContent(serverId),
     t("mobile.server.settings.remoteChatContentLoadFailed"),
     t("mobile.server.settings.learningSaveFailed"),
   );
-  const current = setting.value;
+}
+
+export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const current = useRemoteChatContent(serverId).value;
   return (
-    <HostSettingSection
+    <HostSettingLinkRow
+      icon={Globe}
+      title={t("mobile.server.settings.remoteChatContent")}
+      value={onOffLabel(t, current?.enabled)}
+      serverId={serverId}
+      setting="remoteChatContent"
+    />
+  );
+}
+
+export function ServerRemoteChatContentPage({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { setRemoteChatContent } = useMobileWorkspaceActions();
+  const setting = useRemoteChatContent(serverId);
+  return (
+    <HostSwitchPage
+      icon={Globe}
+      title={t("mobile.server.settings.remoteChatContent")}
+      value={setting.value?.enabled}
+      enabled={!setting.saving}
       footer={t("mobile.server.settings.remoteChatContentDescription")}
       failure={setting.failure}
       query={setting.query}
       loadFailed={setting.loadFailed}
-    >
-      <SettingsRow leading={<RowIcon icon={Globe} />}>
-        <SettingsSwitch
-          value={current?.enabled ?? false}
-          disabled={!current || setting.saving}
-          label={t("mobile.server.settings.remoteChatContent")}
-          dark={theme === "dark"}
-          onValueChange={(enabled) => {
-            if (current && enabled !== current.enabled) setting.save(() => setRemoteChatContent(enabled, serverId));
-          }}
-        />
-      </SettingsRow>
-    </HostSettingSection>
+      onChange={(enabled) => setting.save(() => setRemoteChatContent(enabled, serverId))}
+    />
   );
 }
 
-function creditsOf(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const credits = Number(trimmed);
-  return isMediaApprovalCredits(credits) ? credits : null;
-}
-
-export function ServerMediaApprovalCreditsRow({ serverId }: { serverId: string }) {
+export function useMediaApprovalCredits(serverId: string) {
   const { t } = useText();
-  const { theme } = useUniwind();
-  const { loadMediaApprovalCredits, setMediaApprovalCredits } = useMobileWorkspaceActions();
-  const setting = useHostSetting(
+  const { loadMediaApprovalCredits } = useMobileWorkspaceActions();
+  return useHostSetting(
     queryKeys.mediaApprovalCredits(useQueryScope(), serverId),
     () => loadMediaApprovalCredits(serverId),
     t("mobile.server.settings.mediaApprovalCreditsLoadFailed"),
     t("mobile.server.settings.mediaApprovalCreditsSaveFailed"),
   );
-  const [draft, setDraft] = useState<string | null>(null);
-  const current = setting.value;
-  const text = draft ?? (current ? String(current.credits) : "");
-  const invalid = draft !== null && creditsOf(draft) === null;
+}
 
-  function commit() {
-    if (!current || draft === null) return;
-    const credits = creditsOf(draft);
-    if (credits === null) return;
-    setDraft(null);
-    if (credits !== current.credits) setting.save(() => setMediaApprovalCredits({ credits }, serverId));
-  }
-
+export function ServerMediaApprovalCreditsRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const current = useMediaApprovalCredits(serverId).value;
   return (
-    <HostSettingSection
-      footer={invalid ? t("error.team.mediaApprovalCreditsInvalid") : undefined}
-      failure={setting.failure}
-      query={setting.query}
-      loadFailed={setting.loadFailed}
-    >
-      <SettingsRow leading={<RowIcon icon={Bot} />}>
-        <SettingsSwitch
-          value={current?.agents ?? false}
-          disabled={!current || setting.saving}
-          label={t("mobile.server.settings.mediaApprovalAgents")}
-          dark={theme === "dark"}
-          onValueChange={(agents) => {
-            if (current && agents !== current.agents)
-              setting.save(
-                () => setMediaApprovalCredits({ agents }, serverId),
-                t("mobile.server.settings.mediaApprovalAgentsSaveFailed"),
-              );
-          }}
-        />
-      </SettingsRow>
-      {current?.agents === false ? null : (
-        <SettingsRow
-          leading={<RowIcon icon={Coins} />}
-          disclosure={false}
-          trailing={
-            current ? (
-              <View className="flex-row items-center gap-2">
-                <Input
-                  accessibilityLabel={t("mobile.server.settings.mediaApprovalCredits")}
-                  value={text}
-                  editable={!setting.saving}
-                  keyboardType="number-pad"
-                  returnKeyType="done"
-                  maxLength={6}
-                  textAlign="right"
-                  isInvalid={invalid}
-                  className="w-24"
-                  onChangeText={setDraft}
-                  onSubmitEditing={commit}
-                  onBlur={commit}
-                />
-                <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCreditsUnit")}</Typography.Paragraph>
-              </View>
-            ) : null
-          }
-        >
-          <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCredits")}</Typography.Paragraph>
+    <HostSettingLinkRow
+      icon={Coins}
+      title={t("mobile.settings.credits.title")}
+      value={onOffLabel(t, current?.agents)}
+      serverId={serverId}
+      setting="credits"
+    />
+  );
+}
+
+export function ServerMediaApprovalCreditsPage({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const { theme } = useUniwind();
+  const { setMediaApprovalCredits } = useMobileWorkspaceActions();
+  const setting = useMediaApprovalCredits(serverId);
+  const current = setting.value;
+  return (
+    <SettingsContent>
+      <HostSettingSection failure={setting.failure} query={setting.query} loadFailed={setting.loadFailed}>
+        <SettingsRow leading={<RowIcon icon={Bot} />}>
+          <SettingsSwitch
+            value={current?.agents ?? false}
+            disabled={!current || setting.saving}
+            label={t("mobile.server.settings.mediaApprovalAgents")}
+            dark={theme === "dark"}
+            onValueChange={(agents) => {
+              if (current && agents !== current.agents)
+                setting.save(
+                  () => setMediaApprovalCredits({ agents }, serverId),
+                  t("mobile.server.settings.mediaApprovalAgentsSaveFailed"),
+                );
+            }}
+          />
         </SettingsRow>
-      )}
-      <SettingsRow leading={<RowIcon icon={BellRing} />}>
-        <SettingsSwitch
-          value={current?.askWhenBlocked ?? true}
-          disabled={!current || setting.saving}
-          label={t("mobile.server.settings.mediaApprovalAsk")}
-          dark={theme === "dark"}
-          onValueChange={(askWhenBlocked) => {
-            if (current && askWhenBlocked !== current.askWhenBlocked)
-              setting.save(
-                () => setMediaApprovalCredits({ askWhenBlocked }, serverId),
-                t("mobile.server.settings.mediaApprovalAskSaveFailed"),
-              );
-          }}
-        />
-      </SettingsRow>
-    </HostSettingSection>
+      </HostSettingSection>
+      {current ? (
+        <SettingsSection>
+          {current.agents ? (
+            <SettingsRow
+              leading={<RowIcon icon={Coins} />}
+              value={t("mobile.settings.credits.amount", {
+                count: current.credits,
+                amount: format.number(current.credits),
+              })}
+              disabled={setting.saving}
+              onPress={() => router.push({ pathname: "/server-settings/agent-credit-limit", params: { serverId } })}
+            >
+              <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCredits")}</Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
+          <SettingsRow leading={<RowIcon icon={BellRing} />}>
+            <SettingsSwitch
+              value={current.askWhenBlocked}
+              disabled={setting.saving}
+              label={t("mobile.server.settings.mediaApprovalAsk")}
+              dark={theme === "dark"}
+              onValueChange={(askWhenBlocked) => {
+                if (askWhenBlocked !== current.askWhenBlocked)
+                  setting.save(
+                    () => setMediaApprovalCredits({ askWhenBlocked }, serverId),
+                    t("mobile.server.settings.mediaApprovalAskSaveFailed"),
+                  );
+              }}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
+    </SettingsContent>
   );
 }

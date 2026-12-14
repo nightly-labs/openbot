@@ -3,9 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { AcpAgentClient } from "../src/backend/acp-client";
 import {
   type AcpFlavor,
+  CURSOR_ACP_FLAVOR,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
   KIMI_CLI_ACP_FLAVOR,
@@ -139,6 +141,43 @@ const USER_MCP_SERVER: McpServerConfig = {
   headers: [],
 };
 
+const {
+  mcpServersLoadWithSession: _waitsForMcpServers,
+  enableMcpServers: _changesCursorSettings,
+  ...CURSOR_FAKE_FLAVOR
+} = CURSOR_ACP_FLAVOR;
+
+const CURSOR_BRIDGE_CALLS = [
+  { toolCallId: "cursor-title", title: "openbot-send_message: send_message", kind: "other" },
+  { toolCallId: "cursor-meta-call", title: "openbot-tool_call: tool_call", kind: "other" },
+  { toolCallId: "cursor-browser-title", title: "openbot_browser-open: open", kind: "other" },
+];
+
+const CURSOR_OTHER_CALLS = [
+  { toolCallId: "cursor-other-server", title: "github-create_issue: create_issue", kind: "other" },
+  { toolCallId: "cursor-unknown-tool", title: "openbot-delete_everything: delete_everything", kind: "other" },
+  { toolCallId: "cursor-other-tool-name", title: "openbot-send_message: tool_call", kind: "other" },
+  { toolCallId: "cursor-edit", title: "openbot-send_message: send_message", kind: "edit" },
+];
+
+const CURSOR_CALLS = [...CURSOR_BRIDGE_CALLS, ...CURSOR_OTHER_CALLS];
+
+const CURSOR_SERVER_CALLS = [
+  { toolCallId: "cursor-openbot-tool", title: "openbot-send_message: send_message", kind: "other" },
+  {
+    toolCallId: "cursor-github-tool",
+    title: "github-create_issue: create_issue",
+    kind: "other",
+    rawInput: { providerIdentifier: "github", toolName: "create_issue", args: { title: "Bug" } },
+  },
+  {
+    toolCallId: "cursor-github-other-input",
+    title: "github-create_issue: create_issue",
+    kind: "other",
+    rawInput: { providerIdentifier: "github", toolName: "delete_repo", args: { repo: "x" } },
+  },
+];
+
 const MISTRAL_BRIDGE_CALLS = [
   { toolCallId: "vibe-browser", title: "mcp_openbot_browser.open", kind: "other", untitledPermission: true },
   { toolCallId: "vibe-openbot", title: "mcp_openbot.send_message", kind: "other", untitledPermission: true },
@@ -176,6 +215,7 @@ interface Run {
   error: string | null;
   cards: string[];
   requests: { method: string; confinedWritePaths: unknown }[];
+  commands: unknown[];
   outcomes: Record<string, string>;
   items: Record<string, ThreadItem>;
 }
@@ -190,6 +230,9 @@ interface Report {
   kimiCli?: Run;
   kimiCliWithServer?: Run;
   kimiCliUnconfined?: Run;
+  cursor?: Run;
+  cursorOtherFlavor?: Run;
+  cursorWithServer?: Run;
   mistral?: Run;
   failure?: string;
 }
@@ -224,6 +267,7 @@ async function run(
   clients.push(client);
   const cards: string[] = [];
   const requests: Run["requests"] = [];
+  const commands: unknown[] = [];
   const items: Record<string, ThreadItem> = {};
   client.on("notification", (notification: AppServerNotification) => {
     const record = getRecord(notification.params, "item");
@@ -234,6 +278,7 @@ async function run(
   client.on("request", (request: AppServerRequest) => {
     cards.push(getString(request.params, "reason") ?? request.method);
     requests.push({ method: request.method, confinedWritePaths: getRecord(request, "params")?.confinedWritePaths });
+    commands.push(getRecord(request, "params")?.command);
     client.respond(request.id, { decision: "decline" });
   });
   client.start();
@@ -250,7 +295,7 @@ async function run(
       .filter((entry) => entry.event === "permission")
       .map((entry) => [entry.text, entry.outcome]),
   );
-  return { status: turn.status, error: turn.error, cards, requests, outcomes, items };
+  return { status: turn.status, error: turn.error, cards, requests, commands, outcomes, items };
 }
 
 try {
@@ -377,6 +422,56 @@ try {
     kimiCliUnconfined.cards,
     KIMI_CLI_CALLS.map((call) => call.title),
     "Without Workspace only, each Kimi CLI 1.x call goes to the approval policy.",
+  );
+
+  const cursor = await run("cursor", true, CURSOR_FAKE_FLAVOR, CURSOR_CALLS);
+  report.cursor = cursor;
+  assert.equal(cursor.status, "completed", "The confined Cursor turn completes.");
+  for (const call of CURSOR_BRIDGE_CALLS)
+    assert.equal(cursor.outcomes[call.toolCallId], "allow", `${call.toolCallId} runs without a card.`);
+  for (const call of CURSOR_OTHER_CALLS)
+    assert.equal(cursor.outcomes[call.toolCallId], "reject", `${call.toolCallId} keeps its card.`);
+
+  const cursorOtherFlavor = await run("cursor-other-flavor", true, DEFAULT_ACP_FLAVOR, CURSOR_BRIDGE_CALLS);
+  report.cursorOtherFlavor = cursorOtherFlavor;
+  assert.equal(
+    cursorOtherFlavor.status,
+    "completed",
+    "The confined turn of another flavor with Cursor titles completes.",
+  );
+  assert.deepEqual(
+    cursorOtherFlavor.cards,
+    CURSOR_BRIDGE_CALLS.map((call) => call.title),
+    "Another flavor does not read a Cursor title as an OpenBot tool.",
+  );
+
+  const cursorWithServer = await run("cursor-server", true, CURSOR_FAKE_FLAVOR, CURSOR_SERVER_CALLS, [USER_MCP_SERVER]);
+  report.cursorWithServer = cursorWithServer;
+  assert.equal(
+    cursorWithServer.status,
+    "completed",
+    "The confined turn with a Cursor title and another server completes.",
+  );
+  assert.equal(
+    cursorWithServer.outcomes["cursor-openbot-tool"],
+    "allow",
+    "A Cursor call of an OpenBot tool runs without a card.",
+  );
+  const githubCard = sourceText("status.agent.mcpToolApproval", { app: "GitHub", tool: "create issue" });
+  assert.deepEqual(
+    cursorWithServer.cards,
+    [githubCard, githubCard],
+    "A Cursor call of another MCP server keeps its card, which names the app and the tool.",
+  );
+  assert.equal(
+    cursorWithServer.commands[0],
+    '{"title":"Bug"}',
+    "The card shows the tool input, not the Cursor call record.",
+  );
+  assert.match(
+    String(cursorWithServer.commands[1]),
+    /delete_repo/u,
+    "When the call record names another tool, the card shows the whole record.",
   );
 
   const mistral = await run("mistral", true, MISTRAL_ACP_FLAVOR, [...MISTRAL_BRIDGE_CALLS, ...MISTRAL_OTHER_CALLS]);
