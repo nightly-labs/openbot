@@ -18,7 +18,17 @@ export const ROUTINE_NO_UPDATE_MARKER = "[[no-update]]";
 
 const HERMES_SILENT_MARKER = "[silent]";
 
-const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
+const NO_RESPONSE_REQUESTED = "no response requested";
+
+const FILLER_ANSWERS = new Set([
+  "empty",
+  "no output",
+  "no reply",
+  "no_reply",
+  "no response",
+  NO_RESPONSE_REQUESTED,
+  "no text",
+]);
 
 export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
@@ -69,12 +79,27 @@ export function isNoUpdateAnswer(text: string): boolean {
   return answer === ROUTINE_NO_UPDATE_MARKER || answer.toLowerCase() === HERMES_SILENT_MARKER;
 }
 
-export function isFillerAnswer(text: string): boolean {
-  const phrase = text
+function fillerPhrase(text: string): string {
+  return text
     .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, "")
     .replace(/\s+/g, " ")
     .toLowerCase();
-  return FILLER_ANSWERS.has(phrase);
+}
+
+export function isFillerAnswer(text: string): boolean {
+  return FILLER_ANSWERS.has(fillerPhrase(text));
+}
+
+export function isNoResponseRequestedAnswer(text: string): boolean {
+  return fillerPhrase(text) === NO_RESPONSE_REQUESTED;
+}
+
+export function teammateUpdate(delivery: QueueDelivery): boolean {
+  return (
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId !== delivery.recipientAgentId &&
+    !teammateRequest(delivery)
+  );
 }
 
 export function mayBecomeNoUpdateAnswer(text: string): boolean {
