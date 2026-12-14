@@ -15226,6 +15226,35 @@ try {
         unreadReopened === 1,
       { bobRead: summary(bobRead), unreadAfterRead, unreadHiddenLater, unreadHiddenLaterAdmin, unreadReopened },
     );
+    accessLevels = {
+      revision: 14,
+      everyone: { "agent-ada": "none" },
+      roles: [{ id: "role-staff", name: "Staff", agents: { "agent-ada": "chat" }, memberIds: [bobMember.id] }],
+    };
+    const unreadByRole = await mixedUnread(bobToken);
+    const previewByRole = await mixedPreview(bobToken);
+    accessLevels = { revision: 15, everyone: {}, roles: [] };
+    const carolMember = { id: "member-carol", role: "member" as const };
+    const twoMembers = [0, 1].flatMap(() => [
+      visiblePeerChannelsByIds(pictures, bobMember, adaAgentHidden, [mixedChannel.id])[0],
+      visiblePeerChannelsByIds(pictures, carolMember, new Set(), [mixedChannel.id])[0],
+    ]);
+    check(
+      "a role that grants a hidden agent brings its messages back for that member, and two members with different access read the same channel in turn and each get only their own count and preview",
+      unreadByRole === 1 &&
+        field(previewByRole, "text") === "mixed-hidden-later" &&
+        twoMembers.length === 4 &&
+        twoMembers.every((channel, index) =>
+          index % 2 === 0
+            ? channel?.unreadCount === 0 && channel.lastMessage?.text === "mixed-member-ask"
+            : channel?.unreadCount === 3 && channel.lastMessage?.text === "mixed-hidden-later",
+        ),
+      {
+        unreadByRole,
+        previewByRole,
+        twoMembers: twoMembers.map((channel) => [channel?.unreadCount, channel?.lastMessage?.text]),
+      },
+    );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
       title: "",
