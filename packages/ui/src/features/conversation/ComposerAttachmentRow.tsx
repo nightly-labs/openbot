@@ -94,14 +94,7 @@ export function ComposerAttachmentRow(props: {
         </For>
         <For each={props.uploads ?? []} keyed={(upload) => upload.key}>
           {(upload) => (
-            <ComposerLocalPreview
-              preview={upload().error === null ? upload().preview : undefined}
-              name={upload().name}
-              remove={props.onRemoveUpload ? () => props.onRemoveUpload?.(upload().uploadId) : undefined}
-              fallback={() => (
-                <ComposerUploadChip upload={upload()} onRemove={props.onRemoveUpload} onRetry={props.onRetryUpload} />
-              )}
-            />
+            <ComposerUploadChip upload={upload()} onRemove={props.onRemoveUpload} onRetry={props.onRetryUpload} />
           )}
         </For>
         <For each={props.pending ?? []}>
@@ -129,6 +122,7 @@ function opensInViewer(attachment: DraftAttachment): boolean {
 function ComposerLocalPreview(props: {
   preview: Promise<string | null> | undefined;
   fallback?: () => JSX.Element;
+  progress?: () => JSX.Element;
   name: string;
   remove?: (() => void) | undefined;
 }) {
@@ -156,6 +150,7 @@ function ComposerLocalPreview(props: {
             {(src) => <img src={src()} alt={props.name} />}
           </Show>
         </span>
+        {props.progress?.()}
         <Show when={props.remove}>
           {(remove) => (
             <ImageRemoveButton
@@ -187,7 +182,18 @@ function ComposerUploadChip(props: {
     return t("composer.upload.progress", { sent: format.fileSize(sent), total: format.fileSize(size) });
   };
   const uploadingLabel = () => t("composer.upload.uploading", { name: props.upload.name });
-  return (
+  const progress = (fallback?: JSX.Element) => (
+    <Show when={percent() !== null} fallback={fallback}>
+      <RadialProgress
+        class="composer-upload-ring"
+        value={percent() ?? 0}
+        aria-label={uploadingLabel()}
+        aria-valuetext={detail()}
+        title={detail()}
+      />
+    </Show>
+  );
+  const chip = () => (
     <div
       class="composer-attachment ui-removable-image"
       data-kind="file"
@@ -198,9 +204,7 @@ function ComposerUploadChip(props: {
         data-file-tone={failed() ? undefined : attachmentReferenceTone(props.upload.name)}
       >
         <Show when={!failed()} fallback={<CircleAlert class="composer-upload-failed-icon" aria-hidden="true" />}>
-          <Show when={percent() !== null} fallback={<Spinner size="sm" label={uploadingLabel()} />}>
-            <RadialProgress class="composer-upload-ring" value={percent() ?? 0} aria-label={uploadingLabel()} />
-          </Show>
+          {progress(<Spinner size="sm" label={uploadingLabel()} />)}
         </Show>
       </span>
       <span class="composer-attachment-copy">
@@ -233,5 +237,14 @@ function ComposerUploadChip(props: {
         )}
       </Show>
     </div>
+  );
+  return (
+    <ComposerLocalPreview
+      preview={failed() ? undefined : props.upload.preview}
+      name={props.upload.name}
+      remove={props.onRemove ? () => props.onRemove?.(props.upload.uploadId) : undefined}
+      fallback={chip}
+      progress={progress}
+    />
   );
 }

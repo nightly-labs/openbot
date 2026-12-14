@@ -1241,6 +1241,15 @@
   width: 28px;
 }
 
+.composer-attachment[data-kind="image"] .composer-upload-ring {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control);
+}
+
 .composer-upload-failed-icon {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
