@@ -1287,6 +1287,19 @@ async function requestPlanMove() {
     Exit.isSuccess(racedExit) && serverRow(raced, "m1").move_requested_at === NOW,
   );
   raced.close();
+  const handedOn = await ordered(seed("active"));
+  handedOn.hooks.host = async (query) => {
+    if (!query.includes("move_requested_at = COALESCE")) return;
+    handedOn.hooks.host = null;
+    handedOn.host.prepare("UPDATE hosted_servers SET owner_user_id = 'other' WHERE server_id = 'm1'").run();
+  };
+  const handedOnExit = await move(handedOn);
+  check(
+    "requestPlanMove: an owner change between the main read and the host write writes no move request",
+    Exit.isFailure(handedOnExit) && serverRow(handedOn, "m1").move_requested_at === null,
+    { failure: failureCode(handedOnExit) },
+  );
+  handedOn.close();
 }
 
 async function issueTransferredOwnerSession() {
