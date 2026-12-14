@@ -60,6 +60,15 @@ function turn(text: string): void {
   if (text.includes("UNREAD-BODY")) {
     if (!refuseUnreadBodyOnce()) done();
   } else if (text.includes("EMPTY-TURN")) assistant([]);
+  else if (text.includes("KEY-CAP"))
+    assistant([], "error", "402 Key limit exceeded (total limit). Manage it at https://openrouter.ai/settings/keys");
+  else if (text.includes("KEY-METADATA"))
+    assistant([], "error", '402 You can only afford 20 tokens. {"limit_source":"openrouter_key_limit"}');
+  else if (text.includes("TEMPORARY-BUDGET")) assistant([], "error", "402 openrouter_in_flight_budget");
+  else if (text.includes("UNKNOWN-BUDGET"))
+    assistant([], "error", "402 Payment Required. Check the key limit or account balance.");
+  else if (text.includes("REPLY-COST"))
+    assistant([], "error", "402 You requested up to 100 tokens, but can only afford 20");
   else if (text.includes("REASONING-ONLY"))
     assistant([{ type: "thinking", thinking: "The user wants a short greeting." }]);
   else if (text.includes("STEP-THEN-EMPTY")) {
