@@ -180,7 +180,7 @@ function world(ordered: boolean): World {
       ticketTruth: null,
       truthSource: null,
       membershipTruth: null,
-      ...(hostTruth ? { hostTruthD1: hostTruth } : {}),
+      ...(hostTruth ? { hostTruthDatabase: hostTruth } : {}),
     },
   );
   const synced: string[] = [];
@@ -216,7 +216,7 @@ function world(ordered: boolean): World {
       ticketTruth: null,
       truthSource: null,
       membershipTruth: null,
-      ...(hostTruth ? { hostTruthD1: hostTruth } : {}),
+      ...(hostTruth ? { hostTruthDatabase: hostTruth } : {}),
     },
   );
   return {

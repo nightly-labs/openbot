@@ -790,8 +790,8 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 
 #### Main guard writes in `write` mode
 
-The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthD1` option
-of `RemoteControlPlane`, gate these writes, as in
+The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthDatabase`
+option of `RemoteControlPlane`, gate these writes, as in
 [Ordered writes in `write` mode](#ordered-writes-in-write-mode). The name `hostTruth` of
 `RemoteControlPlane` is already the host truth store. No code sets these options yet. Without them,
 each statement is the same SQL as before on the main D1, so production does not change. With them,
@@ -807,7 +807,7 @@ bookmarks) also use `HOST_DB`. Without the option, `hostD1(bindings)` gives `bin
 object as the main D1, so these statements do not change. No main D1 statement of the ordered path
 names a host table.
 
-With `hostTruthD1`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
+With `hostTruthDatabase`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
 `authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
 `hostD1(bindings)`, the same object as the main D1. The other host statements of `BillingService`
 and `RemoteControlPlane` still use the main D1; the `write` step moves them.
@@ -1006,7 +1006,9 @@ It writes `.openbot-build/host-d1-main-guard/report.json`.
 #### Auth event outbox in `write` mode
 
 The `hostTruthDatabase` option of `RemoteControlPlane` and the `hostTruth` option of
-`SlackAppService` and `DiscordAppService` give `HOST_DB`. No code sets these options yet, because
+`SlackAppService` and `DiscordAppService` give `HOST_DB`. `RemoteControlPlane` has one option for
+`HOST_DB`: the same `hostTruthDatabase` gates the outbox, the main guard writes and the host reads,
+so the outbox and the ordered paths cannot use different databases. No code sets these options yet, because
 `write` is not a valid mode. Without them, each function runs its current batch on the main D1 with
 the same SQL, so production does not change.
 
