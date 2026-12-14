@@ -336,6 +336,11 @@ as for Apps D1). It queues only a read where each table is a host table (`hostD1
 join with `users` or a session table is not compared. The queue holds up to 500 reads. The insert
 runs in `waitUntil`, and a failed insert does not fail the request.
 
+Most host reads use `replicaD1`, `primaryD1`, `observedD1Session` or `clientReplicaD1` of the
+request handle, not the handle itself. These views keep the sampler of the sampled handle
+(`observed-d1.ts`), so their reads are also queued. Before this, the views dropped the sampler, and
+production compared 0 reads in compare mode.
+
 Each isolate keeps one sampled handle for each main D1 handle. So the per-isolate caches that use
 the D1 handle as a key (for example the session activity writes in `d1-auth-repository.ts`) keep
 their entries from one request to the next.
