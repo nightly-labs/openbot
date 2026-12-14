@@ -18,7 +18,7 @@ export const messages = defineMessages("error.voice", {
     "Local voice transcription is unavailable. Run `bun run voice:prepare` and restart OpenBot.",
   "error.voice.transcriptionFailed": "OpenBot could not transcribe this recording.",
   "error.voice.notUnderstood":
-    "OpenBot could not understand this recording. Speak again, or select the language that you speak in Settings → Voice.",
+    "OpenBot could not understand this recording. Speak again. If this keeps happening, check the language and the speech recognition model in Settings → Voice.",
   "error.voice.videoModelMissing": "No speech recognition model for recordings is set up in Settings → Voice.",
   "error.voice.videoModelMissingServer":
     "No speech recognition model is set up on this server. An owner or an admin can set up a model in the server settings, in Speech recognition.",

@@ -40,6 +40,8 @@ const WHISPER_TOKENS_PER_SECOND = 15;
 const WHISPER_MAXIMUM_TOKENS = 224;
 const TOKEN_LIMIT_SHARE = 0.9;
 const REPEAT_LOOP_COMPRESSION_RATIO = 2.4;
+const REPEATED_LETTER_RUN = 10;
+const REPEATED_LETTER_SHARE = 0.6;
 const MAXIMUM_LEADING_SILENCE_SAMPLES = SAMPLE_RATE;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
@@ -433,7 +435,19 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
 
 function isRepeatLoop({ text, tokens }: Decoded, samples: number): boolean {
   const tokenLimit = Math.min(Math.floor((samples / SAMPLE_RATE) * WHISPER_TOKENS_PER_SECOND), WHISPER_MAXIMUM_TOKENS);
-  return tokens >= tokenLimit * TOKEN_LIMIT_SHARE && compressionRatio(text) > REPEAT_LOOP_COMPRESSION_RATIO;
+  const stoppedAtLimit = tokens >= tokenLimit * TOKEN_LIMIT_SHARE;
+  return (stoppedAtLimit && compressionRatio(text) > REPEAT_LOOP_COMPRESSION_RATIO) || isMostlyOneRepeatedLetter(text);
+}
+
+function isMostlyOneRepeatedLetter(text: string): boolean {
+  const letters = Array.from(text).filter((character) => /\p{L}/u.test(character));
+  let longestRun = 0;
+  let run = 0;
+  letters.forEach((letter, index) => {
+    run = letter === letters[index - 1] ? run + 1 : 1;
+    longestRun = Math.max(longestRun, run);
+  });
+  return longestRun >= REPEATED_LETTER_RUN && longestRun >= letters.length * REPEATED_LETTER_SHARE;
 }
 
 function compressionRatio(text: string): number {

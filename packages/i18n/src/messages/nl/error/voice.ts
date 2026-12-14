@@ -19,7 +19,7 @@ export const messages = {
     "Lokale spraaktranscriptie is niet beschikbaar. Voer `bun run voice:prepare` uit en start OpenBot opnieuw.",
   "error.voice.transcriptionFailed": "OpenBot kon deze opname niet transcriberen.",
   "error.voice.notUnderstood":
-    "OpenBot kon deze opname niet verstaan. Spreek opnieuw of kies in Instellingen → Spraak de taal die je spreekt.",
+    "OpenBot kon deze opname niet verstaan. Spreek opnieuw. Gebeurt dit vaker, controleer dan in Instellingen → Spraak de taal en het spraakherkenningsmodel.",
   "error.voice.videoModelMissing": "Er is geen spraakherkenningsmodel voor opnamen ingesteld in Instellingen → Spraak.",
   "error.voice.videoModelMissingServer":
     "Er is geen spraakherkenningsmodel ingesteld op deze server. Een eigenaar of beheerder kan een model instellen in de serverinstellingen, bij Spraakherkenning.",

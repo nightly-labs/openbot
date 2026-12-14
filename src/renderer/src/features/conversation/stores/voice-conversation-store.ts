@@ -80,7 +80,7 @@ interface VoiceConversationState {
   offline: boolean;
   heard: string;
   error: string | null;
-  languageHelpError: string | null;
+  settingsHelpError: string | null;
   levels: number[];
   downloadProgress: number | null;
 }
@@ -128,7 +128,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     offline: false,
     heard: "",
     error: null,
-    languageHelpError: null,
+    settingsHelpError: null,
     levels: quietLevels(),
     downloadProgress: null,
   });
@@ -699,7 +699,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       else resumeListening();
       setState((draft) => {
         draft.error = voiceTranscriptionError(error);
-        draft.languageHelpError = notUnderstoodError(error) ? draft.error : null;
+        draft.settingsHelpError = notUnderstoodError(error) ? draft.error : null;
       });
       return;
     }
@@ -996,7 +996,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     muted: () => state.muted,
     talking: () => state.talking,
     error: () => state.error,
-    languageHelp: () => state.error !== null && state.error === state.languageHelpError,
+    settingsHelp: () => state.error !== null && state.error === state.settingsHelpError,
     downloadProgress: () => state.downloadProgress,
     levels: () => (phase() === "speaking" ? (reading()?.levels ?? state.levels) : state.levels),
     toggleMute,

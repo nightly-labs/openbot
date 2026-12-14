@@ -19,7 +19,7 @@ export const messages = {
     "Lokalna transkrypcja głosu jest niedostępna. Uruchom `bun run voice:prepare` i uruchom ponownie OpenBot.",
   "error.voice.transcriptionFailed": "Nie udało się przetranskrybować tego nagrania.",
   "error.voice.notUnderstood":
-    "Nie udało się zrozumieć tego nagrania. Powiedz to jeszcze raz albo wybierz język, którym mówisz, w sekcji Ustawienia → Głos.",
+    "Nie udało się zrozumieć tego nagrania. Powiedz to jeszcze raz. Jeśli to się powtarza, sprawdź język i model rozpoznawania mowy w sekcji Ustawienia → Głos.",
   "error.voice.videoModelMissing":
     "W sekcji Ustawienia → Głos nie skonfigurowano modelu rozpoznawania mowy dla nagrań.",
   "error.voice.videoModelMissingServer":

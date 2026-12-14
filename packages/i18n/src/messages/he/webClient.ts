@@ -51,6 +51,8 @@ export const messages = {
   "webClient.error.desktopOnly": "הפעולה זמינה באפליקציית שולחן העבודה.",
   "webClient.voice.notSetUp":
     "זיהוי דיבור לא הוגדר בשרת הזה. הבעלים או מנהל יכולים לבחור מודל בהגדרות השרת ← סוכנים ← זיהוי דיבור.",
+  "webClient.voice.notUnderstood":
+    "OpenBot לא הצליח להבין את ההקלטה הזו. יש לדבר שוב. אם זה חוזר, הבעלים או מנהל של השרת הזה יכולים לבחור מודל אחר בהגדרות השרת ← סוכנים ← זיהוי דיבור.",
   "webClient.settings.preferences.title": "העדפות",
   "webClient.settings.preferences.description": "אפשר לבחור את השפה והצלילים של OpenBot בדפדפן הזה.",
   "webClient.error.checkConversation": "יש לבדוק את השיחה לפני שליחה נוספת.",
