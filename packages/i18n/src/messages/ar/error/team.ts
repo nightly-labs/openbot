@@ -83,6 +83,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "لا يمكن لهذا الاتصال عرض قوائم انتظار جميع الوكلاء.",
   "error.team.routinesOnceUnsupported": "لا يمكن لهذا الاتصال حفظ المهام الدورية التي تعمل مرة واحدة.",
   "error.team.routineRunCommandUnsupported": "لا يمكن لهذا الاتصال إعطاء أمر تشغيل المهمة الدورية.",
+  "error.team.routineCalendarUnsupported": "لا يمكن لهذا الاتصال تحميل جدول الروتينات.",
+  "error.team.routineCalendarInvalid": "طلب جدول الروتينات غير صالح.",
   "error.team.threadQueueUnsupported": "لا يمكن لهذا الاتصال عرض قائمة انتظار محادثة جانبية.",
   "error.team.threadRequestsUnsupported": "لا يمكن لهذا الاتصال عرض طلبات محادثة جانبية إلى الوكلاء الآخرين.",
   "error.team.hostTurnLimitsUnsupported": "لا يمكن لهذا الاتصال عرض حدود السلاسل للخادم أو تغييرها.",

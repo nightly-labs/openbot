@@ -81,6 +81,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคิวของเอเจนต์ทั้งหมด",
   "error.team.routinesOnceUnsupported": "การเชื่อมต่อนี้ไม่สามารถบันทึกงานประจำที่ทำงานครั้งเดียว",
   "error.team.routineRunCommandUnsupported": "การเชื่อมต่อนี้ไม่สามารถให้คำสั่งเรียกใช้ของงานประจำ",
+  "error.team.routineCalendarUnsupported": "การเชื่อมต่อนี้โหลดตารางเวลาของรูทีนไม่ได้",
+  "error.team.routineCalendarInvalid": "คำขอตารางเวลาของรูทีนไม่ถูกต้อง",
   "error.team.threadQueueUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคิวของเธรดย่อย",
   "error.team.threadRequestsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงคำขอของเธรดย่อยที่ส่งถึงเอเจนต์อื่น",
   "error.team.hostTurnLimitsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงหรือเปลี่ยนขีดจำกัดเธรดของเซิร์ฟเวอร์",

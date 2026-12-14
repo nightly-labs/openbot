@@ -82,6 +82,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "חיבור זה לא יכול להציג את התורים של כל הסוכנים.",
   "error.team.routinesOnceUnsupported": "החיבור הזה אינו יכול לשמור שגרות חד-פעמיות.",
   "error.team.routineRunCommandUnsupported": "החיבור הזה אינו יכול לתת את פקודת ההרצה של שגרה.",
+  "error.team.routineCalendarUnsupported": "החיבור הזה אינו יכול לטעון את לוח הזמנים של השגרות.",
+  "error.team.routineCalendarInvalid": "הבקשה ללוח הזמנים של השגרות אינה תקינה.",
   "error.team.threadQueueUnsupported": "החיבור הזה אינו יכול להציג את התור של שרשור צדדי.",
   "error.team.threadRequestsUnsupported": "החיבור הזה אינו יכול להציג את הבקשות של שרשור צדדי לסוכנים אחרים.",
   "error.team.hostTurnLimitsUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלות השרשורים של השרת.",
