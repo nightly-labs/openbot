@@ -792,15 +792,82 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 
 | Plan | Statements |
 | --- | --- |
-| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
+| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `auth-event-push.ts` |
 | Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
 | Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
 | Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
 | Done: revoke the link on the host, then the sessions on the main D1, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`revokeMobileConnectLink`) |
 | Done: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`closeAccount`) |
 | Done: write a pending session, then the link use, then activate the session, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
-| Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
-| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
+| Done: read the auth state first, then write the copy on the host, then the end events from the copy result. Test: `test:host-d1-truth-copy-order`. | `host-truth-outbox.ts` (the truth copy and its end events) |
+| Not done: needs a host outbox. See [Host removal and owner change](#host-removal-and-owner-change). | `remote-control-plane.ts` (`deleteHost`, the owner change) |
+
+#### Truth copy in `write` mode
+
+`copyHostTruthGroups` and `flushHostTruthOutbox` (`host-truth-outbox.ts`) take an optional
+`hostTruth` database. No code gives it yet. Without it, each function runs its current statements
+on the main D1, so production does not change. With it, the copy runs in this order:
+
+1. On the main D1 (`first-primary`): one read gives the users of the rows that exist, and their
+   live account sessions (`auth_sessions` by `token_hash` and `user_id`).
+2. In code: drop the rows of a user that does not exist, and give each row `auth_live`.
+3. On `HOST_DB`, in one batch: copy the sessions with the read values. The membership checks and
+   the check for a second open session stay in the statement, on `HOST_DB`. The statement returns
+   each copied session and its end time.
+4. On the main D1, in one batch: write a `remote-session-ended` event for each session that the copy
+   ended or did not copy. The event id is `session-ended:<session id>:<end time>`, so a retry writes
+   no second event.
+
+The flush gives the `HOST_DB` bookmark. The `write` step must give it only to reads of `HOST_DB`.
+With `hostTruth`, `flushHostTruthOutbox` uses the end event rule of the lean flush also without the
+`flush` cut.
+
+- Step 1 or step 3 fails, or the Worker stops before step 3 ends: no row changes. The flush gives
+  `copied: false`, the object keeps the rows in its outbox, and the next flush completes the copy.
+- Step 4 fails, or the Worker stops after step 3: the sessions are on `HOST_DB` and no end event is
+  written. The flush gives `copied: false` (or no result), and the next flush copies again. The copy
+  keeps the first end time (`coalesce`), so the retry writes the events with the end time of the
+  first copy.
+- An account session that is revoked between step 1 and step 3 can stay open in the copy. This
+  gives no access: each use of a remote session reads the account session again on the main D1
+  (`sessionsSignedIn`).
+
+`bun run test:host-d1-truth-copy-order` (`apps/auth-api/scripts/host-d1-truth-copy-order-e2e.ts`)
+runs the copy on a local main D1 and a local `HOST_DB` with `hostTruth` set, and the batch path on
+one main D1. It checks that:
+
+- The ordered path gives the same sessions, end events and flush results as the batch path, for
+  `copyHostTruthGroups` with two groups and for `flushHostTruthOutbox`. It reads the memberships on
+  `HOST_DB`, not from an old main copy, and writes no session on the main D1.
+- A failed account read, or a failed copy on `HOST_DB`, changes no row on either database, and a
+  retry gives the same rows as the batch path.
+- A failed end event write keeps the copy and writes no event, and a retry writes each event once.
+- After a stop between step 3 and step 4, a later retry ends each session at the time of the first
+  copy, and a second retry adds no event for a session that the copy ended.
+
+It writes `.openbot-build/host-d1-truth-copy-order/report.json`.
+
+#### Host removal and owner change
+
+Not done. The batches of `deleteHost` and of the owner change (`acceptOwnerTransfer`) write the host
+rows, the Apps D1 change (`apps_host_changes`, or `hosted_sites` and `server_site_limits` with Apps
+D1 `off`) and `remote_auth_events` rows that come from host rows, also the `remote-auth-changed`
+event. Signal uses that event to refuse tokens of the old auth epoch. Thus the Apps change and the
+events must be durable together with the host write. No safe order of two databases does this:
+
+- Host first, then the main D1: a failure or a stop after the host write loses the epoch event, so
+  Signal can accept old tokens that the truth refuses. It also loses the Apps change. A retry cannot
+  complete it: after the host write, the owner check of the caller (`removeOwnedHost`) and the
+  pending transfer read of `acceptOwnerTransfer` fail.
+- The main D1 first, then the host: the Apps drain (`applyAppsHostChanges`) can run between the two
+  steps. For a removal, it sees the host that is still registered and drops the change. For a
+  transfer, it has no owner check, so it moves the sites to the new owner before the truth accepts
+  the transfer. When the host step then fails, the new owner keeps the sites of a server that the
+  truth does not give them.
+
+The safe path writes the events and the Apps change as host outbox rows in the same `HOST_DB` batch
+as the host rows, as the auth event outbox plan says. That needs a new table on `openbot-hosts`, so
+a migration of the host database. This step does not add it.
 
 ### Pending reads
 
@@ -828,6 +895,10 @@ Each step is a separate PR. Each production switch needs the developer's approva
    - Ordered writes for `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`:
      done, see [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode). Test:
      `test:host-d1-mobile-revoke-order`. There is no cron sweep.
+   - Ordered truth copy: done, see [Truth copy in `write` mode](#truth-copy-in-write-mode). Test:
+     `test:host-d1-truth-copy-order`.
+   - `deleteHost` and the owner change: not done. They need a host outbox table first, see
+     [Host removal and owner change](#host-removal-and-owner-change).
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).
