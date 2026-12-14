@@ -30,7 +30,6 @@ import {
   type VoiceLiveStart,
   type VoiceLiveStop,
   type VoiceModelRequest,
-  type VoiceRecordingFormat,
   type VoiceServerConnection,
   type VoiceServerSave,
   type VoiceSettings,
@@ -53,11 +52,8 @@ export function parseVoiceTranscription(input: unknown): VoiceTranscriptionInput
   if (!isObject(input) || !(input.audio instanceof Uint8Array)) {
     throw new Error("Voice audio is required.");
   }
-  return { audio: checkedVoiceWav(input.audio, VOICE_AUDIO_LIMITS.maximumWavBytes) };
-}
-
-function checkedVoiceWav(audio: Uint8Array, maximumBytes: number): Uint8Array {
-  if (audio.byteLength < 44 || audio.byteLength > maximumBytes) {
+  const audio = input.audio;
+  if (audio.byteLength < 44 || audio.byteLength > VOICE_AUDIO_LIMITS.maximumWavBytes) {
     throw new Error("Voice audio has an invalid length.");
   }
   const view = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);
@@ -75,7 +71,7 @@ function checkedVoiceWav(audio: Uint8Array, maximumBytes: number): Uint8Array {
   ) {
     throw new Error("Voice audio must be a 16 kHz mono PCM WAV file.");
   }
-  return audio;
+  return { audio };
 }
 
 const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
@@ -85,8 +81,6 @@ export function parseVoiceRecording(input: unknown): VoiceTranscriptionInput {
     throw new Error("Voice audio is required.");
   }
   const audio = input.audio;
-  if (voiceRecordingFormat(audio) === "wav")
-    return { audio: checkedVoiceWav(audio, VOICE_AUDIO_LIMITS.maximumVoiceMessageWavBytes) };
   if (audio.byteLength <= EBML_MAGIC.length || audio.byteLength > VOICE_AUDIO_LIMITS.maximumRecordingBytes) {
     throw new Error("Voice audio has an invalid length.");
   }
@@ -94,10 +88,6 @@ export function parseVoiceRecording(input: unknown): VoiceTranscriptionInput {
     throw new Error("Voice audio must be a WebM file.");
   }
   return { audio };
-}
-
-export function voiceRecordingFormat(audio: Uint8Array): VoiceRecordingFormat {
-  return ascii(audio, 0, 4) === "RIFF" ? "wav" : "webm";
 }
 
 function ascii(value: Uint8Array, start: number, end: number): string {

@@ -11,8 +11,6 @@ export const VOICE_AUDIO_LIMITS = {
   maximumVoiceMessageWavBytes: 3_840_044,
 } as const;
 
-export type VoiceRecordingFormat = "webm" | "wav";
-
 export interface VoiceAudioSetting {
   available: string[];
   enabled: string[];

@@ -10022,7 +10022,20 @@ try {
         errorIs(unsupported, 400, sourceText("error.team.voiceAudioUnsupported")),
       [summary(compatibility), summary(older), summary(unsupported)],
     );
+    agents.splice(0, 1, agent("agent-ada", "Ada", "acp", "hearing-agent/default"));
     const hearingOff = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, { token: bobToken, json: {}, ...voiceV10 });
+    const sendsWhileOff = callsOf("sendMessage").length;
+    const offSend = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "Hello", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    check(
+      "the host refuses a voice recording while the switch of the agent's provider is off, and sends nothing",
+      errorIs(offSend, 400, sourceText("error.team.voiceAudioUnsupported")) &&
+        callsOf("sendMessage").length === sendsWhileOff,
+      summary(offSend),
+    );
     const settingBefore = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.settings, {
       token: adaToken,
       json: {},
@@ -10146,13 +10159,20 @@ try {
       ...voiceV10,
     });
     accessLevels = { revision: 7, everyone: {}, roles: [] };
+    const deafAgent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-oc", text: "Hello", voiceRecordingDraftId: "draft-voice" },
+      ...voiceV10,
+    });
+    agents.splice(0, 1, agent("agent-ada", "Ada", "claude", "claude-sonnet-4-5"));
     check(
-      "an unknown agent and an agent that the client protocol does not show get 404, and a view-only member gets 403",
+      "an unknown agent and an agent that the client protocol does not show get 404, a view-only member gets 403, and an agent whose model does not hear audio gets 400",
       errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(viewOnly, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
         voiceSends().length === 2,
-      [summary(missing), summary(hiddenAgent), summary(viewOnly)],
+      [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
     );
   }
 
