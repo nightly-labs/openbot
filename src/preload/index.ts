@@ -965,6 +965,7 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
     configure: decodeScreenAskStatus,
+    previewShortcut: decodeScreenAskStatus,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,
