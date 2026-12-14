@@ -122,7 +122,11 @@ import {
   providerResetDelayMs,
   usageLimitCause,
 } from "./provider-diagnostics";
-import { PROVIDER_BACKGROUND_WORK_WAIT_MS, type ProviderRuntime } from "./provider-runtime";
+import {
+  PROVIDER_BACKGROUND_WORK_WAIT_MS,
+  type ProviderOperationFailed,
+  type ProviderRuntime,
+} from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
 import {
   answeredRequestId,
@@ -2066,7 +2070,10 @@ export class TurnLifecycle {
     }
   }
 
-  readonly handleNotification = Effect.fn("TurnLifecycle.handleNotification")(function* (
+  readonly handleNotification: (
+    notification: AppServerNotification,
+    source: AgentClient,
+  ) => Effect.Effect<void, ProviderOperationFailed> = Effect.fn("TurnLifecycle.handleNotification")(function* (
     this: TurnLifecycle,
     notification: AppServerNotification,
     source: AgentClient,
@@ -2343,6 +2350,18 @@ export class TurnLifecycle {
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         this.#releaseQuietAnswers(turnId);
         const reported = getString(turn, "status") ?? "completed";
+        const resultError = getRecord(turn, "error");
+        if (
+          reported === "failed" &&
+          source.provider === "codex" &&
+          getString(resultError, "message") &&
+          !this.#turnErrors.has(turnId)
+        )
+          yield* this.handleNotification(
+            { method: "error", params: { threadId, turnId, error: resultError, willRetry: false } },
+            source,
+          );
+        const silentFailure = reported === "failed" && this.#runningTurns.get(turnId)?.produced === false;
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
@@ -2352,7 +2371,7 @@ export class TurnLifecycle {
           this.#openBotStops.set(turnId, "quiet");
         }
         const noAnswer =
-          reported === "completed" &&
+          (reported === "completed" || silentFailure) &&
           turn?.handledCommand !== true &&
           this.#holdNoAnswer(agentId, threadId, turnId, source);
         const status =
