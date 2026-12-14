@@ -131,6 +131,7 @@ const REQUEST_BUSY_MS = 800;
 const REQUEST_POLL_MS = 25;
 const CHOOSER_WAIT_MS = 5_000;
 const DROP_FRAME_WAIT_MS = 1_500;
+const SCALE_PROBE_SIZE = 100;
 const DROP_FRAME_SCRIPT = "new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))";
 const NEW_PAGE_MS = 1_500;
 const NEW_PAGE_FRAME_SCRIPT = `performance.now() - (performance.getEntriesByType("navigation")[0]?.responseStart ?? 0) < ${NEW_PAGE_MS} && ${DROP_FRAME_SCRIPT}`;
@@ -2638,13 +2639,26 @@ export class BrowserCdpEngine {
           let image = yield* browserCall(() => this.#contents.capturePage(clip));
           if (!cssPixels || !cssSize || cssSize.width < 1 || cssSize.height < 1) return image;
           const viewport = cssSize;
-          const misshapen = (capture: NativeImage) =>
-            !sameShape(capture.getSize(), viewport) && !fitsInside(capture.getSize(), viewport);
-          if (environment && !fill && !clip && misshapen(image)) {
-            yield* this.#applyEnvironmentEffect(send, environment);
-            image = yield* browserCall(() => this.#contents.capturePage());
-            if (misshapen(image)) {
-              return yield* browserFailure(new Error(sourceText("error.backend.browserScreenshotViewportCut")));
+          if (environment && !fill && !clip && !sameShape(image.getSize(), viewport)) {
+            const probe = yield* browserCall(() =>
+              this.#contents.capturePage({ x: 0, y: 0, width: SCALE_PROBE_SIZE, height: SCALE_PROBE_SIZE }),
+            );
+            const pixelsPerCss =
+              (Math.max(SCALE_PROBE_SIZE, probe.getSize().width) / SCALE_PROBE_SIZE) * this.#contents.getZoomFactor();
+            const inCss = (capture: NativeImage) => ({
+              width: Math.round(capture.getSize().width / pixelsPerCss),
+              height: Math.round(capture.getSize().height / pixelsPerCss),
+            });
+            if (!fitsInside(inCss(image), viewport)) {
+              yield* this.#applyEnvironmentEffect(send, environment);
+              image = yield* browserCall(() => this.#contents.capturePage());
+            }
+            if (!sameShape(image.getSize(), viewport)) {
+              const cut = inCss(image);
+              if (!fitsInside(cut, viewport)) {
+                return yield* browserFailure(new Error(sourceText("error.backend.browserScreenshotViewportCut")));
+              }
+              return cut.width === image.getSize().width ? image : image.resize({ ...cut, quality: "good" });
             }
           }
           const size = image.getSize();
