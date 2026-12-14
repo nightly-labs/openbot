@@ -32,11 +32,19 @@ const TRUTH_COPY =
 const TRUTH_COPY_EVENTS =
   "Writes the end events of the truth copy from the copied sessions. In write mode, the end events come from the copy result, with fixed event ids.";
 const TRUTH_COPY_TEST = "host-d1-truth-copy-order";
+const ACCOUNT_REVOKE =
+  "Revokes the account session and ends its remote sessions together. In write mode, revoke on the main D1 first, then end the remote sessions on the host with host outbox rows; the cron sweep ends what a failed host step left open.";
+const ACCOUNT_REVOKE_SWEEP_TEST = "host-d1-account-revoke-sweep";
 const APPS_ROWS =
   "Writes Apps D1 rows from host rows. Before write mode, read the host rows first, then write the ids to Apps D1.";
 
 export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
   { key: "src/server/auth-event-push.ts#statement:14c2da4a20d3", reason: AUTH_EVENTS },
+  {
+    key: "src/server/auth-event-push.ts#batch:5cb8e056bd8b",
+    reason: ACCOUNT_REVOKE,
+    writeModeTest: ACCOUNT_REVOKE_SWEEP_TEST,
+  },
   { key: "src/server/billing-service.ts#statement:9a6d3d687bb4", reason: MAIN_GUARD, writeModeTest: MAIN_GUARD_TEST },
   {
     key: "src/server/company-sign-in.ts#batch:b01a8eed0e01",
@@ -58,7 +66,11 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: CLOSE_ACCOUNT,
     writeModeTest: MOBILE_REVOKE_ORDER_TEST,
   },
-  { key: "src/server/d1-auth-repository.ts#batch:a983f407a799", reason: AUTH_EVENTS },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:a983f407a799",
+    reason: ACCOUNT_REVOKE,
+    writeModeTest: ACCOUNT_REVOKE_SWEEP_TEST,
+  },
   {
     key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878",
     reason: MOBILE_REDEEM,
@@ -206,6 +218,11 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     writeModeTest: AUTH_EVENT_OUTBOX_TEST,
   },
   {
+    key: "src/server/remote-control-plane.ts#batch:5cb8e056bd8b",
+    reason: ACCOUNT_REVOKE,
+    writeModeTest: ACCOUNT_REVOKE_SWEEP_TEST,
+  },
+  {
     key: "src/server/remote-control-plane.ts#batch:63fada59c690",
     reason: AUTH_EVENTS,
     writeModeTest: AUTH_EVENT_OUTBOX_TEST,
@@ -230,7 +247,11 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: AUTH_EVENTS,
     writeModeTest: AUTH_EVENT_OUTBOX_TEST,
   },
-  { key: "src/server/remote-control-plane.ts#batch:a983f407a799", reason: AUTH_EVENTS },
+  {
+    key: "src/server/remote-control-plane.ts#batch:a983f407a799",
+    reason: ACCOUNT_REVOKE,
+    writeModeTest: ACCOUNT_REVOKE_SWEEP_TEST,
+  },
   {
     key: "src/server/remote-control-plane.ts#batch:ba8d5055fecd",
     reason: APPS_ROWS,

@@ -104,6 +104,7 @@ import {
   boundRemoteSessions,
   type EndedRemoteSession,
   endRemoteSessionsStatement,
+  listedRemoteSessions,
   missedRemoteSessionEndsStatement,
   openRemoteSessionsStatement,
   outboxSql,
@@ -114,6 +115,7 @@ import {
   type RemoteSessionScope,
   remoteAuthWebhookSecret,
   remoteAuthWebhookUrls,
+  revokedAccountRemoteSessions,
   sendAuthEvent,
   userRemoteSessions,
 } from "./auth-event-push";
@@ -248,6 +250,9 @@ export const REMOTE_AUTH_EVENT_PAGE_LIMIT = 500;
 const AUTH_EVENT_CLAIM_LIMIT = 50;
 const AUTH_EVENT_RETRY_HINTS_KEPT = 64;
 const HOST_APPS_CHANGES_PER_MOVE = 50;
+const ACCOUNT_REVOKE_SWEEP_LIMIT = 50;
+const END_ACCOUNT_SESSION_SQL =
+  "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL RETURNING token_hash";
 const MAX_OUTSTANDING_INVITES_PER_HOST = 50;
 const MAX_PERMANENT_INVITES_PER_HOST = 5;
 const MAX_TELEGRAM_LINK_CODES_PER_HOST = 10;
@@ -4309,13 +4314,13 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
+      const writes = authEventWrites(dependencies);
+      if (writes.outbox === "host") return yield* this.#endAccountSessionThenHost(userId, authSessionHash, now, writes);
       if (dependencies.authEventPush) return yield* this.#endAccountSessionPushed(userId, authSessionHash, now);
       this.#authEvents().unleased = true;
       const revoked = yield* remoteCall(() =>
         dependencies.database
-          .prepare(
-            "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL RETURNING token_hash",
-          )
+          .prepare(END_ACCOUNT_SESSION_SQL)
           .bind(now, authSessionHash, userId)
           .first<{ token_hash: string }>(),
       );
@@ -6686,6 +6691,71 @@ export class RemoteControlPlane {
     yield* this.#pushCommitted(pushed, events, endedHosts, missedRemoteSessionEnds(results.at(-2)), writes.outbox);
   });
 
+  readonly #endAccountSessionThenHost = Effect.fn("RemoteControlPlane.endAccountSessionThenHost")(function* (
+    this: RemoteControlPlane,
+    userId: string,
+    authSessionHash: string,
+    now: number,
+    writes: AuthEventWrites,
+  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const revoked = yield* remoteCall(() =>
+      dependencies.database
+        .prepare(END_ACCOUNT_SESSION_SQL)
+        .bind(now, authSessionHash, userId)
+        .first<{ token_hash: string }>(),
+    );
+    if (!revoked) {
+      return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
+    }
+    if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([userId], now);
+    const scope = revokedAccountRemoteSessions([{ user_id: userId, token_hash: authSessionHash }]);
+    yield* this.#endScopedSessions(scope, now, writes).pipe(
+      Effect.catch(() =>
+        Effect.sync(() => console.warn("Host remote session end failed after account session revoke.")),
+      ),
+    );
+  });
+
+  readonly #endScopedSessions = Effect.fn("RemoteControlPlane.endScopedSessions")(function* (
+    this: RemoteControlPlane,
+    scope: RemoteSessionScope,
+    now: number,
+    writes: AuthEventWrites,
+  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    if (dependencies.authEventPush) {
+      const { pushed, events, results } = yield* this.#endPushedSessions(scope, now, [], writes);
+      const endedHosts = [...new Set(endedRemoteSessionRows(results.at(-1)).map((row) => row.host_id))];
+      yield* this.#hostTruthChanged(endedHosts, true);
+      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
+        concurrency: "unbounded",
+        discard: true,
+      });
+      return yield* this.#pushCommitted(
+        pushed,
+        events,
+        endedHosts,
+        missedRemoteSessionEnds(results.at(-2)),
+        writes.outbox,
+      );
+    }
+    this.#authEventLeases(writes.outbox).unleased = true;
+    const [, ended] = yield* remoteCall(() =>
+      writes.database.batch<EndedRemoteSession>([
+        missedRemoteSessionEndsStatement(writes.database, scope, [], now, writes.outbox),
+        endRemoteSessionsStatement(writes.database, scope, now),
+      ]),
+    );
+    const endedHosts = [...new Set(endedRemoteSessionRows(ended).map((row) => row.host_id))];
+    yield* this.#hostTruthChanged(endedHosts, true);
+    yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+    yield* this.#flushAuthEvents(endedHosts);
+  });
+
   readonly #endAccountSessionPushed = Effect.fn("RemoteControlPlane.endAccountSessionPushed")(function* (
     this: RemoteControlPlane,
     userId: string,
@@ -7520,18 +7590,23 @@ export function remoteSessionEndPush(
       database: D1Database,
       sessions: readonly EndedRemoteSession[],
       now: number,
+      outbox: AuthEventOutbox = "main",
     ) {
       const delivery = authEventDelivery(bindings, now, fetcher);
       const payloads = sessions.map((session) => JSON.stringify(remoteSessionEndedEvent(session)));
       const pushed: PushedAuthEvents =
         payloads.length === 0
           ? { kept: [], retryAt: null }
-          : yield* pushAuthEventPayloads(database, delivery, payloads);
+          : yield* pushAuthEventPayloads(database, delivery, payloads, outbox);
+      const hostOutbox = outbox === "host" ? { database, outbox } : {};
       const committed = (missed: boolean) =>
         Effect.sync(() => {
-          if (pushed.retryAt !== null) authEventRetries.note(pushed.retryAt);
+          if (pushed.retryAt !== null)
+            (outbox === "host" ? hostAuthEventRetries : authEventRetries).note(pushed.retryAt);
           if (missed)
-            schedule(deliverRemoteAuthEvents({ ...authEventDelivery(bindings, now, fetcher), claimDue: true }));
+            schedule(
+              deliverRemoteAuthEvents({ ...authEventDelivery(bindings, now, fetcher), ...hostOutbox, claimDue: true }),
+            );
           const hosts = hostTruthSessionEndedHosts(payloads);
           const hostTruth = delivery.hostTruth;
           if (hostTruth && hosts.length > 0) schedule(hostTruth.sync(hosts, now));
@@ -7880,24 +7955,95 @@ export function deliverDueRemoteAuthEvents(
 ) {
   const delivery = authEventDelivery(bindings, now, fetcher);
   if (!hostOutbox) return deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue: true });
-  return deliverBothOutboxes(delivery, hostOutbox, true);
+  return deliverBothOutboxes(delivery, hostOutbox, true, true);
 }
 
 function deliverBothOutboxes(
   delivery: ReturnType<typeof authEventDelivery>,
   hostOutbox: D1Database,
   claimOnlyWhenReplicaShowsDue: boolean,
+  sweepRevokedAccounts = false,
 ) {
   const host = Effect.gen(function* () {
     const moved = yield* Effect.exit(moveHostAppsChanges(hostOutbox, delivery.database));
+    const swept = yield* Effect.exit(
+      sweepRevokedAccounts
+        ? sweepRevokedAccountRemoteSessions(hostOutbox, delivery.database, delivery.now)
+        : Effect.void,
+    );
     yield* deliverRemoteAuthEvents({ ...delivery, database: hostOutbox, claimOnlyWhenReplicaShowsDue, outbox: "host" });
     yield* moved;
+    yield* swept;
   });
   return Effect.all([deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue }), host], {
     concurrency: "unbounded",
     discard: true,
   });
 }
+
+interface OpenAccountRemoteSession {
+  readonly session_id: string;
+  readonly user_id: string;
+  readonly auth_session_hash: string | null;
+}
+
+export const sweepRevokedAccountRemoteSessions = Effect.fn("RemoteControlPlane.sweepRevokedAccountRemoteSessions")(
+  function* (host: D1Database, main: D1Database, now: number) {
+    const state = yield* remoteCall(() =>
+      host.prepare("SELECT cursor FROM host_account_revoke_sweep WHERE id = 1").first<{ cursor: string }>(),
+    );
+    const listed = yield* remoteCall(() =>
+      host
+        .prepare(
+          `SELECT session_id, user_id, auth_session_hash FROM remote_sessions
+            WHERE ended_at IS NULL AND session_id > ? ORDER BY session_id LIMIT ?`,
+        )
+        .bind(state?.cursor ?? "", ACCOUNT_REVOKE_SWEEP_LIMIT)
+        .all<OpenAccountRemoteSession>(),
+    );
+    const open = listed.results ?? [];
+    const hashes = [
+      ...new Set(open.flatMap((session) => (session.auth_session_hash ? [session.auth_session_hash] : []))),
+    ];
+    const live =
+      hashes.length === 0
+        ? []
+        : ((yield* remoteCall(() =>
+            primaryD1(main)
+              .prepare(
+                "SELECT token_hash, user_id FROM auth_sessions WHERE token_hash IN (SELECT value FROM json_each(?)) AND revoked_at IS NULL",
+              )
+              .bind(JSON.stringify(hashes))
+              .all<{ token_hash: string; user_id: string }>(),
+          )).results ?? []);
+    const owners = new Map(live.map((session) => [session.token_hash, session.user_id]));
+    const ended = open.flatMap((session) =>
+      session.auth_session_hash !== null && owners.get(session.auth_session_hash) !== session.user_id
+        ? [session.session_id]
+        : [],
+    );
+    const cursor = open.length < ACCOUNT_REVOKE_SWEEP_LIMIT ? "" : (open.at(-1)?.session_id ?? "");
+    const saved = host
+      .prepare(
+        `INSERT INTO host_account_revoke_sweep(id, cursor, swept_at) VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor, swept_at = excluded.swept_at`,
+      )
+      .bind(cursor, now);
+    if (ended.length === 0) {
+      yield* remoteCall(() => saved.run());
+      return { checked: open.length, ended: 0 };
+    }
+    const scope = listedRemoteSessions(ended);
+    const [, endedRows] = yield* remoteCall(() =>
+      host.batch<EndedRemoteSession>([
+        missedRemoteSessionEndsStatement(host, scope, [], now, "host"),
+        endRemoteSessionsStatement(host, scope, now),
+        saved,
+      ]),
+    );
+    return { checked: open.length, ended: endedRows?.results?.length ?? 0 };
+  },
+);
 
 interface HostAppsChangeRow {
   readonly change_id: string;
