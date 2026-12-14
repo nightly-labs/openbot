@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { CHART_VIEW_DOCUMENT } from "../apps/mobile/src/features/dashboard/model/chart-view-document.generated";
+import { CHART_VIEW_DOCUMENT } from "../apps/mobile/src/shared/components/chart-view-document.generated";
 import { MOCK_DASHBOARD_ALL_CHARTS } from "../src/renderer/src/preview/mock-dashboard";
 import { buildChartViewDocument, CHART_VIEW_MODULE, chartViewModule } from "./build-mobile-chart-view";
 
