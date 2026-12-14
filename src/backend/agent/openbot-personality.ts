@@ -60,6 +60,14 @@ export const OPENBOT_REPLY_LANGUAGE_RULE =
 export const CHANNEL_LANGUAGE_RULE =
   "Write each line for people in this channel in their message language, not the language of OpenBot notes, tool results, or other members. If channel or agent instructions name a language, use it.";
 
+export function backgroundTaskLanguageReminder(channel: boolean): string {
+  return [
+    REPLY_LANGUAGE_START,
+    `A background task notification woke you. ${channel ? CHANNEL_LANGUAGE_RULE : USER_LANGUAGE_LINE} Do not use the notification's language.`,
+    "</openbot_reply_language>",
+  ].join("\n");
+}
+
 export const ROUTINE_LANGUAGE_LINE =
   "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
 
