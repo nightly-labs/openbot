@@ -109,6 +109,7 @@ import {
   firstChatRowOf,
   indexChatMessages,
 } from "@/features/chat/model/chat-messages";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
@@ -1473,6 +1474,7 @@ function messageCopyText(message: ChatBubbleMessage): string {
     expandAttachmentReferences(expandChatTagReferences(message.body), (reference) =>
       attachmentNames.get(reference.attachmentId),
     ),
+    decodeHtmlEntities,
   ).trim();
 }
 

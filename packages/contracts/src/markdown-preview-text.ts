@@ -205,15 +205,29 @@ function copySourceSpans(tokens: Token[], spans: string[]): string[] {
   return spans;
 }
 
-export function markdownCopyText(body: string): string {
-  if (!body.includes("&#")) return body;
+function decodedOutsideCopySourceSpans(
+  source: string,
+  tokens: Token[],
+  decodeReferences: (text: string) => string,
+): string {
   let copy = "";
   let cursor = 0;
-  for (const span of copySourceSpans(markdown.lexer(body), [])) {
-    const start = body.indexOf(span, cursor);
-    if (start < 0) return copy + body.slice(cursor);
-    copy += decodedNumericCharacterReferences(body.slice(cursor, start)) + span;
+  for (const span of copySourceSpans(tokens, [])) {
+    const start = source.indexOf(span, cursor);
+    if (start < 0) return copy + source.slice(cursor);
+    copy += decodeReferences(source.slice(cursor, start)) + span;
     cursor = start + span.length;
   }
-  return copy + decodedNumericCharacterReferences(body.slice(cursor));
+  return copy + decodeReferences(source.slice(cursor));
+}
+
+export function markdownCopyText(
+  body: string,
+  decodeReferences: (text: string) => string = decodedNumericCharacterReferences,
+): string {
+  if (!body.includes("&")) return body;
+  const blocks = markdown.lexer(body);
+  if (blocks.map((block) => block.raw).join("") !== body)
+    return decodedOutsideCopySourceSpans(body, blocks, decodeReferences);
+  return blocks.map((block) => decodedOutsideCopySourceSpans(block.raw, [block], decodeReferences)).join("");
 }
