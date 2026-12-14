@@ -75,6 +75,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Только программа. При запуске это поле не читается как командная строка, поэтому слово вроде serve-sqlite нужно указать ниже в разделе «Аргументы».",
   "mcp.panel.arguments": "Аргументы",
+  "mcp.panel.argumentsDescription":
+    "Указывайте каждый аргумент в отдельной строке, например -y в одной строке, а имя пакета в следующей. Путь к папке с пробелами оставьте в одной строке.",
   "mcp.panel.addArgument": "Новый аргумент",
   "mcp.panel.argument": "Аргумент №{position}",
   "mcp.panel.removeArgument": "Убрать аргумент {position}",

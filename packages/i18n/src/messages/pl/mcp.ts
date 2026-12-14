@@ -76,6 +76,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Tylko program. To pole nie jest odczytywane jako wiersz poleceń, więc słowo takie jak serve-sqlite wpisz poniżej w Argumentach.",
   "mcp.panel.arguments": "Argumenty",
+  "mcp.panel.argumentsDescription":
+    "Wpisz każdy argument w osobnym wierszu, na przykład -y w jednym wierszu, a nazwę pakietu w następnym. Ścieżkę folderu ze spacjami zostaw w jednym wierszu.",
   "mcp.panel.addArgument": "Dodaj argument",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Usuń argument {position}",
