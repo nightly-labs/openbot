@@ -717,7 +717,7 @@ export class CompanySignInService {
     yield* this.#flushSessionRevocations();
     if (!this.#hostTruth) return;
     yield* this.#writeCompanyUserActive(connection.hostId, userId, false, now);
-    yield* this.#revokeUserSessions(userId, now);
+    yield* this.#revokeUserAccess(connection, userId, now);
     yield* this.#flushSessionRevocations();
   });
 

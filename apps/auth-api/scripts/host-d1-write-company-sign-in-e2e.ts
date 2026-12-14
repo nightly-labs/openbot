@@ -627,16 +627,34 @@ if (!OPTION_SET) {
     return 0;
   });
   host.exec(
-    "CREATE TRIGGER sign_in_race BEFORE UPDATE ON company_sign_in_users WHEN NEW.active = 0 BEGIN SELECT sign_in_finished_in_window(); END",
+    `CREATE TRIGGER sign_in_race BEFORE UPDATE ON company_sign_in_users WHEN NEW.active = 0 BEGIN
+       SELECT sign_in_finished_in_window();
+       UPDATE remote_memberships SET status = 'active', removed_at = NULL
+         WHERE host_id = '${HOST}' AND user_id = '${scimId}' AND role <> 'owner';
+     END`,
   );
   const racedDeactivate = await flow("SCIM deactivate with a sign-in in the window", () =>
     service.scimSetActive(connection, scimId, false),
   );
   host.exec("DROP TRIGGER sign_in_race");
+  const racedMembership = {
+    rows: value(host, "SELECT COUNT(*) FROM remote_memberships WHERE host_id = ? AND user_id = ?", HOST, scimId),
+    active: value(
+      host,
+      "SELECT COUNT(*) FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active'",
+      HOST,
+      scimId,
+    ),
+  };
   check(
     "a session that a sign-in makes before the HOST_DB inactive write is revoked by the same SCIM deactivate",
     racedDeactivate.ok && raced === 1 && liveSessions(SCIM_PERSON) === 0,
     { racedDeactivate, raced, liveSessions: liveSessions(SCIM_PERSON) },
+  );
+  check(
+    "a membership that a sign-in joins before the HOST_DB inactive write is revoked by the same SCIM deactivate",
+    racedDeactivate.ok && racedMembership.rows === 1 && racedMembership.active === 0,
+    racedMembership,
   );
 
   await flow("SCIM activate before late code", () => service.scimSetActive(connection, scimId, true));
