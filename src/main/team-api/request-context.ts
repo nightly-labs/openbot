@@ -21,6 +21,7 @@ export interface TeamApiRequestContext {
   readonly json: (status: number, value: object | null) => RouteOutcome;
   readonly empty: (status: number) => RouteOutcome;
   readonly syncChanged?: (name: string, keys: readonly string[]) => void;
+  readonly syncLogChanged?: (name: string) => void;
 }
 
 export function countSentMessage<T>(context: TeamApiRequestContext, body: DynamicRecord, result: T): T {

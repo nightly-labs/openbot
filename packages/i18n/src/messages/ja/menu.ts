@@ -22,6 +22,7 @@ export const messages = {
     "OpenBot を終了すると、エージェントは止まります。終わるまで OpenBot を実行したままにしてください。ウィンドウをもう一度表示するには、OpenBot を開きます。",
   "menu.closeKeepRunning": "実行を続ける",
   "menu.trayOpen": "OpenBot を開く",
+  "menu.trayToggle": "OpenBotの表示を切り替える",
   "menu.trayQuit": "OpenBot を終了",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Computer Use",

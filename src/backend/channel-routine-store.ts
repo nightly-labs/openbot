@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   ChannelRoutine,
   ChannelRoutineRun,
@@ -92,14 +93,9 @@ export class ChannelRoutineStore extends RoutineStore {
     return result.kind === "started" ? { kind: "started", run: toChannelRun(result.run) } : result;
   }
 
-  skipOccurrences(
-    { channelId, ...fields }: ChannelRoutine,
-    due: Date,
-    scheduledFor: Date,
-    nextRunAt: Date,
-    reason: string,
-  ): void {
-    this.skipOccurrenceRow({ ...fields, ownerId: channelId }, due, scheduledFor, nextRunAt, reason);
+  recordDue({ channelId, ...fields }: ChannelRoutine, now: Date, skipReason: string | null): ChannelRoutineRun | null {
+    const run = this.recordDueRun({ ...fields, ownerId: channelId }, now, skipReason, randomUUID());
+    return run ? toChannelRun(run) : null;
   }
 
   attachRequest(runId: string, requestMessageId: string): ChannelRoutineRun {

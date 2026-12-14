@@ -26,12 +26,6 @@ export const messages = {
   "prompt.approval.allow": "Kabul et",
   "prompt.approval.alwaysAllow": "Hep kabul et",
   "prompt.approval.deny": "Geri çevir",
-  "prompt.inbox.label": "İstekler",
-  "prompt.inbox.title": "{agent} sana ihtiyaç duyuyor",
-  "prompt.inbox.needsYou": "Sana ihtiyaç var",
-  "prompt.inbox.hint.enter": "Tuşlarla yanıtlamak için boş mesajda ↑ tuşuna bas",
-  "prompt.inbox.hint.keys": "1–9 seç · Boşluk işaretle · Enter gönder · Esc geri",
-  "prompt.inbox.count": { other: "{count} istek" },
   "prompt.approval.cut":
     "Bu kart isteğin yalnızca başını gösterdiği için yalnızca Reddet sunuyor. İzin ver yakında görünmezse sunucudaki OpenBot'u güncelleyin.",
   "prompt.approval.report.bugHeadline": "Bir hata mı buldun? Hadi düzeltelim.",

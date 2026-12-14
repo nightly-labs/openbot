@@ -5,6 +5,13 @@ const SITE_HOST = new URL(OPENBOT_SITE_URL).hostname;
 
 export function canonicalHostRedirect(request: Request): Response | null {
   const url = new URL(request.url);
+  if (
+    url.hostname === `api.${SITE_HOST}` &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    (url.pathname === "/app" || url.pathname === "/app/")
+  ) {
+    return Response.redirect(`${SITE_ORIGIN}/app${url.search}`, 308);
+  }
   const isWww = url.hostname === `www.${SITE_HOST}`;
   if (!isWww && !(url.hostname === SITE_HOST && url.protocol === "http:")) return null;
   return Response.redirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 308);

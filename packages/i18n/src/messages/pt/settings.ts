@@ -99,7 +99,7 @@ export const messages = {
   "settings.keepRunning.title": "Deixar o OpenBot rodando em segundo plano",
   "settings.keepRunning.description": "Mantenha as tarefas ativas em execução depois de fechar a janela.",
   "settings.menuBar.title": "Mostrar o OpenBot na barra de menus",
-  "settings.menuBar.description": "Abra ou encerre o OpenBot por um ícone na barra de menus.",
+  "settings.menuBar.description": "Faça uma pergunta sobre a tela ou abra o OpenBot pela barra de menus.",
   "settings.keepAwake.title": "Manter o computador ativo",
   "settings.keepAwake.description":
     "As rotinas rodam no horário enquanto o computador está ligado na tomada. A tela ainda pode desligar.",
@@ -845,6 +845,8 @@ export const messages = {
   "settings.voice.pause.description":
     "Em uma conversa por voz, o OpenBot envia suas palavras quando você para de falar por esse tempo. Escolha uma pausa maior se você fala devagar ou para para pensar. A voz ao vivo do Codex encontra o fim sozinha.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personalizada",
+  "settings.voice.pause.range": "Insira um valor de {min} a {max} segundos.",
   "settings.voice.loadFailed": "Não foi possível ler os modelos de voz.",
   "settings.voice.saveFailed": "Não foi possível salvar a configuração de voz. Tente de novo.",
   "settings.voice.downloadFailed": "Não foi possível iniciar o download. Tente de novo.",
@@ -1142,4 +1144,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Por app",
   "settings.googleApps.apps.description": "Todas as contas do Google e membros neste servidor.",
   "settings.googleApps.apps.bar": "{app}: {calls} em {month}",
+  "settings.googleApps.tierNotice":
+    "O Google muda a política para estes apps em {date}. A partir dessa data, as chamadas gratuitas e os preços podem mudar.",
 } as const satisfies PartialTranslation<typeof source>;

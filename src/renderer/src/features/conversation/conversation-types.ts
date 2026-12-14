@@ -117,6 +117,7 @@ export interface ConversationProps {
   onOpenMarketplace?: (() => void) | undefined;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;
+  onOpenDashboardPage?: ((pageId: string, trigger: HTMLElement | null) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   onOpenMcpSignIn?: ((mcpServerId: string, trigger: HTMLElement | null) => void) | undefined;
   onOpenGoogleAppsSettings?: (() => void) | undefined;
@@ -337,7 +338,7 @@ export interface ConversationThreads {
   acceptsReplies: boolean;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;
@@ -384,7 +385,7 @@ export interface SideThread {
   approval: AgentApproval | undefined;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;

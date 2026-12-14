@@ -1416,6 +1416,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
+  "mobile.server.providers.promptSuggestions": "แนะนำข้อความถัดไป",
+  "mobile.server.providers.promptSuggestionsHint":
+    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":
     "Claude Code จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
@@ -1739,6 +1743,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "รีเซ็ต {time}",
   "mobile.server.planLimits.empty": "ยังไม่มีผู้ให้บริการรายใดรายงานขีดจำกัด",
   "mobile.server.planLimits.notReported": "ไม่มีข้อมูลการใช้งาน",
+  "mobile.server.planLimits.readFailed": "อ่านการใช้งานไม่สำเร็จ",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "ขีดจำกัด",
   "mobile.server.planLimits.window.weekly": "รายสัปดาห์",
@@ -2113,6 +2118,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "เลื่อนขึ้น",
   "mobile.server.dashboard.moveDown": "เลื่อนลง",
   "mobile.server.dashboard.chartUnavailable": "ไม่สามารถแสดงแผนภูมิได้",
+  "mobile.server.dashboard.up": "เพิ่มขึ้น",
+  "mobile.server.dashboard.down": "ลดลง",
+  "mobile.server.dashboard.flat": "ไม่เปลี่ยนแปลง",
+  "mobile.server.dashboard.trend": "แนวโน้ม",
   "mobile.server.dashboard.autoUpdate": "อัปเดตอัตโนมัติ",
   "mobile.server.dashboard.autoUpdateFailed": "การอัปเดตอัตโนมัติครั้งล่าสุดล้มเหลว",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -2134,6 +2143,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "การเรียกใช้แอป Google หยุดแล้ว เซิร์ฟเวอร์ไม่มีเครดิตเหลือ",
   "mobile.server.googleApps.pricing":
     "แอป Google ทั้งหมดบนเซิร์ฟเวอร์นี้ใช้การเรียกใช้ฟรี {free} ครั้งต่อเดือนร่วมกัน หลังจากนั้น 1 เครดิต = {perCredit} ครั้ง การค้นหานับเป็น {search} ครั้ง",
+  "mobile.server.googleApps.tierNotice":
+    "Google จะเปลี่ยนนโยบายสำหรับแอปเหล่านี้ในวันที่ {date} ตั้งแต่วันนั้น จำนวนการเรียกใช้ฟรีและราคาอาจเปลี่ยนแปลง",
   "mobile.server.googleApps.usageSection": "เดือนนี้",
   "mobile.server.googleApps.freeCalls": "การเรียกใช้ฟรี",
   "mobile.server.googleApps.ofFree": "{used} จาก {free}",

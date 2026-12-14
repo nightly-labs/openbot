@@ -10,6 +10,6 @@
     "enabled": false
   },
   "placement": {
-    "host": "smtp.resend.com:465"
+    "host": "email-smtp.us-east-1.amazonaws.com:465"
   }
 }

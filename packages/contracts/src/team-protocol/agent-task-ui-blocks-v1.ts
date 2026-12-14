@@ -1,4 +1,5 @@
 import { isConversationSnapshot } from "../ipc-conversations";
+import { copyJsonValue } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import { AGENT_TASKS_ROUTES } from "./agent-tasks-v1";
 import type { OptionalTeamEvent } from "./optional-events";
@@ -18,7 +19,7 @@ export function withAgentTaskUiBlocks(
 
 export function withAgentTaskEventUiBlocks(event: OptionalTeamEvent, source: unknown): OptionalTeamEvent {
   if (event.type !== "agent-task-conversation" || !isDynamicRecord(source)) return event;
-  const projected: TeamProtocolV2Json = JSON.parse(JSON.stringify(event.snapshot));
+  const projected: TeamProtocolV2Json = copyJsonValue(event.snapshot);
   const snapshot = withConversationUiBlocks(projected, source.snapshot);
   if (!isConversationSnapshot(snapshot)) throw new Error("Invalid agent task conversation event.");
   return { ...event, snapshot };

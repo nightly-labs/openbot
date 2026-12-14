@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash, createHmac } from "node:crypto";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger } from "@openbot/logging";
+import { Schema } from "effect";
 import type { Unstable_RawConfig } from "wrangler";
 
 const logger = createOpenBotLogger("auth-api-objects-worker");
@@ -24,7 +26,22 @@ type ObjectSecretName = (typeof OBJECT_REQUIRED_SECRETS)[number] | (typeof OBJEC
 
 export type ObjectSecrets = Partial<Record<ObjectSecretName, string>>;
 
-export type WranglerRun = (args: string[], label: string) => Promise<void>;
+export type WranglerRun = (args: string[], label: string) => Promise<string>;
+
+const readDeployment = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      versions: Schema.Array(
+        Schema.Struct({ version_id: Schema.String.check(Schema.isUUID()), percentage: Schema.Number }),
+      ),
+    }),
+  ),
+);
+const readVersion = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ annotations: Schema.Struct({ "workers/tag": Schema.optionalKey(Schema.String) }) }),
+  ),
+);
 
 export const OBJECTS_BUNDLE_BYTES_LIMIT = 3_000_000;
 
@@ -130,14 +147,28 @@ export async function deployObjectsWorker(
   const work = mkdtempSync(join(tmpdir(), "openbot-objects-"));
   try {
     const config = join(work, "wrangler.json");
-    writeFileSync(config, JSON.stringify(objectsWorkerConfig(built, apiRoot)));
+    const worker = objectsWorkerConfig(built, apiRoot);
+    writeFileSync(config, JSON.stringify(worker));
     const bundle = join(work, "bundle");
     await wrangler(["deploy", "--config", config, "--dry-run", "--outdir", bundle], "Objects Worker bundle");
-    assertObjectsBundleSize(bundle);
+    const tag = objectsVersionTag(bundle, worker, secrets);
+    const canCompare = deployArgs.length === 0 || (deployArgs.length === 2 && deployArgs[0] === "--message");
+    if (canCompare && tag === (await activeVersionTag(wrangler, config))) {
+      logger.info("The objects Worker is current. Keep the live connections open.");
+      return;
+    }
     const secretsFile = join(work, "secrets.json");
     writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
     await wrangler(
-      ["deploy", "--config", config, "--secrets-file", secretsFile, ...deployArgs],
+      [
+        "deploy",
+        "--config",
+        config,
+        "--secrets-file",
+        secretsFile,
+        ...(canCompare ? ["--tag", tag] : []),
+        ...deployArgs,
+      ],
       "Objects Worker deployment",
     );
   } finally {
@@ -151,18 +182,42 @@ export function bindBuiltMainToObjects(apiRoot: string): string {
   return original;
 }
 
-function assertObjectsBundleSize(bundle: string): void {
-  const bytes = readdirSync(bundle, { recursive: true, encoding: "utf8" })
-    .filter((path) => path.endsWith(".js") || path.endsWith(".mjs"))
-    .reduce((total, path) => total + statSync(join(bundle, path)).size, 0);
+async function activeVersionTag(wrangler: WranglerRun, config: string): Promise<string | undefined> {
+  const options = ["--config", config, "--json"];
+  try {
+    const { versions } = readDeployment(await wrangler(["deployments", "status", ...options], "Objects deployment"));
+    const [active] = versions;
+    if (versions.length !== 1 || active?.percentage !== 100) return undefined;
+    const version = readVersion(await wrangler(["versions", "view", active.version_id, ...options], "Objects version"));
+    return version.annotations["workers/tag"];
+  } catch {
+    logger.warn("Could not verify the active objects Worker. Deploy its current bundle.");
+    return undefined;
+  }
+}
+
+function objectsVersionTag(bundle: string, worker: Unstable_RawConfig, secrets: ObjectSecrets): string {
+  const signature = createHmac("sha256", JSON.stringify(secrets));
+  signature.update(JSON.stringify({ ...worker, main: "src/objects-entry.ts" }));
+  let bytes = 0;
+  const files = readdirSync(bundle, { recursive: true, encoding: "utf8", withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.endsWith(".map"))
+    .map((entry) => relative(bundle, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .sort();
+  for (const path of files) {
+    if (path === "README.md") continue;
+    const data = readFileSync(join(bundle, path));
+    if (path.endsWith(".js") || path.endsWith(".mjs")) bytes += data.length;
+    signature.update(JSON.stringify([path, createHash("sha256").update(data).digest("hex")]));
+  }
   logger.info("Objects Worker module size", { bytes, limit: OBJECTS_BUNDLE_BYTES_LIMIT });
-  if (bytes > 0 && bytes <= OBJECTS_BUNDLE_BYTES_LIMIT) return;
+  if (bytes > 0 && bytes <= OBJECTS_BUNDLE_BYTES_LIMIT) return `ob1${signature.digest("base64url").slice(0, 22)}`;
   throw new Error(
     `The objects Worker modules are ${bytes} bytes. The limit is ${OBJECTS_BUNDLE_BYTES_LIMIT}. A Durable Object starts in about 50 ms at 1 MB and in 1-2 s at 51 MB. Keep large packages, such as the translation catalogs, out of the object code.`,
   );
 }
 
-function runWrangler(projectRoot: string, apiRoot: string): WranglerRun {
+export function objectsWrangler(projectRoot: string, apiRoot: string, env: NodeJS.ProcessEnv): WranglerRun {
   const executable = join(
     projectRoot,
     "node_modules",
@@ -170,11 +225,21 @@ function runWrangler(projectRoot: string, apiRoot: string): WranglerRun {
     process.platform === "win32" ? "wrangler.exe" : "wrangler",
   );
   return (args, label) =>
-    new Promise<void>((resolve, reject) => {
-      const child = spawn(executable, args, { cwd: apiRoot, stdio: "inherit", shell: false });
+    new Promise<string>((resolve, reject) => {
+      const json = args.includes("--json");
+      const child = spawn(executable, args, {
+        cwd: apiRoot,
+        env,
+        stdio: json ? ["ignore", "pipe", "ignore"] : "inherit",
+        shell: false,
+      });
+      let output = "";
+      child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
+        output += chunk;
+      });
       child.once("error", reject);
-      child.once("exit", (code, signal) => {
-        if (code === 0) resolve();
+      child.once("close", (code, signal) => {
+        if (code === 0) resolve(output);
         else reject(new Error(`${label} failed with ${signal ? `signal ${signal}` : `code ${code ?? 1}`}.`));
       });
     });
@@ -196,7 +261,7 @@ if (import.meta.main) {
     const value = source.get(name);
     return typeof value === "string" && value.trim() ? value.trim() : undefined;
   });
-  await deployObjectsWorker(apiRoot, secrets, runWrangler(projectRoot, apiRoot), deployArgs);
+  await deployObjectsWorker(apiRoot, secrets, objectsWrangler(projectRoot, apiRoot, process.env), deployArgs);
   bindBuiltMainToObjects(apiRoot);
   logger.info("The built main Worker config now binds the Durable Objects of the objects Worker.");
 }

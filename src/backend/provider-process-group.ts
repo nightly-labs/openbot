@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import type { RunningProcess } from "./process-launch";
+import { limitProcessOutputDrain, type RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
@@ -66,6 +66,7 @@ export function readProcessGroupOutput(
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
     const leader = child.pid;
+    limitProcessOutputDrain(child);
     if (leader === undefined) {
       child.once("error", reject);
       return;

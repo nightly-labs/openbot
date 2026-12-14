@@ -8,6 +8,8 @@ export const messages = {
   "status.messaging.requestRefused":
     "{name} kişisinden gelen bir mesaj aracıya ulaşmadı, çünkü çok fazla istek bekliyordu. Aracı boşaldığında tekrar gönderin.",
   "status.messaging.failed": "OpenBot bu isteği tamamlayamadı. Ayrıntılar OpenBot ana makinesinde.",
+  "status.messaging.stalled":
+    "Ajan uzun süre ilerleme göstermedi, bu yüzden OpenBot bu isteği sonlandırdı. Mesajı yeniden gönderin.",
   "status.messaging.noAnswer": "OpenBot yazılı bir yanıt vermeden bitirdi.",
   "status.messaging.noAgent": "Burada henüz yanıt verebilecek bir ajan yok. OpenBot'ta Slack Orchestrator'ı ekleyin.",
   "status.messaging.delegated": "Bir ekip arkadaşı üzerinde çalışıyor. Yanıt buraya gelir.",

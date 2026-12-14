@@ -355,6 +355,32 @@
   :root:not([data-openbot-window-glass])
     .app-window
     > .app-frame-edge
+    .dashboard-header
+    > .dashboard-tab-row
+    > .tab-shape {
+    --tab-shape-fill: var(--openbot-bg-canvas);
+    display: block;
+  }
+
+  :root:not([data-openbot-window-glass])
+    .app-window
+    > .app-frame-edge
+    .dashboard-tab-row:has(> .tab-shape:not([data-hidden]))
+    .agent-threads-tab.ui-sliding-tabs-trigger[aria-selected="true"]:not([data-renaming], [data-dragged=""]) {
+    background: transparent;
+  }
+
+  :root:not([data-openbot-window-glass])
+    .app-window
+    > .app-frame-edge
+    .dashboard-tab-row:has(> .tab-shape:not([data-hidden]))
+    .agent-threads-fill {
+    display: none;
+  }
+
+  :root:not([data-openbot-window-glass])
+    .app-window
+    > .app-frame-edge
     :is(.conversation-panel > .conversation-header, .side-panel-docked > .side-panel-header)
     > .tab-shape {
     --tab-shape-fill: var(--openbot-bg-canvas);

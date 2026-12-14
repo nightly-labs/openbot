@@ -98,7 +98,7 @@ export const messages = {
   "settings.keepRunning.title": "Laat OpenBot op de achtergrond draaien",
   "settings.keepRunning.description": "Laat actieve taken doorlopen nadat je het venster sluit.",
   "settings.menuBar.title": "OpenBot in de menubalk tonen",
-  "settings.menuBar.description": "Open of stop OpenBot via een symbool in de menubalk.",
+  "settings.menuBar.description": "Stel een vraag over het scherm of open OpenBot via de menubalk.",
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",
@@ -836,6 +836,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In een spraakgesprek verstuurt OpenBot je woorden als je zo lang niet spreekt. Kies een langere pauze als je langzaam spreekt of stopt om na te denken. Codex live spraak vindt het einde zelf.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Aangepast",
+  "settings.voice.pause.range": "Voer een waarde van {min} tot {max} seconden in.",
   "settings.voice.loadFailed": "Kan de spraakmodellen niet lezen.",
   "settings.voice.saveFailed": "Kan de spraakinstelling niet opslaan. Probeer het opnieuw.",
   "settings.voice.downloadFailed": "Kan de download niet starten. Probeer het opnieuw.",
@@ -1132,4 +1134,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Per app",
   "settings.googleApps.apps.description": "Alle Google-accounts en leden op deze server.",
   "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
+  "settings.googleApps.tierNotice":
+    "Google wijzigt op {date} zijn beleid voor deze apps. Vanaf die datum kunnen de gratis aanroepen en de prijzen veranderen.",
 } as const satisfies PartialTranslation<typeof source>;

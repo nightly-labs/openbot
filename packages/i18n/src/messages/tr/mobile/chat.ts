@@ -237,6 +237,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Yanıtlamaktan vazgeç",
   "mobile.chat.composer.messageAgent": "{name} adlı ajana mesaj",
   "mobile.chat.composer.pasteFailed": "Yapıştırılan yazı eklenemedi",
+  "mobile.chat.composer.suggestionUse": "Kullanmak için boşluk",
+  "mobile.chat.composer.suggestionHint": "Önerilen mesaj: {text}. Kullanmak için bir boşluk yazın.",
   "mobile.chat.voice.listening": "Dinleniyor…",
   "mobile.chat.liveVoice.start": "Sesli konuşma başlat",
   "mobile.chat.liveVoice.status": "{name} · {phase}",

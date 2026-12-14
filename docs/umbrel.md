@@ -141,9 +141,10 @@ Desktop on macOS), with the setup page of this branch on the 0.71.0 image:
 - The app was not installed on an Umbrel Home, a Raspberry Pi or an x86_64 computer. It is not known if
   Umbrel's review accepts `security_opt: seccomp=${APP_DATA_DIR}/seccomp.json`. No app in the official
   Umbrel store sets a seccomp profile.
-- AppArmor was not checked. The kernel of the test has no AppArmor. On a host with AppArmor rules that
-  refuse user namespaces, the container stops at its start, as on Ubuntu 23.10 or newer (see
-  [Not confirmed](docker.md#not-confirmed)).
+- AppArmor was not checked. The kernel of the test has no AppArmor. On umbrelOS 2.0.1 (Docker 28.5.0)
+  with AppArmor, users report that the container stops at its start with `Permission denied` from
+  the user namespace check (#14843, #21460, #28732). The cause is not confirmed on all of these
+  devices. [User namespace check](docker.md#user-namespace-check) shows the commands that find it.
 - The Terminal page of Umbrel was not opened. `openbot logout` was run with `docker exec` in the app
   container.
 - The store was added with the API of umbreld, not in the App Store page. The store has no app before

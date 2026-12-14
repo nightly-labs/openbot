@@ -13,6 +13,7 @@ import { createContext, createEffect, createSignal, type ParentProps, useContext
 
 export interface TextValue {
   locale: () => TranslatedLocale;
+  resolve: () => { t: AppTranslate; format: AppFormat };
   t: AppTranslate;
   format: AppFormat;
   errorMessage: (error: unknown, fallback: string) => string;
@@ -24,6 +25,7 @@ function createTextValue(locale: () => TranslatedLocale, formatLocale: () => str
   const current = () => createFormat(locale(), formatLocale());
   return {
     locale,
+    resolve: () => ({ t: translateFor(locale()), format: current() }),
     t: (key, ...params) => translateFor(locale())(key, ...params),
     format: {
       get locale() {

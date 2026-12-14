@@ -59,7 +59,7 @@ import { PickerActions, PickerChecks, type PickerChip, type PickerGroup } from "
 import { useBoard } from "./workflow-board";
 import { githubRepository, type WorkflowGitHubCanvas } from "./workflow-github";
 import { asString, type Choice, oneOf, useField, useTextField } from "./workflow-node-parts";
-import { InputRow, SettingListRow, SettingRow, SettingsFoot, useListField } from "./workflow-setting-rows";
+import { InputRow, SettingListRow, SettingRow, SettingsFoot, useListField, Warning } from "./workflow-setting-rows";
 
 export function GitHubIcon() {
   return <GitHubMark class="wfn-github-mark" />;
@@ -150,15 +150,6 @@ const labelTone = (color: string | undefined) => (color ? `#${color}` : undefine
 
 const itemIcon = (item: WorkflowGitHubItem) => () =>
   item.pullRequest ? <GitPullRequest aria-hidden="true" /> : <CircleDot aria-hidden="true" />;
-
-function Warning(props: { children: string }) {
-  return (
-    <p class="wfn-alert" data-tone="warning">
-      <TriangleAlert aria-hidden="true" />
-      <span class="wfn-alert-text">{props.children}</span>
-    </p>
-  );
-}
 
 function ConnectButton(props: { github: WorkflowGitHubCanvas }) {
   const { t } = useText();
@@ -721,7 +712,7 @@ type LabelsFrom = "agent" | "list";
 
 function useGitHubOutput(id: () => string) {
   const board = useBoard();
-  const triggerId = () => board.githubTriggers(id())[0] ?? "";
+  const triggerId = () => board.triggersBefore(id(), "github")[0] ?? "";
   const trigger = useGitHubTrigger(triggerId);
   const fromEvent = () => triggerId() !== "";
   const [repository] = useField<string>(id, "repository", "trigger", asString);

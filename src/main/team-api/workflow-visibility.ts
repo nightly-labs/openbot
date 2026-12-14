@@ -119,3 +119,28 @@ export async function workflowVisibleTo(
   const known = new Set(agents.listAgents().map((agent) => agent.id));
   return !detail.needsNewerApp && workflowGraphVisible(viewer, detail.graph, known);
 }
+
+export async function visibleWorkflowSummariesByIds(
+  viewer: WorkflowViewer,
+  workflows: Pick<TeamApiWorkflows, "get">,
+  agents: Pick<TeamApiAgents, "listAgents">,
+  workflowIds: readonly string[],
+): Promise<WorkflowSummary[]> {
+  const known = new Set(agents.listAgents().map((agent) => agent.id));
+  const summaries: WorkflowSummary[] = [];
+  for (const workflowId of workflowIds) {
+    const detail = await storedWorkflow(workflows, workflowId);
+    if (detail && !detail.needsNewerApp && workflowGraphVisible(viewer, detail.graph, known))
+      summaries.push(detail.summary);
+  }
+  return summaries;
+}
+
+async function storedWorkflow(workflows: Pick<TeamApiWorkflows, "get">, workflowId: string) {
+  try {
+    return await runCauseEffect(workflows.get(workflowId));
+  } catch (error) {
+    if (error instanceof WorkflowStoreError && error.code === "missing") return null;
+    throw error;
+  }
+}

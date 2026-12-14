@@ -1,5 +1,72 @@
 # Computer Use and remote desktop
 
+## Ask about the screen
+
+The desktop shortcut and menus start `ScreenAskWindowController` in the main process. It uses
+`ScreenCapturer` to get one frame of the display under the pointer. This action does not start
+the Computer Use driver or send input to the other app. Only the main frame of the current
+selection window can take the image from the controller, and it can take it only once.
+The selector uses native pixels for a frame of up to 8,847,360 pixels and a PNG up to 20 MiB.
+Larger frames use the size limit of the screen capture tool.
+
+The renderer finds flat areas and text lines in a smaller copy. A user can also draw, move, or
+resize a rectangle. The renderer maps the rectangle to image pixels and rounds the edges inward.
+The editor records marks in the coordinate system of the original picture. The preview and the
+PNG use the same drawing code. Solid covers replace the pixels after the other marks. The thumbnail
+comes from the finished PNG canvas. The first message includes the crop as a normal attachment.
+Later questions use the same main chat without another capture.
+
+The main renderer supplies the available agents and indicates which ones show their main chat.
+When the Agent Dock can show the main chat on that display, it opens the chat. The dock uses
+the attachment preview of the current server, including when you open the chat again.
+An agent can appear in the dock for this chat without a change to the saved agents. A different
+open chat, a side thread, a search result, or an unavailable dock keeps the reply in a floating
+window. **Open main chat** shows the main thread in OpenBot.
+
+The main renderer sends messages to the floating window from the first question onward. It uses
+the delivery ID that the chat stores. If the main chat shows older messages, the renderer reads
+the latest page separately. The main process checks the sender window and the chat target.
+Closing the window ends the subscription. A server change closes the window and clears the draft.
+A display change, screen lock, or sleep clears the draft and closes the window. If a send is in
+progress, the window stays hidden until the send finishes. It then closes without opening the reply.
+If the selector loses focus before the user presses Send, the window closes immediately. The main
+process can restore only the question text for the same server and agent for 60 seconds.
+If the selector loses focus during a send, the window stays hidden until delivery.
+The desktop client uses the existing message and attachment operations on a joined server.
+
+The default shortcut is Option+Space on Mac and Alt+Q on Windows and Linux.
+Settings > Keyboard uses the same recorder and device preferences as the other shortcuts.
+The recorder pauses the global shortcut while it listens for keys. The main process accepts
+only supported keys and modifiers. It builds the Electron accelerator itself. The renderer
+saves a new shortcut after successful registration. Turning it off keeps the selected keys.
+If the default screen shortcut is in use, **Reset all** keeps the current screen shortcut
+and resets the other shortcuts.
+The OpenBot icon in the Mac menu bar shows the active shortcut beside **Ask about the screen**.
+The action also works with the shortcut off. It leaves the foreground app in place for capture.
+When a remote user or an agent controls the computer, the stop actions stay at the top.
+
+On macOS, Electron can register the same shortcut in several processes. Each OpenBot instance
+therefore holds a nonblocking exclusive lock for its shortcut in the user’s temporary directory.
+The empty file name contains a hash of the accelerator. The system releases the lock when the
+file closes or the process exits. Other apps can still use the same shortcut on macOS.
+
+To test a change, open an agent chat in a development profile and run
+`bun scripts/screen-ask-shortcut-e2e.ts --allow-mutations`. The test restores the preferences.
+On Mac, add `--menu-bar` to open the selector from the native menu with the shortcut off.
+This check needs the menu bar icon, Accessibility access for the test process and Screen Recording
+access for the app. It cancels the selection without saving or sending the image.
+Use `--service=test-client` for the joined client. Add `--default-in-use` if a second instance
+holds the default and the test client uses a custom shortcut. The test then checks that
+Reset keeps the previous shortcut. Reports go to `.openbot-build/screen-ask-shortcut-<service>/`.
+
+To check the crop and delivery, start `bun run dev:test-client` and select a test agent on the
+local host. Run `bun scripts/screen-ask-e2e.ts --agent=<id> --allow-mutations` for the host.
+Add `--service=test-client` to run it from the joined desktop. Each run sends two questions about
+a generated calendar. It checks the dock preview, a drawn arrow, and all covered pixels in the saved image.
+It also checks the cleanup of unused attachments after a retry and a rejected send.
+It does not capture the desktop. The reports go to `.openbot-build/screen-ask-e2e/` and
+`.openbot-build/screen-ask-joined-e2e/`.
+
 ## Computer Use
 
 Computer Use is `cua-driver`, a third-party MIT binary, and OpenBot owns how it runs.

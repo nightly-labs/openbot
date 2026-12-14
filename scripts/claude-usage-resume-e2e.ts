@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, decodeUsageTokens, defaultProviderModel, type UsageTokens } from "@openbot/contracts/ipc";
+import { teeLogLines } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -14,6 +15,7 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 import { completeLines } from "./complete-lines";
+import { readTurnMetric } from "./provider-turn-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-usage-resume-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-usage-resume-"));
@@ -66,6 +68,9 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n")
 let requests = 0;
 const turn = (message) => {
   const prompts = (/usage-prompts=([0-9,]+)/.exec(JSON.stringify(message))?.[1] ?? "100").split(",").map(Number);
+  for (const text of ["No response requested.", "Working."])
+    write({ type: "assistant", message: { id: randomUUID(), type: "message", role: "assistant", model: "<synthetic>",
+      content: [{ type: "text", text }] }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
   prompts.forEach((prompt, index) => {
     const id = "msg_" + process.pid + "_" + (++requests);
     const usage = { input_tokens: ${UNCACHED}, cache_read_input_tokens: prompt, output_tokens: ${OUTPUT} };
@@ -183,8 +188,12 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 }
 
+const lines: string[] = [];
+const stopCapture = teeLogLines(["provider-turn"], (line) => lines.push(line));
+
 interface TurnReport {
   name: string;
+  modelRequests: number | null;
   turnId: string;
   process: number;
   resumed: boolean;
@@ -342,6 +351,7 @@ async function runTurn(agentId: string, name: string, prompts: number[], send: b
   const got = records(turnId);
   const entry: TurnReport = {
     name,
+    modelRequests: null,
     turnId,
     process: processes,
     resumed: spawn.resume !== null,
@@ -358,6 +368,13 @@ async function runTurn(agentId: string, name: string, prompts: number[], send: b
   assert.deepEqual(entry.recorded, want, `${name}: the turn books only its own requests`);
   assert.ok(entry.expectedCost !== null, `${name}: ${CLAUDE_MODEL} has a list price`);
   assert.ok(entry.cost !== null && Math.abs(entry.cost - entry.expectedCost) < 1e-9, `${name}: the turn's own cost`);
+  assert.equal(lines.length, report.turns.length);
+  const metric = readTurnMetric(lines.at(-1) ?? "");
+  assert.equal(metric?.provider, "claude");
+  entry.modelRequests = metric.modelRequests;
+  assert.equal(metric.modelRequests, prompts.length);
+  assert.equal(metric.costSource, firstResumed ? "estimate" : "provider-rate");
+  assert.equal(metric.costUsd, entry.cost);
   entry.passed = true;
 }
 
@@ -408,6 +425,7 @@ try {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
+  stopCapture();
   await runCauseEffect(agents.stop()).catch(() => {});
   closeReader();
   database.close();

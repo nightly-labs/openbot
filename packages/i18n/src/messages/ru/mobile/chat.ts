@@ -302,6 +302,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Отмена ответа",
   "mobile.chat.composer.messageAgent": "Написать {name}",
   "mobile.chat.composer.pasteFailed": "Вставленный текст прикрепить не удалось",
+  "mobile.chat.composer.suggestionUse": "Пробел — вставить",
+  "mobile.chat.composer.suggestionHint": "Предлагаемое сообщение: {text}. Введите пробел, чтобы использовать его.",
   "mobile.chat.voice.listening": "Слушаем…",
   "mobile.chat.liveVoice.start": "Начать голосовой разговор",
   "mobile.chat.liveVoice.status": "{name} · {phase}",

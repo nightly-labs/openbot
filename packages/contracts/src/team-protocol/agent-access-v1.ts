@@ -23,7 +23,7 @@ const levels: AdminDecoder = (input) => {
   if (!isDynamicRecord(input)) throw new Error("Invalid agent access levels.");
   const entries = Object.entries(input);
   if (entries.length > 1000) throw new Error("Invalid agent access levels.");
-  return Object.fromEntries(entries.map(([agentId, value]) => [identifier(agentId), level(value)]));
+  return Object.fromEntries(entries.map(([agentId, value]) => [identifier(agentId), level(value)] as const));
 };
 const role = fields({
   id: identifier,

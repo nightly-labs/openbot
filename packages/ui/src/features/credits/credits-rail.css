@@ -17,38 +17,11 @@
 }
 
 .credits-rail-card {
-  z-index: var(--openbot-layer-popover);
   display: grid;
   width: max-content;
   min-width: min(340px, calc(100vw - var(--openbot-space-4)));
   padding: var(--openbot-space-1);
   gap: var(--openbot-space-1);
-  transform-origin: var(--kb-popover-content-transform-origin);
-  animation: ui-menu-in var(--ui-submenu-duration) var(--ui-submenu-ease) both;
-}
-
-.credits-rail-card:not([data-expanded]) {
-  animation: ui-menu-out var(--ui-submenu-duration) var(--ui-submenu-ease) both;
-}
-
-.credits-rail-card:is([data-menu-hold], [data-menu-moving], [data-menu-swap-out]) {
-  overflow: hidden;
-}
-
-.credits-rail-card:is([data-menu-hold], [data-menu-swap-in], [data-menu-swap-out]) {
-  animation: none;
-}
-
-.credits-rail-card[data-menu-handoff] {
-  animation: none;
-  opacity: 0;
-}
-
-.credits-rail-card[data-menu-swap-out] {
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .window-rail-button.credits-rail-chip {
@@ -585,8 +558,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .credits-rail-star,
-  .credits-rail-card,
-  .credits-rail-card:not([data-expanded]),
   .credits-rail-glow-haze,
   .credits-rail-buy :is(.credits-rail-glow-haze, .credits-rail-glow-ring)::before,
   .credits-rail-spin {

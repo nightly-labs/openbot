@@ -96,7 +96,7 @@ export const messages = {
   "settings.keepRunning.title": "Держать OpenBot запущенным в фоне",
   "settings.keepRunning.description": "Активные задачи продолжат работать после закрытия окна.",
   "settings.menuBar.title": "Показывать OpenBot в строке меню",
-  "settings.menuBar.description": "Открывать и закрывать OpenBot из значка в строке меню.",
+  "settings.menuBar.description": "В строке меню можно задать вопрос об экране или открыть OpenBot.",
   "settings.keepAwake.title": "Не переводить компьютер в сон",
   "settings.keepAwake.description":
     "Регулярные задачи запускаются вовремя, пока компьютер подключён к сети. Экран всё равно может выключаться.",
@@ -872,6 +872,8 @@ export const messages = {
   "settings.voice.pause.description":
     "В голосовом разговоре OpenBot отправляет ваши слова, когда вы молчите столько времени. Выберите паузу длиннее, если говорите медленно или останавливаетесь подумать. Живой голос Codex сам находит конец.",
   "settings.voice.pause.seconds": "{seconds} с",
+  "settings.voice.pause.custom": "Своя пауза",
+  "settings.voice.pause.range": "Введите время от {min} до {max} секунд.",
   "settings.voice.loadFailed": "Не удалось прочитать голосовые модели.",
   "settings.voice.saveFailed": "Не удалось сохранить настройку голоса. Повторите попытку.",
   "settings.voice.downloadFailed": "Не удалось начать загрузку. Повторите попытку.",
@@ -1199,4 +1201,6 @@ export const messages = {
   "settings.googleApps.apps.title": "По приложениям",
   "settings.googleApps.apps.description": "Все аккаунты Google и участники этого сервера.",
   "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
+  "settings.googleApps.tierNotice":
+    "Google меняет правила для этих приложений {date}. С этой даты бесплатные вызовы и цены могут измениться.",
 } as const satisfies PartialTranslation<typeof source>;

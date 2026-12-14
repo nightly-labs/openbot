@@ -13,6 +13,7 @@ import { useCSSVariable } from "uniwind";
 import type { AgentColorValue } from "@/features/agents/components/agent-appearance-picker";
 import type { WelcomeHandOff } from "@/features/agents/components/empty-agents-scene";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
+import { showProviderSetupFailure } from "@/features/agents/components/provider-setup-failure";
 import { newAvatarSeed } from "@/features/agents/model/avatar-candidates";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -174,7 +175,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
   const insets = useSafeAreaInsets();
   const motion = useOnboardingMotion();
   const { session, signOut } = useMobileSession();
-  const { servers, createAgent } = useMobileWorkspace();
+  const { servers, createAgent, activeServer, canManageProviders } = useMobileWorkspace();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const [step, setStep] = useState<Step>("hello");
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -390,7 +391,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       setCreated({ agentId, withTask: firstTask.trim().length > 0 });
       go("ready", 1);
     } catch (cause) {
-      fail(cause, errorMessage(cause, t("mobile.onboarding.task.failed")));
+      if (!showProviderSetupFailure(cause, activeServer.id, canManageProviders(activeServer.id)))
+        fail(cause, errorMessage(cause, t("mobile.onboarding.task.failed")));
     } finally {
       creating.current = false;
       setPending(false);

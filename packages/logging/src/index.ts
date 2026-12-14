@@ -20,10 +20,10 @@ const CREDENTIAL_ASSIGNMENT = new RegExp(
   "giu",
 );
 const KNOWN_SECRET_PREFIXES =
-  /(?<![A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|oba1\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|1\/\/0[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
+  /(^|[^A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|oba1\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|1\/\/0[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
 const WEBHOOK_URL_SECRET =
   /(https:\/\/(?:hooks\.slack\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/))(?!\[redacted\])[^\s"'<>?#)\]]+/giu;
-const JSON_WEB_TOKEN = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
+const JSON_WEB_TOKEN = /(^|[^A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
 const PEM_PRIVATE_KEY =
   /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----(?:[\s\S]{0,16384}?-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----|(?:\\[rn]|\s)*[A-Za-z0-9+/=]{16,}[\s\S]*$)/gu;
 const COOKIE_HEADER =
@@ -45,7 +45,7 @@ const MIN_REGISTERED_SECRET_LENGTH = 8;
 const RULE_WORD =
   /password|passwd|passphrase|secret|token|credential|authorization|cookie|api[_-]?key|private[_-]?key|signing[_-]?key|bearer|basic|digest|headers|keys?/iu;
 const TOKEN_CHARACTER = /[A-Za-z0-9._~+/@%-]/u;
-const URL_HOST = /(?<![A-Za-z0-9+.-])(https?:\/\/(?:[^\s/?#@]*@)?)([\p{L}\p{N}.-]+)/giu;
+const URL_HOST = /((?:^|[^A-Za-z0-9+.-])https?:\/\/(?:[^\s/?#@]*@)?)([\p{L}\p{N}.-]+)/giu;
 const VALUE_MARKER = "__openbot_registered_value__";
 const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
@@ -258,8 +258,8 @@ function redactKeyFormatsAfterLabels(value: string): string {
   return value
     .replace(URL_PASSWORD, "$1[redacted]")
     .replace(WEBHOOK_URL_SECRET, "$1[redacted]")
-    .replace(KNOWN_SECRET_PREFIXES, "[redacted]")
-    .replace(JSON_WEB_TOKEN, "[redacted]");
+    .replace(KNOWN_SECRET_PREFIXES, "$1[redacted]")
+    .replace(JSON_WEB_TOKEN, "$1[redacted]");
 }
 
 function applyTextRules(value: string, emails: boolean): string {
@@ -276,7 +276,7 @@ const MAX_EMBEDDED_SCANS = 16;
 const UNSCANNED = "[redacted-unscanned]";
 
 const JSON_ONLY_SECRET_SHAPE = new RegExp(
-  String.raw`"headers"\s*:|"(?:name|key)"\s*:\s*"(?:${SECRET_LABEL}|keys?)"|(?<![A-Za-z0-9_.-])(?:["']?(?:${SECRET_LABEL})["']?|"keys?")\s*[=:]\s*[{[]`,
+  String.raw`"headers"\s*:|"(?:name|key)"\s*:\s*"(?:${SECRET_LABEL}|keys?)"|(?:^|[^A-Za-z0-9_.-])(?:["']?(?:${SECRET_LABEL})["']?|"keys?")\s*[=:]\s*[{[]`,
   "iu",
 );
 
@@ -338,9 +338,11 @@ function redactEmbeddedJson(value: string, emails: boolean, unscanned: Unscanned
   return result + value.slice(index);
 }
 
+const parseLogValue: (text: string) => LogValue = JSON.parse;
+
 function parseRedacted(candidate: string, emails: boolean): string | null {
   try {
-    const parsed = JSON.parse(candidate);
+    const parsed = parseLogValue(candidate);
     const converted = convertValue(parsed, new Set<object>(), { emails, unscanned: "drop" });
     if (unchangedKeyCount(parsed, converted) === writtenKeyCount(candidate)) return candidate;
     return JSON.stringify(converted) ?? null;
@@ -529,7 +531,7 @@ function formatParam(param: LogValue): string {
     const redacted = redactText(param);
     return redacted.length > MAX_PARAM_LENGTH ? `${redacted.slice(0, MAX_PARAM_LENGTH)}…` : redacted;
   }
-  const serialized = JSON.stringify(redactValue(param)) ?? String(param);
+  const serialized = JSON.stringify(redactValue(param)) ?? "undefined";
   return serialized.length > MAX_PARAM_LENGTH ? `${serialized.slice(0, MAX_PARAM_LENGTH)}…` : serialized;
 }
 
@@ -546,7 +548,12 @@ export function resolveLogLevel(raw: string | undefined, fallback: LogLevel = "i
   return fallback;
 }
 
-const tees = new Set<{ prefixes: ReadonlySet<string>; sink: (line: string) => void }>();
+interface LogTee {
+  prefixes: ReadonlySet<string>;
+  sink: (line: string) => void;
+}
+
+const tees = new Set<LogTee>();
 
 export function teeLogLines(prefixes: readonly string[], sink: (line: string) => void): () => void {
   const tee = { prefixes: new Set(prefixes), sink };
@@ -556,12 +563,17 @@ export function teeLogLines(prefixes: readonly string[], sink: (line: string) =>
   };
 }
 
+function writeTee(tee: LogTee, line: string): void {
+  try {
+    tee.sink(line);
+  } catch {
+    return;
+  }
+}
+
 function writeTees(prefix: string, line: string): void {
   for (const tee of tees) {
-    if (!tee.prefixes.has(prefix)) continue;
-    try {
-      tee.sink(line);
-    } catch {}
+    if (tee.prefixes.has(prefix)) writeTee(tee, line);
   }
 }
 
