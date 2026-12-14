@@ -20012,10 +20012,13 @@ try {
       },
     });
     check(
-      "the same request that the user says again is sent again",
+      "the same request that the user says again is sent again, with the lines of the skipped request before the new ones",
       saidAgain.status === 200 &&
         geminiSends.length === 2 &&
-        geminiSends[1]?.relayed.heard.some((line) => line.role === "user") === true,
+        isDeepStrictEqual(geminiSends[1]?.relayed.heard, [
+          { role: "assistant", text: "Milk and REDACTED." },
+          { role: "user", text: "What is on my list?" },
+        ]),
       [summary(saidAgain), geminiSends.length],
     );
     geminiReplies.set("gemini-delivery-2", { success: false, text: "The agent could not finish the request." });

@@ -91,6 +91,7 @@ interface GeminiSession {
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
   lastAsk: { readonly words: string; readonly deliveryId: string } | null;
+  readonly skippedHeard: GeminiLiveLine[];
 }
 
 interface PendingAsk {
@@ -176,7 +177,14 @@ export class GeminiLiveVoice {
     const setup = geminiLiveSetup(name);
     const token = yield* this.#token(key, setup, owner !== null);
     if (start !== this.#starts.get(memberId)) return yield* failure(sourceText("error.voice.live.disconnected"));
-    const session: GeminiSession = { id: randomUUID(), agentId: agent.id, owner, calls: new Set(), lastAsk: null };
+    const session: GeminiSession = {
+      id: randomUUID(),
+      agentId: agent.id,
+      owner,
+      calls: new Set(),
+      lastAsk: null,
+      skippedHeard: [],
+    };
     this.#sessions.set(session.id, session);
     return { sessionId: session.id, token, setup: JSON.stringify({ setup }) } satisfies GeminiLiveSession;
   });
@@ -202,16 +210,19 @@ export class GeminiLiveVoice {
       same.callIds.push(input.callId);
       return;
     }
-    const heard = heardLines(input.heard);
+    const newHeard = heardLines(input.heard);
     const last = session.lastAsk;
     if (
       last?.words === words &&
-      !heard.some((line) => line.role === "user") &&
+      !newHeard.some((line) => line.role === "user") &&
       this.#hooks.reply(session.agentId, last.deliveryId)?.success !== false
     ) {
+      session.skippedHeard.push(...newHeard);
+      session.skippedHeard.splice(0, session.skippedHeard.length - HEARD_LINE_LIMIT);
       this.#sendResult(session, [input.callId], true, ANSWERED_MARK);
       return;
     }
+    const heard = [...session.skippedHeard.splice(0), ...newHeard].slice(-HEARD_LINE_LIMIT);
     const pending: PendingAsk = { session, callIds: [input.callId], deliveryId: null, words };
     this.#asks.add(pending);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
