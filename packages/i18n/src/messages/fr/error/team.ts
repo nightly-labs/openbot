@@ -83,6 +83,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "Le masquage d’agents n’est pas pris en charge par cette connexion.",
   "error.team.agentColorsUnsupported": "Les couleurs d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.agentVoicesUnsupported": "Les voix d’agents ne sont pas prises en charge par cette connexion.",
+  "error.team.voiceAudioUnsupported": "Cette connexion ne peut pas envoyer d’enregistrements vocaux aux modèles.",
   "error.team.chatColorsUnsupported": "Les couleurs de discussion ne sont pas prises en charge par cette connexion.",
   "error.team.routineRunPlaceUnsupported": "Cette connexion ne peut pas changer l’endroit où une routine s’exécute.",
   "error.team.routinePauseReasonsUnsupported": "Cette connexion ne peut pas montrer pourquoi une routine est en pause.",
@@ -91,6 +92,8 @@ export const messages = {
     "Cette connexion ne peut pas enregistrer les routines qui s’exécutent une fois.",
   "error.team.routineRunCommandUnsupported":
     "Cette connexion ne peut pas fournir la commande d’exécution d’une routine.",
+  "error.team.routineCalendarUnsupported": "Cette connexion ne peut pas charger le planning des routines.",
+  "error.team.routineCalendarInvalid": "La demande du planning des routines n’est pas valide.",
   "error.team.threadQueueUnsupported": "Cette connexion ne peut pas afficher la file d’attente d’un fil annexe.",
   "error.team.threadRequestsUnsupported":
     "Cette connexion ne peut pas afficher les demandes d’un fil annexe aux autres agents.",
@@ -137,6 +140,9 @@ export const messages = {
     "Ce serveur ne prend pas en charge la voix en direct Codex. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.geminiLiveVoiceUnsupported":
     "Ce serveur ne prend pas en charge la voix en direct Gemini. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.clientComputerUnsupported":
+    "Ce serveur ne prend pas en charge les ordinateurs partagés. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.clientComputerCommandUnknown": "L’agent n’attend plus cette action sur votre ordinateur.",
   "error.team.routineFlowsUnsupported":
     "Ce serveur ne prend pas en charge les flux de routines. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.routineCanvasTooLarge":
@@ -180,6 +186,8 @@ export const messages = {
     "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
+  "error.team.promptSuggestionsUnsupported":
+    "Cette connexion ne prend pas en charge les suggestions de message suivant.",
   "error.team.mediaApprovalCreditsUnsupported":
     "Cette connexion ne prend pas en charge le seuil d’approbation des crédits.",
   "error.team.mediaApprovalCreditsInvalid": "Saisissez un nombre entier de crédits entre 0 et 100 000.",

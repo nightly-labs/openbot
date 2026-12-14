@@ -149,6 +149,8 @@ probe are not changed.
 | Address | `http://127.0.0.1:<port>/mcp/<route>/<agent>`. The route is a digest of the row id and its URL, so a changed URL is a new route. The agent segment is a digest of the agent id (`mcpOAuthProxyAgentKey`). `/mcp/<route>` with no agent segment stays valid: Codex sessions from before the segment hold it. |
 | Bearer | An HMAC of the route and the agent segment with the proxy secret. A bearer opens one route for one agent only. It is compared with `timingSafeEqual` and registered for redaction. |
 | Identity | The `clientInfo` of each `initialize` becomes `{ name: "openbot", title: "<agent name> (OpenBot)", version, websiteUrl }`; the name is read at each `initialize`, so a rename shows in the next session. With no known agent the title is `OpenBot`. `User-Agent` is `OpenBot/<version>` unless the row sets one. A body that is not JSON, is a batch, or is larger than 64 KiB goes through unchanged. |
+| Approval forms | For an agent whose provider is OpenCode, the proxy removes `elicitation` from the `capabilities` of `initialize` and from the `io.modelcontextprotocol/clientCapabilities` of each request's `_meta`, also in a batch. OpenCode up to 2.5.1 and its dev builds of 2026-12-14 offer forms but keep a server's form away from OpenBot (the form gets the session `"global"`), so a call that needs approval (Google Calendar `delete_event`) waited until the turn stopped (#30817, anomalyco/opencode#66682). Without the offer the server refuses at once. A refusal for approval in the answer to a tool call (a JSON-RPC error whose `data.requiredCapabilities` has `elicitation`, or an error result with Google's "requires user confirmation" or `CONFIRMATION_REQUIRED` text) becomes `error.backend.mcpApprovalUnavailable`, in a JSON or an event-stream answer. The provider and the OpenCode version are read at each request. |
+| Approval forms: end of the filter | `OPENCODE_SENDS_MCP_FORMS_SINCE` in `src/backend/mcp-approval-filter.ts` is `null`: no tested OpenCode release sends these forms, so the filter applies to every version. When a release does, run `OPENCODE_CLI=<that binary> OPENCODE_REQUIRE_FORMS=1 bun run test:opencode-mcp-approval`; it checks that the approval request reaches OpenBot and that approve, decline and Stop end the call. When it passes, set the constant to that version. Then the filter applies only to an older version, and to a version that OpenBot cannot read (unknown, not `x.y.z`, or a dev build, which reads as `0.0.0`). |
 | Refused with 403 | A `Host` that is not `127.0.0.1:<port>` or `localhost:<port>`, an unknown path, a wrong bearer. |
 | Upstream | The row's URL and its headers, with the current token. The provider's `Authorization` and cookies are not sent. Only same-origin 307 and 308 redirects are followed, at most 3. |
 | Server answers 401 | One `McpOAuth.refreshAccessToken`, then one retry with the new token. |
@@ -438,7 +440,7 @@ A server that registers only the clients it approved, and that approved OpenBot'
 address and the issuer that discovery finds. Both must match: any server can name an issuer in its
 metadata, and the token goes to the server that asked for it. Meta Ads (`https://www.facebook.com/ads`) is one: its registration endpoint answers
 "Dynamic registration is not available for this client", and it refuses every `http` redirect,
-loopback too. Its client is the OpenBot Meta app 1479376854168579, with no secret. Its redirect is
+loopback too. Its client is the OpenBot Meta app 1139966428441871, with no secret. Its redirect is
 `https://openbot.run/oauth/mcp-callback`
 ([`mcp-callback.ts`](../../apps/auth-api/src/routes/oauth/mcp-callback.ts)), which answers 302 to
 `http://127.0.0.1:28417/mcp-auth` with the query unchanged. So the grant still arrives at the MCP
@@ -697,8 +699,9 @@ host route [`route-whatsapp-status-reactions.ts`](../../src/main/team-api/route-
 reads and sets, for each WhatsApp number, whether OpenBot puts status reactions on a message: 👀 when
 it arrives, then ✅, ❌ or 🫡 when the request ends. The setting is on by default and is kept with the
 number's connection values, so it needs no migration. `MessagingService` reads it at each reaction,
-so with the setting off a WhatsApp message gets no reaction, and the posts do not change. A removal
-still goes out, so a request that started before the setting went off loses its 👀 at its end. In a
+so with the setting off a WhatsApp message gets no new reaction, and the posts do not change.
+OpenBot records each 👀 it sends in the local status file. When the request ends, it removes
+only those reactions, even if the setting went off during the request. In a
 quiet chat of a personal number, a failed or stopped request then shows nothing to the other person. With both this setting and “Working on it…”
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not
@@ -1150,3 +1153,80 @@ The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome ta
 capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
 the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
 of a presence.
+
+## Agents on the member's computer
+
+A member who uses OpenBot on a joined server (a VPS, a hosted server or another member's computer) can
+let the agents of that server use the member's own computer: a shell, files, the default apps and a
+screenshot (`client-computer-v1`, `packages/contracts/src/team-protocol/client-computer-v1.ts`). The
+work runs on the computer that owns it, as in [t3code](https://github.com/pingdotgg/t3code): the host
+sends a typed command, and the desktop app runs it with a deadline and sends back the result. No new
+data channel is necessary. The model is the same as for the member's Chrome (above).
+
+- **Setting.** Server Settings > General > "Share this computer with agents"
+  (`ServerComputerAccessSetting.tsx`), per joined server, off by default. "Approval" is "Ask each time"
+  (the default) or "Full access"; the second lets the people who control the server control this
+  computer, and the setting says so. The desktop keeps the choice in `computerSharing` of the stored
+  server (`remote-server-store.ts`); the IPC endpoints are `agent.getComputerAccess` and
+  `agent.setComputerAccess`. The setting shows only for a joined server with the capability.
+- **Computer id and name.** The desktop makes one random computer id (`computerId`, a UUID) and keeps
+  it with an optional name (`computerName`) in the stored servers file; all joined servers see the same
+  id and name. The default name is the first label of the host name (on macOS, hyphens become spaces).
+  The "Computer name" field under the setting renames it (1 to 80 characters, spaces collapsed); an
+  empty field goes back to the default name.
+- **Presence.** `ClientComputerClient` (`src/main/client-computer-client.ts`) sends
+  `POST /v1/client-computer/presence` (`{ sharing, computer: { id, name, platform, home, shell, access } }`)
+  when the setting changes, and every 30 s. `ClientComputerHub` (`src/main/client-computer-hub.ts`) keeps
+  it per member and logical session, with the same end rules as `ClientBrowserHub`: `sharing: false`, the
+  last event connection of the session closes and does not come back in 10 s, or 75 s with no presence.
+  A member can share more than one computer. The hub lists them newest first, one per computer id, and
+  sends each command to the session of the computer that the tool chose.
+- **Commands.** The hub sends each command as the `client-computer-command` event to the event
+  connections of that session that read the capability, and to no other member. The desktop answers
+  with `POST /v1/client-computer/result`; the hub accepts the answer only from the same member and
+  session. The hub waits for 120 s for the approval, 15 s for the end of the command and the post, and
+  the command's time: `timeoutMs` (1 s to 10 min, default 2 min) for `run`, else 60 s.
+- **Tool** (`src/backend/agent/client-computer-tools.ts`). `user_computer` is an `openbot` tool
+  (`openbot.tool_call`) with the actions `run`, `read_file`, `write_file`, `list_directory`, `open`,
+  `screenshot`, `list_machines` and `rename_machine`. Only a turn whose messages all come from one human
+  member who shares a computer can use it; that turn gets a note in its prompt with the name, platform,
+  home folder, shell and approval mode of each shared computer. `machine` (a name or an id) chooses the
+  computer; it is necessary when the member shares more than one, and an unknown or shared name gives a
+  text with the names. `list_machines` answers on the host and sends nothing to a computer.
+  `rename_machine` sends the `rename` command, which needs the same approval as the other actions. A
+  rename to the current name answers on the host, and a name that another shared computer has fails
+  there. A turn of many people, a routine run or a message from another agent reaches no
+  computer. A failure text that the computer sends is redacted before the model sees it.
+- **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
+  "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
+  the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
+  written text with a format character or a control character other than tab and line breaks, or a `cwd` or `path` longer than 1,500 characters or with any control or format character (a line break included), fails with no question, and the agent is told to write in
+  parts with `append: true` and to put a long command in a script file. Commands, paths and targets
+  that hold NUL or a format character (`\p{Cf}`, such as a bidirectional control) are refused on the
+  host and on the desktop, and so is NUL in a written text, so hidden text cannot change what the person reads. "Always allow this agent" lasts for that agent
+  and server until the app quits, the mode changes or sharing stops. The approval deadline counts from
+  the arrival of the command, so a question that waits behind another one cannot run a command that the
+  host already stopped waiting for. Turning sharing off closes the open questions and stops the running
+  commands of that server, and the host answers "not shared". When the host stops waiting for a command
+  (the agent turn stops or its deadline ends), it sends the same event with `{ id, cancel: true }`, and
+  the desktop closes the question or stops the command and sends no result.
+- **Execution.** `run` starts the user's login shell (`$SHELL -lc`, `/bin/sh` when `SHELL` is not an
+  absolute path; PowerShell on Windows) in its own process group, with no input. At the deadline it
+  ends the whole group (`SIGTERM`, then `SIGKILL` after 2 s; `taskkill /T` on Windows). The result has
+  the exit code and the start and end of the output (150 KB at most, terminal control characters
+  removed). `read_file` reads at most 150 KB of a regular file (also when the size is 0, as in `/proc`), refuses
+  other file types and does not read a binary file; a picture comes back as a JPEG. `list_directory` shows at most 1000 entries. `open` passes `http`, `https` and `mailto` links to
+  the default browser and opens other targets as a path. `screenshot` captures the main display as a
+  JPEG of at most 700,000 base64 characters. `~` and relative paths start at the home folder.
+
+The web client and the phone app cannot run commands on their device, so they do not share a computer.
+A message that the member sends from them can still use a computer that the same member shares
+from the desktop app. When no computer is shared, the agent tells the person to turn on the setting in
+the desktop app.
+
+`scripts/team-api-routes-e2e.ts` checks the capability, presence decoding, delivery to one session,
+foreign and late answers, denial, a missing file, a timeout, refusals and the end of a presence through
+the Team API. `scripts/client-computer-e2e.ts` (`bun run test:client-computer`) connects a real hub to a
+real client with the real shell and disk in a temporary folder, and checks the approval answers, file
+actions, the end of a process group at its deadline, full access, and the end of sharing during an
+open question. It writes `.openbot-build/client-computer-e2e/report.json`.

@@ -19,8 +19,15 @@ import type { WebWorkspace } from "./web-client-context";
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
 
 function withoutPreviewUrls(message: AgentMessage): AgentMessage {
-  if (!message.attachments) return message;
-  return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) };
+  const { voiceRecording, ...rest } = message;
+  if (!message.attachments && !voiceRecording) return message;
+  return {
+    ...rest,
+    ...(message.attachments
+      ? { attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
+      : {}),
+    ...(voiceRecording ? { voiceRecording: { ...voiceRecording, previewUrl: null } } : {}),
+  };
 }
 
 export function createWebConversationView(options: {
@@ -104,18 +111,15 @@ export function createWebConversationView(options: {
   const rows = mapArray(storedMessages, (message) => createMemo(() => row(message())), {
     keyed: (message) => message.id,
   });
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const converted = rows();
-      return toAgentMessages(
-        storedMessages(),
-        workspace.state.selectedId ?? undefined,
-        (message, index) => converted[index]?.() ?? row(message),
-      );
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const converted = rows();
+    return toAgentMessages(
+      storedMessages(),
+      workspace.state.selectedId ?? undefined,
+      (message, index) => converted[index]?.() ?? row(message),
+    );
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const promptUiBlock = createMemo(() => {
     const question = prompt();
     const page = promptPage();

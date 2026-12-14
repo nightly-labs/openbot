@@ -3,7 +3,7 @@ import type { EventRoutine } from "@openbot/contracts/ipc-events";
 import { routineDraftSummary } from "@openbot/ui/features/conversation/routine-schedule-draft";
 import { routineScheduleToDraft } from "@openbot/ui/features/conversation/routine-schedule-saved";
 import { type RoutineText, routineScheduleSummary } from "@openbot/ui/features/conversation/routine-schedule-ui";
-import type { RoutineEditorRecord } from "./routines-port";
+import type { RoutineEditorRecord, RoutineSaveInput } from "./routines-port";
 
 export function isEventRoutine(routine: RoutineEditorRecord): routine is EventRoutine {
   return "owner" in routine;
@@ -14,6 +14,24 @@ export function routineScheduleOf(routine: RoutineEditorRecord): RoutineSchedule
     return routine.trigger.kind === "schedule" ? routine.trigger.schedule : { kind: "daily", time: "09:00" };
   }
   return routine.trigger.schedule;
+}
+
+export function routineActiveSaveInput(routine: RoutineEditorRecord, active: boolean): RoutineSaveInput {
+  const schedule = routineScheduleOf(routine);
+  return {
+    routineId: routine.id,
+    name: routine.name,
+    instruction: routine.instruction,
+    active,
+    timezone: routine.timezone,
+    schedule,
+    trigger:
+      isEventRoutine(routine) && routine.trigger.kind === "webhook"
+        ? { kind: "webhook", eventType: routine.trigger.eventType, filters: routine.trigger.filters }
+        : { kind: "schedule", schedule },
+    ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
+    ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
+  };
 }
 
 export function routineListSummary(routine: RoutineEditorRecord, text: RoutineText): string {

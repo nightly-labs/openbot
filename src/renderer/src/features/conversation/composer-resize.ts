@@ -80,8 +80,9 @@ export function createComposerResize(input: ComposerResizeInput) {
   createEffect(
     () => ({ empty: input.empty(), conversation: input.conversationKey() }),
     ({ empty, conversation }) => {
-      if (!empty || !wrappedIn().has(conversation)) return;
+      if (!empty) return;
       setWrappedIn((keys) => {
+        if (!keys.has(conversation)) return keys;
         const next = new Set(keys);
         next.delete(conversation);
         return next;

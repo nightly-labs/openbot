@@ -17,6 +17,7 @@ import {
   type WorkflowGraph,
   type WorkflowNode,
 } from "./ipc-workflows";
+import { parseJsonValue } from "./json-value";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
 export const WORKFLOW_FILE_FORMAT = "openbot.workflow";
@@ -450,7 +451,7 @@ export function serializeWorkflowFile(file: WorkflowFile): string {
 
 function parseRecord(text: string): DynamicRecord | null {
   try {
-    const value = JSON.parse(text);
+    const value = parseJsonValue(text);
     return isDynamicRecord(value) ? value : null;
   } catch {
     return null;

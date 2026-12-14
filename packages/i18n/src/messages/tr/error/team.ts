@@ -76,12 +76,15 @@ export const messages = {
   "error.team.agentHideUnsupported": "Ajan gizleme bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentColorsUnsupported": "Ajan renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentVoicesUnsupported": "Ajan sesleri bu bağlantı tarafından desteklenmiyor.",
+  "error.team.voiceAudioUnsupported": "Bu bağlantı ses kayıtlarını modellere gönderemez.",
   "error.team.chatColorsUnsupported": "Sohbet renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.routineRunPlaceUnsupported": "Bu bağlantı bir rutinin nerede çalıştığını değiştiremez.",
   "error.team.routinePauseReasonsUnsupported": "Bu bağlantı bir rutinin neden duraklatıldığını gösteremez.",
   "error.team.activeQueuesUnsupported": "Bu bağlantı tüm ajanların kuyruklarını gösteremez.",
   "error.team.routinesOnceUnsupported": "Bu bağlantı bir kez çalışan rutinleri kaydedemez.",
   "error.team.routineRunCommandUnsupported": "Bu bağlantı bir rutinin çalıştırma komutunu veremez.",
+  "error.team.routineCalendarUnsupported": "Bu bağlantı rutin takvimini yükleyemiyor.",
+  "error.team.routineCalendarInvalid": "Rutin takvimi isteği geçersiz.",
   "error.team.threadQueueUnsupported": "Bu bağlantı bir yan konunun kuyruğunu gösteremez.",
   "error.team.threadRequestsUnsupported": "Bu bağlantı bir yan konunun diğer ajanlara gönderdiği istekleri gösteremez.",
   "error.team.hostTurnLimitsUnsupported":
@@ -118,6 +121,9 @@ export const messages = {
     "Bu sunucu Codex canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.geminiLiveVoiceUnsupported":
     "Bu sunucu Gemini canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerUnsupported":
+    "Bu sunucu paylaşılan bilgisayarları desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerCommandUnknown": "Ajan artık bilgisayarınızdaki bu işlemi beklemiyor.",
   "error.team.routineFlowsUnsupported":
     "Bu sunucu rutin akışlarını desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.routineCanvasTooLarge":
@@ -153,6 +159,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
   "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
+  "error.team.promptSuggestionsUnsupported": "Bu bağlantı sonraki mesaj önerilerini desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",
   "error.team.googleAppsUsageUnsupported": "Bu bağlantı Google uygulamaları kullanımını desteklemiyor.",

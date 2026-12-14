@@ -127,6 +127,19 @@ export const messages = {
     "Puoi avere al massimo {limit} server su questo computer. Eliminane uno per crearne un altro.",
   "server.local.deleteConfirmTitle": "Eliminare {name}?",
   "server.local.deleteConfirmDescription": "OpenBot arresta il server e sposta i suoi agenti, chat e file nel cestino.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot si riavvia. Conserva il database, le chat e le cartelle degli agenti per 30 giorni, poi li sposta nel cestino del sistema. I file condivisi, i download e gli altri server restano al loro posto.",
+  "server.local.pairingHost": "Mobile Connect usa {name}.",
+  "server.local.pairingUnavailable":
+    "Seleziona un server di tua proprietà per abbinare un telefono oppure accedi dal telefono.",
+  "server.local.deletedDefault": "Server locale eliminato",
+  "server.local.retention": "Puoi ripristinare il server entro 30 giorni dalla sua eliminazione.",
+  "server.local.restore": "Ripristina server",
+  "server.local.restoreDescription":
+    "OpenBot ripristina i file locali e si riavvia. Potrebbe essere necessario invitare di nuovo i membri.",
+  "server.local.discard": "Sposta nel cestino",
+  "server.local.discardDescription":
+    "OpenBot sposterà subito i file nel cestino del sistema. Non potrai più ripristinare questo server in OpenBot.",
   "server.local.deleting": "Eliminazione del server…",
   "server.local.deletedTitle": "{name} eliminato",
   "server.install.title": "Nuovo server su un altro computer",
@@ -358,13 +371,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
-  "server.settings.experimentalEmail": "Email",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Email",
+  "server.settings.emailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
-  "server.settings.experimentalEmailDefault": "Casella predefinita",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Casella predefinita",
+  "server.settings.emailDefaultDescription":
     "La pagina Email si apre su questa casella. Le app di una versione precedente mostrano solo questa casella.",
-  "server.settings.experimentalMailboxEmpty": "Collega prima una casella.",
+  "server.settings.emailMailboxEmpty": "Collega prima una casella.",
   "server.settings.agentDefaultsTitle": "Predefiniti degli agenti",
   "server.settings.threadsCard": "Thread e fuso orario",
   "server.settings.creditsCard": "Crediti",
@@ -852,4 +865,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Carica contenuti remoti nelle chat",
   "server.settings.remoteChatContentDescription":
     "Mostra nelle chat immagini, icone dei siti, diagrammi e pagine che caricano contenuti da altri siti. Se è disattivato, questi contenuti si caricano solo dopo un clic, così gli altri siti non sanno quando si apre una chat. Vale per tutti su questo server.",
+  "server.settings.computerAccessTitle": "Il tuo computer",
+  "server.settings.computerAccess": "Condividi questo computer con gli agenti",
+  "server.settings.computerAccessDescription":
+    "Gli agenti su questo server potranno eseguire comandi, leggere e scrivere file, aprire pagine e acquisire screenshot su questo computer quando glielo chiedi. Solo i tuoi messaggi possono usarlo, e solo mentre OpenBot è aperto qui.",
+  "server.settings.computerAccessMode": "Approvazione",
+  "server.settings.computerAccessAsk": "Chiedi ogni volta",
+  "server.settings.computerAccessFull": "Accesso completo",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot ti chiede conferma prima di ogni azione. Puoi consentire sempre un agente finché non disattivi la condivisione o chiudi OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Gli agenti eseguono le azioni senza chiedere. Usalo solo su un server di cui ti fidi: chi lo controlla potrà controllare anche questo computer.",
+  "server.settings.computerAccessLoadFailed": "Impossibile caricare l’impostazione di condivisione del computer.",
+  "server.computer.approve.title": "Un agente vuole usare questo computer",
+  "server.computer.approve.message": "{agent} su {server} vuole fare questo sul tuo computer:",
+  "server.computer.approve.run": "Esegui un comando in {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Leggi il file {path}",
+  "server.computer.approve.writeFile": "Scrivi il file {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Aggiungi testo al file {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Mostra il contenuto della cartella {path}",
+  "server.computer.approve.open": "Apri {target}",
+  "server.computer.approve.screenshot": "Acquisisci uno screenshot dello schermo principale",
+  "server.computer.approve.rename": "Rinomina questo computer in {name}",
+  "server.computer.approve.deny": "Rifiuta",
+  "server.computer.approve.allow": "Consenti",
+  "server.computer.approve.always": "Consenti sempre questo agente",
+  "server.settings.computerName": "Nome del computer",
+  "server.settings.computerNameDescription":
+    "Gli agenti usano questo nome per questo computer. Tutti i server con cui lo condividi vedono lo stesso nome. Lascialo vuoto per usare il nome di sistema.",
 } as const satisfies PartialTranslation<typeof source>;

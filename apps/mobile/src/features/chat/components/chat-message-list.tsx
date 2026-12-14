@@ -119,6 +119,7 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
@@ -135,6 +136,7 @@ import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X, lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { type BubbleTone, bubbleTone } from "../model/bubble-tone";
+import { preloadChatMarkdown } from "../model/chat-markdown-parser";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
 import {
@@ -170,9 +172,11 @@ import {
   MESSAGE_TIME_WIDTH,
 } from "./chat-swipe-gesture";
 import { ChatTagActionsContext, useTaggedTabOpener } from "./chat-tag-actions";
+import { CHAT_TEXT_STYLES } from "./chat-text-styles";
 import { ChatVideoGeneration } from "./chat-video-generation";
 import { HistoryShownContext } from "./use-history-shown";
 import { KeptOpenContext } from "./use-kept-open";
+import { PreviewListContext } from "./use-list-settled";
 import { useReplyHaptics } from "./use-reply-haptics";
 
 const TAP_SLOP = 10;
@@ -186,6 +190,7 @@ const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
 const LIST_PADDING = 16;
 const ANCHOR_SHOWN_SHARE = 0.25;
 const USER_BUBBLE_WIDTH = 0.92;
+const AGENT_CHART_WIDTH = 0.92;
 const ACTIVITY_LINE_CHARACTERS = 400;
 
 function activityLine(text: string): string {
@@ -211,10 +216,80 @@ function rowType(message: VisibleMessage, routineGroups: RoutineGroupsState): st
   return message.kind;
 }
 const ESTIMATED_ROW_SIZE = 150;
+
+function estimatedRowSize(rows: VisibleMessage[], width: number, height: number) {
+  const recent = rows.slice(-8);
+  const { fontSize, lineHeight } = CHAT_TEXT_STYLES.body;
+  const charactersPerLine = Math.max(1, Math.floor((width - 2 * LIST_PADDING - 32) / (fontSize / 2)));
+  let total = 0;
+  for (const row of recent) {
+    total +=
+      row.kind === "message"
+        ? Math.min(height * 2, CHAT_ROW_GAP + 24 + lineHeight * Math.ceil(row.body.length / charactersPerLine))
+        : ESTIMATED_ROW_SIZE;
+  }
+  return recent.length
+    ? Math.max(ESTIMATED_ROW_SIZE, Math.min(height / 2, Math.round(total / recent.length)))
+    : ESTIMATED_ROW_SIZE;
+}
+
 const DRAW_SCREENS = 1;
+const PRELOAD_ROWS = 16;
+const PRELOAD_CHARACTERS = 6000;
+
+function useNearbyMarkdown(
+  rows: VisibleMessage[],
+  listRows: VisibleMessage[],
+  enabled: boolean,
+  listRef: ChatMotion["listRef"],
+) {
+  const latestRows = useLatest(rows);
+  useEffect(() => {
+    if (!enabled) return;
+    const list = listRef.current;
+    if (!list) return;
+    let idle: number | undefined;
+    const prepare = () => {
+      if (idle !== undefined) cancelIdleCallback(idle);
+      const { start, end } = list.getState();
+      let step = 0;
+      const next = () => {
+        while (step < PRELOAD_ROWS * 2) {
+          const distance = Math.floor(step / 2) + 1;
+          const index = step % 2 === 0 ? start - distance : end + distance;
+          const row = latestRows.current[index];
+          step += 1;
+          if (
+            row?.kind !== "message" ||
+            row.id !== listRows[index]?.id ||
+            row.status !== "completed" ||
+            row.body.length > PRELOAD_CHARACTERS
+          )
+            continue;
+          if (!preloadChatMarkdown(row.body)) continue;
+          idle = requestIdleCallback(next);
+          return;
+        }
+        idle = undefined;
+      };
+      idle = requestIdleCallback(next);
+    };
+    if (Math.abs(list.getState().scrollVelocity) < ADAPTIVE_RENDER.enterVelocity) prepare();
+    const stop = list.getState().listen("adaptiveRender", (mode) => {
+      if (mode === "light") {
+        if (idle !== undefined) cancelIdleCallback(idle);
+        idle = undefined;
+      } else prepare();
+    });
+    return () => {
+      stop();
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [latestRows, listRows, enabled, listRef]);
+}
+
 const OPENING_DRAW_SCREENS = 0.1;
 const ADAPTIVE_RENDER = { enterVelocity: 1.5, exitVelocity: 0.5 };
-const KEEP_VISIBLE_POSITION = { data: true, size: true };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
 
 const USER_MESSAGE_ENTRANCE = FadeInDown.duration(240)
@@ -996,6 +1071,11 @@ const MessageRow = memo(function MessageRow({
                 renderText={bubbleFor}
                 renderTable={message.kind === "message" && message.author === "user" ? sentTable : undefined}
                 tableFrame={tone ? tableOnColor : undefined}
+                chartWidth={
+                  message.kind === "message" && message.author === "user"
+                    ? undefined
+                    : shared.listWidth * AGENT_CHART_WIDTH
+                }
               />
             </ChatFileActionsContext>
           ) : (
@@ -1798,7 +1878,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const { arriving: arrivals, entrances } = useMessageArrivals(replySession.key, messages, watchesArrivals);
   const messageColorMode = useMessageColor((state) => state.mode);
-  const customMessageColor = useMessageColor((state) => state.customColor);
+  const customMessageColor = useCustomMessageColor();
   const messageColorStyle = useMessageColor((state) => state.style);
   const backdropBubbleColor = useChatBackdrop((state) =>
     state.choice === "agent" ? state.agentPage?.bubbles?.yours : undefined,
@@ -1884,15 +1964,19 @@ export const ChatMessageList = memo(function ChatMessageList({
   const [highlightShown] = useState(() => new Set<string>());
   const highlightColor = String(useCSSVariable("--openbot-accent"));
   useEffect(() => {
+    if (focusUnread && motion.userScrolled && placedFocus === null) {
+      focusHandlers.current.onFocusPlaced?.();
+      return;
+    }
     if (!focusId || !motion.listPlaced || placedFocus === focusId) return;
     setPlacedFocus(focusId);
     void focusHandlers.current.openAt(focusIndex, focusUnread).then(() => {
       if (!focusUnread) setHighlightedRowId(focusId);
       focusHandlers.current.onFocusPlaced?.();
     });
-  }, [focusId, focusIndex, focusUnread, motion.listPlaced, placedFocus, focusHandlers]);
+  }, [focusId, focusIndex, focusUnread, motion.listPlaced, motion.userScrolled, placedFocus, focusHandlers]);
   const unreadRowMissing = focusUnread && Boolean(focusMessageId) && historyState === "ready" && focusIndex < 0;
-  const shownWithoutUnread = focusUnread && motion.historyVisible && placedFocus === null;
+  const shownWithoutUnread = focusUnread && !online && !focusId && motion.historyVisible && placedFocus === null;
   useEffect(() => {
     if (unreadRowMissing || shownWithoutUnread) focusHandlers.current.onFocusPlaced?.();
   }, [unreadRowMissing, shownWithoutUnread, focusHandlers]);
@@ -2364,6 +2448,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
   }, [historyVisible, online, startListRef, startReached]);
+  useNearbyMarkdown(rows, listRows, historyVisible && isFocused && appActive, startListRef);
   const olderPageFrom = useRef<string | number | null>(null);
   useEffect(() => {
     if (olderLoading) {
@@ -2393,12 +2478,17 @@ export const ChatMessageList = memo(function ChatMessageList({
     [insets.left, insets.right, header],
   );
   const dataKey = `${conversationKey}:${motion.latestGeneration}`;
+  const estimatedItemSize = useMemo(
+    () => estimatedRowSize(listRows, columnWidth, screen.height),
+    [listRows, columnWidth, screen.height],
+  );
   const drawDistance = Math.round(screen.height * (historyVisible ? DRAW_SCREENS : OPENING_DRAW_SCREENS));
   const {
     listRef,
     startsAtEnd: listStartsAtEnd,
     followsEnd,
     composerHeight,
+    keyboardFreeze,
     keyboardLiftBehavior,
     onContentSizeChange,
     onViewportLayout,
@@ -2406,6 +2496,19 @@ export const ChatMessageList = memo(function ChatMessageList({
     onScrollEndDrag,
   } = motion;
   const followArrival = motion.followArrival;
+  const firstRowId = useLatest(listRows[0]?.id);
+  const keepPosition = useMemo(
+    () => ({
+      data: true,
+      size: true,
+      shouldRestorePosition: () => {
+        const first = firstRowId.current;
+        const state = listRef.current?.getState();
+        return !state || !first || state.start > 0 || state.indexByKey(first) !== undefined;
+      },
+    }),
+    [firstRowId, listRef],
+  );
   const lastRowId = useRef<string | null>(null);
   useLayoutEffect(() => {
     const previousId = lastRowId.current;
@@ -2426,18 +2529,19 @@ export const ChatMessageList = memo(function ChatMessageList({
         getFixedItemSize={emptyReplySize}
         renderItem={renderRow}
         recycleItems={false}
-        estimatedItemSize={ESTIMATED_ROW_SIZE}
+        estimatedItemSize={estimatedItemSize}
         estimatedListSize={estimatedListSize}
         drawDistance={drawDistance}
         experimental_adaptiveRender={ADAPTIVE_RENDER}
         experimental_hideItemsUntilMeasured
         initialScrollAtEnd={listStartsAtEnd}
         anchoredEndSpace={anchoredEndSpace}
-        maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
+        maintainVisibleContentPosition={keepPosition}
         maintainScrollAtEnd={followsEnd ? FOLLOW_END : false}
         sharedValues={sharedValues}
         contentInsetEndAdjustment={composerHeight}
         keyboardOffset={keyboardOffset}
+        freeze={keyboardFreeze}
         keyboardLiftBehavior={keyboardLiftBehavior}
         applyWorkaroundForContentInsetHitTestBug
         automaticallyAdjustKeyboardInsets={false}
@@ -2463,10 +2567,12 @@ export const ChatMessageList = memo(function ChatMessageList({
     [
       listRef,
       listRows,
+      keepPosition,
       dataKey,
       routineRowType,
       emptyReplySize,
       estimatedListSize,
+      estimatedItemSize,
       drawDistance,
       listStartsAtEnd,
       anchoredEndSpace,
@@ -2474,6 +2580,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sharedValues,
       composerHeight,
       keyboardOffset,
+      keyboardFreeze,
       keyboardLiftBehavior,
       onReady,
       onStartReached,
@@ -2509,13 +2616,15 @@ export const ChatMessageList = memo(function ChatMessageList({
       ) : null}
       {historyState === "connecting" || historyState === "loading" ? (
         <View
-          className="flex-1"
+          className="h-13 items-center justify-center"
           accessible
           accessibilityLabel={
             historyState === "connecting" ? t("mobile.chat.history.connecting") : t("mobile.chat.history.loading")
           }
           accessibilityState={{ busy: true }}
-        />
+        >
+          <Spinner size="sm" color={themeMuted} />
+        </View>
       ) : historyState === "error" ? (
         <LoadFailedView title={t("mobile.chat.history.loadFailed")} onRetry={onRetryHistory} />
       ) : null}
@@ -2588,7 +2697,9 @@ export const ChatMessageList = memo(function ChatMessageList({
                             <ListHeaderContext value={listHeader}>
                               <ListFooterContext value={listFooter}>
                                 <RoutineOpenContext value={openRoutine}>
-                                  <ChatEventActionsContext value={eventActions}>{list}</ChatEventActionsContext>
+                                  <ChatEventActionsContext value={eventActions}>
+                                    <PreviewListContext value={listRef}>{list}</PreviewListContext>
+                                  </ChatEventActionsContext>
                                 </RoutineOpenContext>
                               </ListFooterContext>
                             </ListHeaderContext>

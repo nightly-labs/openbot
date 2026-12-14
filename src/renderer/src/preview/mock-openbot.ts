@@ -126,6 +126,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
   DEFAULT_PROMPT_CACHE_TTL,
+  DEFAULT_PROMPT_SUGGESTIONS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
   DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE,
@@ -181,6 +182,7 @@ import {
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
   type PromptCacheTtlSetting,
+  type PromptSuggestionsSetting,
   type ProviderAccountStatus,
   type ProviderDetectionSettings,
   type ProviderEnvironment,
@@ -210,6 +212,7 @@ import {
   type ServerAuditEntry,
   type SetAgentAvatarInput,
   type SetMessageReactionInput,
+  type SetVoiceAudioInput,
   type SharedTable,
   SIDEBAR_PEOPLE_SECTION_ID,
   SIDEBAR_UNASSIGNED_SECTION_ID,
@@ -582,6 +585,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
+  let voiceAudioProviders: string[] = [];
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
   let contextCompactionSizes: ContextCompactionSizes = {
@@ -1574,6 +1579,22 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    screenAsk: {
+      configure: async () => "unavailable",
+      open: async () => undefined,
+      takeSnapshot: async () => {
+        throw new Error("Screen selection requires the desktop app.");
+      },
+      ready: async () => undefined,
+      rememberDraft: async () => undefined,
+      setSending: async () => undefined,
+      showChat: async () => undefined,
+      openMainChat: async () => undefined,
+      onFocusChat: () => () => undefined,
+      onWatch: () => () => undefined,
+      publishReplies: async () => undefined,
+      onReplies: () => () => undefined,
+    },
     agentDock: {
       publishPresentation: async () => undefined,
       getPresentation: async () => null,
@@ -1585,6 +1606,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setExtent: async () => undefined,
       setXWayland: async () => undefined,
       onCloseChat: () => () => undefined,
+      onScreenChat: () => () => undefined,
       listDisplays: async () => [{ id: 1, label: "Built-in Retina Display", primary: true, internal: true }],
       drag: async () => undefined,
       onMoved: () => () => undefined,
@@ -1644,10 +1666,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     computerUse: {
       getState: async () => computerUseState(),
+      hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
+      reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {
         grantedComputerUsePermissions.add(permission);
         return computerUseState();
       },
+      setPermissionGuideVisible: async () => undefined,
       closePermissionHelp: async () => undefined,
       getPermissionApp: async () => null,
       startPermissionAppDrag: async () => undefined,
@@ -2659,6 +2684,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowserComputerSharing: async () => {
         throw new Error(sourceText("error.team.agentSettingsUnsupported"));
       },
+      getComputerAccess: async () => null,
+      setComputerAccess: async () => {
+        throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+      },
       saveBrowserProxy: async ({ proxyId, previousAddress, keepPassword, address }) => {
         const parsed = parseBrowserProxyAddress(address);
         if (parsed === null) throw new Error(sourceText("error.backend.browserProxyAddressInvalid"));
@@ -3348,7 +3377,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       openSharedFile: async (_input: OpenSharedFileInput) => undefined,
       openWorkspaceFile: async (_input: OpenWorkspaceFileInput) => undefined,
       previewSharedFile: async (input: OpenSharedFileInput) => mockFilePreview(input.path, "shared-file"),
-      releaseFilePreview: async () => undefined,
+      releaseFilePreview: async (url) => URL.revokeObjectURL(url),
       addPreviewPage: async () => null,
       previewWorkspaceFile: async (input: OpenWorkspaceFileInput) => {
         if (!/\.[^/]+$/u.test(input.path)) throw new Error("Workspace path is not a file.");
@@ -3996,6 +4025,25 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (typeof enabled !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
+      },
+      getPromptSuggestions: async () => clone(promptSuggestions),
+      setPromptSuggestions: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid prompt suggestions setting.");
+        promptSuggestions = { enabled };
+        return clone(promptSuggestions);
+      },
+      getVoiceAudio: async () => ({
+        available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+        enabled: [...voiceAudioProviders],
+      }),
+      setVoiceAudio: async ({ provider, enabled }: SetVoiceAudioInput) => {
+        voiceAudioProviders = enabled
+          ? [...new Set([...voiceAudioProviders, provider])]
+          : voiceAudioProviders.filter((candidate) => candidate !== provider);
+        return {
+          available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+          enabled: [...voiceAudioProviders],
+        };
       },
       getMediaApprovalCredits: async () => clone(mediaApprovalCredits),
       setMediaApprovalCredits: async (update) => {

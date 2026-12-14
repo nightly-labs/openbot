@@ -36,6 +36,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
   const [tabsByServer, setTabsByServer] = createSignal<ThreadTabsByServer>(readThreadTabs());
   const [drafts, setDrafts] = createSignal<ReadonlySet<string>>(new Set());
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+  const [reopening, setReopening] = createSignal<ReadonlyMap<string, string>>(new Map());
   const seen = new Set<string>();
   const [messageFocus, setMessageFocus] = createSignal<ThreadMessageFocus | null>(null);
   const sessionStart = new Date().toISOString();
@@ -67,7 +68,13 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     return active !== null && shown(agentId, active) && openIds(agentId).includes(active) ? active : MAIN_THREAD_ID;
   }
 
-  function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
+  function mainThreadSelected(agentId: string): boolean {
+    const active = storedTabs(agentId).active;
+    if (active && active !== DRAFT_THREAD_ID && tasks.available() && !tasks.snapshot(agentId)) return false;
+    return activeId(agentId) === MAIN_THREAD_ID;
+  }
+
+  function storeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
     const server = serverId();
     const stored = readThreadTabs();
     const agents = { ...stored[server] };
@@ -79,6 +86,10 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     if (Object.keys(agents).length === 0) delete next[server];
     setTabsByServer(next);
     writeThreadTabs(next);
+  }
+
+  function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
+    storeTabs(agentId, tabs);
     const focus = untrack(messageFocus);
     if (focus && focus.taskId !== tabs?.active) setMessageFocus(null);
   }
@@ -204,8 +215,25 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     else close(agentId, id);
   }
 
+  function setReopeningThread(agentId: string, id: string, shownReopening: boolean): void {
+    setReopening((current) => {
+      if (current.has(id) === shownReopening) return current;
+      const next = new Map(current);
+      if (shownReopening) next.set(id, agentId);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  async function reopenThread(agentId: string, id: string, server?: string): Promise<boolean> {
+    setReopeningThread(agentId, id, true);
+    const reopened = await tasks.reopenTask(agentId, id, server);
+    if (!reopened) setReopeningThread(agentId, id, false);
+    return reopened;
+  }
+
   async function restore(agentId: string, id: string): Promise<void> {
-    if (task(agentId, id)?.state === "closed" && !(await tasks.reopenTask(agentId, id))) return;
+    if (task(agentId, id)?.state === "closed" && !(await reopenThread(agentId, id))) return;
     if (scopeIsCurrent()) open(agentId, id);
   }
 
@@ -287,7 +315,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (!settle()) return;
       takePendingThreadDelete(pending);
       if (!scopeIsCurrent()) return;
-      if (restore && !(await tasks.reopenTask(agentId, id, server))) {
+      if (restore && !(await reopenThread(agentId, id, server))) {
         if (scopeIsCurrent()) setHiddenThread(id, false);
         return;
       }
@@ -435,7 +463,8 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (!agentId) return null;
       const snapshot = tasks.snapshot(agentId);
       if (!snapshot) return null;
-      const stored = readThreadsSeenThrough(serverId(), agentId);
+      const server = serverId();
+      const stored = readThreadsSeenThrough(server, agentId);
       let newest = stored ?? BEFORE_ANY_THREAD;
       const added: string[] = [];
       for (const entry of snapshot.tasks) {
@@ -443,12 +472,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
         const unseen = entry.createdAt >= sessionStart || (stored !== undefined && entry.createdAt > stored);
         if (unseen && entry.state !== "closed" && !seen.has(entry.id)) added.push(entry.id);
       }
-      return added.length === 0 && newest === stored ? null : [agentId, newest, ...added].join("\n");
+      return added.length === 0 && newest === stored ? null : { server, agentId, newest, added };
     },
-    (key) => {
-      if (!key) return;
-      const [agentId = "", newest = "", ...added] = key.split("\n");
-      writeThreadsSeenThrough(serverId(), agentId, newest);
+    (update) => {
+      if (!update) return;
+      const { server, agentId, newest, added } = update;
+      writeThreadsSeenThrough(server, agentId, newest);
       if (added.length === 0) return;
       for (const id of added) seen.add(id);
       untrack(() => {
@@ -459,11 +488,44 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     },
   );
 
+  createEffect(
+    () =>
+      Object.entries(tabsByServer()[serverId()] ?? {})
+        .filter(
+          ([agentId, stored]) =>
+            stored.active !== null && resting(agentId, stored.active) && !reopening().has(stored.active),
+        )
+        .map(([agentId]) => agentId)
+        .join("\n"),
+    (key) => {
+      if (!key) return;
+      untrack(() => {
+        for (const agentId of key.split("\n")) storeTabs(agentId, { open: keptIds(agentId), active: null });
+      });
+    },
+  );
+
+  createEffect(
+    () =>
+      [...reopening()]
+        .filter(([id, agentId]) => task(agentId, id)?.state !== "closed")
+        .map(([id, agentId]) => `${agentId}\t${id}`)
+        .join("\n"),
+    (key) => {
+      if (!key) return;
+      for (const entry of key.split("\n")) {
+        const [agentId = "", id = ""] = entry.split("\t");
+        setReopeningThread(agentId, id, false);
+      }
+    },
+  );
+
   return {
     openIds,
     sideIds,
     hasDraft,
     activeId,
+    mainThreadSelected,
     hidden,
     open,
     openConversation,

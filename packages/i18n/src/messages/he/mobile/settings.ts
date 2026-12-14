@@ -116,7 +116,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "רוויה",
   "mobile.settings.appearance.messageColorLightness": "בהירות",
   "mobile.settings.appearance.messageColorFooter":
-    "עם צבע הסוכן, ההודעות שלך בצ'אט עם סוכן משתמשות בצבע של הסוכן. עם צבע מותאם, ההודעות שלך בכל הצ'אטים משתמשות בצבע שבחרת. צבע הטקסט משתנה כדי שיישאר קריא.",
+    "עם צבע הסוכן, ההודעות שלך בצ'אט עם סוכן משתמשות בצבע של הסוכן. עם צבע מותאם, ההודעות שלך בכל הצ'אטים משתמשות בצבע שבחרת. הצבע המותאם הוא צבע הצ'אט של החשבון שלך: גם המכשירים האחרים שלך והאנשים בשרתים שלך רואים אותו. צבע הטקסט משתנה כדי שיישאר קריא.",
   "mobile.settings.appearance.bubbleStyle": "סגנון הבועות",
   "mobile.settings.appearance.bubbleStyleSolid": "מלא",
   "mobile.settings.appearance.bubbleStyleTint": "גוון",
@@ -609,13 +609,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "לא ניתן להסיר את שרת הקול.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot משדר את הדיבור שלך ל-ElevenLabs עם אסימון חד-פעמי, ו-ElevenLabs מחייב את החשבון שלך. המפתח נשאר בטלפון הזה.",
-  "mobile.settings.agents.title": "סוכנים",
-  "mobile.settings.agents.serversFooter": "יש לבחור שרת. מוצגים כאן רק השרתים שבהם התפקיד שלך הוא בעלים או מנהל.",
   "mobile.settings.agents.offline": "יש להתחבר לשרת הזה כדי לשנות את הגדרות הסוכנים שלו.",
   "mobile.settings.agents.loadFailed": "לא ניתן לקרוא את הסוכנים.",
   "mobile.settings.agents.defaults": "ברירות מחדל",
-  "mobile.settings.agents.defaultsFooter": "הסוכנים פועלים לפי ברירות המחדל האלה, אלא אם משנים אותן לסוכן.",
-  "mobile.settings.agents.value": "ברירת מחדל: {value}",
   "mobile.settings.agents.on": "פעיל",
   "mobile.settings.agents.off": "כבוי",
   "mobile.settings.agents.count": "{on} מתוך {total} פעילים",

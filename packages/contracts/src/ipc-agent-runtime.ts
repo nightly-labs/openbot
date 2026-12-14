@@ -9,7 +9,7 @@ import {
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier, isNullableBoundedString, isRequestId } from "./ipc-bounded-values";
 import { CONVERSATION_PLAN_STEP_LIMIT } from "./ipc-conversation-plan";
-import { isBoolean, isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
+import { isBoolean, isDynamicRecord, isNumber, isOneOf, isValueArray } from "./runtime-values";
 
 export const AGENT_RUNTIME_TEXT_LIMIT = 240;
 export const AGENT_RUNTIME_QUESTION_HEADER_LIMIT = 80;
@@ -183,10 +183,11 @@ function isContextCount(value: unknown): value is number {
 
 export function isAgentContextCategories(value: unknown): value is AgentContextCategoryUsage[] {
   return (
-    Array.isArray(value) &&
+    isValueArray(value) &&
     value.length <= AGENT_CONTEXT_CATEGORIES.length &&
     value.every(
-      (row) => isDynamicRecord(row) && isOneOf(AGENT_CONTEXT_CATEGORIES, row.category) && isContextCount(row.tokens),
+      (row): row is AgentContextCategoryUsage =>
+        isDynamicRecord(row) && isOneOf(AGENT_CONTEXT_CATEGORIES, row.category) && isContextCount(row.tokens),
     ) &&
     new Set(value.map((row) => row.category)).size === value.length
   );

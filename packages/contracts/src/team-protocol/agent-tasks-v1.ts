@@ -1,5 +1,6 @@
 import { type AgentTasksSnapshot, isAgentTasksSnapshot } from "../ipc-agent-tasks";
 import { type ConversationSnapshot, isConversationSnapshot } from "../ipc-conversations";
+import { copyJsonValue } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import {
   type AdminDecoder,
@@ -80,7 +81,7 @@ export const agentTaskCodec = fields(
 const snapshot = fields({ agentId: identifier, tasks: list(agentTaskCodec, 50), limit: taskLimit });
 const conversation: AdminDecoder = (input) => {
   if (!isDynamicRecord(input)) throw new Error("Invalid agent task conversation.");
-  const copy: TeamProtocolV2Json = JSON.parse(JSON.stringify(input));
+  const copy: TeamProtocolV2Json = copyJsonValue(input);
   const wire = toWireAgentKeys(copy);
   if (!isProviderAwareConversationSnapshot(wire)) throw new Error("Invalid agent task conversation.");
   const projected = projectProviderAwareConversation(wire, false, false);

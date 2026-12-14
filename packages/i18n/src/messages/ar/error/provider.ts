@@ -471,6 +471,8 @@ export const messages = {
     "حظر {provider} هذه الرسالة بسبب قواعد الأمان الخاصة به. إذا حظر {provider} رسائلك التالية أيضًا، فابدأ دردشة جديدة.",
   "error.provider.codexAudioRefused":
     "لا يستطيع هذا النموذج الاستماع إلى الصوت، لذلك لم يقبل الصوت في هذه الدردشة. بدأ OpenBot جلسة Codex جديدة مع سجل الدردشة. للمتابعة، أرسل طلبك مرة أخرى واطلب من الوكيل أن يعمل بدون الصوت. لفحص الصوت، اختر في قائمة نموذج الوكيل نموذجًا يستطيع الاستماع إلى الصوت.",
+  "error.provider.codexAudioUnreadable":
+    "لم يتمكن النموذج من قراءة الصوت في هذه الدردشة. بدأ OpenBot جلسة Codex جديدة مع سجل الدردشة. حاول مرة أخرى. إذا أرسلت ملفًا صوتيًا، فأرسل ملفًا آخر.",
   "error.provider.codexAccountSettingsUnreadable":
     "لم يتمكن Codex من تحميل إعدادات حساب ChatGPT، لذلك توقف الوكيل. أعد المحاولة. إذا توقف مرة أخرى، فاختر إعادة الاتصال لـ ChatGPT في إعدادات الخادم ← المزوّدون.",
   "error.provider.imageTooSmall":
@@ -507,6 +509,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "توقف تسجيل الدخول قبل اكتماله.",
   "error.provider.geminiNoBrowserUseCode":
     "لا يوجد متصفح على هذا الكمبيوتر لتسجيل الدخول إلى Google. اختر «تسجيل الدخول برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. اختر «تسجيل الدخول برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
+  "error.provider.geminiOtherDeviceAccount":
+    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. اختر «إضافة حساب برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
   "error.provider.geminiBrowserUnavailable":
     "تعذّر على Gemini فتح صفحة تسجيل الدخول. ثبّت متصفحًا وxdg-utils، ثم اتصل من جلسة سطح مكتب على هذا المضيف. لا يمكن لخادم بلا سطح مكتب إكمال تسجيل الدخول هذا.",
   "error.provider.geminiBrowserOpenFailed":
@@ -586,6 +592,8 @@ export const messages = {
   "error.provider.accountLimit": "يقبل {provider} {limit} من الحسابات كحد أقصى.",
   "error.provider.accountNotFound": "حساب {provider} هذا غير موجود على هذا الحاسوب. حدّث وأعد المحاولة.",
   "error.provider.accountAlreadyAdded": "حساب {provider} هذا مرتبط بالفعل.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "سجّل Google الدخول بحساب {provider} مرتبط بالفعل. يستخدم Google الحساب المسجّل دخوله في متصفح الويب. لإضافة حساب آخر، اختر «إضافة حساب برمز» ثم اختر الحساب في صفحة Google.",
   "error.provider.accountDefault": "لا يمكن إزالة حساب {provider} الأول.",
   "error.provider.accountUsesKey":
     "يستخدم حساب {provider} هذا مفتاح API المحفوظ وليس له تسجيل دخول. غيّر المفتاح في إعدادات الخادم ← المزوّدون.",
@@ -639,6 +647,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "يجب أن يحتفظ Muse بسجل الجلسة.",
   "error.provider.museRequestUnsupported": "طلب خادم Muse غير مدعوم.",
   "error.provider.museConnectionFailed": "فشل اتصال Muse. استأنف المحادثة لاستعادة سجلها المحفوظ.",
+  "error.provider.museChatStopped": "توقف Muse أثناء هذا الرد. أرسل رسالتك مرة أخرى.",
   "error.provider.museUnknownSession": "جلسة Muse غير معروفة.",
   "error.provider.museInvalidToolResult": "نتيجة أداة OpenBot غير صالحة.",
   "error.provider.museMcpRequired": "يجب أن يدعم Muse خوادم MCP للجلسة.",
@@ -664,6 +673,12 @@ export const messages = {
   "error.provider.museSignIn": "سجّل الدخول إلى Muse على الحاسوب المضيف للمتابعة.",
   "error.provider.inceptionSignIn": "أضف مفتاح Inception API للمتابعة.",
   "error.provider.deepseekSignIn": "أضف مفتاح DeepSeek API للمتابعة.",
+  "error.provider.openrouterKeyLimit":
+    "يتجاوز هذا الطلب حد الإنفاق لمفتاح OpenRouter API المحفوظ. تحقق من الحد في صفحة Keys في OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "بلغت طلباتك النشطة حد الإنفاق المؤقت في OpenRouter. انتظر قليلاً ثم حاول مرة أخرى.",
+  "error.provider.openrouterCreditLimit":
+    "رفض OpenRouter هذا الطلب. في OpenRouter، تحقق من حد مفتاح API ضمن Keys والرصيد ضمن Credits. يمكنك أيضًا تجربة نموذج أقل تكلفة.",
   "error.provider.openrouterSignIn": "أضف مفتاح OpenRouter API للمتابعة.",
   "error.provider.trustedrouterSignIn": "أضف مفتاح TrustedRouter API للمتابعة.",
   "error.provider.terminalLoginFailed":

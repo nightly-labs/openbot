@@ -79,12 +79,15 @@ export const messages = {
   "error.team.agentHideUnsupported": "Esta conexión no permite ocultar agentes.",
   "error.team.agentColorsUnsupported": "Esta conexión no admite colores de agentes.",
   "error.team.agentVoicesUnsupported": "Esta conexión no admite voces de agentes.",
+  "error.team.voiceAudioUnsupported": "Esta conexión no puede enviar grabaciones de voz a los modelos.",
   "error.team.chatColorsUnsupported": "Esta conexión no admite colores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexión no puede cambiar dónde se ejecuta una rutina.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexión no puede mostrar por qué una rutina está en pausa.",
   "error.team.activeQueuesUnsupported": "Esta conexión no puede mostrar las colas de todos los agentes.",
   "error.team.routinesOnceUnsupported": "Esta conexión no puede guardar rutinas que se ejecutan una vez.",
   "error.team.routineRunCommandUnsupported": "Esta conexión no puede dar el comando de ejecución de una rutina.",
+  "error.team.routineCalendarUnsupported": "Esta conexión no puede cargar el calendario de rutinas.",
+  "error.team.routineCalendarInvalid": "La solicitud del calendario de rutinas no es válida.",
   "error.team.threadQueueUnsupported": "Esta conexión no puede mostrar la cola de un hilo lateral.",
   "error.team.threadRequestsUnsupported":
     "Esta conexión no puede mostrar las solicitudes de un hilo lateral a otros agentes.",
@@ -124,6 +127,9 @@ export const messages = {
     "Este servidor no admite la voz en directo de Codex. Actualiza OpenBot en el equipo que lo ejecuta.",
   "error.team.geminiLiveVoiceUnsupported":
     "Este servidor no admite la voz en directo de Gemini. Actualiza OpenBot en el equipo que lo ejecuta.",
+  "error.team.clientComputerUnsupported":
+    "Este servidor no admite equipos compartidos. Actualiza OpenBot en el equipo que lo ejecuta.",
+  "error.team.clientComputerCommandUnknown": "El agente ya no espera esta acción en tu equipo.",
   "error.team.routineFlowsUnsupported":
     "Este servidor no admite flujos de rutinas. Actualiza OpenBot en el equipo que lo ejecuta.",
   "error.team.routineCanvasTooLarge":
@@ -160,6 +166,7 @@ export const messages = {
   "error.team.contextCompactionSizesUnsupported":
     "Esta conexión no admite el tamaño de compactación de este proveedor.",
   "error.team.cacheExpiryCompactionUnsupported": "Esta conexión no admite compactar antes de que caduque la caché.",
+  "error.team.promptSuggestionsUnsupported": "Esta conexión no admite sugerencias del siguiente mensaje.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexión no admite el límite de aprobación de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Introduce un número entero de créditos entre 0 y 100.000.",
   "error.team.googleAppsUsageUnsupported": "Esta conexión no admite el uso de las apps de Google.",

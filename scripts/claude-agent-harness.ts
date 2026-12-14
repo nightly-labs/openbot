@@ -38,7 +38,7 @@ export const messageNames = (value: unknown): string[] =>
 export function startClaudeAgent(
   cli: ClaudeCliInfo,
   createQuery: ReturnType<typeof observedQuery>,
-  options: { userSetup: boolean; requestTimeoutMs: number },
+  options: { userSetup: boolean; requestTimeoutMs: number; promptSuggestions?: () => boolean },
 ) {
   const client = new ClaudeAgentClient(
     cli,
@@ -54,6 +54,10 @@ export function startClaudeAgent(
     undefined,
     undefined,
     () => options.userSetup,
+    undefined,
+    undefined,
+    undefined,
+    options.promptSuggestions ?? (() => false),
   );
   const completions = new Map<string, () => void>();
   const failures: string[] = [];
@@ -79,7 +83,11 @@ export function startClaudeAgent(
   const runTurn = async (threadId: string, model: string, prompt: string) => {
     const done = new Promise<void>((resolve) => completions.set(threadId, resolve));
     await runCauseEffect(
-      client.request("turn/start", { threadId, model, input: [{ type: "text", text: prompt }] }, (value) => value),
+      client.request(
+        "turn/start",
+        { threadId, model, promptSuggestions: true, input: [{ type: "text", text: prompt }] },
+        (value) => value,
+      ),
     );
     await done;
     completions.delete(threadId);

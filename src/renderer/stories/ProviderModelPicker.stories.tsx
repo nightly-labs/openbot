@@ -39,6 +39,10 @@ export const AllEffortLevels: Story = {
   },
 };
 
+export const CodexPersistent: Story = {
+  args: { value: "gpt-6.3-astra", reasoningEffort: "persistent", onReasoningEffortChange: fn() },
+};
+
 export const LimitedEffort: Story = {
   args: {
     provider: "claude",

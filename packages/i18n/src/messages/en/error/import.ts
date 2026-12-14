@@ -69,6 +69,10 @@ export const messages = defineMessages("error.import", {
   "error.import.transferEmpty": "The file contains no agents and no settings.",
   "error.import.transferTooLarge":
     "A transfer file must be under 2 GB and 50,000 files. Turn off workspace files, or export fewer agents.",
+  "error.import.transferOverLimit":
+    "A transfer file must be under 64 GB and 500,000 files. Turn off workspace files, or export fewer agents.",
+  "error.import.transferHostUpdate":
+    "This server takes transfer files under 2 GB and 50,000 files. Update the server to send a larger file.",
   "error.import.transferAgentInvalid": "Agent {number} in the file is invalid, so it is skipped.",
   "error.import.transferSettingsInvalid": "The app settings in the file are invalid, so they are not imported.",
   "error.import.transferModelMissing":

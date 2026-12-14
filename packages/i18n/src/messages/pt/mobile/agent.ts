@@ -342,6 +342,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Altíssimo",
   "mobile.agent.runtime.effort.max": "Máximo",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Persistente",
   "mobile.agent.runtime.loadingModels": "Carregando os modelos…",
   "mobile.agent.runtime.noModels": "Este provedor não tem modelos disponíveis.",
   "mobile.agent.runtime.searchModels": "Buscar modelos",
@@ -638,6 +639,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Planejar viagens, comparar alternativas ou ajudar nas tarefas do dia a dia.",
   "mobile.agent.add.nameRequired": "Informe um nome para este agente.",
+  "mobile.agent.add.providerSetupTitle": "Configure um provedor primeiro",
+  "mobile.agent.add.providerSetupManage": "Abra Provedores para configurá-lo e crie o agente de novo.",
+  "mobile.agent.add.providerSetupAsk": "Peça ao proprietário do servidor para configurá-lo e tente de novo.",
+  "mobile.agent.add.openProviders": "Abrir Provedores",
   "mobile.agent.edit.loading": "Carregando o agente…",
   "mobile.agent.edit.gone": "Este agente não está mais disponível neste anfitrião.",
   "mobile.agent.edit.failed": "Não foi possível atualizar este agente.",

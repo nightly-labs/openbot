@@ -95,7 +95,7 @@ export const messages = {
   "settings.keepRunning.title": "השארת OpenBot פועל ברקע",
   "settings.keepRunning.description": "משימות פעילות ממשיכות לפעול גם אחרי סגירת החלון.",
   "settings.menuBar.title": "הצגת OpenBot בשורת התפריטים",
-  "settings.menuBar.description": "פתיחה או יציאה מ-OpenBot באמצעות סמל בשורת התפריטים.",
+  "settings.menuBar.description": "אפשר לשאול על המסך או לפתוח את OpenBot משורת התפריטים.",
   "settings.keepAwake.title": "השארת המחשב הזה ער",
   "settings.keepAwake.description": "שגרות רצות בזמן כשהמחשב מחובר לחשמל. התצוגה עדיין יכולה להיכבות.",
   "settings.keepAwakeOnBattery.title": "גם על סוללה",
@@ -819,6 +819,8 @@ export const messages = {
   "settings.voice.pause.description":
     "בשיחה קולית, OpenBot שולח את המילים שלך כשמפסיקים לדבר למשך הזמן הזה. מומלץ לבחור השהיה ארוכה יותר אם מדברים לאט או עוצרים לחשוב. הקול החי של Codex מזהה את הסוף בעצמו.",
   "settings.voice.pause.seconds": "{seconds} שנ'",
+  "settings.voice.pause.custom": "מותאם אישית",
+  "settings.voice.pause.range": "יש להזין ערך בין {min} ל־{max} שניות.",
   "settings.voice.loadFailed": "לא ניתן לקרוא את מודלי הקול.",
   "settings.voice.saveFailed": "לא ניתן לשמור את הגדרת הקול. יש לנסות שוב.",
   "settings.voice.downloadFailed": "לא ניתן להתחיל את ההורדה. יש לנסות שוב.",

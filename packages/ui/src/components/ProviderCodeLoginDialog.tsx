@@ -71,6 +71,7 @@ export interface ProviderCodeLoginDialogProps {
 
 export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
   const { t } = useText();
+  let opener: HTMLElement | null = null;
   const waiting = () => (props.state.phase === "waiting" ? props.state : null);
   const pasting = () => (props.state.phase === "paste" ? props.state : null);
   const linking = () => (props.state.phase === "link" ? props.state : null);
@@ -107,7 +108,22 @@ export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
     >
       <Dialog.Portal>
         <Dialog.Overlay class="provider-code-login-backdrop">
-          <Dialog.Content class="provider-code-login-dialog" data-page={hostPage() ? "" : undefined} as="section">
+          <Dialog.Content
+            class="provider-code-login-dialog"
+            data-page={hostPage() ? "" : undefined}
+            as="section"
+            onOpenAutoFocus={(event) => {
+              opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              if (props.state.phase !== "starting" || !(event.target instanceof HTMLElement)) return;
+              event.preventDefault();
+              event.target.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              if (!opener?.isConnected || opener === document.body) return;
+              event.preventDefault();
+              opener.focus();
+            }}
+          >
             <header class="provider-code-login-header">
               <Dialog.Title class="provider-code-login-title">
                 {linking() && !linkOnThisComputer()

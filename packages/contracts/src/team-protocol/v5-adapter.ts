@@ -1,7 +1,8 @@
 import { decodeAgentAnalytics } from "../ipc-agent-analytics";
 import { BROWSER_SECRET_RESPONSE_PATH, parseBrowserSecretResponse } from "../ipc-browser-secret";
 import { decodeHostAnalytics } from "../ipc-host-analytics";
-import { isBoolean, isDynamicRecord, isOneOf, isString } from "../runtime-values";
+import { copyJsonValue, parseJsonObject, parseJsonValue } from "../json-value";
+import { isBoolean, isDynamicRecord, isOneOf, isString, isValueArray } from "../runtime-values";
 import { decodeAnalyticsV1Response } from "./analytics-v1";
 import {
   decodeBrowserDisplayResponse,
@@ -89,7 +90,7 @@ function withExchangeExpectsReply(
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
   const marks = new Map<string, boolean>();
   for (const message of [
-    ...(Array.isArray(source.messages) ? source.messages : []),
+    ...(isValueArray(source.messages) ? source.messages : []),
     ...(isDynamicRecord(source.references) ? Object.values(source.references) : []),
   ]) {
     if (!isDynamicRecord(message) || !isDynamicRecord(message.exchange)) continue;
@@ -127,7 +128,7 @@ function messageTimezone(source: unknown): TeamProtocolV5BaseJsonObject {
 }
 
 function encodeQueueSnapshot(json: string, source: unknown): string {
-  return JSON.stringify(withQueueMarks(JSON.parse(json), source));
+  return JSON.stringify(withQueueMarks(parseJsonValue(json), source));
 }
 
 const profile = currentProfileRoutes({
@@ -156,16 +157,16 @@ export function encodeTeamProtocolV5CurrentHttpRequest(
   }
   if (!duplicateRoute(method, path)) {
     if (isAgentCreateRoute(method, path) && options.agentCreateModel) {
-      const projected = JSON.parse(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value, options));
+      const projected = parseJsonObject(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value, options));
       return JSON.stringify({ ...projected, ...decodeAgentCreateModel(value) });
     }
     if (isAgentMessageRoute(method, path)) {
-      const projected = JSON.parse(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value, options));
+      const projected = parseJsonObject(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value, options));
       return JSON.stringify({ ...projected, ...messageTimezone(value), ...decodeMessageClientId(value) });
     }
     return encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value, options);
   }
-  const currentValue: TeamProtocolV5BaseJsonValue = JSON.parse(JSON.stringify(value ?? null));
+  const currentValue: TeamProtocolV5BaseJsonValue = copyJsonValue(value ?? null);
   return JSON.stringify(decodeTeamProtocolV5HttpRequest(method, path, toWireAgentKeys(currentValue)));
 }
 
@@ -192,7 +193,7 @@ export function decodeTeamProtocolV5CurrentHttpRequest(
       : decodeTeamProtocolV5BaseCurrentHttpRequest(
           method,
           path,
-          JSON.parse(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value)),
+          parseJsonValue(encodeTeamProtocolV5BaseCurrentHttpRequest(method, path, value)),
         );
     if (isAgentCreateRoute(method, path) && options.agentCreateModel) {
       return { ...decoded, ...decodeAgentCreateModel(value) };
@@ -224,7 +225,7 @@ export function encodeTeamProtocolV5CurrentHttpResponse(
   if (isBrowserViewSessionsRoute(method, path) && status < 400)
     return JSON.stringify(decodeBrowserViewSessionResponse(value));
   if (isBrowserDisplayRoute(method, path) && status < 400)
-    return JSON.stringify(decodeBrowserDisplayResponse(toWireAgentKeys(JSON.parse(JSON.stringify(value ?? null)))));
+    return JSON.stringify(decodeBrowserDisplayResponse(toWireAgentKeys(copyJsonValue(value ?? null))));
   if (isQueueEditRoute(method, path) && status === 204) return "{}";
   if (isQueueEditRoute(method, path))
     return encodeQueueSnapshot(
@@ -241,7 +242,7 @@ export function encodeTeamProtocolV5CurrentHttpResponse(
       withConversationSenders(
         withConversationPlans(
           withExchangeExpectsReply(
-            JSON.parse(encodeTeamProtocolV5BaseCurrentHttpResponse(method, path, status, value, options)),
+            parseJsonValue(encodeTeamProtocolV5BaseCurrentHttpResponse(method, path, status, value, options)),
             value,
           ),
           value,
@@ -257,7 +258,7 @@ export function encodeTeamProtocolV5CurrentHttpResponse(
   if (!duplicateRoute(method, path)) {
     return encodeTeamProtocolV5BaseCurrentHttpResponse(method, path, status, value, options);
   }
-  const currentValue: TeamProtocolV5BaseJsonValue = JSON.parse(JSON.stringify(value ?? null));
+  const currentValue: TeamProtocolV5BaseJsonValue = copyJsonValue(value ?? null);
   return JSON.stringify(decodeTeamProtocolV5HttpResponse(method, path, status, toWireAgentKeys(currentValue)));
 }
 
@@ -269,9 +270,9 @@ export function decodeTeamProtocolV5CurrentHttpResponse(
 ): TeamProtocolV5BaseJsonValue {
   if (isRemoteDesktopSetupRoute(method, path) && status < 400) return decodeRemoteDesktopSetupResponse(path, value);
   if (isHostAnalyticsRoute(method, path) && status < 400)
-    return JSON.parse(JSON.stringify(decodeHostAnalytics(decodeHostAnalyticsV1Response(value))));
+    return copyJsonValue(decodeHostAnalytics(decodeHostAnalyticsV1Response(value)));
   if (isAgentAnalyticsRoute(method, path) && status < 400)
-    return JSON.parse(JSON.stringify(decodeAgentAnalytics(decodeAnalyticsV1Response(value))));
+    return copyJsonValue(decodeAgentAnalytics(decodeAnalyticsV1Response(value)));
   if (isAgentProfileRoute(method, path) && status < 400) return profile.decodeResponse(path, value);
   if (isBrowserLoadRoute(method, path) && status < 400) return {};
   if (path === BROWSER_SECRET_RESPONSE_PATH && status === 204) return {};

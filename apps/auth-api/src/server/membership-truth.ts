@@ -55,6 +55,8 @@ type CompareKind =
   | "slow"
   | "failed"
   | "missing"
+  | "missing.lag"
+  | "missing.new"
   | "same"
   | "extra"
   | "extra.lag"
@@ -70,7 +72,7 @@ interface PrimaryMembership {
 }
 
 const MEMBERSHIP_ANSWER_MAX_AGE_MS = 60_000;
-const EXTRA_NEW_MS = 60_000;
+const NEW_ROW_MS = 60_000;
 const OBJECT_CALL_LIMIT = "2 seconds";
 const COUNT_FLUSH_MS = 300_000;
 
@@ -170,7 +172,13 @@ function extraKind(reply: ObjectReply, row: PrimaryMembership | null | undefined
     const kind = compareKind(reply, { membership_id: row.membership_id, role: row.role });
     return kind === "same" ? "extra.lag" : kind;
   }
-  return now - row.updated_at < EXTRA_NEW_MS ? "extra.new" : "extra";
+  return now - row.updated_at < NEW_ROW_MS ? "extra.new" : "extra";
+}
+
+function missingKind(row: PrimaryMembership | null | undefined, now: number): CompareKind {
+  if (row === undefined) return "missing";
+  if (row?.status !== "active") return "missing.lag";
+  return now - row.updated_at < NEW_ROW_MS ? "missing.new" : "missing";
 }
 
 export function membershipTruth(
@@ -199,8 +207,10 @@ export function membershipTruth(
       askObject(hostId, userId).pipe(
         Effect.flatMap((reply) => {
           const kind = compareKind(reply, expected);
-          if (kind !== "extra") return Effect.succeed(kind);
-          return primaryMembership(bindings.DB, hostId, userId).pipe(Effect.map((row) => extraKind(reply, row, now)));
+          if (kind !== "extra" && kind !== "missing") return Effect.succeed(kind);
+          return primaryMembership(bindings.DB, hostId, userId).pipe(
+            Effect.map((row) => (kind === "extra" ? extraKind(reply, row, now) : missingKind(row, now))),
+          );
         }),
         Effect.flatMap((kind) => count(`compare.${kind}`, now)),
       ),

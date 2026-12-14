@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { Effect, Exit, Option, Schema, Scope, Semaphore } from "effect";
@@ -19,6 +18,7 @@ import { drainCommitDurations } from "../backend/database/sqlite-transaction";
 import { providerProcessIds } from "../backend/provider-processes";
 import type { AnalyticsResourceSource } from "./analytics";
 import { AnalyticsOperationFailure, toAnalyticsOperationFailure } from "./analytics-effects";
+import { EventLoopDelayMonitor } from "./event-loop-delay";
 import {
   MainLoopProfiler,
   type MainLoopProfileSummary,
@@ -129,7 +129,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
   #profileKeptStallMs = 0;
   #lastStallProfile: (MainLoopStallProfile & { at: string }) | null = null;
   #onStallProfile: (profile: MainLoopStallProfile) => void = () => {};
-  readonly #loop = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
+  readonly #loop = new EventLoopDelayMonitor(LOOP_RESOLUTION_MS);
   readonly #activeTurns = new Set<string>();
   readonly #writes = Semaphore.makeUnsafe(1);
   readonly #scope = Scope.makeUnsafe();
@@ -549,6 +549,8 @@ export class ResourceMonitor implements AnalyticsResourceSource {
 
     const providerProcesses = sum(trees.map((tree) => tree.processCount));
     const heap = getHeapStatistics();
+    const mainHeapMb = heap.used_heap_size / 1024 ** 2;
+    recordValue(day, METRIC.mainJsHeap, mainHeapMb);
     recordPeak(day, METRIC.activeTurns, this.#activeTurns.size);
     recordPeak(day, METRIC.browserTabs, tabPids.size);
     recordPeak(day, METRIC.providerProcesses, providerProcesses);
@@ -584,7 +586,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
         phase: mainLoopMs.phase,
       },
       mainHeapMb: {
-        used: Math.round(heap.used_heap_size / 1024 ** 2),
+        used: Math.round(mainHeapMb),
         limit: Math.round(heap.heap_size_limit / 1024 ** 2),
       },
       database: { statements: statements.length, maxMs: Math.round(Math.max(0, ...statements)) },

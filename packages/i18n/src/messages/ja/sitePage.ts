@@ -281,28 +281,27 @@ export const messages = {
   "sitePage.landing.hero.phoneApps": "スマートフォンアプリ",
   "sitePage.landing.preview.title": "OpenBot アプリのインタラクティブなプレビュー",
   "sitePage.landing.preview.loading": "OpenBot のプレビューを読み込み中",
-  "sitePage.landing.network.title": "エージェントが力を合わせて働きます。",
-  "sitePage.landing.network.description":
-    "エージェントにはそれぞれ役割、指示、ワークスペースがあります。互いにメッセージを送り、タスクを引き継ぎ、ファイルを共有し、結果をレビューします。",
-  "sitePage.landing.network.eggs.greetings":
-    "やあ!\nこんにちは。\nどうも。\nあ、こんにちは。\n会えてうれしいです。\nこんにちは、人間さん。\nおかえりなさい。",
-  "sitePage.landing.network.eggs.konami":
-    "隠しコマンドを受け付けました。\nエージェントが 30 体追加されました。\n実績を解除しました。",
-  "sitePage.landing.network.eggs.party": "パーティーモード。\n紙吹雪を持ってきたのは誰?\nダンスタイム。",
-  "sitePage.landing.network.eggs.sudo":
-    "この件は報告されます。\nいい線いってたね。\nあなたは sudoers ファイルにいません。",
-  "sitePage.landing.network.eggs.tickle": "くすぐったい。\nちょっと。\n今の、感じました。",
-  "sitePage.landing.network.eggs.awake": "はいはい、起きてますよ。\nはい? 何かご用ですか?\n聞いてますよ。",
-  "sitePage.landing.network.eggs.busy": "ちょっと、メッセージを中継中なんです。\n仕事があるんです。\nやめてください。",
-  "sitePage.landing.network.eggs.wonder": "今のは何?\n感じた?\nハブは大丈夫?",
-  "sitePage.landing.network.eggs.sneeze": "ハクション!\nハ…クション!",
-  "sitePage.landing.network.eggs.blessings": "お大事に。\nGesundheit.\nSalud.\nお大事に!",
-  "sitePage.landing.network.eggs.wake":
-    "寝てませんよ。\nトークンを休ませていただけです。\n仕事に戻ります。\n電気を消したのは誰?\nあと 5 分だけ。",
-  "sitePage.landing.network.eggs.chats":
-    "やります。\n了解。始めます。\nこちらではテストが通っています。\nレビューは私がやります。\n修正をプッシュしました。\nSafari のタスクは誰が担当?\n完了。あとはお願いします。\nファイルがもう 1 つ必要です。\nマージしました。\nビルドはグリーンです。\nバグを見つけました。\n誰か私のブランチをレビューしてくれる?\nリリースしよう。\n5 分ください。\nリリースノートを書きました。",
-  "sitePage.landing.network.eggs.hover":
-    "忙しそうに見えるだけです。\nSafari のタスクについて聞いてください。\nリポジトリを全部読みました。2 回。\nコンテキストウィンドウにはあなたの分の空きがあります。\nこのタブを閉じないでください。\nバグを 1 つ直したら 3 つ見つかりました。\nクラウドではなく、あなたのコンピューターで動いています。",
+  "sitePage.landing.machine.title": "エージェントマシンを体験。",
+  "sitePage.landing.machine.description":
+    "キーを押すと、作業を引き継いだままプロバイダーを切り替えられます。ケーブルを別の端子にドラッグしたり、音声ダイヤルを回したりできます。",
+  "sitePage.landing.machine.tagline": "あなたのパソコンで動く AI チーム。",
+  "sitePage.landing.machine.voice": "音声会話",
+  "sitePage.landing.machine.tasks": "タスクの並列実行",
+  "sitePage.landing.machine.build": "ページを作成",
+  "sitePage.landing.machine.test": "テストを実行",
+  "sitePage.landing.machine.write": "手順書を作成",
+  "sitePage.landing.machine.status.write": "{agent} が {provider} でドキュメントを作成中です。",
+  "sitePage.landing.machine.status.build": "{agent} が {provider} でページを作成中です。",
+  "sitePage.landing.machine.status.test": "{agent} が {provider} でテストを実行中です。",
+  "sitePage.landing.machine.channels": "共有チャンネル",
+  "sitePage.landing.machine.routines": "ルーチン",
+  "sitePage.landing.machine.morning": "朝のまとめ",
+  "sitePage.landing.machine.daily": "毎日",
+  "sitePage.landing.machine.play": "アニメーションを再生",
+  "sitePage.landing.machine.pause": "アニメーションを一時停止",
+  "sitePage.landing.machine.sound": "効果音",
+  "sitePage.landing.machine.patch": "接続先を変更",
+  "sitePage.landing.machine.face": "エージェントを笑顔にする",
   "sitePage.landing.features.title": "OpenBot でできること",
   "sitePage.landing.features.description":
     "サーバーやあなたのコンピューターで働く AI エージェントのチームを、1 つのアプリで。すでに契約しているサブスクリプションで動きます。",
@@ -448,6 +447,7 @@ export const messages = {
   "sitePage.referral.prices.all": "すべてのプランと機能",
   "sitePage.site.download": "ダウンロード",
   "sitePage.site.app": "アプリ",
+  "sitePage.site.github": "OpenBot の GitHub",
   "sitePage.site.primaryNavigation": "メインナビゲーション",
   "sitePage.site.siteMenu": "サイトメニュー",
   "sitePage.site.openMenu": "メニューを開く",

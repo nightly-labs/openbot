@@ -50,7 +50,7 @@ const saveMcpServerToolSchema = z.strictObject({
     .array(z.string().max(INPUT_LIMITS.mcpArgValue))
     .max(INPUT_LIMITS.mcpArgs)
     .optional()
-    .describe("The arguments of a stdio server. They replace the arguments it had."),
+    .describe("Stdio server arguments, one per item. They replace the old ones."),
   workingDirectory: z.string().max(INPUT_LIMITS.path).optional(),
   headers: z
     .array(
@@ -518,6 +518,12 @@ const report = Effect.fnUntraced(function* (
       status: "needs_sign_in",
       server,
       ...signInNeeded(servers, saved),
+      ...(server.transport === "http" && server.signedIn
+        ? {
+            observation:
+              "The saved connection is signed in, but this probe still needs authorization. Check for expired access or missing permissions before reporting a fault.",
+          }
+        : {}),
     });
   }
   const error = servers.redact(outcome.error);

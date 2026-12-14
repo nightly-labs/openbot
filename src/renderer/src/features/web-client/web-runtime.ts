@@ -4,6 +4,7 @@ import {
   rasterImageMimeType,
 } from "@openbot/contracts/attachment-files";
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import type {
   AccountUsage,
   AgentApproval,
@@ -108,6 +109,7 @@ import {
   isQueueSnapshot,
   isSidebarLayoutSnapshot,
   isTeamPresenceSnapshot,
+  withAudioModels,
   withFastServiceTiers,
   withKeptModels,
   withModelInputs,
@@ -278,6 +280,10 @@ import {
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import type { TeamProtocolSupportV1 } from "@openbot/contracts/team-protocol/v1";
 import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import type { WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import {
   WORKSPACE_DIRECTORY_CAPABILITY,
@@ -305,7 +311,7 @@ import {
 import {
   createRemoteTeamPeer,
   type RemoteDownloadWatch,
-  type RemoteFileUpload,
+  type RemoteFileUploadSource,
   type RemoteLargeDownload,
   type RemoteTeamCommandResult,
   type RemoteTeamConnectionUpdate,
@@ -455,7 +461,13 @@ export interface WebWorkspaceRuntime {
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
   listAgents(): Promise<ClientAgentSummary[]>;
-  conversation(agentId: string, before?: string, fromHost?: boolean): Promise<ConversationPage>;
+  conversation(
+    agentId: string,
+    before?: string,
+    fromHost?: boolean,
+    openingChat?: boolean,
+    limit?: number,
+  ): Promise<ConversationPage>;
   conversationAround?: (agentId: string, messageId: string, limit?: number) => Promise<ConversationPage>;
   markRead(agentId: string, throughMessageId: string | null): Promise<ConversationReadState>;
   markUnreadFrom(agentId: string, fromMessageId: string): Promise<ConversationReadState>;
@@ -488,6 +500,7 @@ export interface WebWorkspaceRuntime {
     attachmentDraftIds: string[],
     replyToMessageId?: string | null,
     clientMessageId?: string,
+    voiceRecordingDraftId?: string,
   ): Promise<string>;
   stop(agentId: string, turnId: string): Promise<void>;
   setTyping(agentId: string | null, typing: boolean): void;
@@ -810,6 +823,7 @@ export function createWebWorkspaceRuntime(
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
         clientKind: "web",
+        wireSavings: true,
         conditionalReads: true,
         syncOnlyReload: true,
       }),
@@ -985,7 +999,7 @@ export function createWebWorkspaceRuntime(
     method: string,
     path: string,
     body: TeamProtocolV2Json = {},
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
     largeDownload?: RemoteLargeDownload,
     download?: RemoteDownloadWatch,
   ) {
@@ -1038,7 +1052,7 @@ export function createWebWorkspaceRuntime(
     path: string,
     decode: (value: unknown) => T,
     body?: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
   ): Promise<T> {
     const routines = method === "GET" && upload === undefined ? syncedRead((state) => state.routinesFor(path)) : null;
     if (routines) return decode(routines);
@@ -1049,7 +1063,7 @@ export function createWebWorkspaceRuntime(
     path: string,
     decode: (value: unknown) => T,
     body?: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
   ): Promise<T> {
     return decode(await request(method, path, body, upload, WEB_FILE_DOWNLOAD));
   }
@@ -1695,14 +1709,18 @@ export function createWebWorkspaceRuntime(
     async listAgents() {
       return syncedRead((state) => state.agents()) ?? readAgents();
     },
-    async conversation(id, before, fromHost) {
+    async conversation(id, before, fromHost, openingChat = false, limit = 50) {
       const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));
       if (synced) return synced;
       if (!capabilities.includes("conversation-pagination")) {
         return decodeWebConversationSnapshot(await request("GET", TEAM_API_ROUTES.agent.conversation(id)));
       }
-      const query = new URLSearchParams({ limit: "50", ...(before ? { before } : {}) });
-      return decodeWebConversationPage(await request("GET", `${TEAM_API_ROUTES.agent.conversationPage(id)}?${query}`));
+      const query = new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) });
+      const path = feedbackChatPath(
+        `${TEAM_API_ROUTES.agent.conversationPage(id)}?${query}`,
+        openingChat && capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
+      );
+      return decodeWebConversationPage(await request("GET", path));
     },
     async conversationAround(id, messageId, limit = 50) {
       if (!capabilities.includes("conversation-pagination"))
@@ -1877,16 +1895,29 @@ export function createWebWorkspaceRuntime(
       if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
       return hosts.agentPicture(hostId, agentId, source);
     },
-    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId) {
-      const result = await request("POST", TEAM_API_ROUTES.agent.messages(id), {
-        text,
-        attachmentDraftIds,
-        replyToMessageId,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        ...(clientMessageId ? { clientMessageId } : {}),
-      });
+    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId) {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
+        throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
+      const result = voiceRecordingDraftId
+        ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+            agentId: id,
+            text,
+            voiceRecordingDraftId,
+            timezone,
+            ...(clientMessageId ? { clientMessageId } : {}),
+          })
+        : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
+            text,
+            attachmentDraftIds,
+            replyToMessageId,
+            timezone,
+            ...(clientMessageId ? { clientMessageId } : {}),
+          });
       if (!isQueuedMessageReceipt(result)) throw new Error(currentText().t("webClient.error.sendUnconfirmed"));
-      removeCompletedDrafts(attachmentDraftIds);
+      removeCompletedDrafts(
+        voiceRecordingDraftId ? [...attachmentDraftIds, voiceRecordingDraftId] : attachmentDraftIds,
+      );
       return result.deliveries[0]?.id ?? result.messageId;
     },
     stop: (id, turnId) =>
@@ -1934,7 +1965,8 @@ export function createWebWorkspaceRuntime(
         uploadAttachmentDraft(teamApi, {
           name: file.name,
           mimeType,
-          base64: bytesToBase64(bytes),
+          base64: "",
+          bytes,
           maxBytes: WEB_FILE_BYTES,
         }).pipe(Effect.mapError((error) => error.cause)),
       );
@@ -2115,7 +2147,7 @@ export function createWebWorkspaceRuntime(
         isClientAgentModelOption,
         "models",
       )(await request("GET", TEAM_API_ROUTES.agents.models));
-      const [fast, listings, steering, kept, inputs] = await Promise.all([
+      const [fast, listings, steering, kept, inputs, hearing] = await Promise.all([
         capabilities.includes(AGENT_SPEED_CAPABILITY)
           ? request("POST", AGENT_SPEED_ROUTES.models, {}).then(decodeAgentFastModels, () => [])
           : capabilities.includes(AGENT_FAST_MODE_CAPABILITY)
@@ -2133,14 +2165,20 @@ export function createWebWorkspaceRuntime(
         capabilities.includes(AGENT_MODEL_INPUTS_CAPABILITY)
           ? request("POST", AGENT_MODEL_INPUTS_ROUTES.list, {}).then(decodeAgentModelInputs, () => [])
           : [],
+        capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY)
+          ? request("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, {}).then(decodeAgentSteeringModels, () => [])
+          : [],
       ]);
       return withWorkspaceOnlyLimit(
-        withModelInputs(
-          withSteeringModels(
-            withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
-            steering,
+        withAudioModels(
+          withModelInputs(
+            withSteeringModels(
+              withKeptModels(withModelListings(withFastServiceTiers(models, fast), listings), kept),
+              steering,
+            ),
+            inputs,
           ),
-          inputs,
+          hearing,
         ),
         capabilities.includes(WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
       );

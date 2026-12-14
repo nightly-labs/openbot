@@ -76,6 +76,24 @@
   border-radius: var(--tasks-page-agent-radius);
 }
 
+.tasks-page-agent-copy {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  overflow: hidden;
+  line-height: 1.15;
+}
+
+.tasks-page-agent-copy small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+  font-weight: var(--openbot-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tasks-page-agent-face {
   display: flex;
   flex: 0 0 auto;

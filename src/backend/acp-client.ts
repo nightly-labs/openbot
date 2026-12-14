@@ -298,6 +298,21 @@ const EMPTY_SHOWN_TAIL: ShownTail = { text: "", thought: "" };
 
 const ACP_STOPPED_OUTPUT_MS = 30_000;
 
+const ACP_STALL_CHECK_MS = 60_000;
+
+const ACP_SYSTEM_SLEEP_MIN_MS = 1_000;
+
+function sleepMeasuringSystemSleep(ms: number): Effect.Effect<number> {
+  return Effect.suspend(() => {
+    const startedAt = Date.now();
+    return Effect.sleep(ms).pipe(Effect.map(() => Date.now() - startedAt - ms));
+  });
+}
+
+function skipSystemSleep(at: number, asleepMs: number): number {
+  return asleepMs < ACP_SYSTEM_SLEEP_MIN_MS ? at : Math.min(Date.now(), at + asleepMs);
+}
+
 interface ClientEvents {
   notification: [notification: AppServerNotification];
   request: [request: AppServerRequest];
@@ -646,6 +661,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly carriedSessionId = (sessionId: string): Effect.Effect<string | null, ProviderClientOperationError> =>
     this.options.carriedSessionId?.(sessionId) ?? Effect.succeed(null);
   readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
@@ -738,6 +754,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #modelListSettled = false;
   #lastTurnStartedAt = 0;
   #signedIn = false;
+  #mainSignInCheck: Deferred.Deferred<boolean> | null = null;
   readonly #subagents = newSubagentState();
   readonly #subagentThreads = new Map<string, string>();
   readonly #openCodeLaunches: OpenCodeLaunches = new Map();
@@ -1471,8 +1488,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() =>
           decoder({
             ...(this.#steerExtension || this.#steersByPrompt ? { steersTurns: true } : {}),
+            ...(this.#hearsAudio(null) ? { hearsAudio: true } : {}),
             data: this.#models.map((model) => ({
               model: this.#listedModelId(model.id),
+              ...(this.#hearsAudio(model.id) ? { hearsAudio: true } : {}),
               displayName: model.name,
               description: model.description,
               defaultReasoningEffort: model.defaultReasoningEffort,
@@ -1545,8 +1564,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         const byPrompt = this.#steersByPrompt;
         if (!steer && !byPrompt) return yield* providerFailure(new Error(sourceText("error.backend.steerUnsupported")));
         const threadId = yield* providerSync(() => requiredString(params, "threadId"));
-        const blocks = yield* promptBlocksEffect(params, this.#promptMedia);
         const thread = this.#threads.get(threadId);
+        const blocks = yield* promptBlocksEffect(params, this.#promptMedia(thread?.currentModelId));
         const turn = thread?.activeTurn;
         if (!thread || !turn) return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
         const turnChanged = () =>
@@ -1815,6 +1834,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return transport;
   });
 
+  #stoppedBeforeStart(): ProviderStoppedError {
+    return new ProviderStoppedError(
+      this.#label,
+      sourceText("error.provider.stoppedBeforeStart", { provider: this.#label }),
+    );
+  }
+
+  readonly #mainConnectionSignedIn = Effect.fn("AcpAgentClient.mainConnectionSignedIn")(function* (
+    this: AcpAgentClient,
+  ): Effect.fn.Return<boolean> {
+    const pending = this.#mainSignInCheck;
+    if (pending) return yield* Deferred.await(pending);
+    const check = Deferred.makeUnsafe<boolean>();
+    this.#mainSignInCheck = check;
+    return yield* Effect.result(this.#discoverModels()).pipe(
+      Effect.map((discovered) => Result.isSuccess(discovered) || !isAuthenticationError(discovered.failure.cause)),
+      Effect.onExit((exit) =>
+        Effect.suspend(() => {
+          if (this.#mainSignInCheck === check) this.#mainSignInCheck = null;
+          return Deferred.succeed(check, Exit.isSuccess(exit) ? exit.value : true);
+        }),
+      ),
+    );
+  });
+
   #explainSessionEnd(
     transport: AcpConnection,
     error: unknown,
@@ -1889,17 +1933,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return meta?.["cognition.ai/force"] === true ? { _meta: { "cognition.ai/force": true } } : {};
   }
 
-  get #promptMedia(): PromptMedia {
+  #promptMedia(modelId: string | null | undefined): PromptMedia {
     return {
-      acceptsAudio: this.#acceptsAudio,
+      acceptsAudio: this.#hearsAudio(modelId),
       acceptsImages: this.imageInput(),
       fitImage: this.options.fitImage,
       base64Bytes: this.#flavor.promptMediaBase64Bytes ?? ACP_PROMPT_MEDIA_BASE64_BYTES,
     };
   }
 
-  get #acceptsAudio(): boolean {
-    return this.#initialization?.agentCapabilities?.promptCapabilities?.audio === true;
+  #hearsAudio(modelId: string | null | undefined): boolean {
+    if (this.#initialization?.agentCapabilities?.promptCapabilities?.audio !== true) return false;
+    const modelHearsAudio = this.#flavor.modelHearsAudio;
+    return !modelHearsAudio || (typeof modelId === "string" && modelHearsAudio(modelId));
   }
 
   get #steerExtension(): AcpProviderOptions["steer"] {
@@ -2348,10 +2394,24 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 this.emit("exit", new Error(blocked));
                 return yield* providerFailure(new Error(blocked));
               }
-              this.#signedIn = false;
-              this.emit("exit", new Error(this.options.signInMessage));
+              if (transport && this.#signedIn && (yield* this.#mainConnectionSignedIn())) {
+                logger.warn("An ACP session process refused its sign-in, but the main connection accepted it.", {
+                  provider: this.provider,
+                });
+                return yield* providerFailure(this.#stoppedBeforeStart());
+              }
+              if (this.#signedIn) {
+                this.#signedIn = false;
+                this.emit(
+                  "exit",
+                  transport
+                    ? new ProviderSignInError({ message: this.options.signInMessage })
+                    : new Error(this.options.signInMessage),
+                );
+              }
             }
             if (!this.#signedIn) return yield* providerFailure(new Error(this.options.signInMessage));
+            if (error instanceof ProviderStoppedError) return yield* providerFailure(error);
             return yield* transport ? yield* this.#explainSessionEnd(transport, error) : providerFailure(error);
           }
         }),
@@ -2820,7 +2880,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#applyTurnSettings(thread, params, true);
     this.#publishSessionSettings(thread);
     const turnId = getString(params, "clientTurnId") ?? getString(params, "clientUserMessageId") ?? randomUUID();
-    const blocks = yield* promptBlocksEffect(params, this.#promptMedia);
+    const blocks = yield* promptBlocksEffect(params, this.#promptMedia(thread.currentModelId));
     yield* providerSync(() => this.#requireServedModel(thread));
     thread.promptsSinceInstructions += 1;
     const first = blocks[0];
@@ -3736,7 +3796,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     toolCall: RequestPermissionRequest["toolCall"],
   ): { reason: string; input: string | null } | null {
     const names = [...thread.restore.mcpServers.map((entry) => entry.name), ...this.#ownMcpServerNames(thread.cwd)];
-    const call = mcpToolCallTarget(toolCall, names);
+    const call = mcpToolCallTarget(toolCall, names, this.#flavor.serverToolTitle);
     if (!call) return null;
     const app = this.#savedMcpServerName(thread.cwd, call.server);
     const input = printableInput(call.input);
@@ -4614,7 +4674,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (this.#flavor.promptOpenForBackgroundTasks) {
         const silentFor = Date.now() - Math.max(turn.lastActivityAt, answeredAt);
         if (silentFor < limit) {
-          yield* Effect.sleep(limit - silentFor);
+          const asleep = yield* sleepMeasuringSystemSleep(Math.min(limit - silentFor, ACP_STALL_CHECK_MS));
+          turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
+          if (answeredAt > 0) answeredAt = skipSystemSleep(answeredAt, asleep);
           continue;
         }
         if (yield* this.#endIfUnresponsive(thread)) return;
@@ -4625,7 +4687,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const silentFor = Date.now() - turn.lastActivityAt;
       const silenceLimit = this.#silenceLimit(turn, limit);
       if (silentFor < silenceLimit) {
-        yield* Effect.sleep(Math.min(silenceLimit - silentFor, limit));
+        const asleep = yield* sleepMeasuringSystemSleep(Math.min(silenceLimit - silentFor, limit, ACP_STALL_CHECK_MS));
+        turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
         continue;
       }
       this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
@@ -5490,13 +5553,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       !turn.stopped &&
       !turn.completing &&
       (((this.options.confine || this.#flavor.bridgeToolsWithoutCard) &&
-        callsBridgeTool(thread, namedToolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
+        callsBridgeTool(thread, namedToolCall, kind, this.#flavor)) ||
         (this.options.confine && runsConfinedCommand(toolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
         (this.options.confine &&
           this.#flavor.toolNameInTitle &&
           kind === "permissions" &&
           runsTitledTool(thread, namedToolCall.title)) ||
-        (kind === "permissions" && turn.quietNoUpdate && callsNoUpdateTool(thread, namedToolCall.title)))
+        (kind === "permissions" &&
+          turn.quietNoUpdate &&
+          callsNoUpdateTool(thread, namedToolCall.title, this.#flavor.serverToolTitle)))
     ) {
       const option = params.options.find((candidate) => candidate.kind === "allow_once");
       if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
@@ -5942,12 +6007,20 @@ const ACP_MCP_PERMISSION_TITLE = /^Run mcp_(.+?)\??$/u;
 function mcpToolCallTarget(
   toolCall: RequestPermissionRequest["toolCall"],
   serverNames: readonly string[],
+  serverToolTitle: true | undefined,
 ): { server: string; tool: string; input: unknown } | null {
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   if (input && isString(input.ServerName) && isString(input.ToolName)) {
     const given = input.ServerName.toLowerCase();
     const server = serverNames.find((candidate) => candidate.toLowerCase() === given) ?? input.ServerName;
     return { server, tool: input.ToolName, input: input.Arguments };
+  }
+  const titled = serverToolTitle ? serverToolInTitle(toolCall.title?.trim() ?? "") : null;
+  const titledServer =
+    titled && serverNames.find((candidate) => candidate.toLowerCase() === titled.server.toLowerCase());
+  if (titled && titledServer) {
+    const callInput = input && input.toolName === titled.tool && Object.hasOwn(input, "args") ? input.args : input;
+    return { server: titledServer, tool: titled.tool, input: callInput };
   }
   const named = ACP_MCP_PERMISSION_TITLE.exec(toolCall.title?.trim() ?? "")?.[1];
   if (!named) return null;
@@ -5956,6 +6029,15 @@ function mcpToolCallTarget(
     .filter((candidate) => lowered.startsWith(`${candidate.toLowerCase()}_`) && named.length > candidate.length + 1)
     .sort((a, b) => b.length - a.length)[0];
   return server ? { server, tool: named.slice(server.length + 1), input: toolCall.rawInput } : null;
+}
+
+function serverToolInTitle(title: string): { server: string; tool: string } | null {
+  const split = title.lastIndexOf(": ");
+  if (split < 0) return null;
+  const tool = title.slice(split + 2);
+  const name = title.slice(0, split);
+  const server = name.slice(0, -(tool.length + 1));
+  return tool && server && name === `${server}-${tool}` ? { server, tool } : null;
 }
 
 function readableToolName(tool: string, server: string): string {
@@ -5974,11 +6056,11 @@ function callsBridgeTool(
   thread: AcpThread,
   toolCall: RequestPermissionRequest["toolCall"],
   kind: "command" | "file-change" | "permissions",
-  inputNamesServer: true | undefined,
+  flavor: Pick<AcpFlavor, "mcpCallInputNamesServer" | "serverToolTitle">,
 ): boolean {
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   if (kind === "file-change" || (input && Object.hasOwn(input, "CommandLine"))) return false;
-  if (inputNamesServer && input && Object.hasOwn(input, "ServerName"))
+  if (flavor.mcpCallInputNamesServer && input && Object.hasOwn(input, "ServerName"))
     return thread.dynamicTools.some(
       (namespace) =>
         namespace.name === input.ServerName && namespace.tools.some((tool) => tool.name === input.ToolName),
@@ -5986,16 +6068,19 @@ function callsBridgeTool(
   if (kind !== "permissions") return false;
   const title = toolCall.title?.trim().replace(/\?$/u, "");
   return thread.dynamicTools.some((namespace) =>
-    namespace.tools.some((tool) => title !== undefined && namesBridgeTool(title, namespace.name, tool.name)),
+    namespace.tools.some(
+      (tool) => title !== undefined && namesBridgeTool(title, namespace.name, tool.name, flavor.serverToolTitle),
+    ),
   );
 }
 
-function namesBridgeTool(title: string, namespace: string, tool: string): boolean {
+function namesBridgeTool(title: string, namespace: string, tool: string, serverToolTitle: true | undefined): boolean {
   return [
     `${namespace}__${tool}`,
     `Run mcp_${namespace}_${tool}`,
     `mcp__${namespace}__${tool}`,
     `mcp_${namespace}.${tool}`,
+    ...(serverToolTitle ? [`${namespace}-${tool}: ${tool}`] : []),
   ].includes(title);
 }
 
@@ -6018,12 +6103,16 @@ function runsTitledTool(thread: AcpThread, title: string | null | undefined): bo
   );
 }
 
-function callsNoUpdateTool(thread: AcpThread, title: string | null | undefined): boolean {
+function callsNoUpdateTool(
+  thread: AcpThread,
+  title: string | null | undefined,
+  serverToolTitle: true | undefined,
+): boolean {
   return thread.dynamicTools.some(
     (namespace) =>
       namespace.tools.some((tool) => tool.name === ROUTINE_NO_UPDATE_TOOL) &&
       title != null &&
-      namesBridgeTool(title, namespace.name, ROUTINE_NO_UPDATE_TOOL),
+      namesBridgeTool(title, namespace.name, ROUTINE_NO_UPDATE_TOOL, serverToolTitle),
   );
 }
 

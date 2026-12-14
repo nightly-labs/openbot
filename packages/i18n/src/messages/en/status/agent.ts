@@ -19,6 +19,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.instructionsChanged": "Updated its instructions",
   "status.agent.modelSwitchedForLimit": "Usage limit reached. Switched to {model}.",
   "status.agent.modelReturnedAfterLimit": "Usage limit ended. Switched back to {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "Switched back to {model} to try it again. The provider did not show if the usage limit ended.",
   "status.agent.routineSkippedRunOpen": "Skipped: the last run had not finished",
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
@@ -65,6 +67,18 @@ export const messages = defineMessages("status.agent", {
   "status.agent.sendIdea": "This becomes a public GitHub issue. Your name is not shown.",
   "status.agent.feedbackRecentErrors": "Recent errors in the chat:",
   "status.agent.feedbackSameAs": "Adds to issue #{issue}",
+  "status.agent.feedbackError":
+    "OpenBot support asks about issue #{issue}. What error did you see? Reply here to add details.",
+  "status.agent.feedbackFrequency":
+    "OpenBot support asks about issue #{issue}. How often does this happen? Reply here to add details.",
+  "status.agent.feedbackRecovery":
+    "OpenBot support asks about issue #{issue}. What happened when you tried to continue? Reply here to add details.",
+  "status.agent.feedbackRegression":
+    "OpenBot support asks about issue #{issue}. In which version did this last work? Reply here to add details.",
+  "status.agent.feedbackSteps":
+    "OpenBot support asks about issue #{issue}. What did you do just before the problem? Reply here to add details.",
+  "status.agent.feedbackSurface":
+    "OpenBot support asks about issue #{issue}. Did this happen in the desktop app, on the web or on your phone? Reply here to add details.",
   "status.agent.feedbackSent": "Sent to the OpenBot team: {title}",
   "status.agent.feedbackWithdrawn": "Removed from GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "Remove report #{issue} from GitHub",
@@ -85,6 +99,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.browserProfileOwn": "Give {agents} each a browser profile of its own. Their open tabs close.",
   "status.agent.addFolders": "Let {agent} change files in {folders}.",
   "status.agent.newAgentFolders": "Make the agent {agent} and let it change files in {folders}.",
+  "status.agent.feedbackPreparing": "Preparing your feedback…",
   "status.agent.feedbackSending": "Sending your feedback to the OpenBot team…",
   "status.agent.workflowDelete": "Delete the workflow {title} with its runs and versions. Its open steps stop.",
   "status.agent.deleteAgents": "Delete {agents} with their chats and files. You cannot undo this.",

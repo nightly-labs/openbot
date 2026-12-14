@@ -4,12 +4,10 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_DOCK_LIMITS,
   type AgentApproval,
-  type AgentDockAgent,
   type AgentDockApproval,
   type AgentDockBackupModel,
   type AgentDockChannel,
   type AgentDockChat,
-  type AgentDockMessage,
   type AgentDockPresentation,
   type AgentDockPrompt,
   type AgentDockResult,
@@ -31,7 +29,7 @@ import {
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
-import type { AgentMessage, ComposerAgent } from "@openbot/ui/data";
+import type { AgentMessage } from "@openbot/ui/data";
 import {
   AgentDock,
   type AgentDockChatAnswers,
@@ -43,7 +41,7 @@ import {
   type AgentDockSeat as AgentDockUiSeat,
   agentDockSeatKey,
 } from "@openbot/ui/features/agent-dock/AgentDock";
-import { isDockAnswer, isDockMessage, isDockVisualReply } from "@openbot/ui/features/agent-dock/AgentDockChat";
+import { isDockAnswer, isDockMessage } from "@openbot/ui/features/agent-dock/AgentDockChat";
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
 import { markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { threadLists } from "@openbot/ui/features/conversation/threads/thread-items";
@@ -58,7 +56,6 @@ import { appPort } from "../../app-port";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
-import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { agentTasksPort } from "../agent-tasks/agent-tasks-port";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
@@ -85,12 +82,11 @@ import { createAgentMessageDeleteAccess, desktopAgentMessageDeleteAccess } from 
 import { narrationRows, placeTurnRowsByTime } from "../conversation/narration-rows";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
 import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
+import { openScreenAsk, screenAskAvailable } from "../screen-ask/screen-ask-preference";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
-import { isReaderAuthor } from "../team/reader-identity";
-import { usePresence } from "../team/team-context";
 import { agentDockPort } from "./agent-dock-port";
 import {
   type AgentDockPlacement,
@@ -101,6 +97,7 @@ import {
   setAgentDockSeats,
   useAgentDockPreference,
 } from "./agent-dock-preference";
+import { dockAgent, dockMessage, useDockReader } from "./agent-dock-presentation";
 import { createAgentDockVoice } from "./agent-dock-voice";
 
 export function useAgentDockPlacement(): () => AgentDockPlacement | null {
@@ -222,7 +219,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     waitedUsageLimits,
     setWaitedUsageLimits,
   } = useTurns();
-  const { readerMemberId } = usePresence();
+  const { asOwn, isOwnSender } = useDockReader();
   const threadWaits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
   const waitingThread = (agentId: string) =>
     waitingSideThread(
@@ -230,7 +227,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       agentList().find((agent) => agent.id === agentId),
       threadWaits(),
     );
-  const auth = useAuth();
   const { activeServer } = useServers();
   const { browserTabs } = useBrowserTabs();
   const { t, errorMessage, sourceText } = useText();
@@ -338,15 +334,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       .map(dockChannel),
   );
 
-  const isOwnSender = (senderId: string) => {
-    const state = auth.centralAuth();
-    return isReaderAuthor(senderId, {
-      memberId: readerMemberId(),
-      accountUserId: state.status === "signed_in" ? state.user.id : null,
-      onOwnComputer: activeServer()?.kind === "local",
-    });
-  };
-
   const [readPage, setReadPage] = createSignal<ChannelPage | null>(null);
   const channelPage = (channelId: string): ChannelPage | null => {
     const selected = channels.state.page;
@@ -394,16 +381,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   );
 
   const shownChannelId = createMemo((previous?: string | null) => openChannelId() ?? previous ?? null);
-  const ownCopies = new WeakMap<AgentMessage, AgentMessage>();
-  const asOwn = (message: AgentMessage): AgentMessage => {
-    if (message.author !== "you" || !message.senderMember || !isOwnSender(message.senderMember.id)) return message;
-    const copy = ownCopies.get(message);
-    if (copy && copy.body === message.body && copy.kind === message.kind && copy.attachments === message.attachments)
-      return copy;
-    const { senderMember: _own, ...own } = message;
-    ownCopies.set(message, own);
-    return own;
-  };
   const channelMessages = createMemo((): AgentMessage[] => {
     const channelId = shownChannelId();
     const page = channelId ? channelPage(channelId) : null;
@@ -630,8 +607,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       if (thread)
         return agentTasks.unreadCount(thread) > 0
           ? {
-              agentId: seat.id,
-              taskId: thread.id,
+              read: agentTasks.taskReadHandler(seat.id, thread.id),
               latest: latestVisibleAgentMessageId(threadMessages(seat.id, thread)),
             }
           : null;
@@ -639,8 +615,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     },
     (open) => {
       if (!open?.latest || !readable()) return;
-      if (open.taskId !== undefined) {
-        agentTasks.markTaskRead(open.agentId, open.taskId, open.latest);
+      if ("read" in open) {
+        open.read?.(open.latest);
         return;
       }
       clearRecentReply(open.agentId);
@@ -889,6 +865,7 @@ function WindowAgentDock(props: { serverId: string }) {
   const channels = useChannels();
   const { openAppSettings } = useSettings();
   const dock = createServerDock(props.serverId, { readWhenHidden: false });
+  const ask = () => (screenAskAvailable() ? (agentId: string) => openScreenAsk(props.serverId, agentId) : undefined);
   const media = useDesktopMediaApproval();
   const voice = createAgentDockVoice(() => props.serverId);
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
@@ -924,6 +901,7 @@ function WindowAgentDock(props: { serverId: string }) {
       onOpenInMain={(seat) =>
         seat.kind === "channel" ? void channels.open(seat.id) : selectAgent(seat.id, dock.mainTabOf(seat.id))
       }
+      onAskScreen={ask()}
       onOpenWindow={(agentId) => void appPort().openChatWindow({ serverId: props.serverId, agentId })}
       onOpenThread={(seat, id) => {
         if (seat.kind === "agent") dock.showThread(seat.id, id);
@@ -958,6 +936,7 @@ function ScreenAgentDock(props: { serverId: string }) {
       edge: preference().edge,
       autoHide: preference().autoHide,
       edgeStrip: preference().edgeStrip,
+      canAskScreen: screenAskAvailable(),
       sizePercent: preference().sizePercent,
       offsets: preference().offsets.map((item) => ({ ...item })),
       seats: dock
@@ -1095,20 +1074,6 @@ function ScreenAgentDock(props: { serverId: string }) {
   return null;
 }
 
-function dockAgent(agent: ComposerAgent): AgentDockAgent {
-  return {
-    id: agent.id,
-    name: agent.name.slice(0, INPUT_LIMITS.agentName),
-    title: agent.title.slice(0, INPUT_LIMITS.agentTitle),
-    description: agent.description.slice(0, INPUT_LIMITS.agentDescription),
-    avatarSeed: agent.avatarSeed.slice(0, INPUT_LIMITS.identifier),
-    avatarHue: agent.avatarHue ?? null,
-    avatarColor: agent.avatarColor ?? null,
-    avatarUrl: agent.avatarUrl && agent.avatarUrl.length <= INPUT_LIMITS.avatarUrl ? agent.avatarUrl : null,
-    ...(agent.chatColor === undefined ? {} : { chatColor: agent.chatColor }),
-  };
-}
-
 function dockChannel(channel: ChannelSummary): AgentDockUiChannel {
   return {
     id: channel.id,
@@ -1227,31 +1192,6 @@ function dockThreadChoice(thread: ThreadItem): AgentDockThreadChoice {
         ? { kind: "waiting", reason: thread.status.reason }
         : { kind: thread.status.kind },
     unread: Math.min(thread.unread ?? 0, AGENT_DOCK_LIMITS.count),
-  };
-}
-
-function dockMessage(message: AgentMessage): AgentDockMessage {
-  const attachments = (message.attachments ?? [])
-    .filter(isAttachmentSummary)
-    .slice(0, INPUT_LIMITS.attachments)
-    .map((attachment) => ({
-      id: attachment.id,
-      name: attachment.name,
-      size: attachment.size,
-      kind: attachment.kind,
-      mimeType: attachment.mimeType,
-      previewKind: attachment.previewKind,
-      previewUrl: attachment.previewUrl,
-    }));
-  return {
-    id: message.id.slice(0, INPUT_LIMITS.identifier),
-    author: message.author,
-    senderAgentId: message.senderAgentId ? message.senderAgentId.slice(0, INPUT_LIMITS.identifier) : null,
-    senderMember: message.senderMember ? { id: message.senderMember.id, name: message.senderMember.name } : null,
-    kind: message.kind === "error" ? "error" : "text",
-    body: message.body.slice(0, INPUT_LIMITS.messageText),
-    attachments,
-    ...(isDockVisualReply({ ...message, attachments }) ? { visual: true } : {}),
   };
 }
 

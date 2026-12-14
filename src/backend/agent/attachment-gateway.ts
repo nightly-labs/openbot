@@ -1,5 +1,4 @@
 import { constants } from "node:fs";
-import { lstat, open, realpath } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -12,12 +11,15 @@ import {
   attachmentResult,
   attachmentSync,
 } from "../attachment-effects";
+import { fsPromisesWithoutAsarArchives } from "../fs-without-asar-archives";
 import type { GeneratedAttachmentSource, MailboxStore } from "../mailbox-store";
 import { isWithin, rebaseLegacyWorkspacePath, sharedPathFromInput, workspacePathFromInput } from "../workspace-paths";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AgentLibraryFolders, placeInLibraryFolder } from "./library-folder-tools";
 import { type OpenBotToolResponse, openBotToolResult } from "./routine-tools";
 import { effectiveAgentFolders } from "./workspace-sandbox";
+
+const { lstat, open, realpath } = fsPromisesWithoutAsarArchives;
 
 export interface AttachmentGatewayHooks {
   emit(event: AgentEvent): void;

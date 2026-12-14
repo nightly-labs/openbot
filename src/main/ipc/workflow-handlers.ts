@@ -170,9 +170,10 @@ interface WorkflowRemoteServers {
     decoder: ResponseDecoder<T>,
     init?: RemoteRequestInit,
   ): Effect.Effect<T, RemoteWorkflowError>;
+  finishAttachmentDraft(serverId: string, draftId: string, fileId: string): void;
   downloadAttachment(attachmentId: string, serverId: string): Effect.Effect<{ bytes: Uint8Array }, RemoteWorkflowError>;
   setWorkflowSpot(serverId: string, input: WorkflowSpotInput): Effect.Effect<void>;
-  readonly sync: Pick<RemoteServerSync, "workflows">;
+  readonly sync: Pick<RemoteServerSync, "workflows" | "settled">;
 }
 
 interface WorkflowSpotHost {
@@ -260,10 +261,11 @@ export function workflowIpcHandlers({
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, WORKFLOWS_CAPABILITY))
             throw new Error(sourceText("error.workflow.serverTooOld"));
-          return (
-            remoteServers.sync.workflows.values(serverId) ??
-            remote(serverId, WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {})
-          );
+          return runCauseEffect(
+            remoteServers.sync.settled(serverId, "workflows", "workflows", () =>
+              remoteServers.sync.workflows.values(serverId),
+            ),
+          ).then((synced) => synced ?? remote(serverId, WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {}));
         },
       }),
       get: scopedHandler(parseWorkflowId, {
@@ -403,10 +405,14 @@ export function workflowIpcHandlers({
       }),
       keepPicture: scopedHandler(parseWorkflowDraftId, {
         local: (draftId) => runCauseEffect(workflows.keepPicture(draftId)),
-        remote: (draftId, serverId) => {
+        remote: async (draftId, serverId) => {
           if (!remoteServers.supportsCapability(serverId, WORKFLOWS_MEDIA_CAPABILITY))
             throw new Error(sourceText("error.workflow.serverTooOld"));
-          return remote(serverId, WORKFLOWS_MEDIA_ROUTES.keepPicture, decodeRemoteWorkflowPicture, { draftId });
+          const fileId = await remote(serverId, WORKFLOWS_MEDIA_ROUTES.keepPicture, decodeRemoteWorkflowPicture, {
+            draftId,
+          });
+          remoteServers.finishAttachmentDraft(serverId, draftId, fileId);
+          return fileId;
         },
       }),
       mediaProviders: scopedQueryHandler({

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentTaskInput,
   agentVoiceUpdateOf,
@@ -53,6 +54,7 @@ import {
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
+  withAudioModels,
   withFastServiceTiers,
   withKeptModels,
   withModelInputs,
@@ -231,6 +233,10 @@ import {
 } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -281,9 +287,9 @@ import {
 import { decodeConversationReadState } from "../remote-conversation-decoding";
 import { acceptEmpty, decodeVoid, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
-import { syncedOrRequest } from "../remote-server-sync";
 import { OWNER_PIN_KEY, type SidebarPinStore } from "../sidebar-pin-store";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import {
   parseAcknowledgeFailedTurn,
   parseAgentId,
@@ -310,6 +316,7 @@ import {
   parsePasteMessageLink,
   parsePromptResponse,
   parseQueueEdit,
+  parseReadAgentTask,
   parseReadAgentTaskAround,
   parseReadAgentTaskPage,
   parseReadConversationPage,
@@ -393,6 +400,7 @@ export interface AgentIpcDependencies {
   messageLinks: MessageLinkRelay;
   openExternal: (url: string) => Promise<void>;
   modelVisibility: Pick<ModelVisibility, "picker">;
+  voiceAudio: Pick<VoiceAudioControl, "gate">;
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
   creditAsks: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   recapTimeZone: () => string;
@@ -411,6 +419,7 @@ export function agentIpcHandlers({
   messageLinks,
   openExternal,
   modelVisibility,
+  voiceAudio,
   closeChatNotifications,
   creditAsks,
   recapTimeZone,
@@ -586,7 +595,9 @@ export function agentIpcHandlers({
       listModels: scopedQueryHandler({
         local: async () =>
           withWorkspaceOnlyLimit(
-            await runCauseEffect(modelVisibility.picker(logRejectedModels(service.listModels(), "local"))),
+            await runCauseEffect(
+              modelVisibility.picker(voiceAudio.gate(logRejectedModels(service.listModels(), "local"))),
+            ),
             !canConfineProcesses(),
           ),
         remote: (serverId) => {
@@ -640,17 +651,28 @@ export function agentIpcHandlers({
                     })
                     .pipe(Effect.orElseSucceed(() => []))
                 : Effect.succeed([]);
-              const [options, fastModels, listed, steered, keptModels, modelInputs] = yield* Effect.all(
-                [models, fast, listings, steering, kept, inputs],
+              const hearing = remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY)
+                ? remoteServers
+                    .request(serverId, VOICE_MESSAGE_AUDIO_ROUTES.models, decodeAgentSteeringModels, {
+                      method: "POST",
+                      body: {},
+                    })
+                    .pipe(Effect.orElseSucceed(() => []))
+                : Effect.succeed([]);
+              const [options, fastModels, listed, steered, keptModels, modelInputs, audioModels] = yield* Effect.all(
+                [models, fast, listings, steering, kept, inputs, hearing],
                 { concurrency: "unbounded" },
               );
               return withWorkspaceOnlyLimit(
-                withModelInputs(
-                  withSteeringModels(
-                    withKeptModels(withModelListings(withFastServiceTiers(options, fastModels), listed), keptModels),
-                    steered,
+                withAudioModels(
+                  withModelInputs(
+                    withSteeringModels(
+                      withKeptModels(withModelListings(withFastServiceTiers(options, fastModels), listed), keptModels),
+                      steered,
+                    ),
+                    modelInputs,
                   ),
-                  modelInputs,
+                  audioModels,
                 ),
                 remoteServers.supportsCapability(serverId, WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
               );
@@ -701,13 +723,18 @@ export function agentIpcHandlers({
         local: () => service.listHiddenAgents(),
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_HIDDEN_CAPABILITY)) return { agents: [] };
-          const synced = remoteServers.sync.hiddenAgents.value(serverId);
-          if (synced) return synced;
           return runCauseEffect(
-            remoteServers.request(serverId, AGENT_HIDDEN_ROUTES.read, decodeHiddenAgentsFromHost, {
-              method: "POST",
-              body: {},
-            }),
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "workspace",
+              "hidden-agents",
+              () => remoteServers.sync.hiddenAgents.value(serverId),
+              () =>
+                remoteServers.request(serverId, AGENT_HIDDEN_ROUTES.read, decodeHiddenAgentsFromHost, {
+                  method: "POST",
+                  body: {},
+                }),
+            ),
           );
         },
       }),
@@ -757,8 +784,12 @@ export function agentIpcHandlers({
           runCauseEffect(
             Effect.all(
               [
-                syncedOrRequest(remoteServers.sync.agents.values(serverId), () =>
-                  remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
+                remoteServers.sync.settledOrRequest(
+                  serverId,
+                  "workspace",
+                  "agents",
+                  () => remoteServers.sync.agents.values(serverId),
+                  () => remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
                 ),
                 remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)),
                 remoteServers.readChatColors(serverId).pipe(Effect.catch(() => Effect.void)),
@@ -783,17 +814,28 @@ export function agentIpcHandlers({
       listChannels: scopedQueryHandler({
         local: () => service.channels.store.list(host.channelActor().id, true),
         remote: (serverId) =>
-          remoteServers.sync.channels.values(serverId) ??
-          runCauseEffect(remoteServers.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries)),
+          runCauseEffect(
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "channels",
+              "channels",
+              () => remoteServers.sync.channels.values(serverId),
+              () => remoteServers.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries),
+            ),
+          ),
       }),
       readChannel: scopedHandler(parseChannelRead, {
         local: (input) => service.channels.page(input.channelId, input.beforeSequence),
         remote: (input, serverId) =>
           runCauseEffect(
-            syncedOrRequest(
-              input.beforeSequence === undefined
-                ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
-                : null,
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              ["channels", "messages"],
+              "channel-page",
+              () =>
+                input.beforeSequence === undefined
+                  ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
+                  : null,
               () =>
                 remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, {
                   method: "POST",
@@ -809,11 +851,9 @@ export function agentIpcHandlers({
         },
         remote: async (input, serverId) => {
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });
-          const channel = await runCauseEffect(
+          return runCauseEffect(
             remoteServers.request(serverId, CHANNEL_ROUTES.command, decodeChannel, { method: "POST", body: input }),
           );
-          remoteServers.sync.noteChannelRevision(serverId, channel.id, channel.revision);
-          return channel;
         },
       }),
       deleteChannel: scopedHandler(parseChannelId, {
@@ -886,8 +926,12 @@ export function agentIpcHandlers({
       }),
       getSidebarLayout: scopedQueryHandler({
         local: () => sidebarLayout.getSnapshot(),
-        remote: (serverId) =>
-          remoteServers.sync.sidebarLayout.value(serverId) ??
+        remote: async (serverId) =>
+          (await runCauseEffect(
+            remoteServers.sync.settled(serverId, "workspace", "sidebar-layout", () =>
+              remoteServers.sync.sidebarLayout.value(serverId),
+            ),
+          )) ??
           (remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY)
             ? remoteFolderLayout(serverId, {})
             : runCauseEffect(
@@ -914,13 +958,18 @@ export function agentIpcHandlers({
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, SIDEBAR_PINS_CAPABILITY))
             throw new Error(sourceText("error.team.sidebarPinsUnsupported"));
-          const synced = remoteServers.sync.sidebarPins.value(serverId);
-          if (synced) return synced;
           return runCauseEffect(
-            remoteServers.request(serverId, SIDEBAR_PINS_ROUTES.read, decodeSidebarPinsFromHost, {
-              method: "POST",
-              body: {},
-            }),
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "workspace",
+              "sidebar-pins",
+              () => remoteServers.sync.sidebarPins.value(serverId),
+              () =>
+                remoteServers.request(serverId, SIDEBAR_PINS_ROUTES.read, decodeSidebarPinsFromHost, {
+                  method: "POST",
+                  body: {},
+                }),
+            ),
           );
         },
       }),
@@ -1213,14 +1262,33 @@ export function agentIpcHandlers({
         remote: (agentId, serverId) => runCauseEffect(remoteServers.readAgentConversation(agentId, serverId)),
       }),
       readConversationPage: scopedHandler(parseReadConversationPage, {
-        local: (parsed) => runCauseEffect(host.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit)),
+        local: (parsed) =>
+          runCauseEffect(
+            host.readAgentConversationPage(
+              parsed.agentId,
+              parsed.anchor,
+              parsed.limit,
+              parsed.openingChat ? "chat" : "background",
+            ),
+          ),
         remote: (parsed, serverId) =>
           runCauseEffect(
-            syncedOrRequest(
-              parsed.anchor === undefined || parsed.anchor.type === "latest"
-                ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
-                : null,
-              () => remoteServers.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit, serverId),
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "messages",
+              "conversation-page",
+              () =>
+                parsed.anchor === undefined || parsed.anchor.type === "latest"
+                  ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
+                  : null,
+              () =>
+                remoteServers.readAgentConversationPage(
+                  parsed.agentId,
+                  parsed.anchor,
+                  parsed.limit,
+                  serverId,
+                  parsed.openingChat,
+                ),
             ),
           ),
       }),
@@ -1367,10 +1435,28 @@ export function agentIpcHandlers({
               },
             );
           }
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const { voiceRecordingDraftId, ...message } = input;
+          if (voiceRecordingDraftId !== undefined) {
+            if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
+              throw new Error(sourceText("error.team.voiceAudioUnsupported"));
+            return runCauseEffect(
+              remoteServers.request(serverId, VOICE_MESSAGE_AUDIO_ROUTES.send, decodeQueuedMessageReceipt, {
+                method: "POST",
+                body: {
+                  agentId: input.agentId,
+                  text: input.text,
+                  voiceRecordingDraftId,
+                  ...(input.clientMessageId === undefined ? {} : { clientMessageId: input.clientMessageId }),
+                  timezone,
+                },
+              }),
+            );
+          }
           return runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agent.messages(input.agentId), decodeQueuedMessageReceipt, {
               method: "POST",
-              body: { ...input, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+              body: { ...message, timezone },
             }),
           );
         },
@@ -1388,8 +1474,15 @@ export function agentIpcHandlers({
       listQueue: scopedHandler(parseAgentId, {
         local: (agentId) => service.listQueue(agentId),
         remote: (agentId, serverId) =>
-          remoteServers.sync.queues.value(serverId, agentId) ??
-          runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot)),
+          runCauseEffect(
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "messages",
+              "queue",
+              () => remoteServers.sync.queues.value(serverId, agentId),
+              () => remoteServers.request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot),
+            ),
+          ),
       }),
       listActiveQueues: scopedHandler(parseAgentIdList, {
         local: (agentIds) => {
@@ -1508,10 +1601,18 @@ export function agentIpcHandlers({
           );
         },
       }),
-      readTask: scopedHandler(parseAgentTask, {
-        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId),
+      readTask: scopedHandler(parseReadAgentTask, {
+        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId, parsed.openingChat ? "chat" : "background"),
         remote: (parsed, serverId) =>
-          remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.read, decodeRemoteTaskConversation, agentTaskBody(parsed)),
+          remoteTaskRequest(
+            serverId,
+            feedbackChatPath(
+              AGENT_TASKS_ROUTES.read,
+              parsed.openingChat === true && remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY),
+            ),
+            decodeRemoteTaskConversation,
+            agentTaskBody(parsed),
+          ),
       }),
       listArchivedTasks: scopedHandler(parseListArchivedAgentTasks, {
         local: (input) => service.listArchivedTasks(input),
@@ -1735,7 +1836,8 @@ export function agentIpcHandlers({
         },
       }),
       interrupt: scopedHandler(parseInterrupt, {
-        local: (parsed) => runCauseEffect(service.interrupt(parsed.agentId, parsed.turnId)),
+        local: (parsed) =>
+          runCauseEffect(service.interrupt(parsed.agentId, parsed.turnId, undefined, { dropsQueued: true })),
         remote: (parsed, serverId) =>
           runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agent.interrupt(parsed.agentId), decodeVoid, {

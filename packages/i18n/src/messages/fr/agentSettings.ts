@@ -241,6 +241,9 @@ export const messages = {
   "agentSettings.links.files": "Fichiers",
   "agentSettings.links.routines": "Routines",
   "agentSettings.links.routinesCount": { one: "{count} configurée", other: "{count} configurées" },
+  "agentSettings.checkIn.label": "Fait le point seul",
+  "agentSettings.checkIn.routineName": "Point régulier",
+  "agentSettings.checkIn.failed": "Impossible de modifier le point régulier. Réessayez.",
   "agentSettings.runtime.workspaceNote":
     "« Espace de travail uniquement » limite les écritures à l’espace de travail de cet agent, au dossier partagé et aux dossiers temporaires. La lecture et le réseau restent disponibles.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Une commande qui doit écrire à l’extérieur vous demande d’abord.",

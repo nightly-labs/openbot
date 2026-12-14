@@ -167,6 +167,8 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
 
   readonly speak = Effect.fn("VoiceSpeech.speak")(function* (this: VoiceSpeechService, input: SpeechInput) {
     const settings = this.#preferences.get();
+    if (input.localOnly && settings.modelId !== SPEECH_MODEL_ID)
+      return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
     const cloud = cloudSpeechModel(settings.modelId);
     if (cloud) {
       const key = this.#apiKeys[cloud.provider].get();
@@ -207,7 +209,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
         });
-      return yield* this.#request({ text: input.text, language }, speakerId).pipe(
+      return yield* this.#request({ ...input, language }, speakerId).pipe(
         Effect.mapError((error) => {
           logger.error(
             `Speech of ${input.text.length} characters failed after ${Date.now() - startedAt}ms.`,
@@ -304,6 +306,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         modelDirectory: this.#model.directory,
         text: input.text,
         language: input.language,
+        startOfVoiceReply: input.startOfVoiceReply === true,
         speakerId,
         loadOnly,
         numThreads: SPEECH_HOST_THREADS,

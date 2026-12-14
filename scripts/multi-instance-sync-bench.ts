@@ -301,6 +301,7 @@ async function measureStartupSnapshots() {
     onMachineAlert: ignore,
     onLiveVoice: ignore,
     onGeminiLive: ignore,
+    onClientComputerCommand: ignore,
     onOffline: ignore,
     onChanged: ignore,
     onEventsOpen: ignore,

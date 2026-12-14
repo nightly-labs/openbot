@@ -57,7 +57,7 @@ export const messages = {
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
   "provider.action.signInWithCode": "코드로 로그인",
-  "provider.action.signInMainlandChina": "{site}로 로그인 (중국)",
+  "provider.action.signInWithCodeAt": "코드로 로그인 ({site})",
   "provider.action.pasteAddress": "주소 붙여넣기",
   "provider.aria.download": "{name} 다운로드",
   "provider.aria.cancel": "{name} 취소",
@@ -115,6 +115,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} 로그인은 시작한 컴퓨터로 돌아오는데, 브라우저 탭은 이를 받을 수 없어요. OpenBot 앱에서 {name}을(를) 연결하세요. 앱이 로그인을 알아서 마무리해요.",
   "provider.useApp.download": "앱 받기",
+  "provider.region.title": "{name} 계정은 어느 사이트에 있나요?",
+  "provider.region.description": "{name} 계정을 만든 사이트를 선택하세요.",
+  "provider.region.mainlandChina": "{site} (중국)",
+  "provider.region.global": "{site} (글로벌)",
 
   "provider.picker.noEndpoints": "아직 엔드포인트가 없어요",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -183,6 +187,7 @@ export const messages = {
   "provider.effort.xhigh": "매우 높음",
   "provider.effort.max": "최대",
   "provider.effort.ultra": "울트라",
+  "provider.effort.persistent": "지속",
 
   "provider.museKey.title": "Muse용 Meta API 키",
   "provider.museKey.description": "호스트에 Meta API 키를 저장하거나 Muse CLI로 로그인하세요.",
@@ -362,6 +367,16 @@ export const messages = {
   "provider.settings.update": "업데이트",
   "provider.settings.downloadLabel": "{name} 다운로드",
   "provider.settings.diagnostics": "진단",
+  "provider.settings.suggestions": "제안",
+  "provider.settings.promptSuggestions": "다음 메시지 제안",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
+  "provider.settings.voice": "음성",
+  "provider.settings.voiceAudio": "음성을 오디오로 보내기",
+  "provider.settings.voiceAudioDescription":
+    "음성 대화에서 모델이 텍스트 변환뿐 아니라 녹음도 듣습니다. 녹음은 텍스트 변환과 함께 보내지므로 모델이 변환 오류를 바로잡을 수 있습니다.",
+  "provider.settings.voiceAudioLoadFailed": "이 서버의 음성 설정을 불러올 수 없습니다.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "내 Claude Code 설정 사용",
   "provider.settings.claudeUserSetupDescription":

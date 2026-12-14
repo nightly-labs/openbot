@@ -493,6 +493,8 @@ export const messages = {
     "{provider} zablokował tę wiadomość z powodu swoich zasad bezpieczeństwa. Jeśli {provider} zablokuje także twoje kolejne wiadomości, rozpocznij nowy czat.",
   "error.provider.codexAudioRefused":
     "Ten model nie może słuchać dźwięku, więc nie przyjął dźwięku z tego czatu. OpenBot rozpoczął nową sesję Codex z historią czatu. Aby kontynuować, wyślij prośbę ponownie i poproś agenta, aby pracował bez dźwięku. Aby sprawdzić dźwięk, wybierz w menu modeli agenta model, który może słuchać dźwięku.",
+  "error.provider.codexAudioUnreadable":
+    "Model nie mógł odczytać dźwięku w tym czacie. OpenBot rozpoczął nową sesję Codex z historią czatu. Spróbuj ponownie. Jeśli wysłano plik dźwiękowy, wyślij inny.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex nie mógł wczytać ustawień Twojego konta ChatGPT, więc agent się zatrzymał. Spróbuj ponownie. Jeśli znów się zatrzyma, wybierz Połącz ponownie dla ChatGPT w Ustawieniach serwera → Dostawcy.",
   "error.provider.imageTooSmall":
@@ -530,6 +532,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Logowanie zatrzymało się przed zakończeniem.",
   "error.provider.geminiNoBrowserUseCode":
     "Ten komputer nie ma przeglądarki do logowania w Google. Wybierz „Zaloguj się kodem”, otwórz link na dowolnym urządzeniu, a potem wklej kod.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini może pokazać stronę logowania tylko na komputerze, na którym działa. Wybierz „Zaloguj się kodem”, otwórz link na dowolnym urządzeniu, a potem wklej kod.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini może pokazać stronę logowania tylko na komputerze, na którym działa. Wybierz „Dodaj konto kodem”, otwórz link na dowolnym urządzeniu, a potem wklej kod.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini nie otworzył strony logowania. Zainstaluj przeglądarkę i xdg-utils, a potem połącz się z sesji pulpitu na tym hoście. Serwer bez pulpitu nie może ukończyć tego logowania.",
   "error.provider.geminiBrowserOpenFailed":
@@ -616,6 +622,8 @@ export const messages = {
   "error.provider.accountLimit": "Maksymalna liczba kont dla {provider} to {limit}.",
   "error.provider.accountNotFound": "Tego konta {provider} nie ma na tym komputerze. Odśwież i spróbuj ponownie.",
   "error.provider.accountAlreadyAdded": "To konto {provider} jest już połączone.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google zalogował konto {provider}, które jest już połączone. Google używa konta zalogowanego w przeglądarce. Aby dodać inne konto, wybierz Dodaj konto kodem, a potem wybierz konto na stronie Google.",
   "error.provider.accountDefault": "Nie można usunąć pierwszego konta {provider}.",
   "error.provider.accountUsesKey":
     "To konto {provider} używa zapisanego klucza API i nie ma logowania. Zmień klucz w Ustawienia serwera → Dostawcy.",
@@ -677,6 +685,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Nieobsługiwane żądanie serwera Muse.",
   "error.provider.museConnectionFailed":
     "Połączenie z Muse nie powiodło się. Wznów rozmowę, aby odzyskać jej zapisaną historię.",
+  "error.provider.museChatStopped": "Muse zatrzymał się podczas tej odpowiedzi. Wyślij wiadomość ponownie.",
   "error.provider.museUnknownSession": "Nieznana sesja Muse.",
   "error.provider.museInvalidToolResult": "Nieprawidłowy wynik narzędzia OpenBot.",
   "error.provider.museMcpRequired": "Muse musi obsługiwać serwery MCP sesji.",
@@ -703,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "Zaloguj się do Muse na komputerze hosta, aby kontynuować.",
   "error.provider.inceptionSignIn": "Dodaj klucz API Inception, aby kontynuować.",
   "error.provider.deepseekSignIn": "Dodaj klucz API DeepSeek, aby kontynuować.",
+  "error.provider.openrouterKeyLimit":
+    "To żądanie przekracza limit wydatków zapisanego klucza API OpenRouter. Sprawdź limit na stronie Keys w OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Aktywne żądania osiągnęły tymczasowy limit wydatków w OpenRouter. Poczekaj chwilę i spróbuj ponownie.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter odrzucił to żądanie. W OpenRouter sprawdź limit klucza API w sekcji Keys i saldo w sekcji Credits. Możesz też wypróbować tańszy model.",
   "error.provider.openrouterSignIn": "Dodaj klucz API OpenRouter, aby kontynuować.",
   "error.provider.trustedrouterSignIn": "Dodaj klucz API TrustedRouter, aby kontynuować.",
   "error.provider.terminalLoginFailed":

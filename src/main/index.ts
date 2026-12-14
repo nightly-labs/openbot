@@ -39,6 +39,7 @@ import {
   shell,
   systemPreferences,
 } from "electron";
+import { version as developmentVersion } from "../../package.json";
 import { localTimezone } from "../backend/agent/routine-tools";
 import { replaceInvalidLinuxSystemLanguages } from "../backend/browser-policy";
 import { isDamagedDatabaseFailure } from "../backend/database/database-check-worker";
@@ -128,9 +129,11 @@ import { providerAdminIpcHandlers } from "./ipc/provider-admin-handlers";
 import { providerDetectionIpcHandlers } from "./ipc/provider-detection-handlers";
 import { providerIpcHandlers } from "./ipc/provider-handlers";
 import { referralIpcHandlers } from "./ipc/referral-handlers";
+import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
+import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
@@ -178,7 +181,7 @@ import { predatesRemoteChatContent } from "./remote-server-summaries";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
-import { RoutineWake } from "./routine-wake";
+import { RoutineWake, type RoutineWakeOptions } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
 import { memberAuditName } from "./server-audit-store";
 import { takeServerModeEnvironment } from "./server-mode";
@@ -482,7 +485,7 @@ protocol.registerSchemesAsPrivileged([
   },
   {
     scheme: "openbot-visual",
-    privileges: { standard: true, secure: true },
+    privileges: { standard: true, secure: true, stream: true },
   },
   {
     scheme: "openbot-remote-visual",
@@ -793,6 +796,16 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   });
 }
 
+function routinesAndSignInsAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
+  return {
+    suspendRoutines: () => service.suspendRoutines(),
+    resumeRoutines: () => {
+      service.resumeRoutines();
+      service.recheckProviderSignInsAfterWake();
+    },
+  };
+}
+
 function closeDatabaseBeforeExit(failureMessage: string): void {
   if (!services) return;
   try {
@@ -859,6 +872,8 @@ function registerIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  promptSuggestions,
+  voiceAudio,
   mediaApprovalCredits,
   googleAppsUsage,
   creditAsks,
@@ -915,6 +930,7 @@ function registerIpcHandlers({
   geminiLive,
   dynamicIsland,
   agentDock,
+  screenAsk,
   agentTerminals,
   cuaDriver,
   computerUsePermissionHelp,
@@ -937,6 +953,7 @@ function registerIpcHandlers({
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
+  setLocalServerAvailable(() => !localServers?.defaultServerDeleted);
   registerIpcGroups({
     ...appIpcHandlers({
       service,
@@ -985,6 +1002,11 @@ function registerIpcHandlers({
       setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "dynamic-island", enabled),
       keepXWayland: () => keepAboveAppsXWayland(app.getPath("userData"), "dynamic-island"),
     }),
+    ...screenAskIpcHandlers({
+      screenAsk,
+      mainRendererIds: () => agentDock.mainRendererIds,
+      dockRendererIds: () => agentDock.dockRendererIds,
+    }),
     ...agentDockIpcHandlers({
       agentDock,
       setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "agent-dock", enabled),
@@ -992,6 +1014,8 @@ function registerIpcHandlers({
     ...browserDockIpcHandlers({ browserDock }),
     ...computerUseIpcHandlers({
       cuaDriver,
+      hasScreenRecordingAccess: () =>
+        process.platform === "darwin" && systemPreferences.getMediaAccessStatus("screen") === "granted",
       openExternal: (url) => shell.openExternal(url),
       permissionHelp: computerUsePermissionHelp,
     }),
@@ -1025,7 +1049,13 @@ function registerIpcHandlers({
       geminiLive,
       forwardGeminiLiveEvent,
     }),
-    ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
+    ...accountIpcHandlers({
+      centralAuth,
+      host,
+      selectedMobileHost: () =>
+        remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
+      refreshServers: () => remoteServers.requestDirectoryRefresh(),
+    }),
     ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
     ...agentFolderIpcHandlers({
       folders: agentFolders,
@@ -1173,6 +1203,8 @@ function registerIpcHandlers({
       promptCacheTtl,
       claudeUserSetup,
       cacheExpiryCompaction,
+      promptSuggestions,
+      voiceAudio,
       mediaApprovalCredits,
       googleAppsUsage,
       contextCompactionSizes,
@@ -1254,6 +1286,7 @@ function registerIpcHandlers({
       }),
       openExternal: openLink,
       modelVisibility,
+      voiceAudio,
       closeChatNotifications,
       creditAsks,
       recapTimeZone: () => serverTimezone.get().timezone ?? "UTC",
@@ -1706,9 +1739,18 @@ if (!hasSingleInstanceLock) {
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
         prepareForUpdateInstall: ({ staged }) =>
           prepareForUpdateInstall(staged ? SHUTDOWN_DEADLINE_MS : UPDATE_INSTALL_TIMEOUT_MS),
-        quitting: () => quitStarted,
+        restartAfterServerDeletion: () => {
+          if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
+          app.quit();
+        },
+        quitting: () => quitStarted || shutdownStarted,
       });
       services = built;
+      if (built.localServers?.cleanupPending)
+        void dialog.showMessageBox({
+          type: "warning",
+          message: built.language.translate("error.remote.localServerCleanupPending"),
+        });
       windowsGpu.onSoftwareRestart({
         whenIdle: () => {
           const pending = built.updater.getStatus().idleRestart;
@@ -1767,23 +1809,23 @@ if (!hasSingleInstanceLock) {
         trace.record({ kind: "ipc", ...call });
         perfTime(`ipc.invoke ${call.name}`, call.durationMs);
       });
-      service.on("event", (event) => trace.observeAgentEvent(event));
-      service.on("event", (event) => forwardAgentEvent("local", event));
       const refreshesProvidersOnAuthError = serverMode !== null || hostedServer !== null;
-      service.on("event", (event) => {
-        if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
-        else if (refreshesProvidersOnAuthError && event.type === "error" && classifyUserError(event.message) === "auth")
-          Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
-      });
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
-      const onRoutineEvent = (event: AgentEvent): void => {
+      const onAgentEvent = (event: AgentEvent): void => {
+        trace.observeAgentEvent(event);
+        forwardAgentEvent("local", event);
         switch (event.type) {
+          case "error":
+            if (refreshesProvidersOnAuthError && classifyUserError(event.message) === "auth")
+              Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
+            return;
           case "routines-changed":
           case "channel-routines-changed":
           case "workflows-changed":
             built.eventsRuntime.syncRoutes({ all: false });
             return;
           case "agents-changed": {
+            Effect.runFork(built.agentTerminals.agentsChanged());
             const previous = webhookAgentIds;
             webhookAgentIds = new Set(event.agents.map((agent) => agent.id));
             if ([...previous].some((id) => !webhookAgentIds.has(id))) built.eventsRuntime.syncRoutes({ all: false });
@@ -1795,6 +1837,7 @@ if (!hasSingleInstanceLock) {
             return;
         }
       };
+      service.on("event", onAgentEvent);
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1804,7 +1847,6 @@ if (!hasSingleInstanceLock) {
         built.eventsRuntime.setAccountPrincipal(principalId);
         if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
       };
-      service.on("event", onRoutineEvent);
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
       const onHostChanged = (status: HostStatus): void => {
@@ -1816,7 +1858,9 @@ if (!hasSingleInstanceLock) {
           built.eventsRuntime.syncRoutes({ all: true });
       };
       teardown.push(0, "event service listeners", () => {
-        service.off("event", onRoutineEvent);
+        service.off("event", onAgentEvent);
+        remoteServers.off("agent", forwardAgentEvent);
+        remoteServers.off("changed", forwardServers);
         built.centralAuth.off("changed", refreshWebhookRoutes);
         host.off("changed", onHostChanged);
       });
@@ -1875,9 +1919,7 @@ if (!hasSingleInstanceLock) {
       remoteServers.on("changed", forwardRemoteChatContentOfOlderServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
       built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
-      remoteServers.on("agent", (serverId, event, bufferedLive) => {
-        forwardAgentEvent(serverId, event, bufferedLive);
-      });
+      remoteServers.on("agent", forwardAgentEvent);
       remoteServers.on("receivedRuntimeSnapshot", withdrawSettledNotifications);
       remoteServers.on("presence", forwardTeamPresence);
       remoteServers.on("syncChanged", forwardSyncChanged);
@@ -1915,7 +1957,10 @@ if (!hasSingleInstanceLock) {
           logger.warn("Unable to renew the host Signal connection after sleep:", toLogValue(error)),
         );
       if (localServerChild) {
-        const childRoutineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
+        const childRoutineWake = new RoutineWake({
+          routines: routinesAndSignInsAfterWake(service),
+          isOnline: () => net.isOnline(),
+        });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
         powerMonitor.on("resume", () => childRoutineWake.resume());
         powerMonitor.on("resume", () => built.messaging.resume());
@@ -1950,6 +1995,12 @@ if (!hasSingleInstanceLock) {
       void requestDesktopNotificationPermission(built.notificationPreference, language.translate).catch((error) =>
         logger.warn("Unable to ask for notification permission:", toLogValue(error)),
       );
+      const askScreen = built.screenAsk.available
+        ? () => {
+            if (built.screenAsk.hasWorkspace) built.screenAsk.open();
+            else reopenMainWindow();
+          }
+        : null;
       configureApplicationMenu(
         service,
         updater,
@@ -1959,12 +2010,33 @@ if (!hasSingleInstanceLock) {
         workingAgents,
         quitGuard,
         quitFor,
+        askScreen,
       );
       backgroundTray = createBackgroundTray({
         icon: appIconColorImage ?? nativeImage.createFromPath(appIconPath),
-        menuBarIcon: loadMenuBarIcon(),
+        menuBar:
+          process.platform === "darwin"
+            ? {
+                icon: loadMenuBarIcon(),
+                version: app.isPackaged ? app.getVersion() : developmentVersion,
+                canAskScreen: () => built.screenAsk.hasWorkspace,
+                screenShortcut: () => built.screenAsk.accelerator,
+                toggle: () => {
+                  const window = windowHolder.current;
+                  if (app.isActive() && window && !window.isDestroyed() && window.isVisible() && !window.isMinimized())
+                    app.hide();
+                  else reopenMainWindow();
+                },
+                settings: () => reopenMainWindow("settings"),
+                checkForUpdates: () => {
+                  reopenMainWindow("updates");
+                  Effect.runFork(updater.checkForUpdates());
+                },
+              }
+            : null,
         translate: language.translate,
-        open: reopenMainWindow,
+        open: () => reopenMainWindow(),
+        askScreen,
         quit: () => quitFor("tray"),
         stopRemoteControl: () => {
           void runCauseEffect(host.stopRemoteControl()).catch((error) =>
@@ -1975,6 +2047,8 @@ if (!hasSingleInstanceLock) {
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
+      const unsubscribeScreenShortcut =
+        process.platform === "darwin" ? built.screenAsk.onShortcutChange(tray.relabel) : null;
       const unsubscribeBackgroundTray = appBehavior.subscribe(() => tray.sync(appBehavior.keepRunningInBackground));
       const showRemoteControl = (memberNames: string[]) => tray.setRemoteControl(memberNames);
       const announceRemoteControl = (memberName: string) => notifyRemoteControlStarted(language.translate, memberName);
@@ -1991,6 +2065,7 @@ if (!hasSingleInstanceLock) {
       };
       const unsubscribeComputerUse = built.cuaDriver.onComputerUseSessionsChanged(showComputerUse);
       teardown.push(0, "background tray", () => {
+        unsubscribeScreenShortcut?.();
         unsubscribeComputerUse();
         unsubscribeBackgroundTray();
         host.off("remoteControlChanged", showRemoteControl);
@@ -2007,6 +2082,7 @@ if (!hasSingleInstanceLock) {
           workingAgents,
           quitGuard,
           quitFor,
+          askScreen,
         );
         tray.relabel();
         for (const window of BrowserWindow.getAllWindows()) {
@@ -2021,11 +2097,21 @@ if (!hasSingleInstanceLock) {
           sendToRenderer(window, IPC_ENDPOINTS.app.appLogoColorPreference, preference);
         }
       });
+      const isAppWindow = (window: BrowserWindow | null) =>
+        window !== null && (window === windowHolder.current || windows.getSecondaryWindows().includes(window));
       setWindowAppearance(appearance.preference);
+      const pendingAppearance = new WeakSet<BrowserWindow>();
       appearance.subscribe((preference) => {
         setWindowAppearance(preference);
         for (const window of BrowserWindow.getAllWindows()) {
-          sendToRenderer(window, IPC_ENDPOINTS.app.appAppearancePreference, preference);
+          if (sendToRenderer(window, IPC_ENDPOINTS.app.appAppearancePreference, preference)) continue;
+          if (!isAppWindow(window) || pendingAppearance.has(window) || window.isDestroyed()) continue;
+          if (window.webContents.isDestroyed() || !window.webContents.isLoadingMainFrame()) continue;
+          pendingAppearance.add(window);
+          window.webContents.once("did-stop-loading", () => {
+            pendingAppearance.delete(window);
+            sendToRenderer(window, IPC_ENDPOINTS.app.appAppearancePreference, appearance.preference);
+          });
         }
       });
       interfaceSize.subscribe((preference) => {
@@ -2056,6 +2142,11 @@ if (!hasSingleInstanceLock) {
         void Effect.runPromise(agentDock.reconcileWindow()).catch((error) =>
           logger.error("Unable to place the agent dock:", toLogValue(error)),
         );
+      const interruptSelection = () => built.screenAsk.interrupt();
+      screen.on("display-removed", interruptSelection);
+      screen.on("display-metrics-changed", interruptSelection);
+      powerMonitor.on("lock-screen", interruptSelection);
+      powerMonitor.on("suspend", interruptSelection);
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);
@@ -2071,7 +2162,10 @@ if (!hasSingleInstanceLock) {
       powerMonitor.on("resume", () => void Effect.runPromise(remoteServers.wake()));
       powerMonitor.on("resume", () => built.messaging.resume());
       powerMonitor.on("resume", renewHostSignal);
-      const routineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
+      const routineWake = new RoutineWake({
+        routines: routinesAndSignInsAfterWake(service),
+        isOnline: () => net.isOnline(),
+      });
       powerMonitor.on("suspend", () => routineWake.suspend());
       powerMonitor.on("resume", () => routineWake.resume());
       teardown.push(0, "routine wake", () => routineWake.dispose());
@@ -2133,8 +2227,6 @@ if (!hasSingleInstanceLock) {
             ),
           );
       });
-      const isAppWindow = (window: BrowserWindow | null) =>
-        window !== null && (window === windowHolder.current || windows.getSecondaryWindows().includes(window));
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();
@@ -2264,10 +2356,14 @@ function loadMenuBarIcon(): NativeImage | null {
   return null;
 }
 
-function reopenMainWindow(): void {
+function reopenMainWindow(page?: "settings" | "updates"): void {
   void windows
     .ensureMainWindow()
-    .then(showMainWindow)
+    .then((window) => {
+      showMainWindow(window);
+      if (page === "settings") sendToRenderer(window, IPC_ENDPOINTS.app.openSettings);
+      if (page === "updates") sendToRenderer(window, IPC_ENDPOINTS.app.openUpdateSettings);
+    })
     .catch((error) => logger.error("Unable to open the main window:", toLogValue(error)));
 }
 
@@ -2324,6 +2420,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       hideWindowsForQuit();
       services?.dynamicIsland.destroy();
       services?.agentDock.destroy();
+      services?.screenAsk.destroy();
       macHapticFeedback.destroy();
       if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();

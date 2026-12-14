@@ -153,6 +153,15 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
   return provider === "codex" && /\bAudio input is not (?:available|supported)\b/i.test(message);
 }
 
+function isCodexUnreadableAudio(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "codex" &&
+    /\b(?:couldn['’]?t|could not|can(?:not|['’]?t)|unable to) (?:read|process|decode) (?:the |this )?audio input\b/i.test(
+      message,
+    )
+  );
+}
+
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
@@ -291,6 +300,7 @@ export function refusedSessionFailure(
   if (isCodexBareBadRequest(provider, message))
     return sourceText("error.provider.codexRequestRefused", { provider: providerLabel(provider) });
   if (isCodexRefusedAudio(provider, message)) return sourceText("error.provider.codexAudioRefused");
+  if (isCodexUnreadableAudio(provider, message)) return sourceText("error.provider.codexAudioUnreadable");
   if (isImageTooSmallDiagnostic(message))
     return sourceText("error.provider.imageTooSmall", { provider: providerLabel(provider) });
   if (isImageTooLargeDiagnostic(message))
@@ -466,6 +476,7 @@ export function toolUsage(item: ThreadItem): ToolUsage | null {
   if (item.type === "dynamicToolCall") {
     const namespace = getString(item, "namespace");
     const tool = getString(item, "tool");
+    if (!namespace && (tool === "bash" || tool === "powershell")) return { kind: "command", failed };
     return namespace
       ? { kind: "mcp", server: namespace, ...(tool ? { tool } : {}), failed }
       : { kind: "other", failed };
@@ -619,8 +630,7 @@ function reportedError(part: string): string {
 const FAILURE_WINDOW = CONVERSATION_TRACE_TEXT_LIMIT * 16;
 
 function isShellCommand(item: ThreadItem): boolean {
-  const tool = item.type === "dynamicToolCall" && !getString(item, "namespace") ? getString(item, "tool") : undefined;
-  return toolUsage(item)?.kind === "command" || tool === "bash" || tool === "powershell";
+  return toolUsage(item)?.kind === "command";
 }
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {
@@ -722,7 +732,8 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
-  if (openBot === "send_feedback") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackSending");
+  if (openBot === "send_feedback")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackPreparing");
   if (openBot === "withdraw_feedback")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackWithdrawing");
   const skill = getString(item, "name") === "Skill" ? getString(item, "skill") : null;

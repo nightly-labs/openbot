@@ -46,6 +46,7 @@ import {
   TEAM_PROTOCOL_V10,
 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -430,6 +431,7 @@ try {
       );
       assert.equal(support.absent.includes(MAC_APPS_LIMIT), process.platform === "darwin");
       const expanded = expandTeamCapabilitiesV10(support);
+      assert.ok(!expanded.includes(VOICE_AGENT_PREPARE_CAPABILITY), "The host has no voice service.");
       assert.equal(expanded.includes(MAC_APPS_LIMIT), process.platform !== "darwin");
       const after9 = support.capabilities.filter((capability) => !baseline.has(capability));
       assert.deepEqual(sorted(expanded), sorted([...protocol9List, ...after9]));

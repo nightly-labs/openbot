@@ -32,7 +32,6 @@ export const messages = {
   "app.provider.restartFailed": "Riavvio di {name} non riuscito",
   "app.provider.included": "{name} fa parte di OpenBot.",
   "app.clipboard.copyFailed": "Non è stato possibile copiare il testo.",
-  "app.voice.tooLong": "Le registrazioni vocali sono limitate a 10 minuti.",
   "app.avatar.type": "Scegli un'immagine PNG, JPEG, GIF o WebP.",
   "app.avatar.size": "Scegli un’immagine più piccola di 10 MB.",
   "app.avatar.processingUnavailable": "L’elaborazione delle immagini non è disponibile.",

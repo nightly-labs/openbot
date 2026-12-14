@@ -516,6 +516,8 @@ export const messages = {
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Wenn {provider} auch deine nächsten Nachrichten blockiert, starte einen neuen Chat.",
   "error.provider.codexAudioRefused":
     "Dieses Modell kann kein Audio anhören, darum hat es den Ton in diesem Chat nicht akzeptiert. OpenBot hat eine neue Codex-Sitzung mit dem Chatverlauf gestartet. Um fortzufahren, sende deine Anfrage erneut und bitte den Agenten, ohne den Ton zu arbeiten. Um Ton zu prüfen, wähle im Modellmenü des Agenten ein Modell, das Audio anhören kann.",
+  "error.provider.codexAudioUnreadable":
+    "Das Modell konnte den Ton in diesem Chat nicht lesen. OpenBot hat eine neue Codex-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn du eine Audiodatei gesendet hast, sende eine andere.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex konnte die Einstellungen deines ChatGPT-Kontos nicht laden, darum hat der Agent angehalten. Versuche es erneut. Wenn er wieder anhält, wähle für ChatGPT „Neu verbinden“ unter Servereinstellungen → Anbieter.",
   "error.provider.imageTooSmall":
@@ -553,6 +555,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Die Anmeldung wurde vor dem Abschluss gestoppt.",
   "error.provider.geminiNoBrowserUseCode":
     "Dieser Computer hat keinen Browser für die Google-Anmeldung. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Wähle „Konto mit Code hinzufügen“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini konnte die Anmeldeseite nicht öffnen. Installiere einen Browser und xdg-utils und verbinde dich dann aus einer Desktop-Sitzung auf diesem Host. Ein Server ohne Desktop kann diese Anmeldung nicht abschließen.",
   "error.provider.geminiBrowserOpenFailed":
@@ -643,6 +649,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dieses {provider}-Konto ist nicht auf diesem Computer. Aktualisiere und versuche es erneut.",
   "error.provider.accountAlreadyAdded": "Dieses {provider}-Konto ist bereits verbunden.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google hat ein {provider}-Konto angemeldet, das bereits verbunden ist. Google nutzt das Konto, mit dem du im Webbrowser angemeldet bist. Um ein anderes Konto hinzuzufügen, wähle Konto mit Code hinzufügen und dann das Konto auf der Google-Seite.",
   "error.provider.accountDefault": "Das erste {provider}-Konto kann nicht entfernt werden.",
   "error.provider.accountUsesKey":
     "Dieses {provider}-Konto verwendet den gespeicherten API-Schlüssel und hat keine Anmeldung. Ändere den Schlüssel in Servereinstellungen → Anbieter.",
@@ -711,6 +719,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Nicht unterstützte Muse-Serveranfrage.",
   "error.provider.museConnectionFailed":
     "Die Verbindung zu Muse ist fehlgeschlagen. Setze die Unterhaltung fort, um ihren gespeicherten Verlauf wiederherzustellen.",
+  "error.provider.museChatStopped": "Muse wurde während dieser Antwort beendet. Sende deine Nachricht noch einmal.",
   "error.provider.museUnknownSession": "Unbekannte Muse-Sitzung.",
   "error.provider.museInvalidToolResult": "Ungültiges OpenBot-Werkzeugergebnis.",
   "error.provider.museMcpRequired": "Muse muss MCP-Server pro Sitzung unterstützen.",
@@ -737,6 +746,12 @@ export const messages = {
   "error.provider.museSignIn": "Melde dich auf dem Host-Computer bei Muse an, um fortzufahren.",
   "error.provider.inceptionSignIn": "Füge einen Inception-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.deepseekSignIn": "Füge einen DeepSeek-API-Schlüssel hinzu, um fortzufahren.",
+  "error.provider.openrouterKeyLimit":
+    "Diese Anfrage überschreitet das Ausgabenlimit des gespeicherten OpenRouter-API-Schlüssels. Prüfe das Limit in OpenRouter unter „Keys“.",
+  "error.provider.openrouterInFlightBudget":
+    "Deine laufenden Anfragen haben das vorübergehende Ausgabenlimit von OpenRouter erreicht. Warte kurz und versuche es erneut.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter hat diese Anfrage abgelehnt. Prüfe in OpenRouter das Limit des API-Schlüssels unter „Keys“ und das Guthaben unter „Credits“. Du kannst auch ein günstigeres Modell ausprobieren.",
   "error.provider.openrouterSignIn": "Füge einen OpenRouter-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.trustedrouterSignIn": "Füge einen TrustedRouter-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.terminalLoginFailed":

@@ -39,6 +39,13 @@ routes. The avatar upload is the one write that is not JSON; the origin and `X-O
 checks still apply. `web-account.ts` makes these calls, and the Profile tab of the web Settings dialog
 (`WebAccountSettings.tsx`) shows them.
 
+For the live browser view, the host acknowledges each Chrome frame immediately. It decodes the
+base64 data only for frames that the frame pacer selects. The gateway keeps the last frame sent
+on each connection. If the viewer has acknowledged that frame, the gateway skips a new frame
+with the same JPEG bytes and the same viewport size. A change in size must reach the viewer
+because the host uses the frame size to calculate click coordinates. A new connection always
+gets its first frame.
+
 An owner or admin gets the host controls of a desktop remote admin. Shared components keep their
 desktop port as the default and take injected calls: `web-server-settings.ts` gives
 `ServerSettingsModal` the host identity and storage routes through
@@ -587,10 +594,10 @@ agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
 
-Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
-not from the size of one result. A smaller action result does not pay off unless it removes turns. The
-guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
-known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+One model response can request several tools. Each new model request can include earlier results.
+The guidance in `agent/tool-guidance.ts` asks the agent to put known steps in one `run_script`.
+Use `finalSnapshot: false` when the returned value contains all the data the agent needs.
+Keep sign-in and approval steps separate. OpenBot keeps
 `openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
 OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
 
@@ -775,13 +782,18 @@ refusal in `AgentService` stays beside it rather than being folded in: it also c
 | Retry | Same thread and agent, so the same tabs are still reachable. |
 | Restart | Restored from the browser's own state file. A tab loads its page only when a person shows it or an agent uses it, the selected tab too. |
 | Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
-| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. A tab that a page opened does not unload. |
+| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. A tab that a page opened does not unload. Its opener can sleep after the last linked popup closes. |
+| Close the selected tab while the browser is hidden | The replacement stays asleep until a person shows it or an agent uses it. |
 | More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |
 | Profile cleared or deleted | Every tab in that profile is closed, then its data is cleared. |
 | Takeover held | No agent tool touches that tab, `close_tab` included. |
 | Renderer crashed | Stays open. The next browser call loads the page again (see below). |
+
+On desktop, the idle check reads available memory only when a tab can sleep under the shorter
+timeout. Low memory on desktop does not prevent a new tab from opening. A server uses its existing
+memory monitor.
 
 Deleting an agent is the one sweep, and it exists because those tabs are otherwise unreachable: no
 agent passes the owner check for them, and the renderer lists tabs per agent, so they would hold a

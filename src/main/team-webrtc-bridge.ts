@@ -113,7 +113,7 @@ type BridgeCommand =
       privateNetwork?: boolean;
       waitForHost?: boolean;
     }
-  | { type: "prepare-signal"; peerId: string; signalUrl: string }
+  | { type: "prepare-signal"; peerId: string; signalUrl: string; iceTransportPolicy: "all" | "relay" }
   | { type: "move-signal"; peerId: string; signalUrl: string; token: string }
   | { type: "set-private-network"; peerId: string; privateNetwork: boolean }
   | {
@@ -207,7 +207,12 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     signalUrl: string,
   ) {
     yield* this.start();
-    yield* this.#command({ type: "prepare-signal", peerId, signalUrl });
+    yield* this.#command({
+      type: "prepare-signal",
+      peerId,
+      signalUrl,
+      iceTransportPolicy: this.#options.iceTransportPolicy ?? "all",
+    });
   }).bind(this);
 
   readonly disconnect = Effect.fn("TeamWebRtcBridge.disconnect")(function* (this: TeamWebRtcBridge, peerId: string) {

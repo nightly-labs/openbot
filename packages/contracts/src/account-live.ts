@@ -1,4 +1,5 @@
 import { isAccountBookmark } from "./account-bookmark";
+import { parseJsonValue } from "./json-value";
 import type { LiveActivityRelayPush } from "./live-activity-relay";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
@@ -163,7 +164,7 @@ function accountLiveFeatures(value: unknown): AccountLiveFeature[] {
 function parsedRecord(text: unknown): DynamicRecord | null {
   if (!isString(text) || text === ACCOUNT_LIVE_PONG || text === ACCOUNT_LIVE_PING) return null;
   try {
-    const value = JSON.parse(text);
+    const value = parseJsonValue(text);
     return isDynamicRecord(value) ? value : null;
   } catch {
     return null;

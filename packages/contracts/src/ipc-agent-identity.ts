@@ -12,15 +12,34 @@ import { type DynamicRecord, isBoolean, isDynamicRecord, isOneOf, isString } fro
 
 export type AgentModelId = string;
 
-export const AGENT_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
+export const AGENT_REASONING_EFFORTS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "ultra",
+  "persistent",
+] as const;
 export type AgentReasoningEffort = (typeof AGENT_REASONING_EFFORTS)[number];
+
+export const WORKFLOW_REASONING_EFFORTS = AGENT_REASONING_EFFORTS.filter(
+  (effort): effort is Exclude<AgentReasoningEffort, "persistent"> => effort !== "persistent",
+);
+export type WorkflowReasoningEffort = (typeof WORKFLOW_REASONING_EFFORTS)[number];
+
+export function workflowReasoningEfforts(efforts: readonly AgentReasoningEffort[]): WorkflowReasoningEffort[] {
+  return efforts.filter((effort): effort is WorkflowReasoningEffort => effort !== "persistent");
+}
 
 export const LEGACY_AGENT_REASONING_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type LegacyAgentReasoningEffort = (typeof LEGACY_AGENT_REASONING_EFFORTS)[number];
 
 export function legacyReasoningEffort(effort: AgentReasoningEffort): LegacyAgentReasoningEffort {
   if (effort === "none" || effort === "minimal") return "low";
-  return effort === "ultra" ? "max" : effort;
+  return effort === "ultra" || effort === "persistent" ? "max" : effort;
 }
 
 export const AVATAR_HUES = [0, 30, 55, 100, 150, 185, 215, 245, 280, 320] as const;
@@ -86,6 +105,10 @@ export function isReasoningEffort(value: unknown): value is AgentReasoningEffort
   return isOneOf(AGENT_REASONING_EFFORTS, value);
 }
 
+export function isWorkflowReasoningEffort(value: unknown): value is WorkflowReasoningEffort {
+  return isOneOf(WORKFLOW_REASONING_EFFORTS, value);
+}
+
 export const AVATAR_SEED_PATTERN = /^[a-z0-9:-]{1,128}$/;
 
 export function isAvatarSeed(value: unknown): value is string {
@@ -114,6 +137,7 @@ export interface AgentModelOption {
   ultrafastServiceTier?: string;
   listing?: AgentModelListing;
   steersTurns?: boolean;
+  hearsAudio?: boolean;
   workspaceOnlyUnavailable?: boolean;
   inputs?: AgentModelInput[];
 }
@@ -142,6 +166,7 @@ function hasAgentModelOptionFields(value: DynamicRecord): boolean {
       isBoundedString(value.ultrafastServiceTier, INPUT_LIMITS.serviceTier)) &&
     (value.listing === undefined || isOneOf(AGENT_MODEL_LISTINGS, value.listing)) &&
     (value.steersTurns === undefined || isBoolean(value.steersTurns)) &&
+    (value.hearsAudio === undefined || isBoolean(value.hearsAudio)) &&
     (value.inputs === undefined ||
       (Array.isArray(value.inputs) && value.inputs.every((input) => isOneOf(AGENT_MODEL_INPUTS, input))))
   );

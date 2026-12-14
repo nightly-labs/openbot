@@ -87,6 +87,22 @@ export const STORY_CATALOGS: WorkflowCatalogs = {
     { id: "story-channel-launch", name: "launch" },
     { id: "story-channel-support", name: "support" },
   ],
+  email: [
+    {
+      accountId: "story-mail-support",
+      address: "support@northwind.studio",
+      folders: [
+        { path: "INBOX", name: "Inbox" },
+        { path: "Clients/Acme Logistics", name: "Acme Logistics" },
+        { path: "Invoices", name: "Invoices" },
+      ],
+    },
+    {
+      accountId: "story-mail-billing",
+      address: "billing@northwind.studio",
+      folders: [{ path: "INBOX", name: "Inbox" }],
+    },
+  ],
   mediaSize: true,
   agentFiles: true,
   mediaPrice: async (request) => {

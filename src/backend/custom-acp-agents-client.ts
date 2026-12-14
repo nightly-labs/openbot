@@ -832,7 +832,10 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         }),
         Effect.flatMap((response) =>
           customStep(() => {
-            const models = routedModels(config, response.data, response.steersTurns === true);
+            const models = routedModels(config, response.data, {
+              ...(response.steersTurns ? { steersTurns: true } : {}),
+              ...(response.hearsAudio ? { hearsAudio: true } : {}),
+            });
             this.#lastModels.set(config.id, models);
             return models;
           }),
@@ -860,8 +863,11 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 }
 
-function routedModels(config: CustomAgentConfig, data: readonly ModelEntry[], steersTurns: boolean): ModelEntry[] {
-  const steering = steersTurns ? { steersTurns: true } : {};
+function routedModels(
+  config: CustomAgentConfig,
+  data: readonly ModelEntry[],
+  steering: Pick<ModelEntry, "steersTurns" | "hearsAudio">,
+): ModelEntry[] {
   if (data.length === 0) {
     return [{ model: `${config.id}/${CUSTOM_AGENT_DEFAULT_MODEL}`, displayName: config.name, ...steering }];
   }

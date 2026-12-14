@@ -26,6 +26,8 @@ import {
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
+  decodeSetVoiceAudioInput,
+  decodeVoiceAudioSetting,
   type HostAgentLimitInput,
   type HostPersonality,
   type HostSharedInstructions,
@@ -62,6 +64,7 @@ import {
   type ServerAuditLog,
   type ServerAuditName,
   type ServerSummary,
+  type SetVoiceAudioInput,
   UPDATE_RESTART_MODES,
   type UpdateHostIdentityInput,
   type UpdateRestartMode,
@@ -166,6 +169,11 @@ import {
   PROMPT_CACHE_TTL_ROUTES,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import {
+  decodePromptSuggestionsResponse,
+  PROMPT_SUGGESTION_CAPABILITY,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
+import {
   decodeProviderEnvironmentResponse,
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
@@ -176,6 +184,10 @@ import {
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -196,6 +208,7 @@ import type { MediaApprovalCreditsControl } from "../media-approval-credits-pref
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
+import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
@@ -210,6 +223,7 @@ import {
 } from "../server-shared-instructions-preference-store";
 import { parseServerTimezone, type ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import { parseAgentMemoryLimitPreference, parseHostUpdateSettings, parseMemoryReviewPreference } from "./app-inputs";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
@@ -252,6 +266,8 @@ interface HostAdminIpcDependencies {
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  promptSuggestions: PromptSuggestionsControl;
+  voiceAudio: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   googleAppsUsage: GoogleAppsUsageControl;
   contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
@@ -287,6 +303,8 @@ export function hostAdminIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  promptSuggestions,
+  voiceAudio,
   mediaApprovalCredits,
   googleAppsUsage,
   contextCompactionSizes,
@@ -414,6 +432,18 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
     );
+  }
+  function remotePromptSuggestions(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, PROMPT_SUGGESTION_CAPABILITY))
+      throw new Error(sourceText("error.team.promptSuggestionsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodePromptSuggestionsResponse, { method: "POST", body }),
+    );
+  }
+  function remoteVoiceAudio(serverId: string, route: string, body: SetVoiceAudioInput | Record<string, never>) {
+    if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
+      throw new Error(sourceText("error.team.voiceAudioUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeVoiceAudioSetting, { method: "POST", body }));
   }
   function remoteMediaApprovalCredits(serverId: string, route: string, body: MediaApprovalCreditsUpdate) {
     if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY))
@@ -761,6 +791,22 @@ export function hostAdminIpcHandlers({
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
       }),
+      getPromptSuggestions: scopedQueryHandler({
+        local: () => promptSuggestions.get(),
+        remote: (serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.settings, {}),
+      }),
+      setPromptSuggestions: scopedHandler(parsePromptSuggestions, {
+        local: (enabled) => runCauseEffect(promptSuggestions.set(enabled)),
+        remote: (enabled, serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.update, { enabled }),
+      }),
+      getVoiceAudio: scopedQueryHandler({
+        local: () => voiceAudio.read(),
+        remote: (serverId) => remoteVoiceAudio(serverId, VOICE_MESSAGE_AUDIO_ROUTES.settings, {}),
+      }),
+      setVoiceAudio: scopedHandler(decodeSetVoiceAudioInput, {
+        local: (change) => runCauseEffect(voiceAudio.set(change)),
+        remote: (change, serverId) => remoteVoiceAudio(serverId, VOICE_MESSAGE_AUDIO_ROUTES.update, change),
+      }),
       getMediaApprovalCredits: scopedQueryHandler({
         local: () => mediaApprovalCredits.get(),
         remote: (serverId) => remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.settings, {}),
@@ -865,6 +911,11 @@ function parseClaudeUserSetup(value: unknown): boolean {
 
 function parseCacheExpiryCompaction(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
+  return value;
+}
+
+function parsePromptSuggestions(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid prompt suggestions setting.");
   return value;
 }
 

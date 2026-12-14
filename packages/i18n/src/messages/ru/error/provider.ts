@@ -493,6 +493,8 @@ export const messages = {
     "{provider} заблокировал это сообщение из-за своих правил безопасности. Если {provider} блокирует и ваши следующие сообщения, начните новый чат.",
   "error.provider.codexAudioRefused":
     "Эта модель не может слушать аудио, поэтому она не приняла звук в этом чате. OpenBot начал новый сеанс Codex с историей чата. Чтобы продолжить, отправьте запрос снова и попросите агента работать без звука. Чтобы проверить звук, выберите в меню моделей агента модель, которая может слушать аудио.",
+  "error.provider.codexAudioUnreadable":
+    "Модель не смогла прочитать звук в этом чате. OpenBot начал новый сеанс Codex с историей чата. Попробуйте снова. Если вы отправили аудиофайл, отправьте другой.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex не смог загрузить настройки вашего аккаунта ChatGPT, поэтому агент остановился. Повторите попытку. Если он снова остановится, выберите «Переподключить» для ChatGPT в разделе «Настройки сервера → Провайдеры».",
   "error.provider.imageTooSmall":
@@ -530,6 +532,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Вход прервался до завершения.",
   "error.provider.geminiNoBrowserUseCode":
     "На этом компьютере нет браузера для входа в Google. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Выберите «Добавить аккаунт по коду», откройте ссылку на любом устройстве, затем вставьте код.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini не удалось открыть страницу входа. Установите браузер и xdg-utils, затем подключитесь из сеанса рабочего стола на этом хосте. Сервер без рабочего стола не может завершить этот вход.",
   "error.provider.geminiBrowserOpenFailed":
@@ -616,6 +622,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Этого аккаунта {provider} нет на этом компьютере. Обновите список и повторите попытку.",
   "error.provider.accountAlreadyAdded": "Этот аккаунт {provider} уже подключён.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google выполнил вход в аккаунт {provider}, который уже подключён. Google использует аккаунт, в который вы вошли в браузере. Чтобы добавить другой аккаунт, выберите «Добавить аккаунт по коду», а затем аккаунт на странице Google.",
   "error.provider.accountDefault": "Первый аккаунт {provider} нельзя удалить.",
   "error.provider.accountUsesKey":
     "Этот аккаунт {provider} использует сохранённый API-ключ и не имеет входа. Измените ключ в Настройки сервера → Провайдеры.",
@@ -677,6 +685,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Неподдерживаемый запрос сервера Muse.",
   "error.provider.museConnectionFailed":
     "Не удалось подключиться к Muse. Возобновите диалог, чтобы восстановить его сохранённую историю.",
+  "error.provider.museChatStopped": "Muse остановился во время этого ответа. Отправьте сообщение ещё раз.",
   "error.provider.museUnknownSession": "Неизвестная сессия Muse.",
   "error.provider.museInvalidToolResult": "Некорректный результат инструмента OpenBot.",
   "error.provider.museMcpRequired": "Muse должен поддерживать серверы MCP для сессии.",
@@ -703,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "Чтобы продолжить, войдите в Muse на компьютере-хосте.",
   "error.provider.inceptionSignIn": "Чтобы продолжить, добавьте ключ API Inception.",
   "error.provider.deepseekSignIn": "Добавьте ключ API DeepSeek, чтобы продолжить.",
+  "error.provider.openrouterKeyLimit":
+    "Этот запрос превышает лимит расходов для сохранённого ключа API OpenRouter. Проверьте лимит на странице Keys в OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Активные запросы достигли временного лимита расходов OpenRouter. Подождите немного и повторите попытку.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter отклонил этот запрос. В OpenRouter проверьте лимит ключа API в разделе Keys и баланс в разделе Credits. Можно также попробовать более дешёвую модель.",
   "error.provider.openrouterSignIn": "Добавьте ключ API OpenRouter, чтобы продолжить.",
   "error.provider.trustedrouterSignIn": "Добавьте ключ API TrustedRouter, чтобы продолжить.",
   "error.provider.terminalLoginFailed":

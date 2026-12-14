@@ -502,6 +502,8 @@ export const messages = {
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. {provider} sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın.",
   "error.provider.codexAudioRefused":
     "Bu model ses dinleyemez, bu yüzden bu sohbetteki sesi kabul etmedi. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Devam etmek için isteğinizi yeniden gönderin ve ajandan ses olmadan çalışmasını isteyin. Sesi kontrol etmek için ajanın model menüsünde ses dinleyebilen bir model seçin.",
+  "error.provider.codexAudioUnreadable":
+    "Model bu sohbetteki sesi okuyamadı. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Tekrar deneyin. Bir ses dosyası gönderdiyseniz, başka bir dosya gönderin.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex, ChatGPT hesabınızın ayarlarını yükleyemediği için ajan durdu. Tekrar deneyin. Yine durursa Sunucu ayarları → Sağlayıcılar bölümünde ChatGPT için Yeniden bağlan'ı seçin.",
   "error.provider.imageTooSmall":
@@ -539,6 +541,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Oturum açma, tamamlanmadan durdu.",
   "error.provider.geminiNoBrowserUseCode":
     "Bu bilgisayarda Google ile oturum açmak için tarayıcı yok. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla hesap ekle”yi seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini oturum açma sayfasını açamadı. Bir tarayıcı ve xdg-utils yükleyin, ardından bu ana makinede bir masaüstü oturumundan bağlanın. Masaüstü olmayan bir sunucu bu oturum açma işlemini tamamlayamaz.",
   "error.provider.geminiBrowserOpenFailed":
@@ -623,6 +629,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} en fazla {limit} hesap destekler.",
   "error.provider.accountNotFound": "Bu {provider} hesabı bu bilgisayarda yok. Yenileyip tekrar deneyin.",
   "error.provider.accountAlreadyAdded": "Bu {provider} hesabı zaten bağlı.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google, zaten bağlı olan bir {provider} hesabıyla oturum açtı. Google, web tarayıcısında oturum açık olan hesabı kullanır. Başka bir hesap eklemek için Kodla hesap ekle'yi seçin, ardından Google sayfasında hesabı seçin.",
   "error.provider.accountDefault": "İlk {provider} hesabı kaldırılamaz.",
   "error.provider.accountUsesKey":
     "Bu {provider} hesabı kayıtlı API anahtarını kullanır ve oturum açma içermez. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde değiştirin.",
@@ -683,6 +691,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Desteklenmeyen Muse sunucu isteği.",
   "error.provider.museConnectionFailed":
     "Muse bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
+  "error.provider.museChatStopped": "Muse bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
   "error.provider.museUnknownSession": "Bilinmeyen Muse oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
   "error.provider.museMcpRequired": "Muse oturum MCP sunucularını desteklemelidir.",
@@ -709,6 +718,12 @@ export const messages = {
   "error.provider.museSignIn": "Devam etmek için ana makinede Muse'da oturum açın.",
   "error.provider.inceptionSignIn": "Devam etmek için bir Inception API anahtarı ekleyin.",
   "error.provider.deepseekSignIn": "Devam etmek için bir DeepSeek API anahtarı ekleyin.",
+  "error.provider.openrouterKeyLimit":
+    "Bu istek kayıtlı OpenRouter API anahtarının harcama sınırını aşıyor. OpenRouter'da Keys sayfasından sınırı kontrol edin.",
+  "error.provider.openrouterInFlightBudget":
+    "Etkin istekleriniz OpenRouter'ın geçici harcama sınırına ulaştı. Biraz bekleyip tekrar deneyin.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter bu isteği reddetti. OpenRouter'da Keys bölümünden API anahtarının sınırını, Credits bölümünden bakiyenizi kontrol edin. Daha ucuz bir model de deneyebilirsiniz.",
   "error.provider.openrouterSignIn": "Devam etmek için bir OpenRouter API anahtarı ekleyin.",
   "error.provider.trustedrouterSignIn": "Devam etmek için bir TrustedRouter API anahtarı ekleyin.",
   "error.provider.terminalLoginFailed":

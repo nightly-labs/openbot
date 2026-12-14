@@ -25,7 +25,6 @@ import {
 import { appLockEnabled, PIN_LENGTH } from "@/features/app-lock/model/app-lock-storage";
 import { type DeviceUnlockKind, deviceUnlockKind } from "@/features/app-lock/model/device-unlock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { showSessionNotice } from "@/features/auth/model/session-notice";
 import { BloubBlock } from "@/shared/components/bloub-stage/bloub-block";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { SaveError } from "@/shared/components/save-error";
@@ -176,26 +175,22 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
     return () => clearInterval(timer);
   }, [blockedUntil]);
 
-  const signOutNow = useCallback(
-    async (afterTooManyAttempts: boolean) => {
-      setBusy(true);
-      try {
-        await forgetAppLockAndSignOut(signOut);
-        if (afterTooManyAttempts) showSessionNotice("tooManyPins");
-      } catch {
-        setMessage(t("mobile.auth.error.signOutUnconfirmed"));
-        void haptics.notification("error");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [signOut, t],
-  );
+  const signOutNow = useCallback(async () => {
+    setBusy(true);
+    try {
+      await forgetAppLockAndSignOut(signOut);
+    } catch {
+      setMessage(t("mobile.auth.error.signOutUnconfirmed"));
+      void haptics.notification("error");
+    } finally {
+      setBusy(false);
+    }
+  }, [signOut, t]);
 
   const confirmSignOut = () =>
     Alert.alert(t("mobile.appLock.lock.signOutTitle"), t("mobile.appLock.lock.signOutBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("mobile.appLock.lock.signOut"), style: "destructive", onPress: () => void signOutNow(false) },
+      { text: t("mobile.appLock.lock.signOut"), style: "destructive", onPress: () => void signOutNow() },
     ]);
 
   const promptDevice = useCallback(async () => {
@@ -230,7 +225,7 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
             : t("mobile.appLock.lock.wrongPin"),
         );
       } else if (result === "tooManyAttempts") {
-        await signOutNow(true);
+        await signOutNow();
       } else if (result === "unavailable") {
         setMessage(t("mobile.appLock.lock.pinMissing"));
       } else if (result === "failed") {

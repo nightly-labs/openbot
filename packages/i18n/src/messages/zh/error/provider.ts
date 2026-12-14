@@ -445,6 +445,8 @@ export const messages = {
     "{provider} 因其安全规则拦截了此消息。如果 {provider} 也拦截你后续的消息，请开始新对话。",
   "error.provider.codexAudioRefused":
     "此模型无法收听音频，因此未接受此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。要继续，请重新发送你的请求，并让智能体在不使用声音的情况下工作。要检查声音，请在智能体的模型菜单中选择一个可以收听音频的模型。",
+  "error.provider.codexAudioUnreadable":
+    "模型无法读取此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。请重试。如果你发送了音频文件，请换一个文件。",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex 无法加载你的 ChatGPT 账户设置，因此助手已停止。请重试。如果它再次停止，请在“服务器设置 → 服务商”中为 ChatGPT 选择“重新连接”。",
   "error.provider.imageTooSmall":
@@ -481,6 +483,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "登录在完成前已中止。",
   "error.provider.geminiNoBrowserUseCode":
     "这台电脑没有可用于 Google 登录的浏览器。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 只能在运行它的电脑上显示登录页面。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini 只能在运行它的电脑上显示登录页面。请选择“用验证码添加账号”，在任意设备上打开链接，然后粘贴验证码。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini 无法打开登录页面。请安装浏览器和 xdg-utils，然后在这台主机的桌面会话中连接。没有桌面的服务器无法完成此登录。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 无法在浏览器中打开登录页面。请检查默认浏览器，然后重新连接。",
@@ -549,6 +555,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多可以保存 {limit} 个账户。",
   "error.provider.accountNotFound": "这台电脑上没有此 {provider} 账户。请刷新后重试。",
   "error.provider.accountAlreadyAdded": "此 {provider} 账户已连接。",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google 使用了已连接的 {provider} 账户登录。Google 会使用你在网页浏览器中登录的账户。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
   "error.provider.accountDefault": "无法移除第一个 {provider} 账户。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",
@@ -599,6 +607,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse 需要保留会话历史。",
   "error.provider.museRequestUnsupported": "Muse 服务器请求不受支持。",
   "error.provider.museConnectionFailed": "Muse 连接失败。请恢复该对话，以找回它已保存的历史。",
+  "error.provider.museChatStopped": "Muse 在这次回复中停止了。请重新发送你的消息。",
   "error.provider.museUnknownSession": "找不到这个 Muse 会话。",
   "error.provider.museInvalidToolResult": "OpenBot 工具结果无效。",
   "error.provider.museMcpRequired": "Muse 需要支持会话级别的 MCP 服务器。",
@@ -624,6 +633,11 @@ export const messages = {
   "error.provider.museSignIn": "请在主机电脑上登录 Muse 后继续。",
   "error.provider.inceptionSignIn": "请添加 Inception API 密钥后继续。",
   "error.provider.deepseekSignIn": "请添加 DeepSeek API 密钥以继续。",
+  "error.provider.openrouterKeyLimit":
+    "此请求超出了已保存的 OpenRouter API 密钥的消费限额。请在 OpenRouter 的 Keys 页面查看限额。",
+  "error.provider.openrouterInFlightBudget": "正在处理的请求已达到 OpenRouter 的临时消费限额。请稍后重试。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter 拒绝了此请求。请在 OpenRouter 的 Keys 页面查看 API 密钥限额，在 Credits 页面查看余额。你也可以尝试费用更低的模型。",
   "error.provider.openrouterSignIn": "请添加 OpenRouter API 密钥以继续。",
   "error.provider.trustedrouterSignIn": "请添加 TrustedRouter API 密钥以继续。",
   "error.provider.terminalLoginFailed": "无法打开登录终端。请在此主机上打开提供商的 CLI 并在那里登录，然后刷新提供商。",

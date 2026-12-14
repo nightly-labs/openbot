@@ -209,7 +209,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "ความอิ่มตัว",
   "mobile.settings.appearance.messageColorLightness": "ความสว่าง",
   "mobile.settings.appearance.messageColorFooter":
-    "เมื่อใช้ สีของเอเจนต์ ข้อความของคุณในแชทเอเจนต์จะใช้สีของเอเจนต์นั้น เมื่อใช้ สีที่กำหนดเอง ข้อความของคุณในทุกแชทจะใช้สีที่คุณเลือก สีตัวอักษรจะเปลี่ยนเพื่อให้ยังอ่านได้ง่าย",
+    "เมื่อใช้ สีของเอเจนต์ ข้อความของคุณในแชทเอเจนต์จะใช้สีของเอเจนต์นั้น เมื่อใช้ สีที่กำหนดเอง ข้อความของคุณในทุกแชทจะใช้สีที่คุณเลือก สีที่กำหนดเองคือสีแชทของบัญชีคุณ อุปกรณ์อื่นของคุณและผู้คนบนเซิร์ฟเวอร์ของคุณจะเห็นสีนี้ด้วย สีตัวอักษรจะเปลี่ยนเพื่อให้ยังอ่านได้ง่าย",
   "mobile.settings.appearance.bubbleStyle": "สไตล์บับเบิล",
   "mobile.settings.appearance.bubbleStyleSolid": "ทึบ",
   "mobile.settings.appearance.bubbleStyleTint": "โปร่งแสง",
@@ -692,13 +692,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "ลบเซิร์ฟเวอร์เสียงไม่สำเร็จ",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot สตรีมเสียงพูดของคุณไปยัง ElevenLabs ด้วยโทเค็นแบบใช้ครั้งเดียว และ ElevenLabs จะเรียกเก็บเงินจากบัญชีของคุณ คีย์จะอยู่บนโทรศัพท์เครื่องนี้",
-  "mobile.settings.agents.title": "เอเจนต์",
-  "mobile.settings.agents.serversFooter": "เลือกเซิร์ฟเวอร์ ที่นี่จะแสดงเฉพาะเซิร์ฟเวอร์ที่คุณเป็นเจ้าของหรือผู้ดูแล",
   "mobile.settings.agents.offline": "เชื่อมต่อกับเซิร์ฟเวอร์นี้เพื่อเปลี่ยนการตั้งค่าเอเจนต์",
   "mobile.settings.agents.loadFailed": "อ่านข้อมูลเอเจนต์ไม่สำเร็จ",
   "mobile.settings.agents.defaults": "ค่าเริ่มต้น",
-  "mobile.settings.agents.defaultsFooter": "เอเจนต์จะใช้ค่าเริ่มต้นเหล่านี้ เว้นแต่คุณจะเปลี่ยนสำหรับเอเจนต์นั้น",
-  "mobile.settings.agents.value": "ค่าเริ่มต้น: {value}",
   "mobile.settings.agents.on": "เปิด",
   "mobile.settings.agents.off": "ปิด",
   "mobile.settings.agents.count": "เปิด {on} จาก {total}",

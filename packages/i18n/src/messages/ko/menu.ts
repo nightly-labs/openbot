@@ -22,6 +22,7 @@ export const messages = {
     "OpenBot을 종료하면 에이전트가 멈춰요. 작업이 끝나도록 계속 실행해 두세요. 창을 다시 보려면 OpenBot을 여세요.",
   "menu.closeKeepRunning": "계속 실행",
   "menu.trayOpen": "OpenBot 열기",
+  "menu.trayToggle": "OpenBot 표시 또는 숨기기",
   "menu.trayQuit": "OpenBot 종료",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "컴퓨터 제어",

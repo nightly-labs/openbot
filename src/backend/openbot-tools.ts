@@ -7,6 +7,8 @@ import {
 } from "@openbot/contracts/chat-visual";
 import {
   BUG_REPORT_AREAS,
+  BUG_REPORT_FREQUENCIES,
+  BUG_REPORT_REGRESSIONS,
   BUG_REPORT_SEVERITIES,
   FEATURE_REQUEST_TYPES,
   FEEDBACK_FINDERS,
@@ -29,6 +31,7 @@ import { addAgentFoldersToolSchema } from "./agent/agent-folders-tool";
 import { interruptAgentToolSchema } from "./agent/agent-interrupt-tool";
 import { setBrowserProfileToolSchema } from "./agent/browser-profile-tool";
 import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchema } from "./agent/channel-agent-tools";
+import { USER_COMPUTER_ACTIONS, USER_COMPUTER_TOOL } from "./agent/client-computer-tools";
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
@@ -36,6 +39,7 @@ import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agen
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
+import { EMAIL_TOOL_DEFINITIONS } from "./agent/email-tool";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -114,6 +118,19 @@ const VISUAL_PAGE_ACTIONS = [
   "On click, openbotPage.sendMessage(text) drafts a message for the user to send.",
   `openbotPage.setContext(text) on click quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check window.openbotPage first: mobile runs scripts without it. Full screen and image zoom are built in.`,
 ].join(" ");
+
+const userComputerToolShape = {
+  action: z.enum(USER_COMPUTER_ACTIONS),
+  machine: z.string().optional().describe("Computer name, if they share more than one."),
+  command: z.string().optional().describe("run: the shell command."),
+  cwd: z.string().optional().describe("run: working folder; default home."),
+  timeoutMs: z.number().int().optional().describe("run: 1000-600000; default 120000."),
+  path: z.string().optional().describe("File or folder; ~ is home."),
+  text: z.string().optional().describe("write_file: the text."),
+  append: z.boolean().optional().describe("write_file: add at the end."),
+  target: z.string().optional().describe("open: a URL or path."),
+  name: z.string().optional().describe("rename_machine: the new name."),
+};
 
 export const htmlRenderToolSchema = z.object({
   html: z.string().min(1).max(CHAT_VISUAL_HTML_LIMIT).describe("A complete, self-contained HTML document."),
@@ -340,6 +357,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   ...WORKFLOW_TOOL_DEFINITIONS,
   WORKFLOW_ANSWER_TOOL_DEFINITION,
   ...CRM_TOOL_DEFINITIONS,
+  ...EMAIL_TOOL_DEFINITIONS,
   ...CREDIT_MEDIA_TOOL_DEFINITIONS,
   ...MCP_SERVER_TOOL_DEFINITIONS,
   {
@@ -434,6 +452,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "Capture one display, one window, or a region of one display of this computer, and get the image. The user approves each capture first, and sees the image in this conversation. In a channel, each member who reads the channel sees it. Call list_capture_sources first to get ids and bounds. A region uses desktop points.",
     shape: captureScreenToolShape,
+  },
+  {
+    name: USER_COMPUTER_TOOL,
+    description:
+      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers. They may approve each action.",
+    shape: userComputerToolShape,
   },
   {
     name: "web_search",
@@ -714,13 +738,13 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: START_TASK_TOOL,
     description:
-      "Start a task: a separate conversation of yours that runs beside this chat, at the same time, with its own context. The brief is its first message: write everything it needs, because it does not see this chat. Its final answer comes back to this chat as a task report. Only your own chat can start a task.",
+      "Start a task: a thread of yours, with its own context, that the user sees in Threads. Use it for background work and topics the user comes back to, not your own subagents. Its brief must stand alone: it does not see this chat. Its final answer shows here. Only your own chat can start a task.",
     shape: startTaskToolSchema.shape,
   },
   {
     name: MESSAGE_TASK_TOOL,
     description:
-      "Send a follow-up to a task that you started. It runs after the task's current turn, and its answer comes back as a task report. An archived task opens again.",
+      "Send a follow-up to a task you started, such as more work on its topic. It runs after its current turn; its answer shows here. An archived task opens again.",
     shape: messageTaskToolSchema.shape,
   },
   {
@@ -892,45 +916,37 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_feedback",
     description:
-      "Send a bug report or a feature idea for OpenBot itself as a public GitHub issue. OpenBot adds the version, system, model and errors. The user reads the text and approves it before it is sent.",
+      "Preview an OpenBot bug or idea in English for public GitHub submission. OpenBot adds diagnostics. The user approves. For bugs you find, set found_by=agent and verification. Omit unknowns.",
     shape: {
-      kind: z
-        .enum(["bug", "idea"])
-        .describe(
-          "bug: something in OpenBot does not work. idea: a feature request or another change that the user wants.",
-        ),
-      title: z.string().min(1).max(200).describe("A short summary in English, no prefix: the feature and the symptom."),
-      text: z
+      kind: z.enum(["bug", "idea"]),
+      title: z
         .string()
         .min(1)
-        .max(1000)
-        .describe(
-          "In one to three plain sentences, always in English. For a bug: what went wrong and what the user expected, with the exact error text. For an idea: what the user wants OpenBot to do.",
-        ),
+        .max(200)
+        .describe("Short summary. For bugs name the operation, symptom and error code. No prefix or private data."),
+      text: z.string().min(1).max(1000).describe("Expected and actual behavior with exact error, or desired feature."),
       details: z
         .string()
         .min(1)
         .max(1000)
+        .describe("Numbered steps taken and last working version if known, or problem the idea solves.")
+        .optional(),
+      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only.").optional(),
+      area: z.enum(BUG_REPORT_AREAS).optional(),
+      severity: z.enum(BUG_REPORT_SEVERITIES).optional(),
+      occurrences: z.number().int().positive().describe("Exact count. Twice means 2, omit frequency.").optional(),
+      frequency: z.enum(BUG_REPORT_FREQUENCIES).describe("Only if explicit. Never infer from count.").optional(),
+      regression: z.enum(BUG_REPORT_REGRESSIONS).describe("Did it work before?").optional(),
+      verification: z
+        .enum(["observed", "reproduced", "at_risk", "external", "uncertain"])
         .describe(
-          "In English. For a bug: what the user did before it, as short numbered steps. For an idea: the problem that it solves. Leave it out when you do not know.",
+          "observed for a direct mismatch, reproduced after a safe check, at_risk for a crash or possible lost work.",
         )
         .optional(),
-      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only. Your choice from the chat.").optional(),
-      area: z.enum(BUG_REPORT_AREAS).describe("Bugs only, when the chat makes it clear.").optional(),
-      severity: z.enum(BUG_REPORT_SEVERITIES).describe("Bugs only, when the chat makes it clear.").optional(),
-      found_by: z
-        .enum(FEEDBACK_FINDERS)
-        .describe(
-          "Default user. agent: you found it yourself; send that unasked only when OpenBot fails again after one retry, not for the user's code, network, accounts or provider limits.",
-        )
-        .optional(),
-      surface: z.enum(FEEDBACK_SURFACES).describe("Where the user saw it, when the chat makes it clear.").optional(),
-      same_as: z
-        .number()
-        .int()
-        .positive()
-        .describe("A similar issue that is the same problem. The report becomes a comment on it.")
-        .optional(),
+      operation: z.string().max(80).describe("Exact failed OpenBot tool name without arguments.").optional(),
+      found_by: z.enum(FEEDBACK_FINDERS).optional(),
+      surface: z.enum(FEEDBACK_SURFACES).optional(),
+      same_as: z.number().int().positive().describe("Comment on this matching open issue.").optional(),
     },
   },
   {

@@ -232,10 +232,14 @@ try {
   const compareExtraNew = await listMembers(COMPARE, "b", "h-compare");
   await call(OFF, { op: "revoke-d1", membershipId: membershipId("h-compare", "c"), revokedAt: revokedAt - 120_000 });
   const compareExtra = await listMembers(COMPARE, "c", "h-compare");
+  await call(OFF, { op: "add-d1", hostId: "h-compare", userId: "e", updatedAt: Date.now() });
+  const compareMissingNew = await listMembers(COMPARE, "e", "h-compare");
+  await call(OFF, { op: "add-d1", hostId: "h-compare", userId: "e", updatedAt: Date.now() - 120_000 });
+  const compareMissing = await listMembers(COMPARE, "e", "h-compare");
   const compareAfter = await objectState("h-compare");
   const counts = (await call(OFF, { op: "flush-counts" })).counts ?? {};
   check(
-    "compare: the answer and the D1 role checks stay as in off, the object is asked, the counter sink gets the differences, and a recent removal counts as extra.new",
+    "compare: the answer and the D1 role checks stay as in off, the object is asked, the counter sink gets the differences, a recent removal counts as extra.new, and a recent add counts as missing.new",
     compareUnsynced.ok &&
       compareSync.ok &&
       compareSame.ok &&
@@ -247,19 +251,25 @@ try {
       roleChecks(compareDiff) === 1 &&
       denied(compareExtraNew) &&
       denied(compareExtra) &&
-      compareAfter.membershipReads - compareBefore.membershipReads === 5 &&
+      compareMissingNew.ok &&
+      compareMissing.ok &&
+      compareAfter.membershipReads - compareBefore.membershipReads === 7 &&
       compareAfter.rowsWritten === compareBefore.rowsWritten &&
       (counts["membership.compare.unsynced"] ?? 0) >= 1 &&
       (counts["membership.compare.same"] ?? 0) >= 2 &&
       (counts["membership.compare.diff.role"] ?? 0) >= 1 &&
       (counts["membership.compare.extra.new"] ?? 0) >= 1 &&
-      (counts["membership.compare.extra"] ?? 0) >= 1,
+      (counts["membership.compare.extra"] ?? 0) >= 1 &&
+      (counts["membership.compare.missing.new"] ?? 0) >= 1 &&
+      (counts["membership.compare.missing"] ?? 0) >= 1,
     {
       sameMembers: summary(compareSame),
       sameOwner: summary(compareOwner),
       differentRole: summary(compareDiff),
       removedNow: summary(compareExtraNew),
       removedBefore: summary(compareExtra),
+      addedNow: summary(compareMissingNew),
+      addedBefore: summary(compareMissing),
       objectReads: compareAfter.membershipReads - compareBefore.membershipReads,
       objectRowsWritten: compareAfter.rowsWritten - compareBefore.rowsWritten,
       counts,

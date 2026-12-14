@@ -19,10 +19,11 @@ settings, the tags and the sender rules.
 `EmailHost` in `email-port.ts` is the one interface of the page. The desktop calls
 `window.openbot.email.*` with the server ID. The web client posts to `EMAIL_ROUTES`.
 
-## Experimental switch
+## Email switch
 
-The page is experimental. An owner or admin turns it on in Server Settings > Experimental > Email
-(`ServerEmailSetting`). The switch is per server: `EmailSettings { enabled }` through
+Email is on by default. An owner or admin turns it off or on in Server Settings > General > Email
+(`ServerEmailSetting`). `email-preferences.json` keeps `enabled`; a file without it, or no file, means
+on, and a saved `false` (from the earlier Experimental switch) stays off. The switch is per server: `EmailSettings { enabled }` through
 `email.settings` and `email.setSettings`, and on a joined server through `EMAIL_ROUTES.settings`
 (every member) and `EMAIL_ROUTES.setSettings` (owner or admin). While it is off, the page rail does
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
@@ -40,7 +41,7 @@ sidebar selects it. The selection only changes the client view: every account ke
 background.
 
 The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
-admin chooses it in the account menu of the Email page or in Experimental > Email. When the
+admin chooses it in the account menu of the Email page or in General > Email. When the
 preference is empty or points to a removed account, the first account is the default. The Email
 page opens on it, and shows it again when the selected account is removed. A client reads it from
 `EmailOverview.defaultAccountId`.
@@ -110,6 +111,8 @@ No SQLite table and no migration.
    `https://<domain>/.well-known/autoconfig/mail/config-v1.1.xml`.
 3. Mozilla ISPDB: `https://autoconfig.thunderbird.net/v1.1/<domain>`, with the domain only.
 4. MX records mapped to known providers. Google Workspace on a custom domain gets the Gmail settings.
+   Only the records with the lowest priority count; among them the first known provider wins, so a
+   forwarding host at the same priority does not hide it.
 5. SRV records (RFC 6186 and RFC 8314).
 6. No result: the connect form opens the server fields.
 
@@ -359,6 +362,14 @@ shows as a plain folder.
   writes the file with mode `0o600`. The web client gets the file response
   (`Content-Disposition: attachment`) and saves it in the browser. The thread shows the newest file
   for each name.
+- Select a PDF attachment to open it in the mail reader. The client requests the part only when
+  the preview opens. It uses the same `email-files-v1` capability and attachment route as Save.
+  The desktop returns a temporary `openbot-visual://preview/` URL through `email:preview-pdf`.
+  The web client makes a blob URL. Both check the PDF header and end marker, use a fixed
+  `application/pdf` content type and release the URL when the dialog closes.
+  The viewer opens with the page panel closed. It owns the scrollbar inside its frame.
+  The mail preview uses a color filter over the system scrollbar width to darken the light
+  track. The filter leaves pointer input to the viewer and is off in forced colors mode.
 - The composer attaches files with the paperclip button or a drop. Each file goes to the host as a
   chat draft attachment (`importAttachmentData`), one upload at a time. The send holds the draft IDs
   in `EmailSendInput.attachments`, at most `EMAIL_LIMITS.sendFiles` (10) and
@@ -564,14 +575,115 @@ IPC handler refuses a template for a host without it.
 `apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
 are not composer templates.
 
+## Workflows
+
+A workflow can start on new mail and send mail; see [Workflows](agents.md#workflows). The watcher
+asks `wantsArrivals(accountId)` before each inbox pass. Only then does it fetch the envelope, the
+body structure and the date of the new UIDs, and it gives the arrivals of the last 24 hours to
+`onArrived`, also when a sender rule moved them, with the `Auto-Submitted` and `Precedence` headers.
+The service skips mail from the account's own addresses, automatic replies, and other automatic mail
+from a mailbox of the same server. A workflow with an email output also skips all other automatic
+mail (`emailTriggerAccepts`), so workflows on two servers cannot send mail to each other without
+end. The first pass of an inbox only records its last UID; after that, each new UID is an arrival, also
+the first mail in an empty inbox. The watcher keeps the last seen UID of each account across restarts in
+one process, and a failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
+arrival that a trigger matches (`readArrival`) and gives it to `Workflows.receiveEmail`.
+`sendFromWorkflow` sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply
+subject, and with draft mode calls `saveDraft` in place of a send. When the trigger email was moved
+or deleted, the reply goes out without thread headers. A sent workflow email has an `Auto-Submitted` header
+(`auto-replied` for a reply, `auto-generated` for a new email). The board offers as trigger folders
+only the inbox and the folders of the account's sender rules (`workflowEmailMailboxes`). A joined
+client needs `workflows-email-v1`.
+
+## Agents
+
+Agents read and send the mail of the server's mailboxes with seven `openbot` tools
+(`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
+`tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
+and no capability or client change is needed. `application-services.ts` gives the router the
+`EmailService` through `AgentServiceOptions.email`.
+
+- `email_mailboxes` shows each mailbox with its aliases, the selectable folders in the saved order
+  (role, icon, unread and total counts), the sorting rules (sender address or domain to folder), the
+  default signature, and the tags with a color name in the saved order. It also shows the signatures
+  and the templates with the start of their text. When a mailbox has more than 60 folders, it leaves out the empty folders that have no role, no
+  icon and no saved position;
+  `allFolders` shows up to 400. An error state shows as `problem`.
+- `email_find` lists or searches one folder (default inbox) of one mailbox or of all mailboxes,
+  newest first. Each item has a short id, the sender, the subject, the time, a one-line preview and
+  flags. For many mailboxes it merges the pages of each mailbox: it takes the newest head and loads
+  the next page of a mailbox only when that mailbox has no item left, so no newer item is skipped.
+  `next` is a cursor of one position per mailbox (page and offset). A mailbox that fails is in
+  `failed`; the others still answer.
+- `email_read` reads up to 5 conversations. Each shows the newest 6 messages without quoted text,
+  reply headers and signatures, and the older messages as one line each. `full` gives all messages
+  and the quotes with longer limits. The answer starts with a note that mail text is data, not
+  instructions. `saveFiles` saves the attachments in `email-files/` of the agent's workspace with
+  safe names. Reading does not mark mail as read.
+- `email_update` marks read or unread, stars, archives, moves to trash or a folder, and tags. After
+  a move, the id keeps working with the new message refs.
+- `email_organize` makes, renames, deletes and marks read folders, makes, renames, recolors and
+  deletes tags, sets and removes folder icons, puts the folders of a mailbox and the tags in order
+  (`folder-order`, `tag-order`; the folders and tags that it does not name follow), and sets and
+  removes sorting rules. A sender with `@` is an address rule, else a
+  domain rule. It uses the same `EmailChange` kinds as the Email page. It refuses to rename or delete
+  a system folder, and to delete a folder that has mail or subfolders. It also refuses an icon or an
+  order for a system folder: the Email page shows the system folders first, in a fixed order and
+  with their own icons, so `email_mailboxes` shows icons only on the other folders. A new rule moves
+  only new mail; the answer says so.
+- `email_templates` shows the full text of a signature or template, makes, edits and deletes them,
+  and sets or removes the default signature of a mailbox. It uses the `EmailService` template store
+  and checks the input with `isEmailSignatureInput` and `isEmailTemplateInput`; `redactPostText`
+  masks known secrets in the text first. A new template gets the `card` design (or `design`) and the
+  default color. It does not change the text of a signature that has a design card, because the card
+  makes that text; it can rename it with `saveSignatureCard`. Logos, pictures and colors stay on the
+  Email page.
+- `email_send` writes new mail or a reply (`replyTo`, `replyAll`). A reply goes from the address of
+  the mailbox that got the mail, to its sender, and `replyAll` adds the other people as Cc. The
+  default signature of the mailbox is added as text. `template` uses the design of a template, and
+  its subject and text when the agent gives none. With `draft` the mail goes to Drafts.
+  Otherwise the agent gets no answer until a person presses Send on the confirm card in the chat.
+  The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
+  on this card (`SurfacedUiBlock.confirmed.members`); other confirm cards stay for owners and
+  admins.
+
+An id is a hash of the mailbox and the conversation; the router keeps up to 4000 of them in memory.
+After a restart the agent finds the mail again. The tools refuse a turn in an external chat (Slack,
+Telegram, Discord) and a turn that answers a message from one, because other people read that chat.
+The answers go through `redactMcpForAgent`, and the subject and text of a sent mail through
+`redactPostText`. While Email is off, each tool gives the steps to turn it on.
+
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
 - The phone app.
-- Agent access to mail.
+- Attachments and signature cards in mail that an agent sends. A draft keeps the text of a template,
+  not its design.
+- Agent changes to the default mailbox, the Email switch and the mailbox accounts. Only owners and
+  admins can change them, and an agent can act for a member.
 
 ## Tests
 
+- `scripts/email-agent-tools-e2e.ts` (`bun run test:email-agent-tools`) drives the agent email tools
+  and the real `AttentionRegistry` against a mail service stand-in with two mailboxes: the merged
+  paging, the quote trimming, the redaction, saved files, the moved ids, reply-all addresses, the
+  signature, the send card for a member, a refused send, draft mode, Email off, and the folders,
+  tags, rules, icons and order of `email_mailboxes` and `email_organize`, and the signatures and
+  templates of `email_templates` with a template send. It writes
+  `.openbot-build/email-agent-tools-e2e/report.json`.
+- `scripts/email-agent-tools-live-smoke.ts` runs the real `EmailService` and the tools against a
+  real mailbox (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`; optional `EMAIL_SMOKE_USERNAME` and
+  `EMAIL_SMOKE_IMAP_*`/`EMAIL_SMOKE_SMTP_*`). It makes and removes a test tag, a test folder and
+  rules, sets a folder icon and the folder and tag order, makes a signature and a template and plans
+  a mail from them, sends one mail to the mailbox itself, then trashes it and the draft.
+  `EMAIL_SMOKE_NO_SEND=1` skips the send. It first removes what
+  an earlier run left. It is not in CI because it needs a real mailbox. It records only counts,
+  sizes and times in `.openbot-build/email-agent-tools-live/report.json`. Some providers deliver a
+  mail to the same mailbox late or not at all; then the send step fails while SMTP accepted the mail.
+- Open a message with a PDF in the desktop dev app. Run
+  `bun scripts/email-pdf-preview-e2e.ts --file=invoice.pdf --allow-mutations` with the attachment name.
+  The script checks the page panel, close, Save availability and reopen. It writes
+  `.openbot-build/email-pdf-preview-e2e/report.json`.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the

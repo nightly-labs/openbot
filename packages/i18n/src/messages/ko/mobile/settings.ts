@@ -117,7 +117,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "채도",
   "mobile.settings.appearance.messageColorLightness": "밝기",
   "mobile.settings.appearance.messageColorFooter":
-    "에이전트 색상을 선택하면 에이전트 채팅에서 내 메시지가 해당 에이전트의 색상을 사용해요. 사용자 지정 색상을 선택하면 모든 채팅에서 내 메시지가 선택한 색상을 사용해요. 글자 색은 읽기 쉽도록 바뀌어요.",
+    "에이전트 색상을 선택하면 에이전트 채팅에서 내 메시지가 해당 에이전트의 색상을 사용해요. 사용자 지정 색상을 선택하면 모든 채팅에서 내 메시지가 선택한 색상을 사용해요. 사용자 지정 색상은 계정의 채팅 색상이라서 내 다른 기기와 내 서버의 사람들에게도 보여요. 글자 색은 읽기 쉽도록 바뀌어요.",
   "mobile.settings.appearance.bubbleStyle": "말풍선 스타일",
   "mobile.settings.appearance.bubbleStyleSolid": "채우기",
   "mobile.settings.appearance.bubbleStyleTint": "옅게",
@@ -609,13 +609,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "음성 서버를 제거할 수 없어요.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot은 일회용 토큰으로 음성을 ElevenLabs에 스트리밍하고, ElevenLabs가 계정에 요금을 청구해요. 키는 이 휴대폰에 남아 있어요.",
-  "mobile.settings.agents.title": "에이전트",
-  "mobile.settings.agents.serversFooter": "서버를 선택하세요. 소유자나 관리자인 서버만 여기에 표시돼요.",
   "mobile.settings.agents.offline": "에이전트 설정을 변경하려면 이 서버에 연결하세요.",
   "mobile.settings.agents.loadFailed": "에이전트를 읽을 수 없어요.",
   "mobile.settings.agents.defaults": "기본값",
-  "mobile.settings.agents.defaultsFooter": "에이전트별로 따로 바꾸지 않으면 이 기본값을 따라요.",
-  "mobile.settings.agents.value": "기본값: {value}",
   "mobile.settings.agents.on": "켜짐",
   "mobile.settings.agents.off": "꺼짐",
   "mobile.settings.agents.count": "{total}개 중 {on}개 켜짐",
