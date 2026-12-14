@@ -15,6 +15,7 @@ import {
   type UpdateAgentInput,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
+import { redactSecrets } from "@openbot/logging";
 import { z } from "zod";
 import { agentFoldersArgument } from "./agent-folders-tool";
 
@@ -234,6 +235,16 @@ export function restrictionInput(
 }
 
 const UNSUPPORTED_PROFILE_FIELDS = "Remove unsupported profile fields.";
+const NAMED_REFUSED_FIELDS = 5;
+const REFUSED_FIELD_NAME_CHARS = 64;
+
+function refusedFieldsText(keys: readonly string[]): string {
+  const named = keys
+    .slice(0, NAMED_REFUSED_FIELDS)
+    .map((key) => (key.length > REFUSED_FIELD_NAME_CHARS ? `${key.slice(0, REFUSED_FIELD_NAME_CHARS)}…` : key));
+  const more = keys.length > named.length ? ` and ${keys.length - named.length} more` : "";
+  return redactSecrets(`Refused fields: ${named.join(", ")}${more}.`);
+}
 
 export function profileToolErrorMessage(
   error: unknown,
@@ -241,7 +252,7 @@ export function profileToolErrorMessage(
 ): string {
   if (!(error instanceof z.ZodError)) return error instanceof Error ? error.message : String(error);
   const details = error.issues.map((issue) => {
-    if (issue.code === "unrecognized_keys") return unsupportedFields(issue.path);
+    if (issue.code === "unrecognized_keys") return `${unsupportedFields(issue.path)} ${refusedFieldsText(issue.keys)}`;
     const field = issue.path.join(".") || "arguments";
     if (issue.code === "too_big" && issue.origin === "string" && typeof issue.input === "string") {
       return `${field} must have at most ${issue.maximum} characters; received ${issue.input.length}. Shorten it and retry.`;
