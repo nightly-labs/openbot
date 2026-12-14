@@ -39,12 +39,12 @@ export function useAgentActivity(agentId: string) {
   return useSyncExternalStore(subscribe, select);
 }
 
-function rowActivityKey(activity: MobileAgentActivity | undefined): string {
+export function rowActivityKey(activity: MobileAgentActivity | undefined): string {
   if (!activity) return "";
   return activity.phase === "waiting" ? `waiting\n${activity.threadId ?? ""}\n${activity.reason ?? ""}` : "working";
 }
 
-function rowActivityOfKey(key: string): MobileAgentActivity | undefined {
+export function rowActivityOfKey(key: string): MobileAgentActivity | undefined {
   if (!key) return undefined;
   if (key === "working") return { turnId: null, phase: "working", detail: null };
   const [, threadId = "", reason = ""] = key.split("\n");
@@ -87,7 +87,7 @@ export function useAgentRowActivity(agentId: string): MobileAgentActivity | unde
   );
 }
 
-function listActivity(
+export function listActivity(
   own: MobileAgentActivity | undefined,
   threadWait: MobileThreadWait | undefined,
   threadRunning: boolean,

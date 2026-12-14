@@ -15,6 +15,7 @@ import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressa
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
+import type { HomeListAgentLiveSlice } from "@/features/agents/components/home-list-live-snapshot";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
 import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
@@ -49,12 +50,14 @@ interface AgentListRowProps {
   agent: MobileAgent;
   leftInset?: number;
   rightInset?: number;
+  liveSlice?: HomeListAgentLiveSlice;
 }
 
 export const AgentListRow = memo(function AgentListRow({
   agent: listed,
   leftInset = 20,
   rightInset = 20,
+  liveSlice,
 }: AgentListRowProps) {
   const agent = useAgentRecord(listed);
   const pinBlocked = useMobileWorkspaceSelector(
@@ -80,20 +83,59 @@ export const AgentListRow = memo(function AgentListRow({
   const pinFromAccessibility = useCallback(() => toggleAgentPin(agentId), [toggleAgentPin, agentId]);
   return (
     <AgentPinSwipeRow agentName={agent.name} pinBlocked={pinBlocked} onPin={pinFromSwipe} drag={drag} dormant={dormant}>
-      <AgentRowBody
-        agent={agent}
-        dormant={dormant}
-        leftInset={leftInset}
-        rightInset={rightInset}
-        menuKey={menuKey}
-        onMenuClose={closeMenu}
-        onLongPress={holdMenu.onLongPress}
-        onPressOut={holdMenu.onPressOut}
-        onPin={pinFromAccessibility}
-      />
+      {liveSlice ? (
+        <AgentRowBody
+          agent={agent}
+          dormant={dormant}
+          leftInset={leftInset}
+          rightInset={rightInset}
+          menuKey={menuKey}
+          onMenuClose={closeMenu}
+          onLongPress={holdMenu.onLongPress}
+          onPressOut={holdMenu.onPressOut}
+          onPin={pinFromAccessibility}
+          activity={liveSlice.activity}
+          unreadCount={liveSlice.unreadCount}
+          unreadThreads={liveSlice.threadUnreadCount}
+        />
+      ) : (
+        <AgentRowBodyWithHooks
+          agent={agent}
+          dormant={dormant}
+          leftInset={leftInset}
+          rightInset={rightInset}
+          menuKey={menuKey}
+          onMenuClose={closeMenu}
+          onLongPress={holdMenu.onLongPress}
+          onPressOut={holdMenu.onPressOut}
+          onPin={pinFromAccessibility}
+        />
+      )}
     </AgentPinSwipeRow>
   );
 });
+
+type AgentRowBodyProps = {
+  agent: MobileAgent;
+  dormant: boolean;
+  leftInset: number;
+  rightInset: number;
+  menuKey: number;
+  onMenuClose: () => void;
+  onLongPress: () => void;
+  onPressOut: () => void;
+  onPin: () => void;
+  activity: MobileAgentActivity | undefined;
+  unreadCount: number;
+  unreadThreads: number;
+};
+
+function AgentRowBodyWithHooks(props: Omit<AgentRowBodyProps, "activity" | "unreadCount" | "unreadThreads">) {
+  const activity = useAgentRowActivity(props.agent.id);
+  const unreadCount = useAgentListUnreadCount(props.agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(props.agent.id);
+  return <AgentRowBody {...props} activity={activity} unreadCount={unreadCount} unreadThreads={unreadThreads} />;
+}
 
 const AgentRowBody = memo(function AgentRowBody({
   agent,
@@ -105,26 +147,16 @@ const AgentRowBody = memo(function AgentRowBody({
   onLongPress,
   onPressOut,
   onPin,
-}: {
-  agent: MobileAgent;
-  dormant: boolean;
-  leftInset: number;
-  rightInset: number;
-  menuKey: number;
-  onMenuClose: () => void;
-  onLongPress: () => void;
-  onPressOut: () => void;
-  onPin: () => void;
-}) {
+  activity,
+  unreadCount,
+  unreadThreads,
+}: AgentRowBodyProps) {
   const { t } = useText();
   const background = useChatRowBackground(agent.id);
   const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
   const agentChatPreview = useAgentChatPreview(agent);
-  const activity = useAgentRowActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
-  const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
