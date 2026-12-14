@@ -50,6 +50,7 @@ const LARGE_PICTURE_BYTES = 8 * 1024 * 1024;
 export function isLargePictureWithoutCopy(attachment: AttachmentSummary): boolean {
   return (
     attachment.previewKind === "image" &&
+    Boolean(attachment.previewUrl) &&
     attachment.size > LARGE_PICTURE_BYTES &&
     !ATTACHMENT_PREVIEW_SOURCE_TYPES.has(attachment.mimeType || attachmentMimeTypeForName(attachment.name))
   );
@@ -142,13 +143,7 @@ export function AttachmentCards(props: {
           createEffect(
             () => {
               const source = props.mediaSource;
-              if (
-                !source ||
-                attachment.previewUrl ||
-                attachment.previewKind !== "image" ||
-                isLargePictureWithoutCopy(attachment)
-              )
-                return;
+              if (!source || attachment.previewUrl || attachment.previewKind !== "image") return;
               if (attachment.size <= thumbnailLimitFor(source, attachment)) return source;
             },
             (source) => {
@@ -195,7 +190,11 @@ export function AttachmentCards(props: {
               ref={card}
               class="message-attachment"
               data-media={mediaKind(attachment) ?? undefined}
-              data-picture={props.onShowPicture && isLargePictureWithoutCopy(attachment) ? "on-request" : undefined}
+              data-picture={
+                props.onShowPicture && isLargePictureWithoutCopy(attachment) && !isMissing(attachment)
+                  ? "on-request"
+                  : undefined
+              }
               data-player={showsVideo(attachment) ? "video" : undefined}
               data-status={isMissing(attachment) ? "missing" : undefined}
               data-download={download(attachment)?.phase}
