@@ -1782,6 +1782,10 @@
   font-size: var(--openbot-text-md);
 }
 
+.workflows-notice > .wfn-none > .wfn-none-pitch {
+  pointer-events: auto;
+}
+
 .wfi-section {
   display: grid;
   gap: var(--openbot-space-2);
