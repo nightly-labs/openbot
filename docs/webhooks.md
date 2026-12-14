@@ -36,7 +36,8 @@ button.
 To change the event type or the filters from the chat, ask the agent: it calls
 `openbot.update_webhook_routine`. You can also change them on the card and press **Save**. The URL
 and the secret stay the same. Only a person's message can start these tools: a routine run or
-another agent's message cannot make or change a webhook routine.
+another agent's message cannot make or change a webhook routine. On a joined server, the person
+must be an owner or admin, as in Routines settings.
 
 To replace the secret, make a new one in the routine editor and update the sender. The old secret
 stops working immediately. A secret has the format `whsec_<44 base64 characters>`, as the
