@@ -11229,6 +11229,50 @@ const ZOOMINFO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/zoominfo",
 };
 
+const VERGABEMEISTER: MarketplacePluginDetail = {
+  id: "plugin-vergabemeister",
+  slug: "vergabemeister",
+  name: "VergabeMeister",
+  tagline: "German and EU public tenders and bid cases",
+  description:
+    "VergabeMeister lets agents search German and EU public tenders, qualify them against the company profile, and keep bid cases with requirements, deadlines, tasks, evidence, tender documents, forms and submission checks. Each user signs in to their own VergabeMeister account through the browser; a free plan is available. Agents can create and change cases, tasks and profile data in that account, and every change can be undone. VergabeMeister does not submit bids to a buyer's portal: the user does that.",
+  category: "research",
+  creatorName: "KI Katapult",
+  iconUrl: "https://vergabemeister.de/icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-find-tenders", text: "Find open IT service tenders in Bavaria that fit our company profile." },
+    { id: "prompt-deadlines", text: "Which deadlines in my bid cases are due in the next two weeks?" },
+    {
+      id: "prompt-requirements",
+      text: "Read the tender documents of this case and list the requirements we must prove.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-vergabemeister-mcp",
+      name: "VergabeMeister",
+      description:
+        "Tender search, bid cases, deadlines, documents and submission checks, over VergabeMeister's MCP server with browser sign-in.",
+      iconUrl: "https://vergabemeister.de/icon-512.png",
+      server: {
+        name: "vergabemeister",
+        transport: "http",
+        url: "https://mcp.vergabemeister.de/mcp",
+        auth: [{ id: "vergabemeister-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://vergabemeister.de",
+  privacyPolicyUrl: "https://app.vergabemeister.de/legal/datenschutz",
+  termsUrl: "https://app.vergabemeister.de/legal/agb",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/vergabemeister",
+};
+
 export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   AAVE,
   CANVA,
@@ -11497,4 +11541,5 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   YOU,
   ZAPIER,
   ZOOMINFO,
+  VERGABEMEISTER,
 ];
