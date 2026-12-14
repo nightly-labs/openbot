@@ -111,6 +111,7 @@ export interface D1AuthRepositoryOptions {
   signin?: SigninStore;
   ownerSharing?: SessionOwnerSharing;
   hosts?: D1Database;
+  hostTruth?: D1Database | null;
 }
 
 interface HostBindingRow {
@@ -278,9 +279,11 @@ export class D1AuthRepository implements AuthRepository {
   readonly #signin: SigninStore;
   readonly #ownerSharing: SessionOwnerSharing;
   readonly #hosts: D1Database;
+  readonly #hostTruth: D1Database | null;
   constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
-    this.#hosts = options.hosts ?? database;
+    this.#hostTruth = options.hostTruth ?? null;
+    this.#hosts = this.#hostTruth ?? options.hosts ?? database;
     this.#sessionCache = options.sessionCache ?? null;
     this.#sessionTruth = options.sessionTruth ?? null;
     this.#activity = options.activity ?? options.sessionTruth?.activity ?? null;
@@ -1040,9 +1043,26 @@ export class D1AuthRepository implements AuthRepository {
         : null;
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
       const tokenHash = yield* storeHash(input.session.token);
-      const [created, registered, , , consumed] = yield* storeCall(() =>
-        database.batch([
-          database
+      const createSession = this.#hostTruth
+        ? database
+            .prepare(
+              `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+               SELECT ?, user_id, ?, ?, ?, ?
+               FROM team_auth_tickets
+               WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ? AND user_id = ?`,
+            )
+            .bind(
+              input.session.id,
+              tokenHash,
+              input.session.expiresAt,
+              input.now,
+              input.now,
+              input.ticketHash,
+              input.serverId,
+              input.now,
+              binding.user_id,
+            )
+        : database
             .prepare(
               `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
            SELECT ?, user_id, ?, ?, ?, ?
@@ -1064,7 +1084,10 @@ export class D1AuthRepository implements AuthRepository {
               input.serverId,
               input.now,
               binding.device_public_key,
-            ),
+            );
+      const [created, registered, , , consumed] = yield* storeCall(() =>
+        database.batch([
+          createSession,
           ...mobileSessionStatements(database, input, null),
           database
             .prepare(
@@ -1094,6 +1117,7 @@ export class D1AuthRepository implements AuthRepository {
       },
     ): Effect.fn.Return<boolean, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
+      if (this.#hostTruth) return yield* this.#replaceMobileConnectLinkOnHost(this.#hostTruth, input);
       const host = yield* storeCall(() =>
         database
           .prepare("SELECT device_public_key, owner_user_id FROM remote_hosts WHERE host_id = ?")
@@ -1147,6 +1171,73 @@ export class D1AuthRepository implements AuthRepository {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #replaceMobileConnectLinkOnHost = Effect.fn("D1AuthRepository.replaceMobileConnectLinkOnHost")(function* (
+    this: D1AuthRepository,
+    hosts: D1Database,
+    input: {
+      linkHash: string;
+      desktopSessionToken: string;
+      userId: string;
+      host: MobileConnectHostBinding;
+      createdAt: number;
+    },
+  ): Effect.fn.Return<boolean, AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    const host = yield* this.#bindingHost(input.host.hostId);
+    if (
+      !host ||
+      !(yield* hostBindingMatches({
+        ...host,
+        host_id: input.host.hostId,
+        host_fingerprint: input.host.fingerprint,
+        user_id: input.userId,
+      }))
+    )
+      return false;
+    const desktopTokenHash = yield* storeHash(input.desktopSessionToken);
+    const desktop = yield* storeCall(() =>
+      database
+        .prepare(
+          `SELECT s.id FROM auth_sessions s
+           WHERE s.token_hash = ? AND s.user_id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
+             AND NOT EXISTS (SELECT 1 FROM mobile_auth_sessions m WHERE m.session_id = s.id)`,
+        )
+        .bind(desktopTokenHash, input.userId, input.createdAt)
+        .first<{ id: string }>(),
+    );
+    if (!desktop) return false;
+    const [inserted] = yield* storeCall(() =>
+      hosts.batch([
+        hosts
+          .prepare(
+            `INSERT INTO mobile_connect_links(
+               link_hash, user_id, desktop_session_id, host_id, host_fingerprint, created_at
+             )
+             SELECT ?, owner_user_id, ?, host_id, ?, ?
+             FROM remote_hosts
+             WHERE host_id = ? AND owner_user_id = ? AND device_public_key = ?`,
+          )
+          .bind(
+            input.linkHash,
+            desktop.id,
+            input.host.fingerprint,
+            input.createdAt,
+            input.host.hostId,
+            input.userId,
+            host.device_public_key,
+          ),
+        hosts
+          .prepare(
+            `UPDATE mobile_connect_links SET revoked_at = ?
+             WHERE user_id = ? AND host_id = ? AND revoked_at IS NULL AND link_hash <> ?
+               AND EXISTS (SELECT 1 FROM mobile_connect_links WHERE link_hash = ?)`,
+          )
+          .bind(input.createdAt, input.userId, input.host.hostId, input.linkHash, input.linkHash),
+      ]),
+    );
+    return d1Wrote(inserted);
+  });
 
   readonly revokeMobileConnectLink = Effect.fn("D1AuthRepository.revokeMobileConnectLink")(
     function* (

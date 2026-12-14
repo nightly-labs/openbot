@@ -221,6 +221,7 @@ type JoinServer = (
 export class CompanySignInService {
   readonly #database: D1Database;
   readonly #hosts: D1Database;
+  readonly #hostTruth: D1Database | null;
   readonly #signin: SigninStore;
   readonly #secret: string | null;
   readonly #development: boolean;
@@ -255,11 +256,13 @@ export class CompanySignInService {
       joinServer?: JoinServer;
       allowSourceIp?: SourceIpAllowance;
       sessionTruth?: SessionTruth | null;
+      hostTruth?: D1Database | null;
     } = {},
   ) {
     const secret = bindings.COMPANY_SIGN_IN_SECRET?.trim();
     this.#database = bindings.DB;
-    this.#hosts = hostD1(bindings);
+    this.#hostTruth = options.hostTruth ?? null;
+    this.#hosts = this.#hostTruth ?? hostD1(bindings);
     this.#signin = signinStore(bindings);
     this.#secret = secret && new TextEncoder().encode(secret).byteLength >= 32 ? secret : null;
     this.#development = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
@@ -631,27 +634,63 @@ export class CompanySignInService {
     const domains = yield* this.#domains(connection.hostId);
     if (!domains.includes(emailDomain(email))) return yield* invalid("The email domain is not in this connection.");
     const now = this.#now();
-    yield* storeCall(() =>
-      this.#database.batch([
-        this.#database
-          .prepare(
-            `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
+    if (this.#hostTruth)
+      yield* this.#scimCreateOnHost(this.#hostTruth, connection.hostId, input.externalId, email, now);
+    else
+      yield* storeCall(() =>
+        this.#database.batch([
+          this.#database
+            .prepare(
+              `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
              VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING`,
-          )
-          .bind(crypto.randomUUID(), `email:${email}`, email, now, now),
-        this.#database
-          .prepare(
-            `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
+            )
+            .bind(crypto.randomUUID(), `email:${email}`, email, now, now),
+          this.#database
+            .prepare(
+              `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
              SELECT ?, id, ?, 1, ? FROM users WHERE email = ?
              ON CONFLICT(host_id, user_id) DO UPDATE SET external_id = excluded.external_id, updated_at = excluded.updated_at`,
-          )
-          .bind(connection.hostId, input.externalId, now, email),
-      ]),
-    );
+            )
+            .bind(connection.hostId, input.externalId, now, email),
+        ]),
+      );
     const user = yield* this.scimUser(connection.hostId, { email });
     if (!user) return yield* new CompanySignInOperationError({});
     if (user.active !== input.active) yield* this.scimSetActive(connection, user.id, input.active);
     return { ...user, active: input.active };
+  });
+
+  readonly #scimCreateOnHost = Effect.fn("CompanySignIn.scimCreateOnHost")(function* (
+    this: CompanySignInService,
+    hosts: D1Database,
+    hostId: string,
+    externalId: string | null,
+    email: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
+    yield* storeCall(() =>
+      this.#database
+        .prepare(
+          `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
+           VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING`,
+        )
+        .bind(crypto.randomUUID(), `email:${email}`, email, now, now)
+        .run(),
+    );
+    const user = yield* storeCall(() =>
+      this.#database.prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: string }>(),
+    );
+    if (!user) return yield* new CompanySignInOperationError({});
+    yield* storeCall(() =>
+      hosts
+        .prepare(
+          `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
+           VALUES (?, ?, ?, 1, ?)
+           ON CONFLICT(host_id, user_id) DO UPDATE SET external_id = excluded.external_id, updated_at = excluded.updated_at`,
+        )
+        .bind(hostId, user.id, externalId, now)
+        .run(),
+    );
   });
 
   readonly scimSetActive = Effect.fn("CompanySignIn.scimSetActive")(function* (
@@ -673,7 +712,7 @@ export class CompanySignInService {
       }
     }
     yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
            VALUES (?, ?, NULL, ?, ?)
@@ -773,7 +812,7 @@ export class CompanySignInService {
     }
     const userId = yield* this.#accountFor(metadata.issuer, identity);
     const inactive = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0")
         .bind(flow.host_id, userId)
         .first<{ found: number }>(),
@@ -1257,7 +1296,7 @@ export class CompanySignInService {
 
   readonly #domains = Effect.fn("CompanySignIn.domains")(function* (this: CompanySignInService, hostId: string) {
     const rows = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain")
         .bind(hostId)
         .all<{ domain: string }>(),
