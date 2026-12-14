@@ -260,6 +260,7 @@ export const messages = {
   "workflow.condition.decisionModel": "Modelo de decisão",
   "workflow.condition.decisionModelNone": "Modelo de texto",
   "workflow.condition.decisionThreshold": "Limiar",
+  "workflow.condition.fallbackModel": "Modelo de reserva",
   "workflow.condition.taken": "Seguido",
   "workflow.answer.title": "Campos da resposta",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",

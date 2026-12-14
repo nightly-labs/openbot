@@ -77,7 +77,11 @@ export function ConditionNode(props: { id: string; rule?: string }) {
     equals: (a, b) => a.length === b.length && a.every((value, index) => value === b[index]),
   });
   const [decisionModel] = useTextField(() => props.id, "decisionModel", "");
+  const [decisionFallback] = useTextField(() => props.id, "decisionFallback", "");
   const [decisionThreshold, setDecisionThreshold] = useTextField(() => props.id, "decisionThreshold", "");
+  const decisionActive = () => decisionEnabled() && decisionModel() !== "";
+  const effectiveFallback = () => decisionFallback() || decisionSettings()?.fallback || "fail";
+  const textJudgeUsed = () => !decisionActive() || effectiveFallback() === "text";
   const decisionName = (id: string) =>
     id === ""
       ? t("workflow.condition.decisionModelNone")
@@ -134,32 +138,39 @@ export function ConditionNode(props: { id: string; rule?: string }) {
             value={rule()}
             onValueChange={setRule}
           />
-          <div class="wfn-field-foot wfn-condition-foot">
-            <ModelPill
-              provider={tab()}
-              value={model()}
-              placeholder={t("workflow.model.auto")}
-              disabled={locked()}
-              onChange={(next, nextProvider) => {
-                const options = modelOption(models(), next);
-                const current = effort();
-                const keep = current !== "" && options?.supportedReasoningEfforts.includes(current);
-                board.setFields(props.id, {
-                  model: next,
-                  provider: nextProvider,
-                  ...(keep ? {} : { effort: options?.defaultReasoningEffort ?? "medium" }),
-                });
-              }}
-            />
-            <Show when={model()}>
-              <EffortPill
-                efforts={chosen()?.supportedReasoningEfforts ?? []}
-                value={effort() || chosen()?.defaultReasoningEffort || "medium"}
-                disabled={locked()}
-                onChange={setEffort}
-              />
-            </Show>
-          </div>
+          <Show when={textJudgeUsed()}>
+            <div class="wfn-field-foot wfn-condition-foot">
+              <div class="wfn-field-pair">
+                <Show when={decisionActive()}>
+                  <span class="wfn-field-label">{t("workflow.condition.fallbackModel")}</span>
+                </Show>
+                <ModelPill
+                  provider={tab()}
+                  value={model()}
+                  placeholder={t("workflow.model.auto")}
+                  disabled={locked()}
+                  onChange={(next, nextProvider) => {
+                    const options = modelOption(models(), next);
+                    const current = effort();
+                    const keep = current !== "" && options?.supportedReasoningEfforts.includes(current);
+                    board.setFields(props.id, {
+                      model: next,
+                      provider: nextProvider,
+                      ...(keep ? {} : { effort: options?.defaultReasoningEffort ?? "medium" }),
+                    });
+                  }}
+                />
+              </div>
+              <Show when={model()}>
+                <EffortPill
+                  efforts={chosen()?.supportedReasoningEfforts ?? []}
+                  value={effort() || chosen()?.defaultReasoningEffort || "medium"}
+                  disabled={locked()}
+                  onChange={setEffort}
+                />
+              </Show>
+            </div>
+          </Show>
         </Field>
       </Show>
       <Show when={!checked() && decisionEnabled()}>
@@ -169,6 +180,7 @@ export function ConditionNode(props: { id: string; rule?: string }) {
               class="wfn-decision-select"
               options={decisionOptions()}
               value={decisionModel()}
+              placeholder={t("workflow.condition.decisionModelNone")}
               onChange={(model) => {
                 if (model === decisionModel()) return;
                 const chosen = decisionModels().find((option) => option.id === model);

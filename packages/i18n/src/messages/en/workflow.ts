@@ -259,6 +259,7 @@ export const messages = defineMessages("workflow", {
   "workflow.condition.decisionModel": "Decision model",
   "workflow.condition.decisionModelNone": "Text model",
   "workflow.condition.decisionThreshold": "Threshold",
+  "workflow.condition.fallbackModel": "Fallback model",
   "workflow.condition.taken": "Taken",
   "workflow.answer.title": "Answer fields",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",

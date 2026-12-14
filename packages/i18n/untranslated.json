@@ -7591,6 +7591,22 @@
     "tr",
     "zh"
   ],
+  "workflow.condition.fallbackModel": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "wrapped.activeWeeks.after": [
     "ar",
     "de",
