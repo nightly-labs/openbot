@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
   type CustomProviderHarness,
   type CustomProviderHeader,
@@ -18,12 +15,6 @@ export interface CustomProviderConfig {
   readonly headers: readonly CustomProviderHeader[];
   readonly harness?: CustomProviderHarness;
   readonly withoutReasoning?: readonly string[];
-}
-
-export interface OpenCodeUserModel {
-  readonly id: string;
-  readonly name: string;
-  readonly reasoningEfforts: readonly string[];
 }
 
 export type CustomProviderSource = () => readonly CustomProviderConfig[];
@@ -162,83 +153,6 @@ export function openCodeAgentConfig(mediaSignIn: boolean, userExperimental: Sche
 }
 
 const OPENCODE_CONFIG_ENV = "OPENCODE_CONFIG_CONTENT";
-
-const OPENCODE_CONFIG_FILES = ["config.json", "opencode.json", "opencode.jsonc"] as const;
-
-function stripJsonc(text: string): string {
-  let output = "";
-  let index = 0;
-  while (index < text.length) {
-    const char = text[index];
-    if (char === '"') {
-      let end = index + 1;
-      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
-      output += text.slice(index, end + 1);
-      index = end + 1;
-    } else if (char === "/" && text[index + 1] === "/") {
-      while (index < text.length && text[index] !== "\n") index += 1;
-    } else if (char === "/" && text[index + 1] === "*") {
-      const end = text.indexOf("*/", index + 2);
-      index = end === -1 ? text.length : end + 2;
-    } else {
-      output += char;
-      index += 1;
-    }
-  }
-  return output.replace(/,(\s*[}\]])/gu, "$1");
-}
-
-function openCodeUserConfigPaths(env: NodeJS.ProcessEnv, home: string): string[] {
-  const folder = env.XDG_CONFIG_HOME?.trim() || join(home, ".config");
-  const paths = OPENCODE_CONFIG_FILES.map((name) => join(folder, "opencode", name));
-  const explicit = env.OPENCODE_CONFIG?.trim();
-  if (explicit && !paths.includes(explicit)) paths.push(explicit);
-  return paths;
-}
-
-function isRecord(value: unknown): value is Schema.JsonObject {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function readOpenCodeUserConfig(path: string): Schema.JsonObject | null {
-  try {
-    const value = JSON.parse(stripJsonc(readFileSync(path, "utf8")));
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function record(value: unknown): Schema.JsonObject {
-  return isRecord(value) ? value : {};
-}
-
-function configuredReasoningEfforts(model: Schema.JsonObject): string[] {
-  const variants = model.variants;
-  if (Array.isArray(variants))
-    return variants.flatMap((variant) => (isRecord(variant) && typeof variant.id === "string" ? [variant.id] : []));
-  return Object.keys(record(variants));
-}
-
-export function openCodeUserModels(env: NodeJS.ProcessEnv = process.env, home = homedir()): OpenCodeUserModel[] {
-  const models = new Map<string, OpenCodeUserModel>();
-  for (const path of openCodeUserConfigPaths(env, home)) {
-    const config = readOpenCodeUserConfig(path);
-    if (!config) continue;
-    for (const [providerId, providerValue] of [
-      ...Object.entries(record(config.provider)),
-      ...Object.entries(record(config.providers)),
-    ]) {
-      for (const [modelId, modelValue] of Object.entries(record(record(providerValue).models))) {
-        const model = record(modelValue);
-        const id = `${providerId}/${modelId}`;
-        const name = typeof model.name === "string" && model.name.trim() ? model.name : modelId;
-        models.set(id, { id, name, reasoningEfforts: configuredReasoningEfforts(model) });
-      }
-    }
-  }
-  return [...models.values()];
-}
 
 export const OPENCODE_GO_PROVIDER = "opencode-go";
 
