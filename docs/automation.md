@@ -134,11 +134,14 @@ the run's instruction and the wait. That message continues the wait; it does not
 gone, or no more side threads can be open, the wait continues in the run's place. A channel or
 messaging conversation cannot open a wait.
 
-Answer: `202 { "runId": string, "deliveryId": string | null }`.
+Answer: `202 { "runId": string, "deliveryId": string | null, "status"?: "cancelled", "reason"?: string }`.
 
 `202` means that the run is in the queue, not that it ran. When the agent's provider account is at
 its usage limit, the run waits in the queue, with its payload, and starts after the reset. A routine
-set to skip at the limit drops the run instead, and its run history shows it as cancelled.
+set to skip at the limit drops the run instead: the answer has `"status": "cancelled"` and
+`"reason": "Skipped: usage limit reached"`, and the run history shows the run as cancelled with that
+reason. A run that OpenBot cancels before it is in the queue for another cause also has
+`"status": "cancelled"`. A run in the queue has no `status` and no `reason`.
 
 | Status | Reason |
 | --- | --- |
