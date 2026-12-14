@@ -206,28 +206,20 @@ const folderText = z.string().trim().min(1).max(EMAIL_LIMITS.folderPath);
 
 const organizeSchema = z.strictObject({
   action: z.enum(ORGANIZE_ACTIONS),
-  mailbox: mailbox.optional().describe("for folders and rules; needed when there are many mailboxes"),
-  folder: folderText.optional().describe("the folder to change, or the folder of a rule"),
-  parent: folderText.optional().describe("parent folder for create_folder"),
-  tag: z.string().trim().min(1).max(EMAIL_LIMITS.tagName).optional().describe("the tag to change"),
-  name: z.string().trim().min(1).max(EMAIL_LIMITS.folderName).optional().describe("new folder or tag name"),
+  mailbox: mailbox.optional(),
+  folder: folderText.optional().describe("folder to change, or of a rule"),
+  parent: folderText.optional(),
+  tag: z.string().trim().min(1).max(EMAIL_LIMITS.tagName).optional(),
+  name: z.string().trim().min(1).max(EMAIL_LIMITS.folderName).optional().describe("new name"),
   color: z.enum(TAG_COLOR_NAMES).optional(),
-  sender: z
-    .string()
-    .trim()
-    .min(3)
-    .max(EMAIL_LIMITS.address)
-    .optional()
-    .describe("sender address or domain (example.com) for set_rule and remove_rule"),
-  icon: z.string().trim().min(1).max(EMAIL_LIMITS.icon).optional().describe('one emoji for set_folder_icon, or "none"'),
+  sender: z.string().trim().min(3).max(EMAIL_LIMITS.address).optional().describe("address or domain, for rules"),
+  icon: z.string().trim().min(1).max(EMAIL_LIMITS.icon).optional().describe('one emoji, or "none"'),
   order: z
     .array(folderText)
     .min(1)
     .max(EMAIL_LIMITS.folders)
     .optional()
-    .describe(
-      "folder or tag names in the new order for order_folders and order_tags; the others follow, and the system folders always come first",
-    ),
+    .describe("names in the new order; others follow, system folders stay first"),
 });
 
 const TEMPLATE_ACTIONS = [
@@ -245,15 +237,13 @@ const libraryName = z.string().trim().min(1).max(EMAIL_TEMPLATE_LIMITS.name);
 
 const templatesSchema = z.strictObject({
   action: z.enum(TEMPLATE_ACTIONS),
-  signature: libraryName
-    .optional()
-    .describe('signature name; "none" with default_signature removes the default; show with no name lists all'),
-  template: libraryName.optional().describe("template name"),
+  signature: libraryName.optional().describe('"none" with default_signature clears it'),
+  template: libraryName.optional(),
   name: libraryName.optional().describe("new name"),
-  subject: z.string().trim().max(EMAIL_LIMITS.subject).optional().describe("template subject"),
-  text: z.string().trim().min(1).max(SEND_TEXT).optional().describe("plain text of the signature or template"),
-  design: z.enum(EMAIL_TEMPLATE_DESIGNS).optional().describe("template design"),
-  mailbox: mailbox.optional().describe("for default_signature; needed when there are many mailboxes"),
+  subject: z.string().trim().max(EMAIL_LIMITS.subject).optional(),
+  text: z.string().trim().min(1).max(SEND_TEXT).optional().describe("plain text"),
+  design: z.enum(EMAIL_TEMPLATE_DESIGNS).optional(),
+  mailbox: mailbox.optional().describe("for default_signature"),
 });
 
 const recipients = z.array(address.min(3)).max(EMAIL_LIMITS.sendRecipients);
@@ -265,7 +255,7 @@ const sendSchema = z.strictObject({
   cc: recipients.optional(),
   subject: z.string().trim().max(EMAIL_LIMITS.subject).optional(),
   text: z.string().trim().min(1).max(SEND_TEXT).optional().describe("plain text body, no signature"),
-  template: libraryName.optional().describe("template name: its design, and its subject and text when you give none"),
+  template: libraryName.optional().describe("fills design, and subject and text you omit"),
   mailbox: mailbox.optional().describe("mailbox or alias to send from"),
   draft: z.boolean().optional().describe("save in Drafts instead of sending"),
 });
@@ -280,7 +270,7 @@ export const EMAIL_TOOL_DEFINITIONS = [
   {
     name: "email_find",
     description:
-      "List or search mail in the mailboxes on the Email page, newest first. Gives an id, sender, subject, time, a short preview and flags for each conversation.",
+      "List or search mail, newest first: id, sender, subject, time, preview and flags of each conversation.",
     shape: findSchema.shape,
   },
   {
@@ -297,7 +287,7 @@ export const EMAIL_TOOL_DEFINITIONS = [
   {
     name: "email_organize",
     description:
-      "Make, rename or delete folders and tags, give a tag a color or a folder an icon, put folders or tags in order, mark a whole folder as read, and set or remove a sorting rule that moves new mail from a sender or domain into a folder.",
+      "Make, rename, delete, color, give an icon to or order folders and tags, mark a folder as read, and set or remove a rule that moves new mail from a sender to a folder.",
     shape: organizeSchema.shape,
   },
   {
