@@ -162,6 +162,7 @@ With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink after 300 s inst
 | `read.fallback`, `read.fallback.<state>` | The copy answered `unsynced`, `stale` or `deleted`, and the check used D1. |
 | `read.slow`, `read.failed` | The object did not answer in time, or failed. The check used D1. |
 | `cache.hit`, `cache.miss` | With `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object. See [Local answer cache](#local-answer-cache). |
+| `credential.hit`, `credential.miss` | With `TRUTH_LOCAL_CACHE` `on` and `HOST_TRUTH_SOURCE` `object`: a route credential check found an accepted credential in the local answer cache, or asked the object. See [Host credential entries](#host-credential-entries). |
 | `read.verified`, `read.verify.failed` | A sampled primary read of a `valid` answer. |
 | `mark.set`, `mark.failed` | A stale mark after a failed sync was set, or could not be set. |
 
@@ -199,7 +200,8 @@ the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permi
 at most 60 s.
 
 - The cache keeps only a `valid` answer. It never keeps a refusal, a fallback or a failure.
-- The key is a SHA-256 hash of `session:<id>`, `user:<id>` or `host:<id>`. A key holds no token.
+- The key is a SHA-256 hash of `session:<id>`, `user:<id>`, `host:<id>` or
+  `credential:<host ID>:<token hash>`. A key holds no token.
 - A session entry is used only for the same user, before `expiresAt`, inside the idle timeout, and
   when the change guard of [Session truth read](session-truth.md#read) is false. So a D1 change of
   the session or the user, from each path and in each location, stops the entry when the change
@@ -223,6 +225,33 @@ call) and `cache.miss` (no usable entry, the read asked the object). `off` write
 
 The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
 first. The host read had no shared cache before. Before the switch (2026-12-08), 58% of the session reads were `read.slow`: about 30% of the requests come from Brazil, and their objects run in US East locations, about 110 ms away.
+
+### Host credential entries
+
+With `HOST_TRUTH_SOURCE` `object`, each host credential check asks the `HostState` object. The
+route credential check (`assertHostCredential`: the Slack, Discord, Telegram, GitHub and webhook
+routes, the Signal homes, the host live socket, and the push, notification, widget and live activity
+routes) also uses the local answer cache:
+
+- The key is `credential:<host ID>:<SHA-256 of the machine token>`, and the cache hashes it again.
+  It holds no token. The value is only the time of the object answer.
+- The check stores an entry only after the object accepted the token. It never stores a refusal,
+  an outage, or an answer that the object source recalled from its outage cache.
+- The lookup also reads the purge mark of `host:<host ID>`. A credential revoke, a key rotation and
+  a host delete go through `#hostChanged`, which purges that key before the object sync and again
+  after it. So the next check in that location asks the object and gets the refusal.
+- The entry time is the time before the object call. An object read that started before a purge
+  cannot store an answer that the purge mark does not stop.
+- A hit also fills the 30 s memo of the isolate with the entry time, so the memo does not make the
+  answer older than one TTL.
+- The host ticket check (`authenticateHost`, used by `issueHostTicket` and the other host
+  operations) never uses these entries. It always asks the object.
+- Other locations keep an accepted credential until the TTL ends (at most 60 s), inside the
+  2026-11-28 rule.
+
+Measured in `bun run test:host-truth-source` (one location, a new isolate for each request, after
+one fill of the object): 10 checks of one credential make 10 object calls with the cache `off` and 1
+with `on`. Each host ticket makes 1 object call, also when the credential is in the cache.
 
 ## Backfill
 

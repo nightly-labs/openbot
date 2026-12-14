@@ -25,6 +25,9 @@ const OUTBOX_GAP_MS = 5 * 60_000;
 const ANSWER_MAX_AGE_MS = 60_000;
 const ALARM_WAIT_MS = 30_000;
 const POLL_MS = 250;
+const COLO_TTL_MS = 30_000;
+const COLO_CHECKS = 10;
+const TICKETS = 3;
 
 interface D1Call {
   session: string;
@@ -74,6 +77,10 @@ const HOSTS = [
   "h-elsewhere",
   "h-joined",
   "h-old",
+  "h-colo",
+  "h-colo-off",
+  "h-colo-delete",
+  "h-colo-ticket",
 ] as const;
 
 function seedSql(usedAt: number): string {
@@ -271,6 +278,25 @@ const sameAnswer = (left: ProbeResult, right: ProbeResult) =>
   JSON.stringify(answerOf(left)) === JSON.stringify(answerOf(right));
 
 const counted = (result: ProbeResult) => ({ ...answerOf(result), objectReads: reads(result) });
+
+const COLO: ProbeOptions = { source: "object", object: "object", localCache: "on" };
+const truthReads = async (hostId: string) => (await objectState(OBJECT, hostId)).truthReads;
+const credential = (options: ProbeOptions, hostId: string, token = `token-${hostId}`) =>
+  call(options, { op: "credential", hostId, token });
+
+async function repeat(times: number, action: () => Promise<ProbeResult>): Promise<ProbeResult[]> {
+  const results: ProbeResult[] = [];
+  for (let index = 0; index < times; index += 1) results.push(await action());
+  return results;
+}
+
+async function measured(hostId: string, action: () => Promise<ProbeResult[]>) {
+  const before = await truthReads(hostId);
+  const results = await action();
+  return { results, objectCalls: (await truthReads(hostId)) - before };
+}
+
+const refused = (result: ProbeResult) => !result.ok && result.status === 401 && result.code === "host_unauthorized";
 
 try {
   const warm = await start(OBJECT, "a", "h-quiet");
@@ -553,7 +579,7 @@ try {
     { name: "unknown session", sessionId: "missing-session", token: undefined },
     { name: "wrong host credential", sessionId: sessionA, token: "token-wrong" },
   ];
-  const joinedRowsBefore = (await objectState(OBJECT, "h-joined")).rowsWritten;
+  const notifyBefore = await objectState(OBJECT, "h-joined");
   const notifyPairs = [];
   for (const notifyCase of notifyCases) {
     const extra = notifyCase.token === undefined ? {} : { token: notifyCase.token };
@@ -561,7 +587,9 @@ try {
     const split = await hostSession(OBJECT, "h-joined", notifyCase.sessionId, "split", extra);
     notifyPairs.push({ name: notifyCase.name, joined, split });
   }
-  const joinedRowsWritten = (await objectState(OBJECT, "h-joined")).rowsWritten - joinedRowsBefore;
+  const notifyAfter = await objectState(OBJECT, "h-joined");
+  const joinedRowsWritten =
+    notifyAfter.rowsWritten - notifyBefore.rowsWritten - (notifyAfter.truthReads - notifyBefore.truthReads);
   const [openPair, unknownPair, wrongPair] = notifyPairs;
   check(
     "joined read: a notification check makes 1 object call in place of 2 and writes 0 object rows, with the same answers as the two-call path",
@@ -685,6 +713,95 @@ try {
       after60Seconds: counted(oldLater),
       split: counted(oldSplit),
     },
+  );
+
+  const filled = await Promise.all(
+    ["h-colo", "h-colo-off", "h-colo-delete", "h-colo-ticket"].map((id) => host(OBJECT, id)),
+  );
+  check(
+    "colo cache: each test host object answers before the measured checks",
+    filled.every((result) => result.ok),
+    filled.map(summary),
+  );
+  const coloOff = await measured("h-colo-off", () => repeat(COLO_CHECKS, () => credential(OBJECT, "h-colo-off")));
+  const coloOn = await measured("h-colo", () => repeat(COLO_CHECKS, () => credential(COLO, "h-colo")));
+  check(
+    "colo cache: repeated checks of the same host credential make one object call",
+    coloOff.results.every((result) => result.ok) &&
+      coloOn.results.every((result) => result.ok) &&
+      coloOff.objectCalls === COLO_CHECKS &&
+      coloOn.objectCalls === 1,
+    { checks: COLO_CHECKS, objectCalls: { cacheOff: coloOff.objectCalls, cacheOn: coloOn.objectCalls } },
+  );
+
+  const outage = await credential({ ...COLO, object: "down" }, "h-colo-off");
+  const afterOutage = await measured("h-colo-off", async () => [await credential(COLO, "h-colo-off")]);
+  check(
+    "colo cache: an answer recalled during an object outage is never put in the colo cache",
+    outage.ok && afterOutage.results.every((result) => result.ok) && afterOutage.objectCalls === 1,
+    { outage: summary(outage), objectCallsAfterOutage: afterOutage.objectCalls },
+  );
+
+  const wrong = await measured("h-colo", () => repeat(TICKETS, () => credential(COLO, "h-colo", "token-wrong")));
+  check(
+    "colo cache: a wrong credential is refused each time and is never cached",
+    wrong.results.every(refused) && wrong.objectCalls === TICKETS,
+    { results: wrong.results.map(summary), objectCalls: wrong.objectCalls },
+  );
+
+  const revokeWarm = await measured("h-colo", async () => [await credential(COLO, "h-colo")]);
+  const revokedHost = await call(COLO, { op: "revoke-host", hostId: "h-colo", token: "token-h-colo" });
+  const afterRevoke = await measured("h-colo", async () => [await credential(COLO, "h-colo")]);
+  check(
+    "colo cache: a credential revoke refuses the cached credential at once",
+    revokeWarm.results.every((result) => result.ok) &&
+      revokeWarm.objectCalls === 0 &&
+      revokedHost.ok &&
+      afterRevoke.results.every(refused),
+    {
+      warm: { objectCalls: revokeWarm.objectCalls },
+      revoke: summary(revokedHost),
+      afterRevoke: afterRevoke.results.map(summary),
+    },
+  );
+
+  const deleteWarm = await measured("h-colo-delete", () => repeat(2, () => credential(COLO, "h-colo-delete")));
+  const deletedColo = await call(COLO, { op: "delete-host", hostId: "h-colo-delete" });
+  const afterDelete = await credential(COLO, "h-colo-delete");
+  check(
+    "colo cache: a host delete refuses the cached credential at once",
+    deleteWarm.results.every((result) => result.ok) &&
+      deleteWarm.objectCalls === 1 &&
+      deletedColo.ok &&
+      refused(afterDelete),
+    { warm: { objectCalls: deleteWarm.objectCalls }, delete: summary(deletedColo), afterDelete: summary(afterDelete) },
+  );
+
+  const ticketWarm = await measured("h-colo-ticket", () => repeat(2, () => credential(COLO, "h-colo-ticket")));
+  const tickets: { ok: boolean; objectCalls: number }[] = [];
+  for (let index = 0; index < TICKETS; index += 1) {
+    const issued = await measured("h-colo-ticket", async () => [
+      await call(COLO, { op: "host-ticket", hostId: "h-colo-ticket", token: "token-h-colo-ticket" }),
+    ]);
+    tickets.push({ ok: issued.results.every((result) => result.ok), objectCalls: issued.objectCalls });
+  }
+  const stillWarm = await measured("h-colo-ticket", async () => [await credential(COLO, "h-colo-ticket")]);
+  check(
+    "colo cache: each host ticket calls the object, also while the credential is in the colo cache",
+    ticketWarm.results.every((result) => result.ok) &&
+      ticketWarm.objectCalls === 1 &&
+      tickets.every((ticket) => ticket.ok && ticket.objectCalls >= 1) &&
+      stillWarm.results.every((result) => result.ok) &&
+      stillWarm.objectCalls === 0,
+    { warm: ticketWarm.objectCalls, tickets, credentialAfterTickets: stillWarm.objectCalls },
+  );
+
+  const LATER: ProbeOptions = { ...COLO, clockOffsetMs: COLO_TTL_MS + 1_000 };
+  const expired = await measured("h-colo-ticket", async () => [await credential(LATER, "h-colo-ticket")]);
+  check(
+    "colo cache: a cached credential older than the TTL calls the object again",
+    expired.results.every((result) => result.ok) && expired.objectCalls === 1,
+    { objectCalls: expired.objectCalls },
   );
 } finally {
   await worker.stop();

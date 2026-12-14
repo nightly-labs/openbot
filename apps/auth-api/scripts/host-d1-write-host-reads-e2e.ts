@@ -798,6 +798,8 @@ function truthOfHost(database: DatabaseSync): HostTruthStore {
     compare: () => Effect.void,
     readHost: () => Effect.succeed({ host, background: Effect.void }),
     forget: () => Effect.void,
+    acceptedCredential: () => Effect.succeed(null),
+    keepCredential: () => Effect.void,
   };
 }
 

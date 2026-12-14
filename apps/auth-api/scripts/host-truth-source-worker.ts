@@ -40,6 +40,7 @@ const PROBE_COPY_WINDOW_MS = 500;
 const PROBE_WEBHOOK_URL = "https://signal.probe.test/v1/auth-events";
 const PROBE_SIGNAL_HOMES = "probe-home=wss://home.signal.probe.test";
 const ELSEWHERE_EXPIRES_AT = 4_102_444_800_000;
+const TRUTH_READS_KEY = "probe:truth-reads";
 
 export interface ProbeObjectState {
   pending: HostTruthPending;
@@ -47,6 +48,7 @@ export interface ProbeObjectState {
   rowsWritten: number;
   staleAt: number | null;
   sessions: string[];
+  truthReads: number;
 }
 
 function batchCountingDatabase(database: D1Database, batches: number[], failBatch: number | null): D1Database {
@@ -120,6 +122,15 @@ export class SourceHostState extends MeasuredHostState {
     return this.#alarmCopy ? 0 : super.outboxGapMs();
   }
 
+  #truthReads(): number {
+    return this.ctx.storage.kv.get<number>(TRUTH_READS_KEY) ?? 0;
+  }
+
+  override async readTruth(): Promise<HostTruthAnswer> {
+    this.ctx.storage.kv.put(TRUTH_READS_KEY, this.#truthReads() + 1);
+    return super.readTruth();
+  }
+
   async probeAlarmCopy(): Promise<ProbeFlush> {
     this.#batches.splice(0);
     const before = this.rowsWritten();
@@ -147,6 +158,7 @@ export class SourceHostState extends MeasuredHostState {
       rowsWritten: this.rowsWritten(),
       staleAt: truth.stale_at,
       sessions: truth.sessions.map((session) => session.session_id),
+      truthReads: this.#truthReads(),
     };
   }
 }
@@ -331,6 +343,9 @@ export type ProbeRequest =
   | { op: "ticket"; sessionId: string; authSessionHash: string }
   | { op: "end"; userId: string; sessionId: string; authSessionHash: string }
   | { op: "host"; hostId: string; token: string }
+  | { op: "credential"; hostId: string; token: string }
+  | { op: "host-ticket"; hostId: string; token: string }
+  | { op: "revoke-host"; hostId: string; token: string }
   | { op: "object"; hostId: string }
   | { op: "flush"; hostId: string }
   | { op: "flush-counted"; hostId: string }
@@ -400,6 +415,7 @@ export interface ProbeOptions {
   signalHomes?: "on";
   laggingReplica?: "on";
   joined?: "hidden";
+  localCache?: "on";
 }
 
 export interface ProbeIngress {
@@ -529,6 +545,17 @@ async function probeBookmark(env: ProbeEnv): Promise<string | null> {
   return session.getBookmark();
 }
 
+function probeUser(userId: string) {
+  return {
+    id: userId,
+    email: `${userId}@example.test`,
+    name: userId,
+    avatarUrl: null,
+    analyticsEnabled: null,
+    chatColor: null,
+  };
+}
+
 async function issueWebhookTicket(plane: RemoteControlPlane, hostId: string, token: string) {
   const issued = await outcome(plane.issueIngressTickets(hostId, token, new Set(["webhook"] as const), "place"));
   if (!issued.ok) return issued;
@@ -645,6 +672,20 @@ async function run(
     }
     case "host": {
       const result = await outcome(plane.authenticateHost(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "credential": {
+      const result = await outcome(plane.assertHostCredential(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "host-ticket": {
+      const result = await outcome(plane.issueHostTicket(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "revoke-host": {
+      const result = await outcome(
+        plane.revokeHostCredential(probeUser("owner"), { hostId: request.hostId, machineToken: request.token }),
+      );
       return result.ok ? { ok: true } : result;
     }
     case "object":
@@ -767,24 +808,14 @@ async function run(
     case "register": {
       const userId = request.userId ?? "owner";
       const result = await outcome(
-        plane.registerHost(
-          {
-            id: userId,
-            email: `${userId}@example.test`,
-            name: userId,
-            avatarUrl: null,
-            analyticsEnabled: null,
-            chatColor: null,
-          },
-          {
-            hostId: request.hostId,
-            name: request.name,
-            ownerMembershipId: `${request.hostId}:${userId}`,
-            devicePublicKey: `key-${request.hostId}`,
-            rotateCredential: request.rotate === true,
-            machineToken: `token-${request.hostId}`,
-          },
-        ),
+        plane.registerHost(probeUser(userId), {
+          hostId: request.hostId,
+          name: request.name,
+          ownerMembershipId: `${request.hostId}:${userId}`,
+          devicePublicKey: `key-${request.hostId}`,
+          rotateCredential: request.rotate === true,
+          machineToken: `token-${request.hostId}`,
+        }),
       );
       return result.ok ? { ok: true } : result;
     }
@@ -886,6 +917,7 @@ export default {
       ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
       ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),
       ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy } : {}),
+      ...(body.options.localCache ? { TRUTH_LOCAL_CACHE: body.options.localCache } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {
