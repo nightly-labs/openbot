@@ -121,8 +121,11 @@ export interface BrowserDockGlass {
   blur: number;
 }
 
+export type BrowserDockSide = "left" | "right";
+
 export interface BrowserDockAnchor {
   width: number;
+  side?: BrowserDockSide;
 }
 
 export interface BrowserDockFrame {
@@ -203,7 +206,11 @@ export function isBrowserDockFrame(value: unknown): value is BrowserDockFrame {
 }
 
 function isAnchor(value: unknown): value is BrowserDockAnchor {
-  return isDynamicRecord(value) && isSize(value.width);
+  return (
+    isDynamicRecord(value) &&
+    isSize(value.width) &&
+    (value.side === undefined || isOneOf(["left", "right"] as const, value.side))
+  );
 }
 
 function isGlass(value: unknown): value is BrowserDockGlass {

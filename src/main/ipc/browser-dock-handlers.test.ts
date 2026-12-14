@@ -152,6 +152,16 @@ describe("browser dock handlers", () => {
     expect(frames).toEqual([anchored]);
   });
 
+  it("takes the side of the hidden tab, and refuses an unknown side", () => {
+    const { frames, call } = register();
+    const sided = { ...FRAME, anchor: { width: 180, side: "right" } };
+    expect(() => call("setFrame", OVERLAY_ID, { ...FRAME, anchor: { width: 180, side: "centre" } })).toThrow(
+      "frame is invalid",
+    );
+    call("setFrame", OVERLAY_ID, sided);
+    expect(frames).toEqual([sided]);
+  });
+
   it("rejects a renderer outside the app", () => {
     const { published } = register();
     const listener = registrations.get("browserDock:publishPresentation");
@@ -178,6 +188,26 @@ describe("browser dock layout", () => {
       y: 650,
       width: 300,
       height: 200,
+    });
+  });
+
+  it("puts the overlay of the hidden tab at the bottom corner of its side, with its glass", () => {
+    const glass = [{ left: 24, bottom: 16, width: 200, height: 40, radius: 20, blur: 16 }];
+    const left = browserDockLayout(page, 80, glass, { width: 248, side: "left" });
+    expect(left.overlay).toEqual({ x: 100, y: 770, width: 248, height: 80 });
+    expect(left.glass).toEqual([{ bounds: { x: 124, y: 794, width: 200, height: 40 }, radius: 20, blur: 16 }]);
+    const right = browserDockLayout(page, 80, glass, { width: 248, side: "right" });
+    expect(right.overlay).toEqual({ x: 852, y: 770, width: 248, height: 80 });
+    expect(right.glass).toEqual([{ bounds: { x: 876, y: 794, width: 200, height: 40 }, radius: 20, blur: 16 }]);
+  });
+
+  it("keeps the hidden tab at the centre of a page narrower than its overlay", () => {
+    const narrow = { ...page, bounds: { x: 0, y: 0, width: 200, height: 300 } };
+    expect(browserDockLayout(narrow, 80, [], { width: 248, side: "left" }).overlay).toEqual({
+      x: 0,
+      y: 220,
+      width: 200,
+      height: 80,
     });
   });
 
