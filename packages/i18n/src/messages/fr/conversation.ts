@@ -138,7 +138,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Annuler",
   "conversation.sidePanel.pane.settings": "Réglages de l’agent",
   "conversation.sidePanel.pane.question": "Question annexe",
-  "conversation.sidePanel.pane.voice": "Voix",
   "conversation.sidePanel.pane.subagent": "Sous-agent",
   "conversation.sideQuestion.emptyTitle": "Question sur ce chat",
   "conversation.sideQuestion.emptyBody": "{name} lit ce chat pour répondre. Rien d’ici n’est ajouté au chat.",

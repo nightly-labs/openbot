@@ -136,7 +136,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "ביטול",
   "conversation.sidePanel.pane.settings": "הגדרות הסוכן",
   "conversation.sidePanel.pane.question": "שאלת צד",
-  "conversation.sidePanel.pane.voice": "קול",
   "conversation.sidePanel.pane.subagent": "תת-סוכן",
   "conversation.sideQuestion.emptyTitle": "שאלה על הצ'אט הזה",
   "conversation.sideQuestion.emptyBody": "{name} קורא את הצ'אט הזה כדי לענות. שום דבר מכאן לא חוזר אליו.",
