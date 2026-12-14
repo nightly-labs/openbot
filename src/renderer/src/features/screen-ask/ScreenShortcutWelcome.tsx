@@ -1,3 +1,4 @@
+import { type ScreenAskStatus, screenAskShortcutActive } from "@openbot/contracts/ipc";
 import { Button, IconButton, Scan, X } from "@openbot/ui";
 import { ScreenShortcutRecorder } from "@openbot/ui/features/settings/KeyboardShortcutsSettings";
 import { defaultShortcut, resolveShortcut, type ShortcutChord } from "@openbot/ui/features/settings/keyboard-shortcuts";
@@ -34,10 +35,11 @@ export function ScreenShortcutWelcome(props: { onDismiss: () => void }) {
   async function preview(key: ShortcutChord | null, save = false) {
     const id = ++request;
     const shortcut = save && !key ? defaultShortcut("askScreen", environment) : key;
-    const status = await screenAsk.previewShortcut(shortcut).catch(() => "unavailable");
+    const status = await screenAsk.previewShortcut(shortcut).catch((): ScreenAskStatus => "unavailable");
     if (id !== request) return;
-    setUnavailable(status === "on" ? null : shortcut);
-    if (save && status === "on") setShortcut("askScreen", key);
+    const active = screenAskShortcutActive(status);
+    setUnavailable(active ? null : shortcut);
+    if (save && active) setShortcut("askScreen", key);
   }
 
   const control = {

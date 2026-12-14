@@ -65,6 +65,10 @@ export const messages = {
   "agent.screenAsk.cover": "Ayrıntıları gizle",
   "agent.screenAsk.shortcut": "Tüm uygulamalarda çalışan bir kısayol ayarlamak için tuşlara tıklayın.",
   "agent.screenAsk.taken": "{shortcut} kullanılamıyor. Başka bir kısayol deneyin.",
+  "agent.screenAsk.inFrontOnly":
+    "Bu masaüstünde {shortcut} yalnızca OpenBot öndeyken çalışır. Diğer uygulamalarda kullanmak için klavye ayarlarında bu komutla özel bir kısayol ekleyin.",
+  "agent.screenAsk.copyCommand": "Komutu kopyala",
+  "agent.screenAsk.keyboardSettings": "Klavye ayarları",
   "agent.screenAsk.takenNotice.title": "{shortcut} OpenBot’u açmıyor",
   "agent.screenAsk.takenNotice.description":
     "Başka bir uygulama {shortcut} kısayolunu kullanıyor. Ekran hakkında sormak için başka bir kısayol seçin.",

@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "詳細を隠す",
   "agent.screenAsk.shortcut": "キーをクリックして、どのアプリでも使えるショートカットを設定します。",
   "agent.screenAsk.taken": "{shortcut} は使えません。別のショートカットを試してください。",
+  "agent.screenAsk.inFrontOnly":
+    "このデスクトップでは、{shortcut} は OpenBot が前面にあるときだけ動作します。ほかのアプリで使うには、キーボード設定でこのコマンドのカスタムショートカットを追加してください。",
+  "agent.screenAsk.copyCommand": "コマンドをコピー",
+  "agent.screenAsk.keyboardSettings": "キーボード設定",
   "agent.screenAsk.takenNotice.title": "{shortcut} で OpenBot が開きません",
   "agent.screenAsk.takenNotice.description":
     "別のアプリが {shortcut} を使っています。画面について質問する別のショートカットを選んでください。",

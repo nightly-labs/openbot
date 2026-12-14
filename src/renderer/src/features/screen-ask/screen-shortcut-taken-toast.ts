@@ -1,3 +1,4 @@
+import { screenAskShortcutActive } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import { type ShortcutChord, shortcutText } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { useText } from "@openbot/ui/text";
@@ -32,7 +33,7 @@ export function createScreenShortcutTakenToast(options: { openSettings: () => vo
   createEffect(
     () => {
       const key = blockedScreenShortcut();
-      if (!key) return screenShortcutStatus() === "on" ? "resolved" : null;
+      if (!key) return screenAskShortcutActive(screenShortcutStatus()) ? "resolved" : null;
       const shortcut = shortcutText(key, shortcutEnvironment().platform, t);
       return {
         id: chordId(key),

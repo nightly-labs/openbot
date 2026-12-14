@@ -31,6 +31,7 @@ const DARWIN_O_EXLOCK = 0x20;
 
 interface ScreenAskOptions {
   available: boolean;
+  inFrontOnly: boolean;
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
   shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
   heldByAnotherApp: (shortcut: ScreenAskShortcut) => boolean;
@@ -120,6 +121,14 @@ export class ScreenAskWindowController {
     return this.#options.available && !this.#destroyed;
   }
 
+  get inFrontOnly(): boolean {
+    return this.available && this.#options.inFrontOnly;
+  }
+
+  #activeStatus(): ScreenAskStatus {
+    return this.#options.inFrontOnly ? "foreground" : "on";
+  }
+
   configure(workspace: ScreenAskWorkspace | null): ScreenAskStatus {
     if (!this.available) return "unavailable";
     if (
@@ -170,17 +179,13 @@ export class ScreenAskWindowController {
       return "off";
     }
     const accelerator = acceleratorFor(shortcut);
-    if (accelerator === this.accelerator) return "on";
+    if (accelerator === this.accelerator) return this.#activeStatus();
     let lock: number | null = null;
     let registered = false;
     try {
       if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
       if (this.#options.heldByAnotherApp(shortcut)) return "taken";
-      registered = this.#options.shortcuts.register(accelerator, () => {
-        if (this.#selection?.sending) return;
-        if (this.#selection && !this.#selection.target) this.close();
-        else this.open();
-      });
+      registered = this.#options.shortcuts.register(accelerator, () => this.pressShortcut());
       if (!registered) return "taken";
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EAGAIN")) {
@@ -191,7 +196,13 @@ export class ScreenAskWindowController {
       if (!registered && lock !== null) closeSync(lock);
     }
     this.#replaceShortcut({ accelerator, lock });
-    return "on";
+    return this.#activeStatus();
+  }
+
+  pressShortcut(): void {
+    if (this.#selection?.sending) return;
+    if (this.#selection && !this.#selection.target) this.close();
+    else this.open();
   }
 
   open(target?: ChatWindowTarget): void {

@@ -67,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Details verbergen",
   "agent.screenAsk.shortcut": "Klik op de toetsen om een sneltoets in te stellen die in elke app werkt.",
   "agent.screenAsk.taken": "{shortcut} is niet beschikbaar. Probeer een andere sneltoets.",
+  "agent.screenAsk.inFrontOnly":
+    "Op deze desktop werkt {shortcut} alleen als OpenBot op de voorgrond staat. Om het in andere apps te gebruiken, voeg je in de toetsenbordinstellingen een eigen sneltoets met deze opdracht toe.",
+  "agent.screenAsk.copyCommand": "Opdracht kopiëren",
+  "agent.screenAsk.keyboardSettings": "Toetsenbord",
   "agent.screenAsk.takenNotice.title": "{shortcut} opent OpenBot niet",
   "agent.screenAsk.takenNotice.description":
     "Een andere app gebruikt {shortcut}. Kies een andere sneltoets om iets over het scherm te vragen.",

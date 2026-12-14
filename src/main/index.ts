@@ -12,6 +12,7 @@ import {
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
   type QuitGuard,
+  SCREEN_ASK_COMMAND_ARGUMENT,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@openbot/i18n";
@@ -183,6 +184,7 @@ import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
 import { RoutineWake, type RoutineWakeOptions } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
+import { openKeyboardSettings, screenAskSystemShortcut } from "./screen-ask-system-shortcut";
 import { memberAuditName } from "./server-audit-store";
 import { takeServerModeEnvironment } from "./server-mode";
 import { type ServerSafeMode, safeModeMarkerDirectory, startServerSafeMode } from "./server-safe-mode";
@@ -1006,6 +1008,10 @@ function registerIpcHandlers({
       screenAsk,
       mainRendererIds: () => agentDock.mainRendererIds,
       dockRendererIds: () => agentDock.dockRendererIds,
+      systemShortcut: () => (screenAsk.inFrontOnly ? screenAskSystemShortcut() : null),
+      openKeyboardSettings: () => {
+        if (screenAsk.inFrontOnly) openKeyboardSettings();
+      },
     }),
     ...agentDockIpcHandlers({
       agentDock,
@@ -1637,6 +1643,14 @@ if (!hasSingleInstanceLock) {
   process.exit(0);
 } else {
   app.on("second-instance", (_event, argv) => {
+    if (
+      argv.includes(SCREEN_ASK_COMMAND_ARGUMENT) &&
+      services?.screenAsk.available &&
+      services.screenAsk.hasWorkspace
+    ) {
+      services.screenAsk.pressShortcut();
+      return;
+    }
     const deepLink = findDeepLink(argv, inviteLinkOptions);
     if (deepLink) acceptDeepLink(deepLink);
     if (openStartRecovery) {

@@ -60,10 +60,16 @@ function register() {
     openMainChat: vi.fn(),
     publishReplies: vi.fn(),
   };
+  const system = {
+    shortcut: vi.fn(() => ({ command: "/opt/OpenBot.AppImage --ask-screen", settings: true })),
+    openSettings: vi.fn(),
+  };
   const { screenAsk } = screenAskIpcHandlers({
     screenAsk: controller,
     mainRendererIds: () => new Set([MAIN]),
     dockRendererIds: () => new Set([DOCK]),
+    systemShortcut: system.shortcut,
+    openKeyboardSettings: system.openSettings,
   });
   for (const [name, bind] of Object.entries(screenAsk)) bind(name);
   const call = (name: keyof typeof screenAsk, event: ReturnType<typeof frame>, payload?: unknown) => {
@@ -71,7 +77,7 @@ function register() {
     if (!listener) throw new Error(`Missing handler for ${name}.`);
     return listener(event, payload);
   };
-  return { controller, call };
+  return { controller, system, call };
 }
 
 beforeEach(() => registrations.clear());
@@ -147,6 +153,22 @@ describe("screen selection access", () => {
     call("configure", frame(MAIN), null);
     expect(controller.configure.mock.calls).toEqual([[workspace], [null]]);
     expect(controller.publishReplies).toHaveBeenCalledWith(update);
+  });
+
+  it("only gives the system shortcut command and opens keyboard settings for the main window", () => {
+    const { call, system } = register();
+    for (const sender of [frame(MAIN, true), frame(DOCK), frame(PICKER), frame(OTHER)]) {
+      expect(() => call("systemShortcut", sender)).toThrow();
+      expect(() => call("openShortcutSettings", sender)).toThrow();
+    }
+    expect(system.shortcut).not.toHaveBeenCalled();
+    expect(system.openSettings).not.toHaveBeenCalled();
+    expect(call("systemShortcut", frame(MAIN))).toEqual({
+      command: "/opt/OpenBot.AppImage --ask-screen",
+      settings: true,
+    });
+    call("openShortcutSettings", frame(MAIN));
+    expect(system.openSettings).toHaveBeenCalledOnce();
   });
 
   it("only accepts supported global keys and rejects bare typing or accelerator strings", () => {

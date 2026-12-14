@@ -4,6 +4,7 @@ import {
   decodeScreenAskReplies,
   decodeScreenAskSnapshot,
   decodeScreenAskStatus,
+  decodeScreenAskSystemShortcut,
   decodeScreenAskTarget,
   decodeScreenChat,
 } from "./screen-ask-decoding";
@@ -52,6 +53,21 @@ describe("screen selection bridge", () => {
       { shortcut: "true" },
     ]) {
       expect(() => decodeScreenAskSnapshot({ ...snapshot, workspace: { ...snapshot.workspace, ...patch } })).toThrow();
+    }
+  });
+
+  it("only exposes a bounded system shortcut command", () => {
+    const shortcut = { command: "/opt/OpenBot.AppImage --ask-screen", settings: false };
+    expect(decodeScreenAskSystemShortcut(shortcut)).toBe(shortcut);
+    expect(decodeScreenAskSystemShortcut(null)).toBeNull();
+    for (const invalid of [
+      undefined,
+      { ...shortcut, command: "" },
+      { ...shortcut, command: "a".repeat(4097) },
+      { ...shortcut, command: 1 },
+      { ...shortcut, settings: "true" },
+    ]) {
+      expect(() => decodeScreenAskSystemShortcut(invalid)).toThrow();
     }
   });
 

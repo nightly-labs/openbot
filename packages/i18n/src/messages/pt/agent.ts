@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Ocultar detalhes",
   "agent.screenAsk.shortcut": "Clique nas teclas para definir um atalho que funcione em qualquer aplicativo.",
   "agent.screenAsk.taken": "{shortcut} não está disponível. Tente outro atalho.",
+  "agent.screenAsk.inFrontOnly":
+    "Nesta área de trabalho, {shortcut} só funciona quando o OpenBot está em primeiro plano. Para usá-lo em outros aplicativos, adicione um atalho personalizado com este comando nas configurações do teclado.",
+  "agent.screenAsk.copyCommand": "Copiar comando",
+  "agent.screenAsk.keyboardSettings": "Teclado",
   "agent.screenAsk.takenNotice.title": "{shortcut} não abre o OpenBot",
   "agent.screenAsk.takenNotice.description":
     "Outro app usa {shortcut}. Escolha outro atalho para perguntar sobre a tela.",

@@ -62,6 +62,10 @@ export const messages = {
   "agent.screenAsk.cover": "إخفاء التفاصيل",
   "agent.screenAsk.shortcut": "انقر على المفاتيح لتعيين اختصار يعمل في أي تطبيق.",
   "agent.screenAsk.taken": "الاختصار {shortcut} غير متاح. جرّب اختصارًا آخر.",
+  "agent.screenAsk.inFrontOnly":
+    "على سطح المكتب هذا، يعمل {shortcut} فقط عندما يكون OpenBot في المقدمة. لاستخدامه في تطبيقات أخرى، أضف اختصارًا مخصصًا بهذا الأمر في إعدادات لوحة المفاتيح.",
+  "agent.screenAsk.copyCommand": "نسخ الأمر",
+  "agent.screenAsk.keyboardSettings": "إعدادات لوحة المفاتيح",
   "agent.screenAsk.takenNotice.title": "الاختصار {shortcut} لا يفتح OpenBot",
   "agent.screenAsk.takenNotice.description": "يستخدم تطبيق آخر الاختصار {shortcut}. اختر اختصارًا آخر للسؤال عن الشاشة.",
   "agent.screenAsk.takenNotice.action": "اختيار اختصار",

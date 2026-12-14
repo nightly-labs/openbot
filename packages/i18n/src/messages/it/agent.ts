@@ -67,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Nascondi dettagli",
   "agent.screenAsk.shortcut": "Fai clic sui tasti per impostare una scorciatoia che funzioni in tutte le app.",
   "agent.screenAsk.taken": "{shortcut} non è disponibile. Prova un’altra scorciatoia.",
+  "agent.screenAsk.inFrontOnly":
+    "Su questo desktop, {shortcut} funziona solo quando OpenBot è in primo piano. Per usarlo in altre app, aggiungi una scorciatoia personalizzata con questo comando nelle impostazioni della tastiera.",
+  "agent.screenAsk.copyCommand": "Copia comando",
+  "agent.screenAsk.keyboardSettings": "Tastiera",
   "agent.screenAsk.takenNotice.title": "{shortcut} non apre OpenBot",
   "agent.screenAsk.takenNotice.description":
     "Un’altra app usa {shortcut}. Scegli un’altra scorciatoia per chiedere dello schermo.",

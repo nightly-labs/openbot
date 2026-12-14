@@ -14,8 +14,28 @@ import { isBoolean, isDynamicRecord, isOneOf, isValueArray } from "./runtime-val
 
 export const SCREEN_ASK_FILE = "screen-selection.png";
 export const SCREEN_ASK_MAX_BYTES = 20 * 1024 * 1024;
-export const SCREEN_ASK_STATUS = ["on", "off", "taken", "unavailable"] as const;
+export const SCREEN_ASK_STATUS = ["on", "foreground", "off", "taken", "unavailable"] as const;
 export type ScreenAskStatus = (typeof SCREEN_ASK_STATUS)[number];
+export const SCREEN_ASK_COMMAND_ARGUMENT = "--ask-screen";
+const SYSTEM_SHORTCUT_COMMAND_LIMIT = 4096;
+
+export function screenAskShortcutActive(status: ScreenAskStatus): boolean {
+  return status === "on" || status === "foreground";
+}
+
+export interface ScreenAskSystemShortcut {
+  command: string;
+  settings: boolean;
+}
+
+export function isScreenAskSystemShortcut(value: unknown): value is ScreenAskSystemShortcut {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.command, SYSTEM_SHORTCUT_COMMAND_LIMIT) &&
+    value.command.length > 0 &&
+    isBoolean(value.settings)
+  );
+}
 
 export interface ScreenAskShortcut {
   readonly code: string;

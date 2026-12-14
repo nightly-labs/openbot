@@ -409,6 +409,7 @@ import {
   decodeScreenAskReplies,
   decodeScreenAskSnapshot,
   decodeScreenAskStatus,
+  decodeScreenAskSystemShortcut,
   decodeScreenAskTarget,
   decodeScreenChat,
 } from "./screen-ask-decoding";
@@ -967,6 +968,8 @@ const openbotApi: OpenBotDesktopApi = {
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
     configure: decodeScreenAskStatus,
     previewShortcut: decodeScreenAskStatus,
+    systemShortcut: decodeScreenAskSystemShortcut,
+    openShortcutSettings: decodeVoid,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,

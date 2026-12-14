@@ -4,6 +4,7 @@ import {
   isScreenAskReplies,
   isScreenAskShortcut,
   isScreenAskWorkspace,
+  type ScreenAskSystemShortcut,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { IpcMainInvokeEvent } from "electron";
@@ -28,6 +29,8 @@ export interface ScreenAskIpcDependencies {
   >;
   mainRendererIds: () => ReadonlySet<number>;
   dockRendererIds: () => ReadonlySet<number>;
+  systemShortcut: () => ScreenAskSystemShortcut | null;
+  openKeyboardSettings: () => void;
 }
 
 function mainFrame(event: IpcMainInvokeEvent): boolean {
@@ -38,6 +41,8 @@ export function screenAskIpcHandlers({
   screenAsk,
   mainRendererIds,
   dockRendererIds,
+  systemShortcut,
+  openKeyboardSettings,
 }: ScreenAskIpcDependencies): Pick<IpcGroupHandlers, "screenAsk"> {
   const fromMain = (event: IpcMainInvokeEvent) => {
     if (!mainFrame(event) || !mainRendererIds().has(event.sender.id)) throw new Error("Expected the main window.");
@@ -69,6 +74,14 @@ export function screenAskIpcHandlers({
         },
         (_event, shortcut) => screenAsk.previewShortcut(shortcut),
       ),
+      systemShortcut: eventHandler((event) => {
+        fromMain(event);
+        return systemShortcut();
+      }),
+      openShortcutSettings: eventHandler((event) => {
+        fromMain(event);
+        openKeyboardSettings();
+      }),
       open: authorizedHandler(fromLauncher, parseChatWindowTarget, (_event, target) => screenAsk.open(target)),
       takeSnapshot: eventHandler((event) => {
         fromSelection(event);

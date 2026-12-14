@@ -364,6 +364,7 @@ import { relaunchApp } from "./linux-appimage-relaunch";
 import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import {
   aboveAppsWindowKind,
+  onXWayland,
   ozonePlatformArguments,
   setAboveAppsXWayland,
   waylandLayerShellAvailable,
@@ -1432,6 +1433,7 @@ export async function createApplicationServices({
   });
   const screenAsk = new ScreenAskWindowController({
     available: windowKind !== null && !hasSeparateAgentDisplay(process.platform),
+    inFrontOnly: onXWayland(),
     screen,
     shortcuts: globalShortcut,
     heldByAnotherApp: macHotkeyHeldByAnotherApp,

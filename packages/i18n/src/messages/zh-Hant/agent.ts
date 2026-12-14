@@ -60,6 +60,10 @@ export const messages = {
   "agent.screenAsk.cover": "遮蓋細節",
   "agent.screenAsk.shortcut": "點按按鍵，設定可在任何應用中使用的快速鍵。",
   "agent.screenAsk.taken": "{shortcut} 不可用。請嘗試其他快速鍵。",
+  "agent.screenAsk.inFrontOnly":
+    "在這個桌面上，{shortcut} 僅在 OpenBot 位於前景時有效。要在其他應用中使用，請在鍵盤設定中用這條命令新增自定義快速鍵。",
+  "agent.screenAsk.copyCommand": "複製命令",
+  "agent.screenAsk.keyboardSettings": "鍵盤設定",
   "agent.screenAsk.takenNotice.title": "{shortcut} 無法開啟 OpenBot",
   "agent.screenAsk.takenNotice.description": "另一個應用正在使用 {shortcut}。請選擇其他快速鍵來詢問螢幕內容。",
   "agent.screenAsk.takenNotice.action": "選擇快速鍵",
