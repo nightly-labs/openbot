@@ -797,8 +797,31 @@ of `RemoteControlPlane`, gate these writes, as in
 each statement is the same SQL as before on the main D1, so production does not change. With them,
 each function reads the main row first (`auth_sessions` or `billing_subscriptions`), then writes the
 host row on `HOST_DB` with the read values as parameters. Each host-only guard (state, lifecycle
-token and lease, `updated_at`, claim hash, owner, transfer session) stays in the host statement. The
-other host statements of these services still use the main D1; the `write` step moves them.
+token and lease, `updated_at`, claim hash, owner, transfer session) stays in the host statement.
+With `hostTruth`, each statement of `HostedServerService` that names only host tables also runs on
+`HOST_DB`: the lifecycle claim and release (`#claimLifecycle`, `#releaseLifecycle`), the claim
+hash lookup of `redeemClaim`, `#extendLease`, `#requireRow`, the `tick` reads and writes, the pool
+machine statements and `hosting_webhook_deliveries`. The D1 session targets of its host reads
+(`replicaD1`, `primaryD1`, `statusReadTarget`, `requestRechecksOnPrimary` and the list cache
+bookmarks) also use `HOST_DB`. Without the option, `hostD1(bindings)` gives `bindings.DB`, the same
+object as the main D1, so these statements do not change. No main D1 statement of the ordered path
+names a host table.
+
+With `hostTruthD1`, the `remote_hosts` read of `RemoteControlPlane` (`#host`, which
+`authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
+`hostD1(bindings)`, the same object as the main D1. The other host statements of `BillingService`
+and `RemoteControlPlane` still use the main D1; the `write` step moves them.
+
+Write-mode blockers outside these paths:
+
+- `billing-service.ts` (`#syncCustomServer`, which writes `custom_server_offers` on the main D1).
+- `remote-control-plane.ts` (`deleteHost` through `removeHost`, see
+  [Host removal and owner change](#host-removal-and-owner-change)).
+- The account session revoke sweep blocks `write` mode for `startSession` (`#startOrderedSession`).
+  `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) reads and ends the remote sessions of a
+  revoked account session only on the main D1. In `write` mode, a revoke that runs after the second
+  main read of `startSession` does not end the new `HOST_DB` row. The auth event outbox (PR #30811,
+  not done) must move this sweep to `HOST_DB` first.
 
 `checkout` has no main guard statement. Its server write is in `#provision` or
 `#assignPoolMachine`, which run after the payment sync.
@@ -819,12 +842,16 @@ two reads and the write, the claim stays (as for a live session). Differences fr
 
 Failure and retry for each function:
 
-- `onSubscriptionSynced` (keep a scheduled server): read the open subscriptions of the server
-  (`id`, `cancel_at_period_end`, `current_period_end`) on the main D1 as one JSON value. Then clear
-  `deletion_scheduled_at` on `HOST_DB` when one of them is not cancelled, is another subscription,
-  or ends after the scheduled time. The compare with `deletion_subscription_id` and
-  `deletion_scheduled_at` stays in the host statement. When either step fails, no row changes, the
-  sync fails and Stripe sends it again. The step is idempotent.
+- `onSubscriptionSynced` (keep a scheduled server): read `deletion_scheduled_at` and
+  `deletion_subscription_id` on `HOST_DB` (the server row that the sync reads first). With no
+  schedule, stop. Then read the open subscriptions of the server (`id`, `cancel_at_period_end`,
+  `current_period_end`) on the main D1 as one JSON value. Then clear `deletion_scheduled_at` on
+  `HOST_DB` when one of them is not cancelled, is another subscription, or ends after the scheduled
+  time. The host statement also requires `deletion_scheduled_at IS ?` and
+  `deletion_subscription_id IS ?` with the values of the first read. So a schedule that
+  `setServerRenewal` (through `lifecycle`) writes between the reads and the write stays, and the
+  next sync checks it again. When either step fails, no row changes, the sync fails and Stripe sends
+  it again. The step is idempotent.
 - `#deleteScheduled` (through `tick`): read on the main D1 if an open subscription, or the
   scheduled subscription with a later period end, blocks the delete. If not blocked, set
   `desired_state = 'deleted'` on `HOST_DB` with the lifecycle token, the lease and the same
@@ -832,15 +859,22 @@ Failure and retry for each function:
   next tick tries again.
 - `#deleteExpired` (through `tick`) and `deleteForRefund`: read on the main D1 if the server has an
   open subscription. If not, set `desired_state = 'deleted'` on `HOST_DB` with the same host guards.
-  When a step fails, no row changes; the next tick or the refund retry completes it.
+  When a step fails, no row changes; the next tick or the refund retry completes it. When a
+  subscription becomes open after the main read, the delete continues. The sync of that
+  subscription then finds the deleted server and cancels the subscription.
 - The archived unpaid stop of `tick`: read the candidate servers on `HOST_DB` as one JSON list,
   read the open subscriptions of these servers on the main D1, then stop on `HOST_DB` only the
   candidates with no open subscription. The host statement checks the same state and `updated_at`
   conditions again. When a step fails, the tick fails, no row changes and the next tick tries again.
-- `#finishDelete`: revoke the server session on the main D1 first, then mark the server deleted on
-  `HOST_DB`. When the revoke fails, no row changes. When the Worker stops after the revoke, the
-  session stays revoked and the server stays with `desired_state = 'deleted'`; the next tick picks
-  it again and completes the delete. The revoke is idempotent.
+  When a subscription becomes open after the main read, the stop continues. The sync of that
+  subscription then sets `desired_state = 'running'` again and keeps the subscription.
+- `#finishDelete`: read `auth_session_id` on `HOST_DB`, revoke that session on the main D1, then
+  mark the server deleted on `HOST_DB` with `RETURNING auth_session_id`. When the returned session
+  is not the one that was revoked (the server redeemed a claim between the read and the write),
+  revoke the returned session on the main D1 too. When the first revoke fails, no row changes. When
+  the Worker stops after a revoke, the session stays revoked and the server stays with
+  `desired_state = 'deleted'`; the next tick picks it again and completes the delete. Each revoke is
+  idempotent.
 - `#provision`, `#wake`, `#adopt` and `#assignPoolMachine` (the `create` assignment): the claim
   guard reads, then one host statement. When a step fails, no row changes. `tick` retries `#wake`.
   A failed `#provision` fails the sync, and the next sync or tick retries it. A failed `#adopt`
@@ -860,8 +894,23 @@ Failure and retry for each function:
   and the claim stays open for `CLAIM_REDEEM_RETRY_MS` (10 minutes); a retry revokes the pending
   session and redeems with a new session. In each case, at most one session of the server is live.
   Step 1 revokes the old session before the claim check, so the order fails closed: when step 2
-  changes no row (the claim expired or another redeem won), the old session stays revoked, and the
-  next wake opens a new claim because the session is not live.
+  changes no row (the claim expired or another redeem won), the old session stays revoked.
+
+  When step 1 revoked a session and step 2 or step 3 fails or changes no row, the redeem calls
+  `sessionTruth.changedNow` and `flushSessionRevocations` before it returns `invalid_claim`, as a
+  successful redeem does. So the session caches drop the old session at once. The server then has
+  no live session until it redeems a claim:
+
+  - The claim stays open until `claim_expires_at`: 60 minutes (`CLAIM_TTL_MS`) after the claim
+    opens, or 10 minutes (`CLAIM_REDEEM_RETRY_MS`) after the first redeem. The server can try again
+    in that time.
+  - After that, the server cannot report activity, so `last_active_at` does not change. The idle
+    stop of `tick` stops the server 15 minutes (`IDLE_STOP_AFTER_MS`) after its last activity. A
+    report extends the Boat lease (2 hours, `LEASE_TTL_SECONDS`), so with no report the lease ends
+    at most 2 hours after the last extension.
+  - The next wake opens a new claim because the session is not live: a message, a routine
+    (10 minutes, `SCHEDULE_WAKE_BEFORE_MS`, before `next_run_at`), or the `tick` restart of a server
+    that must run (2 minutes, `STUCK_AFTER_MS`, after it stopped).
 - `reportActivity` (with the `hosted-lifecycle` cut): read the session id for the token on the main
   D1 (not revoked, not expired), then write the activity on `HOST_DB` with
   `auth_session_id = <that id>`. With no session, the current fallback returns "not found". When a
@@ -875,13 +924,13 @@ Failure and retry for each function:
   request again. The write is idempotent (`COALESCE`). When the subscription stops being active
   between the two steps, the move request is written. This is the same result as a cancel that
   arrives just after the request.
-- `issueTransferredOwnerSession` (`remote-control-plane.ts`): read the accepted transfer on
-  `HOST_DB`, then:
+- `issueTransferredOwnerSession` (`remote-control-plane.ts`): read the host (owner and machine
+  token) and the accepted transfer to that owner on `HOST_DB`, then:
   1. On the main D1, in one batch: revoke the session that the transfer has and the previous
      session of the host (`token_hash` of the given token, of the old or the new owner), and write a
      pending session of the new owner (`expires_at` equal to the request time).
   2. On `HOST_DB`: set `host_session_id` of the transfer to the new session id when it is still the
-     session id that the read found.
+     session id that the read found, and the host owner is still the `to_user_id` of the transfer.
   3. On the main D1, in one batch: activate the pending session when it is still pending and not
      revoked, and write its session directory entry.
 
@@ -893,7 +942,9 @@ Failure and retry for each function:
   the session of the other call stays live. The order fails closed: the revoke comes first, and only
   the last call that changes the transfer gets a live session, as in the batch path. The batch path
   revokes only when its transfer write changes a row. The ordered path also revokes for a stale
-  call, but these sessions are the old sessions that the newer call revokes too.
+  call, but these sessions are the old sessions that the newer call revokes too. When a newer owner
+  change (B to C) is written between the read and step 2, step 2 changes no row and the call
+  returns 409; the next call reads owner C and the transfer to C.
 - `startSession` (`remote-control-plane.ts`, the insert of a new remote session): read on the main
   D1 if the account session is live. If not, only end the expired remote sessions of the user on
   `HOST_DB`; the call returns 401 `auth_session_revoked`, as in the batch path. If live, end the
@@ -904,29 +955,43 @@ Failure and retry for each function:
   account session, and a retry returns that same session. `startSession` checks the account
   session again before it returns an active row (`accountSessionLive`). A revoke that runs after
   the second read does not go through this function: the revoke path ends the row (see the auth
-  event outbox row in [All kept writes](#all-kept-writes)).
+  event outbox row in [All kept writes](#all-kept-writes)). This is a `write` mode blocker, see
+  above.
 
 A subscription can become open between the main read and the host delete. The batch path has the
 same window with a sync that arrives after the delete: the sync then cancels the subscription of
 the deleted server.
 
 `bun run test:host-d1-main-guard` (`apps/auth-api/scripts/host-d1-main-guard-e2e.ts`) runs these
-functions on a local main D1 with the host tables in an attached `HOST_DB` file, with `hostTruth`
-set to that `HOST_DB` only, and the batch path on one main D1. A pause in the local D1 adapter stops
-the Worker before a step, or changes a row between the main read and the host write. It checks
-that:
+functions on two separate local D1 databases (`node:sqlite`, no `ATTACH`), with `hostTruth` set to
+the `HOST_DB` one, and the batch path on one main D1. The main D1 of the ordered path keeps stale
+copies of the host tables: each `hosted_servers` copy names a live session that no host row names,
+and has other claim, lifecycle, deletion and lease values. Each `remote_hosts` copy has another
+machine token, and each `remote_owner_transfers` copy is cancelled and names that session.
+`hosted_server_archives` has no copy. So
+a main D1 read of a host table gives a wrong result. A pause in the local D1 adapter stops the
+Worker before a step, or changes a row between the main read and the host write. It checks that:
 
 - The ordered path gives the same rows as the batch path for each function.
-- No main D1 statement of the ordered path names a host table together with a main table. The same
-  scan finds such statements in the batch path.
+- No main D1 statement of the ordered path names a host table. The same scan finds such
+  statements in the batch path.
+- The ordered path does not change the stale main copies, and the session that only they name
+  stays live.
 - A Worker stop before each step changes no row (or leaves the state given above), and a retry or
   the next tick completes the function.
 - A subscription that the main read finds stops a delete or a stop, and a session that changes
   before the host write keeps the claim.
-- The `redeemClaim` stops leave no live session and a retry leaves one live session.
+- A subscription that becomes open at the host write of `#deleteExpired`, `deleteForRefund` or the
+  archived unpaid stop gives the result above.
+- A schedule that changes at the host write of `onSubscriptionSynced` stays.
+- A session that the server gets at the host write of `#finishDelete` is revoked.
+- The `redeemClaim` stops leave no live session and send the revoke notice once, and a retry leaves
+  one live session. A step 2 that changes no row also sends the notice.
 - A refused `requestPlanMove` writes no row, and a cancel between the two steps keeps the request.
 - The `issueTransferredOwnerSession` stops leave no live new session and a retry leaves one. A stale
-  call gets 409 and the newer session stays live.
+  call gets 409 and the newer session stays live. After A to B and then B to C, with the main D1
+  still saying B, the session goes to C. A B to C change at the host write gives 409, and a retry
+  gives the session to C.
 - A revoke between the two main reads of `startSession` ends the new row and gives 401. A stop
   after the host batch and a retry give the same live session.
 
@@ -1046,7 +1111,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
    - Main guard writes for `hosted-server-service.ts`, `requestPlanMove`,
      `issueTransferredOwnerSession` and `startSession`: done, see
      [Main guard writes in `write` mode](#main-guard-writes-in-write-mode). Test:
-     `test:host-d1-main-guard`.
+     `test:host-d1-main-guard`. `startSession` also needs the account session revoke sweep on
+     `HOST_DB` (auth event outbox, PR #30811, not done).
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).
@@ -1056,8 +1122,8 @@ Each step is a separate PR. Each production switch needs the developer's approva
 
 ## Not confirmed
 
-- The main guard writes were tested only with the local D1 adapter (`node:sqlite`), with the host
-  tables in an attached file. The latency of the extra main D1 read and the behavior with two real
+- The main guard writes were tested only with the local D1 adapter (`node:sqlite`), on two separate
+  local databases. The latency of the extra main D1 read and the behavior with two real
   D1 databases were not measured. Sources: `apps/auth-api/scripts/sqlite-d1.ts` and the E2E report.
 - The number of host rows in production, and so the time of the first backfill. This step did not
   query a production D1.

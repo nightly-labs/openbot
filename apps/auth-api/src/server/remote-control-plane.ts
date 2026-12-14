@@ -3648,6 +3648,7 @@ export class RemoteControlPlane {
         ? [
             yield* this.#issueOrderedOwnerSession(hostTruthD1, {
               transfer,
+              hostId,
               ownerUserId: host.owner_user_id,
               sessionId,
               sessionTokenHash,
@@ -3961,6 +3962,7 @@ export class RemoteControlPlane {
     hostTruthD1: D1Database,
     issue: {
       transfer: { transfer_id: string; from_user_id: string; host_session_id: string | null };
+      hostId: string;
       ownerUserId: string;
       sessionId: string;
       sessionTokenHash: string;
@@ -3988,8 +3990,12 @@ export class RemoteControlPlane {
     );
     const claimed = yield* remoteCall(() =>
       hostTruthD1
-        .prepare("UPDATE remote_owner_transfers SET host_session_id = ? WHERE transfer_id = ? AND host_session_id IS ?")
-        .bind(sessionId, transfer.transfer_id, transfer.host_session_id)
+        .prepare(
+          `UPDATE remote_owner_transfers SET host_session_id = ?
+           WHERE transfer_id = ? AND host_session_id IS ?
+             AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ? AND owner_user_id = to_user_id)`,
+        )
+        .bind(sessionId, transfer.transfer_id, transfer.host_session_id, issue.hostId)
         .run(),
     );
     if (!d1Wrote(claimed)) return null;
@@ -6549,7 +6555,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<RemoteHostRow | null, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     return yield* remoteCall(() =>
-      readsFrom(dependencies.database, reads)
+      readsFrom(dependencies.hosts, reads)
         .prepare(`SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote_hosts WHERE host_id = ? LIMIT 1`)
         .bind(hostId)
         .first<RemoteHostRow>(),
