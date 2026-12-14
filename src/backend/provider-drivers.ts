@@ -19,6 +19,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
+import type { AcpModel } from "./acp-configuration";
 import {
   CLINE_ACP_FLAVOR,
   COPILOT_ACP_FLAVOR,
@@ -123,6 +124,7 @@ import {
   openCodeConfigEnv,
   openCodeModelName,
   openCodeSignInMessage,
+  openCodeUserModels,
 } from "./opencode-config";
 import {
   hasOpenCodeMediaSignIn,
@@ -748,6 +750,22 @@ function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly
   return () => customProviderSecretValues(endpoints());
 }
 
+function openCodeConfiguredModels(environment: NodeJS.ProcessEnv): AcpModel[] {
+  return openCodeUserModels(environment).map((model) => {
+    const efforts = [...model.reasoningEfforts];
+    return {
+      id: model.id,
+      name: model.name,
+      description: "Model configured in the user's OpenCode config.",
+      defaultReasoningEffort: efforts.includes("medium") ? "medium" : (efforts[0] ?? "medium"),
+      supportedReasoningEfforts: efforts.length > 0 ? efforts : ["medium"],
+      reasoningEffortConfigurable: efforts.length > 0,
+      reasoningEffortWireValues: new Map(efforts.map((effort) => [effort, effort])),
+      usesModelReasoningEffort: efforts.length > 0,
+    };
+  });
+}
+
 function piProfileClient(
   provider: "pi" | KeyOnlyProviderId,
   cli: AgentCliInfo,
@@ -1034,6 +1052,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
         env: {},
+        additionalModels: () =>
+          Effect.sync(() => openCodeConfiguredModels({ ...process.env, ...context.agentEnvironment?.() })),
         encodesModelIds: "afterProvider",
         redactValues: openCodeEndpointSecrets(context),
         ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, openCodeStatePaths()) } : {}),
