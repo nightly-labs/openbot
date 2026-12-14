@@ -1,7 +1,5 @@
 import {
-  canSendFromEmailAddress,
   type DraftAttachment,
-  EMAIL_LIMITS,
   type EmailAccount,
   type EmailAccountInput,
   type EmailDetectResult,
@@ -11,8 +9,6 @@ import {
   type EmailMessage,
   type EmailMessageRef,
   type EmailOverview,
-  type EmailOwner,
-  type EmailPerson,
   type EmailPictureType,
   type EmailRule,
   type EmailSendInput,
@@ -32,7 +28,6 @@ import {
   emailDraftsFolder,
   isEmailAddress,
   isEmailDomain,
-  ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
@@ -588,24 +583,6 @@ export function replySubject(subject: string): string {
   return REPLY_PREFIX.test(subject) ? subject : `Re: ${subject}`;
 }
 
-export function replyAllAddresses(
-  account: EmailOwner,
-  messages: readonly EmailMessage[],
-  skip: readonly string[],
-): string[] {
-  const source = [...messages].reverse().find((message) => !message.outgoing) ?? messages.at(-1);
-  if (!source) return [];
-  const seen = new Set(skip.map((address) => address.trim().toLowerCase()));
-  const addresses: string[] = [];
-  for (const person of [...source.to, ...source.cc]) {
-    const key = person.address.trim().toLowerCase();
-    if (seen.has(key) || !isEmailAddress(key) || ownsEmailAddress(account, key)) continue;
-    seen.add(key);
-    addresses.push(person.address.trim());
-  }
-  return addresses.slice(0, EMAIL_LIMITS.recipients);
-}
-
 export interface EmailPdfPreview {
   url: string;
   release(): void;
@@ -636,38 +613,6 @@ export function threadFiles(messages: readonly EmailMessage[]): EmailThreadFile[
 
 export function addressesOf(account: { address: string; aliases: readonly string[] }): string[] {
   return [account.address, ...account.aliases];
-}
-
-function ownAddressIn(
-  account: EmailOwner,
-  people: readonly EmailPerson[],
-  owns: (owner: EmailOwner, address: string) => boolean,
-): string | undefined {
-  const person = people.find((candidate) => owns(account, candidate.address));
-  if (!person) return undefined;
-  const key = person.address.toLowerCase();
-  return addressesOf(account).find((address) => address.toLowerCase() === key) ?? person.address;
-}
-
-function replyFromWith(
-  account: EmailOwner,
-  messages: readonly EmailMessage[],
-  owns: (owner: EmailOwner, address: string) => boolean,
-): string | undefined {
-  for (const message of [...messages].reverse()) {
-    const people = message.outgoing ? [message.from] : [...message.to, ...message.cc];
-    const match = ownAddressIn(account, people, owns);
-    if (match) return match;
-  }
-  return undefined;
-}
-
-export function replyFrom(account: EmailOwner, messages: readonly EmailMessage[]): string {
-  return (
-    replyFromWith(account, messages, ownsEmailAddress) ??
-    replyFromWith(account, messages, canSendFromEmailAddress) ??
-    account.address
-  );
 }
 
 export function isDraftsFolder(overview: EmailOverview | null, accountId: string, path: string): boolean {
