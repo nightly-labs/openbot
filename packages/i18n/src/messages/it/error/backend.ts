@@ -418,6 +418,10 @@ export const messages = {
     "Questo computer ha bloccato la connessione al server. Controlla il firewall o il software di sicurezza e riprova.",
   "error.backend.mcpServerIncompatible":
     "Qualcosa ha risposto a questo indirizzo, ma non come server MCP su Streamable HTTP. Controlla l’URL e aggiorna l’app che esegue il server.",
+  "error.backend.mcpHtmlLogin":
+    "Questo server ha restituito una pagina di accesso web. Aggiungi un'intestazione Authorization in Impostazioni server, MCP, con il valore Bearer e il tuo token. Non usare la scheda Accedi.",
+  "error.backend.mcpHtmlLoginRejected":
+    "Questo server ha restituito una pagina di accesso web. L'intestazione Authorization non è stata accettata. In Impostazioni server, MCP, imposta il valore su Bearer e il tuo token.",
   "error.backend.mcpServerKeyNotAccepted":
     "Il server non ha accettato la chiave API. Controlla la chiave, poi riprova.",
   "error.backend.mcpRemoteBridge":
