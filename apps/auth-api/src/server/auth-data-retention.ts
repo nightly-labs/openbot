@@ -279,6 +279,26 @@ export function pruneExpiredRemoteSessions(database: D1Database, now: number) {
   );
 }
 
+function deliveredHostAuthEvents(now: number): AuthRetentionOperation {
+  return {
+    name: "remoteAuthEvents",
+    table: "host_auth_events",
+    where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
+    parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
+  };
+}
+
+export function pruneDeliveredHostAuthEvents(hostDatabase: D1Database, now: number) {
+  return pruneOperation(deliveredHostAuthEvents(now), null).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(AuthRetentionDatabase)(hostDatabase),
+        Layer.succeed(AuthRetentionBillingDatabase)(hostDatabase),
+      ),
+    ),
+  );
+}
+
 export function pruneExpiredRateLimits(database: D1Database, now: number) {
   return pruneRateLimits(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
 }

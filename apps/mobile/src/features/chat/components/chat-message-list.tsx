@@ -119,6 +119,7 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
@@ -1797,7 +1798,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const { arriving: arrivals, entrances } = useMessageArrivals(replySession.key, messages, watchesArrivals);
   const messageColorMode = useMessageColor((state) => state.mode);
-  const customMessageColor = useMessageColor((state) => state.customColor);
+  const customMessageColor = useCustomMessageColor();
   const messageColorStyle = useMessageColor((state) => state.style);
   const backdropBubbleColor = useChatBackdrop((state) =>
     state.choice === "agent" ? state.agentPage?.bubbles?.yours : undefined,

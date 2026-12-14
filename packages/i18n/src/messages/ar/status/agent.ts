@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.instructionsChanged": "حدّث تعليماته",
   "status.agent.modelSwitchedForLimit": "تم بلوغ حد الاستخدام. تم التبديل إلى {model}.",
   "status.agent.modelReturnedAfterLimit": "انتهى حد الاستخدام. تمت العودة إلى {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "تمت العودة إلى {model} لتجربته مرة أخرى. لم يُظهر المزوّد ما إذا كان حد الاستخدام قد انتهى.",
   "status.agent.routineSkippedRunOpen": "تشغيل متخطى: لم يكن التشغيل السابق قد انتهى",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",

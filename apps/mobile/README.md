@@ -666,6 +666,50 @@ uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_ME
 `--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
 It writes `.openbot-build/mobile-chat-perf/<label>.json`.
 
+### Workspace cache: start and background
+
+`scripts/mobile-workspace-cache-perf-e2e.ts` measures the encrypted workspace cache
+(`src/features/workspace/model/workspace-cache.ts`) in a Release build through
+`src/features/screen-metrics/workspace-cache-perf-probe.ts`. Build the app with
+`EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1`, `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`
+and `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL_AT_BOOT=1`, then run
+`bun scripts/mobile-workspace-cache-perf-e2e.ts --control=<port> --relaunch=<command>`. On Android,
+run `adb reverse tcp:<port> tcp:<port>` first.
+
+The probe signs the app in to an account service that does not answer (`http://127.0.0.1:9`) and
+writes a cached workspace of 60 agents, 30 chats and 12 channels with 50 messages each. Use a
+simulator or emulator that is signed out: the probe does not replace a real session.
+
+- Cold start (`--cold-boots`): the script starts the app again and reads the times of the cache
+  marks in `src/features/screen-metrics/perf-marks.ts`. `cacheWaitMs` is the time that the start
+  path waits for the cache. `startToAgentsMs` and `startToPagesMs` go from the first workspace
+  render until the saved agents and chats are in the stores.
+- Background: the time of a full write and of a write after one chat changed (`light` and `heavy`
+  data), and the longest frame during each write.
+- Read: the time to read the saved workspace and all its chats with a new cache object.
+
+It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--baseline=<earlier
+report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
+cache files against the code of `main` and of the first released format.
+
+### Routine schedule
+
+`scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
+`src/features/screen-metrics/routines-perf-probe.ts`. It has the same switch and control channel as
+the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, open the agent list, then run
+`bun scripts/mobile-routines-perf-e2e.ts --control=<port> --label=<name>`.
+
+- For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
+  times (default 3) with an empty cache, and one time with the cache. The latency is added before
+  each team request, so a slow network costs as much as its round trips.
+- The report has the time until the routines show, the time until all loaded weeks arrive, the
+  number of team requests, and the blocked frame time and the longest frame while the screen loads.
+
+For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
+The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
+to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
+
 ## EAS
 
 The project is linked to EAS and has development, preview, and production build profiles in `eas.json`. EAS gives the

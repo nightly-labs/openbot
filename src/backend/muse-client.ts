@@ -116,6 +116,7 @@ interface MuseThread {
   mcp: LocalMcpSession;
   turn: MuseTurn | null;
   approvals: Map<string, AbortController>;
+  resolvedApprovals: Set<string>;
   replayed: Set<string>;
   backgroundWork: boolean;
 }
@@ -672,6 +673,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         mcp: bridge,
         turn: null,
         approvals: new Map(),
+        resolvedApprovals: new Set(),
         replayed: new Set(),
         backgroundWork: false,
       };
@@ -989,7 +991,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (method === "approval/requested" || method === "approval/updated") {
       const approval = yield* this.#decode(MuseApproval, params);
       const key = `${approval.approvalId}:${approval.currentRequirementId.sourceIndex}`;
-      if (thread.approvals.has(key)) return;
+      if (thread.approvals.has(key) || thread.resolvedApprovals.has(approval.approvalId)) return;
       for (const [previous, controller] of thread.approvals) {
         if (previous.startsWith(`${approval.approvalId}:`)) {
           controller.abort();
@@ -1013,6 +1015,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     }
     if (method === "approval/resolved") {
       const approvalId = getString(params, "approvalId");
+      if (approvalId) thread.resolvedApprovals.add(approvalId);
       for (const [key, controller] of thread.approvals)
         if (key.startsWith(`${approvalId}:`)) {
           controller.abort();

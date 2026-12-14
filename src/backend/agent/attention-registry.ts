@@ -78,6 +78,7 @@ import {
   websiteUrl,
 } from "../password-vault";
 import {
+  type AppServerNotification,
   type AppServerRequest,
   type DynamicToolCallParams,
   type DynamicToolResult,
@@ -98,6 +99,7 @@ import {
 } from "../vault-items";
 import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION, shouldAutoApprove } from "./approval-automation";
 import type { ConversationRuntime } from "./conversation-runtime";
+import { FileChangeTargets, legacyFileChangeTarget } from "./file-change-targets";
 import type { HostedSiteOperationFailed } from "./hosted-site-coordinator";
 import {
   HOSTED_SITE_APPROVAL_METHOD,
@@ -764,6 +766,7 @@ export class AttentionRegistry {
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
+  readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
@@ -1614,6 +1617,12 @@ export class AttentionRegistry {
     return this.#approvals.get(requestId)?.executionThreadId;
   }
 
+  noteProviderNotification(client: AgentClient, notification: AppServerNotification): void {
+    const targets = this.#fileChangeTargets.get(client) ?? new FileChangeTargets();
+    this.#fileChangeTargets.set(client, targets);
+    targets.note(notification);
+  }
+
   surfaceApproval(client: AgentClient, request: AppServerRequest, kind: AgentApprovalKind): void {
     const threadId = getString(request.params, "threadId");
     const turnId = getString(request.params, "turnId") ?? (kind === "file-change" ? String(request.id) : null);
@@ -1632,7 +1641,11 @@ export class AttentionRegistry {
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
       reason: getString(request.params, "reason"),
-      grantRoot: getString(request.params, "grantRoot"),
+      grantRoot:
+        getString(request.params, "grantRoot") ??
+        (kind === "file-change"
+          ? (this.#fileChangeTargets.get(client)?.target(threadId, getString(request.params, "itemId")) ?? null)
+          : null),
       permissions: kind === "permissions" ? approvalPermissions(request.params) : null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;
@@ -1851,7 +1864,9 @@ export class AttentionRegistry {
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
       reason: getString(request.params, "reason"),
-      grantRoot: getString(request.params, "grantRoot"),
+      grantRoot:
+        getString(request.params, "grantRoot") ??
+        (kind === "file-change" ? legacyFileChangeTarget(request.params) : null),
       permissions: null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;
@@ -2566,6 +2581,8 @@ export class AttentionRegistry {
       return browserTakeoverError("The shared password vault could not be read. Use submit_secret without loginId.");
     }
     const logins = Result.isFailure(listed) ? (listed.failure.logins ?? []) : listed.success;
+    const vaultItems = this.#vaultItems;
+    const closedVault = vaultItems && !vaultItems.ready() ? vaultClosedText(vaultItems.status()) : null;
     const answer = unreadable
       ? {
           connected: true,
@@ -2574,14 +2591,25 @@ export class AttentionRegistry {
           next: `OpenBot could not read the saved logins of ${unreadable.join(", ")}, so this list can be incomplete. Tell the user which of them could not be read: the page of each password manager in Marketplace shows what to do. Use a listed login only when it is the account for the task; else use submit_secret without loginId.`,
         }
       : logins === null
-        ? { connected: false, logins: [], next: "No password vault is connected. Use submit_secret without loginId." }
+        ? {
+            connected: false,
+            logins: [],
+            next: `${closedVault ?? "No password vault is connected."} Use submit_secret without loginId.`,
+          }
         : logins.length === 0
           ? // A login matches only pages of its own site, and a sign-in can be on another site (#10502).
             { connected: true, logins, next: NO_LOGIN_FOR_SITE }
           : { connected: true, logins };
+    const shown =
+      closedVault && logins !== null
+        ? {
+            ...answer,
+            next: `${closedVault} ${answer.next ?? "The listed logins are from the other password managers: use one when it is the account for the task."}`,
+          }
+        : answer;
     const result: DynamicToolResult = {
       success: true,
-      contentItems: [{ type: "inputText", text: JSON.stringify(answer) }],
+      contentItems: [{ type: "inputText", text: JSON.stringify(shown) }],
     };
     return result;
   }).bind(this);

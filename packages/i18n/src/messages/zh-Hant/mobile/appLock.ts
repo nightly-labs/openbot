@@ -55,7 +55,6 @@ export const messages = {
   "mobile.appLock.lock.signOut": "登出",
   "mobile.appLock.lock.signOutTitle": "登出 OpenBot 登入？",
   "mobile.appLock.lock.signOutBody": "這會移除應用鎖，並在這部手機上登出。請在桌面版 OpenBot 中掃描新的QR 碼重新連線。",
-  "mobile.appLock.lock.signedOut": "PIN 碼錯誤次數過多。OpenBot 已在這部手機上登出。",
   "mobile.appLock.lock.delete": "刪除一位數字",
   "mobile.appLock.lock.progress": {
     other: "已輸入 {count}/4 位數字",

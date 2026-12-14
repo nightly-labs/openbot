@@ -117,7 +117,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "채도",
   "mobile.settings.appearance.messageColorLightness": "밝기",
   "mobile.settings.appearance.messageColorFooter":
-    "에이전트 색상을 선택하면 에이전트 채팅에서 내 메시지가 해당 에이전트의 색상을 사용해요. 사용자 지정 색상을 선택하면 모든 채팅에서 내 메시지가 선택한 색상을 사용해요. 글자 색은 읽기 쉽도록 바뀌어요.",
+    "에이전트 색상을 선택하면 에이전트 채팅에서 내 메시지가 해당 에이전트의 색상을 사용해요. 사용자 지정 색상을 선택하면 모든 채팅에서 내 메시지가 선택한 색상을 사용해요. 사용자 지정 색상은 계정의 채팅 색상이라서 내 다른 기기와 내 서버의 사람들에게도 보여요. 글자 색은 읽기 쉽도록 바뀌어요.",
   "mobile.settings.appearance.bubbleStyle": "말풍선 스타일",
   "mobile.settings.appearance.bubbleStyleSolid": "채우기",
   "mobile.settings.appearance.bubbleStyleTint": "옅게",
