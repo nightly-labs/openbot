@@ -8,12 +8,7 @@ import type { HostTruthSessionAnswer, HostTruthStartAnswer } from "./host-truth-
 import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
 import type { SessionTruthTicketInput, SessionTruthTicketRead } from "./session-truth-store";
-import {
-  sendTruthCounts,
-  TRUTH_COUNTER_SINK_FLUSH_MS,
-  type TruthCounterBindings,
-  truthCounterSink,
-} from "./truth-counters";
+import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, type TruthCounterBindings, truthCounterSink } from "./truth-counters";
 
 type TicketTruthMode = "compare" | "read";
 
@@ -150,7 +145,7 @@ function countLater(
 ): Effect.Effect<void> {
   pendingCounts.flushedAt ??= now;
   pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : COUNT_FLUSH_MS;
+  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
   return now - pendingCounts.flushedAt >= flushMs ? flushCounts(bindings, database, now) : Effect.void;
 }
 
