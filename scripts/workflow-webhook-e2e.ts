@@ -222,6 +222,15 @@ try {
     statuses.paused === 202 && (await runsOf(ordersId)).length === 2,
     statuses,
   );
+  statuses.pausedNoType = (await deliverBody(routeId, second.secret, "paused-no-type", { order: DATA_MARKER })).status;
+  check(
+    "a paused workflow still refuses a body with no type and keeps no receipt",
+    statuses.pausedNoType === 400 &&
+      database.connection
+        .prepare("SELECT COUNT(*) AS count FROM workflow_webhook_receipts WHERE delivery_id = 'paused-no-type'")
+        .get()?.count === 0,
+    statuses,
+  );
   const pausedReceipt = database.connection
     .prepare("SELECT status, reason FROM workflow_webhook_receipts WHERE delivery_id = 'paused-1'")
     .get();
