@@ -60,7 +60,7 @@ export interface AgentEmailFailure {
   readonly message: string;
 }
 
-export interface AgentEmailFile {
+interface AgentEmailFile {
   name: string;
   type: string;
   bytes: Uint8Array;
@@ -349,7 +349,7 @@ export interface EmailSendCard {
   text: string;
 }
 
-export type EmailSendPlan =
+type EmailSendPlan =
   | { kind: "result"; response: OpenBotToolResponse }
   | { kind: "confirm"; card: EmailSendCard; letter: EmailSendInput };
 
