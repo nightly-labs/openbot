@@ -366,7 +366,7 @@ export class TeamWebRtcHostPeer {
   ) {
     if (sessionId !== this.#localSessionId && sessionId !== this.#pendingConnection?.sessionId) return;
     const peerId = this.#peerId;
-    yield* this.#beginDisposal();
+    yield* this.#beginDisposal(false);
     if (peerId) yield* this.#bridge.disconnectPeer(peerId).pipe(Effect.catch(() => Effect.void));
   }).bind(this);
 
@@ -386,18 +386,26 @@ export class TeamWebRtcHostPeer {
   }
 
   readonly dispose = Effect.fn("TeamHostPeer.dispose")(function* (this: TeamWebRtcHostPeer) {
-    const fiber = yield* this.#beginDisposal();
+    const fiber = yield* this.#beginDisposal(false);
     yield* Fiber.join(fiber);
   }, Effect.uninterruptible).bind(this);
 
-  readonly #beginDisposal = Effect.fn("TeamHostPeer.beginDisposal")(function* (this: TeamWebRtcHostPeer) {
+  readonly drop = Effect.fn("TeamHostPeer.drop")(function* (this: TeamWebRtcHostPeer) {
+    const fiber = yield* this.#beginDisposal(true);
+    yield* Fiber.join(fiber);
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #beginDisposal = Effect.fn("TeamHostPeer.beginDisposal")(function* (
+    this: TeamWebRtcHostPeer,
+    dropped: boolean,
+  ) {
     if (this.#disposal) return this.#disposal;
     this.#bridge.off("connected", this.#onConnected);
     this.#bridge.off("data", this.#onData);
     this.#bridge.off("disconnected", this.#onDisconnected);
     this.#bridge.off("pathLost", this.#onPathLost);
     this.#bridge.off("pathRestored", this.#onPathRestored);
-    yield* this.#closeLocalSession(false);
+    yield* this.#closeLocalSession(false, dropped);
     this.#forgetResponses();
     this.#peerId = null;
     this.#pendingConnection = null;
@@ -572,7 +580,7 @@ export class TeamWebRtcHostPeer {
       this.#peerBinding = null;
       this.#peerCapabilities.clear();
       this.#authenticationCompletion = null;
-      this.#dispatch(this.#closeLocalSession(false));
+      this.#dispatch(this.#closeLocalSession(false, true));
     }
   };
 
@@ -1483,6 +1491,7 @@ export class TeamWebRtcHostPeer {
   readonly #closeLocalSession = Effect.fn("TeamHostPeer.closeLocalSession")(function* (
     this: TeamWebRtcHostPeer,
     endLogicalSession = true,
+    dropped = false,
   ) {
     const closingSessionId = this.#localSessionId;
     if (this.#peerId) this.#setPeerAuthenticated(this.#peerId, false);
@@ -1495,7 +1504,7 @@ export class TeamWebRtcHostPeer {
     this.#eventsSocket?.close();
     this.#eventsSocket = null;
     if (this.#localSessionId) {
-      this.#store.closeRemoteSession(this.#localSessionId);
+      this.#store.closeRemoteSession(this.#localSessionId, dropped);
     }
     this.#localSessionId = null;
     this.#localSessionToken = null;
