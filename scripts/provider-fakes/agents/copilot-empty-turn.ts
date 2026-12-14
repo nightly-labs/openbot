@@ -26,7 +26,10 @@ serveFakeAcpAgent({
     const answers = prompt.includes("mode-answer");
     const usesTool = prompt.includes("mode-tool");
     const endsEmpty = prompt.includes("mode-empty-turn");
-    logEntry({ event: "prompt", sessionId, answers, usesTool, endsEmpty });
+    const thinks = prompt.includes("mode-thought");
+    logEntry({ event: "prompt", sessionId, answers, usesTool, endsEmpty, thinks });
+    if (thinks)
+      peer.update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Planning." } });
     if (answers) peer.say(sessionId, ANSWER);
     if (usesTool) {
       peer.update(sessionId, {

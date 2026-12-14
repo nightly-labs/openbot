@@ -50,10 +50,12 @@ try {
     assert.equal(result.reply, ANSWER, `${name}: the reply keeps the answer and hides the echoed error.`);
   }
 
-  const empty = await turn("mode-empty-turn");
-  assert.equal(empty.status, "failed", "A turn with no answer still fails.");
-  assert.equal(empty.error, EMPTY_TURN, "A turn with no answer shows Copilot's message.");
-  assert.equal(empty.reply, "", "A turn with no answer shows no reply text.");
+  for (const name of ["mode-empty-turn", "mode-thought mode-empty-turn"]) {
+    const empty = await turn(name);
+    assert.equal(empty.status, "failed", `${name}: a turn with no answer still fails.`);
+    assert.equal(empty.error, EMPTY_TURN, `${name}: a turn with no answer shows Copilot's message.`);
+  }
+  assert.equal(report.turns["mode-empty-turn"]?.reply, "", "A turn with no answer shows no reply text.");
 
   report.passed = true;
 } catch (error) {
