@@ -1,4 +1,5 @@
 import { type Duration, Effect, Option, Schema } from "effect";
+import { type HostD1ModeBindings, hostD1WriteTruth } from "./host-d1";
 import type { HostState } from "./host-state-object";
 import type {
   HostTruthAnswer,
@@ -45,7 +46,7 @@ const HOST_TRUTH_LANE_STALE_MS = 30_000;
 const DEFAULT_SYNC_LIMIT_MS = 20_000;
 const MAX_SYNC_LIMIT_MS = 25_000;
 
-export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
+export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings, HostD1ModeBindings {
   readonly DB: D1Database;
   readonly HOST_STATE?: DurableObjectNamespace<HostState> | undefined;
   readonly HOST_TRUTH_MODE?: string | undefined;
@@ -72,6 +73,7 @@ export interface HostTruthStore {
 
 interface HostTruthTarget {
   readonly database: D1Database;
+  readonly hosts: D1Database | null;
   readonly namespace: DurableObjectNamespace<HostState>;
   readonly counters: TruthCounterBindings;
   readonly syncLimitMs: number;
@@ -170,6 +172,7 @@ function truthTarget(bindings: HostTruthBindings, database: D1Database = binding
   if (!truthMode(bindings.HOST_TRUTH_MODE) || !bindings.HOST_STATE) return null;
   return {
     database,
+    hosts: hostD1WriteTruth(bindings),
     namespace: bindings.HOST_STATE,
     counters: bindings,
     syncLimitMs: positive(bindings.HOST_TRUTH_SYNC_LIMIT_MS, DEFAULT_SYNC_LIMIT_MS, MAX_SYNC_LIMIT_MS),
@@ -213,10 +216,14 @@ function grouped<Row extends { host_id: string }, Value>(
   return byHost;
 }
 
-const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (database: D1Database, hostIds: string[]) {
+function hostRowsOf(target: HostTruthTarget): D1Database {
+  return target.hosts ?? target.database;
+}
+
+const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (target: HostTruthTarget, hostIds: string[]) {
   return yield* attempt(async () => {
     const readAt = Date.now();
-    const session = database.withSession("first-primary");
+    const session = hostRowsOf(target).withSession("first-primary");
     const { results: rows } = await session.prepare(READ_TRUTH).bind(JSON.stringify(hostIds)).all<TruthRow>();
     const bookmark = session.getBookmark();
     if (!bookmark) return null;
@@ -243,6 +250,7 @@ const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (database: 
             changedAt: host?.updated_at ?? null,
             snapshot: {
               bookmark,
+              ...(target.hosts ? { database: "host" as const } : {}),
               read_at: readAt,
               host: host
                 ? {
@@ -277,7 +285,7 @@ const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (
     chunks(unique, HOST_TRUTH_READ_HOSTS),
     (group) =>
       Effect.gen(function* () {
-        const snapshots = yield* readSnapshots(target.database, group);
+        const snapshots = yield* readSnapshots(target, group);
         if (!snapshots) return group.map((hostId): HostSync => ({ hostId, applied: null, changedAt: null }));
         return yield* Effect.forEach(
           group,
@@ -541,7 +549,7 @@ function askTruth(target: HostTruthTarget, hostId: string, wait: number): Effect
 
 const verifyHost = Effect.fn("HostTruth.verify")(function* (target: HostTruthTarget, hostId: string, now: number) {
   const row = yield* Effect.tryPromise(() =>
-    target.database.withSession("first-primary").prepare(VERIFY_HOST).bind(hostId).first<HostTruthHost>(),
+    hostRowsOf(target).withSession("first-primary").prepare(VERIFY_HOST).bind(hostId).first<HostTruthHost>(),
   ).pipe(Effect.catch(() => Effect.succeed(undefined)));
   if (row === undefined) return yield* countRead(target, now, ["read.verify.failed"]);
   yield* countRead(target, now, ["read.verified"]);
@@ -711,7 +719,7 @@ export const sweepPendingHostTruth = Effect.fn("HostTruth.sweep")(function* (bin
   const cursor =
     (yield* attempt(() => target.database.prepare(SWEEP_CURSOR).first<{ cursor: string }>()))?.cursor ?? "";
   const hosts = yield* attempt(() =>
-    target.database.prepare(SWEEP_HOSTS).bind(cursor, limit).all<{ host_id: string }>(),
+    hostRowsOf(target).prepare(SWEEP_HOSTS).bind(cursor, limit).all<{ host_id: string }>(),
   );
   if (!hosts) return;
   const hostIds = (hosts.results ?? []).map((row) => row.host_id);

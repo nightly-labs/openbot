@@ -147,7 +147,7 @@ import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPay
 import { updateSessionActivity } from "./d1-auth-repository";
 import type { GitHubInstallationTokensError, GitHubRepositoryRoute } from "./github-installation-tokens";
 import { type HostCredentialCache, isolateHostCredentials, sameHash } from "./host-credential-cache";
-import { hostD1 } from "./host-d1";
+import { hostD1, hostD1WriteTruth } from "./host-d1";
 import { type HostLiveCloser, hostLiveCloser } from "./host-live";
 import {
   HOST_STATE_RECHECK_MS,
@@ -639,10 +639,22 @@ function startSessionTruth(userId: string, row: StartSessionMembershipRow | null
   };
 }
 
-function memberHostRows(databases: EntitlementDatabases, reads: "replica" | "primary", userId: string) {
-  return remoteCall(() =>
-    readsFrom(databases.hosts, reads).prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostSourceRow>(),
-  ).pipe(Effect.flatMap((result) => withHostListings(readsFrom(databases.database, reads), result.results ?? [])));
+function memberHostRows(databases: EntitlementDatabases, userId: string) {
+  return remoteCall(() => databases.hosts.prepare(LISTED_HOSTS_SQL).bind(userId).all<ListedHostSourceRow>()).pipe(
+    Effect.flatMap((result) => withHostListings(databases.database, result.results ?? [])),
+  );
+}
+
+function listedHostDatabases(
+  dependencies: EntitlementDatabases & { readonly hostTruthDatabase: D1Database | null },
+  reads: "replica" | "primary",
+): EntitlementDatabases {
+  return {
+    database: readsFrom(dependencies.database, reads),
+    hosts: dependencies.hostTruthDatabase
+      ? primaryD1(dependencies.hostTruthDatabase)
+      : readsFrom(dependencies.hosts, reads),
+  };
 }
 
 function readsFrom(database: D1Database, reads: RemoteReads): D1Database {
@@ -2194,6 +2206,8 @@ export class RemoteControlPlane {
       | "APPS_DB"
       | "APPS_D1_MODE"
       | "TRUTH_ADD_BACK_CUTS"
+      | "HOST_DB"
+      | "HOST_D1_MODE"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -2240,6 +2254,8 @@ export class RemoteControlPlane {
         : schedule
           ? sessionTruth(bindings, schedule, now)
           : null;
+    const hostTruthDatabase =
+      options.hostTruthDatabase === undefined ? hostD1WriteTruth(bindings) : options.hostTruthDatabase;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
     const tickets =
       options.ticketTruth !== undefined
@@ -2268,8 +2284,8 @@ export class RemoteControlPlane {
           : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
       database: this.#database,
-      hosts: options.hostTruthDatabase ?? hostD1(bindings),
-      hostTruthDatabase: options.hostTruthDatabase ?? null,
+      hosts: hostTruthDatabase ?? hostD1(bindings),
+      hostTruthDatabase,
       signer: this.#signer,
       routeSigner,
       discordRouteSigner,
@@ -2688,11 +2704,11 @@ export class RemoteControlPlane {
       if (dependencies.hostState?.mode === "read") {
         return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
       }
-      const replica = yield* memberHostRows(dependencies, "replica", userId);
+      const replica = yield* memberHostRows(listedHostDatabases(dependencies, "replica"), userId);
       const rows =
-        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
+        replica.length > 0 || dependencies.hostTruthDatabase || replicaShowsClientWrites(dependencies.database)
           ? replica
-          : yield* memberHostRows(dependencies, "primary", userId);
+          : yield* memberHostRows(listedHostDatabases(dependencies, "primary"), userId);
       return listedHosts(rows, dependencies.now());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -2710,15 +2726,15 @@ export class RemoteControlPlane {
         };
       }
       const replica = yield* hostsWithIncomingTransfers<ListedHostSourceRow>(
-        { database: replicaD1(dependencies.database), hosts: replicaD1(dependencies.hosts) },
+        listedHostDatabases(dependencies, "replica"),
         LISTED_HOSTS_SQL,
         user,
         now,
       );
       const hosts =
-        replica.hosts.length > 0 || replicaShowsClientWrites(dependencies.database)
+        replica.hosts.length > 0 || dependencies.hostTruthDatabase || replicaShowsClientWrites(dependencies.database)
           ? yield* withHostListings(replicaD1(dependencies.database), replica.hosts)
-          : yield* memberHostRows(dependencies, "primary", user.id);
+          : yield* memberHostRows(listedHostDatabases(dependencies, "primary"), user.id);
       return {
         hosts: listedHosts(hosts, now),
         pendingIncomingTransfers: replica.transfers,
@@ -6324,19 +6340,26 @@ export class RemoteControlPlane {
     const now = dependencies.now();
     if (pushesServerNotices(dependencies)) {
       const read = yield* remoteCall(async () => {
-        const session = dependencies.database.withSession("first-primary");
+        const session = (dependencies.hostTruthDatabase ?? dependencies.database).withSession("first-primary");
         const users = await session.prepare(usersSql).bind(bind).all<{ user_id: string }>();
-        return { userIds: users.results.map((row) => row.user_id), bookmark: session.getBookmark() };
+        return {
+          userIds: users.results.map((row) => row.user_id),
+          bookmark: dependencies.hostTruthDatabase ? null : session.getBookmark(),
+        };
       });
       return yield* this.#sendServersChanged(read.userIds, read.bookmark, now);
     }
-    this.#authEvents().unleased = true;
+    const writes = authEventWrites(dependencies);
+    this.#authEventLeases(writes.outbox).unleased = true;
     yield* remoteCall(() =>
-      dependencies.database
+      writes.database
         .prepare(
-          `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+          outboxSql(
+            writes.outbox,
+            `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
            SELECT lower(hex(randomblob(16))), json_object('type', 'account-servers-changed', 'userId', user_id), ?, 0, ?
              FROM (${usersSql})`,
+          ),
         )
         .bind(now, now, bind)
         .run(),
