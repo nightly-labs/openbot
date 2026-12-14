@@ -195,6 +195,7 @@ export function AttachmentCards(props: {
               ref={card}
               class="message-attachment"
               data-media={mediaKind(attachment) ?? undefined}
+              data-picture={props.onShowPicture && isLargePictureWithoutCopy(attachment) ? "on-request" : undefined}
               data-player={showsVideo(attachment) ? "video" : undefined}
               data-status={isMissing(attachment) ? "missing" : undefined}
               data-download={download(attachment)?.phase}
