@@ -570,7 +570,7 @@
     "test:team-api-routes": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-routes-e2e.ts && bun run test:file-change-approval-target",
     "test:crm-team-api": "bun scripts/crm-team-api-e2e.ts",
     "test:dashboard-number-forms": "bun scripts/dashboard-number-forms-e2e.ts",
-    "test:team-api-backpressure": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-backpressure-e2e.ts",
+    "test:team-api-backpressure": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-backpressure-e2e.ts && bun scripts/browser-view-slow-input-e2e.ts",
     "test:team-legacy-clients": "bun scripts/team-api-legacy-clients-e2e.ts",
     "test:team-protocol-decoders": "bun scripts/team-protocol-decoder-e2e.ts",
     "test:team-protocol-v10": "bun scripts/team-protocol-v10-e2e.ts",
