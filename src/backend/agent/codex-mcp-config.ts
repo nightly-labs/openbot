@@ -38,26 +38,20 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
       cause: new Error(sourceText("error.provider.mcpConfig")),
     });
   }
-  const saved = getRecord(getRecord(userLayer, "config"), "mcp_servers");
+  const layerServers = getRecord(getRecord(userLayer, "config"), "mcp_servers");
   const edits = new Map<string, { keyPath: string; value: DynamicRecord | null; mergeStrategy: "replace" }>();
   const edit = (name: string, value: DynamicRecord | null) =>
     edits.set(name, { keyPath: `mcp_servers.${name}`, value, mergeStrategy: "replace" });
+  const saved = layerServers && withPlaceholdersDisabled(layerServers, edit);
   const placeholders = plainKeyPlaceholders(saved, own);
   const removed = new Set(placeholders.map(([from]) => from));
   const moves = placeholders.filter(([, to]) => !saved || !Object.hasOwn(saved, to));
   for (const name of removed) edit(name, null);
   for (const [from, to] of moves) edit(to, getRecord(saved, from));
-  const current: DynamicRecord = Object.fromEntries(
-    [
-      ...Object.entries(saved ?? {}).filter(([name]) => !removed.has(name)),
-      ...moves.map(([from, to]) => [to, saved?.[from]] as const),
-    ].map(([name, entry]) => {
-      if (!isEnabledPlaceholder(entry)) return [name, entry];
-      const disabled = { ...entry, enabled: false };
-      edit(name, disabled);
-      return [name, disabled];
-    }),
-  );
+  const current: DynamicRecord = Object.fromEntries([
+    ...Object.entries(saved ?? {}).filter(([name]) => !removed.has(name)),
+    ...moves.map(([from, to]) => [to, saved?.[from]]),
+  ]);
   for (const [name, server] of entries) {
     const registration =
       "command" in server
@@ -88,6 +82,20 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
   }
   return yield* client.request("config/read", { includeLayers: true }, decodeRecordResponse);
 }, registrationLock.withPermit);
+
+function withPlaceholdersDisabled(
+  servers: DynamicRecord,
+  edit: (name: string, value: DynamicRecord) => void,
+): DynamicRecord {
+  return Object.fromEntries(
+    Object.entries(servers).map(([name, entry]) => {
+      if (!isEnabledPlaceholder(entry)) return [name, entry];
+      const disabled = { ...entry, enabled: false };
+      edit(name, disabled);
+      return [name, disabled];
+    }),
+  );
+}
 
 function isEnabledPlaceholder(entry: unknown): entry is DynamicRecord {
   return (
