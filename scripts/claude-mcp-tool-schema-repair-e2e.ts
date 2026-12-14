@@ -259,8 +259,17 @@ try {
     claudeHealthy: gateway.repairsToolListOf("agent-claude", good),
     claudeStdio: gateway.repairsToolListOf("agent-claude", stdio),
     codexBroken: gateway.repairsToolListOf("agent-codex", broken),
+    claudeJustSaved: gateway.repairsToolListOf("agent-claude", good, true),
+    claudeStdioJustSaved: gateway.repairsToolListOf("agent-claude", stdio, true),
   };
-  assert.deepEqual(repairs, { claudeBroken: true, claudeHealthy: false, claudeStdio: false, codexBroken: false });
+  assert.deepEqual(repairs, {
+    claudeBroken: true,
+    claudeHealthy: false,
+    claudeStdio: false,
+    codexBroken: false,
+    claudeJustSaved: true,
+    claudeStdioJustSaved: false,
+  });
   checks.push({ name: "the test reports a repair only for a server that the gateway repairs", evidence: repairs });
 
   const codex = await runCauseEffect(gateway.endpoint(broken, "agent-codex"));

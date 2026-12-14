@@ -225,10 +225,10 @@ export class McpGateway {
     return this.#agents().find((agent) => agent.id === agentId)?.provider === "claude";
   }
 
-  repairsToolListOf(agentId: string, config: McpServerConfig): boolean {
+  repairsToolListOf(agentId: string, config: McpServerConfig, justSaved = false): boolean {
     if (!this.repairsToolLists(agentId) || config.transport !== "http") return false;
     if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID) return false;
-    return this.#proxied(config) || this.#repairRoutes.has(mcpOAuthProxyRoute(config.id, config.url));
+    return justSaved || this.#proxied(config) || this.#repairRoutes.has(mcpOAuthProxyRoute(config.id, config.url));
   }
 
   readonly #claudeRefusesToolList = Effect.fnUntraced(function* (
