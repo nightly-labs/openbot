@@ -549,6 +549,8 @@ export class ResourceMonitor implements AnalyticsResourceSource {
 
     const providerProcesses = sum(trees.map((tree) => tree.processCount));
     const heap = getHeapStatistics();
+    const mainHeapMb = heap.used_heap_size / 1024 ** 2;
+    recordValue(day, METRIC.mainJsHeap, mainHeapMb);
     recordPeak(day, METRIC.activeTurns, this.#activeTurns.size);
     recordPeak(day, METRIC.browserTabs, tabPids.size);
     recordPeak(day, METRIC.providerProcesses, providerProcesses);
@@ -584,7 +586,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
         phase: mainLoopMs.phase,
       },
       mainHeapMb: {
-        used: Math.round(heap.used_heap_size / 1024 ** 2),
+        used: Math.round(mainHeapMb),
         limit: Math.round(heap.heap_size_limit / 1024 ** 2),
       },
       database: { statements: statements.length, maxMs: Math.round(Math.max(0, ...statements)) },
