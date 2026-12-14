@@ -134,7 +134,6 @@
     "fireflies",
     "floot",
     "folk",
-    "indiecrm",
     "freee",
     "futu",
     "gitbook",
@@ -157,6 +156,7 @@
     "ibkr",
     "ifttt",
     "incidentio",
+    "indiecrm",
     "instantly",
     "intercom",
     "invideo",
@@ -272,10 +272,5 @@
     "zapier",
     "zoominfo"
   ],
-  "featured": [
-    "aave",
-    "canva",
-    "notion",
-    "figma"
-  ]
+  "featured": ["aave", "canva", "notion", "figma"]
 }
