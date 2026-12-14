@@ -74,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Solo il programma. L'avvio non legge questo campo come una riga di comando, quindi una parola come serve-sqlite va negli Argomenti qui sotto.",
   "mcp.panel.arguments": "Parametri",
+  "mcp.panel.argumentsDescription":
+    "Metti ogni parametro in una riga a sé, per esempio -y in una riga e il nome del pacchetto nella successiva. Lascia in una sola riga il percorso di una cartella con spazi.",
   "mcp.panel.addArgument": "Aggiungi un parametro",
   "mcp.panel.argument": "Parametro {position}",
   "mcp.panel.removeArgument": "Elimina il parametro {position}",

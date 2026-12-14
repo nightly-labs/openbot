@@ -1177,6 +1177,37 @@ statement on the host database, and compares the main SQL with
 `host-d1-write-host-writes.unset.json`. `--write-baseline` writes that file again. The report is
 `.openbot-build/host-d1-write-host-writes/report.json`.
 
+These read-only reads of `RemoteControlPlane` read `HOST_DB` in `write` mode:
+
+- The invite read and the key handover read of `previewInvite`.
+- The invite list of `listInvites`.
+- The pending transfer read of `pendingOwnerTransfer`. The sender read on `users` stays on the
+  main D1.
+- The copied server list (`#copiedHostList`) of `listHosts` when the host state is in `read` mode.
+  `listHosts`, `listHostsWithTransfers` and `listMembers` already read their host rows from
+  `HOST_DB`.
+- The route lookup of `routeHost`: first a `HOST_DB` replica, then the `HOST_DB` primary when the
+  replica has no row. The route cache stays as before.
+- The guild reads of `issueDiscordRoute` and `validateDiscordRoute`.
+- The chat read of `issueTelegramRoute`.
+- The Slack, Discord, Telegram and webhook route reads of `issueIngressTickets`. With
+  `TRUTH_ADD_BACK_CUTS=ingress` and only webhook and Telegram routes, they read the client replica
+  session of `HOST_DB` when the request has one.
+
+Each read changes only its database from `dependencies.database` to `dependencies.hosts`. Without
+the option, `dependencies.hosts` is the main D1, so each statement is the same SQL on the same
+database with the same read kind. In `write` mode, a read that uses the request session reads the
+`HOST_DB` request session, which can be a `HOST_DB` replica in a `GET` request. These reads decide
+no write. No read joins a host table with a main-only table.
+
+`bun run test:host-d1-write-host-reads` (`apps/auth-api/scripts/host-d1-write-host-reads-e2e.ts`)
+runs these functions with two databases. The host rows are only on `HOST_DB`, and the main D1 has
+no host rows. With the option, each check fails when the result is not the `HOST_DB` data or when
+the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary read of
+`routeHost`. Without the option, the test runs the same functions, sees no statement on the host
+database, and compares the main SQL with `host-d1-write-host-reads.unset.json`. `--write-baseline`
+writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
+
 Still blocked:
 
 - `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
@@ -1186,11 +1217,12 @@ Still blocked:
   outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
   `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
   `#activeMembersChanged`.
-- The read-only functions that read host tables on the main D1: `pendingOwnerTransfer`,
-  `issueTelegramRoute`, the server and member lists, the Discord guild reads, the invite list
-  of `listInvites`, the invite and key handover reads of `previewInvite`, the route reads of
-  `issueIngressTickets` and the route lookup of `routeHost`. They decide no write, so an old row
-  gives an old view only. In `write` mode, a webhook route that `registerWebhookRoute` writes to
+- The other reads that read only host tables on the main D1: the invite read of
+  `emailableInvite`, the `remote_hosts` read of `validateResumeClaimsBatch`, the membership read of
+  `issueWatchTicket`, the Slack route reads of `issueSlackRoute` and `validateSlackRoute`, the
+  webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`, the first chat read of
+  `validateTelegramRoute` and the owner hosts read of `#ownerHostsChanged`. No join blocks them.
+  They were not in the scope of the read change. In `write` mode, a row that a function writes to
   `HOST_DB` is not in these reads until they read `HOST_DB`.
 - The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
   `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
