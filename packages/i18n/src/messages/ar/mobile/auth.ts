@@ -70,8 +70,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "رموز غير صحيحة كثيرة جدًا. أرسل رمزًا جديدًا.",
   "mobile.auth.email.error.verifyFailed": "تعذّر على OpenBot التحقق من الرمز. أعد المحاولة.",
   "mobile.auth.error.sessionEnded": "انتهت جلستك. سجّل الدخول مرة أخرى.",
-  "mobile.auth.sessionEnded.title": "سجّلت الخروج",
-  "mobile.auth.sessionEnded.signIn": "تسجيل الدخول",
   "mobile.auth.error.connectionInProgress": "يوجد اتصال آخر قيد التقدم. انتظر حتى يكتمل.",
   "mobile.auth.error.invalidCode": "هذا ليس رمز OpenBot Mobile Connect صالحًا.",
   "mobile.auth.error.codeOutdated": "أنشئ رمز Mobile Connect جديدًا في تطبيق مكتبي محدَّث.",

@@ -44,6 +44,8 @@ export interface PlanLimitListedWindow extends PlanLimitWindow {
   group: PlanLimitGroup | null;
 }
 
+export type PlanLimitUnavailable = "readFailed" | "noReading";
+
 export interface PlanLimitRow {
   provider: AgentProviderId;
   accountId: string | null;
@@ -51,6 +53,7 @@ export interface PlanLimitRow {
   listedWindows: readonly PlanLimitListedWindow[];
   remainingPercent: number;
   tone: PlanLimitTone;
+  unavailable: PlanLimitUnavailable | null;
 }
 
 export interface PlanLimits {
@@ -134,6 +137,11 @@ function limitWindows(limit: AccountUsageLimit): PlanLimitWindow[] {
   return pools.flatMap(([window, pool]) => (window ? [planLimitWindow(window, pool)] : []));
 }
 
+function unavailableReading(limit: AccountUsageLimit): PlanLimitUnavailable | null {
+  if (limit.readFailed === true) return "readFailed";
+  return limit.accountId === undefined ? null : "noReading";
+}
+
 export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimitRow[] {
   const rows: PlanLimitRow[] = [];
   for (const limit of usage?.limits ?? []) {
@@ -148,7 +156,8 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
         }),
       );
     });
-    if (windows.length === 0 && groupWindows.length === 0) continue;
+    const unavailable = windows.length === 0 && groupWindows.length === 0 ? unavailableReading(limit) : null;
+    if (windows.length === 0 && groupWindows.length === 0 && unavailable === null) continue;
     const remainingPercent = Math.min(100, ...windows.map((window) => window.remainingPercent));
     rows.push({
       provider: limit.id,
@@ -157,6 +166,7 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
       listedWindows: groupWindows.length > 0 ? groupWindows : windows.map((window) => ({ ...window, group: null })),
       remainingPercent,
       tone: usageTone(remainingPercent),
+      unavailable,
     });
   }
   return rows.sort(
