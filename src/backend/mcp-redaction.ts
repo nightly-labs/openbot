@@ -85,11 +85,11 @@ export function mcpSecretValues(configs: readonly McpServerConfig[]): string[] {
 }
 
 export function mcpModelTextValues(configs: readonly McpServerConfig[]): string[] {
-  const shown = shownServerOrigins(configs);
+  const shown = mcpShownServerOrigins(configs);
   return mcpSecretValues(configs).filter((value) => !shown.has(value));
 }
 
-function shownServerOrigins(configs: readonly McpServerConfig[]): Set<string> {
+export function mcpShownServerOrigins(configs: readonly McpServerConfig[]): Set<string> {
   const origins = new Set<string>();
   const masked = new Set<string>();
   for (const config of configs) {

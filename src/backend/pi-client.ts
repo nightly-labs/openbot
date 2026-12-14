@@ -42,6 +42,7 @@ import {
 import {
   mcpModelTextValues,
   mcpSecretValues,
+  mcpShownServerOrigins,
   redactMcpModelText,
   redactMcpRecord,
   redactMcpValues,
@@ -231,6 +232,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   readonly #threads = new Map<string, PiThread>();
   readonly #released = new Map<string, unknown>();
   readonly #secrets = new Set<string>();
+  readonly #mcpValues = new Set<string>();
   readonly #opening = Semaphore.makeUnsafe(1);
   readonly #starting = new Set<PiRpc>();
   #scope = Scope.makeUnsafe();
@@ -316,11 +318,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #secretValues(): string[] {
-    return withJsonForms([...this.#secrets, ...mcpSecretValues(this.options.mcpServers?.() ?? [])]);
+    const configs = this.options.mcpServers?.() ?? [];
+    return withJsonForms([...this.#secrets, ...this.#mcpValues, ...mcpSecretValues(configs)]);
   }
 
   #modelTextValues(): string[] {
-    return withJsonForms([...this.#secrets, ...mcpModelTextValues(this.options.mcpServers?.() ?? [])]);
+    const configs = this.options.mcpServers?.() ?? [];
+    const shown = mcpShownServerOrigins(configs);
+    const mcpValues = [...this.#mcpValues].filter((value) => !shown.has(value));
+    return withJsonForms([...this.#secrets, ...mcpValues, ...mcpModelTextValues(configs)]);
   }
 
   readonly stop = Effect.fn("PiAgentClient.stop")(function* (this: PiAgentClient) {
@@ -723,7 +729,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const relay =
         this.options.confine && !this.options.profileGeneration ? { environment: this.#environment(), cwd } : undefined;
       extension = yield* createPiMcpExtension(handoff.servers, mcp, this.options.providerStateDirectory, relay);
-      for (const secret of extension.secrets) this.#secrets.add(secret);
+      for (const value of extension.secrets) this.#mcpValues.add(value);
       keyExtension = yield* this.#keyExtension();
       const mcpServerKeys = piMcpServerKeys(handoff.servers);
       rpc.on("diagnostic", (text) => this.emit("diagnostic", text, { duringStop: thread?.closed ?? false }));
