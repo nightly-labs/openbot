@@ -2080,6 +2080,7 @@ export class RemoteControlPlane {
       truthSource?: HostTruthSourceStore | null;
       membershipTruth?: MembershipTruth | null;
       hostTruthDatabase?: D1Database | null;
+      sessionTruth?: SessionTruth | null;
     } = {},
   ) {
     if (!bindings.REMOTE_TICKET_PRIVATE_JWK || !bindings.REMOTE_TICKET_PUBLIC_JWKS || !bindings.REMOTE_TICKET_KEY_ID) {
@@ -2107,7 +2108,12 @@ export class RemoteControlPlane {
     const fetcher: RemoteFetch = options.fetch ?? ((input, init) => fetch(input, init));
     const now = options.now ?? Date.now;
     const schedule = options.schedule ?? null;
-    const sessions = schedule ? sessionTruth(bindings, schedule, now) : null;
+    const sessions =
+      options.sessionTruth !== undefined
+        ? options.sessionTruth
+        : schedule
+          ? sessionTruth(bindings, schedule, now)
+          : null;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
     const tickets =
       options.ticketTruth !== undefined
@@ -3881,6 +3887,8 @@ export class RemoteControlPlane {
             ]),
           );
       if (!d1Wrote(claimed)) {
+        if (hostTruthD1 && dependencies.sessionTruth)
+          yield* dependencies.sessionTruth.changedNow([host.owner_user_id, transfer.from_user_id], now);
         return yield* new RemoteControlPlaneError(
           409,
           "owner_session_superseded",

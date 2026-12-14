@@ -946,11 +946,11 @@ Failure and retry for each function:
   change (B to C) is written between the read and step 2, step 2 changes no row and the call
   returns 409; the next call reads owner C and the transfer to C.
 
-  A 409 after step 1 does not call `sessionTruth.changedNow`. So the session caches can keep the
-  sessions that step 1 revoked until their TTL ends. The other call, which changed the transfer,
-  calls `changedNow` for the same users when it succeeds. When no other call succeeds (a newer owner
-  change), the window stays until the TTL ends. The `write` step must send this notice on the 409, or
-  accept the window. The test has no session truth, so it does not check the notice.
+  A 409 of the ordered path also calls `sessionTruth.changedNow` for the owner and the old owner,
+  because step 1 revoked their sessions. So the session caches do not keep these sessions until
+  their TTL ends, also when no other call succeeds (a newer owner change). The batch path revokes
+  nothing on a 409, so it sends no notice. The test records the session truth sync of each user
+  after a 409.
 - `startSession` (`remote-control-plane.ts`, the insert of a new remote session): read on the main
   D1 if the account session is live. If not, only end the expired remote sessions of the user on
   `HOST_DB`; the call returns 401 `auth_session_revoked`, as in the batch path. If live, end the
