@@ -1069,9 +1069,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const { query } = runtime;
     const taskIds = runtime.backgroundRoster.map((task) => task.id);
     if (query.stopTask)
-      yield* Effect.promise(() => Promise.allSettled(taskIds.map((taskId) => query.stopTask?.(taskId)))).pipe(
-        Effect.timeoutOption(CLAUDE_BACKGROUND_STOP_WAIT_MS),
-      );
+      yield* Effect.promise(() =>
+        Promise.allSettled(taskIds.map((taskId) => Promise.resolve().then(() => query.stopTask?.(taskId)))),
+      ).pipe(Effect.timeoutOption(CLAUDE_BACKGROUND_STOP_WAIT_MS));
     const deadline = Date.now() + CLAUDE_BACKGROUND_STOP_WAIT_MS;
     while (runtime.backgroundTasks > 0 && !runtime.activeTurn && Date.now() < deadline)
       yield* Effect.sleep(CLAUDE_BACKGROUND_STOP_POLL_MS);
