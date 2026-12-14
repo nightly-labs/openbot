@@ -114,7 +114,7 @@ if (parsed.values.manifests) {
     "download",
     RELEASE_TAG,
     "--repo",
-    "nightly-labs/openbot",
+    "openbot-hub/openbot",
     "--pattern",
     "*.yml",
     "--dir",
