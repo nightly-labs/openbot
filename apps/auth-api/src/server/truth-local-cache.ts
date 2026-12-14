@@ -5,7 +5,7 @@ const CACHE_ORIGIN = "https://openbot.run";
 const DEFAULT_TTL_S = 30;
 const MAX_TTL_S = 60;
 
-export type TruthAnswerKey = `session:${string}` | `user:${string}` | `host:${string}`;
+export type TruthAnswerKey = `session:${string}` | `user:${string}` | `host:${string}` | `credential:${string}`;
 
 export interface TruthLocalCacheBindings {
   readonly TRUTH_LOCAL_CACHE?: string | undefined;

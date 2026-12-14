@@ -76,6 +76,8 @@ export interface HostTruthStore {
   compare(hostId: string, place: HostTruthPlace, expected: HostTruthExpected, now: number): Effect.Effect<void>;
   readHost(hostId: string, now: number): Effect.Effect<HostTruthLookup>;
   forget(hostIds: readonly string[], now: number): Effect.Effect<void>;
+  acceptedCredential(hostId: string, tokenHash: string, now: number): Effect.Effect<number | null>;
+  keepCredential(hostId: string, tokenHash: string, checkedAt: number): Effect.Effect<void>;
 }
 
 interface HostTruthTarget {
@@ -622,6 +624,23 @@ function askHost(
   );
 }
 
+function credentialKey(hostId: string, tokenHash: string): TruthAnswerKey {
+  return `credential:${hostId}:${tokenHash}`;
+}
+
+function acceptedCredential(
+  target: HostTruthTarget,
+  answers: TruthLocalCache,
+  hostId: string,
+  tokenHash: string,
+  now: number,
+): Effect.Effect<number | null> {
+  return answers.lookup<number>(credentialKey(hostId, tokenHash), now, [`host:${hostId}`]).pipe(
+    Effect.map((checkedAt) => (typeof checkedAt === "number" ? checkedAt : null)),
+    Effect.tap((checkedAt) => countRead(target, now, [checkedAt === null ? "credential.miss" : "credential.hit"])),
+  );
+}
+
 export function hostTruthStore(
   bindings: HostTruthBindings,
   database: D1Database = bindings.DB,
@@ -651,6 +670,10 @@ export function hostTruthStore(
             now,
           )
         : Effect.void,
+    acceptedCredential: (hostId, tokenHash, now) =>
+      answers ? acceptedCredential(target, answers, hostId, tokenHash, now) : Effect.succeed(null),
+    keepCredential: (hostId, tokenHash, checkedAt) =>
+      answers ? answers.store(credentialKey(hostId, tokenHash), checkedAt, checkedAt) : Effect.void,
   };
 }
 
