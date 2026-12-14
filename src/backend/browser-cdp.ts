@@ -398,7 +398,7 @@ const emulatedViewportShot = Effect.fn("Browser.emulatedViewportShot")(function*
 });
 
 function sameShape(size: { width: number; height: number }, cssSize: { width: number; height: number }): boolean {
-  return Math.abs((size.width * cssSize.height) / size.height - cssSize.width) <= 1;
+  return Math.abs(size.width * cssSize.height - size.height * cssSize.width) <= Math.max(size.height, cssSize.height);
 }
 
 function fitWithin(size: { width: number; height: number }, cssSize: { width: number; height: number }) {

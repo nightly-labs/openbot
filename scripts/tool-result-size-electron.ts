@@ -148,6 +148,26 @@ async function main(): Promise<void> {
       assert.equal(set.success, true, text(set));
       measurements[name] = await shotAndClick();
     }
+    const reset = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
+    assert.equal(reset.success, true, text(reset));
+
+    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never", full: true })));
+    const boxElement = z
+      .object({ elements: z.array(z.object({ ref: z.string(), name: z.string() })) })
+      .parse(read)
+      .elements.find((element) => element.name === "Target");
+    assert(boxElement, "The box element has no ref.");
+    const elementUrl = image(await call("screenshot", { tabId: page.tab.id, ref: boxElement.ref }));
+    const elementSize = nativeImage.createFromDataURL(elementUrl).getSize();
+    measurements.elementScreenshotPixels = `${elementSize.width}x${elementSize.height}`;
+    measurements.elementScreenshotBase64Bytes = elementUrl.length;
+
+    const withImage = await call("snapshot", { tabId: page.tab.id, image: "always" });
+    const snapshotImage = nativeImage.createFromDataURL(image(withImage)).getSize();
+    measurements.snapshotImagePixels = `${snapshotImage.width}x${snapshotImage.height}`;
+
+    const mobile = await call("set_environment", { tabId: page.tab.id, preset: "mobile" });
+    assert.equal(mobile.success, true, text(mobile));
     const panels = [
       { x: 0, y: 0, width: 1500, height: 860 },
       { x: 0, y: 0, width: 1480, height: 850 },
@@ -174,23 +194,8 @@ async function main(): Promise<void> {
     }
     measurements.emulatedMobileResizeBoxLefts = resizedBoxLefts.join(",");
     measurements.emulatedMobileResizeKeepsShape = resizedBoxLefts.every((left) => Math.abs(left - BOX.left) <= 2);
-    const reset = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
-    assert.equal(reset.success, true, text(reset));
-
-    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never", full: true })));
-    const boxElement = z
-      .object({ elements: z.array(z.object({ ref: z.string(), name: z.string() })) })
-      .parse(read)
-      .elements.find((element) => element.name === "Target");
-    assert(boxElement, "The box element has no ref.");
-    const elementUrl = image(await call("screenshot", { tabId: page.tab.id, ref: boxElement.ref }));
-    const elementSize = nativeImage.createFromDataURL(elementUrl).getSize();
-    measurements.elementScreenshotPixels = `${elementSize.width}x${elementSize.height}`;
-    measurements.elementScreenshotBase64Bytes = elementUrl.length;
-
-    const withImage = await call("snapshot", { tabId: page.tab.id, image: "always" });
-    const snapshotImage = nativeImage.createFromDataURL(image(withImage)).getSize();
-    measurements.snapshotImagePixels = `${snapshotImage.width}x${snapshotImage.height}`;
+    const fill = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
+    assert.equal(fill.success, true, text(fill));
 
     const evaluated = await call("evaluate", { tabId: page.tab.id, expression: LARGE_VALUE });
     measurements.evaluateValueJsonChars = JSON.stringify(await page.contents.executeJavaScript(LARGE_VALUE)).length;
