@@ -139,6 +139,8 @@ export const messages = {
     "{provider} compactó el contexto una y otra vez, y cada vez quedó demasiado lleno para continuar, así que OpenBot detuvo este turno. Elige un modelo con una ventana de contexto más grande. Si tú o el agente cambiasteis cuándo compacta {provider}, deshaz ese cambio.",
   "error.agent.compactionLoopFreshSession":
     "{provider} compactó el contexto una y otra vez, y cada vez quedó demasiado lleno para continuar, así que OpenBot detuvo este turno. Tu próximo mensaje inicia una nueva sesión de {provider} en este chat. El agente puede olvidar algunos detalles de su trabajo anterior, así que repite lo importante.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} volvió a llenar el contexto justo después de cada compactación, también en una sesión nueva, así que OpenBot detuvo este turno. Los resultados grandes en un solo paso, como muchas imágenes, fotogramas de vídeo o clips de audio, pueden causarlo. Pide al agente que procese menos en cada paso o elige un modelo con una ventana de contexto más grande.",
   "error.agent.compactionRepeatStopped":
     "{provider} tuvo que acortar este chat una y otra vez en un mismo turno, porque un archivo o el resultado de una herramienta no cabe en la ventana de contexto del modelo. OpenBot detuvo este turno. Pide al agente que lea una parte más pequeña del archivo o elige un modelo con una ventana de contexto más grande.",
   "error.agent.selectedGone": "El agente seleccionado ya no existe.",

@@ -143,6 +143,8 @@ export const messages = {
     "{provider} ha compattato il contesto più e più volte, e ogni volta è rimasto troppo pieno per continuare, quindi OpenBot ha fermato questo turno. Scegli un modello con una finestra di contesto più grande. Se tu o l'agente avete cambiato quando {provider} compatta, annulla la modifica.",
   "error.agent.compactionLoopFreshSession":
     "{provider} ha compattato il contesto più e più volte, e ogni volta è rimasto troppo pieno per continuare, quindi OpenBot ha fermato questo turno. Il tuo prossimo messaggio avvia una nuova sessione di {provider} in questa chat. L'agente può dimenticare alcuni dettagli del lavoro precedente, quindi ripeti ciò che è importante.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} ha riempito di nuovo il contesto subito dopo ogni compattazione, anche in una nuova sessione, quindi OpenBot ha fermato questo turno. Risultati grandi in un solo passaggio, come molte immagini, fotogrammi video o clip audio, possono causarlo. Chiedi all'agente di elaborarne meno in ogni passaggio, oppure scegli un modello con una finestra di contesto più grande.",
   "error.agent.compactionRepeatStopped":
     "{provider} ha dovuto accorciare questa chat più e più volte in un solo turno, perché un file o il risultato di uno strumento non entra nella finestra di contesto del modello. OpenBot ha fermato questo turno. Chiedi all'agente di leggere una parte più piccola del file, oppure scegli un modello con una finestra di contesto più grande.",
   "error.agent.selectedGone": "L’agente selezionato non esiste più.",

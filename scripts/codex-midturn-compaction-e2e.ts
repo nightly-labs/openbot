@@ -19,6 +19,7 @@ const fakeLog = join(root, "codex.jsonl");
 const NOTE_MARKER = "OpenBot note, not a message from the user";
 const CODEX_ERROR = "Error running remote compact task: Connection failed: error sending request";
 const COMPACTION_TIMEOUT_MS = 200;
+const LOOP_HANDOFF_NOTE = "OpenBot started this session because your earlier session filled its context again";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -288,6 +289,7 @@ async function request(name: string, script: FakeTurn[], existing?: { id: string
     durationMs: Date.now() - startedAt,
     deliveryError: mailbox.getDelivery(deliveryId)?.delivery.error ?? null,
     turns: entries.filter((entry) => entry.method === "turn").map(({ kind, note }) => ({ kind, note })),
+    texts: entries.filter((entry) => entry.method === "turn").map((entry) => entry.text ?? ""),
     interrupts: entries.filter((entry) => entry.method === "interrupt").map(({ stalled }) => ({ stalled })),
     compactions: entries.filter((entry) => entry.method === "compaction").length,
     continuationTexts: entries
@@ -302,10 +304,10 @@ async function request(name: string, script: FakeTurn[], existing?: { id: string
 
 const continuesLine = sourceText("status.agent.compactionContinues");
 const plainError = sourceText("error.agent.compactionConnectionLost");
-const loopError = sourceText("error.agent.compactionLoopStopped", { provider: agentProviderName("codex") });
 const freshSessionError = sourceText("error.agent.compactionLoopFreshSession", {
   provider: agentProviderName("codex"),
 });
+const repeatedLoopError = sourceText("error.agent.compactionLoopRepeated", { provider: agentProviderName("codex") });
 
 try {
   await runCauseEffect(service.initialize());
@@ -366,22 +368,31 @@ try {
       assert.notEqual(next.threadIds[0], result.threadIds[0], "The next message went to the full session again.");
       assert.equal(next.status, "completed", "The next message did not complete.");
       assert.deepEqual(next.turns, [{ kind: "ok", note: false }]);
+      assert.ok(next.texts[0]?.includes(LOOP_HANDOFF_NOTE), "The fresh session was not told why it started.");
       assert.deepEqual(next.errors, [], "An error showed.");
-      return { result, next };
+      const after = await request("Looping", ["ok"], result.agent);
+      assert.ok(!after.texts[0]?.includes(LOOP_HANDOFF_NOTE), "The note was sent again.");
+      return { result, next, after };
     },
   );
 
-  await check("a fresh session that loops again is stopped without another fresh session", async () => {
+  await check("a fresh session that loops again gets one more, and a third loop keeps its session", async () => {
     const first = await request("Again", ["loop"]);
     assert.deepEqual(first.errors, [freshSessionError]);
     const second = await request("Again", ["loop"], first.agent);
     assert.notEqual(second.threadIds[0], first.threadIds[0], "The second message did not get a fresh session.");
+    assert.ok(second.texts[0]?.includes(LOOP_HANDOFF_NOTE), "The fresh session was not told why it started.");
     assert.equal(second.status, "failed", "The second request did not fail.");
-    assert.deepEqual(second.errors, [loopError], "The second error promises another fresh session.");
-    const third = await request("Again", ["ok"], first.agent);
-    assert.equal(third.status, "completed", "The third message did not complete.");
-    assert.equal(third.threadIds[0], second.threadIds[0], "OpenBot started another fresh session.");
-    return { first, second, third };
+    assert.deepEqual(second.errors, [freshSessionError], "The second error does not promise one more fresh session.");
+    const third = await request("Again", ["loop"], first.agent);
+    assert.notEqual(third.threadIds[0], second.threadIds[0], "The third message did not get a fresh session.");
+    assert.ok(third.texts[0]?.includes(LOOP_HANDOFF_NOTE), "The second fresh session was not told why it started.");
+    assert.equal(third.status, "failed", "The third request did not fail.");
+    assert.deepEqual(third.errors, [repeatedLoopError], "The third error promises another fresh session.");
+    const fourth = await request("Again", ["ok"], first.agent);
+    assert.equal(fourth.status, "completed", "The fourth message did not complete.");
+    assert.equal(fourth.threadIds[0], third.threadIds[0], "OpenBot started another fresh session.");
+    return { first, second, third, fourth };
   });
 
   report.passed = true;

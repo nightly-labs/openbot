@@ -279,6 +279,7 @@ export class ThreadLifecycle {
   readonly #asksFirst: (agentId: string) => boolean;
   readonly #pendingHandoffs = new Map<string, string>();
   readonly #failedTurnImages = new Map<string, readonly string[]>();
+  readonly #compactionLoopRestarts = new Set<string>();
   readonly #givenTurnContext = new Map<string, string>();
   readonly #handoffWrites = Semaphore.makeUnsafe(1);
   readonly #archiveRetries: CodexArchiveRetries;
@@ -494,6 +495,7 @@ export class ThreadLifecycle {
   dispose(): void {
     this.#pendingHandoffs.clear();
     this.#failedTurnImages.clear();
+    this.#compactionLoopRestarts.clear();
     this.#pendingRuntimeRefreshes.clear();
     this.#mcpRuntimeRefreshes.clear();
     this.#pendingStarts.clear();
@@ -1643,6 +1645,7 @@ export class ThreadLifecycle {
     agentId: string,
     externalThreadId: string,
     failedTurnImages: readonly string[] = [],
+    compactionLoop = false,
   ) {
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return;
@@ -1651,6 +1654,8 @@ export class ThreadLifecycle {
     this.retireProviderSession(agent, externalThreadId);
     if (failedTurnImages.length > 0) this.#failedTurnImages.set(publicThreadId, failedTurnImages);
     else this.#failedTurnImages.delete(publicThreadId);
+    if (compactionLoop) this.#compactionLoopRestarts.add(publicThreadId);
+    else this.#compactionLoopRestarts.delete(publicThreadId);
     this.#hooks.logRecovery(agentId, agent.provider, "replaced");
   }, Effect.uninterruptible).bind(this);
 
@@ -1843,6 +1848,7 @@ export class ThreadLifecycle {
     }
     this.#store.database.deactivateProviderSessions(threadId);
     this.#failedTurnImages.delete(threadId);
+    this.#compactionLoopRestarts.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
       this.#hooks.endThreadWork(session.externalSessionId);
@@ -1934,6 +1940,7 @@ export class ThreadLifecycle {
     agentId: string,
     threadId: string,
   ) {
+    const compactionLoop = this.#compactionLoopRestarts.delete(threadId);
     if (this.#conversation.isExecutionThread(threadId) && !this.#conversation.isTaskThread(threadId)) return null;
     const sessions = this.#store.database.listProviderSessions(threadId);
     const branch = this.#conversation.isTaskThread(threadId) && this.#branchThread(threadId);
@@ -1956,6 +1963,7 @@ export class ThreadLifecycle {
     return renderProviderHandoff(history, agentNames, steps, {
       branch,
       earlierChat: hasEarlierChat(this.#store.database, agentId, threadId, history.resetMessageId),
+      compactionLoop,
     });
   }).bind(this);
 }

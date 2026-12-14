@@ -187,6 +187,7 @@ function modelAtCapacity(error: DynamicRecord | null, details: string | null): b
 }
 const ENDED_TURN_LIMIT = 256;
 const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
+const LOOP_RESTART_LIMIT = 2;
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
 const REQUEST_SEARCH_TURN_LIMIT = 64;
 
@@ -337,6 +338,7 @@ export interface TurnHooks {
     agentId: string,
     externalThreadId: string,
     failedTurnImages?: readonly string[],
+    compactionLoop?: boolean,
   ): Effect.Effect<void, TurnOperationFailed>;
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
@@ -540,7 +542,7 @@ export class TurnLifecycle {
   readonly #safetyBlockedTurns = new Map<string, AgentProviderId>();
   readonly #sessionFailures = new Map<string, number>();
   readonly #imageLimitedChats = new Map<string, string | null>();
-  readonly #loopRestartChats = new Map<string, Map<string, number>>();
+  readonly #loopRestartChats = new Map<string, Map<string, { at: number; count: number }>>();
   readonly #loopRestartTurns = new Set<string>();
   readonly #noUpdateTurns = new Set<string>();
   readonly #turnPlanMarks = new Map<string, TurnPlanMark>();
@@ -1338,15 +1340,15 @@ export class TurnLifecycle {
 
   #loopStopMessage(agentId: string, threadId: string, turnId: string, client: AgentClient): string {
     const provider = agentProviderName(client.provider);
-    const restartedAt = this.#loopRestartChats.get(agentId)?.get(this.#conversation.publicThreadId(agentId, threadId));
     if (
       client.provider !== "codex" ||
       this.#hooks.listAgents().find((agent) => agent.id === agentId)?.provider !== "codex" ||
       this.#conversation.isRoutineSession(threadId) ||
-      (restartedAt !== undefined && Date.now() - restartedAt < LOOP_RESTART_WINDOW_MS) ||
       this.#compactionFailures.get(turnId)?.loop
     )
       return sourceText("error.agent.compactionLoopStopped", { provider });
+    if (this.#recentLoopRestarts(agentId, this.#conversation.publicThreadId(agentId, threadId)) >= LOOP_RESTART_LIMIT)
+      return sourceText("error.agent.compactionLoopRepeated", { provider });
     this.#loopRestartTurns.add(turnId);
     if (this.#loopRestartTurns.size > ENDED_TURN_LIMIT) {
       const [oldest] = this.#loopRestartTurns;
@@ -1355,10 +1357,17 @@ export class TurnLifecycle {
     return sourceText("error.agent.compactionLoopFreshSession", { provider });
   }
 
+  #recentLoopRestarts(agentId: string, publicThreadId: string): number {
+    const restart = this.#loopRestartChats.get(agentId)?.get(publicThreadId);
+    return restart !== undefined && Date.now() - restart.at < LOOP_RESTART_WINDOW_MS ? restart.count : 0;
+  }
+
   #markLoopRestart(agentId: string, publicThreadId: string): void {
-    const chats = this.#loopRestartChats.get(agentId) ?? new Map<string, number>();
+    const recent = this.#recentLoopRestarts(agentId, publicThreadId);
+    const chats = this.#loopRestartChats.get(agentId) ?? new Map<string, { at: number; count: number }>();
+    const at = recent > 0 ? (chats.get(publicThreadId)?.at ?? Date.now()) : Date.now();
     chats.delete(publicThreadId);
-    chats.set(publicThreadId, Date.now());
+    chats.set(publicThreadId, { at, count: recent + 1 });
     if (chats.size > ENDED_TURN_LIMIT) {
       const [oldest] = chats.keys();
       if (oldest !== undefined) chats.delete(oldest);
@@ -3622,7 +3631,8 @@ export class TurnLifecycle {
           running?.failureReports,
         );
         if (marksFailure) yield* this.#markFailed(agentId, model, run, failover, windowReset);
-        if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
+        if (failingSession)
+          yield* this.#dropFailingSession(agentId, threadId, running.client.provider, [], freshAfterLoop);
         if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
         this.#hooks.scheduleDrain(agentId);
         return;
@@ -3671,7 +3681,13 @@ export class TurnLifecycle {
         } else this.#hooks.emitError("agent_error", failure, agentId, context);
       }
       if (failingSession)
-        yield* this.#dropFailingSession(agentId, threadId, running.client.provider, failedTurnImages(deliveries));
+        yield* this.#dropFailingSession(
+          agentId,
+          threadId,
+          running.client.provider,
+          failedTurnImages(deliveries),
+          freshAfterLoop,
+        );
       if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
       if (deliveries.some((delivery) => delivery.delivery.sender.kind === "agent")) {
         dropPlaceholderAnswers(snapshot, turnId, this.#answeredEachTeammateRequest(deliveries));
@@ -4327,12 +4343,14 @@ export class TurnLifecycle {
     threadId: string,
     provider: AgentClient["provider"],
     images: readonly string[] = [],
+    compactionLoop = false,
   ) {
     logger.warn("A provider session cannot answer; OpenBot opens a new one.", {
       provider,
       images: images.length,
+      compactionLoop,
     });
-    yield* this.#hooks.dropRefusedSession(agentId, threadId, images);
+    yield* this.#hooks.dropRefusedSession(agentId, threadId, images, compactionLoop);
   });
 
   #markEnded(turnId: string): void {
