@@ -47,10 +47,17 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
   const moves = placeholders.filter(([, to]) => !saved || !Object.hasOwn(saved, to));
   for (const name of removed) edit(name, null);
   for (const [from, to] of moves) edit(to, getRecord(saved, from));
-  const current: DynamicRecord = Object.fromEntries([
-    ...Object.entries(saved ?? {}).filter(([name]) => !removed.has(name)),
-    ...moves.map(([from, to]) => [to, saved?.[from]]),
-  ]);
+  const current: DynamicRecord = Object.fromEntries(
+    [
+      ...Object.entries(saved ?? {}).filter(([name]) => !removed.has(name)),
+      ...moves.map(([from, to]) => [to, saved?.[from]] as const),
+    ].map(([name, entry]) => {
+      if (!isEnabledPlaceholder(entry)) return [name, entry];
+      const disabled = { ...entry, enabled: false };
+      edit(name, disabled);
+      return [name, disabled];
+    }),
+  );
   for (const [name, server] of entries) {
     const registration =
       "command" in server
@@ -81,6 +88,14 @@ export const readCodexMcpConfig = Effect.fn("Agent.readCodexMcpConfig")(function
   }
   return yield* client.request("config/read", { includeLayers: true }, decodeRecordResponse);
 }, registrationLock.withPermit);
+
+function isEnabledPlaceholder(entry: unknown): entry is DynamicRecord {
+  return (
+    isRecord(entry) &&
+    entry.enabled !== false &&
+    (entry.command === CODEX_PLACEHOLDER_COMMAND || entry.url === CODEX_PLACEHOLDER_URL)
+  );
+}
 
 function plainKeyPlaceholders(saved: DynamicRecord | null, own: CodexOwnTransports): Array<[string, string]> {
   return Object.keys(saved ?? {}).flatMap((name): Array<[string, string]> => {
