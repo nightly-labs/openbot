@@ -620,6 +620,7 @@ interface PendingBrowserTakeover {
   vaultNotSaved?: true;
   secureInputFailed?: string;
   pageReloaded?: true;
+  recovering?: true;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
   resolve: (result: DynamicToolResult) => void;
@@ -768,6 +769,7 @@ export class AttentionRegistry {
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
+  readonly #recoveringTakeovers = new Map<string, { turnId: string; done: Deferred.Deferred<void> }>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
   readonly #handedOverCalls = new Set<RequestId>();
   readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
@@ -1925,6 +1927,17 @@ export class AttentionRegistry {
     if (!this.#browser.toolCanUseTab({ ...params, threadId: publicThreadId, ownerAgentId: agentId }, tabId))
       return browserTakeoverError(TAKEOVER_TAB_OF_OTHER_CHAT);
     const heldKey = heldTakeoverKey(tabId, threadId);
+    const recovering = this.#recoveringTakeovers.get(heldKey);
+    if (recovering?.turnId === turnId) {
+      const recovered = yield* Deferred.await(recovering.done).pipe(
+        Effect.as(true),
+        Effect.timeoutOrElse({
+          duration: request.answerBeforeMs ?? TAKEOVER_RECOVERY_LIMIT_MS,
+          orElse: () => Effect.succeed(false),
+        }),
+      );
+      if (!recovered) return browserTakeoverWaitingResult(params.tool, tabId);
+    }
     const held = this.#heldTakeoverResults.get(heldKey);
     if (held) {
       this.#heldTakeoverResults.delete(heldKey);
@@ -2134,7 +2147,8 @@ export class AttentionRegistry {
   }
 
   #detachBrowserTakeover(requestId: RequestId, pending: PendingBrowserTakeover): void {
-    if (this.#takeovers.get(requestId) !== pending || pending.detached || pending.released) return;
+    if ((this.#takeovers.get(requestId) !== pending && !pending.recovering) || pending.detached || pending.released)
+      return;
     const answerCall = pending.resolve;
     const { threadId, turnId, tool } = pending.params;
     const { tabId } = pending.request;
@@ -3382,6 +3396,10 @@ export class AttentionRegistry {
       this.#answerBrowserTakeover(pending, decision, vault, signInMissing, signInUnchecked, false);
       return;
     }
+    const recoveringKey = heldTakeoverKey(pending.request.tabId, pending.params.threadId);
+    const recovered = { turnId: pending.params.turnId, done: Deferred.makeUnsafe<void>() };
+    pending.recovering = true;
+    this.#recoveringTakeovers.set(recoveringKey, recovered);
     Effect.runFork(
       recovery.pipe(
         Effect.timeoutOrElse({ duration: TAKEOVER_RECOVERY_LIMIT_MS, orElse: () => Effect.succeed(false) }),
@@ -3389,6 +3407,14 @@ export class AttentionRegistry {
           Effect.sync(() =>
             this.#answerBrowserTakeover(pending, decision, vault, signInMissing, signInUnchecked, pageCleared),
           ),
+        ),
+        Effect.ensuring(
+          Effect.suspend(() => {
+            delete pending.recovering;
+            if (this.#recoveringTakeovers.get(recoveringKey) === recovered)
+              this.#recoveringTakeovers.delete(recoveringKey);
+            return Deferred.succeed(recovered.done, undefined);
+          }),
         ),
       ),
     );
