@@ -15,6 +15,7 @@ export interface MobileAgentActivity {
   phase: "working" | "responding" | "waiting";
   detail: string | null;
   reason?: MobileAgentWaitReason;
+  background?: true;
 }
 
 export type MobileAgentActivities = Record<string, MobileAgentActivity>;
@@ -46,7 +47,8 @@ function sameActivity(left: MobileAgentActivity | undefined, right: MobileAgentA
     left.threadId === right.threadId &&
     left.phase === right.phase &&
     left.detail === right.detail &&
-    left.reason === right.reason
+    left.reason === right.reason &&
+    left.background === right.background
   );
 }
 
@@ -65,7 +67,31 @@ function sameActivities(left: MobileAgentActivities, right: MobileAgentActivitie
   );
 }
 
+const BACKGROUND_ACTIVITY: MobileAgentActivity = { turnId: null, phase: "working", detail: null, background: true };
+
+function withBackground(activity: MobileAgentActivity | undefined): MobileAgentActivity {
+  return activity ? { ...activity, background: true } : BACKGROUND_ACTIVITY;
+}
+
+function keepBackgroundWork(current: MobileAgentActivities, next: MobileAgentActivities): MobileAgentActivities {
+  let kept = next;
+  for (const [agentId, activity] of Object.entries(current)) {
+    if (activity.background && !next[agentId]?.background) kept = { ...kept, [agentId]: withBackground(next[agentId]) };
+  }
+  return kept;
+}
+
 export function reduceAgentActivity(
+  current: MobileAgentActivities,
+  event: AgentEvent | TeamRealtimeEvent,
+): MobileAgentActivities {
+  const next = reduceTurnActivity(current, event);
+  if (next === current || event.type === "runtime-snapshot" || event.type === "agents-changed") return next;
+  const kept = keepBackgroundWork(current, next);
+  return sameActivities(current, kept) ? current : kept;
+}
+
+function reduceTurnActivity(
   current: MobileAgentActivities,
   event: AgentEvent | TeamRealtimeEvent,
 ): MobileAgentActivities {
@@ -73,10 +99,16 @@ export function reduceAgentActivity(
     const next: MobileAgentActivities = {};
     for (const turn of event.snapshot.activeTurns) {
       const previous = current[turn.agentId];
+      const kept = previous?.turnId === turn.turnId && previous.phase !== "waiting" ? previous : undefined;
       next[turn.agentId] =
-        previous?.turnId === turn.turnId && previous.phase !== "waiting"
-          ? previous
-          : { turnId: turn.turnId, threadId: turn.threadId, phase: "working", detail: null };
+        kept && !kept.background
+          ? kept
+          : {
+              turnId: turn.turnId,
+              threadId: turn.threadId,
+              phase: kept?.phase ?? "working",
+              detail: kept?.detail ?? null,
+            };
     }
     for (const work of event.snapshot.work) {
       if (work.status === "failed") continue;
@@ -108,6 +140,7 @@ export function reduceAgentActivity(
         reason,
       };
     }
+    for (const work of event.snapshot.backgroundWork ?? []) next[work.agentId] = withBackground(next[work.agentId]);
     return sameActivities(current, next) ? current : next;
   }
   if (event.type === "agent-tasks-changed") {

@@ -564,6 +564,7 @@ export interface OpenBotToolRouterHooks {
   redactMcp(text: string): string;
   redactMcpForAgent(text: string): string;
   runsTurn(agentId: string): boolean;
+  runsBackgroundWork(agentId: string): boolean;
   interrupt(agentId: string, turnId: string, mayStop: () => boolean): Effect.Effect<boolean, ToolOperationFailed>;
   turnActivity(agentId: string, turnId: string | null): { startedAt: number | null; lastEventAt: number | null };
   turnUnfinished(turnId: string): boolean;
@@ -2805,7 +2806,8 @@ export class OpenBotToolRouter {
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
         const deliveries = this.#mailbox.listQueue(agent.id).deliveries;
         const queuedMessages = deliveries.filter((delivery) => delivery.status === "queued").length;
-        const working = this.#hooks.runsTurn(agent.id) || unresolved.has(agent.id);
+        const working =
+          this.#hooks.runsTurn(agent.id) || unresolved.has(agent.id) || this.#hooks.runsBackgroundWork(agent.id);
         const activeTurnId =
           this.#conversation.workingSnapshot(agent.id)?.activeTurnId ??
           this.#conversation.workingChannelSnapshots(agent.id).find((snapshot) => snapshot.activeTurnId)

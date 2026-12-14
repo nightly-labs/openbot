@@ -280,7 +280,7 @@ import {
 } from "solid-js";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
-import { backgroundWorkKey } from "../conversation/background-work-key";
+import { agentBackgroundWorkKey, backgroundWorkKey } from "../conversation/background-work-key";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
 import "katex/contrib/copy-tex";
 import "../../selection-copy";
@@ -2798,9 +2798,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return {
       agentIds: workspace.state.agents.map((agent) => agent.id),
       activeTurns: Object.fromEntries(
-        Object.entries(workspace.state.conversations).map(([id, conversation]) => [
-          id,
-          workspace.state.status === "online" ? (conversation.page?.activeTurnId ?? null) : null,
+        workspace.state.agents.map((agent) => [
+          agent.id,
+          workspace.state.status === "online"
+            ? (workspace.state.conversations[agent.id]?.page?.activeTurnId ??
+              agentBackgroundWorkKey(workspace.state.backgroundWork, agent.id) ??
+              null)
+            : null,
         ]),
       ),
       queues: workspace.state.queues,
