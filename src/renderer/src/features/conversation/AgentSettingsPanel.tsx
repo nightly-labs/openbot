@@ -391,11 +391,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   let routinesLoad = 0;
   function loadRoutinesCount(port: RoutinesPort): void {
     const load = ++routinesLoad;
+    const agentId = currentAgentId();
     void port
       .list()
       .catch(() => [])
       .then((items) => {
-        if (load !== routinesLoad || port !== routinesPort()) return;
+        if (load !== routinesLoad || agentId !== currentAgentId()) return;
         setDraft((state) => {
           state.routines.count = items.length;
           state.routines.checkIn = agentCheckInOn(items);
@@ -404,22 +405,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   }
 
   function changeCheckIn(on: boolean): void {
-    const port = routinesPort();
+    const agentId = currentAgentId();
     routinesLoad += 1;
     setDraft((state) => {
       state.routines.checkIn = on;
       state.routines.savingCheckIn = true;
     });
-    setAgentCheckIn(port, on, t("agentSettings.checkIn.routineName"))
+    setAgentCheckIn(routinesPort(), on, t("agentSettings.checkIn.routineName"))
       .catch((error: unknown) => {
         actionToast.error(errorMessage(error, t("agentSettings.checkIn.failed")));
       })
       .finally(() => {
-        if (port !== routinesPort()) return;
+        if (agentId !== currentAgentId()) return;
         setDraft((state) => {
           state.routines.savingCheckIn = false;
         });
-        loadRoutinesCount(port);
+        loadRoutinesCount(routinesPort());
       });
   }
 
