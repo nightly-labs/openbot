@@ -29,6 +29,7 @@ const ANSWER_LIMIT = 100_000;
 const ASK_TOOL = "ask_agent";
 const RELAY_VERBATIM_BYTES = 600;
 const LONG_ANSWER_MARK = "[long answer]";
+const ANSWERED_MARK = "[already answered]";
 const EMPTY_REQUEST = "The request is empty.";
 const SUMMARY_RULES =
   "its most important facts in 150 words or fewer, in the language of the answer. " +
@@ -43,7 +44,9 @@ const RELAY_INSTRUCTIONS =
   `If the first line of the result is ${LONG_ANSWER_MARK}, the answer is too long for the voice: say ` +
   SUMMARY_RULES +
   "If the result has no such first line, say the complete result word for word and nothing else: " +
-  "do not shorten it, and do not change its form.";
+  "do not shorten it, and do not change its form. " +
+  `Only when the result is ${ANSWERED_MARK}, the agent already answered this request: ` +
+  "say nothing, and wait until the user speaks again.";
 
 const logger = createOpenBotLogger("gemini-live-voice");
 
@@ -87,6 +90,7 @@ interface GeminiSession {
   readonly agentId: string;
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
+  lastAsk: { readonly words: string; readonly deliveryId: string } | null;
 }
 
 interface PendingAsk {
@@ -172,7 +176,7 @@ export class GeminiLiveVoice {
     const setup = geminiLiveSetup(name);
     const token = yield* this.#token(key, setup, owner !== null);
     if (start !== this.#starts.get(memberId)) return yield* failure(sourceText("error.voice.live.disconnected"));
-    const session: GeminiSession = { id: randomUUID(), agentId: agent.id, owner, calls: new Set() };
+    const session: GeminiSession = { id: randomUUID(), agentId: agent.id, owner, calls: new Set(), lastAsk: null };
     this.#sessions.set(session.id, session);
     return { sessionId: session.id, token, setup: JSON.stringify({ setup }) } satisfies GeminiLiveSession;
   });
@@ -198,9 +202,18 @@ export class GeminiLiveVoice {
       same.callIds.push(input.callId);
       return;
     }
+    const heard = heardLines(input.heard);
+    const last = session.lastAsk;
+    if (
+      last?.words === words &&
+      !heard.some((line) => line.role === "user") &&
+      this.#hooks.reply(session.agentId, last.deliveryId)?.success !== false
+    ) {
+      this.#sendResult(session, [input.callId], true, ANSWERED_MARK);
+      return;
+    }
     const pending: PendingAsk = { session, callIds: [input.callId], deliveryId: null, words };
     this.#asks.add(pending);
-    const heard = heardLines(input.heard);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const sent = yield* this.#hooks
       .send(session.agentId, { shown: said || request, request, heard }, session.owner?.sender)
@@ -216,6 +229,7 @@ export class GeminiLiveVoice {
       return;
     }
     pending.deliveryId = sent.success;
+    session.lastAsk = { words, deliveryId: sent.success };
     this.#settle();
   });
 
@@ -246,11 +260,15 @@ export class GeminiLiveVoice {
   }
 
   #answer(session: GeminiSession, callIds: readonly string[], reply: LiveVoiceReply): void {
-    if (!this.#sessions.has(session.id)) return;
     const text = toolText({ ...reply, text: this.#hooks.redact(reply.text) }).slice(0, ANSWER_LIMIT);
+    this.#sendResult(session, callIds, reply.success, text);
+  }
+
+  #sendResult(session: GeminiSession, callIds: readonly string[], success: boolean, text: string): void {
+    if (!this.#sessions.has(session.id)) return;
     for (const callId of callIds)
       this.#hooks.emit(
-        { type: "answer", sessionId: session.id, callId, success: reply.success, text },
+        { type: "answer", sessionId: session.id, callId, success, text },
         session.owner?.memberId ?? null,
       );
   }
