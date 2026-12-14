@@ -16,17 +16,21 @@ const MAIN_GUARD =
 const MOBILE_READ_FIRST =
   "Reads a host row and writes main rows, or reads a main row and writes host rows. In write mode, read first, then write one batch on the other database.";
 const MOBILE_REVOKE =
-  "Revokes the mobile sessions and the mobile links together. Before write mode, revoke the links on the host first, then the sessions on the main D1, with no undo.";
+  "Revokes the mobile sessions and the mobile links together. In write mode, revoke the links on the host first, then the sessions on the main D1, with no undo; a retry completes it.";
 const MOBILE_REDEEM =
-  "Writes the mobile session and the link use together. Before write mode, write the session first, then the link use, undo on failure, read the link again, and sweep leaks.";
+  "Writes the mobile session and the link use together. In write mode, write a pending session that is already expired, then the link use on the host, then activate the session.";
 const CLOSE_ACCOUNT =
-  "Closes the account and revokes its mobile links together. Before write mode, revoke the links on the host first, then run the main step; the deletion lease retries it.";
+  "Closes the account and revokes its mobile links together. In write mode, revoke the links on the host first, then run the main step; the deletion lease retries it.";
 const COMPANY_USERS =
   "Writes the user and the company user together. In write mode, write the user first, then the company user; a retry completes it.";
 const ORDERED_WRITES_TEST = "host-d1-ordered-writes";
 const AUTH_EVENT_OUTBOX_TEST = "host-d1-auth-event-outbox";
+const MOBILE_REVOKE_ORDER_TEST = "host-d1-mobile-revoke-order";
 const TRUTH_COPY =
-  "Copies host truth with the auth state of each session. Before write mode, read the auth state first, then write the copy with the read values.";
+  "Copies host truth with the auth state of each session. In write mode, read the auth state first, then write the copy with the read values.";
+const TRUTH_COPY_EVENTS =
+  "Writes the end events of the truth copy from the copied sessions. In write mode, the end events come from the copy result, with fixed event ids.";
+const TRUTH_COPY_TEST = "host-d1-truth-copy-order";
 const APPS_ROWS =
   "Writes Apps D1 rows from host rows. Before write mode, read the host rows first, then write the ids to Apps D1.";
 
@@ -43,11 +47,27 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: COMPANY_USERS,
     writeModeTest: ORDERED_WRITES_TEST,
   },
-  { key: "src/server/d1-auth-repository.ts#batch:8656cbb36968", reason: MOBILE_REVOKE },
-  { key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d", reason: CLOSE_ACCOUNT },
-  { key: "src/server/d1-auth-repository.ts#batch:a983f407a799", reason: AUTH_EVENTS },
-  { key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878", reason: MOBILE_REDEEM },
-  { key: "src/server/d1-auth-repository.ts#statement:70e3cd209239", reason: MOBILE_REDEEM },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:8656cbb36968",
+    reason: MOBILE_REVOKE,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:93c2ffa9163d",
+    reason: CLOSE_ACCOUNT,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
+  { key: "src/server/d1-auth-repository.ts#batch:e2c79e686c62", reason: AUTH_EVENTS },
+  {
+    key: "src/server/d1-auth-repository.ts#batch:fa748f1b8878",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:70e3cd209239",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
   {
     key: "src/server/d1-auth-repository.ts#statement:b0c9c51a459c",
     reason: MOBILE_READ_FIRST,
@@ -58,15 +78,31 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: MOBILE_READ_FIRST,
     writeModeTest: ORDERED_WRITES_TEST,
   },
-  { key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae", reason: MOBILE_REDEEM },
+  {
+    key: "src/server/d1-auth-repository.ts#statement:f14230ccf9ae",
+    reason: MOBILE_REDEEM,
+    writeModeTest: MOBILE_REVOKE_ORDER_TEST,
+  },
   {
     key: "src/server/discord-app.ts#batch:71a2e742773e",
     reason: AUTH_EVENTS,
     writeModeTest: AUTH_EVENT_OUTBOX_TEST,
   },
-  { key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2", reason: TRUTH_COPY },
-  { key: "src/server/host-truth-outbox.ts#statement:4df21b1ff778", reason: AUTH_EVENTS },
-  { key: "src/server/host-truth-outbox.ts#statement:730a85f21afb", reason: AUTH_EVENTS },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:1abbaacbced2",
+    reason: TRUTH_COPY,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:4df21b1ff778",
+    reason: TRUTH_COPY_EVENTS,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
+  {
+    key: "src/server/host-truth-outbox.ts#statement:730a85f21afb",
+    reason: TRUTH_COPY_EVENTS,
+    writeModeTest: TRUTH_COPY_TEST,
+  },
   { key: "src/server/hosted-server-service.ts#batch:6c966d45d35e", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#batch:d2acb4053fd6", reason: MAIN_GUARD },
   { key: "src/server/hosted-server-service.ts#statement:04ea549985c2", reason: MAIN_GUARD },

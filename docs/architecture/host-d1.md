@@ -680,11 +680,10 @@ these statements use `hostTruth`:
 - Every host read through `#hosts` in the two classes: `#bindingHost`, the link read of
   `redeemMobileConnectLink`, `listMobileAuthDevices`, `listAccountSessions`, `scimUser` and the
   domain read of the company sign-in.
+- The link writes of `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`. See
+  [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode).
 
-The other host writes of these two classes still use the main D1; the `write` step moves them. Thus
-`redeemMobileConnectLink` is not correct with the option until it has its ordered path: it reads the
-link on `HOST_DB` and writes the link use on the main D1. See
-[Plan of record for the other mobile writes](#plan-of-record-for-the-other-mobile-writes).
+The other host writes of these two classes still use the main D1; the `write` step moves them.
 
 - `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
   write the session, the mobile session and the ticket use in one batch on the main D1. There is no
@@ -713,26 +712,81 @@ one main D1. A trigger on the local `HOST_DB` makes the second write fail. It ch
 
 It writes `.openbot-build/host-d1-ordered-writes/report.json`.
 
-#### Plan of record for the other mobile writes
+#### Mobile link writes in `write` mode
 
-These writes run in a different order from the first plan. An undo of a revoke or of an account
-close is not safe: it turns on sessions that a user or another path ended, and the close clears the
-user data that an undo needs.
+The same `hostTruth` option gates these writes. Without it, each function runs its current batch on
+the main D1. An undo of a revoke or of an account close is not safe: it turns on sessions that a user
+or another path ended, and the close clears the user data that an undo needs. Thus these paths have
+no undo.
 
 - `revokeMobileConnectLink`: revoke the link on `HOST_DB` first, then the sessions on the main D1,
-  with no undo. Both steps are idempotent, so a retry completes it.
-- `closeAccount`: revoke the links on `HOST_DB` first (idempotent), then run the main step. When the
-  main step fails, the lease retry of the account deletion job completes it. The lease query needs
-  `deleted_at IS NULL`, so the main step must be last.
-- `redeemMobileConnectLink`: write the session on the main D1 first, then the link use on `HOST_DB`,
-  and undo the session when the link use fails. After the session write, read the link on
-  `HOST_DB` again, and revoke the new session when the link is revoked or used up. Revoke writes
-  the link first and then reads the sessions. Redeem writes the session first and then reads the
-  link. Thus at least one of them sees the write of the other, and the race leaves no live session
-  on a revoked link.
-- A failed undo, or a Worker that stops between the steps, can leave a live session. A cron sweep
-  revokes live mobile sessions whose link on `HOST_DB` is revoked or missing. It runs only in
-  `write` mode, uses only indexed reads, and has a `LIMIT`.
+  with no undo. Both steps are idempotent, so a retry completes it. After the first step, a redeem
+  of the link is refused.
+- `closeAccount`: revoke the links on `HOST_DB` first (idempotent), then run the main step without
+  the link statement. When the main step fails, the user stays without `deleted_at` and the account
+  deletion job goes back to the queue. The lease query needs `deleted_at IS NULL`, so the main step
+  is last, and the next lease completes it.
+- `redeemMobileConnectLink`: read the link and its host on `HOST_DB` and the desktop session on the
+  main D1, then do these steps:
+  1. On the main D1, in one batch: write a pending session and its mobile session row. The pending
+     session has `expires_at` equal to the request time, so it is already expired. The batch writes
+     only when the desktop session is live.
+  2. On `HOST_DB`: write the link use (`last_used_at`, `use_count + 1`). The statement writes only
+     when the link is not revoked and the host owner and the device key are the same.
+  3. On the main D1, in one batch: activate the pending session (set the real `expires_at`). The
+     statement writes only when the session is still pending and not revoked, its mobile row is
+     for this host, and the desktop session is live. Then revoke the other sessions of the same
+     device and delete their mobile rows. These two statements write only when the new session is
+     live.
+
+  The redeem returns the token only after step 3. When a step fails or changes no row, the redeem
+  returns no session, and the phone keeps its current session. A Worker that stops between two
+  steps leaves the same result. A pending session that is not activated stays expired, and the
+  retention job deletes it (the mobile row is deleted by the cascade). When the retention job
+  deletes a pending session before step 3, step 3 changes no row and the redeem fails; a retry
+  redeems. A lost response after step 3 has the same result as a lost response of the current
+  batch.
+
+  There is no check of the link after step 3, because a failure after the activation signs the
+  phone out. The race with `revokeMobileConnectLink` is safe without it. When the link revoke runs
+  before step 2, step 2 changes no row. When it runs after step 2, it runs after step 1, so the
+  session revoke that follows it finds the pending session (its mobile row has the host in
+  `connect_link_host_id`) and revokes it. Step 3 does not activate a revoked session.
+
+  Each auth check refuses a session with `expires_at <= now`: `authenticate`,
+  `authenticateTokenHash`, `authenticateSessionId`, `authenticateDesktopSession`, `sessionForToken`,
+  the token owner reads, the session truth object, `listMobileAuthDevices`, `listAccountSessions`,
+  the account session reads in `remote-control-plane.ts`, the watch sessions and the hosted server
+  checks. Thus a pending session cannot sign in before step 3 or after its expiry.
+
+  Link use count: when step 3 fails after step 2, `use_count` stays one higher than the number of
+  sessions from the link. A mobile connect link has no use limit: no read refuses a link because of
+  `use_count`. Thus a failed attempt does not spend the link, and the same link redeems on a retry.
+  There is no refund step, because a refund can count down a use that a parallel redeem made. The
+  accepted cost is one extra count for each failed attempt. When a later change adds a use limit,
+  a failed attempt can spend a single-use link, and the user then needs a new link from the desktop.
+
+`bun run test:host-d1-mobile-revoke-order` (`apps/auth-api/scripts/host-d1-mobile-revoke-order-e2e.ts`)
+runs these functions on a local main D1 and a local `HOST_DB` with `hostTruth` set, and the batch path
+on one main D1. Triggers on the local databases make one write fail. A pause in the local D1 adapter
+stops the Worker before a step or runs a revoke between two steps. It checks that:
+
+- The ordered redeem gives the same rows as the batch path, and the new session signs in and
+  revokes the old session of the device.
+- The pending session is refused by each auth check before step 3 and one hour later, and the
+  phone keeps its session.
+- A Worker stop before each step, a failure of each write and a desktop session that ends before
+  step 3 keep the phone session and leave no live session from the link. The same link redeems on
+  a retry.
+- A failed step 3 adds one to `use_count`, and the link stays not revoked.
+- In each order of the revoke steps and the redeem steps, the link is revoked and no live session
+  from the link stays.
+- A revoke that stops after the link step refuses the link, and a retry revokes the sessions. A
+  failed link revoke changes no row, and a retry completes it.
+- A failed main step of `closeAccount` keeps the links revoked and the user not deleted, and puts
+  the job back in the queue. The next lease deletes the user and leaves no live session.
+
+It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 
 #### Auth event outbox in `write` mode
 
@@ -808,7 +862,8 @@ version writes `host_auth_events` and drains both outboxes.
   need a sweep that ends the remote sessions of revoked account sessions. The batch shares its SQL
   with `endUserSessions`, so the scan entry has no `writeModeTest`.
 - `issueTransferredOwnerSession`: it reads `auth_sessions` as a main guard. See the main guard plan.
-- `host-truth-outbox.ts`: the truth copy changes in PR 30785.
+- `host-truth-outbox.ts`: the truth copy writes its end events on the main D1 with fixed event ids.
+  See [Truth copy in `write` mode](#truth-copy-in-write-mode).
 
 `bun run test:host-d1-auth-event-outbox` (`apps/auth-api/scripts/host-d1-auth-event-outbox-e2e.ts`)
 runs the functions above with a local main D1 and a local `HOST_DB` with the option set, and the
@@ -831,15 +886,83 @@ It writes `.openbot-build/host-d1-auth-event-outbox/report.json`.
 | Plan | Statements |
 | --- | --- |
 | Done: the host rows and their event in one batch on `HOST_DB`. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endSession`, `endUserSessions`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `revokeHostCredential`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`) |
-| Auth event outbox, not done: the account session revoke and the remote session ends need a sweep first. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts` |
+| Auth event outbox, not done: the account session revoke and the remote session ends need a sweep first. | `remote-control-plane.ts` (`#endPushedSessions` for `endAccountSession`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`) |
 | Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
 | Done: read first, then one batch on the other database. Test: `test:host-d1-ordered-writes`. | `d1-auth-repository.ts` (`redeemMobileAuthTicket`, `replaceMobileConnectLink`) |
 | Done: write the user, then the company user; a retry completes it. Test: `test:host-d1-ordered-writes`. | `company-sign-in.ts` (`scimCreate`) |
-| Link first: revoke the link on the host, then the sessions on the main D1, with no undo. | `d1-auth-repository.ts` (`revokeMobileConnectLink`) |
-| Link first: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. | `d1-auth-repository.ts` (`closeAccount`) |
-| Session first: write the session, then the link use, undo on failure, read the link again, and a cron sweep for leaks. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
-| Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
+| Done: revoke the link on the host, then the sessions on the main D1, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`revokeMobileConnectLink`) |
+| Done: revoke the links on the host, then close the account on the main D1; the deletion lease retries it. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`closeAccount`) |
+| Done: write a pending session, then the link use, then activate the session, with no undo. Test: `test:host-d1-mobile-revoke-order`. | `d1-auth-repository.ts` (`redeemMobileConnectLink`) |
+| Done: read the auth state first, then write the copy on the host, then the end events from the copy result. Test: `test:host-d1-truth-copy-order`. | `host-truth-outbox.ts` (the truth copy and its end events) |
+| Not done: needs a host outbox. See [Host removal and owner change](#host-removal-and-owner-change). | `remote-control-plane.ts` (`deleteHost`, the owner change) |
 | Done: write the apps changes to `host_apps_changes` in the host batch; the drain moves them to the main D1. Test: `test:host-d1-auth-event-outbox`. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
+
+#### Truth copy in `write` mode
+
+`copyHostTruthGroups` and `flushHostTruthOutbox` (`host-truth-outbox.ts`) take an optional
+`hostTruth` database. No code gives it yet. Without it, each function runs its current statements
+on the main D1, so production does not change. With it, the copy runs in this order:
+
+1. On the main D1 (`first-primary`): one read gives the users of the rows that exist, and their
+   live account sessions (`auth_sessions` by `token_hash` and `user_id`).
+2. In code: drop the rows of a user that does not exist, and give each row `auth_live`.
+3. On `HOST_DB`, in one batch: copy the sessions with the read values. The membership checks and
+   the check for a second open session stay in the statement, on `HOST_DB`. The statement returns
+   each copied session and its end time.
+4. On the main D1, in one batch: write a `remote-session-ended` event for each session that the copy
+   ended or did not copy. The event id is `session-ended:<session id>:<end time>`, so a retry writes
+   no second event.
+
+The flush gives the `HOST_DB` bookmark. The `write` step must give it only to reads of `HOST_DB`.
+With `hostTruth`, `flushHostTruthOutbox` uses the end event rule of the lean flush also without the
+`flush` cut.
+
+- Step 1 or step 3 fails, or the Worker stops before step 3 ends: no row changes. The flush gives
+  `copied: false`, the object keeps the rows in its outbox, and the next flush completes the copy.
+- Step 4 fails, or the Worker stops after step 3: the sessions are on `HOST_DB` and no end event is
+  written. The flush gives `copied: false` (or no result), and the next flush copies again. The copy
+  keeps the first end time (`coalesce`), so the retry writes the events with the end time of the
+  first copy.
+- An account session that is revoked between step 1 and step 3 can stay open in the copy. This
+  gives no access: each use of a remote session reads the account session again on the main D1
+  (`sessionsSignedIn`).
+
+`bun run test:host-d1-truth-copy-order` (`apps/auth-api/scripts/host-d1-truth-copy-order-e2e.ts`)
+runs the copy on a local main D1 and a local `HOST_DB` with `hostTruth` set, and the batch path on
+one main D1. It checks that:
+
+- The ordered path gives the same sessions, end events and flush results as the batch path, for
+  `copyHostTruthGroups` with two groups and for `flushHostTruthOutbox`. It reads the memberships on
+  `HOST_DB`, not from an old main copy, and writes no session on the main D1.
+- A failed account read, or a failed copy on `HOST_DB`, changes no row on either database, and a
+  retry gives the same rows as the batch path.
+- A failed end event write keeps the copy and writes no event, and a retry writes each event once.
+- After a stop between step 3 and step 4, a later retry ends each session at the time of the first
+  copy, and a second retry adds no event for a session that the copy ended.
+
+It writes `.openbot-build/host-d1-truth-copy-order/report.json`.
+
+#### Host removal and owner change
+
+The batches of `deleteHost` and of the owner change (`acceptOwnerTransfer`) write the host
+rows, the Apps D1 change (`apps_host_changes`, or `hosted_sites` and `server_site_limits` with Apps
+D1 `off`) and `remote_auth_events` rows that come from host rows, also the `remote-auth-changed`
+event. Signal uses that event to refuse tokens of the old auth epoch. Thus the Apps change and the
+events must be durable together with the host write. No safe order of two databases does this:
+
+- Host first, then the main D1: a failure or a stop after the host write loses the epoch event, so
+  Signal can accept old tokens that the truth refuses. It also loses the Apps change. A retry cannot
+  complete it: after the host write, the owner check of the caller (`removeOwnedHost`) and the
+  pending transfer read of `acceptOwnerTransfer` fail.
+- The main D1 first, then the host: the Apps drain (`applyAppsHostChanges`) can run between the two
+  steps. For a removal, it sees the host that is still registered and drops the change. For a
+  transfer, it has no owner check, so it moves the sites to the new owner before the truth accepts
+  the transfer. When the host step then fails, the new owner keeps the sites of a server that the
+  truth does not give them.
+
+The auth event outbox does this. With `hostTruth`, the host batch writes the events to
+`host_auth_events` and the Apps change to `host_apps_changes`, together with the host rows. See
+[Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode).
 
 ### Pending reads
 
@@ -865,13 +988,14 @@ Each step is a separate PR. Each production switch needs the developer's approva
      done, see [Ordered writes in `write` mode](#ordered-writes-in-write-mode). Test:
      `test:host-d1-ordered-writes`.
    - Ordered writes for `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`:
-     not done, see
-     [Plan of record for the other mobile writes](#plan-of-record-for-the-other-mobile-writes).
+     done, see [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode). Test:
+     `test:host-d1-mobile-revoke-order`. There is no cron sweep.
+   - Ordered truth copy: done, see [Truth copy in `write` mode](#truth-copy-in-write-mode). Test:
+     `test:host-d1-truth-copy-order`.
    - Auth event outbox: done for the functions in
      [Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode). Test:
      `test:host-d1-auth-event-outbox`. Not done: give `HOST_DB` to `RemoteControlPlane`, to the
-     request flush and to the cron drain; the sweep for the account session revoke; and the truth
-     copy.
+     request flush and to the cron drain; and the sweep for the account session revoke.
 6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
    `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
    (developer decision, 2026-12-12).
