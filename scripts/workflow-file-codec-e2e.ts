@@ -73,7 +73,11 @@ const sourceGraph: WorkflowGraph = {
       firstFrame: "asset",
       prompt: "A logo",
     }),
-    node("post", "output", 600, { target: "chat-channel", channelId: "channel-on-host-a", message: "{{title}}" }),
+    node("post", "output", 600, {
+      target: "chat-channel",
+      channelId: "channel-on-host-a",
+      message: "{{title}} on {{weekday}}",
+    }),
     node("tell", "output", 600, {
       target: "discord",
       connectionId: "connection-on-host-a",
