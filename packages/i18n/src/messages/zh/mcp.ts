@@ -64,6 +64,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "仅填写程序。启动时不会把此字段当作命令行解析，所以像 serve-sqlite 这样的词应填在下面的参数中。",
   "mcp.panel.arguments": "命令参数",
+  "mcp.panel.argumentsDescription":
+    "每个参数各占一行，例如 -y 占一行，包名填在下一行。含空格的文件夹路径保持在同一行。",
   "mcp.panel.addArgument": "新增参数",
   "mcp.panel.argument": "第 {position} 个参数",
   "mcp.panel.removeArgument": "删除第 {position} 个参数",

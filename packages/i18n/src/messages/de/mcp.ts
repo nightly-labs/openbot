@@ -74,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Nur das Programm. Dieses Feld wird beim Start nicht als Befehlszeile gelesen. Ein Wort wie serve-sqlite gehört deshalb unten in „Argumente“.",
   "mcp.panel.arguments": "Argumente",
+  "mcp.panel.argumentsDescription":
+    "Schreib jedes Argument in eine eigene Zeile, zum Beispiel -y in eine Zeile und den Paketnamen in die nächste. Ein Ordnerpfad mit Leerzeichen bleibt in einer Zeile.",
   "mcp.panel.addArgument": "Argument hinzufügen",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Argument {position} entfernen",
