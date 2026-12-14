@@ -820,7 +820,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.language.automatic": "Automatic",
   "settings.voice.pause.title": "Pause before sending",
   "settings.voice.pause.description":
-    "In a voice conversation, OpenBot sends your words when you stop speaking for this long. Choose a longer pause if you speak slowly or stop to think. Codex live voice finds the end itself.",
+    "In a voice conversation, OpenBot sends your words when you stop speaking for this long. Choose a longer pause if you speak slowly or stop to think. Codex and Gemini live voice find the end themselves.",
   "settings.voice.pause.seconds": "{seconds} s",
   "settings.voice.pause.custom": "Custom",
   "settings.voice.pause.range": "Enter {min} to {max} seconds.",

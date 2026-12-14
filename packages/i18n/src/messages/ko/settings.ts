@@ -813,7 +813,7 @@ export const messages = {
   "settings.voice.language.automatic": "자동",
   "settings.voice.pause.title": "보내기 전 멈춤",
   "settings.voice.pause.description":
-    "음성 대화에서 이 시간 동안 말하지 않으면 OpenBot이 말을 보냅니다. 천천히 말하거나 생각하려고 멈춘다면 더 긴 멈춤을 선택하세요. Codex 라이브 음성은 끝을 스스로 찾습니다.",
+    "음성 대화에서 이 시간 동안 말하지 않으면 OpenBot이 말을 보냅니다. 천천히 말하거나 생각하려고 멈춘다면 더 긴 멈춤을 선택하세요. Codex 및 Gemini 라이브 음성은 끝을 스스로 찾습니다.",
   "settings.voice.pause.seconds": "{seconds}초",
   "settings.voice.pause.custom": "직접 설정",
   "settings.voice.pause.range": "{min}초에서 {max}초 사이의 값을 입력하세요.",

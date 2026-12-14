@@ -781,7 +781,7 @@ export const messages = {
   "settings.voice.language.automatic": "อัตโนมัติ",
   "settings.voice.pause.title": "หยุดชั่วครู่ก่อนส่ง",
   "settings.voice.pause.description":
-    "ในบทสนทนาด้วยเสียง OpenBot จะส่งคำพูดของคุณเมื่อคุณหยุดพูดนานเท่านี้ เลือกช่วงหยุดที่นานขึ้นหากคุณพูดช้าหรือหยุดคิด เสียงสดของ Codex จะตรวจหาจุดจบเอง",
+    "ในบทสนทนาด้วยเสียง OpenBot จะส่งคำพูดของคุณเมื่อคุณหยุดพูดนานเท่านี้ เลือกช่วงหยุดที่นานขึ้นหากคุณพูดช้าหรือหยุดคิด เสียงสดของ Codex และ Gemini จะตรวจหาจุดจบเอง",
   "settings.voice.pause.seconds": "{seconds} วินาที",
   "settings.voice.pause.custom": "กำหนดเอง",
   "settings.voice.pause.range": "ป้อนระยะเวลาตั้งแต่ {min} ถึง {max} วินาที",
