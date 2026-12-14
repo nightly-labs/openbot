@@ -18,7 +18,11 @@ function detailsCalls(initial: BillingDetails): BillingDetailsCalls {
   return {
     getDetails: async () => details,
     setDetails: async (request) => {
-      details = { country: request.country, vatId: request.vatId ?? null };
+      details = {
+        country: request.country,
+        vatId: request.vatId ?? null,
+        ...(request.business ? { companyName: request.business.companyName, address: request.business.address } : {}),
+      };
       return details;
     },
   };
@@ -26,6 +30,7 @@ function detailsCalls(initial: BillingDetails): BillingDetailsCalls {
 
 const NEW_BUYER: BillingDetails = { country: null, vatId: null, suggestedCountry: "DE" };
 const KNOWN_BUYER: BillingDetails = { country: "US", vatId: null };
+const VAT_BUYER_WITHOUT_COMPANY: BillingDetails = { country: "PL", vatId: "PL1234567890" };
 
 function BuyStory(props: { calls: CreditsCalls; details?: BillingDetails; serverId?: string }) {
   const calls = untrack(() => props.calls);
@@ -94,6 +99,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BuyForYou: Story = { render: () => <BuyStory calls={createMockCredits()} details={NEW_BUYER} /> };
+
+export const BuyWithVatIdWithoutCompany: Story = {
+  render: () => <BuyStory calls={createMockCredits()} details={VAT_BUYER_WITHOUT_COMPANY} />,
+};
 
 export const BuyForServer: Story = { render: () => <BuyStory calls={createMockCredits()} serverId="team" /> };
 
