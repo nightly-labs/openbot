@@ -1,5 +1,6 @@
 import { errorReference } from "@openbot/user-errors/reference";
 import { Cause, type Exit } from "effect";
+import { clientRuntime } from "./client-runtime";
 
 export interface RemoteRequestRecord {
   route: string;
@@ -41,11 +42,11 @@ declare global {
 }
 
 function activeSink(): RemoteSyncProfileSink | null {
-  return installed ?? globalThis.__openbotSyncProfile ?? null;
+  return installed ?? clientRuntime.__openbotSyncProfile ?? null;
 }
 
 function now(): number {
-  const clock = globalThis.performance;
+  const clock = clientRuntime.performance;
   return clock && typeof clock.now === "function" && typeof clock.timeOrigin === "number"
     ? clock.timeOrigin + clock.now()
     : Date.now();
@@ -113,7 +114,7 @@ export function startRemoteRequest(
 }
 
 export function markRemoteSync(name: string): void {
-  const clock = globalThis.performance;
+  const clock = clientRuntime.performance;
   if (!clock || typeof clock.mark !== "function") return;
   const mark = `openbot:remote-${name}`;
   if (typeof clock.clearMarks === "function") clock.clearMarks(mark);

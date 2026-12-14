@@ -3,6 +3,7 @@ import type { ExtensionSignInRequests } from "@openbot/contracts/extension-sign-
 import { Effect } from "effect";
 import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
 import type { AccountLive } from "./account-live-object";
+import { settledD1SplitTruth } from "./d1-split-route";
 import { type TruthAddBackCutBindings, truthAddBackCuts } from "./truth-add-back-cuts";
 
 export const ACCOUNT_LIVE_ACCOUNT_HEADER = "x-openbot-live-account";
@@ -40,7 +41,8 @@ export function hostListCopyOn(bindings: AccountLiveBindings): boolean {
 }
 
 export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean {
-  return bindings.ACCOUNT_LIVE_SIGN_IN_STATE?.trim() === "on";
+  const setting = bindings.ACCOUNT_LIVE_SIGN_IN_STATE?.trim();
+  return setting === undefined ? signInListCacheOn(bindings) : setting === "on";
 }
 
 export function accountLiveFeatures(bindings: AccountLiveBindings): AccountLiveFeature[] {
@@ -59,6 +61,7 @@ interface AccountLiveChange {
 export interface AccountLiveStore {
   changed(changes: readonly AccountLiveChange[], bookmark: string | null): Effect.Effect<ReadonlySet<string>>;
   signInRequests(userId: string, bookmark?: string | null): Effect.Effect<void>;
+  signInPending(userId: string, id: string, bookmark: string | null, now: number): Effect.Effect<void>;
 }
 
 export interface SignInListRead {
@@ -119,12 +122,27 @@ function signInRequestsChanged(
   );
 }
 
+function signInPendingChecked(
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  id: string,
+  bookmark: string | null,
+  now: number,
+): Effect.Effect<void> {
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInPending(id, bookmark, now)).pipe(
+    Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
+    Effect.asVoid,
+    Effect.catch(() => Effect.sync(() => console.error("Account live sign-in pending check failed."))),
+  );
+}
+
 function signInListRead(
   namespace: DurableObjectNamespace<AccountLive>,
   userId: string,
   now: number,
+  store: boolean,
 ): Effect.Effect<SignInListRead | null> {
-  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInList(now)).pipe(
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInList(now, store)).pipe(
     Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
     Effect.map(
       (read): SignInListRead => ({ version: read.version, listed: read.listed, bookmark: read.bookmark ?? null }),
@@ -144,8 +162,11 @@ function signInListRemembered(
   version: string,
   listed: ExtensionSignInRequests,
   now: number,
+  store: boolean,
 ): Effect.Effect<void> {
-  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInListed(version, listed, now)).pipe(
+  return Effect.tryPromise(() =>
+    namespace.get(namespace.idFromName(userId)).signInListed(version, listed, now, store),
+  ).pipe(
     Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
     Effect.asVoid,
     Effect.catch(() => Effect.void),
@@ -158,16 +179,21 @@ export function signInListCache(
 ): SignInListCache | null {
   const namespace = accountLiveNamespace(bindings);
   if (!namespace || !signInListCacheOn(bindings)) return null;
+  const store = signInListStoreOn(bindings);
   return {
     missReads: signInListMissReads(bindings),
-    read: (userId, now) => signInListRead(namespace, userId, now),
+    read: (userId, now) => signInListRead(namespace, userId, now, store),
     remember: (userId, version, listed, now) =>
-      Effect.sync(() => schedule(signInListRemembered(namespace, userId, version, listed, now))),
+      Effect.sync(() => schedule(signInListRemembered(namespace, userId, version, listed, now, store))),
   };
 }
 
 function signInListCacheOn(bindings: AccountLiveBindings): boolean {
   return bindings.EXTENSION_SIGN_IN_LIST_MODE?.trim() === "object";
+}
+
+function signInListStoreOn(bindings: AccountLiveBindings): boolean {
+  return signInListCacheOn(bindings) && truthAddBackCuts(bindings).has("list-store");
 }
 
 function signInListMissReads(bindings: AccountLiveBindings): SignInListMissReads {
@@ -177,9 +203,14 @@ function signInListMissReads(bindings: AccountLiveBindings): SignInListMissReads
 export interface SignInNotice {
   readonly started: (userId: string, bookmark: string | null) => Effect.Effect<void>;
   readonly changed: (userId: string, bookmark: string | null) => Effect.Effect<void>;
+  readonly pending: (userId: string, id: string, bookmark: string | null, now: number) => Effect.Effect<void>;
 }
 
-export const silentSignInNotice: SignInNotice = { started: () => Effect.void, changed: () => Effect.void };
+export const silentSignInNotice: SignInNotice = {
+  started: () => Effect.void,
+  changed: () => Effect.void,
+  pending: () => Effect.void,
+};
 
 export function signInNotice(
   bindings: AccountLiveBindings,
@@ -196,6 +227,9 @@ export function signInNotice(
     changed: signInListCacheOn(bindings)
       ? (userId, bookmark) => live.signInRequests(userId, sent(bookmark))
       : scheduled,
+    pending: signInListStoreOn(bindings)
+      ? (userId, id, bookmark, now) => Effect.sync(() => schedule(live.signInPending(userId, id, sent(bookmark), now)))
+      : silentSignInNotice.pending,
   };
 }
 
@@ -210,6 +244,7 @@ export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStor
         { concurrency: ACCOUNT_LIVE_CHANGE_CONCURRENCY },
       ).pipe(Effect.map((delivered) => new Set(delivered.filter((userId) => userId !== null)))),
     signInRequests: (userId, bookmark = null) => signInRequestsChanged(namespace, userId, bookmark),
+    signInPending: (userId, id, bookmark, now) => signInPendingChecked(namespace, userId, id, bookmark, now),
   };
 }
 
@@ -221,9 +256,22 @@ export function primaryBookmark(database: D1Database): Effect.Effect<string | nu
   }).pipe(Effect.catch(() => Effect.succeed(null)));
 }
 
+type CreditBookmarkBindings = AccountLiveBindings & {
+  readonly DB: D1Database;
+  readonly BILLING_DB?: D1Database | undefined;
+};
+
+function creditsOnBillingD1(bindings: CreditBookmarkBindings): boolean {
+  return (
+    bindings.BILLING_DB !== undefined &&
+    truthAddBackCuts(bindings).has("credits") &&
+    settledD1SplitTruth(bindings.BILLING_DB)
+  );
+}
+
 export function withAccountLiveCredits(
   analytics: AccountAnalytics,
-  bindings: AccountLiveBindings & { readonly DB: D1Database },
+  bindings: CreditBookmarkBindings,
   schedule: (work: Effect.Effect<void>) => void,
 ): AccountAnalytics {
   const live = accountLiveStore(bindings);
@@ -232,8 +280,9 @@ export function withAccountLiveCredits(
     track: (accountId, event) => {
       analytics.track(accountId, event);
       if (!accountId || !changesCredits(event)) return;
+      const bookmark = creditsOnBillingD1(bindings) ? Effect.succeed(null) : primaryBookmark(bindings.DB);
       schedule(
-        primaryBookmark(bindings.DB).pipe(
+        bookmark.pipe(
           Effect.flatMap((bookmark) => live.changed([{ userId: accountId, topics: ["credits"] }], bookmark)),
           Effect.asVoid,
         ),

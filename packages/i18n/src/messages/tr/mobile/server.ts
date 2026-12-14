@@ -1378,6 +1378,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "mobile.server.providers.promptSuggestions": "Sonraki mesajı öner",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Her öneri bir kısa model isteği daha kullanır.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "mobile.server.providers.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "mobile.server.providers.compactWindowHint":
     "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
@@ -1562,6 +1566,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time} tarihinde sıfırlanır",
   "mobile.server.planLimits.empty": "Henüz hiçbir sağlayıcı limitlerini bildirmedi.",
   "mobile.server.planLimits.notReported": "Kullanım verisi yok",
+  "mobile.server.planLimits.readFailed": "Kullanım okunamadı",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Haftalık",
@@ -1957,6 +1962,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Yukarı taşı",
   "mobile.server.dashboard.moveDown": "Aşağı taşı",
   "mobile.server.dashboard.chartUnavailable": "Grafik gösterilemiyor.",
+  "mobile.server.dashboard.up": "Artış",
+  "mobile.server.dashboard.down": "Düşüş",
+  "mobile.server.dashboard.flat": "Değişiklik yok",
+  "mobile.server.dashboard.trend": "Eğilim",
   "mobile.server.dashboard.autoUpdate": "Otomatik olarak güncellenir",
   "mobile.server.dashboard.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -1979,6 +1988,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google uygulaması çağrıları durdu. Sunucuda kredi kalmadı.",
   "mobile.server.googleApps.pricing":
     "Bu sunucudaki tüm Google uygulamaları ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 kredi = {perCredit} çağrı. Bir arama {search} çağrı sayılır.",
+  "mobile.server.googleApps.tierNotice":
+    "Google, {date} tarihinde bu uygulamalar için politikasını değiştiriyor. Bu tarihten itibaren ücretsiz çağrılar ve fiyatlar değişebilir.",
   "mobile.server.googleApps.usageSection": "Bu ay",
   "mobile.server.googleApps.freeCalls": "Ücretsiz çağrılar",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

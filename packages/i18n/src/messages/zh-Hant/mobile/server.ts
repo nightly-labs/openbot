@@ -1290,6 +1290,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "mobile.server.providers.promptSuggestions": "建議下一條訊息",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "mobile.server.providers.compactWindow": "壓縮聊天的大小",
   "mobile.server.providers.compactWindowHint":
     "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
@@ -1465,6 +1469,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time}重置",
   "mobile.server.planLimits.empty": "目前沒有供應商上報額度。",
   "mobile.server.planLimits.notReported": "無用量資料",
+  "mobile.server.planLimits.readFailed": "無法讀取用量",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "按周",
@@ -1850,6 +1855,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "上移",
   "mobile.server.dashboard.moveDown": "下移",
   "mobile.server.dashboard.chartUnavailable": "無法顯示圖表。",
+  "mobile.server.dashboard.up": "上升",
+  "mobile.server.dashboard.down": "下降",
+  "mobile.server.dashboard.flat": "無變化",
+  "mobile.server.dashboard.trend": "趨勢",
   "mobile.server.dashboard.autoUpdate": "自動更新",
   "mobile.server.dashboard.autoUpdateFailed": "上次自動更新失敗",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
@@ -1871,6 +1880,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google 應用呼叫已停止。伺服器沒有剩餘點數。",
   "mobile.server.googleApps.pricing":
     "此伺服器上的所有 Google 應用共享每月 {free} 次免費呼叫。之後，1 點數 = {perCredit} 次呼叫。一次搜尋計為 {search} 次呼叫。",
+  "mobile.server.googleApps.tierNotice":
+    "Google 將於 {date} 更改這些應用的政策。從該日期起，免費呼叫次數和價格可能會變化。",
   "mobile.server.googleApps.usageSection": "本月",
   "mobile.server.googleApps.freeCalls": "免費呼叫",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

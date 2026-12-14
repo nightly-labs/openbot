@@ -300,6 +300,10 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   graph save refuses a change from a member. The desktop that hosts the workflows offers all three. With
   `workflows-chats-v1`, an owner or admin of a joined server also adds and changes Telegram and Slack
   nodes, with the chats and channels of the `routine-results-v1` options.
+- Workflow email triggers and outputs: no route of their own. The host advertises
+  `workflows-email-v1` (protocol 10) when it has workflows and email. A client without it does not
+  offer email nodes. Only an owner or admin adds or changes an email node; the mailboxes and folders
+  come from the `email-v1` routes.
 - Desktop and web use the shared routine editor components in
   `packages/ui/src/features/conversation`. Mobile uses native components in
   `apps/mobile/src/features/agents/components`.

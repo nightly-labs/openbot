@@ -34,6 +34,7 @@ import {
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
 import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
+import { PROMPT_SUGGESTION_MAX_LENGTH } from "./ipc-prompt-suggestions";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
@@ -102,6 +103,7 @@ export type AgentEvent =
   | { type: "provider-accounts-changed"; parts: ProviderAccountsReload }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
+  | { type: "dashboard-pages-changed" }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -168,6 +170,7 @@ export type AgentEvent =
     }
   | { type: "turn-started"; agentId: string; threadId: string; turnId: string; origin?: AgentTurnOrigin }
   | AgentTurnCompletedEvent
+  | { type: "prompt-suggestion"; agentId: string; threadId: string; turnId: string; text: string }
   | { type: "thread-turn-completed"; taskId: string; routine: boolean; turn: AgentTurnCompletedEvent }
   | {
       type: "prompt";
@@ -266,6 +269,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "dashboard-changed":
       return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
+    case "dashboard-pages-changed":
     case "email-changed":
     case "email-templates-changed":
     case "vault-changed":
@@ -484,6 +488,14 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       );
     case "model-switch-error":
       return isModelSwitchErrorEvent(value);
+    case "prompt-suggestion":
+      return (
+        isString(value.agentId) &&
+        isString(value.threadId) &&
+        isString(value.turnId) &&
+        isBoundedString(value.text, PROMPT_SUGGESTION_MAX_LENGTH) &&
+        value.text.trim().length > 0
+      );
     case "usage-limit-reached":
       return (
         isIdentifier(value.agentId) &&

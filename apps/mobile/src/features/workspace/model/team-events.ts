@@ -162,6 +162,7 @@ export function syncEventQueries(
       queryKeys.providerModels(scope, serverId),
       queryKeys.providerPromptCache(scope, serverId),
       queryKeys.providerCacheExpiryCompaction(scope, serverId),
+      queryKeys.providerPromptSuggestions(scope, serverId),
       queryKeys.providerCompactWindow(scope, serverId),
       queryKeys.agentModels(scope, serverId),
     ])

@@ -23,6 +23,10 @@ export type DashboardRow =
   | { kind: "pair"; key: string; cards: readonly [DashboardCard, DashboardCard] }
   | { kind: "card"; key: string; card: DashboardCard };
 
+function pairable(card: DashboardCard): boolean {
+  return card.body.kind === "stat" && card.body.trend === undefined;
+}
+
 export function dashboardRows(cards: readonly DashboardCard[]): DashboardRow[] {
   const rows: DashboardRow[] = [];
   let index = 0;
@@ -30,7 +34,7 @@ export function dashboardRows(cards: readonly DashboardCard[]): DashboardRow[] {
     const card = cards[index];
     const next = cards[index + 1];
     if (!card) break;
-    if (card.body.kind === "stat" && next?.body.kind === "stat") {
+    if (next && pairable(card) && pairable(next)) {
       rows.push({ kind: "pair", key: `${card.id}+${next.id}`, cards: [card, next] });
       index += 2;
       continue;

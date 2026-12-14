@@ -94,7 +94,8 @@ in `src/backend/provider-processes.ts` names its provider, its children inherit 
 Windows reports `provider_tree_supported: false`. A sample with a failed `ps` records no total. CPU
 comes from the change in each process's CPU time between two listings, so a command that starts
 and ends between two samples, such as a short tool run, is not counted. The main event loop uses
-`monitorEventLoopDelay`, less its 20 ms timer interval.
+a 20 ms timer (`src/main/event-loop-delay.ts`): each value is the time between two runs, less the
+20 ms interval. When the system clock moves back, that run gives no value.
 Database time comes from `AgentDatabaseSupervisor`, from the send of a statement to its answer or to
 the end of the host. The supervisor sends a statement only after the host reports ready, so the
 start of the host process is not counted. Renderer and child process exits other than a

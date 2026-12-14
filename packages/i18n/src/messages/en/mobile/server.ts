@@ -1513,6 +1513,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "mobile.server.providers.promptSuggestions": "Suggest the next message",
+  "mobile.server.providers.promptSuggestionsHint":
+    "After a Claude or Codex reply, the composer shows a suggested next message. Each suggestion uses one more short model request.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
@@ -1857,6 +1861,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.planLimits.resetsAt": "Resets {time}",
   "mobile.server.planLimits.empty": "No provider has reported its limits yet.",
   "mobile.server.planLimits.notReported": "No usage reading",
+  "mobile.server.planLimits.readFailed": "Could not read usage",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Weekly",
@@ -2246,6 +2251,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.dashboard.moveUp": "Move up",
   "mobile.server.dashboard.moveDown": "Move down",
   "mobile.server.dashboard.chartUnavailable": "The chart cannot be shown.",
+  "mobile.server.dashboard.up": "Up",
+  "mobile.server.dashboard.down": "Down",
+  "mobile.server.dashboard.flat": "No change",
+  "mobile.server.dashboard.trend": "Trend",
   "mobile.server.dashboard.autoUpdate": "Updates automatically",
   "mobile.server.dashboard.autoUpdateFailed": "The last automatic update failed",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -2268,6 +2277,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.stoppedCredits": "Google app calls stopped. The server has no credits left.",
   "mobile.server.googleApps.pricing":
     "All Google apps on this server share {free} free calls a month. After that, 1 credit = {perCredit} calls. A search counts as {search} calls.",
+  "mobile.server.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
   "mobile.server.googleApps.usageSection": "This month",
   "mobile.server.googleApps.freeCalls": "Free calls",
   "mobile.server.googleApps.ofFree": "{used} of {free}",

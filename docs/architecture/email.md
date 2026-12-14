@@ -19,10 +19,11 @@ settings, the tags and the sender rules.
 `EmailHost` in `email-port.ts` is the one interface of the page. The desktop calls
 `window.openbot.email.*` with the server ID. The web client posts to `EMAIL_ROUTES`.
 
-## Experimental switch
+## Email switch
 
-The page is experimental. An owner or admin turns it on in Server Settings > Experimental > Email
-(`ServerEmailSetting`). The switch is per server: `EmailSettings { enabled }` through
+Email is on by default. An owner or admin turns it off or on in Server Settings > General > Email
+(`ServerEmailSetting`). `email-preferences.json` keeps `enabled`; a file without it, or no file, means
+on, and a saved `false` (from the earlier Experimental switch) stays off. The switch is per server: `EmailSettings { enabled }` through
 `email.settings` and `email.setSettings`, and on a joined server through `EMAIL_ROUTES.settings`
 (every member) and `EMAIL_ROUTES.setSettings` (owner or admin). While it is off, the page rail does
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
@@ -40,7 +41,7 @@ sidebar selects it. The selection only changes the client view: every account ke
 background.
 
 The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
-admin chooses it in the account menu of the Email page or in Experimental > Email. When the
+admin chooses it in the account menu of the Email page or in General > Email. When the
 preference is empty or points to a removed account, the first account is the default. The Email
 page opens on it, and shows it again when the selected account is removed. A client reads it from
 `EmailOverview.defaultAccountId`.
@@ -563,6 +564,26 @@ IPC handler refuses a template for a host without it.
 
 `apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
 are not composer templates.
+
+## Workflows
+
+A workflow can start on new mail and send mail; see [Workflows](agents.md#workflows). The watcher
+asks `wantsArrivals(accountId)` before each inbox pass. Only then does it fetch the envelope, the
+body structure and the date of the new UIDs, and it gives the arrivals of the last 24 hours to
+`onArrived`, also when a sender rule moved them, with the `Auto-Submitted` and `Precedence` headers.
+The service skips mail from the account's own addresses, automatic replies, and other automatic mail
+from a mailbox of the same server. A workflow with an email output also skips all other automatic
+mail (`emailTriggerAccepts`), so workflows on two servers cannot send mail to each other without
+end. The first pass of an inbox only records its last UID; after that, each new UID is an arrival, also
+the first mail in an empty inbox. The watcher keeps the last seen UID of each account across restarts in
+one process, and a failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
+arrival that a trigger matches (`readArrival`) and gives it to `Workflows.receiveEmail`.
+`sendFromWorkflow` sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply
+subject, and with draft mode calls `saveDraft` in place of a send. When the trigger email was moved
+or deleted, the reply goes out without thread headers. A sent workflow email has an `Auto-Submitted` header
+(`auto-replied` for a reply, `auto-generated` for a new email). The board offers as trigger folders
+only the inbox and the folders of the account's sender rules (`workflowEmailMailboxes`). A joined
+client needs `workflows-email-v1`.
 
 ## Not in v1
 

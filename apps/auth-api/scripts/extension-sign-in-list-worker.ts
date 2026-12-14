@@ -2,6 +2,7 @@ import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import type {
   ExtensionSignInAnswer,
   ExtensionSignInDenial,
+  ExtensionSignInPoll,
   ExtensionSignInRequests,
   ExtensionSignInSnooze,
   ExtensionSignInStart,
@@ -16,7 +17,7 @@ import { MeasuredAccountLive } from "./measured-account-live";
 
 export { MeasuredAccountLive };
 
-export type ListMode = "off" | "object" | "replica";
+export type ListMode = "off" | "object" | "replica" | "store";
 
 interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE: DurableObjectNamespace<MeasuredAccountLive>;
@@ -34,7 +35,9 @@ export type ListProbeRequest =
   | (Clock & { op: "answer"; userId: string; id: string; number: number })
   | (Clock & { op: "deny"; userId: string; id: string; snooze: ExtensionSignInSnooze | null })
   | (Clock & { op: "unsnooze"; userId: string })
+  | (Clock & { op: "poll"; pollToken: string })
   | { op: "writes"; userId: string }
+  | { op: "evict"; userId: string }
   | { op: "stale-remember"; userId: string };
 
 interface ListProbeValue {
@@ -42,6 +45,7 @@ interface ListProbeValue {
   readonly listed?: ExtensionSignInRequests;
   readonly answered?: ExtensionSignInAnswer;
   readonly denied?: ExtensionSignInDenial;
+  readonly polled?: ExtensionSignInPoll;
   readonly listedAfter?: ExtensionSignInRequests;
 }
 
@@ -55,6 +59,7 @@ export interface ListProbeResult extends ListProbeValue {
   readonly error?: string;
   readonly rowsWritten?: number;
   readonly remembered?: boolean;
+  readonly evicted?: boolean;
 }
 
 const EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
@@ -151,7 +156,7 @@ function service(
     ...env,
     DB: observedD1(database),
     EXTENSION_SIGN_IN_LIST_MODE: clock.mode === "off" ? "off" : "object",
-    TRUTH_ADD_BACK_CUTS: clock.mode === "replica" ? "list" : "off",
+    TRUTH_ADD_BACK_CUTS: clock.mode === "replica" ? "list" : clock.mode === "store" ? "list,list-store" : "off",
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
   };
   const schedule = (work: Effect.Effect<void>) => {
@@ -166,7 +171,7 @@ function service(
 }
 
 function operation(
-  request: Exclude<ListProbeRequest, { op: "writes" | "stale-remember" }>,
+  request: Exclude<ListProbeRequest, { op: "writes" | "stale-remember" | "evict" }>,
   signIn: ExtensionSignInService,
 ) {
   switch (request.op) {
@@ -192,6 +197,10 @@ function operation(
         .pipe(Effect.map((denied): ListProbeValue => ({ denied })));
     case "unsnooze":
       return signIn.unsnooze(request.userId).pipe(Effect.as<ListProbeValue>({}));
+    case "poll":
+      return signIn
+        .poll({ pollToken: request.pollToken, sourceIp: "198.51.100.250" })
+        .pipe(Effect.map((polled): ListProbeValue => ({ polled })));
   }
 }
 
@@ -207,6 +216,14 @@ async function probe(request: ListProbeRequest, env: ProbeBindings): Promise<Lis
   if (request.op === "writes") {
     const object = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
     return { ...EMPTY_READS, rowsWritten: await object.rowsWritten() };
+  }
+  if (request.op === "evict") {
+    const object = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
+    const evicted = await object.restart().then(
+      () => false,
+      () => true,
+    );
+    return { ...EMPTY_READS, evicted };
   }
   if (request.op === "stale-remember") {
     const object = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));

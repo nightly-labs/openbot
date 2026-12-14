@@ -120,6 +120,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "{name} wissen?",
   "server.local.deleteConfirmDescription":
     "OpenBot stopt de server en verplaatst de agents, chats en bestanden ervan naar de prullenbak.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot start opnieuw op. Na 30 dagen verplaatst OpenBot de database, chats en agentmappen naar de prullenbak van het systeem. Gedeelde bestanden, downloads en andere servers blijven staan.",
+  "server.local.pairingHost": "Mobile Connect gebruikt {name}.",
+  "server.local.pairingUnavailable":
+    "Selecteer een eigen server om een telefoon te koppelen of meld je aan op je telefoon.",
+  "server.local.deletedDefault": "Verwijderde lokale server",
+  "server.local.retention": "Je kunt deze server tot 30 dagen na verwijdering herstellen.",
+  "server.local.restore": "Server herstellen",
+  "server.local.restoreDescription":
+    "OpenBot herstelt de lokale bestanden en start opnieuw op. Mogelijk moet je leden opnieuw uitnodigen.",
+  "server.local.discard": "Naar prullenbak",
+  "server.local.discardDescription":
+    "OpenBot verplaatst de bestanden nu naar de prullenbak van het systeem. Je kunt deze server daarna niet meer herstellen in OpenBot.",
   "server.local.deleting": "Server wissen…",
   "server.local.deletedTitle": "{name} gewist",
   "server.install.title": "Nieuwe server op een andere computer",
@@ -374,13 +387,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
-  "server.settings.experimentalEmailDefault": "Standaardmailbox",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Standaardmailbox",
+  "server.settings.emailDefaultDescription":
     "De e-mailpagina opent op deze mailbox. Apps van een eerdere release tonen alleen deze mailbox.",
-  "server.settings.experimentalMailboxEmpty": "Verbind eerst een mailbox.",
+  "server.settings.emailMailboxEmpty": "Verbind eerst een mailbox.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",
   "server.settings.creditsCard": "Credits",
@@ -888,4 +901,32 @@ export const messages = {
   "server.settings.remoteChatContent": "Externe inhoud laden in chats",
   "server.settings.remoteChatContentDescription":
     "Toon in chats afbeeldingen, websitepictogrammen, diagrammen en pagina's die inhoud van andere websites laden. Als dit uit staat, laadt deze inhoud pas na een klik, zodat andere websites niet weten wanneer een chat opent. Dit geldt voor iedereen op deze server.",
+  "server.settings.computerAccessTitle": "Je computer",
+  "server.settings.computerAccess": "Deze computer delen met agents",
+  "server.settings.computerAccessDescription":
+    "Agents op deze server kunnen dan opdrachten uitvoeren, bestanden lezen en schrijven, pagina's openen en screenshots maken op deze computer als je dat vraagt. Alleen je eigen berichten kunnen dit gebruiken, en alleen zolang OpenBot hier open is.",
+  "server.settings.computerAccessMode": "Goedkeuring",
+  "server.settings.computerAccessAsk": "Elke keer vragen",
+  "server.settings.computerAccessFull": "Volledige toegang",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot vraagt het je voor elke actie. Je kunt een agent altijd toestaan tot je het delen uitzet of OpenBot afsluit.",
+  "server.settings.computerAccessFullDescription":
+    "Agents voeren acties uit zonder te vragen. Gebruik dit alleen op een server die je vertrouwt: wie die server beheert, kan dan ook deze computer besturen.",
+  "server.settings.computerAccessLoadFailed": "Kan de instelling voor het delen van de computer niet laden.",
+  "server.computer.approve.title": "Agent wil deze computer gebruiken",
+  "server.computer.approve.message": "{agent} op {server} wil dit doen op je computer:",
+  "server.computer.approve.run": "Voer een opdracht uit in {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Lees het bestand {path}",
+  "server.computer.approve.writeFile": "Schrijf het bestand {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Voeg tekst toe aan het bestand {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Toon de inhoud van de map {path}",
+  "server.computer.approve.open": "Open {target}",
+  "server.computer.approve.screenshot": "Maak een screenshot van het hoofdscherm",
+  "server.computer.approve.rename": "Wijzig de naam van deze computer in {name}",
+  "server.computer.approve.deny": "Weigeren",
+  "server.computer.approve.allow": "Toestaan",
+  "server.computer.approve.always": "Deze agent altijd toestaan",
+  "server.settings.computerName": "Computernaam",
+  "server.settings.computerNameDescription":
+    "Agents gebruiken deze naam voor deze computer. Alle servers waarmee je hem deelt, zien dezelfde naam. Laat het leeg om de systeemnaam te gebruiken.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -560,10 +560,18 @@ function answerRequests(response: ServerResponse, body: Buffer | null, message: 
   writeJsonRpc(
     response,
     batch,
-    requests.map(({ id, tool }) =>
+    requests.map(({ id, tool, stateless }) =>
       tool === null
         ? { jsonrpc: "2.0", id, error: { code: INTERNAL_ERROR_CODE, message } }
-        : { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: message }], isError: true } },
+        : {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [{ type: "text", text: message }],
+              isError: true,
+              ...(stateless ? { resultType: "complete" } : {}),
+            },
+          },
     ),
   );
 }
@@ -604,6 +612,7 @@ type JsonRpcId = string | number | null;
 interface JsonRpcRequest {
   id: JsonRpcId;
   tool: string | null;
+  stateless: boolean;
 }
 
 function jsonRpcRequests(body: Buffer | null): { batch: boolean; requests: JsonRpcRequest[] } {
@@ -620,10 +629,17 @@ function jsonRpcRequests(body: Buffer | null): { batch: boolean; requests: JsonR
       isDynamicRecord(item) &&
       isString(item.method) &&
       (isString(item.id) || typeof item.id === "number" || item.id === null)
-        ? [{ id: item.id, tool: toolName(item) }]
+        ? [{ id: item.id, tool: toolName(item), stateless: statelessRevision(item) }]
         : [],
     ),
   };
+}
+
+const STATELESS_PROTOCOL_VERSION = "2026-07-28";
+
+function statelessRevision(item: DynamicRecord): boolean {
+  const meta = isDynamicRecord(item.params) ? item.params._meta : undefined;
+  return isDynamicRecord(meta) && meta["io.modelcontextprotocol/protocolVersion"] === STATELESS_PROTOCOL_VERSION;
 }
 
 function toolName(item: DynamicRecord): string | null {

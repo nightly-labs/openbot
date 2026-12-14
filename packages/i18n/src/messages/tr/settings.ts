@@ -98,7 +98,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot kapatılınca arka planda çalışmayı sürdürsün",
   "settings.keepRunning.description": "Pencereyi kapattıktan sonra etkin görevler çalışmaya devam eder.",
   "settings.menuBar.title": "OpenBot’u menü çubuğunda göster",
-  "settings.menuBar.description": "OpenBot’u menü çubuğundaki bir simgeden açın veya kapatın.",
+  "settings.menuBar.description": "Menü çubuğundan ekran hakkında soru sorun veya OpenBot’u açın.",
   "settings.keepAwake.title": "Bilgisayarı uyanık tut",
   "settings.keepAwake.description":
     "Bilgisayar prize takılıyken rutinler zamanında çalışır. Ekran yine de kapanabilir.",
@@ -837,6 +837,8 @@ export const messages = {
   "settings.voice.pause.description":
     "Sesli konuşmada, bu kadar süre konuşmadığınızda OpenBot sözlerinizi gönderir. Yavaş konuşuyorsanız veya düşünmek için duruyorsanız daha uzun bir duraklama seçin. Codex canlı ses sonu kendisi bulur.",
   "settings.voice.pause.seconds": "{seconds} sn",
+  "settings.voice.pause.custom": "Özel",
+  "settings.voice.pause.range": "{min} ile {max} saniye arasında bir değer girin.",
   "settings.voice.loadFailed": "Ses modelleri okunamadı.",
   "settings.voice.saveFailed": "Ses ayarı kaydedilemedi. Tekrar deneyin.",
   "settings.voice.downloadFailed": "İndirme başlatılamadı. Tekrar deneyin.",
@@ -1136,4 +1138,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Uygulamaya göre",
   "settings.googleApps.apps.description": "Bu sunucudaki tüm Google hesapları ve üyeler.",
   "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
+  "settings.googleApps.tierNotice":
+    "Google, {date} tarihinde bu uygulamalar için politikasını değiştiriyor. Bu tarihten itibaren ücretsiz çağrılar ve fiyatlar değişebilir.",
 } as const satisfies PartialTranslation<typeof source>;

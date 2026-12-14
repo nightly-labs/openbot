@@ -1,13 +1,17 @@
 import {
   assertStorageUsageScope,
   decodeChannelStorageUsage,
+  decodeDashboardPageList,
   decodeDashboardSnapshot,
   decodeLibraryFoldersSnapshot,
   decodeMachineMetrics,
+  decodeOptionalDashboardPageView,
   decodeStorageDisk,
   decodeStorageUsage,
   parseClearStorageInput,
   parseDashboardAction,
+  parseDashboardPageAction,
+  parseDashboardPageRead,
   parseDeleteStoredFileInput,
   parseGetStorageUsageInput,
   parseLibraryFolderAction,
@@ -17,6 +21,10 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  DASHBOARD_PAGES_CAPABILITY,
+  DASHBOARD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
@@ -40,6 +48,7 @@ import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { StorageAgent, StorageUsageService } from "../../backend/storage-usage";
+import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
 import type { LibraryFoldersService } from "../library-folders-service";
 import type { MachineAlertMonitor } from "../machine-alerts";
@@ -67,11 +76,18 @@ export interface StorageIpcDependencies extends Omit<OpenAttachmentDependencies,
   storage: Pick<StorageUsageService, "usage" | "deleteFile" | "clear" | "disk">;
   libraryFolders: Pick<LibraryFoldersService, "snapshot" | "change" | "removeFiles">;
   dashboard: Pick<DashboardService, "snapshot" | "change">;
+  dashboardPages: Pick<DashboardPagesService, "list" | "read" | "change">;
   machine: Pick<MachineAlertMonitor, "metrics">;
   providerRuntimes: Pick<ProviderRuntimeManager, "removableRuntimes" | "removeRemovableRuntimes">;
   remoteServers: StorageRemoteServers;
   agents: () => StorageAgent[];
   openPath: (path: string) => Promise<string>;
+}
+
+function decodeRemoteDashboardPage(value: unknown) {
+  if (!isDynamicRecord(value) || Object.keys(value).some((key) => key !== "page"))
+    throw new Error("The remote server returned an invalid dashboard page.");
+  return decodeOptionalDashboardPageView(value.page);
 }
 
 function decodeStorageChange(value: unknown): undefined {
@@ -84,6 +100,7 @@ export function storageIpcHandlers({
   storage,
   libraryFolders,
   dashboard,
+  dashboardPages,
   machine,
   providerRuntimes,
   mailbox,
@@ -219,6 +236,43 @@ export function storageIpcHandlers({
             throw new Error(sourceText("error.team.dashboardUnsupported"));
           return runCauseEffect(
             remoteServers.request(serverId, DASHBOARD_ROUTES.actions, decodeDashboardSnapshot, {
+              method: "POST",
+              body: action,
+            }),
+          );
+        },
+      }),
+      listDashboardPages: scopedQueryHandler({
+        local: () => dashboardPages.list(),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_PAGES_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_PAGES_ROUTES.list, decodeDashboardPageList, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      getDashboardPage: scopedHandler(parseDashboardPageRead, {
+        local: ({ pageId }) => dashboardPages.read(pageId),
+        remote: (read, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_PAGES_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_PAGES_ROUTES.read, decodeRemoteDashboardPage, {
+              method: "POST",
+              body: read,
+            }),
+          );
+        },
+      }),
+      changeDashboardPages: scopedHandler(parseDashboardPageAction, {
+        local: (action) => runCauseEffect(dashboardPages.change(action)),
+        remote: (action, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_PAGES_CAPABILITY))
+            throw new Error(sourceText("error.team.dashboardPagesUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_PAGES_ROUTES.actions, decodeDashboardPageList, {
               method: "POST",
               body: action,
             }),

@@ -28,8 +28,8 @@ export function useNearPaymentApproval(source: () => NearWalletDesktopApi | null
   createEffect(api, (current) => {
     wallet.reset();
     if (!current) return;
-    const stop = wallet.subscribe();
-    void wallet.refresh().catch(() => undefined);
+    const stop = wallet.subscribe(current);
+    void wallet.refresh(current).catch(() => undefined);
     return stop;
   });
   const payment = (approval: AgentApproval) => {

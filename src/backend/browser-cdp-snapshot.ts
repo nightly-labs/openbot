@@ -228,7 +228,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
         name: candidate.name,
         description: axValue(candidate.ax.description).slice(0, 500),
         tag: (stringValue(candidate.node.localName) || stringValue(candidate.node.nodeName)).toLowerCase(),
-        value: axValue(candidate.ax.value).slice(0, MAX_SNAPSHOT_ELEMENT_VALUE) || null,
+        value: (candidate.rangeValue ?? axValue(candidate.ax.value)).slice(0, MAX_SNAPSHOT_ELEMENT_VALUE) || null,
         states,
         disabled: states.includes("disabled:true"),
         bounds: null,
@@ -847,6 +847,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
     role: string;
     name: string;
     visibleText: string;
+    rangeValue: string | null;
   }> = [];
   const batchSize = MAX_SNAPSHOT_ELEMENTS;
   const collection = yield* send(
@@ -883,7 +884,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       const resolved = yield* Effect.all(
         batch.map((objectId) =>
           Effect.gen(function* () {
-            const [description, partialAxTree, visibleTextResult] = yield* Effect.all(
+            const [description, partialAxTree, pageReadResult] = yield* Effect.all(
               [
                 send("DOM.describeNode", { objectId, depth: 0 }, capture.sessionId),
                 send("Accessibility.getPartialAXTree", { objectId, fetchRelatives: false }, capture.sessionId),
@@ -891,8 +892,11 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
                   "Runtime.callFunctionOn",
                   {
                     objectId,
-                    functionDeclaration:
-                      "function() { return String(this.innerText ?? this.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 500); }",
+                    functionDeclaration: `function() {
+                      const text = String(this.innerText ?? this.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 500);
+                      const rangeInput = this.localName === 'input' && (this.type === 'number' || this.type === 'range');
+                      return { text, rangeValue: rangeInput ? String(this.value) : null };
+                    }`,
                     returnByValue: true,
                   },
                   capture.sessionId,
@@ -907,10 +911,12 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
             const ax =
               axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
             if (!drawnOnly && (!ax || ax.ignored === true)) return null;
-            const visibleText = stringValue(recordValue(visibleTextResult.result)?.value);
+            const pageRead = recordValue(recordValue(pageReadResult.result)?.value);
+            const visibleText = stringValue(pageRead?.text);
+            const rangeValue = isString(pageRead?.rangeValue) ? pageRead.rangeValue : null;
             const { role, name } = controlIdentity(node, ax, visibleText);
             if (!ACTIONABLE_ROLES.has(role)) return null;
-            return { backendNodeId, node, ax: ax ?? {}, role, name, visibleText };
+            return { backendNodeId, node, ax: ax ?? {}, role, name, visibleText, rangeValue };
           }),
         ),
         { concurrency: "unbounded" },

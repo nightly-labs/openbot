@@ -1,24 +1,83 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
-import { Effect } from "effect";
+import { Effect, Semaphore } from "effect";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
-const readKey = (provider: KeyOnlyProviderId, variable: string) => `
+const FOLDER_PREFIX = "openbot-pi-key-";
+const KEY_FILE = "key";
+
+const KEY_FILE_READER = `import { readFileSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CHILD_REGISTRY = Symbol.for("pi-subagents.required-child-extensions.v1");
+
+function ownPath() {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return undefined;
+  }
+}
+
+function savedKey(extensionPath) {
+  if (!extensionPath) return undefined;
+  try {
+    return readFileSync(join(dirname(extensionPath), "${KEY_FILE}"), "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+function childRegistry() {
+  const existing = globalThis[CHILD_REGISTRY];
+  if (existing === undefined) {
+    const created = { version: 1, bySession: new Map() };
+    globalThis[CHILD_REGISTRY] = created;
+    return created;
+  }
+  return existing?.version === 1 && existing.bySession instanceof Map ? existing : undefined;
+}
+
+function loadInSubagents(pi, id, extensionPath) {
+  let registered;
+  pi.on("session_start", (_event, ctx) => {
+    try {
+      const sessionId = ctx.sessionManager.getSessionId();
+      const registry = childRegistry();
+      if (!extensionPath || !sessionId || !registry || registry.bySession.has(sessionId)) return;
+      const snapshot = Object.freeze([Object.freeze({ id, path: extensionPath })]);
+      registry.bySession.set(sessionId, snapshot);
+      registered = { registry, sessionId, snapshot };
+    } catch {
+      registered = undefined;
+    }
+  });
+  pi.on("session_shutdown", () => {
+    if (registered && registered.registry.bySession.get(registered.sessionId) === registered.snapshot)
+      registered.registry.bySession.delete(registered.sessionId);
+    registered = undefined;
+  });
+}
+`;
+
+const readKey = (provider: KeyOnlyProviderId) => `
+  const extensionPath = ownPath();
   const slot = Symbol.for("openbot.pi.${provider}ApiKey");
-  globalThis[slot] ??= process.env.${variable};
-  delete process.env.${variable};
+  globalThis[slot] ??= savedKey(extensionPath);
   const key = globalThis[slot];
   if (!key) return;
+  loadInSubagents(pi, "openbot-${provider}-key", extensionPath);
   const literal = key.replaceAll("$", "$$$$");
   const apiKey = literal.replace(/^!/, "$$!");`;
 
 const KEY_EXTENSIONS = {
   inception: {
-    variable: "OPENBOT_PI_INCEPTION_API_KEY",
-    source: `export default function (pi) {${readKey("inception", "OPENBOT_PI_INCEPTION_API_KEY")}
+    source: `${KEY_FILE_READER}
+export default function (pi) {${readKey("inception")}
   const levels = { off: "instant", minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null };
   const model = (id, name, contextWindow, maxTokens, cost) => ({
     id, name, reasoning: true, input: ["text"], contextWindow, maxTokens, cost, thinkingLevelMap: levels,
@@ -37,8 +96,8 @@ const KEY_EXTENSIONS = {
 `,
   },
   deepseek: {
-    variable: "OPENBOT_PI_DEEPSEEK_API_KEY",
-    source: String.raw`export default function (pi) {${readKey("deepseek", "OPENBOT_PI_DEEPSEEK_API_KEY")}
+    source: String.raw`${KEY_FILE_READER}
+export default function (pi) {${readKey("deepseek")}
   pi.registerProvider("deepseek", { apiKey, headers: { Authorization: "Bearer " + literal } });
   const nestsClass = (pattern) => {
     let inClass = false;
@@ -71,8 +130,8 @@ const KEY_EXTENSIONS = {
 `,
   },
   openrouter: {
-    variable: "OPENBOT_PI_OPENROUTER_API_KEY",
-    source: `export default function (pi) {${readKey("openrouter", "OPENBOT_PI_OPENROUTER_API_KEY")}
+    source: `${KEY_FILE_READER}
+export default function (pi) {${readKey("openrouter")}
   pi.registerProvider("openrouter", { apiKey, headers: { Authorization: "Bearer " + literal, "x-api-key": literal } });
   const OUTPUT_CAP = 128000;
   pi.on("before_provider_request", (event) => {
@@ -84,25 +143,54 @@ const KEY_EXTENSIONS = {
 }
 `,
   },
-} as const satisfies Record<KeyOnlyProviderId, { variable: string; source: string }>;
+} as const satisfies Record<KeyOnlyProviderId, { source: string }>;
+
+const ownFolders = new Set<string>();
+const folderGate = Semaphore.makeUnsafe(1);
+
+const removeLeftoverFolders = Effect.fn("PiKeyProviders.removeLeftovers")(function* (root: string) {
+  const names = yield* providerCall(() => readdir(root)).pipe(Effect.orElseSucceed((): string[] => []));
+  for (const name of names) {
+    const folder = join(root, name);
+    if (!name.startsWith(FOLDER_PREFIX) || ownFolders.has(folder)) continue;
+    yield* providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.ignore);
+  }
+});
+
+const makeFolder = Effect.fn("PiKeyProviders.makeFolder")(function* (directory: string | undefined) {
+  if (!directory) return yield* providerCall(() => mkdtemp(join(tmpdir(), FOLDER_PREFIX)));
+  yield* providerCall(() => mkdir(directory, { recursive: true, mode: 0o700 }));
+  return yield* folderGate.withPermit(
+    Effect.gen(function* () {
+      yield* removeLeftoverFolders(directory);
+      const folder = yield* providerCall(() => mkdtemp(join(directory, FOLDER_PREFIX)));
+      ownFolders.add(folder);
+      return folder;
+    }),
+  );
+});
+
+const removeFolder = (folder: string) =>
+  providerCall(() => rm(folder, { recursive: true, force: true })).pipe(
+    Effect.tap(() => Effect.sync(() => ownFolders.delete(folder))),
+  );
 
 export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(function* (
   provider: KeyOnlyProviderId,
   key: string,
   directory?: string,
 ) {
-  const { variable, source } = KEY_EXTENSIONS[provider];
-  const root = directory ?? tmpdir();
-  yield* providerCall(() => mkdir(root, { recursive: true, mode: 0o700 }));
-  const folder = yield* providerCall(() => mkdtemp(join(root, "openbot-pi-")));
+  const { source } = KEY_EXTENSIONS[provider];
+  const folder = yield* makeFolder(directory);
   const path = join(folder, `${provider}.mjs`);
-  yield* providerCall(() => writeFile(path, source, { mode: 0o600 })).pipe(
-    Effect.onError(() => providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.orDie)),
-  );
+  yield* providerCall(async () => {
+    await writeFile(path, source, { mode: 0o600 });
+    await writeFile(join(folder, KEY_FILE), key, { mode: 0o600 });
+  }).pipe(Effect.onError(() => removeFolder(folder).pipe(Effect.orDie)));
   return {
     path,
-    environment: { [variable]: key },
+    environment: {},
     secrets: [key],
-    close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
+    close: () => removeFolder(folder),
   } satisfies PiMcpExtension;
 });

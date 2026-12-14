@@ -22,6 +22,7 @@ function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] 
       sourceText("status.messaging.queued"),
       sourceText("status.messaging.busy"),
       sourceText("status.messaging.failed"),
+      sourceText("status.messaging.stalled"),
       sourceText("status.messaging.noAnswer"),
       sourceText("status.messaging.delegated"),
       sourceText("status.messaging.delegatedBehindOtherWork"),

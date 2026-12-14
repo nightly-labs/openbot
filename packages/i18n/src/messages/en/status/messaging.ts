@@ -7,6 +7,8 @@ export const messages = defineMessages("status.messaging", {
   "status.messaging.requestRefused":
     "A message from {name} did not reach the agent because too many requests were waiting. Send it again when the agent is free.",
   "status.messaging.failed": "OpenBot could not finish this request. The OpenBot host has the details.",
+  "status.messaging.stalled":
+    "The agent showed no progress for a long time, so OpenBot ended this request. Send the message again.",
   "status.messaging.noAnswer": "OpenBot finished without a written answer.",
   "status.messaging.noAgent": "No agent can answer here yet. Add the Slack Orchestrator in OpenBot.",
   "status.messaging.delegated": "A teammate is working on it. The answer comes here.",

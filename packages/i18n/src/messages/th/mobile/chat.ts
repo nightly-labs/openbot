@@ -231,6 +231,8 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "ยกเลิกการตอบกลับ",
   "mobile.chat.composer.messageAgent": "ส่งข้อความถึง {name}",
   "mobile.chat.composer.pasteFailed": "แนบข้อความที่วางไม่ได้",
+  "mobile.chat.composer.suggestionUse": "เว้นวรรคเพื่อใช้",
+  "mobile.chat.composer.suggestionHint": "ข้อความที่แนะนำ: {text} พิมพ์เว้นวรรคเพื่อใช้ข้อความนี้",
   "mobile.chat.voice.listening": "กำลังฟัง…",
   "mobile.chat.liveVoice.start": "เริ่มสนทนาด้วยเสียง",
   "mobile.chat.liveVoice.status": "{name} · {phase}",

@@ -9,6 +9,7 @@ export const messages = {
   "status.messaging.requestRefused":
     "來自 {name} 的一條訊息沒有送達智慧體，因為等待中的請求太多。請在智慧體空閒時重新發送。",
   "status.messaging.failed": "OpenBot 無法完成此請求。詳情請見 OpenBot 主機。",
+  "status.messaging.stalled": "代理長時間沒有進展，因此 OpenBot 結束了此請求。請再次傳送訊息。",
   "status.messaging.noAnswer": "OpenBot 已結束，但沒有文字回答。",
   "status.messaging.noAgent": "這裡還沒有可以回答的助手。請在 OpenBot 中新增 Slack 排程助手。",
   "status.messaging.delegated": "一位隊友正在處理。答案會發到這裡。",

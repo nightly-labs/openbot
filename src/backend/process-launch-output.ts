@@ -1,6 +1,12 @@
 import { getSystemErrorName } from "node:util";
 import { Effect, Schema } from "effect";
-import type { LaunchedProcess, ProcessLaunch, ProcessLaunchOptions } from "./process-launch";
+import {
+  type LaunchedProcess,
+  PROCESS_OUTPUT_DRAIN_MS,
+  type ProcessLaunch,
+  type ProcessLaunchOptions,
+  releaseProcessOutput,
+} from "./process-launch";
 
 const DEFAULT_MAX_BUFFER_BYTES = 1024 * 1024;
 
@@ -60,11 +66,13 @@ export function launchedProcessOutput(
     let exit: { code: number | null; signal: NodeJS.Signals | null } | null = null;
     let openStreams = OUTPUT_STREAMS.length;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let drainTimer: ReturnType<typeof setTimeout> | undefined;
 
     const settle = (result: Effect.Effect<LaunchedProcessOutput, LaunchedProcessFailure>) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(drainTimer);
       resume(result);
     };
     const fail = (error: Error) =>
@@ -83,28 +91,38 @@ export function launchedProcessOutput(
       fail(spawnFailure(error instanceof Error ? error : new Error(String(error)), options));
       return;
     }
+    const release = () => {
+      child.releaseOutput?.();
+      releaseProcessOutput(child);
+    };
     const stop = () => {
       stoppedByHelper = true;
       child.kill("SIGTERM");
     };
-    const finish = () => {
-      if (exit === null || openStreams > 0) return;
-      if (bufferFailure) return fail(bufferFailure);
-      const { code, signal } = exit;
-      if (code === 0 && signal === null)
-        return settle(Effect.succeed({ stdout: text("stdout"), stderr: text("stderr") }));
+    const failCommand = (code: number | null, signal: NodeJS.Signals | null) =>
       fail(
-        Object.assign(new Error(`Command failed: ${cmd}\n${text("stderr")}`), {
-          code: exitCodeValue(code),
-          killed: child.killed || stoppedByHelper,
-          signal,
-        }),
+        bufferFailure ??
+          Object.assign(new Error(`Command failed: ${cmd}\n${text("stderr")}`), {
+            code: exitCodeValue(code),
+            killed: child.killed || stoppedByHelper,
+            signal,
+          }),
       );
+    const finish = () => {
+      if (settled || exit === null || openStreams > 0) return;
+      const { code, signal } = exit;
+      if (bufferFailure || code !== 0 || signal !== null) return failCommand(code, signal);
+      settle(Effect.succeed({ stdout: text("stdout"), stderr: text("stderr") }));
+    };
+    const endDrain = () => {
+      openStreams = 0;
+      finish();
+      release();
     };
 
     for (const stream of OUTPUT_STREAMS) {
       child[stream].on("data", (chunk: Buffer) => {
-        if (bufferFailure) return;
+        if (settled || bufferFailure) return;
         const room = maxBuffer - sizes[stream];
         if (chunk.length > room) {
           chunks[stream].push(chunk.subarray(0, Math.max(0, room)));
@@ -124,15 +142,28 @@ export function launchedProcessOutput(
     child.once("error", (error) => fail(spawnFailure(error, options)));
     child.once("exit", (code, signal) => {
       exit = { code, signal };
-      finish();
+      if (settled) return;
+      if (openStreams === 0) return finish();
+      drainTimer = setTimeout(endDrain, PROCESS_OUTPUT_DRAIN_MS);
     });
     child.stdin.on("error", () => {});
     child.stdin.end();
-    if (options.timeoutMs !== undefined && options.timeoutMs > 0) timer = setTimeout(stop, options.timeoutMs);
+    if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
+      timer = setTimeout(() => {
+        if (exit) return endDrain();
+        stop();
+        release();
+        failCommand(null, "SIGTERM");
+      }, options.timeoutMs);
+    }
 
     return Effect.sync(() => {
       clearTimeout(timer);
-      if (!settled) child.kill("SIGTERM");
+      clearTimeout(drainTimer);
+      if (settled) return;
+      settled = true;
+      if (!exit) stop();
+      release();
     });
   });
 }

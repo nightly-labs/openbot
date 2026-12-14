@@ -38,7 +38,7 @@ export function createWorkspacePreferences(
       cache.set(hostId, empty);
       return empty;
     }
-    const parsed = yield* preferencesCall(() => JSON.parse(stored));
+    const parsed = yield* preferencesCall<unknown>(() => JSON.parse(stored));
     const value = yield* Schema.decodeUnknownEffect(StoredPreferences)(parsed).pipe(
       Effect.mapError(
         () => new WorkspacePreferencesError({ message: sourceText("error.remote.preferencesUnreadable") }),

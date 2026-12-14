@@ -107,6 +107,10 @@ export const messages = {
   "composer.placeholder.message": "Écrire à {name}",
   "composer.placeholder.messageAgent": "Écrire à l’agent",
   "composer.placeholder.answer": "Saisissez votre réponse",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Utiliser le message suggéré",
+  "composer.suggestion.description":
+    "Message suggéré : {text}. Appuyez sur Tab pour l’utiliser ou sur Échap pour le retirer.",
   "composer.add.label": "Ajouter à la demande",
   "composer.add.files": "Joindre des fichiers",
   "composer.add.teach": "Enseigner une tâche",
