@@ -273,29 +273,45 @@ export class AgentTasks implements TaskLanes {
     agentId: string,
     routineId: string,
     routineName: string,
-  ): Effect.fn.Return<AgentThreadRecord, AgentThreadLimitError> {
-    const title = taskTitle(routineName) || routineId;
+  ): Effect.fn.Return<AgentThreadRecord, Error> {
+    const placed = yield* Effect.try({
+      try: () => this.#placeRoutineThread(agentId, routineId, routineName),
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+    });
+    if (placed.archived.length > 0) yield* this.#hooks.archived(agentId, placed.archived);
+    return placed.thread;
+  });
+
+  #placeRoutineThread(
+    agentId: string,
+    routineId: string,
+    routineName: string,
+  ): { thread: AgentThreadRecord; archived: AgentThreadRecord[] } {
+    const title = taskTitle(routineName);
     const existing = this.#store.threadForRoutine(agentId, routineId);
     if (existing && existing.closedAt === null) {
       this.#conversation.registerTaskThread(agentId, existing.threadId);
-      return this.#followRoutineName(existing, title);
+      return { thread: this.#followRoutineName(existing, title), archived: [] };
     }
     const archived = this.#idleRoutineThreadsToFreeAPlace(agentId);
     if (this.#store.openTaskIds(agentId).length - archived.length >= INPUT_LIMITS.agentTasks)
-      return yield* Effect.fail(new AgentThreadLimitError());
+      throw new AgentThreadLimitError();
     for (const task of archived) this.#closeQuietly(task);
-    if (archived.length > 0) yield* this.#hooks.archived(agentId, archived);
-    const current = this.#store.threadForRoutine(agentId, routineId);
-    if (current) {
-      if (current.closedAt === null) this.#conversation.registerTaskThread(agentId, current.threadId);
-      else this.reopen(current);
-      return this.#followRoutineName(this.#store.task(current.taskId) ?? current, title);
+    if (existing) {
+      this.reopen(existing);
+      return { thread: this.#followRoutineName(this.#store.task(existing.taskId) ?? existing, title), archived };
     }
-    const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId });
+    const task = this.#store.create({
+      agentId,
+      origin: "agent",
+      title: title || routineId,
+      titleSource: "agent",
+      routineId,
+    });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     this.changed(agentId);
-    return task;
-  });
+    return { thread: task, archived };
+  }
 
   workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
     return this.#store.threadForWorkflow(agentId, workflowId);
