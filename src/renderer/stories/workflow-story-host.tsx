@@ -158,6 +158,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     discordServers: async () => [],
     telegramChats: async () => [],
     slackWorkspaces: async () => [],
+    emailMailboxes: async () => [],
     agentLevels: async () => null,
     githubSupported: () => true,
     githubManageSupported: () => true,

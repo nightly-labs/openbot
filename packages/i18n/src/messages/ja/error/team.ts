@@ -82,6 +82,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "この接続では、すべてのエージェントのキューを表示できません。",
   "error.team.routinesOnceUnsupported": "この接続では 1 回のみ実行するルーティンを保存できません。",
   "error.team.routineRunCommandUnsupported": "この接続ではルーティンの実行コマンドを取得できません。",
+  "error.team.routineCalendarUnsupported": "この接続ではルーティンのスケジュールを読み込めません。",
+  "error.team.routineCalendarInvalid": "ルーティンのスケジュールの要求が無効です。",
   "error.team.threadQueueUnsupported": "この接続ではサイドスレッドのキューを表示できません。",
   "error.team.threadRequestsUnsupported": "この接続ではサイドスレッドから他のエージェントへの依頼を表示できません。",
   "error.team.hostTurnLimitsUnsupported": "この接続ではサーバーのスレッド上限を表示または変更できません。",

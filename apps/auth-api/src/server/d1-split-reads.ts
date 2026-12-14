@@ -1,8 +1,10 @@
+import { deferD1SplitWork } from "./d1-split-mode";
 import type { D1Split } from "./d1-split-tables";
 import { d1FailureClass, isReadOnlySql, observedD1, observedD1Session } from "./observed-d1";
 
 const READY_CHECK_MS = 5_000;
 const SYNC_STALE_MS = 3 * 60_000;
+const SETTLED_TRUST_MS = 30_000;
 
 function readySql(prefix: string): string {
   return `SELECT s.synced_at,
@@ -49,6 +51,34 @@ function splitReady(split: D1Split, binding: D1Database, database: D1Database): 
   const ready = readReady(split, database);
   readinessByDatabase.set(binding, { checkedAt: now, ready });
   return ready;
+}
+
+interface SettledCheck {
+  checkedAt: number;
+  startedAt: number;
+  running: boolean;
+  ready: boolean;
+}
+
+const settledByDatabase = new WeakMap<D1Database, SettledCheck>();
+
+function d1SplitSettled(split: D1Split, binding: D1Database): boolean {
+  const now = Date.now();
+  const check = settledByDatabase.get(binding) ?? { checkedAt: 0, startedAt: 0, running: false, ready: false };
+  settledByDatabase.set(binding, check);
+  if (now - check.startedAt >= (check.running ? SETTLED_TRUST_MS : READY_CHECK_MS)) {
+    check.running = true;
+    check.startedAt = now;
+    deferD1SplitWork(
+      readReady(split, binding).then((ready) => {
+        if (check.startedAt !== now) return;
+        check.ready = ready;
+        check.checkedAt = now;
+        check.running = false;
+      }),
+    );
+  }
+  return check.ready && now - check.checkedAt <= SETTLED_TRUST_MS;
 }
 
 type ReadTarget = D1Database | D1DatabaseSession;
@@ -105,6 +135,7 @@ class SplitReadsDatabase implements D1Database {
     readonly database: D1Database,
     readonly main: D1Database,
     readonly replicaReads: boolean,
+    readonly settled = false,
   ) {}
 
   read<T>(sql: string, call: (database: ReadTarget) => Promise<T>): Promise<T> {
@@ -116,13 +147,14 @@ class SplitReadsDatabase implements D1Database {
   }
 
   async #preferSplit<T>(call: (database: ReadTarget) => Promise<T>): Promise<T> {
-    if (!(await splitReady(this.split, this.binding, this.database))) return call(this.main);
+    if (!this.settled && !(await splitReady(this.split, this.binding, this.database))) return call(this.main);
     try {
       return await call(this.#splitTarget());
     } catch (error) {
       const prefix = this.split.prefix;
       console.warn(`${prefix} reads: ${prefix.toUpperCase()}_DB read failed, main answers`, d1FailureClass(error));
       readinessByDatabase.delete(this.binding);
+      settledByDatabase.delete(this.binding);
       return call(this.main);
     }
   }
@@ -158,4 +190,15 @@ export function d1SplitReadsDatabase(
   replicaReads: boolean,
 ): D1Database {
   return new SplitReadsDatabase(split, database, observedD1(database), main, replicaReads);
+}
+
+const settledReadsByDatabase = new WeakMap<D1Database, SplitReadsDatabase>();
+
+export function d1SplitSettledReads(split: D1Split, database: D1Database, main: D1Database): D1Database {
+  if (!d1SplitSettled(split, database)) return main;
+  const known = settledReadsByDatabase.get(database);
+  if (known && known.main === main) return known;
+  const reads = new SplitReadsDatabase(split, database, observedD1(database), main, false, true);
+  settledReadsByDatabase.set(database, reads);
+  return reads;
 }

@@ -380,13 +380,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
-  "server.settings.experimentalEmail": "Почта",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Почта",
+  "server.settings.emailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
-  "server.settings.experimentalEmailDefault": "Почтовый ящик по умолчанию",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Почтовый ящик по умолчанию",
+  "server.settings.emailDefaultDescription":
     "Страница почты открывается на этом ящике. Приложения прошлых версий показывают только этот ящик.",
-  "server.settings.experimentalMailboxEmpty": "Сначала подключите почтовый ящик.",
+  "server.settings.emailMailboxEmpty": "Сначала подключите почтовый ящик.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",

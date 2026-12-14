@@ -377,13 +377,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
-  "server.settings.experimentalEmailDefault": "Boîte aux lettres par défaut",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Boîte aux lettres par défaut",
+  "server.settings.emailDefaultDescription":
     "La page E-mail s'ouvre sur cette boîte. Les apps d'une version antérieure n'affichent que cette boîte.",
-  "server.settings.experimentalMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
+  "server.settings.emailMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
   "server.settings.agentDefaultsTitle": "Valeurs par défaut des agents",
   "server.settings.threadsCard": "Fils et fuseau horaire",
   "server.settings.creditsCard": "Crédits",

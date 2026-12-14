@@ -31,8 +31,15 @@ export function stepLabel(item: ThreadItem): string | null {
   if (path && name === "read") return sourceText("status.agent.fileReading", { name: fileName(path) });
   if (query && (name === "grep" || name === "glob"))
     return sourceText("status.agent.textSearching", { query: quote(query) });
+  const pattern = searchPattern(item);
+  if (pattern) return sourceText("status.agent.textSearching", { query: quote(pattern) });
   const command = shellCommand(item);
   return command ? commandLabel(command) : null;
+}
+
+function searchPattern(item: ThreadItem): string | null {
+  if (getString(item, "toolKind") !== "search") return null;
+  return getString(getRecord(item, "arguments"), "pattern")?.trim() || null;
 }
 
 function webSearchQuery(item: ThreadItem): string | null {

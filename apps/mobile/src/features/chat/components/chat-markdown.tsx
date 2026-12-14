@@ -4,12 +4,14 @@ import {
   fileReferenceName,
   fileReferenceTone,
 } from "@openbot/brand/file-reference";
+import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
 import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
+import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Blocks from "lucide-react-native/icons/blocks";
@@ -17,9 +19,10 @@ import Check from "lucide-react-native/icons/check";
 import Copy from "lucide-react-native/icons/copy";
 import FileText from "lucide-react-native/icons/file-text";
 import Globe from "lucide-react-native/icons/globe";
+import Maximize2 from "lucide-react-native/icons/maximize-2";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import type { Token, Tokens } from "marked";
-import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import {
   type ColorValue,
   Platform,
@@ -30,11 +33,12 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import Animated, { useAnimatedRef } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ChatLinkIcon } from "@/features/chat/components/chat-link-icon";
-import { ChatHorizontalScrollView } from "@/features/chat/components/chat-swipe-gesture";
+import { ChatHorizontalScrollView, ChatNoHoldAreaContext } from "@/features/chat/components/chat-swipe-gesture";
 import {
   StreamingBlock,
   StreamingTailText,
@@ -43,6 +47,7 @@ import {
 import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
+import { ChartView } from "@/shared/components/chart-view";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { graphemes } from "@/shared/lib/graphemes";
 import { haptics } from "@/shared/lib/haptics";
@@ -59,7 +64,7 @@ import {
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
 import type { BubbleTone } from "../model/bubble-tone";
-import { closedChatChart, withChatChartTables } from "../model/chat-chart-table";
+import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
 import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
@@ -67,6 +72,7 @@ import {
   parseStreamingChatMarkdown,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
+import { storeCodePreview } from "../model/code-preview-store";
 import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
 import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
@@ -632,7 +638,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
       const open = () => openMessageLink(url);
       return (
         <Text key={offset} style={presentation.style} accessibilityRole="link" accessibilityHint={url} onPress={open}>
-          {tokenIs(token, "link") ? (
+          {tokenIs(token, "link") && Platform.OS !== "android" ? (
             <>
               <ChatLinkIcon
                 url={url}
@@ -730,26 +736,38 @@ const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
 const TABLE_INSET = 3;
+const CHAT_CHART_HEIGHT = 240;
 
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
 }
 
-function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentation: TextPresentation }) {
-  const [canvas, textColor = "", control = "", headerText, text] = useCSSVariable([
+function useTableCardColor(presentation: TextPresentation): string {
+  const [textColor = "", control = ""] = useCSSVariable(["--openbot-text-primary", "--openbot-bg-control"]).map(
+    (value) => (value === undefined ? "" : String(value)),
+  );
+  const { tone } = presentation;
+  const solidCard = useSolidChatFill(PLAIN_BUBBLE_SHARE);
+  if (!presentation.outside) return tone?.panel ?? withAlpha(textColor, "0f");
+  return tone ? "transparent" : (solidCard ?? withAlpha(control, "99"));
+}
+
+function MarkdownTable({
+  token,
+  presentation,
+  copyActions = true,
+}: {
+  token: Tokens.Table;
+  presentation: TextPresentation;
+  copyActions?: boolean;
+}) {
+  const [canvas, headerText, text] = useCSSVariable([
     "--openbot-bg-native-canvas",
-    "--openbot-text-primary",
-    "--openbot-bg-control",
     "--openbot-data-table-header-text",
     "--openbot-data-table-text",
   ]).map((value) => (value === undefined ? "" : String(value)));
   const { tone } = presentation;
-  const solidCard = useSolidChatFill(PLAIN_BUBBLE_SHARE);
-  const card = presentation.outside
-    ? tone
-      ? "transparent"
-      : (solidCard ?? withAlpha(control, "99"))
-    : (tone?.panel ?? withAlpha(textColor, "0f"));
+  const card = useTableCardColor(presentation);
   const rowsBackground = tone?.deep ?? canvas;
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
@@ -870,8 +888,104 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
   return (
     <View>
       {presentation.tableFrame ? presentation.tableFrame(tableCard) : tableCard}
+      {copyActions ? (
+        <TableCopyActions
+          token={token}
+          color={presentation.outside ? undefined : tone?.muted}
+          align={presentation.align}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function ChatChartTable({
+  token,
+  spec,
+  presentation,
+  inList,
+}: {
+  token: Tokens.Code;
+  spec: ChatChartSpec;
+  presentation: TextPresentation;
+  inList: boolean;
+}) {
+  const { format } = useText();
+  const tokens = useMemo(() => chatChartTableTokens(spec, token.raw, format.number), [spec, token.raw, format]);
+  return <MarkdownBlocks tokens={tokens} presentation={presentation} inList={inList} />;
+}
+
+function ChatChart({
+  token,
+  spec,
+  presentation,
+}: {
+  token: Tokens.Code;
+  spec: ChatChartSpec;
+  presentation: TextPresentation;
+}) {
+  const { t, format } = useText();
+  const headerText = String(useCSSVariable("--openbot-data-table-header-text") ?? "");
+  const card = useTableCardColor(presentation);
+  const table = useMemo(() => chatChartTable(spec, token.raw, format.number), [spec, token.raw, format]);
+  const source = useMemo(() => chatChartSource(token.text, token.lang), [token.text, token.lang]);
+  const { tone } = presentation;
+  const title = spec.title || t("mobile.chat.chart.title");
+  const chartArea = useAnimatedRef();
+  const addNoHoldArea = useContext(ChatNoHoldAreaContext);
+  useEffect(() => addNoHoldArea?.(chartArea), [addNoHoldArea, chartArea]);
+  const chartCard = (
+    <View
+      className="gap-2 px-3 pt-2.5 pb-3"
+      style={{ borderRadius: 16, borderCurve: "continuous", backgroundColor: card }}
+    >
+      <View className="flex-row items-center gap-2">
+        <Text
+          selectable={presentation.selectable}
+          style={[
+            CHAT_TEXT_STYLES[presentation.type],
+            textContainerStyle(title, presentation),
+            blockDirectionStyle(title, presentation),
+            { flex: 1, color: tone?.muted ?? headerText, fontWeight: "500" },
+          ]}
+        >
+          {title}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("mobile.chat.chart.open")}
+          hitSlop={10}
+          onPress={() => {
+            void haptics.impact("soft");
+            const previewId = storeCodePreview({
+              kind: "chart",
+              source: token.text,
+              language: token.lang,
+              ...(spec.title ? { title: spec.title } : {}),
+            });
+            router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
+          }}
+          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+        >
+          <Maximize2 size={16} color={tone?.muted ?? headerText} />
+        </Pressable>
+      </View>
+      <Animated.View ref={chartArea}>
+        <ChartView
+          source={source}
+          title={title}
+          height={CHAT_CHART_HEIGHT}
+          scroll={false}
+          unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
+        />
+      </Animated.View>
+    </View>
+  );
+  return (
+    <View>
+      {presentation.tableFrame ? presentation.tableFrame(chartCard) : chartCard}
       <TableCopyActions
-        token={token}
+        token={table}
         color={presentation.outside ? undefined : tone?.muted}
         align={presentation.align}
       />
@@ -1084,6 +1198,9 @@ const MarkdownBlock = memo(function MarkdownBlock({
     );
   }
   if (tokenIs(token, "code")) {
+    const chart = closedChatChart(token);
+    if (chart && presentation.outside) return <ChatChart token={token} spec={chart} presentation={presentation} />;
+    if (chart) return <ChatChartTable token={token} spec={chart} presentation={presentation} inList={inList} />;
     const preview = chatPreviewKind(token.lang);
     return (
       <StreamingBlock enabled={presentation.animateTail}>
@@ -1164,9 +1281,7 @@ function parseChatBody(body: string, finished: boolean, looseTables: boolean): T
 
 export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {
   if (!body.includes("|") && !body.includes("```") && !body.includes("~~~")) return false;
-  return parseChatBody(body, finished, looseTables).some(
-    (token) => token.type === "table" || closedChatChart(token) !== null,
-  );
+  return parseChatBody(body, finished, looseTables).some((token) => token.type === "table" || isClosedChart(token));
 }
 
 interface BlockGroup {
@@ -1175,11 +1290,15 @@ interface BlockGroup {
   offset: number;
 }
 
+function isClosedChart(token: Token): boolean {
+  return closedChatChart(token) !== null;
+}
+
 function blockGroups(tokens: Token[]): BlockGroup[] {
   const groups: BlockGroup[] = [];
   for (const { value: token, offset } of sourceEntries(tokens, (entry) => entry.raw)) {
     const last = groups.at(-1);
-    if (token.type === "table") groups.push({ table: true, tokens: [token], offset });
+    if (token.type === "table" || isClosedChart(token)) groups.push({ table: true, tokens: [token], offset });
     else if (last && !last.table) last.tokens.push(token);
     else groups.push({ table: false, tokens: [token], offset });
   }
@@ -1204,6 +1323,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   renderText,
   renderTable,
   tableFrame,
+  chartWidth,
   align = "start",
   literalWordStars = false,
   looseTables = false,
@@ -1214,6 +1334,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   renderText?: (children: ReactNode, key: string) => ReactNode;
   renderTable?: (table: ReactNode, key: string) => ReactNode;
   tableFrame?: (card: ReactNode) => ReactNode;
+  chartWidth?: number;
   align?: "start" | "end";
   literalWordStars?: boolean;
   looseTables?: boolean;
@@ -1231,13 +1352,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({
 }) {
   const textReveal = useMotionPreference("textReveal");
   const fontScale = useFontScale();
-  const { t, format } = useText();
+  const { t } = useText();
   const tokens = useMemo(
-    () =>
-      inlineOnly
-        ? parseInlineChatMarkdown(body)
-        : withChatChartTables(parseChatBody(body, finished, looseTables), format.number),
-    [body, finished, inlineOnly, looseTables, format],
+    () => (inlineOnly ? parseInlineChatMarkdown(body) : parseChatBody(body, finished, looseTables)),
+    [body, finished, inlineOnly, looseTables],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
@@ -1332,7 +1450,11 @@ export const ChatMarkdown = memo(function ChatMarkdown({
               `table-${group.offset}`,
             )
           ) : (
-            <View key={`table-${group.offset}`} className="self-stretch">
+            <View
+              key={`table-${group.offset}`}
+              className="self-stretch"
+              style={chartWidth !== undefined && group.tokens.some(isClosedChart) ? { width: chartWidth } : undefined}
+            >
               {group.tokens.map((token) => (
                 <MarkdownBlock key={group.offset} token={token} presentation={screenPresentation} inList={false} />
               ))}

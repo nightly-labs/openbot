@@ -54,7 +54,7 @@ interface GeneralPanels {
 }
 
 interface ServerGeneralSection {
-  Panel: () => JSX.Element;
+  Panel: (props: { features?: JSX.Element }) => JSX.Element;
   LeaveDialog: () => JSX.Element;
   RotateKeyDialog: () => JSX.Element;
   editing: Accessor<boolean>;
@@ -278,7 +278,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
     });
   }
 
-  function Panel() {
+  function Panel(panel: { features?: JSX.Element }) {
     return (
       <>
         <SettingsSection title={t("server.settings.identity")}>
@@ -469,6 +469,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
         <Show when={canSetRemoteChatContent()}>
           <ServerRemoteChatContentSetting serverId={props.server.id} disabled={Boolean(busy())} run={run} />
         </Show>
+        {panel.features}
         <Show when={props.computerAccess}>
           {(computerAccess) => (
             <ServerComputerAccessSetting

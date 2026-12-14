@@ -2573,6 +2573,7 @@ export class OpenBotToolRouter {
         channelId: args.channelId,
         senderAgentId,
         ...(senderTaskId ? { senderTaskId } : {}),
+        senderTurnId: params.turnId,
         text: args.text,
         recipientAgentIds: args.recipientAgentIds ?? [],
         sourcePaths: args.paths ?? [],
@@ -2739,6 +2740,7 @@ export class OpenBotToolRouter {
           onSaved: (saved) => this.#postDashboardPageCard(senderAgentId, executionThreadId, params.turnId, saved),
           mayPublish,
           visible,
+          redact: (text) => this.#hooks.redactMcp(redactText(text)),
         },
       );
     }

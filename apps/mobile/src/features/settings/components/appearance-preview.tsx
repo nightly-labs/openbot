@@ -19,6 +19,7 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
@@ -51,7 +52,7 @@ export function AppearancePreview() {
   const focused = useIsFocused();
   const dark = useUniwind().theme === "dark";
   const mode = useMessageColor((state) => state.mode);
-  const customColor = useMessageColor((state) => state.customColor);
+  const customColor = useCustomMessageColor();
   const style = useMessageColor((state) => state.style);
   const seeThrough = useMessageColor((state) => state.seeThrough);
   const pageColor = useChatBackdrop((state) =>

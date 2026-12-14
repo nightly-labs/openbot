@@ -13,6 +13,7 @@ import {
   type Routine,
   withoutDashboardPageAgents,
 } from "@openbot/contracts/ipc";
+import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
@@ -22,6 +23,8 @@ import {
 } from "../dashboard-pages-store";
 import { StoredStateFailure } from "../stored-state-effects";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
+
+const logger = createOpenBotLogger("dashboard-page-tools");
 
 interface DashboardPagePublishError {
   readonly cause: unknown;
@@ -48,6 +51,7 @@ export interface DashboardPageToolAccess {
   onSaved?: (saved: DashboardPageSaved) => boolean;
   mayPublish?: () => boolean;
   visible?: (agentId: string) => boolean;
+  redact?: (text: string) => string;
 }
 
 const PAGE_CARD_NEXT =
@@ -232,10 +236,17 @@ function showPage(
   return openBotToolResult({ pageId: page.id, chatLink: chatLink(shown), shown: true, next: PAGE_CARD_NEXT });
 }
 
-function publishFailure(failure: DashboardPagePublishError): Effect.Effect<OpenBotToolResponse> {
-  return Effect.succeed(
-    openBotToolFailure(failure.cause instanceof DashboardPageChangeRefused ? failure.cause.message : PUBLISH_FAILED),
-  );
+function publishFailure(
+  failure: DashboardPagePublishError,
+  redact: (text: string) => string,
+): Effect.Effect<OpenBotToolResponse> {
+  const cause = failure.cause;
+  if (cause instanceof DashboardPageChangeRefused) return Effect.succeed(openBotToolFailure(cause.message));
+  return Effect.sync(() => {
+    logger.warn("Could not publish or unpublish a Dashboard page.", toLogValue(cause));
+    const reason = cause instanceof Error ? cause.message.trim() : "";
+    return openBotToolFailure(reason ? redact(reason) : PUBLISH_FAILED);
+  });
 }
 
 function publishPage(
@@ -244,6 +255,7 @@ function publishPage(
   agentId: string,
   args: DashboardPageToolArguments,
   mayPublish: () => boolean,
+  redact: (text: string) => string,
 ): Effect.Effect<OpenBotToolResponse> {
   const own = ownPage(snapshot, agentId, args);
   if ("error" in own) return Effect.succeed(openBotToolFailure(own.error));
@@ -265,7 +277,7 @@ function publishPage(
           passwordProtected: published.access !== undefined,
         });
       }),
-      Effect.catch(publishFailure),
+      Effect.catch((failure) => publishFailure(failure, redact)),
     );
 }
 
@@ -274,13 +286,14 @@ function unpublishPage(
   snapshot: DashboardPagesSnapshot,
   agentId: string,
   args: DashboardPageToolArguments,
+  redact: (text: string) => string,
 ): Effect.Effect<OpenBotToolResponse> {
   const own = ownPage(snapshot, agentId, args);
   if ("error" in own) return Effect.succeed(openBotToolFailure(own.error));
   if (!own.page.published) return Effect.succeed(openBotToolFailure("This page is not published."));
   return pages.unpublish(own.page.id).pipe(
     Effect.map(() => openBotToolResult({ pageId: own.page.id, published: false })),
-    Effect.catch(publishFailure),
+    Effect.catch((failure) => publishFailure(failure, redact)),
   );
 }
 
@@ -310,7 +323,12 @@ export function runDashboardPageTool(
   args: DashboardPageToolArguments,
   routines: readonly DashboardPageRoutine[],
   newPageId: () => string,
-  { onSaved = () => false, mayPublish = () => false, visible = () => true }: DashboardPageToolAccess = {},
+  {
+    onSaved = () => false,
+    mayPublish = () => false,
+    visible = () => true,
+    redact = redactText,
+  }: DashboardPageToolAccess = {},
 ): Effect.Effect<OpenBotToolResponse, StoredStateFailure> {
   const snapshot = withoutDashboardPageAgents(pages.getSnapshot(), visible);
   if (args.action === "list")
@@ -323,8 +341,8 @@ export function runDashboardPageTool(
     );
   if (args.action === "read") return Effect.succeed(readPage(snapshot, agentId, args.pageId, routines));
   if (args.action === "show") return Effect.succeed(showPage(snapshot, args.pageId, onSaved));
-  if (args.action === "publish") return publishPage(pages, snapshot, agentId, args, mayPublish);
-  if (args.action === "unpublish") return unpublishPage(pages, snapshot, agentId, args);
+  if (args.action === "publish") return publishPage(pages, snapshot, agentId, args, mayPublish, redact);
+  if (args.action === "unpublish") return unpublishPage(pages, snapshot, agentId, args, redact);
   const planned = plannedChange(args, agentId, snapshot, routines, newPageId);
   if ("error" in planned) return Effect.succeed(openBotToolFailure(planned.error));
   return pages.mutate(planned.change).pipe(

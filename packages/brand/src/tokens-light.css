@@ -1,6 +1,8 @@
 :root[data-openbot-color-scheme="light"] {
   color-scheme: light;
 
+  --openbot-onboarding-free: #4b3a6e;
+  --openbot-onboarding-more: #b33b0c;
   --openbot-bg-canvas: #f5f5f6;
   --openbot-bg-canvas-clear: rgba(245, 245, 246, 0);
   --openbot-bg-frame: #e8e8eb;
@@ -125,11 +127,8 @@
   --openbot-file-default: #0064c8;
   --openbot-file-default-soft: rgba(0, 124, 247, 0.12);
 
-  --openbot-data-table-border: #e3e3e6;
   --openbot-data-table-header-text: #6b6b70;
   --openbot-data-table-text: #1c1c1e;
-  --openbot-data-table-outer-border: rgba(20, 20, 20, 0);
-  --openbot-data-table-ring: rgba(20, 20, 20, 0.1);
 
   --openbot-shadow-popover-ambient: transparent;
   --openbot-shadow-dialog: transparent;

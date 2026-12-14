@@ -285,7 +285,10 @@ export function createProviderRuntimeStore(
     void downloadProviderRuntime(provider).catch(() => undefined);
   }
 
-  async function downloadProviderRuntime(provider: AgentProviderId): Promise<void> {
+  async function downloadProviderRuntime(
+    provider: AgentProviderId,
+    presentation: "toast" | "inline" = "toast",
+  ): Promise<void> {
     if (!isManagedRuntimeProvider(provider) && !isInstallerProvider(provider)) return;
     const source = api();
     if (!source) throw new Error(currentText().t("update.provider.downloadsUnavailable"));
@@ -296,10 +299,14 @@ export function createProviderRuntimeStore(
     if (update && isUpdate) {
       updating.add(provider);
       failed.delete(provider);
-      showProviderUpdateToast(
-        { ...update, runtime: { ...update.runtime, phase: "downloading", progress: 0, message: null } },
-        () => retryDownload(provider),
-      );
+      if (presentation === "inline" && update.install) {
+        hideProviderUpdateToast(provider);
+      } else {
+        showProviderUpdateToast(
+          { ...update, runtime: { ...update.runtime, phase: "downloading", progress: 0, message: null } },
+          () => retryDownload(provider),
+        );
+      }
     }
     const analytics = desktopAnalytics.scope();
     analytics.track("provider_action", { provider, action: "download_started", result: "succeeded" });

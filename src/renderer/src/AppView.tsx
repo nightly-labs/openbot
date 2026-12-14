@@ -82,8 +82,19 @@ export function AppAccessGate() {
   createEffect(started, (ready) => {
     if (ready) performance.mark("openbot:app-started");
   });
+  const [askedBeforeWorkspace, setAskedBeforeWorkspace] = createSignal(false);
+  createEffect(
+    () =>
+      !workspaceReady() &&
+      started() &&
+      auth.centralAuth().status !== "loading" &&
+      (updateRequired() || !workspaceShown()),
+    (asked) => {
+      if (asked) setAskedBeforeWorkspace(true);
+    },
+  );
   createEffect(workspaceReady, (ready) => {
-    if (ready && !platform.secondaryWindow) reportWorkspaceReady();
+    if (ready && !platform.secondaryWindow && !askedBeforeWorkspace()) reportWorkspaceReady();
   });
 
   return (

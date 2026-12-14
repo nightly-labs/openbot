@@ -1,13 +1,27 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { tickD1Split } from "../src/server/d1-split-copy";
-import { tickHostD1 } from "../src/server/host-d1";
+import { setD1SplitDefer } from "../src/server/d1-split-mode";
+import {
+  type HostD1ModeBindings,
+  hostD1,
+  hostD1DisplayReads,
+  hostD1Main,
+  hostD1Mode,
+  tickHostD1,
+} from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { observedD1, observedD1Session, primaryD1, replicaD1 } from "../src/server/observed-d1";
+import { recordServerUsage } from "../src/server/server-usage";
+import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
+import { requireWorkerBindings } from "../src/server/types";
+import { checkHostD1 } from "./host-d1-check";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -48,6 +62,23 @@ const sameChanges = (actual: readonly ChangeRow[], expected: readonly ChangeRow[
 
 const change = (table: string, ...key: string[]): ChangeRow => ({ table_name: table, row_key: JSON.stringify(key) });
 
+const ProductionVars = Schema.Struct({ vars: Schema.Struct({ TRUTH_ADD_BACK_CUTS: Schema.String }) });
+const productionCuts = Schema.decodeUnknownSync(Schema.fromJsonString(ProductionVars))(
+  await readFile(join(SOURCE, "wrangler.jsonc"), "utf8"),
+).vars.TRUTH_ADD_BACK_CUTS;
+const productionCutsWithoutHost = productionCuts
+  .split(",")
+  .filter((name) => !name.startsWith("host-d1-"))
+  .join(",");
+
+const deferred: Promise<void>[] = [];
+setD1SplitDefer((work) => {
+  deferred.push(work);
+});
+const settleDeferred = async () => {
+  await Promise.all(deferred.splice(0));
+};
+
 function countingD1(database: D1Database, counter: { calls: number }): D1Database {
   const counted = <T>(result: T): T => {
     counter.calls += 1;
@@ -59,6 +90,17 @@ function countingD1(database: D1Database, counter: { calls: number }): D1Databas
     exec: (query) => counted(database.exec(query)),
     withSession: (constraintOrBookmark) => counted(database.withSession(constraintOrBookmark)),
     dump: () => counted(database.dump()),
+  };
+}
+
+function failingReadsD1(database: D1Database): D1Database {
+  return {
+    prepare: (query) =>
+      database.prepare(query.includes("_d1_state") ? query : "SELECT host_id FROM host_d1_missing_table"),
+    batch: (statements) => database.batch(statements),
+    exec: (query) => database.exec(query),
+    withSession: (constraintOrBookmark) => database.withSession(constraintOrBookmark),
+    dump: () => database.dump(),
   };
 }
 
@@ -374,23 +416,88 @@ try {
     return total;
   };
 
-  for (const mode of ["write", "read", "compare", "unknown"]) {
+  const offSettings: { label: string; bindings: HostD1ModeBindings }[] = [
+    ...["write", "unknown"].map((mode) => ({
+      label: `HOST_D1_MODE ${mode}`,
+      bindings: { HOST_D1_MODE: mode },
+    })),
+    ...[
+      "host-d1-write",
+      "on",
+      "list,host-d1-shadow,host-d1-compare",
+      `${productionCuts},host-d1-read`,
+      "host-d1-shadow,host-d1-read",
+      productionCutsWithoutHost,
+    ].map((cuts) => ({ label: `TRUTH_ADD_BACK_CUTS ${cuts}`, bindings: { TRUTH_ADD_BACK_CUTS: cuts } })),
+    {
+      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${productionCuts}`,
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: productionCuts },
+    },
+    {
+      label: "HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS host-d1-read",
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: "host-d1-read" },
+    },
+  ];
+  for (const setting of offSettings) {
     await setCapture(1, 0);
     const calls = { calls: 0 };
-    const result = await Effect.runPromise(
-      tickHostD1({ DB: main, HOST_DB: countingD1(hosts, calls), HOST_D1_MODE: mode }, 2_000),
-    );
+    const bindings = { DB: main, HOST_DB: countingD1(hosts, calls), ...setting.bindings };
+    const result = await Effect.runPromise(tickHostD1(bindings, 2_000));
     const enabled = await captureEnabled();
+    const requestDb = hostD1Main(bindings);
+    const hostReads = hostD1(bindings);
+    const displayReads = hostD1DisplayReads(bindings);
+    await settleDeferred();
     check(
-      `HOST_D1_MODE ${mode} runs as off: the cron turns capture off and makes 0 calls to HOST_DB`,
-      result === null && enabled === 0 && calls.calls === 0,
-      { result, enabled, hostCalls: calls.calls },
+      `${setting.label} runs as off: the cron turns capture off, the request path keeps the main D1 handle for main and host reads, and nothing calls HOST_DB`,
+      hostD1Mode(bindings) === "off" &&
+        result === null &&
+        enabled === 0 &&
+        requestDb === main &&
+        hostReads === main &&
+        displayReads === main &&
+        hostD1DisplayReads(bindings) === main &&
+        calls.calls === 0,
+      {
+        mode: hostD1Mode(bindings),
+        result,
+        enabled,
+        sameHandle: requestDb === main,
+        sameHostHandle: hostReads === main,
+        hostCalls: calls.calls,
+      },
     );
   }
 
-  const unbound = await Effect.runPromise(tickHostD1({ DB: main, HOST_D1_MODE: "shadow" }, 2_500));
+  const productionCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCuts })].sort();
+  const cutSetWithoutHost = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCutsWithoutHost })].sort();
+  const readCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` })].sort();
   check(
-    "HOST_D1_MODE shadow with no HOST_DB binding runs as off and keeps capture off",
+    "the host-d1-compare member of the production TRUTH_ADD_BACK_CUTS and the host-d1-read member add no add-back cut",
+    productionCuts.split(",").includes("host-d1-compare") &&
+      !productionCuts.split(",").includes("host-d1-read") &&
+      productionCutSet.length === 16 &&
+      sameList(productionCutSet, cutSetWithoutHost) &&
+      sameList(readCutSet, cutSetWithoutHost),
+    { productionCuts, cuts: productionCutSet, readCuts: readCutSet },
+  );
+  check(
+    "HOST_D1_MODE takes precedence over TRUTH_ADD_BACK_CUTS, and an empty HOST_D1_MODE uses TRUTH_ADD_BACK_CUTS",
+    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "shadow", TRUTH_ADD_BACK_CUTS: "host-d1-compare" }) === "shadow" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: " host-d1-compare , list" }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read" }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` }) === "read" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "off",
+  );
+
+  const unbound = await Effect.runPromise(tickHostD1({ DB: main, TRUTH_ADD_BACK_CUTS: productionCuts }, 2_500));
+  check(
+    "the production TRUTH_ADD_BACK_CUTS with no HOST_DB binding runs as off and keeps capture off",
     unbound === null && (await captureEnabled()) === 0,
     { result: unbound },
   );
@@ -400,9 +507,13 @@ try {
   const shadow = {
     DB: main,
     HOST_DB: countingD1(hosts, shadowCalls),
-    HOST_D1_MODE: "shadow",
+    TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-shadow`,
     HOST_D1_BACKFILL_ROWS: "3",
   };
+  check(
+    "the production cuts with host-d1-shadow select shadow, and the request path keeps the main D1 handle",
+    hostD1Mode(shadow) === "shadow" && hostD1Main(shadow) === main,
+  );
   const runs: HostTick[] = [];
   let now = 3_000;
   for (let run = 0; run < 40; run += 1) {
@@ -420,7 +531,7 @@ try {
     .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
     .first<{ truth: string; closed: number }>();
   check(
-    "HOST_D1_MODE shadow turns capture on and backfills each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
+    "the production cuts with host-d1-shadow turn capture on and backfill each host table to HOST_DB in runs of HOST_D1_BACKFILL_ROWS rows",
     (await captureEnabled()) === 1 &&
       sourceRows > 3 &&
       runs.length > 1 &&
@@ -429,7 +540,7 @@ try {
     { sourceRows, runs: runs.length, different: backfillDifferent, hostCalls: shadowCalls.calls },
   );
   check(
-    "HOST_D1_MODE shadow keeps the main D1 as the truth and HOST_DB open",
+    "shadow keeps the main D1 as the truth and HOST_DB open",
     shadowState?.truth === "main" && shadowState.closed === 0 && runs.every((result) => result?.truth === "main"),
     shadowState,
   );
@@ -444,9 +555,322 @@ try {
   const drainDifferent = await differentTables();
   const leftAfterDrain = (await changes()).length;
   check(
-    "with HOST_D1_MODE shadow, the next cron drains the captured inserts, updates and cascade deletes to HOST_DB",
+    "in shadow, the next cron drains the captured inserts, updates and cascade deletes to HOST_DB",
     queued > 0 && leftAfterDrain === 0 && drainDifferent.length === 0 && (drain?.drained ?? 0) >= queued,
     { queued, left: leftAfterDrain, drain, different: drainDifferent },
+  );
+
+  const compareCalls = { calls: 0 };
+  const compare = {
+    DB: main,
+    HOST_DB: countingD1(hosts, compareCalls),
+    TRUTH_ADD_BACK_CUTS: productionCuts,
+    HOST_D1_COMPARE_SAMPLE: "1",
+    HOST_D1_BACKFILL_ROWS: "3",
+  };
+  const sampled = hostD1Main(compare);
+  check(
+    "the production TRUTH_ADD_BACK_CUTS (host-d1-compare) selects compare, and the request path gets one sampled main D1 handle for each isolate",
+    hostD1Mode(compare) === "compare" && sampled !== main && hostD1Main(compare) === sampled,
+  );
+  const hostRead = "SELECT host_id, name FROM remote_hosts WHERE host_id = ?1";
+  const memberRead = "SELECT membership_id, role FROM remote_memberships WHERE host_id = ?1 ORDER BY membership_id";
+  const joinRead = `SELECT m.membership_id, u.email FROM remote_memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.host_id = ?1`;
+  const sampleReads = async () => {
+    const host = await sampled.prepare(hostRead).bind("host-route").first<{ name: string }>();
+    await sampled.prepare(memberRead).bind("host-shadow").all();
+    await sampled.prepare(joinRead).bind("host-shadow").all();
+    await settleDeferred();
+    return host;
+  };
+  const compareCounts = async () =>
+    await hosts
+      .prepare(
+        "SELECT coalesce(sum(same), 0) AS same, coalesce(sum(different), 0) AS different, coalesce(sum(failed), 0) AS failed FROM host_d1_compare_counts",
+      )
+      .first<{ same: number; different: number; failed: number }>();
+  const pendingCompares = async () =>
+    (
+      await hosts
+        .prepare("SELECT tables FROM host_d1_compare_pending ORDER BY created_at, query_key")
+        .all<{ tables: string }>()
+    ).results.map((row) => row.tables);
+
+  const backfillEpochs = async () =>
+    (
+      await hosts
+        .prepare("SELECT DISTINCT epoch FROM host_d1_backfill WHERE phase = 'done' ORDER BY epoch")
+        .all<{ epoch: number }>()
+    ).results.map((row) => String(row.epoch));
+  const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
+  const limiter = { limit: async () => ({ success: true }) };
+  const routeEnv = (cuts: string) => ({
+    ...compare,
+    TRUTH_ADD_BACK_CUTS: cuts,
+    AVATARS: bucket,
+    SKILLS: bucket,
+    SITES: bucket,
+    MARKETPLACE_INGRESS_RATE_LIMITER: limiter,
+    MARKETPLACE_MUTATION_RATE_LIMITER: limiter,
+    MARKETPLACE_UPLOAD_RATE_LIMITER: limiter,
+    SITE_REPORT_RATE_LIMITER: limiter,
+    GITHUB_TOKEN_RATE_LIMITER: limiter,
+  });
+  const routeBindings = requireWorkerBindings(routeEnv(productionCuts));
+  await routeBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1")
+    .bind("host-route")
+    .first();
+  await settleDeferred();
+  const routeQueued = await pendingCompares();
+  check(
+    "in compare, the routes that read the bindings from the cloudflare:workers env also queue sampled host reads",
+    routeBindings.DB !== observedD1(main) && sameList(routeQueued, ['["remote_hosts"]']),
+    routeQueued,
+  );
+  await hosts.prepare("DELETE FROM host_d1_compare_pending").run();
+  const routeOffCalls = compareCalls.calls;
+  const offBindings = requireWorkerBindings(routeEnv(productionCutsWithoutHost));
+  await offBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1").bind("host-route").first();
+  await settleDeferred();
+  check(
+    "with host D1 off, the route bindings keep the observed main D1 and send no statement to HOST_DB",
+    offBindings.DB === observedD1(main) &&
+      compareCalls.calls === routeOffCalls &&
+      (await pendingCompares()).length === 0,
+    { calls: compareCalls.calls - routeOffCalls },
+  );
+  const shadowEpochs = await backfillEpochs();
+  await sampleReads();
+  const queuedCompares = await pendingCompares();
+  check(
+    "in compare, the request path queues each sampled read of host tables only, and not a join with a main D1 table",
+    sameList([...queuedCompares].sort(), ['["remote_hosts"]', '["remote_memberships"]']),
+    queuedCompares,
+  );
+  now += 60_000;
+  const firstCompare = await Effect.runPromise(tickHostD1(compare, now));
+  const compareEpochs = await backfillEpochs();
+  check(
+    "a switch from shadow to compare keeps the backfill epoch, so the copy does not start again",
+    shadowEpochs.length === 1 && sameList(compareEpochs, shadowEpochs),
+    { shadowEpochs, compareEpochs },
+  );
+  const sameCounts = await compareCounts();
+  const firstDifferences = await hosts
+    .prepare("SELECT count(*) AS n FROM host_d1_compare_differences")
+    .first<{ n: number }>();
+  check(
+    "in compare after the backfill, the cron compares the queued reads on both databases and finds 0 differences",
+    firstCompare?.mode === "compare" &&
+      firstCompare.truth === "main" &&
+      firstCompare.compared === 2 &&
+      sameCounts?.same === 2 &&
+      sameCounts.different === 0 &&
+      sameCounts.failed === 0 &&
+      firstDifferences?.n === 0 &&
+      (await pendingCompares()).length === 0,
+    { tick: firstCompare, counts: sameCounts, differences: firstDifferences?.n },
+  );
+
+  await hosts.prepare("UPDATE remote_hosts SET name = 'Planted' WHERE host_id = 'host-route'").run();
+  const servedHost = await sampleReads();
+  now += 60_000;
+  const secondCompare = await Effect.runPromise(tickHostD1(compare, now));
+  const plantedCounts = await compareCounts();
+  const planted = await hosts
+    .prepare("SELECT table_name, sql, main_rows, host_rows FROM host_d1_compare_differences")
+    .all<{ table_name: string; sql: string; main_rows: number; host_rows: number }>();
+  check(
+    "in compare, the cron finds a difference planted on HOST_DB and keeps it in host_d1_compare_differences",
+    secondCompare?.compared === 2 &&
+      plantedCounts?.different === 1 &&
+      plantedCounts.same === 3 &&
+      planted.results.length === 1 &&
+      planted.results[0]?.table_name === "remote_hosts" &&
+      planted.results[0]?.sql === hostRead,
+    { tick: secondCompare, counts: plantedCounts, differences: planted.results },
+  );
+  const compareState = await hosts
+    .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
+    .first<{ truth: string; closed: number }>();
+  check(
+    "compare keeps the main D1 as the truth, and the request path reads the main D1 rows, not the planted HOST_DB row",
+    servedHost?.name !== "Planted" &&
+      compareState?.truth === "main" &&
+      compareState.closed === 0 &&
+      secondCompare?.truth === "main",
+    { served: servedHost?.name, state: compareState },
+  );
+
+  const report = await checkHostD1({ config, env: null, local: true, persistTo: state }, now);
+  check(
+    "api:host-d1:check reads the host split state: truth main, capture on, all 23 tables backfilled, and same false for the planted difference",
+    report.truth === "main" &&
+      report.capture &&
+      report.backfill.done === HOST_D1_TABLES.length &&
+      report.settled &&
+      report.same === false &&
+      report.compare.totals.different === 1 &&
+      report.differences.length === 1,
+    {
+      truth: report.truth,
+      capture: report.capture,
+      settled: report.settled,
+      same: report.same,
+      backfill: report.backfill.done,
+      totals: report.compare.totals,
+    },
+  );
+
+  const replicaView = replicaD1(sampled);
+  await replicaView.prepare(hostRead).bind("host-route").first();
+  await primaryD1(sampled).prepare(memberRead).bind("host-shadow").all();
+  await observedD1Session(sampled, "first-primary").prepare(hostRead).bind("host-shadow").first();
+  await replicaD1(main).prepare(memberRead).bind("host-route").all();
+  await settleDeferred();
+  const viewQueued = await pendingCompares();
+  now += 60_000;
+  const viewCompare = await Effect.runPromise(tickHostD1(compare, now));
+  check(
+    "in compare, the replica, primary and session views of the sampled handle queue their host reads, the views are kept for each isolate, and an unsampled handle queues none",
+    sameList([...viewQueued].sort(), ['["remote_hosts"]', '["remote_hosts"]', '["remote_memberships"]']) &&
+      viewCompare?.compared === 3 &&
+      replicaD1(sampled) === replicaView &&
+      (await pendingCompares()).length === 0,
+    { queued: viewQueued, tick: viewCompare },
+  );
+
+  const readCuts = `${productionCutsWithoutHost},host-d1-read`;
+  const readBindings = (database: D1Database) => ({
+    DB: main,
+    HOST_DB: database,
+    TRUTH_ADD_BACK_CUTS: readCuts,
+    HOST_D1_COMPARE_SAMPLE: "1",
+    HOST_D1_BACKFILL_ROWS: "3",
+  });
+  const settledHandle = async (bindings: ReturnType<typeof readBindings>) => {
+    const first = hostD1DisplayReads(bindings);
+    await settleDeferred();
+    return { first, handle: hostD1DisplayReads(bindings) };
+  };
+  const hostName = async (database: D1Database, hostId: string) =>
+    (await database.prepare(hostRead).bind(hostId).first<{ host_id: string; name: string }>())?.name ?? null;
+
+  const readCalls = { calls: 0 };
+  const read = readBindings(countingD1(hosts, readCalls));
+  const readSampled = hostD1Main(read);
+  check(
+    "the production cuts with host-d1-read select read, and the request path gets one sampled main D1 handle for each isolate",
+    hostD1Mode(read) === "read" && readSampled !== main && hostD1Main(read) === readSampled,
+  );
+  const stale = await settledHandle(read);
+  check(
+    "in read, while the last sync is older than 3 minutes, the display reads keep the main D1 handle",
+    stale.first === main && stale.handle === main && readCalls.calls === 1,
+    { stateReads: readCalls.calls },
+  );
+
+  await readSampled.prepare(memberRead).bind("host-shadow").all();
+  await settleDeferred();
+  const readQueued = await pendingCompares();
+  now += 60_000;
+  const readTick = await Effect.runPromise(tickHostD1(read, now));
+  const readEpochs = await backfillEpochs();
+  const readState = await hosts
+    .prepare("SELECT truth, closed FROM host_d1_state WHERE id = 1")
+    .first<{ truth: string; closed: number }>();
+  check(
+    "a switch from compare to read keeps the backfill epoch, the cron still compares the queued reads, and the main D1 stays the truth",
+    sameList(readQueued, ['["remote_memberships"]']) &&
+      readTick?.mode === "read" &&
+      readTick.truth === "main" &&
+      readTick.compared === 1 &&
+      sameList(readEpochs, compareEpochs) &&
+      readState?.truth === "main" &&
+      readState.closed === 0,
+    { queued: readQueued, tick: readTick, compareEpochs, readEpochs, state: readState },
+  );
+
+  const freshTick = await Effect.runPromise(tickHostD1(read, Date.now()));
+  const settledCalls = { calls: 0 };
+  const settled = readBindings(countingD1(hosts, settledCalls));
+  const firstCall = hostD1DisplayReads(settled);
+  const ready = await settledHandle(settled);
+  const stateReads = settledCalls.calls;
+  const readName = await hostName(ready.handle, "host-route");
+  const mainName = await hostName(main, "host-route");
+  check(
+    "in read after a fresh sync of all host tables, hostD1DisplayReads gives one HOST_DB handle after 1 background state read and returns the HOST_DB row, and hostD1 keeps the main D1 handle",
+    freshTick?.mode === "read" &&
+      ready.first === main &&
+      firstCall === main &&
+      ready.handle !== main &&
+      hostD1DisplayReads(settled) === ready.handle &&
+      hostD1(settled) === main &&
+      stateReads === 1 &&
+      readName === "Planted" &&
+      mainName !== "Planted",
+    { tick: freshTick, stateReads, readName, mainName },
+  );
+  check(
+    "a settled HOST_DB is not used in compare, or when host-d1-read and host-d1-compare are both set",
+    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: productionCuts }) === main &&
+      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${productionCuts},host-d1-read` }) === main &&
+      hostD1DisplayReads({ ...settled, HOST_D1_MODE: "compare" }) === main,
+  );
+
+  const usage = async (hosts: D1Database) =>
+    (
+      await Effect.runPromise(
+        recordServerUsage({ database: main, hosts }, NO_ACCOUNT_ANALYTICS, USER_ID, {
+          serverId: "host-read",
+          day: "2026-12-13",
+          aiTasks: 1,
+          activeMembers: 1,
+          clients: { web: { activeMembers: 1, messages: 1 } },
+        }),
+      )
+    ).recorded;
+  await insertHost("host-read");
+  const readWrites = (await changes()).length;
+  const beforeCopy = await hostName(ready.handle, "host-read");
+  const onMain = await hostName(main, "host-read");
+  const onHostD1 = await hostName(hostD1(settled), "host-read");
+  const usageBeforeCopy = await usage(hostD1DisplayReads(settled));
+  const copyTick = await Effect.runPromise(tickHostD1(read, Date.now()));
+  const afterCopy = await hostName(ready.handle, "host-read");
+  const usageAfterCopy = await usage(hostD1DisplayReads(settled));
+  check(
+    "in read, host writes stay on the main D1, hostD1 reads them at once, and the server usage display read finds them on HOST_DB only after the next cron copy",
+    readWrites > 0 &&
+      onMain === "Host" &&
+      onHostD1 === "Host" &&
+      beforeCopy === null &&
+      usageBeforeCopy === false &&
+      (copyTick?.drained ?? 0) >= readWrites &&
+      afterCopy === "Host" &&
+      usageAfterCopy === true &&
+      (await changes()).length === 0,
+    { queued: readWrites, onMain, onHostD1, beforeCopy, usageBeforeCopy, tick: copyTick, afterCopy, usageAfterCopy },
+  );
+
+  const failing = readBindings(failingReadsD1(hosts));
+  const failingReads = await settledHandle(failing);
+  const failedName = await hostName(failingReads.handle, "host-read");
+  const afterFailure = hostD1DisplayReads(failing);
+  check(
+    "in read, when a HOST_DB display read fails, the main D1 answers the same read, and the next display read keeps the main D1 handle",
+    failingReads.handle !== main && failedName === "Host" && afterFailure === main,
+    { failedName, afterFailureIsMain: afterFailure === main },
+  );
+
+  await hosts.prepare("UPDATE host_d1_backfill SET phase = 'copy' WHERE table_name = 'remote_hosts'").run();
+  const partial = await settledHandle(readBindings(countingD1(hosts, { calls: 0 })));
+  await hosts.prepare("UPDATE host_d1_backfill SET phase = 'done' WHERE table_name = 'remote_hosts'").run();
+  check(
+    "in read, while one host table is not backfilled for the current epoch, the display reads keep the main D1 handle",
+    partial.first === main && partial.handle === main,
   );
 
   const offCalls = { calls: 0 };

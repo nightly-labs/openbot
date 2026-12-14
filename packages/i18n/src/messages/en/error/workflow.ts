@@ -90,6 +90,17 @@ export const messages = defineMessages("error.workflow", {
     "This output acts on the Slack message that started the run. Start the run from a Slack mention, or choose Post in channel.",
   "error.workflow.telegramNoMessage":
     "This output acts on the Telegram message that started the run. Start the run from a Telegram mention, or choose Post in chat.",
+  "error.workflow.emailNoMessage":
+    "This output replies to the email that started the run. Start the run from a new email in this mailbox, or choose New email.",
+  "error.workflow.emailNoRecipient": "Add an address in To.",
+  "error.workflow.emailNoSubject": "Add a subject for the email.",
+  "error.workflow.emailMailboxGone": "The mailbox of this output is removed. Choose a mailbox again.",
+  "error.workflow.emailOff": "OpenBot cannot connect to the mailbox now. Check the mailbox in Email, then try again.",
+  "error.workflow.emailRefused": "The mail server refused the email. Check the addresses and the size of the email.",
+  "error.workflow.emailUncertain":
+    "The email stopped on its way. It can be sent. Look in the Sent folder before you try again.",
+  "error.workflow.emailDisabled":
+    "Email is off on this server. An owner or admin can turn it on in the server settings.",
   "error.workflow.outputConnectionOff":
     "The messaging connection of this output is off or removed. Choose a place again.",
   "error.workflow.outputNotRunning": "The messaging connection does not run now. Try again when it runs.",

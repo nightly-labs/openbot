@@ -164,7 +164,48 @@ const hostRegisteredAgain = Effect.fn("AppsD1.hostRegisteredAgain")(function* (
   return row !== null;
 });
 
-export const applyAppsHostChanges = Effect.fn("AppsD1.applyHostChanges")(function* (bindings: AppsD1Bindings) {
+interface TruthHostRow {
+  owner_user_id: string;
+  registered: number;
+}
+
+const truthHost = Effect.fn("AppsD1.truthHost")(function* (truth: D1Database, hostId: string) {
+  return yield* appsCall("host-change-apply", () =>
+    truth
+      .prepare("SELECT owner_user_id, machine_token_hash IS NOT NULL AS registered FROM remote_hosts WHERE host_id = ?")
+      .bind(hostId)
+      .first<TruthHostRow>(),
+  );
+});
+
+function truthCheckedChange(change: HostChangeRow, host: TruthHostRow | null): HostChangeRow | null {
+  if (change.kind === "remove") {
+    return host && host.registered === 1 && host.owner_user_id === change.from_user_id ? null : change;
+  }
+  const owner = host?.owner_user_id ?? change.to_user_id;
+  return owner === change.from_user_id ? null : { ...change, to_user_id: owner };
+}
+
+const hostChangeApply = Effect.fn("AppsD1.hostChangeApply")(function* (
+  main: D1Database,
+  apps: D1Database,
+  change: HostChangeRow,
+  hostTruth: D1Database | null,
+) {
+  if (hostTruth) {
+    const checked = truthCheckedChange(change, yield* truthHost(hostTruth, change.host_id));
+    return checked ? appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, checked))) : Effect.void;
+  }
+  const registeredAgain = change.kind === "remove" && (yield* hostRegisteredAgain(main, change));
+  return registeredAgain
+    ? Effect.void
+    : appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, change)));
+});
+
+export const applyAppsHostChanges = Effect.fn("AppsD1.applyHostChanges")(function* (
+  bindings: AppsD1Bindings,
+  hostTruth: D1Database | null = null,
+) {
   const main = primaryD1(bindings.DB);
   const changes = yield* appsCall("host-changes", () =>
     main
@@ -188,10 +229,7 @@ export const applyAppsHostChanges = Effect.fn("AppsD1.applyHostChanges")(functio
         .all(),
     );
     if (claimed.results.length !== 1) return { applied, pending: true };
-    const registeredAgain = change.kind === "remove" && (yield* hostRegisteredAgain(main, change));
-    const apply = registeredAgain
-      ? Effect.void
-      : appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, change)));
+    const apply = yield* hostChangeApply(main, apps, change, hostTruth ? primaryD1(hostTruth) : null);
     const done = yield* apply.pipe(
       Effect.andThen(
         appsCall("host-change-apply", () =>

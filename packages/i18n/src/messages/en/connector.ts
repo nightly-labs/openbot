@@ -438,9 +438,9 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.keep": "Keep linked",
   "connector.whatsapp.close": "Close",
   "connector.whatsappAgent.description":
-    "Talk to an OpenBot agent in your own WhatsApp chat. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an OpenBot agent in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.descriptionHost":
-    "Talk to an agent on this server in your own WhatsApp chat. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an agent on this server in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.summary": {
     one: "{count} agent in WhatsApp",
     other: "{count} agents in WhatsApp",
@@ -460,7 +460,7 @@ export const messages = defineMessages("connector", {
   "connector.whatsappAgent.newKey": "Connect again",
   "connector.whatsappAgent.dialogTitle": "Connect a WhatsApp agent",
   "connector.whatsappAgent.dialogDescription":
-    "Only you can write to this agent in WhatsApp. The messages go through the servers of WhatsApp and are not end-to-end encrypted.",
+    "Only you can write to this agent in WhatsApp, and it cannot post in groups. The messages go through the servers of WhatsApp and are not end-to-end encrypted.",
   "connector.whatsappAgent.stepSettings": "In WhatsApp on your phone, open Settings, then Agents",
   "connector.whatsappAgent.stepAdd": "Tap Add an agent, type a name, and copy the API key",
   "connector.whatsappAgent.stepPaste": "Paste the key here and select the agent that answers",
@@ -473,9 +473,10 @@ export const messages = defineMessages("connector", {
     "OpenBot deletes the key and stops reading this WhatsApp chat. To remove the agent from WhatsApp too, delete it in Settings > Agents.",
   "connector.whatsappAgent.disconnectEffect": "You can no longer write to {name} in WhatsApp.",
   "connector.whatsappAgent.disconnectKept": "The agent and its conversations stay in OpenBot.",
-  "connector.whatsappAgent.legacyLabel": "Legacy: link a number as a device",
+  "connector.whatsappAgent.legacyLabel": "Link a number as a device",
   "connector.whatsappAgent.legacyDescription":
-    "The old way. OpenBot links a WhatsApp number as a linked device with a QR code, and the people you allow can write to it.",
+    "Use this for groups, or when WhatsApp has no Agents option. OpenBot links a WhatsApp number as a linked device, and the people and groups that you allow can write to it.",
+  "connector.whatsappAgent.linkNumberInstead": "Link a number instead",
   "connector.whatsapp.sendersTitle": "Who can write to {number}",
   "connector.whatsapp.sendersDescription": "These contacts and groups can give work to your agents.",
   "connector.whatsapp.sendersEmpty": "Only you can write. Add a contact or a group.",

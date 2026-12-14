@@ -371,13 +371,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
-  "server.settings.experimentalEmail": "Email",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Email",
+  "server.settings.emailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
-  "server.settings.experimentalEmailDefault": "Casella predefinita",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Casella predefinita",
+  "server.settings.emailDefaultDescription":
     "La pagina Email si apre su questa casella. Le app di una versione precedente mostrano solo questa casella.",
-  "server.settings.experimentalMailboxEmpty": "Collega prima una casella.",
+  "server.settings.emailMailboxEmpty": "Collega prima una casella.",
   "server.settings.agentDefaultsTitle": "Predefiniti degli agenti",
   "server.settings.threadsCard": "Thread e fuso orario",
   "server.settings.creditsCard": "Crediti",

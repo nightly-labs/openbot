@@ -406,6 +406,9 @@
 
 :root .ui-bubble.message-bubble-colored.message-bubble-solid {
   --message-bubble-tint-amount: 100%;
+  --message-tone-layer: var(--openbot-bubble-tone-dark);
+  --message-tone-card-amount: 30%;
+  --message-tone-panel-amount: 44%;
   --message-solid-text: var(--openbot-text-on-accent);
   --message-plain-text-primary: var(--openbot-text-primary);
   --message-plain-text-secondary: var(--openbot-text-secondary);
@@ -422,10 +425,22 @@
 
 :root .ui-bubble.message-bubble-colored.message-bubble-solid.message-bubble-solid-dark-text {
   --message-solid-text: var(--openbot-paper-text);
+  --message-tone-layer: var(--openbot-bubble-tone-light);
+  --message-tone-card-amount: 35%;
+  --message-tone-panel-amount: 42%;
 }
 
 .ui-bubble.message-bubble-colored.message-bubble-solid > .ui-bubble-content {
   --message-surface-lift: 14%;
+  --message-tone-card: color-mix(in srgb, var(--message-tone-layer) var(--message-tone-card-amount), transparent);
+  --message-tone-panel: color-mix(in srgb, var(--message-tone-layer) var(--message-tone-panel-amount), transparent);
+  --message-tone-line: color-mix(in srgb, var(--message-solid-text) 9%, transparent);
+  --message-tone-text: var(--message-solid-text);
+  --message-tone-muted: color-mix(in srgb, var(--message-solid-text) 70%, transparent);
+  --message-code-keyword: color-mix(in oklch, var(--message-plain-accent-text) 60%, var(--message-solid-text));
+  --message-code-string: color-mix(in oklch, var(--message-plain-success) 60%, var(--message-solid-text));
+  --message-code-number: color-mix(in oklch, var(--message-plain-warning) 60%, var(--message-solid-text));
+  --message-code-error: color-mix(in oklch, var(--message-plain-danger) 60%, var(--message-solid-text));
   --openbot-text-primary: var(--message-solid-text);
   --openbot-text-secondary: color-mix(in srgb, var(--message-solid-text) 86%, transparent);
   --openbot-text-muted: color-mix(in srgb, var(--message-solid-text) 72%, transparent);

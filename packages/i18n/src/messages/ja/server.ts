@@ -366,13 +366,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "オーナーと管理者に CRM ページを表示し、エージェントが CRM を読めるようにして、Stripe と同期します。オフにしてもデータは残ります。",
-  "server.settings.experimentalEmail": "メール",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "メール",
+  "server.settings.emailDescription":
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
-  "server.settings.experimentalEmailDefault": "既定のメールボックス",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "既定のメールボックス",
+  "server.settings.emailDefaultDescription":
     "メールページはこのメールボックスで開きます。以前のリリースのアプリにはこのメールボックスだけが表示されます。",
-  "server.settings.experimentalMailboxEmpty": "先にメールボックスを接続してください。",
+  "server.settings.emailMailboxEmpty": "先にメールボックスを接続してください。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
   "server.settings.creditsCard": "クレジット",

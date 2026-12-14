@@ -387,13 +387,13 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
-  "server.settings.experimentalEmailDefault": "Standaardmailbox",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Standaardmailbox",
+  "server.settings.emailDefaultDescription":
     "De e-mailpagina opent op deze mailbox. Apps van een eerdere release tonen alleen deze mailbox.",
-  "server.settings.experimentalMailboxEmpty": "Verbind eerst een mailbox.",
+  "server.settings.emailMailboxEmpty": "Verbind eerst een mailbox.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",
   "server.settings.creditsCard": "Credits",

@@ -1743,6 +1743,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "รีเซ็ต {time}",
   "mobile.server.planLimits.empty": "ยังไม่มีผู้ให้บริการรายใดรายงานขีดจำกัด",
   "mobile.server.planLimits.notReported": "ไม่มีข้อมูลการใช้งาน",
+  "mobile.server.planLimits.readFailed": "อ่านการใช้งานไม่สำเร็จ",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "ขีดจำกัด",
   "mobile.server.planLimits.window.weekly": "รายสัปดาห์",

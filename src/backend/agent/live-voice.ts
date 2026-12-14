@@ -367,6 +367,12 @@ export class LiveVoice {
     }
   }
 
+  sayReport(agentId: string, reportId: string, text: string): void {
+    for (const session of this.#sessions.values())
+      if (session.agentId === agentId && session.threadId)
+        this.#sayAnswer(session, { success: true, text, turnId: reportId });
+  }
+
   readonly dispose = Effect.fn("LiveVoice.dispose")(function* (this: LiveVoice) {
     for (const session of [...this.#sessions.values()]) this.#end(session, null);
     yield* Fiber.joinAll([...this.#closing]);

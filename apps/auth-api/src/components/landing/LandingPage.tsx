@@ -4,7 +4,7 @@ import { landingAnalytics } from "../../lib/analytics";
 import type { HeroProviderPart, LandingPageText } from "../../lib/landing-page-text";
 import { ContentCallToAction } from "../content/ContentCallToAction";
 import { ButtonLink } from "../ui/button";
-import { AgentNetworkSection } from "./AgentNetworkSection";
+import { AgentMachineSection } from "./AgentMachineSection";
 import { DownloadSection } from "./DownloadSection";
 import { FaqSection } from "./FaqSection";
 import { FeaturesSection } from "./FeaturesSection";
@@ -175,7 +175,7 @@ function LandingPageContent() {
             revealAfter={beamImpact.opened}
           />
         </section>
-        <AgentNetworkSection />
+        <AgentMachineSection />
         <FeaturesSection />
         <PricingSection />
         <TeamsSection />

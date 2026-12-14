@@ -384,13 +384,13 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Show the CRM page to owners and admins, let agents read the CRM, and sync Stripe. When you turn it off, the data stays.",
-  "server.settings.experimentalEmail": "Email",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.email": "Email",
+  "server.settings.emailDescription":
     "Show the Email page to all members, and check the mailboxes for new mail. When you turn it off, the accounts stay.",
-  "server.settings.experimentalEmailDefault": "Default mailbox",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Default mailbox",
+  "server.settings.emailDefaultDescription":
     "The Email page opens on this mailbox. Apps from an earlier release show only this mailbox.",
-  "server.settings.experimentalMailboxEmpty": "Connect a mailbox first.",
+  "server.settings.emailMailboxEmpty": "Connect a mailbox first.",
   "server.settings.agentDefaultsTitle": "Agent defaults",
   "server.settings.threadsCard": "Threads and timezone",
   "server.settings.creditsCard": "Credits",
