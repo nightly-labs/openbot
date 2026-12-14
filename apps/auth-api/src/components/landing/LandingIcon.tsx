@@ -77,7 +77,7 @@ export function LandingIcon(props: LandingIconProps) {
   return (
     <Dynamic
       component={landingIcons[props.name]}
-      class={props.class}
+      class={props.class ?? ""}
       aria-hidden={props.label ? undefined : "true"}
       aria-label={props.label}
       role={props.label ? "img" : undefined}
