@@ -1858,7 +1858,7 @@ export class OpenBotToolRouter {
     if (!feedback) return openBotToolFailure("title and text must not be empty.");
     if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
       return openBotToolFailure(
-        "Only a person's message, in your OpenBot chat or a thread they opened, can send feedback. Describe the problem in your reply instead. Do not open an OpenBot issue with GitHub tools, gh, or a browser: the repository closes issues that do not use its forms. A person can report it at https://github.com/nightly-labs/openbot/issues/new/choose.",
+        "Only a person's message, in your OpenBot chat or a thread they opened, can send feedback. Describe the problem in your reply instead. Do not open an OpenBot issue with GitHub tools, gh, or a browser: the repository closes issues that do not use its forms. A person can report it at https://github.com/openbot-hub/openbot/issues/new/choose.",
       );
     if (!sender.signedIn()) return form(FEEDBACK_SIGNED_OUT_NEXT);
     const searchKey = `${senderAgentId}\n${params.threadId}\n${params.turnId}\n${feedback.kind}\n${feedbackFingerprint(title)}`;
@@ -2047,15 +2047,15 @@ export class OpenBotToolRouter {
         );
       case "notYours":
         return openBotToolFailure(
-          "This account did not send a report on that issue, or the report was sent before OpenBot could remove reports. Tell the user that only the OpenBot team can remove it now, at https://github.com/nightly-labs/openbot/discussions.",
+          "This account did not send a report on that issue, or the report was sent before OpenBot could remove reports. Tell the user that only the OpenBot team can remove it now, at https://github.com/openbot-hub/openbot/discussions.",
         );
       case "unavailable":
         return openBotToolFailure(
-          "OpenBot cannot remove a whole issue now. Tell the user to try again later, or to ask the OpenBot team at https://github.com/nightly-labs/openbot/discussions.",
+          "OpenBot cannot remove a whole issue now. Tell the user to try again later, or to ask the OpenBot team at https://github.com/openbot-hub/openbot/discussions.",
         );
       case "moved":
         return openBotToolFailure(
-          "The issue moved to another public repository, so OpenBot cannot remove the report. Tell the user to ask the OpenBot team at https://github.com/nightly-labs/openbot/discussions.",
+          "The issue moved to another public repository, so OpenBot cannot remove the report. Tell the user to ask the OpenBot team at https://github.com/openbot-hub/openbot/discussions.",
         );
       case "limited":
         return openBotToolFailure("Too many tries. Wait one minute, then try again once.");

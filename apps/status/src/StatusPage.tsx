@@ -32,7 +32,7 @@ import {
 } from "./model";
 import "./status.css";
 
-export const ISSUES_URL = "https://github.com/nightly-labs/openbot/issues?q=label%3Astatus";
+export const ISSUES_URL = "https://github.com/openbot-hub/openbot/issues?q=label%3Astatus";
 const SITE_URL = "https://openbot.run";
 const LATE_CHECK_MS = 30 * 60_000;
 

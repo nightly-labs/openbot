@@ -4,7 +4,7 @@ const SELF_PREPARE = "/usr/local/sbin/openbot-pool-self-prepare";
 const FIRST_OFFER = "/usr/local/sbin/openbot-pool-first-offer";
 const FIRST_OFFER_UNIT = "openbot-pool-first-offer.service";
 const LOG = "/var/log/openbot-pool-self-prepare.log";
-const RELEASES = "https://github.com/nightly-labs/openbot/releases";
+const RELEASES = "https://github.com/openbot-hub/openbot/releases";
 
 const selfPrepareScript = `#!/bin/bash
 set -euo pipefail

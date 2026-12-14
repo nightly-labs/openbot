@@ -1784,7 +1784,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "บนโฮสต์ Docker ให้ดึงอิมเมจ OpenBot ใหม่และสร้างคอนเทนเนอร์อีกครั้งด้วยวอลุ่มข้อมูลเดิม ให้รองานที่กำลังทำให้เสร็จก่อน เก็บวอลุ่มเดิมไว้เพื่อรักษาข้อมูลของคุณ",
   "mobile.server.update.path.manual":
-    "การติดตั้งนี้แทนที่ตัวเองไม่ได้ ขอให้ผู้ดูแลโฮสต์ติดตั้งรุ่นที่เข้ากันได้จาก github.com/nightly-labs/openbot/releases เก็บข้อมูล OpenBot เดิมไว้",
+    "การติดตั้งนี้แทนที่ตัวเองไม่ได้ ขอให้ผู้ดูแลโฮสต์ติดตั้งรุ่นที่เข้ากันได้จาก github.com/openbot-hub/openbot/releases เก็บข้อมูล OpenBot เดิมไว้",
   "mobile.server.update.path.unavailable": "นี่คือบิลด์สำหรับพัฒนา ใช้ OpenBot รุ่นที่ติดตั้งแล้วเพื่อตรวจหาอัปเดต",
   "mobile.server.update.check": "ตรวจหาอัปเดต",
   "mobile.server.update.start": "อัปเดตเมื่อว่าง",

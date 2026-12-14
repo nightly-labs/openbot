@@ -1,7 +1,7 @@
 import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { BENCHMARK_SOURCES, type RoundupComparison } from "./comparison";
 
-const OPENBOT = "https://github.com/nightly-labs/openbot";
+const OPENBOT = "https://github.com/openbot-hub/openbot";
 
 export const BEST_AI_AGENT_APPS: RoundupComparison = {
   kind: "roundup",

@@ -46,7 +46,7 @@ const probeServer = createServer((request, response) => {
   if (path === "/signal/health/turn") return reply("connections", '{"status":"ready"}');
   if (path === "/api/health/hosting") return reply("hosted", '{"status":"ok"}');
   if (path === "/api/v1/skills?limit=1") return reply("marketplace", '{"skills":[]}');
-  if (/^\/github\/nightly-labs\/openbot\/releases\/latest\/download\/latest(-mac|-linux)?\.yml$/.test(path)) {
+  if (/^\/github\/openbot-hub\/openbot\/releases\/latest\/download\/latest(-mac|-linux)?\.yml$/.test(path)) {
     return reply("updates", "version: 0.42.0\n");
   }
   response.writeHead(404).end();
@@ -81,7 +81,7 @@ interface FixtureIssue {
 }
 
 const issue = (fields: FixtureIssue) => ({
-  html_url: `https://github.com/nightly-labs/openbot/issues/${fields.number}`,
+  html_url: `https://github.com/openbot-hub/openbot/issues/${fields.number}`,
   state: "open",
   state_reason: null,
   user: MEMBER,
@@ -413,7 +413,7 @@ interface IncidentFixture {
   resolvedAt?: string | null;
 }
 const incident = (fields: IncidentFixture) => ({
-  url: `https://github.com/nightly-labs/openbot/issues/${fields.id}`,
+  url: `https://github.com/openbot-hub/openbot/issues/${fields.id}`,
   kind: "incident",
   impact: "partial",
   resolvedAt: null,
@@ -625,7 +625,7 @@ assert.equal(slack?.headers["x-openbot-signature"], undefined, "A chat subscript
 const slackText = JSON.parse(slack?.body ?? "{}").text;
 assert.match(slackText, /^\*New incident: Sign-in fails\*/);
 assert.match(slackText, /&lt;some&gt; users &amp; @everyone/, "Slack text is not escaped.");
-assert.match(slackText, /<https:\/\/github\.com\/nightly-labs\/openbot\/issues\/203\|Open>$/);
+assert.match(slackText, /<https:\/\/github\.com\/openbot-hub\/openbot\/issues\/203\|Open>$/);
 const discord = JSON.parse(got.filter((item) => item.subscription === "discord").at(-1)?.body ?? "{}");
 assert.deepEqual(discord.allowed_mentions, { parse: [] }, "A Discord message can notify @everyone.");
 assert.match(
