@@ -132,6 +132,7 @@ export const messages = {
     "Diese Anfrage überschreitet die Kontextgrenze für die Zuweisung. Wähle ein Mitglied oder sende eine kürzere Anfrage.",
   "error.backend.channelTaskMemberRequired": "Wähle ein Mitglied für diese Aufgabe.",
   "error.backend.channelTaskStopped": "Gestoppt. Setze diese Aufgabe fort oder weise sie neu zu.",
+  "error.backend.channelTaskFailed": "Der Agent konnte diese Aufgabe nicht abschließen.",
   "error.backend.channelSteerUnconfirmed":
     "Der Agent hat nicht bestätigt, dass er deine neue Nachricht erhalten hat. Prüfe seine letzte Antwort, dann setze diese Aufgabe fort oder weise sie neu zu.",
   "error.backend.channelRoutingUnreadable":

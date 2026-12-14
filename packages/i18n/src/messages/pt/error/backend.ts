@@ -133,6 +133,7 @@ export const messages = {
     "Esta solicitação excede o limite de contexto de roteamento. Selecione um membro ou envie uma solicitação mais curta.",
   "error.backend.channelTaskMemberRequired": "Selecione o membro responsável por esta tarefa.",
   "error.backend.channelTaskStopped": "Parada. Continue ou reatribua esta tarefa.",
+  "error.backend.channelTaskFailed": "O agente não conseguiu concluir esta tarefa.",
   "error.backend.channelSteerUnconfirmed":
     "O agente não confirmou que recebeu sua nova mensagem. Confira a última resposta dele e depois continue ou reatribua esta tarefa.",
   "error.backend.channelRoutingUnreadable": "O líder não conseguiu encaminhar esta mensagem. Reatribua-a a um membro.",

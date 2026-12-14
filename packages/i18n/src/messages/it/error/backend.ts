@@ -128,6 +128,7 @@ export const messages = {
     "Questa richiesta supera il limite del contesto di instradamento. Scegli un membro oppure invia una richiesta più breve.",
   "error.backend.channelTaskMemberRequired": "Seleziona un membro per questa attività.",
   "error.backend.channelTaskStopped": "Interrotta. Continua o riassegna questa attività.",
+  "error.backend.channelTaskFailed": "L'agente non ha potuto completare questa attività.",
   "error.backend.channelSteerUnconfirmed":
     "L’agente non ha confermato di aver ricevuto il tuo nuovo messaggio. Controlla la sua ultima risposta, poi continua o riassegna questa attività.",
   "error.backend.channelRoutingUnreadable":
