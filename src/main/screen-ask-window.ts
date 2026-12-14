@@ -27,6 +27,7 @@ import { sendToRenderer } from "./renderer-ipc";
 const logger = createOpenBotLogger("screen-ask");
 const STARTUP_LIMIT_MS = 15_000;
 const DRAFT_LIFETIME_MS = 60_000;
+const PRESS_REQUEST_LIFETIME_MS = 60_000;
 const DARWIN_O_EXLOCK = 0x20;
 
 interface ScreenAskOptions {
@@ -91,6 +92,7 @@ export class ScreenAskWindowController {
   #draft: ScreenAskDraft | null = null;
   #expiry: ReturnType<typeof setTimeout> | undefined;
   #registered: RegisteredShortcut | null = null;
+  #pressRequestedAt: number | null = null;
   readonly #shortcutListeners = new Set<() => void>();
   #destroyed = false;
   readonly #followed = new WeakSet<BrowserWindow>();
@@ -162,7 +164,27 @@ export class ScreenAskWindowController {
       if (workspace?.shortcut) return "off";
       this.#selection.shortcutPreview = null;
     }
-    return this.#registerShortcut(workspace?.shortcut ?? null);
+    const status = this.#registerShortcut(workspace?.shortcut ?? null);
+    this.#openRequestedPress();
+    return status;
+  }
+
+  requestPress(): boolean {
+    if (!this.available) return false;
+    if (!this.#workspace) {
+      this.#pressRequestedAt = Date.now();
+      return false;
+    }
+    if (!this.accelerator) return false;
+    this.pressShortcut();
+    return true;
+  }
+
+  #openRequestedPress(): void {
+    const requestedAt = this.#pressRequestedAt;
+    if (requestedAt === null || !this.#workspace) return;
+    this.#pressRequestedAt = null;
+    if (this.accelerator && Date.now() - requestedAt < PRESS_REQUEST_LIFETIME_MS) this.open();
   }
 
   previewShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {

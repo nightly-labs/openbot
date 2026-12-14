@@ -516,6 +516,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let services: ApplicationServices | null = null;
+let screenAskRequestedAtStart = process.argv.includes(SCREEN_ASK_COMMAND_ARGUMENT);
 let activeRemotePrincipalId: string | null = null;
 let centralAuthGeneration = 0;
 let activeAnalyticsPrincipalId: string | null = null;
@@ -1643,19 +1644,15 @@ if (!hasSingleInstanceLock) {
   process.exit(0);
 } else {
   app.on("second-instance", (_event, argv) => {
-    if (
-      argv.includes(SCREEN_ASK_COMMAND_ARGUMENT) &&
-      services?.screenAsk.available &&
-      services.screenAsk.hasWorkspace
-    ) {
-      services.screenAsk.pressShortcut();
-      return;
-    }
     const deepLink = findDeepLink(argv, inviteLinkOptions);
     if (deepLink) acceptDeepLink(deepLink);
     if (openStartRecovery) {
       openStartRecovery.present();
       return;
+    }
+    if (argv.includes(SCREEN_ASK_COMMAND_ARGUMENT) && !isQuitting && !systemSessionEnding) {
+      if (!services) screenAskRequestedAtStart = true;
+      else if (services.screenAsk.requestPress()) return;
     }
     const window = windowHolder.current;
     const hasMainWindow = Boolean(window && !window.isDestroyed());
@@ -1760,6 +1757,7 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted || shutdownStarted,
       });
       services = built;
+      if (screenAskRequestedAtStart) built.screenAsk.requestPress();
       if (built.localServers?.cleanupPending)
         void dialog.showMessageBox({
           type: "warning",
