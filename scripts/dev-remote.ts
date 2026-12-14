@@ -1,12 +1,12 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createInterface, emitKeypressEvents } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger } from "@openbot/logging";
 import { z } from "zod";
 import { developmentInstanceIdForWorktree, developmentUserDataName } from "../src/main/development-profile";
-import { devInstanceRegistryDirectory } from "./dev-automation/instance-registry";
 import { readDevStackRecords } from "./dev-automation/stack-registry";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 
@@ -32,6 +32,12 @@ const OPEN_THREADS_QUERY = [
 ].join(" ");
 const openThreadsSchema = z.array(z.object({ title: z.string(), worktree: z.string() }));
 const SYNC_DEBOUNCE_MS = 150;
+const WATCHER_HEALTHY_MS = 60_000;
+const WATCHER_MAX_DELAY_MS = 30_000;
+const OUTPUT_MARKER = "__openbot_dev_remote_output__";
+const REMOTE_PATH = /^\/[A-Za-z0-9_./-]+$/u;
+const DEPENDENCY_FILES = /(^|\/)(package\.json|bun\.lock)$|(^|\/)migrations[^/]*\//u;
+const IGNORED_PATHS_COMMAND = "git ls-files -z --others --ignored --exclude-standard --directory";
 const SSH_OPTIONS = [
   "-o",
   "BatchMode=yes",
@@ -42,7 +48,7 @@ const SSH_OPTIONS = [
   "-o",
   "ControlMaster=auto",
   "-o",
-  "ControlPath=/tmp/openbot-dev-remote-%C",
+  `ControlPath=/tmp/openbot-dev-remote-${process.pid}-%C`,
   "-o",
   "ControlPersist=60",
 ];
@@ -65,6 +71,9 @@ const skipped = /(^|\\/)(\\.git|node_modules|\\.openbot|\\.openbot-build|\\.wran
 watch(".", { recursive: true }, (_event, file) => {
   if (file && !skipped.test(file)) process.stdout.write(file + "\\n");
 });
+process.stdin.on("end", () => process.exit(0));
+process.stdin.on("close", () => process.exit(0));
+process.stdin.resume();
 `;
 
 interface RemoteInvocation {
@@ -113,7 +122,8 @@ function remoteLoginCommand(command: string): string {
 }
 
 function runRemote(host: string, command: string): string {
-  const result = spawnSync("ssh", [...SSH_OPTIONS, host, remoteLoginCommand(command)], {
+  const marked = `printf '%s\\n' ${OUTPUT_MARKER}; ${command}`;
+  const result = spawnSync("ssh", [...SSH_OPTIONS, host, remoteLoginCommand(marked)], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60_000,
@@ -122,7 +132,13 @@ function runRemote(host: string, command: string): string {
   if (result.status !== 0) {
     throw new Error(`The command on ${host} failed with code ${result.status ?? "unknown"}.\n${result.stderr.trim()}`);
   }
-  return result.stdout;
+  return outputAfterMarker(result.stdout);
+}
+
+export function outputAfterMarker(stdout: string): string {
+  const start = stdout.indexOf(`${OUTPUT_MARKER}\n`);
+  if (start < 0) throw new Error("The remote command returned no output.");
+  return stdout.slice(start + OUTPUT_MARKER.length + 1);
 }
 
 export function parseWorktrees(porcelain: string): RemoteWorktree[] {
@@ -150,12 +166,6 @@ function listRemoteWorktrees(host: string, root: string): string {
   return runRemote(
     host,
     `for d in ${remotePath(root)}/*/; do git -C "$d" worktree list --porcelain 2>/dev/null && exit 0; done; exit 3`,
-  );
-}
-
-export function worktreeNames(porcelain: string): Set<string> {
-  return new Set(
-    [...porcelain.matchAll(/^worktree (.+)$/gmu)].flatMap((match) => (match[1] ? [basename(match[1])] : [])),
   );
 }
 
@@ -267,7 +277,7 @@ function resolveRemoteWorktree(invocation: RemoteInvocation, selector: string): 
     selector.startsWith("/") || selector.startsWith("~/")
       ? runRemote(invocation.host, `cd ${remotePath(selector)} && test -f package.json && pwd -P`).trim()
       : selectWorktree(parseWorktrees(listRemoteWorktrees(invocation.host, invocation.root)), selector).path;
-  if (!/^\/[A-Za-z0-9_./-]+$/u.test(path)) throw new Error(`The remote worktree path ${path} is not supported.`);
+  if (!REMOTE_PATH.test(path)) throw new Error(`The remote worktree path ${path} is not supported.`);
   return path;
 }
 
@@ -280,8 +290,31 @@ function runLocal(command: string, args: string[], cwd: string, failure: string)
   if (result.status !== 0) throw new Error(failure);
 }
 
+export function mirrorRoot(
+  platform: NodeJS.Platform = process.platform,
+  environment: NodeJS.ProcessEnv = process.env,
+  home = homedir(),
+): string {
+  if (platform === "darwin") return join(home, "Library", "Caches", "OpenBot", "dev-remote");
+  if (platform === "win32") {
+    return join(environment.LOCALAPPDATA?.trim() || join(home, "AppData", "Local"), "OpenBot", "dev-remote");
+  }
+  const cache = environment.XDG_CACHE_HOME?.trim();
+  return join(cache && isAbsolute(cache) ? cache : join(home, ".cache"), "openbot", "dev-remote");
+}
+
 function mirrorFolder(host: string): string {
-  return join(dirname(devInstanceRegistryDirectory()), "dev-remote", host);
+  return join(mirrorRoot(), host);
+}
+
+function mirrorRecord(host: string, name: string): string {
+  return join(mirrorFolder(host), `${name}.remote-path`);
+}
+
+function readMirrorRecord(host: string, name: string): string | null {
+  const path = mirrorRecord(host, name);
+  const recorded = existsSync(path) ? readFileSync(path, "utf8").trim() : "";
+  return REMOTE_PATH.test(recorded) ? recorded : null;
 }
 
 function mirrorReference(host: string, name: string): string {
@@ -310,14 +343,30 @@ function localMirrorNames(host: string): Set<string> {
   return new Set([...folders, ...references]);
 }
 
+function existingRemoteWorktrees(host: string, paths: string[]): Set<string> {
+  if (paths.length === 0) return new Set();
+  const output = runRemote(
+    host,
+    `for p in ${paths.map(shellQuote).join(" ")}; do if test -e "$p/.git"; then printf '%s\\n' "$p"; fi; done`,
+  );
+  return new Set(output.split("\n").filter(Boolean));
+}
+
 function pruneMirrors(invocation: RemoteInvocation): void {
-  const remoteNames = worktreeNames(listRemoteWorktrees(invocation.host, invocation.root));
-  if (remoteNames.size === 0)
-    throw new Error(`Could not read the worktrees of ${invocation.host}. Nothing was removed.`);
+  const recorded = new Map<string, string>();
+  for (const name of localMirrorNames(invocation.host)) {
+    const path = readMirrorRecord(invocation.host, name);
+    if (path) recorded.set(name, path);
+    else
+      logger.warn(
+        `Skipping ${name}: it has no record of its remote worktree. Remove it by hand if you do not need it.`,
+      );
+  }
+  const existing = existingRemoteWorktrees(invocation.host, [...recorded.values()]);
   const running = new Set(readDevStackRecords().map((record) => resolve(record.projectRoot)));
-  const stale = [...localMirrorNames(invocation.host)].filter((name) => !remoteNames.has(name));
+  const stale = [...recorded].filter(([, path]) => !existing.has(path)).map(([name]) => name);
   if (stale.length === 0) {
-    logger.info(`Each mirror of ${invocation.host} still has its worktree there. Nothing to remove.`);
+    logger.info(`Each recorded mirror of ${invocation.host} still has its worktree there. Nothing to remove.`);
     return;
   }
   for (const name of stale) {
@@ -343,6 +392,7 @@ function pruneMirrors(invocation: RemoteInvocation): void {
       stdio: "ignore",
     });
     rmSync(profile, { recursive: true, force: true });
+    rmSync(mirrorRecord(invocation.host, name), { force: true });
     logger.info(`Removed ${name}: the mirror, its ref and its dev profile.`);
   }
   if (!invocation.dryRun) spawnSync("git", ["worktree", "prune"], { cwd: projectRoot, stdio: "ignore" });
@@ -356,71 +406,132 @@ function prepareMirrorWorktree(host: string, worktree: string, mirror: string): 
     projectRoot,
     `Could not fetch the commit of ${host}:${worktree}.`,
   );
+  mkdirSync(dirname(mirror), { recursive: true });
+  writeFileSync(mirrorRecord(host, basename(worktree)), `${worktree}\n`);
   if (existsSync(join(mirror, ".git"))) {
     runLocal("git", ["reset", "--quiet", reference], mirror, `Could not move ${mirror} to the fetched commit.`);
     return;
   }
-  mkdirSync(dirname(mirror), { recursive: true });
   runLocal(
     "git",
-    ["worktree", "add", "--quiet", "--detach", mirror, reference],
+    ["worktree", "add", "--quiet", "--force", "--detach", mirror, reference],
     projectRoot,
     `Could not make the local worktree ${mirror}.`,
   );
 }
 
-function rsyncArguments(host: string, worktree: string, mirror: string): string[] {
+export function ignoredPathExcludes(output: string): string[] {
+  return output
+    .split("\0")
+    .filter(Boolean)
+    .map((path) => `--exclude=/${path}`);
+}
+
+function syncExcludes(host: string, worktree: string, mirror: string): string[] {
+  const local = spawnSync("git", IGNORED_PATHS_COMMAND.split(" ").slice(1), { cwd: mirror, encoding: "utf8" });
+  const remote = runRemote(host, `cd ${remotePath(worktree)} && ${IGNORED_PATHS_COMMAND}`);
   return [
-    "-a",
-    "--delete",
-    ...MIRROR_EXCLUDES.map((pattern) => `--exclude=${pattern}`),
-    "-e",
-    ["ssh", ...SSH_OPTIONS].join(" "),
-    `${host}:${worktree}/`,
-    `${mirror}/`,
+    ...new Set([
+      ...MIRROR_EXCLUDES.map((pattern) => `--exclude=${pattern}`),
+      ...ignoredPathExcludes(local.stdout ?? ""),
+      ...ignoredPathExcludes(remote),
+    ]),
   ];
 }
 
-function followRemoteChanges(host: string, worktree: string, mirror: string): ChildProcess {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+function syncMirror(host: string, worktree: string, mirror: string): Promise<boolean> {
+  let excludes: string[];
+  try {
+    excludes = syncExcludes(host, worktree, mirror);
+  } catch (error) {
+    logger.warn(`Could not read the ignored files: ${error instanceof Error ? error.message : String(error)}`);
+    return Promise.resolve(false);
+  }
+  return new Promise((resolveSync) => {
+    const rsync = spawn(
+      "rsync",
+      ["-a", "--delete", ...excludes, "-e", ["ssh", ...SSH_OPTIONS].join(" "), `${host}:${worktree}/`, `${mirror}/`],
+      { stdio: ["ignore", "ignore", "inherit"] },
+    );
+    rsync.once("error", () => resolveSync(false));
+    rsync.once("exit", (code) => resolveSync(code === 0));
+  });
+}
+
+interface MirrorSync {
+  stop(): void;
+}
+
+function followRemoteChanges(host: string, worktree: string, mirror: string): MirrorSync {
+  let stopped = false;
   let running = false;
   let pending = false;
+  let dependenciesChanged = false;
+  let failures = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let watcher: ChildProcess | null = null;
   const sync = (): void => {
+    if (stopped) return;
     if (running) {
       pending = true;
       return;
     }
     running = true;
-    const rsync = spawn("rsync", rsyncArguments(host, worktree, mirror), { stdio: ["ignore", "ignore", "inherit"] });
-    rsync.once("exit", (code) => {
+    void syncMirror(host, worktree, mirror).then((synced) => {
       running = false;
-      if (code !== 0) logger.warn(`rsync stopped with code ${code ?? "unknown"}. The next change tries again.`);
+      if (!synced && !stopped) logger.warn("Could not sync the mirror. The next change tries again.");
       if (pending) {
         pending = false;
         sync();
       }
     });
   };
-  const watcher = spawn(
-    "ssh",
-    [
-      ...SSH_OPTIONS,
-      host,
-      remoteLoginCommand(`cd ${remotePath(worktree)} && exec bun -e ${shellQuote(REMOTE_WATCHER)}`),
-    ],
-    { stdio: ["ignore", "pipe", "inherit"] },
-  );
-  if (watcher.stdout) {
-    createInterface({ input: watcher.stdout }).on("line", () => {
-      clearTimeout(timer);
-      timer = setTimeout(sync, SYNC_DEBOUNCE_MS);
+  const schedule = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(sync, SYNC_DEBOUNCE_MS);
+  };
+  const watch = (): void => {
+    const startedAt = Date.now();
+    const child = spawn(
+      "ssh",
+      [
+        ...SSH_OPTIONS,
+        host,
+        remoteLoginCommand(`cd ${remotePath(worktree)} && exec bun -e ${shellQuote(REMOTE_WATCHER)}`),
+      ],
+      { stdio: ["pipe", "pipe", "inherit"] },
+    );
+    watcher = child;
+    if (child.stdout) {
+      createInterface({ input: child.stdout }).on("line", (file) => {
+        if (!dependenciesChanged && DEPENDENCY_FILES.test(file)) {
+          dependenciesChanged = true;
+          logger.warn(`${file} changed on ${host}. Stop and start dev:remote again to install and migrate.`);
+        }
+        schedule();
+      });
+    }
+    child.once("exit", () => {
+      if (stopped) return;
+      failures = Date.now() - startedAt > WATCHER_HEALTHY_MS ? 1 : failures + 1;
+      const delay = Math.min(WATCHER_MAX_DELAY_MS, 1_000 * 2 ** (failures - 1));
+      logger.warn(`The file watcher on ${host} stopped. It starts again in ${delay / 1_000} s.`);
+      setTimeout(() => {
+        if (stopped) return;
+        watch();
+        schedule();
+      }, delay);
     });
-  }
-  watcher.once("exit", (code, signal) => {
-    if (!signal)
-      logger.warn(`The file watcher on ${host} stopped with code ${code ?? "unknown"}. Changes do not sync.`);
-  });
-  return watcher;
+  };
+  watch();
+  schedule();
+  return {
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      watcher?.kill("SIGTERM");
+    },
+  };
 }
 
 function installAndMigrate(mirror: string): void {
@@ -447,28 +558,25 @@ async function main(): Promise<void> {
   if (invocation.dryRun) return;
 
   prepareMirrorWorktree(invocation.host, worktree, mirror);
-  runLocal(
-    "rsync",
-    rsyncArguments(invocation.host, worktree, mirror),
-    mirror,
-    `Could not copy the files of ${invocation.host}:${worktree}.`,
-  );
+  if (!(await syncMirror(invocation.host, worktree, mirror))) {
+    throw new Error(`Could not copy the files of ${invocation.host}:${worktree}.`);
+  }
+  const mirrorSync = followRemoteChanges(invocation.host, worktree, mirror);
+  logger.info(`Changes on ${invocation.host} sync to the mirror. Do not edit the mirror: the next sync replaces it.`);
   installAndMigrate(mirror);
 
-  const watcher = followRemoteChanges(invocation.host, worktree, mirror);
-  logger.info(`Changes on ${invocation.host} sync to the mirror. Do not edit the mirror: the next sync replaces it.`);
   const dev = spawn(process.execPath, ["scripts/dev-services.ts", "app", "--foreground"], {
     cwd: mirror,
     stdio: "inherit",
   });
-  process.on("SIGINT", () => undefined);
+  process.on("SIGINT", () => mirrorSync.stop());
   for (const signal of ["SIGTERM", "SIGHUP"] as const) {
     process.on(signal, () => {
       if (dev.exitCode === null) dev.kill("SIGTERM");
     });
   }
   dev.once("exit", (code) => {
-    watcher.kill("SIGTERM");
+    mirrorSync.stop();
     spawnSync("ssh", [...SSH_OPTIONS, "-O", "exit", invocation.host], { stdio: "ignore" });
     process.exit(code ?? 1);
   });
