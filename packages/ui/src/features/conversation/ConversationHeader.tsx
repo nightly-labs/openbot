@@ -139,7 +139,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               onClick={() => (props.onOpenChat ?? props.onOpenSettings)()}
             >
               <AgentAvatar agent={agent()} />
-              <h1 class="conversation-agent-heading" dir="auto">
+              <h1 class="conversation-title-heading conversation-agent-heading" dir="auto">
                 <span class="conversation-agent-name">{agent().name}</span>
                 <Show when={agent().title.trim()}>{(title) => <AgentTitle title={title()} />}</Show>
               </h1>

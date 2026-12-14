@@ -84,6 +84,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "Esta conexão não pode mostrar as filas de todos os agentes.",
   "error.team.routinesOnceUnsupported": "Esta conexão não pode salvar rotinas que são executadas uma vez.",
   "error.team.routineRunCommandUnsupported": "Esta conexão não pode fornecer o comando de execução de uma rotina.",
+  "error.team.routineCalendarUnsupported": "Esta conexão não pode carregar a agenda das rotinas.",
+  "error.team.routineCalendarInvalid": "A solicitação da agenda das rotinas é inválida.",
   "error.team.threadQueueUnsupported": "Esta conexão não pode mostrar a fila de uma thread paralela.",
   "error.team.threadRequestsUnsupported":
     "Esta conexão não pode mostrar os pedidos de uma thread paralela para outros agentes.",
@@ -99,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
+  "error.team.dashboardPagesUnsupported": "Esta conexão não oferece suporte às páginas do Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor não pode guardar seu próprio nível de notificações para cada agente. Atualize o OpenBot no computador que o executa.",
@@ -120,6 +123,9 @@ export const messages = {
     "Este servidor não oferece suporte à voz ao vivo do Codex. Atualize o OpenBot no computador que o executa.",
   "error.team.geminiLiveVoiceUnsupported":
     "Este servidor não oferece suporte à voz ao vivo do Gemini. Atualize o OpenBot no computador que o executa.",
+  "error.team.clientComputerUnsupported":
+    "Este servidor não oferece suporte a computadores compartilhados. Atualize o OpenBot no computador que o executa.",
+  "error.team.clientComputerCommandUnknown": "O agente não espera mais esta ação no seu computador.",
   "error.team.routineFlowsUnsupported":
     "Este servidor não oferece suporte a fluxos de rotinas. Atualize o OpenBot no computador que o executa.",
   "error.team.routineCanvasTooLarge":
@@ -158,6 +164,7 @@ export const messages = {
     "Esta conexão não oferece suporte ao tamanho de compactação deste provedor.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
+  "error.team.promptSuggestionsUnsupported": "Esta conexão não oferece suporte a sugestões da próxima mensagem.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Digite um número inteiro de créditos de 0 a 100.000.",
   "error.team.googleAppsUsageUnsupported": "Esta conexão não oferece suporte ao uso dos apps do Google.",

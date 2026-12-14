@@ -22,6 +22,7 @@ export const messages = {
     "Als je OpenBot stopt, stoppen de agents. Laat OpenBot draaien, zodat ze klaar worden. Open OpenBot om het venster weer te tonen.",
   "menu.closeKeepRunning": "Laat draaien",
   "menu.trayOpen": "Open OpenBot",
+  "menu.trayToggle": "OpenBot tonen of verbergen",
   "menu.trayQuit": "Stop OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Computerbesturing",

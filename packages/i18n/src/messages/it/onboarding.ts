@@ -38,6 +38,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "Seleziona un provider",
   "onboarding.setup.providerList": "{providers} o {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "Piano ChatGPT Plus o Pro",
+  "onboarding.provider.claudePlan": "Piano Claude Pro o Max",
+  "onboarding.provider.installing": "Installazione…",
+  "onboarding.provider.waiting": "In attesa di accesso",
+  "onboarding.provider.useCode": "Usa codice",
+  "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Modelli gratuiti, senza bisogno di un account",
   "onboarding.provider.googlePlan": "Abbonamento Google AI Pro o Ultra",
   "onboarding.provider.cursorPlan": "Abbonamento Cursor o chiave API",
@@ -113,6 +120,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot non include un abbonamento a un’IA. Connetti il tuo provider a questo server prima di creare un agente.",
   "onboarding.server.label": "Seleziona il provider di IA per questo server",
-  "onboarding.server.hint": "L’accesso resta sul server. Potrai cambiare in seguito il provider di ogni agente.",
+  "onboarding.server.hint": "La sessione rimane su questo server.",
   "onboarding.server.continue": "Prosegui",
 } as const satisfies PartialTranslation<typeof source>;

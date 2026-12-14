@@ -176,6 +176,9 @@ depend on these joins.
    a burst of site uploads on `openbot-apps` cannot slow sign-in. Its cutover needs no backfill.
 3. **C4 into `openbot-apps`**, only if the measured main primary after steps 1 and 2, all switches
    and the cuts is still above about 1,050 q/min at today's users.
+4. **`openbot-hosts`** (binding `HOST_DB`) with the host, membership, session, chat route and
+   hosted server tables, which include C4. The developer approved this step on 2026-12-13. See
+   [Host D1](host-d1.md).
 
 Each D1 database has its own primary. This plan assumes that each one has its own limit near the
 main D1 plateau. **Inferred** from the D1 design (one SQLite primary per database); not confirmed

@@ -81,6 +81,8 @@ export const messages = {
   "error.team.activeQueuesUnsupported": "此连接无法显示所有智能体的队列。",
   "error.team.routinesOnceUnsupported": "当前连接无法保存只运行一次的自动化任务。",
   "error.team.routineRunCommandUnsupported": "当前连接无法提供自动化任务的运行命令。",
+  "error.team.routineCalendarUnsupported": "此连接无法加载例行任务日程。",
+  "error.team.routineCalendarInvalid": "例行任务日程请求无效。",
   "error.team.threadQueueUnsupported": "当前连接无法显示支线对话的队列。",
   "error.team.threadRequestsUnsupported": "当前连接无法显示支线对话发给其他智能体的请求。",
   "error.team.hostTurnLimitsUnsupported": "此连接无法显示或更改服务器的话题数限制。",
@@ -93,6 +95,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
   "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
+  "error.team.dashboardPagesUnsupported": "当前连接不支持仪表板页面。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":
     "此服务器无法为每个助手保存你自己的通知级别。请在运行它的电脑上更新 OpenBot。",
@@ -110,6 +113,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",
   "error.team.liveVoiceUnsupported": "该服务器不支持 Codex 实时语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "该服务器不支持 Gemini 实时语音，请更新运行它的电脑上的 OpenBot。",
+  "error.team.clientComputerUnsupported": "该服务器不支持共享电脑。请在运行它的电脑上更新 OpenBot。",
+  "error.team.clientComputerCommandUnknown": "助手不再等待你电脑上的这项操作。",
   "error.team.routineFlowsUnsupported": "该服务器不支持自动化任务流程。请在运行它的电脑上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "该自动化任务画布太大，无法发送到此设备。请在运行该服务器的电脑上缩短自动化任务的指令。",
@@ -144,6 +149,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
   "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
+  "error.team.promptSuggestionsUnsupported": "此连接不支持下一条消息建议。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
   "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",

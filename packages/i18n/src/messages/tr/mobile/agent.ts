@@ -340,6 +340,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Çok yüksek",
   "mobile.agent.runtime.effort.max": "En yüksek",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Kalıcı",
   "mobile.agent.runtime.loadingModels": "Modeller getiriliyor…",
   "mobile.agent.runtime.noModels": "Bu sağlayıcıda kullanılabilecek model yok.",
   "mobile.agent.runtime.searchModels": "Modellerde ara",
@@ -633,6 +634,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Gezi planlasın, seçenekleri karşılaştırsın veya günlük işlerde yardım etsin.",
   "mobile.agent.add.nameRequired": "Ajana bir isim verin.",
+  "mobile.agent.add.providerSetupTitle": "Önce bir sağlayıcı ayarlayın",
+  "mobile.agent.add.providerSetupManage": "Ayarlamak için Sağlayıcılar’ı açın ve ajanı yeniden oluşturun.",
+  "mobile.agent.add.providerSetupAsk": "Sunucu sahibinden ayarlamasını isteyin ve yeniden deneyin.",
+  "mobile.agent.add.openProviders": "Sağlayıcılar’ı aç",
   "mobile.agent.edit.loading": "Ajan getiriliyor…",
   "mobile.agent.edit.gone": "Bu ajan artık bu ana makinede kullanılamıyor.",
   "mobile.agent.edit.failed": "OpenBot bu ajanı güncelleyemiyor.",

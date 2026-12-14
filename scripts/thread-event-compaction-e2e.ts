@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,7 +36,12 @@ interface CaseReport {
   difference?: string;
 }
 
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+const report: {
+  cases: CaseReport[];
+  passed: boolean;
+  selection?: { idleBatches: number; resumedEvents: number };
+  error?: string;
+} = { cases: [], passed: false };
 
 function message(id: string, minute: number, extra: Partial<ConversationMessage> = {}): ConversationMessage {
   return {
@@ -537,7 +543,55 @@ async function runCase(test: Case): Promise<CaseReport> {
   }
 }
 
+async function checkThreadSelection() {
+  const root = await mkdtemp(join(tmpdir(), "openbot-compaction-selection-"));
+  const side = await openSide(root);
+  try {
+    const db = side.database.connection;
+    const chat = context(side, true);
+    chat.write(thread(1));
+    chat.compactAll();
+    chat.ageCompaction();
+    for (let count = 0; count < 999; count++) chat.raw(UPDATED, {});
+    assert.ok(side.database.compactThreadEvents().done);
+    chat.write(thread(1001));
+    const old = new Date(BASE).toISOString();
+    db.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 160)
+       INSERT INTO projection_threads (thread_id, agent_id, title, created_at, updated_at, last_event_sequence)
+       SELECT '0-idle-' || i, ?, 'Idle', ?, ?, 0 FROM n`,
+    ).run(side.agentId, old, old);
+    db.prepare(
+      `INSERT INTO thread_event_compaction (thread_id, through_sequence, compacted_at)
+       SELECT thread_id, 0, ? FROM projection_threads WHERE thread_id LIKE '0-idle-%'`,
+    ).run(old);
+    let idleBatches = 0;
+    for (;;) {
+      const batch = side.database.compactThreadEvents();
+      assert.equal(batch.failedThread, null);
+      assert.equal(batch.events, 0);
+      if (batch.done) break;
+      assert.ok(++idleBatches <= 161);
+    }
+    assert.ok(idleBatches > 0);
+    chat.raw(UPDATED, {});
+    let resumedEvents = 0;
+    for (;;) {
+      const batch = side.database.compactThreadEvents();
+      assert.equal(batch.failedThread, null);
+      resumedEvents += batch.events;
+      if (batch.done) break;
+    }
+    assert.equal(resumedEvents, 1002);
+    return { idleBatches, resumedEvents };
+  } finally {
+    side.database.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 try {
+  report.selection = await checkThreadSelection();
   for (const test of cases) report.cases.push(await runCase(test));
   report.passed = report.cases.every((result) => result.passed);
 } catch (error) {

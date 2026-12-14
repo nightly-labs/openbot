@@ -1400,6 +1400,11 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "mobile.server.providers.compactWindow": "Compatta le chat a",
   "mobile.server.providers.compactWindowHint":
     "Claude Code riassume i turni più vecchi di una chat quando la chat raggiunge questa dimensione. Più basso mantiene i turni rapidi ed economici. Più alto conserva più dettagli. Un modello con una finestra più piccola compatta al proprio limite.",
@@ -1585,6 +1590,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Si azzera il {time}",
   "mobile.server.planLimits.empty": "Nessun provider ha ancora indicato i suoi limiti.",
   "mobile.server.planLimits.notReported": "Nessuna lettura dell'utilizzo",
+  "mobile.server.planLimits.readFailed": "Impossibile leggere l’utilizzo",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Settimanale",
@@ -1983,6 +1989,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Sposta su",
   "mobile.server.dashboard.moveDown": "Sposta giù",
   "mobile.server.dashboard.chartUnavailable": "Il grafico non può essere mostrato.",
+  "mobile.server.dashboard.up": "In aumento",
+  "mobile.server.dashboard.down": "In calo",
+  "mobile.server.dashboard.flat": "Invariato",
+  "mobile.server.dashboard.trend": "Andamento",
   "mobile.server.dashboard.autoUpdate": "Si aggiorna automaticamente",
   "mobile.server.dashboard.autoUpdateFailed": "L'ultimo aggiornamento automatico non è riuscito",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2006,6 +2016,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Le chiamate alle app Google sono ferme. Il server non ha più crediti.",
   "mobile.server.googleApps.pricing":
     "Tutte le app Google di questo server condividono {free} chiamate gratuite al mese. Dopo, 1 credito = {perCredit} chiamate. Una ricerca conta come {search} chiamate.",
+  "mobile.server.googleApps.tierNotice":
+    "Google cambia la sua policy per queste app il {date}. Da quella data, le chiamate gratuite e i prezzi possono cambiare.",
   "mobile.server.googleApps.usageSection": "Questo mese",
   "mobile.server.googleApps.freeCalls": "Chiamate gratuite",
   "mobile.server.googleApps.ofFree": "{used} di {free}",

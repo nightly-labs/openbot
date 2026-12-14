@@ -26,31 +26,49 @@ export interface UploadedPart {
   etag: string;
 }
 
+export const PARALLEL_PARTS = 4;
+export const PART_RETRIES = 12;
+export const SLOW_PART_BYTES_PER_SECOND = 500_000;
+export const SLOW_PART_SECONDS = 30;
+
 export const archiveScript = (machineHosting: string) => `
 set -euo pipefail
 recipient=$1 part_bytes=$2
 dir=$(mktemp -d /var/tmp/openbot-archive.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
+mkdir "$dir/sending" "$dir/sent"
 cat >"$dir/urls"
+cat >"$dir/send.sh" <<'SEND'
+set -euo pipefail
+number=$1 file=$2 url=$3
+size=$(stat -c %s "$file")
+md5=$(md5sum "$file" | cut -c1-32)
+etag=$(curl -fsS --retry ${PART_RETRIES} --retry-delay 2 --retry-all-errors --speed-limit ${SLOW_PART_BYTES_PER_SECOND} --speed-time ${SLOW_PART_SECONDS} -T "$file" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
+rm -f "$file"
+echo "part $number $size $md5 $etag" >"$SENT/$number"
+SEND
 cat >"$dir/part.sh" <<'PART'
 set -euo pipefail
 number=$((10#\${FILE##*.} + 1))
 url=$(sed -n "\${number}p" "$URLS")
 [ -n "$url" ] || { echo "No upload URL for part $number." >&2; exit 3; }
 cat >"$FILE"
-size=$(stat -c %s "$FILE")
-md5=$(md5sum "$FILE" | cut -c1-32)
-etag=$(curl -fsS --retry 5 --retry-all-errors -T "$FILE" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
-rm -f "$FILE"
-echo "part $number $size $md5 $etag"
+while [ "$(ls "$SENDING" | wc -l)" -ge "$PARALLEL" ] && [ ! -e "$FAILED" ]; do sleep 1; done
+[ ! -e "$FAILED" ] || { echo "An upload of a part failed." >&2; exit 4; }
+touch "$SENDING/$number"
+{ bash "$SEND" "$number" "$FILE" "$url" || touch "$FAILED"; rm -f "$SENDING/$number"; } </dev/null >/dev/null &
 PART
 mkfifo "$dir/sum"
 sha256sum <"$dir/sum" | cut -c1-64 >"$dir/sha256" &
 summer=$!
-export URLS="$dir/urls"
+export URLS="$dir/urls" SEND="$dir/send.sh" SENDING="$dir/sending" SENT="$dir/sent" FAILED="$dir/failed"
+export PARALLEL=${PARALLEL_PARTS}
 bash ${machineHosting}/move-from-boat.sh export - | age -r "$recipient" | tee "$dir/sum" |
   split -b "$part_bytes" -d -a 5 --filter="bash $dir/part.sh" - "$dir/part."
 wait "$summer"
+while [ -n "$(ls -A "$dir/sending")" ]; do sleep 1; done
+[ ! -e "$dir/failed" ] || { echo "An upload of a part failed." >&2; exit 4; }
+cat "$dir/sent/"* | sort -n -k 2
 echo "sha256 $(cat "$dir/sha256")"
 `;
 
@@ -158,7 +176,7 @@ export function presign(
     .map(([name, value]) => `${uriPart(name)}=${uriPart(value)}`)
     .sort()
     .join("&");
-  const path = `/${B2_BUCKET}/${objectKey.split("/").map(uriPart).join("/")}`;
+  const path = objectKey === "" ? `/${B2_BUCKET}` : `/${B2_BUCKET}/${objectKey.split("/").map(uriPart).join("/")}`;
   const request = [method, path, query, `host:${B2_HOST}`, "", "host", "UNSIGNED-PAYLOAD"].join("\n");
   const text = ["AWS4-HMAC-SHA256", now, scope, createHash("sha256").update(request).digest("hex")].join("\n");
   const signingKey = [day, B2_REGION, "s3", "aws4_request"].reduce<Buffer>(
@@ -216,6 +234,20 @@ export async function completeUpload(b2: B2Key, objectKey: string, uploadId: str
 
 export async function abortUpload(b2: B2Key, objectKey: string, uploadId: string) {
   await b2Request(b2, "DELETE", objectKey, { uploadId }).catch(() => undefined);
+}
+
+export async function expiredUploads(b2: B2Key, prefix: string) {
+  const listed = await b2Request(b2, "GET", "", { uploads: "", prefix });
+  if (listed.status !== 200) throw new Error(`B2 did not list the open uploads: ${listed.status}.`);
+  const expiredBefore = Date.now() - UPLOAD_URL_SECONDS * 1000;
+  return [...listed.text.matchAll(/<Upload>(.*?)<\/Upload>/gsu)].flatMap(([, upload = ""]) => {
+    const objectKey = /<Key>([^<]+)<\/Key>/u.exec(upload)?.[1] ?? "";
+    const uploadId = /<UploadId>([^<]+)<\/UploadId>/u.exec(upload)?.[1] ?? "";
+    const initiated = Date.parse(/<Initiated>([^<]+)<\/Initiated>/u.exec(upload)?.[1] ?? "");
+    return objectKey.startsWith(prefix) && uploadId !== "" && initiated < expiredBefore
+      ? [{ objectKey, uploadId }]
+      : [];
+  });
 }
 
 export async function deleteArchive(b2: B2Key, objectKey: string, versionId: string) {

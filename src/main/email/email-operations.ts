@@ -15,6 +15,7 @@ import type {
   EmailEnhanceResult,
   EmailListInput,
   EmailListPage,
+  EmailMessageRef,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -42,6 +43,7 @@ import { EMAIL_ERROR_CODES } from "@openbot/contracts/ipc";
 import { type Effect, Schema } from "effect";
 import type { SecretStorageCipher } from "../secret-storage-cipher";
 import type { DictationGenerator } from "./email-dictation";
+import type { EmailArrival } from "./email-watcher";
 
 export class EmailError extends Schema.TaggedError<EmailError>()("EmailError", {
   code: Schema.Literals(EMAIL_ERROR_CODES),
@@ -106,7 +108,30 @@ export interface EmailServiceOptions {
   drafts: EmailDraftFiles;
 }
 
+export interface EmailArrivalListener {
+  wants(accountId: string): boolean;
+  arrived(arrivals: readonly EmailArrival[]): void;
+}
+
+interface EmailArrivalMail {
+  ref: EmailMessageRef;
+  text: string;
+  truncated: boolean;
+}
+
+export interface EmailWorkflowSend {
+  accountId: string;
+  reply: { ref: EmailMessageRef; subject: string; from: string } | null;
+  to: string[];
+  subject: string;
+  text: string;
+  draft: boolean;
+}
+
 export interface EmailService extends EmailOperations {
+  setArrivalListener(listener: EmailArrivalListener | null): void;
+  readArrival(arrival: EmailArrival): Effect.Effect<EmailArrivalMail | null, EmailError>;
+  sendFromWorkflow(input: EmailWorkflowSend): Effect.Effect<EmailSendResult, EmailError>;
   start(): void;
   dispose(): Promise<void>;
 }

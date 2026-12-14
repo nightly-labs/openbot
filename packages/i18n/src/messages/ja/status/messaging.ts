@@ -8,6 +8,8 @@ export const messages = {
   "status.messaging.requestRefused":
     "{name} からのメッセージはエージェントに届きませんでした。待機中のリクエストが多すぎたためです。エージェントが空いたらもう一度送ってください。",
   "status.messaging.failed": "OpenBot はこのリクエストを完了できませんでした。詳細は OpenBot のホストにあります。",
+  "status.messaging.stalled":
+    "エージェントが長い間進まなかったため、OpenBot はこのリクエストを終了しました。もう一度メッセージを送ってください。",
   "status.messaging.noAnswer": "OpenBot はテキストの回答を返さずに終了しました。",
   "status.messaging.noAgent":
     "ここで回答できるエージェントはまだいません。OpenBot で Slack Orchestrator を追加してください。",

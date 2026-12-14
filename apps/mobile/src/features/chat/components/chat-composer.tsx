@@ -2,7 +2,7 @@ import { rankAgentMentions } from "@openbot/contracts/agent-mention-rank";
 import { GlassView } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
-import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
+import { type ParamListBase, useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import AudioLines from "lucide-react-native/icons/audio-lines";
@@ -140,7 +140,7 @@ export interface ChatComposerProps {
   muted: ViewStyle["backgroundColor"];
   raised: ViewStyle["backgroundColor"];
   onChangeDraft: (value: string) => void;
-  onSend: (text: string) => void;
+  onSend: (text: string) => boolean | Promise<boolean>;
   onStop?: () => void;
   keyboardProgress: SharedValue<number>;
   menuOpen?: boolean;
@@ -159,6 +159,8 @@ export interface ChatComposerProps {
   voiceAvatar?: ReactNode;
   voicePalette?: VoicePalette;
   contextMeter?: ComposerContextMeter;
+  promptSuggestion?: string | null;
+  onPromptSuggestionUsed?: () => void;
 }
 
 const NO_FILES: ChatAttachments["items"] = [];
@@ -230,6 +232,8 @@ export const ChatComposer = memo(function ChatComposer({
   voiceAvatar,
   voicePalette,
   contextMeter,
+  promptSuggestion = null,
+  onPromptSuggestionUsed,
 }: ChatComposerProps) {
   const { t, format, sourceText } = useText();
   const still = useSharedValue(0);
@@ -275,13 +279,15 @@ export const ChatComposer = memo(function ChatComposer({
   const inputRef = useRef<TextInputInstance>(null);
   const isFocused = useIsFocused();
   const latestTextRef = useRef(draft);
-  const [sendGate] = useState(createComposerSendGate);
+  const [sendGate] = useState(() => createComposerSendGate(isIOS));
   const voiceOpen = voice?.open ?? false;
   const dictating = dictation?.active ?? false;
   const dictationBusy = dictation?.busy ?? false;
   const dictationPresence = dictation?.presence ?? still;
   const dictationMic = Boolean(dictation?.available);
   const micSlack = dictationMic ? (CONTROL_SIZE + CONTROL_GAP) / 2 : 0;
+  const shownSuggestion =
+    promptSuggestion && !draft && files.length === 0 && !disabled && !voiceOpen && !dictating ? promptSuggestion : null;
   const focusedReplyVersion = useRef(0);
   useEffect(() => {
     if (isFocused && !disabled && replyTarget && focusedReplyVersion.current !== replyFocusVersion) {
@@ -373,6 +379,10 @@ export const ChatComposer = memo(function ChatComposer({
   useLayoutEffect(() => {
     if (fieldClears) inputRef.current?.clear();
   }, [fieldClears]);
+  function clearSentTextLeftInField(fieldText: string): void {
+    if (!isIOS || !fieldText || latestTextRef.current) return;
+    setField((current) => ({ ...current, clears: current.clears + 1 }));
+  }
   const fieldBlank = syncedField.blank;
   useLayoutEffect(() => {
     if (fieldBlank) setField(shownComposerField);
@@ -397,7 +407,7 @@ export const ChatComposer = memo(function ChatComposer({
   const [placeholderWidth, setPlaceholderWidth] = useState(0);
   const placeholderText = dictating
     ? t("mobile.chat.voice.listening")
-    : (placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
+    : (shownSuggestion ?? placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
   const cardWidth = barWidth - BAR_INSET * 2;
   const restHeight = restingComposerHeight(fontScale);
   const restControlOffset = (TOOLBAR_HEIGHT - restHeight) / 2;
@@ -619,7 +629,11 @@ export const ChatComposer = memo(function ChatComposer({
 
   const [sendingDictation, setSendingDictation] = useState(false);
   const sendingDictationRef = useRef(false);
-  const busy = preparing || sendingDictation;
+  const leaveAfterSend = useRef<(() => void) | null>(null);
+  usePreventRemove(sendingDictation, ({ repeat }) => {
+    leaveAfterSend.current ??= repeat;
+  });
+  const busy = preparing || sendingDictation || dictation?.phase === "starting";
   const attachmentsBlocked = disabled || preparing || sendingDictation;
   const leadingBlocked = attachmentsBlocked;
   const [warningColor, dangerColor] = useCSSVariable(["--openbot-warning", "--openbot-danger"]);
@@ -675,12 +689,12 @@ export const ChatComposer = memo(function ChatComposer({
 
   const editAfterDictation = useRef(false);
   useEffect(() => {
-    if (dictationBusy) return;
+    if (dictationBusy || sendingDictation) return;
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
     inputRef.current?.focus();
-  }, [dictationBusy, sendGate]);
+  }, [dictationBusy, sendingDictation, sendGate]);
   const finishDictation = useCallback(() => {
     if (!dictation || sendingDictationRef.current) return;
     editAfterDictation.current = true;
@@ -696,12 +710,18 @@ export const ChatComposer = memo(function ChatComposer({
   const accentGlyph =
     dark && (voiceAccent?.lightGlyph ?? true) ? String(foreground) : (voiceAccent?.glyph ?? String(actionForeground));
 
-  function sendAndCloseField(text: string): void {
+  function sendAndCloseField(text: string): boolean | Promise<boolean> {
     const input = inputRef.current;
     const fieldFocused = input?.isFocused() ?? false;
-    if (!sendGate.submit(fieldFocused)) return;
-    onSend(text);
+    if (!sendGate.submit(fieldFocused)) return false;
+    const accepted = onSend(text);
+    if (accepted === false) {
+      sendGate.focus();
+      return false;
+    }
+    onPromptSuggestionUsed?.();
     if (fieldFocused) input?.blur();
+    return accepted;
   }
 
   async function sendAfterDictation(current: ComposerDictation): Promise<void> {
@@ -709,28 +729,35 @@ export const ChatComposer = memo(function ChatComposer({
     sendingDictationRef.current = true;
     editAfterDictation.current = false;
     setSendingDictation(true);
+    let canLeave = false;
     try {
       const text = await current.finishDraft();
       if (text !== null) latestTextRef.current = text;
-      if (text === null || sendBlocked.current || (!text.trim() && !hasFiles.current)) {
-        inputRef.current?.focus();
+      const empty = !latestTextRef.current.trim() && !hasFiles.current;
+      if (text === null || sendBlocked.current || empty) {
+        canLeave = empty;
+        editAfterDictation.current = !empty || !leaveAfterSend.current;
         return;
       }
       sendGate.edit();
-      sendAndCloseField(text);
+      canLeave = await sendAndCloseField(text);
+      if (!canLeave) sendGate.allowRetry();
     } finally {
+      const leave = leaveAfterSend.current;
+      leaveAfterSend.current = null;
       sendingDictationRef.current = false;
       setSendingDictation(false);
+      if (canLeave) leave?.();
     }
   }
 
   function requestSend(): void {
-    if (disabled || preparing) return;
+    if (disabled || busy) return;
     if (dictationBusy && dictation) {
       void sendAfterDictation(dictation);
       return;
     }
-    sendAndCloseField(latestTextRef.current);
+    void sendAndCloseField(latestTextRef.current);
   }
 
   function submitKey(text: string): void {
@@ -739,7 +766,7 @@ export const ChatComposer = memo(function ChatComposer({
       requestSend();
       return;
     }
-    sendAndCloseField(editMentionDraft(latestTextRef.current, text));
+    void sendAndCloseField(editMentionDraft(latestTextRef.current, text));
   }
 
   function pressControl(): void {
@@ -1020,11 +1047,16 @@ export const ChatComposer = memo(function ChatComposer({
                       ref={inputRef}
                       nativeID="chat-composer-input"
                       accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
-                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy }}
+                      accessibilityHint={
+                        shownSuggestion
+                          ? t("mobile.chat.composer.suggestionHint", { text: shownSuggestion })
+                          : undefined
+                      }
+                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy || sendingDictation }}
                       accessibilityElementsHidden={voiceOpen}
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
-                      editable={!disabled && !voiceOpen}
-                      showSoftInputOnFocus={!disabled && !voiceOpen}
+                      editable={!disabled && !voiceOpen && !sendingDictation}
+                      showSoftInputOnFocus={!disabled && !voiceOpen && !sendingDictation}
                       className="min-w-0 font-sans text-foreground"
                       autoCorrect
                       autoCapitalize="sentences"
@@ -1053,12 +1085,25 @@ export const ChatComposer = memo(function ChatComposer({
                       }}
                       onBlur={() => setFocused(false)}
                       onChangeText={(text) => {
-                        if (sendGate.ignoresFieldText()) return;
+                        if (sendGate.ignoresFieldText()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         if (dictationBusy) {
                           if (dictating) finishDictation();
                           return;
                         }
                         sendGate.edit();
+                        if (shownSuggestion && text === " " && !latestTextRef.current) {
+                          const position = mentionDraft(shownSuggestion).text.length;
+                          latestTextRef.current = shownSuggestion;
+                          onChangeDraft(shownSuggestion);
+                          setField((current) => typedComposerField(current, text));
+                          setCursor(position);
+                          pendingCursor.current = position;
+                          void haptics.selection();
+                          return;
+                        }
                         const pasted = attachments ? largePastedText(latestTextRef.current, text) : null;
                         if (pasted && attachments) {
                           latestTextRef.current = text;
@@ -1088,10 +1133,15 @@ export const ChatComposer = memo(function ChatComposer({
                         setField((current) => typedComposerField(current, text));
                       }}
                       onSubmitEditing={({ nativeEvent }) => {
-                        if (!disabled) sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
+                        if (dictationBusy) requestSend();
+                        else if (!disabled && !busy)
+                          void sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
                       }}
                       onEndEditing={({ nativeEvent: { text } }) => {
-                        if (sendGate.endEditing()) return;
+                        if (sendGate.endEditing()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         latestTextRef.current = editMentionDraft(latestTextRef.current, text);
                       }}
                     >
@@ -1130,14 +1180,28 @@ export const ChatComposer = memo(function ChatComposer({
                     ]}
                   >
                     <LayoutAnimationConfig skipEntering skipExiting>
-                      <Animated.View key={placeholderText} entering={PLACEHOLDER_IN} exiting={PLACEHOLDER_OUT}>
+                      <Animated.View
+                        key={placeholderText}
+                        entering={PLACEHOLDER_IN}
+                        exiting={PLACEHOLDER_OUT}
+                        style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}
+                      >
                         <NativeText
                           numberOfLines={1}
                           className="font-sans"
-                          style={{ color: String(muted), fontSize: 16, lineHeight: 22 }}
+                          style={{ flexShrink: 1, color: String(muted), fontSize: 16, lineHeight: 22 }}
                         >
                           {placeholderText}
                         </NativeText>
+                        {shownSuggestion && focused ? (
+                          <NativeText
+                            numberOfLines={1}
+                            className="font-sans"
+                            style={{ flexShrink: 0, marginStart: 8, color: String(muted), fontSize: 13, opacity: 0.7 }}
+                          >
+                            {t("mobile.chat.composer.suggestionUse")}
+                          </NativeText>
+                        ) : null}
                       </Animated.View>
                     </LayoutAnimationConfig>
                   </Animated.View>

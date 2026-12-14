@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, rm } from "node:fs/promises";
+import { chmod, lstat, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   GITHUB_CONNECTOR_MCP_SERVER_ID,
@@ -18,6 +18,7 @@ import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from
 import { Deferred, Effect, Exit, type Layer, Result, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { writeFileAtomically } from "../backend/atomic-json-file";
+import { isMissingFileError } from "../backend/file-errors";
 import type { AgentGitConfigForm } from "../backend/provider-drivers";
 import { GitHubBotTokens } from "./github-bot-tokens";
 import type { GitHubAppConfig } from "./github-connector-config";
@@ -934,6 +935,7 @@ export class GitHubConnectorService {
     }
     const proxy = new GitHubMcpProxy({
       upstreamUrl: GITHUB_CONNECTOR_MCP_SERVER_URL,
+      fetch: this.#fetch,
       secret: () => this.#mcpProxySecret,
       userToken: () => this.accessToken(),
       botToken: (owner, name) => this.#botTokens.forRepository(owner, name),
@@ -987,6 +989,15 @@ export class GitHubConnectorService {
       `    user: ${record.login}`,
       "",
     ].join("\n");
+    const ghConfigFile = join(this.#ghConfigDirectory(), "config.yml");
+    const ghConfigMissing = yield* githubCall(() => lstat(ghConfigFile)).pipe(
+      Effect.as(false),
+      Effect.catchIf(
+        ({ cause }) => isMissingFileError(cause),
+        () => Effect.succeed(true),
+      ),
+    );
+    if (ghConfigMissing) yield* writeFileAtomically(ghConfigFile, 'version: "1"\n').pipe(toGitHubOperationError);
     yield* writeFileAtomically(join(this.#ghConfigDirectory(), "hosts.yml"), hosts).pipe(toGitHubOperationError);
     yield* writeFileAtomically(this.#credentialFile(), record.accessToken).pipe(toGitHubOperationError);
     yield* this.#writeRepositoriesFileEffect();

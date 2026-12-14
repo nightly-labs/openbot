@@ -18,6 +18,10 @@ export function createCodeSignInFallback(connecting: () => boolean) {
   );
   return {
     offered: () => way() === "browser" && (connecting() ? stalled() : attempted()),
+    cancel: () => {
+      setWay(null);
+      setAttempted(false);
+    },
     startedWithCode: () => {
       setWay("code");
       setAttempted(false);

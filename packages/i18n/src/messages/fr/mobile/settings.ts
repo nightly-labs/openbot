@@ -119,7 +119,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Saturation",
   "mobile.settings.appearance.messageColorLightness": "Luminosité",
   "mobile.settings.appearance.messageColorFooter":
-    "Avec Couleur de l’agent, vos messages dans une discussion avec un agent prennent la couleur de cet agent. Avec Couleur personnalisée, vos messages dans toutes les discussions prennent la couleur choisie. La couleur du texte change pour rester lisible.",
+    "Avec Couleur de l’agent, vos messages dans une discussion avec un agent prennent la couleur de cet agent. Avec Couleur personnalisée, vos messages dans toutes les discussions prennent la couleur choisie. La couleur personnalisée est la couleur de discussion de votre compte : vos autres appareils et les personnes de vos serveurs la voient aussi. La couleur du texte change pour rester lisible.",
   "mobile.settings.appearance.bubbleStyle": "Style des bulles",
   "mobile.settings.appearance.bubbleStyleSolid": "Plein",
   "mobile.settings.appearance.bubbleStyleTint": "Teinte",

@@ -46,6 +46,7 @@ export const WORKFLOW_TRIGGER_TYPES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowTriggerType = (typeof WORKFLOW_TRIGGER_TYPES)[number];
 
@@ -58,6 +59,7 @@ export const WORKFLOW_OUTPUT_TARGETS = [
   "telegram",
   "slack",
   "chat-channel",
+  "email",
 ] as const;
 export type WorkflowOutputTarget = (typeof WORKFLOW_OUTPUT_TARGETS)[number];
 
@@ -674,6 +676,7 @@ export const WORKFLOW_RUN_SOURCES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowRunSource = (typeof WORKFLOW_RUN_SOURCES)[number];
 

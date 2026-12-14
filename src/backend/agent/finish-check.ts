@@ -60,6 +60,7 @@ export interface FinishCheckInput {
   shownFiles?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
+  briefedThread?: boolean;
   clock?: FinishCheckClock;
 }
 
@@ -277,6 +278,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.briefedThread
+      ? [
+          "The request is a brief that the agent wrote for one of its own background threads. OpenBot shows the last answer of this thread to the user.",
+        ]
+      : []),
     ...(input.replies && input.replies.length > 0
       ? [
           "",
@@ -352,10 +358,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     "",
     "Choose one verdict:",
-    '- "done": the answer completes the whole request, or it says truthfully which part cannot be done and why. A question, a chat message, or a request for an opinion is done when it is answered.',
+    '- "done": the answer completes the whole request, or the agent finished all possible work and showed why the remaining goal is impossible. A failed attempt alone is insufficient. A question, a chat message, or a request for an opinion is done when it is answered.',
     '- "continue": a part of the request is not done and the agent can do it now without the user. For example: it did only some of the items; it says what it will do next and stops; it offers to do work that the request already asked for; it says done but did not check a result that it can check, such as a test, a build, a page or a file it changed; a step failed and it did not try another way.',
-    '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in, a payment, or approval of an action that sends, posts, publishes, buys, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user". Only a question about a small detail of the work of the agent that has a sensible default, such as a file name, a format, or an order, is "continue": tell the agent to choose, say what it chose, and go on. A question about an action that deletes, sends, posts, publishes, buys, or changes something outside the work of the agent stays "user".',
+    '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in step only the user can do, a payment, or approval of an action that sends, posts, publishes, buys, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user". Only a question about a small detail of the work of the agent that has a sensible default, such as a file name, a format, or an order, is "continue": tell the agent to choose, say what it chose, and go on. A question about an action that deletes, sends, posts, publishes, buys, or changes something outside the work of the agent stays "user".',
     '- "blocked": the agent tried the other ways that it has, and it cannot go on for a reason that the user must fix. One failed step with no other try is "continue", not "blocked".',
+    'Check the evidence before accepting a block. Choose "continue" if a safe correction, a different permitted method or independent work remains. For a website password prompt, choose "continue" if the agent skipped available sessions or saved logins. Tell it to check list_tabs and list_logins on the sign-in tab and use submit_secret with a matching loginId. Respect a cancellation, a refusal, a security restriction or a step that needs a person, such as a passkey. Never suggest another way to do a refused action.',
     ...(input.awaitsTeammate
       ? [
           '- "waiting": the parts that are not done need the replies of these teammates first. Do not choose "continue" only to make the agent check again or say again that it waits.',
@@ -370,6 +377,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.requestFromUser && (routineRunShown || routineToolUsed)
       ? [
           `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
+        ]
+      : []),
+    ...(input.briefedThread
+      ? [
+          'In a background thread, choose "continue" only when a part of the work in the brief is not done and the agent can do it now. Do not choose "continue" to change the form, the length or the words of the answer, to add sources or dates, or to check again a result that the agent already got from a tool. When the answer says that the agent could not get an item, and why, that item is done.',
         ]
       : []),
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',

@@ -216,6 +216,10 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.restoreConflict": "部分伺服器檔案已丟失或更改。OpenBot 無法安全地恢復此伺服器。",
+  "error.remote.localServerShared": "另一個帳號正在使用這個本機工作區。OpenBot 無法透過目前帳號刪除它。",
+  "error.remote.localServerCleanupPending": "OpenBot 未能移動所有伺服器檔案。下次啟動時將重試。",
+  "error.remote.localServerBusy": "請等待這台電腦上的助手、工作流和檔案傳輸完成，然後重試。",
   "error.remote.localServerAccountRemovalFailed":
     "伺服器已在其電腦上刪除，但帳戶中仍列出它。請再次刪除以將其從帳戶中移除。",
 } as const satisfies PartialTranslation<typeof source>;

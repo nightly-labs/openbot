@@ -47,6 +47,7 @@ const BROWSER_SCRIPT_TOOL = requireTool(`${OPENBOT_BROWSER_NAMESPACE}.run_script
 const DIRECT_BROWSER_NAMES: ReadonlySet<string> = new Set([
   "open",
   "list_tabs",
+  "list_logins",
   "snapshot",
   "navigate",
   "click",
@@ -121,7 +122,7 @@ const kimiCallShape = {
 };
 
 const TOOL_SEARCH_DESCRIPTION =
-  "Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use.";
+  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10) and top schemas. Describe only missing schemas. Run with tool_call, never directly.";
 
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
   return [
@@ -133,7 +134,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     },
     {
       name: "tool_describe",
-      description: "Load schemas and guidance for up to ten qualified tool names. Pass names, or one name.",
+      description: "Load missing schemas and guidance together. Pass up to ten qualified names or one name.",
       shape: describeShape,
     },
     {
@@ -191,7 +192,7 @@ const ANTIGRAVITY_DISCOVERY_TOOLS: DynamicToolNamespace["tools"] = [
   {
     type: "function",
     name: "tool_call",
-    description: "Run a catalog tool.",
+    description: "Run a catalog tool or a missing MCP tool.",
     inputSchema: {
       type: "object",
       properties: {
@@ -337,9 +338,9 @@ const WORKFLOW_TOOLS = BUILTIN_TOOL_CATALOG.filter(
 );
 
 const BROWSER_PRIMER_TOOLS = ["wait_for"].map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
-const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES].map((tool) =>
-  requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`),
-);
+const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES]
+  .filter((tool) => tool !== "list_logins")
+  .map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
 
 export function browserToolsPrimer() {
   return {

@@ -66,7 +66,7 @@ export function UsageMachineMeter(props: UsageMachineMeterProps) {
             <For each={HEADER_METRICS}>
               {(metric) => (
                 <div class="usage-machine-detail" data-tone={metricTone(props.metrics, metric)}>
-                  <MetricDetail metrics={props.metrics} metric={metric} />
+                  <MachineMetricDetail metrics={props.metrics} metric={metric} />
                 </div>
               )}
             </For>
@@ -85,7 +85,7 @@ export function UsageMachineMeter(props: UsageMachineMeterProps) {
                   props.onOpenStorage();
                 }}
               >
-                <MetricDetail metrics={props.metrics} metric="disk" hostedPlan={props.hostedPlan} inButton />
+                <MachineMetricDetail metrics={props.metrics} metric="disk" hostedPlan={props.hostedPlan} inButton />
               </Button>
             </footer>
           </Popover.Content>
@@ -110,7 +110,7 @@ function metricTone(metrics: MachineMetrics, metric: MachineMetric): MachineMetr
   );
 }
 
-function MetricDetail(props: {
+export function MachineMetricDetail(props: {
   metrics: MachineMetrics;
   metric: MachineMetric;
   hostedPlan?: boolean | undefined;

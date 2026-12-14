@@ -166,6 +166,11 @@ import {
   PROMPT_CACHE_TTL_ROUTES,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import {
+  decodePromptSuggestionsResponse,
+  PROMPT_SUGGESTION_CAPABILITY,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
+import {
   decodeProviderEnvironmentResponse,
   PROVIDER_ENVIRONMENT_CAPABILITY,
   PROVIDER_ENVIRONMENT_ROUTES,
@@ -196,6 +201,7 @@ import type { MediaApprovalCreditsControl } from "../media-approval-credits-pref
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
+import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
@@ -252,6 +258,7 @@ interface HostAdminIpcDependencies {
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  promptSuggestions: PromptSuggestionsControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   googleAppsUsage: GoogleAppsUsageControl;
   contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
@@ -287,6 +294,7 @@ export function hostAdminIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  promptSuggestions,
   mediaApprovalCredits,
   googleAppsUsage,
   contextCompactionSizes,
@@ -413,6 +421,13 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.cacheExpiryCompactionUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
+    );
+  }
+  function remotePromptSuggestions(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, PROMPT_SUGGESTION_CAPABILITY))
+      throw new Error(sourceText("error.team.promptSuggestionsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodePromptSuggestionsResponse, { method: "POST", body }),
     );
   }
   function remoteMediaApprovalCredits(serverId: string, route: string, body: MediaApprovalCreditsUpdate) {
@@ -761,6 +776,14 @@ export function hostAdminIpcHandlers({
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
       }),
+      getPromptSuggestions: scopedQueryHandler({
+        local: () => promptSuggestions.get(),
+        remote: (serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.settings, {}),
+      }),
+      setPromptSuggestions: scopedHandler(parsePromptSuggestions, {
+        local: (enabled) => runCauseEffect(promptSuggestions.set(enabled)),
+        remote: (enabled, serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.update, { enabled }),
+      }),
       getMediaApprovalCredits: scopedQueryHandler({
         local: () => mediaApprovalCredits.get(),
         remote: (serverId) => remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.settings, {}),
@@ -865,6 +888,11 @@ function parseClaudeUserSetup(value: unknown): boolean {
 
 function parseCacheExpiryCompaction(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
+  return value;
+}
+
+function parsePromptSuggestions(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid prompt suggestions setting.");
   return value;
 }
 

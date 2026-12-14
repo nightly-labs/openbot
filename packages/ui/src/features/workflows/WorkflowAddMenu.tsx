@@ -36,6 +36,7 @@ export interface AddItem {
   label: AppTextKey;
   icon: () => JSX.Element;
   fields?: WfnFields;
+  keywords?: readonly AppTextKey[];
 }
 
 export const KIND_LABEL = {
@@ -60,8 +61,31 @@ const item = (kind: WorkflowNodeKind, icon: () => JSX.Element): AddItem => ({
   icon,
 });
 
+const TRIGGER_KEYWORDS = [
+  "workflow.trigger.type.schedule",
+  "workflow.trigger.type.manual",
+  "workflow.trigger.type.webhook",
+  "workflow.trigger.type.message",
+  "workflow.trigger.type.github",
+  "workflow.trigger.type.discord",
+  "workflow.trigger.type.telegram",
+  "workflow.trigger.type.slack",
+  "workflow.trigger.type.email",
+] as const satisfies readonly AppTextKey[];
+
+const OUTPUT_KEYWORDS = [
+  "workflow.node.place.channel",
+  "workflow.output.target.file",
+  "workflow.output.target.notify",
+  "workflow.output.target.github",
+  "workflow.output.target.discord",
+  "workflow.output.target.telegram",
+  "workflow.output.target.slack",
+  "workflow.output.target.email",
+] as const satisfies readonly AppTextKey[];
+
 const ITEM = {
-  trigger: item("trigger", () => <Zap />),
+  trigger: { ...item("trigger", () => <Zap />), keywords: TRIGGER_KEYWORDS },
   prompt: item("prompt", () => <MessageSquareText />),
   asset: item("asset", () => <File />),
   llm: item("llm", () => <Sparkles />),
@@ -76,7 +100,7 @@ const ITEM = {
   },
   condition: item("condition", () => <Split />),
   approval: item("approval", () => <UserCheck />),
-  output: item("output", () => <Send />),
+  output: { ...item("output", () => <Send />), keywords: OUTPUT_KEYWORDS },
   text: item("text", () => <Type />),
   note: item("note", () => <StickyNote />),
   shape: item("shape", () => <Shapes />),
@@ -99,6 +123,7 @@ export const addOption = (t: AppTranslate, item: AddItem): PickerOption<AddKey> 
   label: t(item.label),
   tile: item.icon,
   kind: item.kind,
+  searchText: item.keywords?.map((key) => t(key)).join(" ") ?? "",
 });
 
 export function AddItemLabel(props: { item: AddItem }) {

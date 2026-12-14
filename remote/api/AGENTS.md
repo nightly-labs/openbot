@@ -1,8 +1,13 @@
 # `remote/api`
 
 The Remote API is the Signal service. It verifies remote tickets, issues resume tokens and TURN
-credentials, and relays WebRTC signalling between peers. It does not carry team chats, files, or
-commands. The exceptions are Slack, Discord, Telegram and GitHub. `POST /v1/slack/events` checks the OpenBot Slack
+credentials, and relays WebRTC signalling between peers. The optional Team relay passes encrypted
+Team traffic between two dedicated data sockets. Both control peers must opt in and the client must
+request the relay for its own connection. Never send a grant in a URL. Never log or persist grants,
+keys or frames. Close the pair and cancel unused grants when either control peer leaves, changes or
+loses access. Do not send Team data on the control sockets.
+
+`POST /v1/slack/events` checks the OpenBot Slack
 app's signature, reads only the app ID (`api_app_id`), the workspace ID (`team_id`), the
 `url_verification` challenge, the event's `type`, `channel_type`, `thread_ts`, `bot_id` and
 `subtype`, and the `user` elements of its rich text blocks that name an app by its bot ID (`B…`) (to

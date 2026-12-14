@@ -58,7 +58,7 @@ export const messages = {
   "provider.action.signIn": "התחברות",
   "provider.action.apiKey": "מפתח API",
   "provider.action.signInWithCode": "התחברות עם קוד",
-  "provider.action.signInMainlandChina": "התחברות עם {site} (סין)",
+  "provider.action.signInWithCodeAt": "התחברות עם קוד ({site})",
   "provider.action.pasteAddress": "הדבקת הכתובת",
   "provider.aria.download": "הורדת {name}",
   "provider.aria.cancel": "ביטול {name}",
@@ -114,6 +114,10 @@ export const messages = {
   "provider.useApp.description":
     "ההתחברות ל-{name} חוזרת למחשב שהתחיל אותה, ולשונית דפדפן לא יכולה לקבל אותה. יש לחבר את {name} באפליקציית OpenBot. האפליקציה משלימה את ההתחברות בעצמה.",
   "provider.useApp.download": "הורדת האפליקציה",
+  "provider.region.title": "איפה חשבון {name} שלך?",
+  "provider.region.description": "יש לבחור את האתר שבו נוצר חשבון {name}.",
+  "provider.region.mainlandChina": "{site} (סין)",
+  "provider.region.global": "{site} (גלובלי)",
   "provider.picker.noEndpoints": "אין נקודות קצה עדיין",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "מודל הסוכן",
@@ -181,6 +185,7 @@ export const messages = {
   "provider.effort.xhigh": "גבוה מאוד",
   "provider.effort.max": "מרבי",
   "provider.effort.ultra": "אולטרה",
+  "provider.effort.persistent": "מתמשך",
   "provider.museKey.title": "מפתח Meta API עבור Muse",
   "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse.",
   "provider.museKey.label": "מפתח Meta API",
@@ -377,6 +382,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "provider.settings.suggestions": "הצעות",
+  "provider.settings.promptSuggestions": "הצעה להודעה הבאה",
+  "provider.settings.promptSuggestionsDescription":
+    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. לחצו על Tab כדי להשתמש בה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+  "provider.settings.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
   "provider.settings.claudeUserSetupDescription":

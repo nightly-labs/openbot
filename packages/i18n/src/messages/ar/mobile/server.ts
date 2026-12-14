@@ -1690,6 +1690,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
+  "mobile.server.providers.promptSuggestions": "اقتراح الرسالة التالية",
+  "mobile.server.providers.promptSuggestionsHint":
+    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
@@ -2051,6 +2055,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "يُعاد التعيين {time}",
   "mobile.server.planLimits.empty": "لم يُبلغ أي مزوّد عن حدوده بعد.",
   "mobile.server.planLimits.notReported": "لا توجد قراءة للاستخدام",
+  "mobile.server.planLimits.readFailed": "تعذّرت قراءة الاستخدام",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "الحد",
   "mobile.server.planLimits.window.weekly": "أسبوعي",
@@ -2541,6 +2546,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "نقل لأعلى",
   "mobile.server.dashboard.moveDown": "نقل لأسفل",
   "mobile.server.dashboard.chartUnavailable": "لا يمكن عرض الرسم البياني.",
+  "mobile.server.dashboard.up": "ارتفاع",
+  "mobile.server.dashboard.down": "انخفاض",
+  "mobile.server.dashboard.flat": "بلا تغيير",
+  "mobile.server.dashboard.trend": "الاتجاه",
   "mobile.server.dashboard.autoUpdate": "يتحدّث تلقائيًا",
   "mobile.server.dashboard.autoUpdateFailed": "فشل آخر تحديث تلقائي",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2576,6 +2585,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "توقفت استدعاءات تطبيقات Google. لم يبقَ للخادم أي رصيد.",
   "mobile.server.googleApps.pricing":
     "تتشارك كل تطبيقات Google على هذا الخادم {free} استدعاء مجانيًا كل شهر. بعد ذلك، رصيد واحد = {perCredit} استدعاء. يُحسب البحث {search} استدعاءات.",
+  "mobile.server.googleApps.tierNotice":
+    "تغيّر Google سياستها لهذه التطبيقات في {date}. في ذلك التاريخ، يمكن أن تتغيّر الاستدعاءات المجانية والأسعار.",
   "mobile.server.googleApps.usageSection": "هذا الشهر",
   "mobile.server.googleApps.freeCalls": "الاستدعاءات المجانية",
   "mobile.server.googleApps.ofFree": "{used} من {free}",

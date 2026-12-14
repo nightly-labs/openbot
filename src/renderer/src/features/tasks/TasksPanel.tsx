@@ -100,7 +100,7 @@ export function TasksPanel(props: TasksPanelProps) {
       }}
       sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
       responseStyle={responseStyle()}
-      onRead={(input, messageId) => threads.markTaskRead(input.agentId, input.taskId, messageId)}
+      taskReadHandler={threads.taskReadHandler}
       onRespondApproval={respondApproval}
       approvalCard={(approval) =>
         nearPaymentCard(

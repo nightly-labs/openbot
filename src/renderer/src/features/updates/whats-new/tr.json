@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.89.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajana ekranınızın bir bölümü hakkında sorun. Mac'te Option+Space, Windows veya Linux'ta Alt+Q tuşuna basın, bir alan seçin, ardından sorunuzu yazın veya dikte edin.",
+          "Pano sayfaları. Bir ajandan sayılar, grafikler, tablolar ve düğmeler içeren bir sayfa yapmasını isteyin; isterseniz sayfayı web'de yayımlayın.",
+          "Claude veya Codex ajanı yanıt verdikten sonra mesaj alanı önerilen bir sonraki mesajı gösterebilir. Kullanmak için Tab tuşuna basın.",
+          "GPT-6.3 Astra üzerindeki Codex ajanları, sizden yeni bir mesaj gelmeden uzun bir göreve devam etmek için Kalıcı modunu kullanabilir.",
+          "Varsayılan yerel sunucuyu silebilir ve 30 gün içinde geri yükleyebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Katıldığınız sunucular daha hızlı bağlanır ve yeniden bağlanır; ayrıca daha az veri gönderir.",
+          "Kenar çubuğu, her sağlayıcı için bir kullanım halkası gösterir. Hesap limitlerini ve sıfırlanma saatlerini karşılaştırmak için bir halkayı seçin."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Durdur artık uzun bir adımda çalışan bir Claude ajanını ve onun kuyruktaki mesajlarını durdurur.",
+          "Ağ kısa süreliğine kesildikten sonra Gemini sizden yeniden oturum açmanızı istemez."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.88.0 sürümüne güncelleyin."],

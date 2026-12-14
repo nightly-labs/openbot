@@ -1,5 +1,6 @@
 import type { ConversationPage, ConversationSearchPage, QueuedMessageReceipt } from "@openbot/contracts/ipc";
 import { type ConversationMessage, type ConversationSnapshot, isConversationMessage } from "@openbot/contracts/ipc";
+import { optionalHistoryExtent } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 
 function decodeConversation(value: unknown): ConversationSnapshot {
@@ -43,7 +44,11 @@ export function decodeConversationPage(value: unknown): ConversationPage {
   }
   return {
     ...snapshot,
-    pageInfo: { hasOlder: value.pageInfo.hasOlder, olderCursor: value.pageInfo.olderCursor },
+    pageInfo: {
+      hasOlder: value.pageInfo.hasOlder,
+      olderCursor: value.pageInfo.olderCursor,
+      ...optionalHistoryExtent(value.pageInfo),
+    },
     references: Object.fromEntries(
       Object.entries(value.references).map(([id, message]) => [id, decodeConversationMessage(message)]),
     ),

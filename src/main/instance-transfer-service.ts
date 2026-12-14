@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { type AgentProviderId, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -81,21 +81,21 @@ import {
 } from "@openbot/contracts/ipc-events";
 import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isDynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
+import { INSTANCE_TRANSFER_CHUNKS_V1_LIMITS } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@openbot/team-client/instance-transfer-copy";
 import { Cause, Deferred, Effect, Exit, Result } from "effect";
-import { Zip, ZipPassThrough, zipSync } from "fflate";
+import { zipSync } from "fflate";
 import { isMissingFileError } from "../backend/file-errors";
-import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
+import { diskSpace } from "../backend/storage-usage";
 import {
   type ArchiveFile,
   type ArchiveLimits,
   avatarImage,
   extractEntryEffect,
-  isUnsafeEntry,
   MANIFEST_MAX_BYTES,
   readArchiveEffect,
   readAtEffect,
@@ -108,7 +108,7 @@ import {
 import type { AgentImportSkills, ChannelActor } from "./agent-import-service";
 import { validTimezone } from "./agent-marketplace-service";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveSync } from "./archive-effects";
-import { InstanceTransferChunks } from "./instance-transfer-chunks";
+import { FREE_SPACE_MARGIN_BYTES, InstanceTransferChunks } from "./instance-transfer-chunks";
 import {
   decodeChannelFiles,
   exportChannelMessages,
@@ -150,23 +150,32 @@ import {
   readServerPreferences,
   type TransferServerPreferencePort,
 } from "./instance-transfer-server-preferences";
+import { checkImportSpace, isSharedData, sharedFileTarget, type TransferStorage } from "./instance-transfer-space";
 import { exportWorkflows, importWorkflows, type TransferWorkflowPort } from "./instance-transfer-workflows";
 import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
 import { readPackFolders } from "./skill-marketplace-service";
 import { isUnsafeArchivePath, normalizedFiles } from "./skill-package";
+import { type TransferZipEntry, TransferZipWriter } from "./transfer-zip-writer";
 
 const ARCHIVE: ArchiveLimits = {
   files: INSTANCE_TRANSFER_LIMITS.files,
-  bytes: { limit: INSTANCE_TRANSFER_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferTooLarge") },
+  bytes: { limit: INSTANCE_TRANSFER_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferOverLimit") },
+  expandedTooLarge: sourceText("error.import.transferOverLimit"),
+  invalid: sourceText("error.import.transferNotFile"),
+};
+const V1_ARCHIVE: ArchiveLimits = {
+  files: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.files,
+  bytes: {
+    limit: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes,
+    tooLarge: sourceText("error.import.transferTooLarge"),
+  },
   expandedTooLarge: sourceText("error.import.transferTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
 };
-const SHARED_DATA = "data";
-const SHARED_TRANSFERS = "transfers";
 const REMOTE_ARCHIVE: ArchiveLimits = {
-  files: INSTANCE_TRANSFER_LIMITS.files,
+  files: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.files,
   bytes: { limit: INSTANCE_TRANSFER_REMOTE_BYTES, tooLarge: sourceText("error.import.transferRemoteTooLarge") },
   expandedTooLarge: sourceText("error.import.transferRemoteTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
@@ -265,11 +274,10 @@ interface TransferWebhookRoutine {
   runIn?: string;
 }
 
-export interface InstanceTransferOptions {
+export interface InstanceTransferOptions extends TransferStorage {
   agents: InstanceTransferAgents;
   skills: AgentImportSkills;
   settings: InstanceTransferSettings;
-  sharedRoot: string;
   channelActor: () => ChannelActor;
   preferences?: TransferPreferencePort;
   serverPreferences?: TransferServerPreferencePort;
@@ -339,7 +347,8 @@ export class InstanceTransferService {
       },
       stage: (path, owner) => this.#stageFile(path, owner, true, ARCHIVE),
       staged: (token) => this.#staged.has(token),
-      exportTo: (path, input, exporter) => this.exportTo(path, input, ARCHIVE, exporter),
+      exportTo: (path, input, exporter, size) =>
+        this.exportTo(path, input, size === "large" ? ARCHIVE : V1_ARCHIVE, exporter),
     });
   }
 
@@ -424,7 +433,7 @@ export class InstanceTransferService {
         skills.push(folder);
         for (const file of skill.files) {
           bytes += file.size;
-          entries.push({ name: `${folder}/${file.name}`, read: () => readFile(file.path) });
+          entries.push({ name: `${folder}/${file.name}`, path: file.path });
         }
       }
 
@@ -437,7 +446,7 @@ export class InstanceTransferService {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
-              read: () => readFile(file.path),
+              path: file.path,
               executable: file.executable,
             });
           }
@@ -586,7 +595,7 @@ export class InstanceTransferService {
         bytes += file.size;
         entries.push({
           name: `${SHARED_FOLDER}/${file.name}`,
-          read: () => readFile(file.path),
+          path: file.path,
           executable: file.executable,
         });
       }
@@ -625,7 +634,7 @@ export class InstanceTransferService {
     entries.unshift({ name: INSTANCE_TRANSFER_MANIFEST, read: () => Promise.resolve(manifestBytes) });
     return {
       write: (path: string) =>
-        writeZipEffect(path, entries).pipe(
+        writeZipEffect(path, entries, limits).pipe(
           Effect.map((gone) => ({
             saved: true,
             fileName: basename(path),
@@ -1192,6 +1201,20 @@ export class InstanceTransferService {
     if (archive.fingerprint !== staged.fingerprint)
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));
 
+    const uploads = this.options.uploadDirectory;
+    const scratch = uploads
+      ? yield* this.#prepareUploadDirectory(uploads).pipe(
+          Effect.as(uploads),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
+              return tmpdir();
+            }),
+          ),
+        )
+      : tmpdir();
+    yield* checkImportSpace(archive, staged.manifest, input, this.options, scratch);
+
     const warnings: string[] = [];
     const settings = input.includeSettings ? staged.manifest.settings : null;
     if (settings) yield* this.#applyProviders(settings, warnings);
@@ -1219,18 +1242,6 @@ export class InstanceTransferService {
         agentIds.set(agent.key, result.success.id);
       }
     }
-    const uploads = this.options.uploadDirectory;
-    const scratch = uploads
-      ? yield* this.#prepareUploadDirectory(uploads).pipe(
-          Effect.as(uploads),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
-              return tmpdir();
-            }),
-          ),
-        )
-      : tmpdir();
     for (const agent of selected) {
       const agentId = agentIds.get(agent.key);
       if (!agentId || !agent.history) continue;
@@ -1485,15 +1496,14 @@ export class InstanceTransferService {
     warnings: string[],
   ) {
     const files = [...archive.entries.values()].filter((entry) => entry.name.startsWith(`${folder}/`));
-    const base = resolve(this.options.sharedRoot);
+    const { sharedRoot } = this.options;
     let kept = 0;
     if (files.length)
       yield* withArchive(archive.path, (handle) =>
         Effect.gen(function* () {
           for (const entry of files) {
-            const inner = entry.name.slice(folder.length + 1);
-            const target = resolve(base, inner);
-            if (isUnsafeEntry(inner) || isSharedData(inner) || !isPathInside(base, target)) continue;
+            const target = sharedFileTarget(sharedRoot, entry.name.slice(folder.length + 1));
+            if (!target) continue;
             const written = yield* Effect.result(
               Effect.gen(function* () {
                 yield* archiveCall(() => mkdir(dirname(target), { recursive: true }));
@@ -1674,6 +1684,8 @@ export class InstanceTransferService {
             const lead = source.lead ? agentIds.get(source.lead) : undefined;
             yield* importChannelMessages(archive, port.channels, {
               channelId: channel.id,
+              channelName: source.name,
+              warnings,
               parts: source.messages,
               files: decodeChannelFiles(source.files, channelPrefix(source.key)),
               prefix: channelPrefix(source.key),
@@ -2135,58 +2147,29 @@ function transferRoutines(agent: TransferAgent): TransferAgent["routines"] {
   return [...agent.routines, ...(agent.oneTimeRoutines ?? [])];
 }
 
-function isSharedData(name: string): boolean {
-  const lower = name.toLowerCase();
-  return [SHARED_DATA, SHARED_TRANSFERS].some((folder) => lower === folder || lower.startsWith(`${folder}/`));
-}
-
 export interface PreparedExport {
   write(path: string): Effect.Effect<InstanceExportResult, ArchiveOperationError>;
 }
 
-interface ZipEntry {
-  name: string;
-  read: () => Promise<Uint8Array>;
-  executable?: boolean;
-}
+type ZipEntry = TransferZipEntry;
 
 const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   path: string,
   entries: ReadonlyArray<ZipEntry>,
+  limits: ArchiveLimits,
 ): Effect.fn.Return<number, ArchiveOperationError> {
   const part = `${path}.part`;
+  const limitBytes = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
+  const { freeBytes } = yield* diskSpace(dirname(path));
+  const spaceBytes = freeBytes === null ? Number.POSITIVE_INFINITY : Math.max(0, freeBytes - FREE_SPACE_MARGIN_BYTES);
+  const refusal = spaceBytes < limitBytes ? sourceText("error.import.transferNoSpace") : limits.expandedTooLarge;
   return yield* archiveCall(async () => {
     let gone = 0;
     const handle = await open(part, "w");
     try {
-      let pending = Promise.resolve();
-      let error: unknown = null;
-      const zip = new Zip((failure, chunk) => {
-        if (failure) error = failure;
-        else pending = pending.then(() => handle.write(chunk).then(() => undefined));
-      });
-      for (const entry of entries) {
-        let data: Uint8Array;
-        try {
-          data = await entry.read();
-        } catch (cause) {
-          if (!isMissingFileError(cause)) throw cause;
-          gone += 1;
-          continue;
-        }
-        const file = new ZipPassThrough(entry.name);
-        if (entry.executable !== undefined) {
-          file.os = 3;
-          file.attrs = (entry.executable ? 0o100755 : 0o100644) * 0x10000;
-        }
-        zip.add(file);
-        file.push(data, true);
-        await pending;
-        if (error) throw error;
-      }
-      zip.end();
-      await pending;
-      if (error) throw error;
+      const zip = new TransferZipWriter(handle, Math.min(limitBytes, spaceBytes), () => new Error(refusal));
+      for (const entry of entries) if (!(await zip.add(entry))) gone += 1;
+      await zip.finish();
     } finally {
       await handle.close();
     }

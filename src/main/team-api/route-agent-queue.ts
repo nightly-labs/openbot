@@ -135,7 +135,7 @@ export async function routeAgentQueue(
   if (method === "POST" && action === "interrupt") {
     const body = await readJson(request);
     requireListedAgent(agents, agentId);
-    await runCauseEffect(agents.interrupt(agentId, stringField(body, "turnId")));
+    await runCauseEffect(agents.interrupt(agentId, stringField(body, "turnId"), undefined, { dropsQueued: true }));
     return empty(204);
   }
   if (method === "POST" && (action === "retry-turn" || action === "retry-turn/model")) {

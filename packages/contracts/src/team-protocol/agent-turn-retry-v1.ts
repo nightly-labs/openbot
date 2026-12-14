@@ -1,5 +1,6 @@
 import { isAgentModelChoice } from "../ipc-agents";
 import { isTurnRetryOffer } from "../ipc-turn-retry";
+import { copyJsonValue } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import { type AdminDecoder, adminRoute, fields, identifier, type OptionalRouteCodec } from "./admin-wire";
 import { teamRoutePathname } from "./route-pathname";
@@ -14,7 +15,7 @@ export function withAgentTurnRetry(
 ): TeamProtocolV8BaseJsonValue {
   if (!isDynamicRecord(projected) || projected.type !== "error") return projected;
   if (!isDynamicRecord(source) || source.retry === undefined) return projected;
-  if (isTurnRetryOffer(source.retry)) return { ...projected, retry: JSON.parse(JSON.stringify(source.retry)) };
+  if (isTurnRetryOffer(source.retry)) return { ...projected, retry: copyJsonValue(source.retry) };
   if (sending) return projected;
   throw new Error("Invalid agent turn retry.");
 }

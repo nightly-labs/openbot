@@ -1,6 +1,11 @@
 import { integerInRange } from "./ipc-bounded-values";
 import { BROWSER_PROFILE_LIMIT, isBrowserProfileId } from "./ipc-browser-profiles";
-import { isDynamicRecord, isString } from "./runtime-values";
+import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
+import {
+  CLIENT_COMPUTER_ACCESS,
+  CLIENT_COMPUTER_LIMITS,
+  type ClientComputerAccess,
+} from "./team-protocol/client-computer-v1";
 
 export const BROWSER_PROXY_LIMIT = 50;
 export const BROWSER_PROXY_ADDRESS_MAX = 2048;
@@ -321,4 +326,26 @@ export function decodeBrowserComputerSharing(value: unknown): BrowserComputerSha
 
 export function decodeOptionalBrowserComputerSharing(value: unknown): BrowserComputerSharing | null {
   return value === null ? null : decodeBrowserComputerSharing(value);
+}
+
+export interface ComputerAccessSetting {
+  sharing: boolean;
+  access: ClientComputerAccess;
+  name: string;
+}
+
+export function decodeComputerAccessSetting(value: unknown): ComputerAccessSetting {
+  if (
+    !isDynamicRecord(value) ||
+    typeof value.sharing !== "boolean" ||
+    !isOneOf(CLIENT_COMPUTER_ACCESS, value.access) ||
+    typeof value.name !== "string" ||
+    value.name.length > CLIENT_COMPUTER_LIMITS.name * 2
+  )
+    throw new Error("Invalid computer access.");
+  return { sharing: value.sharing, access: value.access, name: value.name };
+}
+
+export function decodeOptionalComputerAccessSetting(value: unknown): ComputerAccessSetting | null {
+  return value === null ? null : decodeComputerAccessSetting(value);
 }

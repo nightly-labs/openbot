@@ -1360,6 +1360,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
@@ -1544,6 +1548,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "{time} にリセット",
   "mobile.server.planLimits.empty": "上限を報告したプロバイダーはまだありません。",
   "mobile.server.planLimits.notReported": "使用量データなし",
+  "mobile.server.planLimits.readFailed": "使用量を読み取れません",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "週間",
@@ -1946,6 +1951,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "上へ移動",
   "mobile.server.dashboard.moveDown": "下へ移動",
   "mobile.server.dashboard.chartUnavailable": "グラフを表示できません。",
+  "mobile.server.dashboard.up": "上昇",
+  "mobile.server.dashboard.down": "下降",
+  "mobile.server.dashboard.flat": "変化なし",
+  "mobile.server.dashboard.trend": "推移",
   "mobile.server.dashboard.autoUpdate": "自動で更新されます",
   "mobile.server.dashboard.autoUpdateFailed": "前回の自動更新に失敗しました",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
@@ -1971,6 +1980,8 @@ export const messages = {
     "Google アプリの呼び出しが停止しました。サーバーのクレジットが残っていません。",
   "mobile.server.googleApps.pricing":
     "このサーバーのすべての Google アプリで、毎月 {free} 回の無料呼び出しを共有します。その後は 1 クレジット = {perCredit} 回です。検索は {search} 回として数えます。",
+  "mobile.server.googleApps.tierNotice":
+    "Google は {date} にこれらのアプリのポリシーを変更します。その日から、無料の呼び出し回数と料金が変わる可能性があります。",
   "mobile.server.googleApps.usageSection": "今月",
   "mobile.server.googleApps.freeCalls": "無料呼び出し",
   "mobile.server.googleApps.ofFree": "{free} 回中 {used} 回",
