@@ -67,6 +67,7 @@ export function useChatMotion(
           cancelAnimation(keyboardHeight);
           cancelAnimation(keyboardProgress);
           keyboardDismissed.set(false);
+          if (keyboardFreeze.get()) scheduleOnRN(releaseSendFreeze);
         } else {
           keyboardDismissed.set(true);
           const timing = {
@@ -102,7 +103,7 @@ export function useChatMotion(
         }
       },
     },
-    [keyboardHeight, keyboardProgress, keyboardDismissed],
+    [keyboardHeight, keyboardProgress, keyboardDismissed, keyboardFreeze, releaseSendFreeze],
   );
   useEffect(() => {
     const subscription = Keyboard.addListener("keyboardDidHide", () => {
@@ -391,10 +392,6 @@ export function useChatMotion(
     const baseline = current.current.lastUserId;
     const first = baseline === null;
     pending.current = { baseline, first, fromLatest: atLatestNow.current };
-    if (keyboardHeight.get() > keyboardOffset && !keyboardDismissed.get()) {
-      sendClosesKeyboard.current = true;
-      keyboardFreeze.set(true);
-    }
     setSendSettling(true);
     landingSend.current += 1;
     setSendLanding(true);
@@ -403,7 +400,13 @@ export function useChatMotion(
       responseOpacity.set(0);
       setResponseVisible(false);
     }
-  }, [firstOpacity, responseOpacity, keyboardHeight, keyboardOffset, keyboardDismissed, keyboardFreeze]);
+  }, [firstOpacity, responseOpacity]);
+  const beginSendClosingKeyboard = useCallback(() => {
+    beginSend();
+    if (keyboardHeight.get() <= keyboardOffset || keyboardDismissed.get()) return;
+    sendClosesKeyboard.current = true;
+    keyboardFreeze.set(true);
+  }, [beginSend, keyboardHeight, keyboardOffset, keyboardDismissed, keyboardFreeze]);
   const cancelSend = useCallback(() => {
     pending.current = null;
     releaseSendFreeze();
@@ -570,6 +573,7 @@ export function useChatMotion(
       onScrollBeginDrag,
       onScrollEndDrag,
       beginSend,
+      beginSendClosingKeyboard,
       cancelSend,
       scrollToLatest,
       pinToLatest,
@@ -612,6 +616,7 @@ export function useChatMotion(
       onScrollBeginDrag,
       onScrollEndDrag,
       beginSend,
+      beginSendClosingKeyboard,
       cancelSend,
       scrollToLatest,
       pinToLatest,

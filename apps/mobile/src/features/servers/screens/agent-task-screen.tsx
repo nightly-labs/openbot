@@ -528,13 +528,9 @@ function AgentTaskChat({
     }
     setDraft("");
     setSendError(null);
-    const answersWithText = answersQuestion && files.length === 0;
-    const startsTurn = activeTurnId === null;
-    const settlesTurn = !answersWithText && !isDraft && startsTurn && ready;
-    if (settlesTurn) motion.beginSend();
     Keyboard.dismiss();
     void haptics.impact();
-    if (answersWithText) {
+    if (answersQuestion && files.length === 0) {
       if (!questionForm.disabled) questionForm.answerText(mentionDraft(text).text);
       return;
     }
@@ -568,7 +564,9 @@ function AgentTaskChat({
       }
       return;
     }
-    if (!settlesTurn) motion.scrollToLatest();
+    const startsTurn = activeTurnId === null;
+    if (startsTurn && ready) motion.beginSend();
+    else motion.scrollToLatest();
     setSending(true);
     const message = taskMessageId([serverId, agentId, taskId, text, files.map((file) => file.id)]);
     try {
