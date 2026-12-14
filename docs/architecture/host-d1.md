@@ -690,9 +690,10 @@ mode. The scan blocks a `write` mode while one remains without a `write` mode pa
 #### Ordered writes in `write` mode
 
 The ordered path runs only when the host truth is on `HOST_DB`. The `hostTruth` option of
-`D1AuthRepository` and of `CompanySignInService` gives that database. No code sets this option yet,
-because `write` is not a valid mode (it runs as `off`). The `write` step sets it. Without the option,
-each function runs its current batch on the main D1, so production does not change. With the option,
+`D1AuthRepository` and of `CompanySignInService` gives that database. The write gate (see
+[Write gate](#write-gate)) sets this option in `request-auth.ts` and in the account deletion cron.
+No configuration sets the gate, so the option is not set in production. Without the option, each
+function runs its current batch on the main D1, so production does not change. With the option,
 these statements use `hostTruth`:
 
 - The statements of the functions below.
@@ -813,7 +814,9 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthDatabase`
 option of `RemoteControlPlane`, gate these writes, as in
 [Ordered writes in `write` mode](#ordered-writes-in-write-mode). The name `hostTruth` of
-`RemoteControlPlane` is already the host truth store. No code sets these options yet. Without them,
+`RemoteControlPlane` is already the host truth store. The write gate sets the `hostTruth` option of
+`HostedServerService` and `BillingService` (`createHostedBilling`). No code sets
+`hostTruthDatabase` of `RemoteControlPlane` yet. Without the options,
 each statement is the same SQL as before on the main D1, so production does not change. With them,
 each function reads the main row first (`auth_sessions` or `billing_subscriptions`), then writes the
 host row on `HOST_DB` with the read values as parameters. Each host-only guard (state, lifecycle
@@ -1100,7 +1103,10 @@ rows of `host_auth_events` at the same age as `remote_auth_events`
 member `host-d1-write`, `HOST_D1_MODE` is not set or empty, and `HOST_DB` is bound. Else it gives
 `null`. The member does not change `hostD1Mode`. No `wrangler.jsonc` and no `.env` file sets it.
 
-Only the cron reads the gate:
+`hostD1Rows(bindings)` gives `hostD1WriteTruth(bindings) ?? hostD1(bindings)`. With the gate off,
+it gives the same `DB` object as `hostD1`, so each call site sends the same SQL to the same database.
+
+These sites read the gate:
 
 - The `*/1` cron passes it to `applyAppsHostChanges`.
 - The retention cron at minute 35 runs `pruneDeliveredHostAuthEvents` on it, after
@@ -1108,14 +1114,46 @@ Only the cron reads the gate:
   functions that this step does not move still write `remote_auth_events`, and old rows from before
   the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
   A host prune failure writes a warning and does not stop the main retention result.
+- The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
+  (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
+  `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.
+- `request-auth.ts` gives it as `hostTruth` to `D1AuthRepository` and `CompanySignInService`, and
+  gives `hostD1Rows` as the host database of account deletion, the hosted site scope, the hosted
+  site service, the unlinked site adoption, `CreditMediaService` and `GoogleAppsCreditService`.
+- `createHostedBilling` (`hosted-billing.ts`) gives it as `hostTruth` to `BillingService` and
+  `HostedServerService`, and gives `hostD1Rows` as the `hosts` database of `BillingService`.
+- The five-minute cron gives `hostD1Rows` to the hosted site cleanup and to the hosted pool read.
+  The account deletion tick gives `hostD1Rows` as its host database and the gate as `hostTruth` of
+  its `D1AuthRepository`.
+- `accountDeletionRemote` reads the memberships of the deleted user from the host database of the
+  deletion, not from the main D1. With the gate off, both are the same `DB` object.
 
-The gate does not set `hostTruthDatabase` of `RemoteControlPlane`. The blockers below are still
-open, so the gate alone is not `write` mode.
+A read that decides a write uses the `HOST_DB` primary: `HOST_DB` is not a D1 session in these
+services, and the bookmarks of the main D1 stay on the main D1. `HostedServerService` keeps its
+own session targets and list cache on its `hosts` database (see
+[Main guard writes in `write` mode](#main-guard-writes-in-write-mode)).
+
+The gate does not set `hostTruthDatabase` of `RemoteControlPlane`, or `hostTruth` of
+`SlackAppService` and `DiscordAppService`. The blockers below are still open, so the gate alone is
+not `write` mode.
 
 Do not set `host-d1-write` before `RemoteControlPlane` gets `hostTruthDatabase` from this same gate.
 With the gate on and `hostTruthDatabase` unset, the control plane writes owner changes to the main
 D1, but `applyAppsHostChanges` reads the owner from `HOST_DB`. A `HOST_DB` copy that is not current
-gives no owner, so the cron deletes the change and the apps keep the old owner.
+gives no owner, so the cron deletes the change and the apps keep the old owner. Also, with the gate
+on, `D1AuthRepository`, `CompanySignInService`, `BillingService` and `HostedServerService` write
+host rows to `HOST_DB`, but `RemoteControlPlane` still writes host rows to the main D1.
+
+`bun run test:host-d1-write-outer-wiring` (`apps/auth-api/scripts/host-d1-write-outer-wiring-e2e.ts`)
+runs the Worker routes and crons of the wired sites with a local main D1 and a local `HOST_DB`:
+the account deletion status, the hosted site scope, adoption and list, Google apps credits, the
+SCIM user change, the hosted server list, the billing state, logout, the five-minute cron and the
+Signal cron. With the gate off, each flow sends the same SQL, in the same order, to the same database as
+the code before this step. The baseline is
+`apps/auth-api/scripts/host-d1-write-outer-wiring.unset.json`; `--write-baseline` writes it again.
+With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1,
+the flows give the same results as with the gate off, and the Signal cron sends the host outbox
+event. The report is `.openbot-build/host-d1-write-outer-wiring/report.json`.
 
 `bun run test:host-d1-auth-event-outbox` runs the two crons with the local D1 adapter. With the gate
 off (no `HOST_DB`; `HOST_DB` with no host member; `HOST_DB` with the production
@@ -1133,7 +1171,9 @@ retry delay and delivered marker. The request flush drains both outboxes. The fu
 `deliverPendingRemoteAuthEvents` and `deliverDueRemoteAuthEvents` take the host outbox as an
 optional argument. With it, they drain the main outbox and, at the same time, move the apps changes
 and drain the host outbox. `authEventsAfter` reads a page from each outbox and merges them in
-`(attempted_at, event_id)` order, so the Signal catch-up sees the events of both.
+`(attempted_at, event_id)` order, so the Signal catch-up sees the events of both. The Signal cron and
+each request flush in `request-auth.ts`, the flush of `SlackAppService` and `DiscordAppService`
+included, pass `HOST_DB` as the host outbox when the write gate is on (see [Write gate](#write-gate)).
 
 ##### Switch
 
@@ -1301,9 +1341,29 @@ Still blocked:
   outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
   `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
   `#activeMembersChanged`.
-- The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
-  `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
-  each mode. The mode switch changes this wiring.
+- The other reads that read only host tables on the main D1: the invite read of
+  `emailableInvite`, the `remote_hosts` read of `validateResumeClaimsBatch`, the membership read of
+  `issueWatchTicket`, the Slack route reads of `issueSlackRoute` and `validateSlackRoute`, the
+  webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`, the first chat read of
+  `validateTelegramRoute` and the owner hosts read of `#ownerHostsChanged`. No join blocks them.
+  They were not in the scope of the read change. In `write` mode, a row that a function writes to
+  `HOST_DB` is not in these reads until they read `HOST_DB`.
+- The host statements of the wired services that still use the main D1 with the gate on. Each
+  one must move to the host database of its service before `write` mode:
+  - `CompanySignInService`: the connection and domain reads and writes on `#database`
+    (`company_sign_in_connections`, `company_sign_in_domains`), the `company_sign_in_users` writes
+    in the batches of the SCIM user change, and the `remote_memberships` read of the join path.
+    These statements are in batches or joins with main tables (`users`, `auth_sessions`), so a
+    move needs a split of each batch.
+  - `CreditMediaService` and `CreditSpending`: the owner reads of `remote_hosts`
+    (`serverOwnerStatement`, `#withAccounts`) use `#database`, not the `hosts` database. The
+    spender checks already use `hosts`.
+  - The five-minute cron deletes old `remote_sessions` rows on the main D1
+    (`pruneExpiredRemoteSessions`). The host copy of these rows has no prune yet.
+  - The account deletion calls `RemoteControlPlane` to remove the owned hosts and the memberships,
+    so these writes go to the main D1 until `RemoteControlPlane` gets `hostTruthDatabase`.
+  - `SlackAppService` and `DiscordAppService` get no `hostTruth`, and the `D1AuthRepository` of
+    `account-live-object.ts` and of the contact message route gets no `hostTruth`.
 
 The read after the batch of the owner transfer create (`#ownerTransfer`) uses `HOST_DB` when the
 option is set. Without the option it reads as before. This list comes from the review, from the
@@ -1314,9 +1374,6 @@ Open points for the step that sets the option:
 
 - The host drain gives no account-live bookmark (`null`). This step did not confirm that the host
   drain does not need one.
-- The production flush of `SlackAppService` and `DiscordAppService` (`request-auth.ts`) calls
-  `deliverPendingRemoteAuthEvents` without `hostOutbox`. When that step sets `hostTruth`, the flush
-  must pass `hostOutbox` too. Otherwise the events of these functions wait for the cron drain.
 
 ##### Left on the main D1
 
@@ -1386,8 +1443,8 @@ nothing.
 
 `sweepRevokedAccountRemoteSessions` (`remote-control-plane.ts`) ends open `HOST_DB` remote sessions
 whose account session is revoked or deleted on the main D1. `deliverDueRemoteAuthEvents` runs it in
-the cron (each minute) only when it gets the host outbox. Production does not pass the host outbox
-yet, so the sweep does not run. Each tick:
+the cron (each minute) only when it gets the host outbox. The cron passes the host outbox only when
+the write gate is on, so the sweep does not run while the gate is off. Each tick:
 
 1. Reads the cursor from `host_account_revoke_sweep`.
 2. Reads at most `ACCOUNT_REVOKE_SWEEP_LIMIT` (50) open remote sessions after the cursor, in
