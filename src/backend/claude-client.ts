@@ -2578,6 +2578,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return yield* exit.pipe(Effect.as(false));
   });
 
+  holdsPreparedCompaction(threadId: string): boolean {
+    return this.#prepared.get(threadId)?.ready === true;
+  }
+
   readonly discardPreparedCompaction = Effect.fn("ClaudeAgentClient.discardPreparedCompaction")(function* (
     this: ClaudeAgentClient,
     threadId: string,

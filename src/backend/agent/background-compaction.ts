@@ -59,7 +59,11 @@ export class BackgroundCompaction {
   }
 
   ready(threadId: string): boolean {
-    return this.#threads.get(threadId)?.phase === "ready";
+    const preparation = this.#threads.get(threadId);
+    if (preparation?.phase !== "ready" || !preparation.client.applyPreparedCompaction) return false;
+    if (preparation.client.holdsPreparedCompaction?.(threadId) !== false) return true;
+    preparation.phase = "tried";
+    return false;
   }
 
   adopted(threadId: string): void {

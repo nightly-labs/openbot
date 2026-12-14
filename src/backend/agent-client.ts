@@ -74,6 +74,7 @@ export interface AgentClient {
     externalThreadId: string,
     requested: boolean,
   ): Effect.Effect<AppliedCompaction | null, ProviderClientOperationError>;
+  holdsPreparedCompaction?(externalThreadId: string): boolean;
   start(): void;
   stop(): Effect.Effect<void, ProviderClientOperationError>;
   markTurnsStoppedForShutdown?(): void;
