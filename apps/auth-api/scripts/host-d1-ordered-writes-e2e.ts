@@ -267,11 +267,11 @@ function companyPair(ordered: boolean): CompanyPair {
   return { main, host, service };
 }
 
-function scimCreate(pair: CompanyPair) {
+function scimCreate(pair: CompanyPair, active = true) {
   return Effect.runPromiseExit(
     pair.service.scimCreate(
       { hostId: "company", actorUserId: "owner" },
-      { email: COMPANY_EMAIL, externalId: "external-1", active: true },
+      { email: COMPANY_EMAIL, externalId: "external-1", active },
     ),
   );
 }
@@ -322,10 +322,32 @@ async function scimCreateRetry() {
   );
 }
 
+async function scimCreateInactive() {
+  const batchPair = companyPair(false);
+  const batch = await scimCreate(batchPair, false);
+  const batchRows = companyRows(batchPair);
+  const pair = companyPair(true);
+  const ordered = await scimCreate(pair, false);
+  const orderedRows = companyRows(pair);
+  const onMain = rows(pair.main, "SELECT host_id FROM company_sign_in_users");
+  check(
+    "scimCreate with active false writes the inactive company user on HOST_DB only, with the same rows as the batch path",
+    Exit.isSuccess(batch) &&
+      Exit.isSuccess(ordered) &&
+      ordered.value.active === false &&
+      orderedRows.companyUsers.length === 1 &&
+      orderedRows.companyUsers[0]?.active === 0 &&
+      onMain.length === 0 &&
+      same(orderedRows, batchRows),
+    { batch: Exit.isSuccess(batch), ordered: Exit.isSuccess(ordered), orderedRows, batchRows, onMain },
+  );
+}
+
 await mobileHappyPath();
 await linkHostWriteFails();
 await ticketReadsHostTruth();
 await scimCreateRetry();
+await scimCreateInactive();
 
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);

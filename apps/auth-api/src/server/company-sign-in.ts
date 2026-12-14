@@ -712,7 +712,7 @@ export class CompanySignInService {
       }
     }
     yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
            VALUES (?, ?, NULL, ?, ?)
@@ -812,7 +812,7 @@ export class CompanySignInService {
     }
     const userId = yield* this.#accountFor(metadata.issuer, identity);
     const inactive = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0")
         .bind(flow.host_id, userId)
         .first<{ found: number }>(),

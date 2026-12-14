@@ -1043,40 +1043,28 @@ export class D1AuthRepository implements AuthRepository {
         : null;
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
       const tokenHash = yield* storeHash(input.session.token);
-      const [created, registered, , , consumed] = yield* storeCall(() =>
-        this.#hostTruth
-          ? database.batch([
-              database
-                .prepare(
-                  `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+      const createSession = this.#hostTruth
+        ? database
+            .prepare(
+              `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
                SELECT ?, user_id, ?, ?, ?, ?
                FROM team_auth_tickets
                WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ? AND user_id = ?`,
-                )
-                .bind(
-                  input.session.id,
-                  tokenHash,
-                  input.session.expiresAt,
-                  input.now,
-                  input.now,
-                  input.ticketHash,
-                  input.serverId,
-                  input.now,
-                  binding.user_id,
-                ),
-              ...mobileSessionStatements(database, input, null),
-              database
-                .prepare(
-                  `UPDATE team_auth_tickets SET consumed_at = ?
-               WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ?`,
-                )
-                .bind(input.now, input.ticketHash, input.serverId, input.now),
-              sessionDirectoryEntry(database, "auth", tokenHash),
-            ])
-          : database.batch([
-              database
-                .prepare(
-                  `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+            )
+            .bind(
+              input.session.id,
+              tokenHash,
+              input.session.expiresAt,
+              input.now,
+              input.now,
+              input.ticketHash,
+              input.serverId,
+              input.now,
+              binding.user_id,
+            )
+        : database
+            .prepare(
+              `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
            SELECT ?, user_id, ?, ?, ?, ?
            FROM team_auth_tickets
            WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ?
@@ -1085,27 +1073,30 @@ export class D1AuthRepository implements AuthRepository {
                WHERE h.host_id = team_auth_tickets.mobile_host_id
                  AND h.owner_user_id = team_auth_tickets.user_id AND h.device_public_key = ?
              ))`,
-                )
-                .bind(
-                  input.session.id,
-                  tokenHash,
-                  input.session.expiresAt,
-                  input.now,
-                  input.now,
-                  input.ticketHash,
-                  input.serverId,
-                  input.now,
-                  binding.device_public_key,
-                ),
-              ...mobileSessionStatements(database, input, null),
-              database
-                .prepare(
-                  `UPDATE team_auth_tickets SET consumed_at = ?
+            )
+            .bind(
+              input.session.id,
+              tokenHash,
+              input.session.expiresAt,
+              input.now,
+              input.now,
+              input.ticketHash,
+              input.serverId,
+              input.now,
+              binding.device_public_key,
+            );
+      const [created, registered, , , consumed] = yield* storeCall(() =>
+        database.batch([
+          createSession,
+          ...mobileSessionStatements(database, input, null),
+          database
+            .prepare(
+              `UPDATE team_auth_tickets SET consumed_at = ?
            WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ?`,
-                )
-                .bind(input.now, input.ticketHash, input.serverId, input.now),
-              sessionDirectoryEntry(database, "auth", tokenHash),
-            ]),
+            )
+            .bind(input.now, input.ticketHash, input.serverId, input.now),
+          sessionDirectoryEntry(database, "auth", tokenHash),
+        ]),
       );
       yield* this.#truthChanged([binding.user_id], input.now);
       if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || consumed?.meta.changes !== 1) return null;
