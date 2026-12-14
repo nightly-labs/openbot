@@ -1091,6 +1091,49 @@ async function credentialCopyReadsHostReplica() {
   );
 }
 
+function copyHost(database: DatabaseSync, hostId: string) {
+  database.exec("CREATE TEMP TABLE copied_host AS SELECT * FROM remote_hosts WHERE 0");
+  database.prepare("INSERT INTO copied_host SELECT * FROM remote_hosts WHERE host_id = ?").run(HOST);
+  database.prepare("UPDATE copied_host SET host_id = ?, machine_token_hash = ?").run(hostId, `hash-${hostId}`);
+  database.exec("INSERT INTO remote_hosts SELECT * FROM copied_host; DROP TABLE copied_host");
+}
+
+function otherHostResumeClaims(database: DatabaseSync, hostId: string): RemoteResumeClaims {
+  return { ...hostResumeClaims(database), sessionId: `host-${hostId}`, hostId, membershipId: `${hostId}:host` };
+}
+
+async function credentialCopyKeepsBatchAccountReplica() {
+  const { target } = await hostOnly(true);
+  const otherHost = "host-write-reads-credential";
+  copyHost(target.host, otherHost);
+  seedSession(target.host, COPY_SESSION);
+  const hostState = keptHostState();
+  const plane = () => target.plane({ write: true, hostState });
+  const credentialOnly = otherHostResumeClaims(target.host, otherHost);
+  const filledCredential = await attempt(plane().validateResumeClaimsBatch([credentialOnly]));
+  const filledSession = await attempt(
+    plane().validateResumeClaimsBatch([hostResumeClaims(target.host), sessionResumeClaims(COPY_SESSION)]),
+  );
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const mainBefore = target.mainBookmarks?.opened.length ?? 0;
+  const mixed = await attempt(plane().validateResumeClaimsBatch([credentialOnly, sessionResumeClaims(COPY_SESSION)]));
+  const mainOpened = (target.mainBookmarks?.opened ?? []).slice(mainBefore);
+  check(
+    "host copy batch in write mode with a credential-only copy: the session owner read keeps the main D1 bookmark of the session copy",
+    filledCredential.ok &&
+      filledSession.ok &&
+      mixed.ok &&
+      mainOpened.some((opened) => opened.startsWith(`${MAIN_BOOKMARK_RANGE}-`)) &&
+      !mainOpened.includes("first-primary"),
+    {
+      filledCredential: filledCredential.ok ? filledCredential.value : filledCredential.code,
+      filledSession: filledSession.ok ? filledSession.value : filledSession.code,
+      mixed: mixed.ok ? mixed.value : mixed.code,
+      mainOpened,
+    },
+  );
+}
+
 async function unsetFlow() {
   const target = world();
   const plane = target.plane();
@@ -1251,6 +1294,7 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
 const separateScenarios: [string, () => Promise<void>][] = [
   ["host copy bookmarks (write mode)", hostCopyBookmarksStaySeparate],
   ["host credential copy replica read (write mode)", credentialCopyReadsHostReplica],
+  ["host credential copy in a batch (write mode)", credentialCopyKeepsBatchAccountReplica],
 ];
 
 await mkdir(OUT, { recursive: true });

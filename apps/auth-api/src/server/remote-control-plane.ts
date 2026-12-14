@@ -1269,9 +1269,19 @@ function newerHostCopyRead(current: HostCopyRead | null, next: HostCopyRead): Ho
   return newerAccountBookmark(current, next) ?? next;
 }
 
-function newerReplicaReads(current: HostCopyReplicaReads | null, next: HostCopyReplicaReads): HostCopyReplicaReads {
+interface JoinedReplicaReads {
+  account: HostCopyRead | null;
+  hosts: D1SessionBookmark;
+}
+
+function newerReplicaReads(
+  current: JoinedReplicaReads | null,
+  next: HostCopyReplicaReads,
+  account: boolean,
+): JoinedReplicaReads {
+  const currentAccount = current?.account ?? null;
   return {
-    account: newerHostCopyRead(current?.account ?? null, next.account),
+    account: account ? newerHostCopyRead(currentAccount, next.account) : currentAccount,
     hosts: newerAccountBookmark(current?.hosts ?? null, next.hosts) ?? next.hosts,
   };
 }
@@ -7133,12 +7143,13 @@ export class RemoteControlPlane {
     const copies: HostCopies = { hosts: new Map(), sessions: new Map(), listings: new Map() };
     const replicaMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
     const primaryMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
-    let replicaReads: HostCopyReplicaReads | null = null;
+    let replicaReads: JoinedReplicaReads | null = null;
     for (const [index, [hostId, request]] of entries.entries()) {
       const snapshot = snapshots[index];
       const stored = snapshotReads(dependencies, snapshot);
       const misses = stored ? replicaMisses : primaryMisses;
       const missedBefore = misses.hosts.length + misses.sessions.length + misses.listings.length;
+      const accountMissedBefore = misses.sessions.length + misses.listings.length;
       const credential = snapshot?.credential;
       if (request.credential && hostCopyFresh(credential, now)) copies.hosts.set(hostId, credential.value);
       else if (request.credential) misses.hosts.push(hostId);
@@ -7151,13 +7162,22 @@ export class RemoteControlPlane {
         else misses.sessions.push(sessionId);
       }
       const missed = misses.hosts.length + misses.sessions.length + misses.listings.length > missedBefore;
-      if (stored && missed) replicaReads = newerReplicaReads(replicaReads, stored);
+      const accountMissed =
+        !dependencies.hostTruthDatabase || misses.sessions.length + misses.listings.length > accountMissedBefore;
+      if (stored && missed) replicaReads = newerReplicaReads(replicaReads, stored, accountMissed);
     }
     const truthHosts = yield* this.#truthHosts([...replicaMisses.hosts, ...primaryMisses.hosts]);
     replicaMisses.hosts = replicaMisses.hosts.filter((hostId) => !truthHosts.has(hostId));
     primaryMisses.hosts = primaryMisses.hosts.filter((hostId) => !truthHosts.has(hostId));
     const replica =
-      replicaReads === null ? NO_HOST_COPY_ROWS : yield* hostCopyRows(dependencies, replicaReads, replicaMisses, now);
+      replicaReads === null
+        ? NO_HOST_COPY_ROWS
+        : yield* hostCopyRows(
+            dependencies,
+            { account: replicaReads.account ?? "first-primary", hosts: replicaReads.hosts },
+            replicaMisses,
+            now,
+          );
     const recheck = joinedHostCopyMisses(primaryMisses, unreadHostCopies(replicaMisses, replica));
     const primary = hasHostCopyMisses(recheck)
       ? yield* hostCopyRows(dependencies, PRIMARY_HOST_COPY_READS, recheck, now)
