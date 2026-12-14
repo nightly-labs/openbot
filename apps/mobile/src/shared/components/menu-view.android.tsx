@@ -43,6 +43,7 @@ import MailOpen from "lucide-react-native/icons/mail-open";
 import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
+import Pause from "lucide-react-native/icons/pause";
 import Pencil from "lucide-react-native/icons/pencil";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
@@ -128,6 +129,7 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   pin: Pin,
   "pin.slash": PinOff,
   pencil: Pencil,
+  pause: Pause,
   play: Play,
   plus: Plus,
   "plus.circle": CirclePlus,
