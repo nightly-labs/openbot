@@ -74,7 +74,10 @@ export class ClientBrowserHub implements ClientBrowser {
   setPresence(memberId: string, sessionId: string, presence: ClientBrowserPresence): void {
     const current = this.#presence.get(sessionId);
     if (!presence.sharing || (current && current.memberId !== memberId)) this.sessionEnded(sessionId);
-    if (!presence.sharing) return;
+    if (!presence.sharing) {
+      this.#droppedUntil.delete(memberId);
+      return;
+    }
     const kept = this.#presence.get(sessionId);
     if (kept) clearTimeout(kept.expiry);
     const expiry = setTimeout(() => this.sessionEnded(sessionId), this.#timing.presenceMs);
