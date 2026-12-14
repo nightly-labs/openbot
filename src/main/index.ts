@@ -873,6 +873,7 @@ function registerIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   promptSuggestions,
+  voiceAudio,
   mediaApprovalCredits,
   googleAppsUsage,
   creditAsks,
@@ -1013,6 +1014,8 @@ function registerIpcHandlers({
     ...browserDockIpcHandlers({ browserDock }),
     ...computerUseIpcHandlers({
       cuaDriver,
+      hasScreenRecordingAccess: () =>
+        process.platform === "darwin" && systemPreferences.getMediaAccessStatus("screen") === "granted",
       openExternal: (url) => shell.openExternal(url),
       permissionHelp: computerUsePermissionHelp,
     }),
@@ -1201,6 +1204,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       promptSuggestions,
+      voiceAudio,
       mediaApprovalCredits,
       googleAppsUsage,
       contextCompactionSizes,
@@ -1282,6 +1286,7 @@ function registerIpcHandlers({
       }),
       openExternal: openLink,
       modelVisibility,
+      voiceAudio,
       closeChatNotifications,
       creditAsks,
       recapTimeZone: () => serverTimezone.get().timezone ?? "UTC",

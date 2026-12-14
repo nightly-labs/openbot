@@ -486,6 +486,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} blocked this message because of its safety rules. If {provider} also blocks your next messages, start a new chat.",
   "error.provider.codexAudioRefused":
     "This model cannot listen to audio, so it did not accept the sound in this chat. OpenBot started a new Codex session with the chat history. To continue, send your request again and ask the agent to work without the sound. To check sound, select a model that can listen to audio in the agent's model menu.",
+  "error.provider.codexAudioUnreadable":
+    "The model could not read the sound in this chat. OpenBot started a new Codex session with the chat history. Try again. If you sent a sound file, send a different one.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex could not load the settings of your ChatGPT account, so the agent stopped. Try again. If it stops again, select Reconnect for ChatGPT in Server settings → Providers.",
   "error.provider.imageTooSmall":

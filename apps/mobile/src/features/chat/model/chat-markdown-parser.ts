@@ -167,6 +167,12 @@ function continueParse(body: string, previous: { body: string; tokens: TokensLis
 const MAX_CACHED_BODIES = 600;
 const parsedBodies = new Map<string, ReturnType<typeof parseChatMarkdown>>();
 
+export function preloadChatMarkdown(body: string): boolean {
+  if (parsedBodies.has(body)) return false;
+  parseFinishedChatMarkdown(body);
+  return true;
+}
+
 export function parseFinishedChatMarkdown(body: string) {
   const cached = parsedBodies.get(body);
   if (cached) {

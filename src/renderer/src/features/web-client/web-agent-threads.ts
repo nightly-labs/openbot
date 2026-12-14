@@ -1,5 +1,5 @@
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
-import type { ConversationSnapshot } from "@openbot/contracts/ipc";
+import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import { AGENT_QUEUE_TASK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
@@ -58,11 +58,19 @@ import type { WebWorkspace } from "./web-client-context";
 export function withoutPreviewUrls(snapshot: ConversationSnapshot): ConversationSnapshot {
   return {
     ...snapshot,
-    messages: snapshot.messages.map((message) =>
-      message.attachments
-        ? { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
-        : message,
-    ),
+    messages: snapshot.messages.map(withoutMessagePreviewUrls),
+  };
+}
+
+function withoutMessagePreviewUrls(message: ConversationMessage): ConversationMessage {
+  const { voiceRecording, ...rest } = message;
+  if (!message.attachments && !voiceRecording) return message;
+  return {
+    ...rest,
+    ...(message.attachments
+      ? { attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
+      : {}),
+    ...(voiceRecording ? { voiceRecording: { ...voiceRecording, previewUrl: null } } : {}),
   };
 }
 

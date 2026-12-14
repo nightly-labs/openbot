@@ -625,6 +625,7 @@ export const messages = defineMessages("mobile.server", {
     "How many agent threads can run at the same time on this server. More threads use more memory.",
   "mobile.server.settings.turnLimitAutomatic": "Automatic ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatic (no limit)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatic",
   "mobile.server.settings.turnLimitUnlimited": "Unlimited",
   "mobile.server.settings.turnLimitsLoadFailed": "Could not load the thread limits of this server.",
   "mobile.server.settings.turnLimitsSaveFailed": "Could not save the thread limit. Try again.",

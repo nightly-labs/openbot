@@ -653,6 +653,7 @@ export const messages = {
     "Wie viele Agent-Threads auf diesem Server gleichzeitig laufen können. Mehr Threads brauchen mehr Arbeitsspeicher.",
   "mobile.server.settings.turnLimitAutomatic": "Automatisch ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatisch (kein Limit)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatisch",
   "mobile.server.settings.turnLimitUnlimited": "Kein Limit",
   "mobile.server.settings.turnLimitsLoadFailed": "Die Thread-Limits dieses Servers konnten nicht geladen werden.",
   "mobile.server.settings.turnLimitsSaveFailed":

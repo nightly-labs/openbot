@@ -295,6 +295,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Başlık adları boşluk veya : ( ) / gibi simgeler içeremez. Authorization gibi bir ad kullanın ve anahtarı ya da belirteci Değer alanına girin.",
   "error.backend.mcpServerNoAnswer": "Sunucudan {seconds} saniye içinde yanıt gelmedi.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Sunucudan {seconds} saniye içinde yanıt gelmedi. Yazdığı: {detail}",
   "error.backend.mcpSignInNotAccepted": "Sunucu bu girişi kabul etmedi.",
   "error.backend.mcpSignInGrantRefused":
     "Sunucu oturum açmayı kabul etmedi. Yeniden oturum açın. Sorun devam ederse hesabınızın bu uygulamayla aynı sitede veya bölgede olduğundan emin olun.",

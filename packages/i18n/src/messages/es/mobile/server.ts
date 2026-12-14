@@ -642,6 +642,7 @@ export const messages = {
     "Cuántos hilos de agentes pueden ejecutarse a la vez en este servidor. Más hilos usan más memoria.",
   "mobile.server.settings.turnLimitAutomatic": "Automático ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automático (sin límite)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automático",
   "mobile.server.settings.turnLimitUnlimited": "Sin límite",
   "mobile.server.settings.turnLimitsLoadFailed": "No se pudieron cargar los límites de hilos de este servidor.",
   "mobile.server.settings.turnLimitsSaveFailed": "No se pudo guardar el límite de hilos. Inténtalo de nuevo.",

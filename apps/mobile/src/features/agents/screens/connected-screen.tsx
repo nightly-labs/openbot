@@ -131,7 +131,6 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
-  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -592,7 +591,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
+    const aside = chatOrder === "unread-group" ? unread : null;
     return [
       ...mobileWaitingItems(
         layout,

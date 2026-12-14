@@ -172,6 +172,7 @@ import {
   getHostTimezone,
   getHostUpdateEarlyAccess,
   getHostUpdateStatus,
+  getHostVoiceAudio,
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
@@ -195,6 +196,7 @@ import {
   setHostTimezone,
   setHostUpdateEarlyAccess,
   setHostUpdateSettings,
+  setHostVoiceAudio,
   startHostUpdate,
   stopHostBackgroundProcess,
   updateAgentAdminSettings,
@@ -427,6 +429,7 @@ import type { HostProviderEnvironmentCalls } from "../settings/provider-environm
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
+import type { HostVoiceAudioCalls } from "../settings/provider-voice-audio";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -1524,6 +1527,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       };
     },
     githubConnector: githubPort,
+    hostId: () => workspace.state.host?.hostId,
     attachmentMedia: runtime.attachmentMedia,
     previewMedia: workflowPreviews,
     download: (attachmentId) => workspace.runtime.download(attachmentId),
@@ -2221,6 +2225,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostPromptSuggestions(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
+  };
+  const hostVoiceAudioCalls: HostVoiceAudioCalls = {
+    getVoiceAudio: async (serverId) =>
+      runTeamEffect(getHostVoiceAudio(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setVoiceAudio: async (change, serverId) =>
+      runTeamEffect(setHostVoiceAudio(hostRequest(serverId), change).pipe(Effect.mapError((error) => error.cause))),
   };
   const hostClaudeUserSetupCalls: HostClaudeUserSetupCalls = {
     getClaudeUserSetup: (serverId) =>
@@ -4393,6 +4403,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
+                        voiceAudio={{ calls: hostVoiceAudioCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
@@ -4871,12 +4882,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId) => {
+                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId, voiceRecordingDraftId) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId);
+                    return workspace.send(id, text, attachments, replyTo, clientMessageId, voiceRecordingDraftId);
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

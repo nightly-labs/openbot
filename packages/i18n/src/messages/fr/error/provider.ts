@@ -519,6 +519,8 @@ export const messages = {
     "{provider} a bloqué ce message à cause de ses règles de sécurité. Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
   "error.provider.codexAudioRefused":
     "Ce modèle ne peut pas écouter l’audio, il n’a donc pas accepté le son de ce chat. OpenBot a démarré une nouvelle session Codex avec l’historique du chat. Pour continuer, renvoyez votre demande et demandez à l’agent de travailler sans le son. Pour vérifier le son, choisissez dans le menu des modèles de l’agent un modèle qui peut écouter l’audio.",
+  "error.provider.codexAudioUnreadable":
+    "Le modèle n’a pas pu lire le son de ce chat. OpenBot a démarré une nouvelle session Codex avec l’historique du chat. Réessayez. Si vous avez envoyé un fichier audio, envoyez-en un autre.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex n’a pas pu charger les réglages de votre compte ChatGPT, l’agent s’est donc arrêté. Réessayez. S’il s’arrête encore, sélectionnez Reconnecter pour ChatGPT dans Réglages du serveur → Fournisseurs.",
   "error.provider.imageTooSmall":

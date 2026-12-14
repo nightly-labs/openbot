@@ -16,8 +16,8 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
-import { type ServerRowState, serverRowState } from "@/features/workspace/model/server-row-state";
-import type { MobileWorkspaceState, ServerChecks } from "@/features/workspace/model/workspace-types";
+import { serverRowState } from "@/features/workspace/model/server-row-state";
+import type { ServerChecks } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
@@ -100,15 +100,6 @@ function withDefaults(overview: AgentDefaultsOverview, input: UpdateAgentDefault
 }
 
 const permits = (serverId: string) => (checks: ServerChecks) => checks.canManageAgentDefaults(serverId);
-
-export function agentDefaultsServers(
-  workspace: Pick<MobileWorkspaceState, "knownServerChecks" | "servers"> & ServerChecks,
-): { serverId: string; state: Exclude<ServerRowState, "hidden"> }[] {
-  return workspace.servers.flatMap((server) => {
-    const state = serverRowState(workspace, server.id, permits(server.id));
-    return state === "hidden" ? [] : [{ serverId: server.id, state }];
-  });
-}
 
 export interface AgentDefaultsRow {
   agent: MobileAgent;

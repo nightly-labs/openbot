@@ -647,6 +647,7 @@ export const messages = {
     "Le nombre de fils d’agents qui peuvent s’exécuter en même temps sur ce serveur. Plus de fils utilisent plus de mémoire.",
   "mobile.server.settings.turnLimitAutomatic": "Automatique ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatique (sans limite)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatique",
   "mobile.server.settings.turnLimitUnlimited": "Sans limite",
   "mobile.server.settings.turnLimitsLoadFailed": "Impossible de charger les limites de fils de ce serveur.",
   "mobile.server.settings.turnLimitsSaveFailed": "Impossible d’enregistrer la limite de fils. Réessayez.",

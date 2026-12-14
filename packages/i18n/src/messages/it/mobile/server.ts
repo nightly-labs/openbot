@@ -649,6 +649,7 @@ export const messages = {
     "Quanti thread degli agenti possono essere eseguiti contemporaneamente su questo server. Più thread usano più memoria.",
   "mobile.server.settings.turnLimitAutomatic": "Automatico ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatico (nessun limite)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatico",
   "mobile.server.settings.turnLimitUnlimited": "Nessun limite",
   "mobile.server.settings.turnLimitsLoadFailed": "Impossibile caricare i limiti dei thread di questo server.",
   "mobile.server.settings.turnLimitsSaveFailed": "Impossibile salvare il limite di thread. Riprova.",

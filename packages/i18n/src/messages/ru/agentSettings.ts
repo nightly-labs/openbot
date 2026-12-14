@@ -281,6 +281,9 @@ export const messages = {
     many: "настроено: {count}",
     other: "настроено: {count}",
   },
+  "agentSettings.checkIn.label": "Проверяет сам",
+  "agentSettings.checkIn.routineName": "Проверка",
+  "agentSettings.checkIn.failed": "Не удалось изменить проверку. Повторите попытку.",
   "agentSettings.runtime.workspaceNote":
     "Режим «Рабочее пространство» ограничивает запись рабочим пространством агента, общей папкой и временными папками. Чтение и сеть остаются доступны.",
   "agentSettings.runtime.workspaceEnforcedCommand":

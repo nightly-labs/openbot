@@ -2,7 +2,12 @@ import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import type { MobileChannelStore } from "@/features/channels/model/channel-store";
-import { usePushNotificationPreference } from "@/features/settings/model/push-notifications";
+import {
+  effectiveServerNotificationSetting,
+  mutedAgentIds,
+  useSyncedNotificationLevels,
+} from "@/features/settings/model/notification-levels";
+import { mutedUntil, usePushNotificationPreference } from "@/features/settings/model/push-notifications";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/workspace-store";
 import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspace-store";
@@ -59,6 +64,12 @@ export function AppBadgeSync({ servers, serversReady, agents, preferences }: App
       .split("\n")
       .filter(Boolean)
       .map((serverId) => channelStore.subscribe(serverId, schedule));
+    const stopPreference = usePushNotificationPreference.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) schedule();
+    });
+    const stopLevels = useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) schedule();
+    });
     const appState = AppState.addEventListener("change", (state) => {
       sent = null;
       if (state === "active") schedule();
@@ -67,6 +78,8 @@ export function AppBadgeSync({ servers, serversReady, agents, preferences }: App
     return () => {
       if (scheduleRef.current === schedule) scheduleRef.current = null;
       appState.remove();
+      stopPreference();
+      stopLevels();
       stopLive();
       for (const stop of stopChannels) stop();
       if (timer) clearTimeout(timer);
@@ -89,12 +102,19 @@ function unreadTotal({
   const { unreadAgentIds, unreadCounts } = liveState.get();
   if (agents.length > 0 && Object.keys(unreadCounts).length === 0) return null;
   const unread = new Set(unreadAgentIds);
+  const preference = usePushNotificationPreference.getState();
+  const synced = useSyncedNotificationLevels.getState().servers;
+  const now = Date.now();
   let total = 0;
   for (const server of servers) {
+    const setting = effectiveServerNotificationSetting(preference, synced[server.id], server.id);
+    if (setting.level === "nothing" || mutedUntil(setting, now) === Number.POSITIVE_INFINITY) continue;
+    const muted = mutedAgentIds(synced[server.id]);
     const hidden = new Set(preferences[server.id]?.hidden ?? []);
     const hiddenChannels = new Set(preferences[server.id]?.hiddenChannels ?? []);
     for (const agent of agents) {
       if (agent.serverId !== server.id || hidden.has(agent.id) || !unread.has(agent.id)) continue;
+      if (muted.has(agent.id)) continue;
       total += Math.max(1, unreadCounts[agent.id] ?? 1);
     }
     const channels = channelStore.peek(server.id);

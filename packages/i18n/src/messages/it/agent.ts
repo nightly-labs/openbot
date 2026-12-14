@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Nascondi dettagli",
   "agent.screenAsk.shortcut": "Fai clic sui tasti per impostare una scorciatoia che funzioni in tutte le app.",
   "agent.screenAsk.taken": "{shortcut} non è disponibile. Prova un’altra scorciatoia.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} non apre OpenBot",
+  "agent.screenAsk.takenNotice.description":
+    "Un’altra app usa {shortcut}. Scegli un’altra scorciatoia per chiedere dello schermo.",
+  "agent.screenAsk.takenNotice.action": "Scegli scorciatoia",
   "agent.screenAsk.permission":
     "In Impostazioni di Sistema, consenti a OpenBot di registrare lo schermo. Poi esci da OpenBot e riaprilo.",
   "agent.dock.label": "Dock degli agenti",

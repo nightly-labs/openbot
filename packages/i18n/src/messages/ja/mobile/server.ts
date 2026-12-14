@@ -635,6 +635,7 @@ export const messages = {
     "このサーバーで同時に実行できるエージェントのスレッド数です。スレッドが多いほどメモリーを多く使います。",
   "mobile.server.settings.turnLimitAutomatic": "自動 ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "自動 (上限なし)",
+  "mobile.server.settings.turnLimitAutomaticShort": "自動",
   "mobile.server.settings.turnLimitUnlimited": "上限なし",
   "mobile.server.settings.turnLimitsLoadFailed": "このサーバーのスレッド上限を読み込めませんでした。",
   "mobile.server.settings.turnLimitsSaveFailed": "スレッド上限を保存できませんでした。もう一度お試しください。",

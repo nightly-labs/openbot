@@ -641,6 +641,7 @@ export const messages = {
     "Bu sunucuda aynı anda kaç ajan mesaj dizisinin çalışabileceği. Daha fazla dizi daha fazla bellek kullanır.",
   "mobile.server.settings.turnLimitAutomatic": "Otomatik ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Otomatik (sınırsız)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Otomatik",
   "mobile.server.settings.turnLimitUnlimited": "Sınırsız",
   "mobile.server.settings.turnLimitsLoadFailed": "Bu sunucunun mesaj dizisi sınırları yüklenemedi.",
   "mobile.server.settings.turnLimitsSaveFailed": "Mesaj dizisi sınırı kaydedilemedi. Tekrar deneyin.",
