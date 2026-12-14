@@ -2602,7 +2602,10 @@ export class AttentionRegistry {
           : { connected: true, logins };
     const shown =
       closedVault && logins !== null
-        ? { ...answer, next: answer.next ? `${closedVault} ${answer.next}` : closedVault }
+        ? {
+            ...answer,
+            next: `${closedVault} ${answer.next ?? "The listed logins are from the other password managers: use one when it is the account for the task."}`,
+          }
         : answer;
     const result: DynamicToolResult = {
       success: true,
