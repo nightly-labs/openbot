@@ -568,6 +568,8 @@ export const messages = {
   "error.backend.browserPreviewPageChanged":
     "De browserpagina is gewijzigd tijdens de voorvertoning. Probeer het opnieuw.",
   "error.backend.browserInputProtected": "Browserinvoer is beveiligd tijdens de verificatie.",
+  "error.backend.browserScreenshotViewportCut":
+    "De schermafbeelding kon niet de hele geëmuleerde viewport tonen, omdat de browserweergave tijdens het vastleggen van grootte veranderde. Maak de schermafbeelding opnieuw.",
   "error.backend.mcpServerHttpCredentials":
     "De server antwoordde met {status}. Controleer de API-sleutel of andere inloggegevens.",
   "error.backend.mcpServerHttpUrl":

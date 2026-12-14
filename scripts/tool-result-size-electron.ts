@@ -148,6 +148,32 @@ async function main(): Promise<void> {
       assert.equal(set.success, true, text(set));
       measurements[name] = await shotAndClick();
     }
+    const panels = [
+      { x: 0, y: 0, width: 1500, height: 860 },
+      { x: 0, y: 0, width: 1480, height: 850 },
+    ];
+    let resizing = true;
+    const resizes = (async () => {
+      for (let index = 0; resizing; index += 1) {
+        await runCauseEffect(host.setVisible({ visible: true, bounds: panels[index % panels.length], target: "main" }));
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    })();
+    const resizedBoxLefts: number[] = [];
+    try {
+      for (let index = 0; index < 12; index += 1) {
+        const shot = nativeImage.createFromDataURL(image(await call("screenshot", { tabId: page.tab.id })));
+        const size = shot.getSize();
+        const found = markedBox(shot);
+        resizedBoxLefts.push(size.width === 390 && size.height === 844 && found ? found.left : -1);
+      }
+    } finally {
+      resizing = false;
+      await resizes;
+      await runCauseEffect(host.setVisible({ visible: false }));
+    }
+    measurements.emulatedMobileResizeBoxLefts = resizedBoxLefts.join(",");
+    measurements.emulatedMobileResizeKeepsShape = resizedBoxLefts.every((left) => Math.abs(left - BOX.left) <= 2);
     const reset = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
     assert.equal(reset.success, true, text(reset));
 

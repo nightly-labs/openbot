@@ -475,6 +475,8 @@ export const messages = {
   "error.backend.browserViewProtected": "认证期间，浏览器视图受到保护。",
   "error.backend.browserPreviewPageChanged": "预览期间浏览器页面发生了变化。请重试。",
   "error.backend.browserInputProtected": "认证期间，浏览器输入受到保护。",
+  "error.backend.browserScreenshotViewportCut":
+    "截图无法显示完整的模拟视口，因为浏览器视图在截取时改变了大小。重新截图。",
   "error.backend.mcpServerHttpCredentials": "该服务器返回了 {status}。请检查 API 密钥或其他凭据。",
   "error.backend.mcpServerHttpUrl": "该服务器返回了 {status}。请检查 URL。链接可能有误、已过期或已被删除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 当前出现问题。请几分钟后再试。",
