@@ -7192,6 +7192,45 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "rankbyai",
+    name: "Rank By AI",
+    tagline: "AI answer visibility for local businesses",
+    description:
+      "Rank By AI plans, writes and measures the work of getting a local business named by ChatGPT, Gemini and Perplexity. The agent sees which sites the answers cite for a trade in a town, works a step-by-step list, drafts pages and listing texts, and asks the same buyer questions again each month to count how often the business is named. Each user signs in to their own Rank By AI account, and the agent is limited to that account's businesses. Agents can also delete a business, send a website draft to the owner's connected CMS (as a draft, unless the owner lets agents publish in Settings), and start measurements that count against the plan's monthly allowance.",
+    category: "data-analytics",
+    creatorName: "Rank By AI",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-cited-sites", text: "Which sites do AI answers cite for plumbers in Austin?" },
+      {
+        id: "prompt-plan-work",
+        text: "Plan this month's work to get my business named by ChatGPT and draft one page for my site.",
+      },
+      {
+        id: "prompt-named-count",
+        text: "In how many of this month's AI answers was my business named, and which pages left it out?",
+      },
+    ],
+    websiteUrl: "https://rankbyai.live/?utm_source=openbot",
+    privacyPolicyUrl: "https://rankbyai.live/privacy",
+    termsUrl: "https://rankbyai.live/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-rankbyai-mcp",
+        name: "Rank By AI",
+        description:
+          "Cited sites, action plans, drafts and answer counts, over Rank By AI's MCP server with browser sign-in.",
+        server: {
+          name: "rankbyai",
+          transport: "http",
+          url: "https://rankbyai.live/api/mcp",
+          auth: [{ id: "rankbyai-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "readai",
     name: "Read AI",
     tagline: "Meeting reports and transcripts",

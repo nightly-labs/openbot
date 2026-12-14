@@ -1257,6 +1257,12 @@
       "detailSha256": "763342a154a08fea663fbc6839c4a8f8f161164330ebee5374f5d5cb335172e6"
     },
     {
+      "slug": "rankbyai",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8170f1c26e17c948b388d94ae03de4774d00714ceb191788aa1baeb865a691c8"
+    },
+    {
       "slug": "readai",
       "version": "1.0.0",
       "featured": false,

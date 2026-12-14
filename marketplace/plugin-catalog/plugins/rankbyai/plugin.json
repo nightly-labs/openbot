@@ -9,8 +9,14 @@
   "version": "1.0.0",
   "prompts": [
     { "id": "prompt-cited-sites", "text": "Which sites do AI answers cite for plumbers in Austin?" },
-    { "id": "prompt-plan-work", "text": "Plan this month's work to get my business named by ChatGPT and draft one page for my site." },
-    { "id": "prompt-named-count", "text": "In how many of this month's AI answers was my business named, and which pages left it out?" }
+    {
+      "id": "prompt-plan-work",
+      "text": "Plan this month's work to get my business named by ChatGPT and draft one page for my site."
+    },
+    {
+      "id": "prompt-named-count",
+      "text": "In how many of this month's AI answers was my business named, and which pages left it out?"
+    }
   ],
   "apps": [
     {
