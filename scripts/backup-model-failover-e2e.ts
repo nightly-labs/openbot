@@ -2637,6 +2637,48 @@ try {
     },
   );
 
+  await check(
+    "a turn that started before a later limit on the same model does not bring another agent back",
+    async () => {
+      await restart();
+      writeFileSync(usageWindowFile, "");
+      await rm(heldTurnFile, { force: true });
+      const limited = await createCodex("Burst first", automaticBackups);
+      const older = await createCodex("Burst older");
+      const later = await createCodex("Burst later");
+      const outcome = await send(limited.id, "usage-empty case:burst-first");
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent works on its backup.");
+      const olderSent = send(older.id, "held-turn case:burst-older");
+      await waitFor("the older turn to start", () =>
+        readLog<CodexTurn>(codexLog).some((turn) => turn.input.includes("case:burst-older")),
+      );
+      const laterReceipt = await runCauseEffect(
+        service.sendMessage({ agentId: later.id, text: "usage-empty case:burst-later", attachmentDraftIds: [] }),
+      );
+      const laterDelivery = laterReceipt.deliveries[0]?.id ?? "";
+      await waitFor(
+        "the later agent to get the limit on the same model",
+        () =>
+          readLog<CodexTurn>(codexLog).some((turn) => turn.input.includes("case:burst-later") && turn.limited) &&
+          !["starting", "running"].includes(mailbox.getDelivery(laterDelivery)?.delivery.status ?? "running"),
+      );
+      writeFileSync(heldTurnFile, "release");
+      const olderOutcome = await olderSent;
+      assert.equal(olderOutcome.status, "completed", `The older turn completes: ${olderOutcome.error}`);
+      const next = await send(limited.id, "Next step case:burst-first-next");
+      assert.equal(next.status, "completed", `The next message completes: ${next.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent stays on its backup.");
+      assert.deepEqual(
+        await markers(limited.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [],
+        "The chat does not say that the limit ended.",
+      );
+      await runCauseEffect(service.deleteAgent(later.id));
+      return { olderTurn: olderOutcome.status };
+    },
+  );
+
   await check("agents that wait for the same model share one usage read and all go back", async () => {
     await restart();
     writeFileSync(usageWindowFile, "");

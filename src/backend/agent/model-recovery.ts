@@ -39,10 +39,12 @@ export interface ModelRecoveryOptions {
 interface Recovery {
   limit: RecoveryKey;
   blockedAt: number;
+  lastBlockedAt: number;
   strikes: number;
   needsProof: boolean;
   resetAt: number | null;
   check: "reading" | "spent" | "waiting" | null;
+  spent: boolean;
   unknownReads: number;
   trial: boolean;
   timer: ReturnType<typeof setTimeout> | null;
@@ -68,10 +70,12 @@ export class ModelRecovery {
     this.#states.set(key, {
       limit,
       blockedAt: holding && previous ? previous.blockedAt : now,
+      lastBlockedAt: now,
       strikes: holding && previous ? previous.strikes : recent && previous ? previous.strikes + 1 : 1,
       needsProof: needsProof || previous?.needsProof === true,
       resetAt: resetAt ?? null,
       check: null,
+      spent: false,
       unknownReads: 0,
       trial: false,
       timer: null,
@@ -83,12 +87,12 @@ export class ModelRecovery {
   }
 
   startedBefore(key: string, turnStartedAt: number | null): boolean {
-    const blockedAt = this.#states.get(key)?.blockedAt;
+    const blockedAt = this.#states.get(key)?.lastBlockedAt;
     return turnStartedAt !== null && blockedAt !== undefined && turnStartedAt < blockedAt;
   }
 
   holds(key: string): boolean {
-    return this.#states.get(key)?.check === "spent";
+    return this.#states.get(key)?.spent === true;
   }
 
   proven(key: string): boolean {
@@ -114,13 +118,16 @@ export class ModelRecovery {
     if (!state) {
       if (this.#known.has(key)) return "confirmed";
       this.#known.add(key);
+      const now = Date.now();
       state = {
         limit,
-        blockedAt: Date.now(),
+        blockedAt: now,
+        lastBlockedAt: now,
         strikes: 1,
         needsProof: true,
         resetAt: null,
         check: null,
+        spent: false,
         unknownReads: 0,
         trial: false,
         timer: null,
@@ -178,6 +185,7 @@ export class ModelRecovery {
       return;
     }
     state.check = "spent";
+    state.spent = true;
     state.unknownReads = 0;
     const resetAt = resetsAt * 1_000 + RESET_GRACE_MS;
     state.resetAt = resetAt;
@@ -203,6 +211,7 @@ export class ModelRecovery {
     const trialAt = state.blockedAt + untimedHoldMs(state.strikes);
     this.#after(key, state, trialAt - Date.now(), () => {
       state.check = null;
+      state.spent = false;
       state.timer = null;
       state.trial = true;
       Effect.runFork(this.#hooks.available(state.limit).pipe(Effect.forkIn(this.#scope)));
