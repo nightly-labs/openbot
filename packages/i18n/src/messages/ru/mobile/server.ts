@@ -703,6 +703,7 @@ export const messages = {
     "Сколько веток агентов может выполняться одновременно на этом сервере. Больше веток — больше памяти.",
   "mobile.server.settings.turnLimitAutomatic": "Автоматически ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Автоматически (без ограничения)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Автоматически",
   "mobile.server.settings.turnLimitUnlimited": "Без ограничения",
   "mobile.server.settings.turnLimitsLoadFailed": "Не удалось загрузить ограничения веток этого сервера.",
   "mobile.server.settings.turnLimitsSaveFailed": "Не удалось сохранить ограничение веток. Повторите попытку.",

@@ -645,6 +645,7 @@ export const messages = {
     "Quantos tópicos de agentes podem ser executados ao mesmo tempo neste servidor. Mais tópicos usam mais memória.",
   "mobile.server.settings.turnLimitAutomatic": "Automático ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automático (sem limite)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automático",
   "mobile.server.settings.turnLimitUnlimited": "Sem limite",
   "mobile.server.settings.turnLimitsLoadFailed": "Não foi possível carregar os limites de tópicos deste servidor.",
   "mobile.server.settings.turnLimitsSaveFailed": "Não foi possível salvar o limite de tópicos. Tente de novo.",

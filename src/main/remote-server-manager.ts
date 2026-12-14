@@ -377,7 +377,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #presence: RemotePresenceCache;
   readonly sync: RemoteServerSync;
   readonly #attachments = new RemoteAttachmentCache();
-  readonly #attachmentPreviews = new RemoteAttachmentCache(Date.now, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
+  readonly #attachmentPreviews = new RemoteAttachmentCache(undefined, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
   readonly #attachmentPieces = new RemoteAttachmentPieces();
   readonly #pictures: RemotePictureCache;
   readonly #attachmentStops = new Map<string, Set<Deferred.Deferred<never, RemoteWorkflowError>>>();
@@ -2518,7 +2518,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           headers: {
             "Content-Type": "application/octet-stream",
           },
-          body: Buffer.from(bytes),
+          body:
+            bytes.buffer instanceof ArrayBuffer
+              ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+              : Buffer.from(bytes),
         },
         true,
         undefined,
@@ -2532,11 +2535,15 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           server.id,
         ),
       );
-      if (draft.kind === "image") keep(draft.id, { bytes, name: draft.name, mimeType: draft.mimeType });
+      if (draft.size === bytes.byteLength) keep(draft.id, { bytes, name: draft.name, mimeType: draft.mimeType });
       return draft;
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  finishAttachmentDraft(serverId: string, draftId: string, fileId?: string): void {
+    this.#attachments.finishDraft(serverId, draftId, fileId);
+  }
 
   readonly stageAgentImport = Effect.fn("RemoteManager.stageAgentImport")(
     function* (

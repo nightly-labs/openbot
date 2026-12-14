@@ -30,6 +30,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { confirmOwner } from "@/features/app-lock/model/app-lock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
+import { ServerAgentDefaultsSections } from "@/features/servers/components/server-agent-defaults-sections";
 import {
   ServerBrowsingMemoryRow,
   ServerMediaApprovalCreditsRow,
@@ -39,8 +40,12 @@ import {
   ServerRemoteChatContentRow,
   ServerSkillLearningRow,
 } from "@/features/servers/components/server-learning-rows";
-import { ServerSharedInstructionsSection } from "@/features/servers/components/server-shared-instructions-section";
-import { ServerAgentLimitRow, ServerTurnLimitsRows } from "@/features/servers/components/server-turn-limits-rows";
+import { ServerSharedInstructionsRow } from "@/features/servers/components/server-shared-instructions";
+import {
+  ServerAgentLimitRow,
+  ServerAgentTaskLimitRow,
+  ServerTurnLimitRow,
+} from "@/features/servers/components/server-turn-limits-rows";
 import { ServerVoiceModelRow } from "@/features/servers/components/server-voice-model-row";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
@@ -322,7 +327,8 @@ export function permitsAgentSettings(checks: ServerChecks, serverId: string): bo
     checks.canManageBrowsingMemory(serverId) ||
     checks.canManageRemoteChatContent(serverId) ||
     checks.canManageMediaApprovalCredits(serverId) ||
-    checks.canManageServerVoiceModel(serverId)
+    checks.canManageServerVoiceModel(serverId) ||
+    checks.canManageAgentDefaults(serverId)
   );
 }
 
@@ -416,19 +422,36 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
   const remoteChatContent = useServerFlag(serverId, "canManageRemoteChatContent");
   const mediaApprovalCredits = useServerFlag(serverId, "canManageMediaApprovalCredits");
   const voiceModel = useServerFlag(serverId, "canManageServerVoiceModel");
+  const groups = [
+    [
+      turnLimits ? <ServerTurnLimitRow key="turnLimit" serverId={serverId} /> : null,
+      turnLimits ? <ServerAgentTaskLimitRow key="agentTaskLimit" serverId={serverId} /> : null,
+      agentLimit ? <ServerAgentLimitRow key="agentLimit" serverId={serverId} /> : null,
+    ],
+    [
+      personality ? <ServerPersonalityRow key="personality" serverId={serverId} /> : null,
+      sharedInstructions ? <ServerSharedInstructionsRow key="sharedInstructions" serverId={serverId} /> : null,
+      voiceModel ? <ServerVoiceModelRow key="voiceModel" serverId={serverId} /> : null,
+    ],
+    [
+      memoryLimit ? <ServerMemoryLimitRow key="memoryLimit" serverId={serverId} /> : null,
+      memoryReview ? <ServerMemoryReviewRow key="memoryReview" serverId={serverId} /> : null,
+      skillLearning ? <ServerSkillLearningRow key="skillLearning" serverId={serverId} /> : null,
+      browsingMemory ? <ServerBrowsingMemoryRow key="browsingMemory" serverId={serverId} /> : null,
+    ],
+    [
+      remoteChatContent ? <ServerRemoteChatContentRow key="remoteChatContent" serverId={serverId} /> : null,
+      mediaApprovalCredits ? <ServerMediaApprovalCreditsRow key="credits" serverId={serverId} /> : null,
+    ],
+  ];
   return (
     <>
-      {turnLimits ? <ServerTurnLimitsRows serverId={serverId} /> : null}
-      {agentLimit ? <ServerAgentLimitRow serverId={serverId} /> : null}
-      {personality ? <ServerPersonalityRow serverId={serverId} /> : null}
-      {sharedInstructions ? <ServerSharedInstructionsSection serverId={serverId} /> : null}
-      {memoryLimit ? <ServerMemoryLimitRow serverId={serverId} /> : null}
-      {memoryReview ? <ServerMemoryReviewRow serverId={serverId} /> : null}
-      {skillLearning ? <ServerSkillLearningRow serverId={serverId} /> : null}
-      {browsingMemory ? <ServerBrowsingMemoryRow serverId={serverId} /> : null}
-      {remoteChatContent ? <ServerRemoteChatContentRow serverId={serverId} /> : null}
-      {mediaApprovalCredits ? <ServerMediaApprovalCreditsRow serverId={serverId} /> : null}
-      {voiceModel ? <ServerVoiceModelRow serverId={serverId} /> : null}
+      {groups.map((rows) => {
+        const shown = rows.filter((row) => row !== null);
+        const [first] = shown;
+        return first ? <SettingsSection key={first.key}>{shown}</SettingsSection> : null;
+      })}
+      <ServerAgentDefaultsSections serverId={serverId} />
     </>
   );
 }

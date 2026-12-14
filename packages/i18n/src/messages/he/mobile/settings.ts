@@ -609,13 +609,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "לא ניתן להסיר את שרת הקול.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot משדר את הדיבור שלך ל-ElevenLabs עם אסימון חד-פעמי, ו-ElevenLabs מחייב את החשבון שלך. המפתח נשאר בטלפון הזה.",
-  "mobile.settings.agents.title": "סוכנים",
-  "mobile.settings.agents.serversFooter": "יש לבחור שרת. מוצגים כאן רק השרתים שבהם התפקיד שלך הוא בעלים או מנהל.",
   "mobile.settings.agents.offline": "יש להתחבר לשרת הזה כדי לשנות את הגדרות הסוכנים שלו.",
   "mobile.settings.agents.loadFailed": "לא ניתן לקרוא את הסוכנים.",
   "mobile.settings.agents.defaults": "ברירות מחדל",
-  "mobile.settings.agents.defaultsFooter": "הסוכנים פועלים לפי ברירות המחדל האלה, אלא אם משנים אותן לסוכן.",
-  "mobile.settings.agents.value": "ברירת מחדל: {value}",
   "mobile.settings.agents.on": "פעיל",
   "mobile.settings.agents.off": "כבוי",
   "mobile.settings.agents.count": "{on} מתוך {total} פעילים",

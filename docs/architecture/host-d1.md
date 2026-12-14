@@ -1382,8 +1382,9 @@ Open points for the step that sets the option:
   (2 rows) and writes 1 row, and each switch writes the bookmark of each truth row again. A source
   that changes at each sync (an old and a new version that run at the same time) writes these rows
   at each sync.
-- `HostTruth` keeps the database of the last copy (`#copiedTo`) only in memory. After a restart, the
-  first read compares the copy bookmark of the database of the read, as before.
+- `HostTruth` keeps the flush bookmarks and the database of the last flush (`#copiedTo`) only in
+  memory, as the one flush bookmark before this step. After a restart, a snapshot uses the time rule
+  of the last flush (`HOST_TRUTH_MARK_SLACK_MS`), as before.
 
 ##### Left on the main D1
 

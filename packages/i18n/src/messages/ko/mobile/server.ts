@@ -620,6 +620,7 @@ export const messages = {
     "이 서버에서 동시에 실행할 수 있는 에이전트 스레드 수입니다. 스레드가 많을수록 메모리를 더 사용합니다.",
   "mobile.server.settings.turnLimitAutomatic": "자동({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "자동(제한 없음)",
+  "mobile.server.settings.turnLimitAutomaticShort": "자동",
   "mobile.server.settings.turnLimitUnlimited": "제한 없음",
   "mobile.server.settings.turnLimitsLoadFailed": "이 서버의 스레드 제한을 불러올 수 없습니다.",
   "mobile.server.settings.turnLimitsSaveFailed": "스레드 제한을 저장하지 못했어요. 다시 시도해 주세요.",
