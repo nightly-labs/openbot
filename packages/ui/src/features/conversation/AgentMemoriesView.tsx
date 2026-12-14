@@ -44,8 +44,8 @@ export interface AgentMemoriesViewProps {
   onClearAll: () => void;
 }
 
-function splitMemory(text: string): { title: string; body: string } {
-  const label = /^([^:.!?\n]{2,40}?):\s+(.+)$/s.exec(text);
+function splitMemory({ text, origin }: MemoryEntry): { title: string; body: string } {
+  const label = origin === "automatic" ? /^([^:.!?\n]{2,40}?):\s+(.+)$/s.exec(text) : null;
   if (label?.[1] && label[2]) {
     return { title: label[1], body: label[2] };
   }
@@ -86,7 +86,7 @@ export function AgentMemoriesView(props: AgentMemoriesViewProps) {
   const title = () => {
     const memory = current();
     if (!memory) return t("memory.title");
-    const { title, body } = splitMemory(memory.text);
+    const { title, body } = splitMemory(memory);
     return body ? title : t("memory.single");
   };
   const backLabel = () => (current() ? t("memory.backToList") : t("memory.backToSettings"));
@@ -229,7 +229,7 @@ export function AgentMemoriesView(props: AgentMemoriesViewProps) {
                               ref={(element) => {
                                 rows.set(untrack(memory).id, element);
                               }}
-                              label={splitMemory(memory().text).title}
+                              label={splitMemory(memory()).title}
                               value={memory().site}
                               onClick={() => openMemory(memory())}
                             />

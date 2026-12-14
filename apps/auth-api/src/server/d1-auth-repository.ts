@@ -16,6 +16,7 @@ import {
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
 import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
+import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
   rememberSessionTokenOwner,
@@ -500,11 +501,13 @@ export class D1AuthRepository implements AuthRepository {
         now,
         createdAt: owner.createdAt,
         changedSince: cache && mark !== null ? (at) => cache.changedAfter(sessionId, userId, at) : () => false,
+        shared: cache !== null && mark !== null,
       }),
     );
     if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
     const valid = answered.success;
     if (!valid) return null;
+    if ("tokenHash" in locator) (yield* RequestSessionOwners)?.set(locator.tokenHash, userId);
     if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
     else truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
     const session: CachedSession = {
@@ -513,7 +516,10 @@ export class D1AuthRepository implements AuthRepository {
       expiresAt: valid.expiresAt,
       mobile: valid.mobile,
     };
-    if (cache) yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+    if (cache) {
+      yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+      if ("tokenHash" in locator) yield* cache.store(`session:${sessionId}`, session, mark ?? 0, now);
+    }
     return session;
   });
 

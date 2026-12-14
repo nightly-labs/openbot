@@ -45,6 +45,7 @@
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
 - A persistent embedded browser that agents can open, inspect, and control.
 - Ask about the screen. Press `Option+Space` on Mac or `Alt+Q` on Windows or Linux.
+  In the development app, press `Shift+Option+Space` on Mac or `Shift+Alt+Q` on Windows or Linux.
   On Mac, click the OpenBot icon in the menu bar and select **Ask about the screen**.
   To show the icon, turn on **Settings > App behavior > Show OpenBot in the menu bar**.
   The Agent Dock chat menu has the same action. Click a highlight or drag to select an area.
@@ -513,7 +514,7 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run check` | Run Biome, both typechecks, offline tests, the browser smoke test, and the production build. |
 | `bun run typecheck` | Check all 15 projects in parallel with a separate incremental cache for each project in this worktree. |
 | `bun run knip:check` | Find unused files, exports, and types, unused or unlisted dependencies, and unresolved imports in all workspaces. CI runs it. |
-| `bun run check:ui` | Check the renderer against the design system: shared primitives, Kobalte and Lucide confined to `@openbot/ui`, palette tokens instead of colour, size, radius and transition literals. Checks renderer and shared UI source. |
+| `bun run check:ui` | Check the renderer and shared UI for shared controls, OpenBot icons and palette tokens. Allow direct Kobalte imports only in the primitives of `@openbot/ui`. |
 | `bun run check:assets` | Fail when a tracked image or video file is outside the product asset directories. Pull request screenshots go in the pull request body. |
 | `bun run check:doc-links` | Fail when a link in a tracked Markdown file names a Markdown file that does not exist, or an anchor that the file does not have. |
 | `bun run verify:preload` | After `bun run build`, run the built preload with a fake Electron. Fail when it loads a module that a sandboxed preload cannot load, uses `import()`, or exposes a method that `IPC_ENDPOINTS` does not name. |

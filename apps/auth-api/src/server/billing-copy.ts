@@ -9,7 +9,7 @@ import { expiringGrantsSql, welcomeGrantId, welcomeTenthsSql } from "./credit-gr
 import { availableTenthsSql } from "./credit-spending";
 import { primaryD1 } from "./observed-d1";
 import { locationTruthAnswerCache } from "./truth-answer-cache";
-import { sendTruthCounts, TRUTH_COUNTER_SINK_FLUSH_MS, truthCounterSink } from "./truth-counters";
+import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, truthCounterSink } from "./truth-counters";
 import type { WorkerBindings } from "./types";
 
 type BillingObjectMode = "off" | "compare" | "read";
@@ -132,7 +132,7 @@ function objectCall<A>(operation: () => Promise<A>, limit: Duration.Input): Effe
 }
 
 function countFlushMs(bindings: BillingCopyBindings) {
-  return truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : COUNT_FLUSH_MS;
+  return truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
 }
 
 function countNow(bindings: BillingCopyBindings, now: number, kinds: readonly string[]): Effect.Effect<void> {

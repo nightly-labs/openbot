@@ -12,10 +12,6 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Download from "lucide-react-native/icons/download";
-import ExternalLink from "lucide-react-native/icons/external-link";
-import ImageOff from "lucide-react-native/icons/image-off";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -24,6 +20,7 @@ import { useFullVisualPreference } from "@/features/settings/model/visual-previe
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight, Download, ExternalLink, ImageOff } from "@/shared/ui/icons";
 import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { storeCodePreview } from "../model/code-preview-store";
 import { type ImageDimensions, sameShape } from "../model/image-dimensions";

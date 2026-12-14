@@ -1213,7 +1213,8 @@
   outline-offset: -2px;
 }
 
-.provider-more-row .provider-picker-custom-mark {
+.provider-more-row .provider-picker-custom-mark,
+.integration-logo-tile > .provider-picker-custom-mark {
   grid-column: auto;
 }
 
@@ -1628,6 +1629,6 @@ body,
   color: var(--openbot-warning);
 }
 
-.account-login-code-action-change > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.account-login-code-action-change > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }

@@ -616,7 +616,6 @@ export const messages = {
   "mobile.server.members.removeBody": "Доступ к {server} будет закрыт. Чтобы вернуться, понадобится новое приглашение.",
   "mobile.server.members.expires": "Истекает",
   "mobile.server.members.revokeInvitation": "Отозвать приглашение",
-  "mobile.server.settings.yourRole": "Ваша роль",
   "mobile.server.settings.memberCount": {
     one: "{count} из {limit}",
     few: "{count} из {limit}",
@@ -703,6 +702,7 @@ export const messages = {
     "Сколько веток агентов может выполняться одновременно на этом сервере. Больше веток — больше памяти.",
   "mobile.server.settings.turnLimitAutomatic": "Автоматически ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Автоматически (без ограничения)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Автоматически",
   "mobile.server.settings.turnLimitUnlimited": "Без ограничения",
   "mobile.server.settings.turnLimitsLoadFailed": "Не удалось загрузить ограничения веток этого сервера.",
   "mobile.server.settings.turnLimitsSaveFailed": "Не удалось сохранить ограничение веток. Повторите попытку.",

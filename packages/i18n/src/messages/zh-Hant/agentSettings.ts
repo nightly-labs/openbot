@@ -231,6 +231,9 @@ export const messages = {
   "agentSettings.links.routinesCount": {
     other: "已配置 {count} 項",
   },
+  "agentSettings.checkIn.label": "主動檢視",
+  "agentSettings.checkIn.routineName": "主動檢視",
+  "agentSettings.checkIn.failed": "無法更改主動檢視。請重試。",
   "agentSettings.runtime.workspaceNote":
     "「僅限工作區」會將寫入限制在此助手的工作區、共享資料夾和臨時資料夾內。讀取和網路存取仍可使用。",
   "agentSettings.runtime.workspaceEnforcedCommand": "必須在外部寫入的命令會先詢問你。",

@@ -67,6 +67,7 @@ export interface ImportAttachmentsInput {
 }
 
 export interface AttachmentImportFile {
+  preview?: Promise<string | null> | undefined;
   name: string;
   size: number;
 }

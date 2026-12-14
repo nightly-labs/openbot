@@ -11,34 +11,34 @@ import { type QueryScope, queryKeys } from "./query-keys";
 
 type TaskDelta = Extract<AgentEvent, { type: "agent-task-conversation-delta" }>;
 
-function withTaskDelta(conversation: ConversationSnapshot, delta: TaskDelta): ConversationSnapshot {
-  if (delta.revision <= conversation.revision) return conversation;
-  const index = conversation.messages.findIndex((message) => message.id === delta.messageId);
-  const messages =
-    index < 0
-      ? [
-          ...conversation.messages,
-          {
-            id: delta.messageId,
-            turnId: delta.turnId,
-            author: "assistant" as const,
-            text: delta.delta,
-            createdAt: delta.createdAt,
-            status: "streaming" as const,
-            ...(delta.itemType === undefined ? {} : { itemType: delta.itemType }),
-          },
-        ]
-      : conversation.messages.map((message, at) =>
-          at === index
-            ? {
-                ...message,
-                text: message.text + delta.delta,
-                status: "streaming" as const,
-                ...(delta.itemType !== undefined && message.itemType === undefined ? { itemType: delta.itemType } : {}),
-              }
-            : message,
-        );
-  return { ...conversation, revision: delta.revision, messages };
+function withTaskDeltas(conversation: ConversationSnapshot, deltas: readonly TaskDelta[]): ConversationSnapshot {
+  let { revision, messages } = conversation;
+  for (const delta of deltas) {
+    if (delta.revision <= revision) continue;
+    revision = delta.revision;
+    if (messages === conversation.messages) messages = messages.slice();
+    const index = messages.findIndex((message) => message.id === delta.messageId);
+    const previous = messages[index];
+    if (previous) {
+      messages[index] = {
+        ...previous,
+        text: previous.text + delta.delta,
+        status: "streaming",
+        ...(delta.itemType !== undefined && previous.itemType === undefined ? { itemType: delta.itemType } : {}),
+      };
+    } else {
+      messages.push({
+        id: delta.messageId,
+        turnId: delta.turnId,
+        author: "assistant",
+        text: delta.delta,
+        createdAt: delta.createdAt,
+        status: "streaming",
+        ...(delta.itemType === undefined ? {} : { itemType: delta.itemType }),
+      });
+    }
+  }
+  return messages === conversation.messages ? conversation : { ...conversation, revision, messages };
 }
 
 interface PendingTaskDeltas {
@@ -55,10 +55,7 @@ function flushTaskDeltas(): void {
   const pending = [...pendingTaskDeltas.values()];
   pendingTaskDeltas.clear();
   for (const { queryClient, queryKey, deltas } of pending) {
-    queryClient.setQueryData<ConversationSnapshot>(
-      queryKey,
-      (stored) => stored && deltas.reduce(withTaskDelta, stored),
-    );
+    queryClient.setQueryData<ConversationSnapshot>(queryKey, (stored) => stored && withTaskDeltas(stored, deltas));
   }
 }
 

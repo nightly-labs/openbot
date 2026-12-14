@@ -1,6 +1,7 @@
 @import "@fontsource-variable/inter";
 @import "@openbot/brand/tokens.css";
 @import "@openbot/brand/logo.css";
+@import "@openbot/ui/styles/icons.css";
 
 .status-page,
 .status-page *,

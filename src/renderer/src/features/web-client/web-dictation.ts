@@ -27,8 +27,8 @@ const HOST_SETTINGS: VoiceSettingsState = { ...DEFAULT_VOICE_SETTINGS, saved: tr
 
 const HOST_READY: VoiceModelStatus = { modelId: DEFAULT_VOICE_MODEL_ID, phase: "ready", progress: null, message: null };
 
-function hostNotSetUp(error: unknown): boolean {
-  return error instanceof Error && error.message === sourceText("error.voice.host.notSetUp");
+function sentByHost(error: unknown, key: "error.voice.host.notSetUp" | "error.voice.notUnderstood"): boolean {
+  return error instanceof Error && error.message === sourceText(key);
 }
 
 export function webDictationPort(request: () => TeamApiRequest) {
@@ -46,7 +46,10 @@ export function webDictationPort(request: () => TeamApiRequest) {
       try {
         return await request()("POST", VOICE_TRANSCRIPTION_ROUTES.transcribe, decodeVoiceTranscription, {}, upload);
       } catch (error) {
-        if (hostNotSetUp(error)) throw new Error(currentText().t("webClient.voice.notSetUp"));
+        if (sentByHost(error, "error.voice.host.notSetUp"))
+          throw new Error(currentText().t("webClient.voice.notSetUp"));
+        if (sentByHost(error, "error.voice.notUnderstood"))
+          throw new Error(currentText().t("webClient.voice.notUnderstood"));
         throw error;
       }
     },

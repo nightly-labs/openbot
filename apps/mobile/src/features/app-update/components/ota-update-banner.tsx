@@ -1,7 +1,6 @@
 import type { MobileReleaseNotes } from "@openbot/contracts/mobile-features";
 import { StatusBar } from "expo-status-bar";
 import { Button, Spinner, Typography } from "heroui-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { type PropsWithChildren, useCallback, useEffect, useState } from "react";
 import { BackHandler, Linking, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -16,7 +15,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { groupTitle, NoteItem } from "@/features/app-update/components/app-update-notes";
 import {
@@ -35,6 +33,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { currentAppVersion } from "@/shared/lib/mobile-features";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { currentText, useText } from "@/shared/lib/text";
+import { ChevronDown } from "@/shared/ui/icons";
 
 export type ReadyAppUpdate = Extract<AppUpdate, { kind: "ready" }>;
 

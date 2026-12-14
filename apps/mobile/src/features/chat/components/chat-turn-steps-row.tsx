@@ -1,6 +1,6 @@
-import Brain from "lucide-react-native/icons/brain";
 import type { ColorValue } from "react-native";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Brain } from "@/shared/ui/icons";
 import type { TurnStepsSummary } from "../model/turn-thinking";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine } from "./chat-activity-line";
 

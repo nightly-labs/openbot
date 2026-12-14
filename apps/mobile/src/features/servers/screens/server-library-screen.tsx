@@ -11,13 +11,6 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { Chip, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import FileIcon from "lucide-react-native/icons/file";
-import FileCode from "lucide-react-native/icons/file-code";
-import FileImage from "lucide-react-native/icons/file-image";
-import FilePlay from "lucide-react-native/icons/file-play";
-import FileSpreadsheet from "lucide-react-native/icons/file-spreadsheet";
-import FileText from "lucide-react-native/icons/file-text";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewInstance } from "react-native";
 import Animated from "react-native-reanimated";
@@ -49,6 +42,15 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  FileCode,
+  File as FileIcon,
+  FileImage,
+  FilePlay,
+  FileSpreadsheet,
+  FileText,
+  type OpenBotIcon,
+} from "@/shared/ui/icons";
 
 const PADDING = 20;
 const GAP = 6;
@@ -67,7 +69,7 @@ const TYPE_LABEL = {
   other: "mobile.server.library.type.other",
 } as const satisfies Record<FileTypeFilter, MobileTextKey>;
 
-const TYPE_ICON: Record<FileType, LucideIcon> = {
+const TYPE_ICON: Record<FileType, OpenBotIcon> = {
   images: FileImage,
   documents: FileText,
   code: FileCode,

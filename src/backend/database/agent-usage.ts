@@ -16,7 +16,13 @@ import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
-import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
+import {
+  readMemberMessageStats,
+  readUsageReport,
+  recordCost,
+  TOKEN_KEYS,
+  usageCollectionStartedAt,
+} from "./usage-report";
 
 export interface UsageSample {
   agentId: string;
@@ -337,6 +343,10 @@ export class AgentUsage {
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {
     return readUsageReport(this.#core.connection, raw);
+  }
+
+  readMemberMessageStats() {
+    return readMemberMessageStats(this.#core.connection);
   }
 
   readRecaps(query: ServerRecapQuery): ServerRecap[] {

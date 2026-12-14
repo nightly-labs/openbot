@@ -486,6 +486,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} blocked this message because of its safety rules. If {provider} also blocks your next messages, start a new chat.",
   "error.provider.codexAudioRefused":
     "This model cannot listen to audio, so it did not accept the sound in this chat. OpenBot started a new Codex session with the chat history. To continue, send your request again and ask the agent to work without the sound. To check sound, select a model that can listen to audio in the agent's model menu.",
+  "error.provider.codexAudioUnreadable":
+    "The model could not read the sound in this chat. OpenBot started a new Codex session with the chat history. Try again. If you sent a sound file, send a different one.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex could not load the settings of your ChatGPT account, so the agent stopped. Try again. If it stops again, select Reconnect for ChatGPT in Server settings → Providers.",
   "error.provider.imageTooSmall":
@@ -695,6 +697,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museSignIn": "Sign in to Muse on the host computer to continue.",
   "error.provider.inceptionSignIn": "Add an Inception API key to continue.",
   "error.provider.deepseekSignIn": "Add a DeepSeek API key to continue.",
+  "error.provider.openrouterKeyLimit":
+    "This request exceeds the spending limit for the saved OpenRouter API key. Check the limit on the Keys page in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Your active requests reached the temporary OpenRouter spending limit. Wait a moment, then try again.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter refused this request. In OpenRouter, check the API key limit under Keys and the balance under Credits. You can also try a less expensive model.",
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",

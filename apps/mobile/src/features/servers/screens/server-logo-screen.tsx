@@ -1,7 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import ImagePlus from "lucide-react-native/icons/image-plus";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -24,6 +22,7 @@ import { distinctDetail } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { ImagePlus, Trash2 } from "@/shared/ui/icons";
 
 const PREVIEW_SIZE = 120;
 

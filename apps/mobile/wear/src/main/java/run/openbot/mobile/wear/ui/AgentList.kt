@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -27,7 +26,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import run.openbot.mobile.wear.R
 import run.openbot.mobile.wear.core.AgentKey
 import run.openbot.mobile.wear.core.AgentStateStyle
@@ -39,7 +37,7 @@ import run.openbot.mobile.wear.core.WatchReadySnapshot
 import run.openbot.mobile.wear.core.WatchText
 import run.openbot.mobile.wear.core.isEmpty
 
-private const val PINNED_COLUMNS = 3
+private const val PINNED_COLUMNS = 2
 
 sealed interface ListEntry {
   val id: String
@@ -125,17 +123,17 @@ fun AgentListPage(snapshot: WatchReadySnapshot, open: (RouteKind, AgentKey) -> U
   val groups = agentGroups(snapshot, text)
   WatchScreen { spec ->
     if (snapshot.isEmpty) {
-      if (state.showsConnectionNote) item { ConnectionNote() }
-      item { EmptyAgents() }
+      if (state.showsConnectionNote) roundItem(spec) { ConnectionNote() }
+      roundItem(spec) { EmptyAgents() }
       return@WatchScreen
     }
-    if (state.showsConnectionNote) item(key = "note") { ConnectionNote() }
+    if (state.showsConnectionNote) roundItem(spec, key = "note") { ConnectionNote() }
     groups.forEach { group ->
       item(key = "header-${group.id}") { SectionHeader(spec, group.title, palette?.label ?: Color.Unspecified) }
       if (group.pinned) {
         val rows = group.entries.chunked(PINNED_COLUMNS)
         rows.forEachIndexed { index, row ->
-          item(key = "pinned-$index") { PinnedRow(row, open) }
+          item(key = "pinned-$index") { PinnedRow(spec, row, open) }
         }
       } else {
         group.entries.forEach { entry ->
@@ -176,7 +174,7 @@ private fun TransformingLazyColumnItemScope.AgentRow(spec: TransformationSpec, a
     name = agent.name,
     unread = agent.unread ?: 0,
     onClick = onClick,
-    picture = { AgentAvatar(agent, 32.dp) },
+    picture = { AgentAvatar(agent, ButtonDefaults.LargeIconSize) },
     status = { RowStatus(style.title, style.kind.icon(), tint) },
   )
 }
@@ -190,7 +188,7 @@ private fun TransformingLazyColumnItemScope.ChannelRow(spec: TransformationSpec,
     name = channel.name,
     unread = channel.unread ?: 0,
     onClick = onClick,
-    picture = { ChannelAvatar(channel, 32.dp) },
+    picture = { ChannelAvatar(channel, ButtonDefaults.LargeIconSize) },
     status =
       when {
         channel.isWorking -> {
@@ -229,10 +227,10 @@ private fun TransformingLazyColumnItemScope.EntryRow(
 ) {
   Button(
     onClick = onClick,
-    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+    modifier = listButtonModifier(spec),
     colors = rowColors(),
     transformation = SurfaceTransformation(spec),
-    contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+    contentPadding = ButtonDefaults.ButtonWithLargeIconContentPadding,
     icon = { picture() },
     secondaryLabel = status?.let { { it() } },
     label = {
@@ -249,9 +247,13 @@ private fun TransformingLazyColumnItemScope.EntryRow(
 }
 
 @Composable
-private fun PinnedRow(entries: List<ListEntry>, open: (RouteKind, AgentKey) -> Unit) {
+private fun TransformingLazyColumnItemScope.PinnedRow(
+  spec: TransformationSpec,
+  entries: List<ListEntry>,
+  open: (RouteKind, AgentKey) -> Unit,
+) {
   Row(
-    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+    Modifier.fillMaxWidth().then(roundTextModifier(spec)).padding(vertical = 2.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
   ) {
     entries.forEach { entry ->

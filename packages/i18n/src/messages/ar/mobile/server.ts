@@ -651,7 +651,6 @@ export const messages = {
   "mobile.server.members.removeBody": "سيفقد الوصول إلى {server}. ويحتاج إلى دعوة جديدة للانضمام مجددًا.",
   "mobile.server.members.expires": "تنتهي الصلاحية",
   "mobile.server.members.revokeInvitation": "إلغاء الدعوة",
-  "mobile.server.settings.yourRole": "دورك",
   "mobile.server.settings.memberCount": {
     zero: "{count} من {limit}",
     one: "{count} من {limit}",
@@ -735,6 +734,7 @@ export const messages = {
     "عدد سلاسل الوكلاء التي يمكن تشغيلها في الوقت نفسه على هذا الخادم. السلاسل الأكثر تستخدم ذاكرة أكثر.",
   "mobile.server.settings.turnLimitAutomatic": "تلقائي ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "تلقائي (بلا حد)",
+  "mobile.server.settings.turnLimitAutomaticShort": "تلقائي",
   "mobile.server.settings.turnLimitUnlimited": "بلا حد",
   "mobile.server.settings.turnLimitsLoadFailed": "تعذّر تحميل حدود السلاسل لهذا الخادم.",
   "mobile.server.settings.turnLimitsSaveFailed": "تعذّر حفظ حد السلاسل. أعد المحاولة.",

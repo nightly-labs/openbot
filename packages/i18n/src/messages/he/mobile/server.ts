@@ -571,7 +571,6 @@ export const messages = {
   "mobile.server.members.removeBody": "הגישה ל-{server} תיחסם. כדי להצטרף שוב יהיה צורך בהזמנה חדשה.",
   "mobile.server.members.expires": "תפוגה",
   "mobile.server.members.revokeInvitation": "ביטול ההזמנה",
-  "mobile.server.settings.yourRole": "התפקיד שלך",
   "mobile.server.settings.memberCount": {
     one: "{count} מתוך {limit}",
     two: "{count} מתוך {limit}",
@@ -650,6 +649,7 @@ export const messages = {
     "כמה שרשורים של סוכנים יכולים לרוץ בו־זמנית בשרת הזה. יותר שרשורים משתמשים ביותר זיכרון.",
   "mobile.server.settings.turnLimitAutomatic": "אוטומטי ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "אוטומטי (ללא הגבלה)",
+  "mobile.server.settings.turnLimitAutomaticShort": "אוטומטי",
   "mobile.server.settings.turnLimitUnlimited": "ללא הגבלה",
   "mobile.server.settings.turnLimitsLoadFailed": "לא ניתן לטעון את מגבלות השרשורים של השרת הזה.",
   "mobile.server.settings.turnLimitsSaveFailed": "לא ניתן לשמור את מגבלת השרשורים. אפשר לנסות שוב.",

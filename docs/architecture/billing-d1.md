@@ -409,7 +409,7 @@ The wait is in `waitUntil` and does not delay the answer. A copy that only becam
 In `session_truth_counters`. The rows that show a problem are written at once:
 `billing.compare.different`, `billing.diff.<field>`, `billing.compare.unchecked`, `billing.compare.object_failed`,
 `billing.read.unavailable` and `billing.stale.failed`. The other counts stay in the isolate and go
-out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
+out with the `*/1` cron, or after 300 s (also 300 s with the counter sink object).
 
 | Prefix | Values |
 | --- | --- |

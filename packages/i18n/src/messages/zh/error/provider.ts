@@ -445,6 +445,8 @@ export const messages = {
     "{provider} 因其安全规则拦截了此消息。如果 {provider} 也拦截你后续的消息，请开始新对话。",
   "error.provider.codexAudioRefused":
     "此模型无法收听音频，因此未接受此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。要继续，请重新发送你的请求，并让智能体在不使用声音的情况下工作。要检查声音，请在智能体的模型菜单中选择一个可以收听音频的模型。",
+  "error.provider.codexAudioUnreadable":
+    "模型无法读取此聊天中的声音。OpenBot 已使用聊天记录开始新的 Codex 会话。请重试。如果你发送了音频文件，请换一个文件。",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex 无法加载你的 ChatGPT 账户设置，因此助手已停止。请重试。如果它再次停止，请在“服务器设置 → 服务商”中为 ChatGPT 选择“重新连接”。",
   "error.provider.imageTooSmall":
@@ -631,6 +633,11 @@ export const messages = {
   "error.provider.museSignIn": "请在主机电脑上登录 Muse 后继续。",
   "error.provider.inceptionSignIn": "请添加 Inception API 密钥后继续。",
   "error.provider.deepseekSignIn": "请添加 DeepSeek API 密钥以继续。",
+  "error.provider.openrouterKeyLimit":
+    "此请求超出了已保存的 OpenRouter API 密钥的消费限额。请在 OpenRouter 的 Keys 页面查看限额。",
+  "error.provider.openrouterInFlightBudget": "正在处理的请求已达到 OpenRouter 的临时消费限额。请稍后重试。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter 拒绝了此请求。请在 OpenRouter 的 Keys 页面查看 API 密钥限额，在 Credits 页面查看余额。你也可以尝试费用更低的模型。",
   "error.provider.openrouterSignIn": "请添加 OpenRouter API 密钥以继续。",
   "error.provider.terminalLoginFailed": "无法打开登录终端。请在此主机上打开提供商的 CLI 并在那里登录，然后刷新提供商。",
   "error.provider.nativeArchiveInvalid": "该服务商的下载内容不包含有效的安装包。",

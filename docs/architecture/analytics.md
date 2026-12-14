@@ -167,12 +167,16 @@ decode; the phase is any string in the file and the event drops a value outside 
 child exits by process type. A minute with a delay of 1 s or more writes a `stall` span to the
 trace.
 
+At each sample, `ResourceMonitor` reads the used JavaScript heap of the main process with
+`getHeapStatistics()`. The daily report gives the 95th percentile and the largest sample, rounded
+to 50 MB. The report excludes heap contents. These readings are independent of the window readings.
+
 At each sample, `ResourceMonitor` reads the heaps of the app window renderers from main through
 `webContents.debugger`: it attaches, sends `Runtime.getHeapUsage` and `Memory.getDOMCounters`, and
 detaches, with a 2 s deadline for each renderer process. The page runs no script for this, and
 `performance.memory` is not used because Blink rounds it and caches it for minutes. A renderer can
 answer with any number, so a schema with bounds decodes the answer. A window that is loading, has
-another debugger session or does not answer gives the sample no heap figures, because a part of the
+another debugger session or does not answer gives the sample no window heap figures, because a part of the
 sum would be too low. The renderer needs no channel or preload change.
 
 App windows (`src/renderer/src/renderer-timing.ts`) count long tasks and input delays with

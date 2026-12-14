@@ -568,7 +568,6 @@ export const messages = {
     "Die Person verliert den Zugriff auf {server}. Für einen erneuten Beitritt braucht sie eine neue Einladung.",
   "mobile.server.members.expires": "Läuft ab",
   "mobile.server.members.revokeInvitation": "Einladung widerrufen",
-  "mobile.server.settings.yourRole": "Deine Rolle",
   "mobile.server.settings.memberCount": { other: "{count} von {limit}" },
   "mobile.server.settings.aiSection": "KI und Tools",
   "mobile.server.settings.dataSection": "Daten",
@@ -653,6 +652,7 @@ export const messages = {
     "Wie viele Agent-Threads auf diesem Server gleichzeitig laufen können. Mehr Threads brauchen mehr Arbeitsspeicher.",
   "mobile.server.settings.turnLimitAutomatic": "Automatisch ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatisch (kein Limit)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatisch",
   "mobile.server.settings.turnLimitUnlimited": "Kein Limit",
   "mobile.server.settings.turnLimitsLoadFailed": "Die Thread-Limits dieses Servers konnten nicht geladen werden.",
   "mobile.server.settings.turnLimitsSaveFailed":

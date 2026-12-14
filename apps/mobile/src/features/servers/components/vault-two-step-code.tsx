@@ -1,8 +1,6 @@
 import { groupedTwoStepCode } from "@openbot/contracts/two-step-code";
 import * as Clipboard from "expo-clipboard";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
@@ -20,6 +18,7 @@ import { SettingsRow } from "@/features/settings/components/settings-content";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { Check, Copy } from "@/shared/ui/icons";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const WARNING_SECONDS = 5;

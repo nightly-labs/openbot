@@ -90,7 +90,7 @@ import {
 } from "@openbot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
+import { base64ToBytes } from "@openbot/team-client/base64";
 import { decodeRemoteEmailOverview, decodeRemoteEmailSettings } from "@openbot/team-client/email-decoding";
 import {
   getHostAgentAccess,
@@ -150,6 +150,7 @@ import {
   workflowEmailMailboxes,
 } from "../workflows/workflows-port";
 import { withoutPreviewUrls } from "./web-agent-threads";
+import type { WebAttachmentMedia } from "./web-attachment-media";
 import { openWebLink } from "./web-attachments";
 
 export interface WebWorkflowHostOptions {
@@ -161,7 +162,8 @@ export interface WebWorkflowHostOptions {
   onReconnect: (listener: () => void) => () => void;
   setSpot: (input: WorkflowSpotInput) => void;
   githubConnector: GitHubConnectorPort;
-  attachmentMedia: AttachmentMediaSource | undefined;
+  hostId: () => string | undefined;
+  attachmentMedia: WebAttachmentMedia;
   previewMedia: AttachmentMediaSource | undefined;
   download: (attachmentId: string) => Promise<{ base64: string }>;
   saveFile: (file: { name: string; blob: Blob }) => void;
@@ -427,7 +429,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
               uploadAttachmentDraft(request, {
                 name: file.name,
                 mimeType: file.type || "application/octet-stream",
-                base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())),
+                base64: "",
+                bytes: new Uint8Array(await file.arrayBuffer()),
                 maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
               }).pipe(Effect.mapError((error) => error.cause)),
             ),
@@ -522,13 +525,16 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     async uploadPicture(file) {
       if (!has(WORKFLOWS_MEDIA_CAPABILITY)) throw tooOld();
       const mimeType = checkPicture(file, TEAM_PROTOCOL_V2_MAX_FILE_BYTES, clipsSupported());
+      const hostId = options.hostId();
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!hostId || options.hostId() !== hostId) throw new Error(currentText().t("webClient.error.hostChanged"));
       const request = options.request();
       const draft = await runTeamEffect(
         uploadAttachmentDraft(request, {
           name: file.name,
           mimeType,
-          base64: bytesToBase64(bytes),
+          base64: "",
+          bytes,
           maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
         }).pipe(Effect.mapError((error) => error.cause)),
       );
@@ -540,6 +546,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         ).catch(() => undefined);
         throw error;
       });
+      if (options.hostId() === hostId && bytes.byteLength === draft.size)
+        options.attachmentMedia.keep({ ...draft, id: fileId }, bytes);
       return keptPicture(fileId, file, mimeType, null);
     },
     githubSupported,
@@ -556,6 +564,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     portableSupported: () => has(WORKFLOWS_PORTABLE_CAPABILITY),
     mediaUrl,
     mediaPreviewUrl(attachmentId) {
+      const full = options.attachmentMedia.url(attachmentId);
+      if (full) return full;
       const previews = options.previewMedia;
       const key = `preview:${attachmentId}`;
       if (!previews || !has(ATTACHMENT_PREVIEW_CAPABILITY) || unloaded().has(key)) {

@@ -2,14 +2,13 @@ import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import type { Href } from "expo-router";
 import { Button } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ImagePlus from "lucide-react-native/icons/image-plus";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { ImagePlus, Trash2 } from "@/shared/ui/icons";
 
 export interface AgentPhotoDraft extends RemoteFileUpload {
   uri: string;

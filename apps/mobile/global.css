@@ -64,6 +64,24 @@
     font-family: var(--font-semibold);
     font-weight: 600;
   }
+
+  .menu__content,
+  .menu__content-background,
+  .sub-menu__root,
+  .sub-menu__background {
+    border-radius: 1.5rem;
+  }
+
+  .menu__item,
+  .sub-menu__trigger {
+    padding-block: calc(var(--spacing) * 2.5);
+    border-radius: 1rem;
+  }
+
+  .menu__item-title {
+    font-family: var(--font-normal);
+    font-weight: 400;
+  }
 }
 
 @layer theme {

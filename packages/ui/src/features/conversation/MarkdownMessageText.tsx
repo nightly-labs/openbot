@@ -10,6 +10,7 @@ import {
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
+import { isMaskedLinkTarget } from "@openbot/contracts/masked-text";
 import { Button, Check, Checkbox, Image as ImageIcon, LayoutDashboard } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { Dynamic } from "@solidjs/web";
@@ -1345,7 +1346,7 @@ function LocalFileLink(props: {
 
 function sharedFileTarget(value: string): string | null {
   const path = value.trim();
-  if (!path || /[\0\r\n]/u.test(path)) return null;
+  if (!path || /[\0\r\n]/u.test(path) || isMaskedLinkTarget(path)) return null;
   const normalized = path.replaceAll("\\", "/");
   return normalized.startsWith("~/OpenBot/Shared/") ||
     normalized.startsWith("OpenBot/Shared/") ||
@@ -1476,7 +1477,7 @@ function decodedFileUrlPath(path: string): string {
 
 function workspaceFileTarget(value: string): string | null {
   const path = value.trim();
-  if (!path || /[\0\r\n]/u.test(path) || path.startsWith("#")) return null;
+  if (!path || /[\0\r\n]/u.test(path) || path.startsWith("#") || isMaskedLinkTarget(path)) return null;
   if (/^[A-Za-z]:[/\\]/u.test(path)) return path;
   if (/^[A-Za-z][A-Za-z\d+.-]*:/u.test(path)) return null;
   return path;
@@ -1509,7 +1510,7 @@ function mentionedFileTarget(
   directory: FileDirectoryContext | null,
 ): (FileDirectoryContext & { asWritten?: string }) | null {
   const path = value.trim();
-  if (!isFileReference(path) && !absoluteFilePath(path)) return null;
+  if (isMaskedLinkTarget(path) || (!isFileReference(path) && !absoluteFilePath(path))) return null;
   const shared = sharedFileTarget(path);
   if (shared) return { path: shared, kind: "shared" };
   if (ABSOLUTE_PATH.test(path)) {

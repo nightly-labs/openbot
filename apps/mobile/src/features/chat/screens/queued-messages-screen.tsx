@@ -2,7 +2,6 @@ import type { QueueDelivery } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
-import X from "lucide-react-native/icons/x";
 import { useMemo } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -11,6 +10,7 @@ import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspac
 import { RetryLine } from "@/shared/components/states/state-views";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { useText } from "@/shared/lib/text";
+import { X } from "@/shared/ui/icons";
 import { AwaitingRepliesSection } from "../components/awaiting-replies-section";
 import { type QueuedUpload, useQueuedChat } from "../context/queued-messages-context";
 import { queueRowsWithHeldEdit } from "../model/queue-edit-draft";

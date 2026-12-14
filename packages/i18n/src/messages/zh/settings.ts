@@ -27,6 +27,8 @@ export const messages = {
   "settings.backgroundBlur.description": "菜单和对话框背后的模糊效果。在没有 GPU 的电脑上默认关闭。",
   "settings.movingFaces.title": "动态智能体面孔",
   "settings.movingFaces.description": "智能体面孔会眨眼和移动。在没有 GPU 的电脑上默认静止。",
+  "settings.iconAnimations.title": "图标动画",
+  "settings.iconAnimations.description": "将指针移到控件上时，图标会弹跳。",
   "settings.startupAnimation.title": "启动动画",
   "settings.startupAnimation.description": "在 OpenBot 打开时显示智能体动画。",
   "settings.logoColor.title": "徽标颜色",

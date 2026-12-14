@@ -9,6 +9,7 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@openbot/brand": "workspace:*",
     "@openbot/contracts": "workspace:*",
     "@openbot/i18n": "workspace:*",
     "@openbot/logging": "workspace:*",

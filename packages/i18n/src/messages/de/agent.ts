@@ -52,6 +52,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} gelöscht",
   "agent.deleteUndo.action": "Rückgängig",
   "agent.screenAsk.title": "Zum Bildschirminhalt fragen",
+  "agent.screenAsk.welcome":
+    "Wähle in einer beliebigen App einen Bereich aus, etwa ein Diagramm oder eine Fehlermeldung. Tippe oder sprich deine Frage. Wenn du sie sendest, erhält dein Agent ein Bild nur von diesem Bereich.",
+  "agent.screenAsk.startSelection": "Bereich auswählen",
   "agent.screenAsk.select": "Klicke auf eine Markierung oder ziehe einen Bereich auf",
   "agent.screenAsk.question": "Frage zu diesem Bereich stellen…",
   "agent.screenAsk.reselect": "Anderen Bereich auswählen",
@@ -64,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Details schwärzen",
   "agent.screenAsk.shortcut": "Klicke auf die Tasten, um einen Kurzbefehl für alle Apps festzulegen.",
   "agent.screenAsk.taken": "{shortcut} ist nicht verfügbar. Wähle einen anderen Kurzbefehl.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} öffnet OpenBot nicht",
+  "agent.screenAsk.takenNotice.description":
+    "Eine andere App verwendet {shortcut}. Wähle einen anderen Kurzbefehl, um zum Bildschirm zu fragen.",
+  "agent.screenAsk.takenNotice.action": "Kurzbefehl wählen",
   "agent.screenAsk.permission":
     "Erlaube OpenBot in den Systemeinstellungen die Bildschirmaufnahme. Beende OpenBot und öffne es erneut.",
   "agent.dock.label": "Agenten-Dock",

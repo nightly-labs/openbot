@@ -1,5 +1,4 @@
 import { useThemeColor } from "heroui-native/hooks";
-import Reply from "lucide-react-native/icons/reply";
 import { type PropsWithChildren, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
@@ -17,6 +16,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Reply } from "@/shared/ui/icons";
 import {
   ChatNoHoldAreaContext,
   ChatSwipeGestureContext,

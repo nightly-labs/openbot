@@ -1225,16 +1225,6 @@
   cursor: zoom-in;
 }
 
-.composer-attachment[data-pending] .composer-attachment-preview img {
-  opacity: 0.5;
-}
-
-.composer-attachment[data-pending] > .ui-spinner {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-}
-
 .composer-attachment[data-upload="uploading"] {
   border-style: dashed;
 }
@@ -1249,6 +1239,15 @@
 
 .composer-upload-ring {
   width: 28px;
+}
+
+.composer-attachment[data-kind="image"] .composer-upload-ring {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control);
 }
 
 .composer-upload-failed-icon {

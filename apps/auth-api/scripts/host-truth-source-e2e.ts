@@ -5,7 +5,13 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
-import type { D1Session, ProbeObjectState, ProbeOptions, ProbeRequest } from "./host-truth-source-worker";
+import type {
+  D1Session,
+  ProbeClaimSession,
+  ProbeObjectState,
+  ProbeOptions,
+  ProbeRequest,
+} from "./host-truth-source-worker";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -19,6 +25,9 @@ const OUTBOX_GAP_MS = 5 * 60_000;
 const ANSWER_MAX_AGE_MS = 60_000;
 const ALARM_WAIT_MS = 30_000;
 const POLL_MS = 250;
+const COLO_TTL_MS = 30_000;
+const COLO_CHECKS = 10;
+const TICKETS = 3;
 
 interface D1Call {
   session: string;
@@ -34,6 +43,10 @@ interface ProbeResult {
   object?: ProbeObjectState;
   sessions?: D1Session[];
   endedSessions?: string[];
+  open?: boolean;
+  revoked?: boolean | null;
+  valid?: boolean[];
+  objectCalls: string[];
   background: number;
   d1: D1Call[];
   backgroundD1: D1Call[];
@@ -62,6 +75,12 @@ const HOSTS = [
   "h-delete",
   "h-fresh",
   "h-elsewhere",
+  "h-joined",
+  "h-old",
+  "h-colo",
+  "h-colo-off",
+  "h-colo-delete",
+  "h-colo-ticket",
 ] as const;
 
 function seedSql(usedAt: number): string {
@@ -98,7 +117,13 @@ async function ticketKeys() {
   };
 }
 
-const OBJECT_CLASSES = ["SourceHostState", "FastOutboxHostState", "SwitchHostState", "DownHostState"] as const;
+const OBJECT_CLASSES = [
+  "SourceHostState",
+  "FastOutboxHostState",
+  "SwitchHostState",
+  "DownHostState",
+  "OldHostState",
+] as const;
 
 async function startProbe(vars: Record<string, string>) {
   const work = join(OUT, "probe");
@@ -122,6 +147,7 @@ async function startProbe(vars: Record<string, string>) {
           { name: "FAST_HOST_STATE", class_name: "FastOutboxHostState" },
           { name: "SWITCH_HOST_STATE", class_name: "SwitchHostState" },
           { name: "DOWN_HOST_STATE", class_name: "DownHostState" },
+          { name: "OLD_HOST_STATE", class_name: "OldHostState" },
           { name: "ACCOUNT_LIVE", class_name: "ProbeAccountLive" },
         ],
       },
@@ -217,6 +243,60 @@ const once = (events: string[], sessionId: string | undefined) =>
 
 const open = (sessions: D1Session[]) =>
   sessions.filter((session) => session.ended_at === null).map((s) => s.session_id);
+
+const READ_CALLS = new Set(["readTruth", "readTruthSession", "readTruthHostSessions"]);
+const reads = (result: ProbeResult) => result.objectCalls.filter((name) => READ_CALLS.has(name));
+
+const hostSession = (
+  options: ProbeOptions,
+  hostId: string,
+  sessionId: string,
+  path: "joined" | "split",
+  extra: { token?: string; revokeBetween?: string } = {},
+) =>
+  call(options, {
+    op: "host-session",
+    hostId,
+    token: extra.token ?? `token-${hostId}`,
+    sessionId,
+    path,
+    ...(extra.revokeBetween === undefined ? {} : { revokeBetween: extra.revokeBetween }),
+  });
+
+const validateBatch = (options: ProbeOptions, hostIds: string[], sessions: ProbeClaimSession[]) =>
+  call(options, { op: "validate-batch", hostIds, sessions });
+
+const answerOf = (result: ProbeResult) => ({
+  ok: result.ok,
+  status: result.status,
+  code: result.code,
+  open: result.open,
+  valid: result.valid,
+});
+
+const sameAnswer = (left: ProbeResult, right: ProbeResult) =>
+  JSON.stringify(answerOf(left)) === JSON.stringify(answerOf(right));
+
+const counted = (result: ProbeResult) => ({ ...answerOf(result), objectReads: reads(result) });
+
+const COLO: ProbeOptions = { source: "object", object: "object", localCache: "on" };
+const truthReads = async (hostId: string) => (await objectState(OBJECT, hostId)).truthReads;
+const credential = (options: ProbeOptions, hostId: string, token = `token-${hostId}`) =>
+  call(options, { op: "credential", hostId, token });
+
+async function repeat(times: number, action: () => Promise<ProbeResult>): Promise<ProbeResult[]> {
+  const results: ProbeResult[] = [];
+  for (let index = 0; index < times; index += 1) results.push(await action());
+  return results;
+}
+
+async function measured(hostId: string, action: () => Promise<ProbeResult[]>) {
+  const before = await truthReads(hostId);
+  const results = await action();
+  return { results, objectCalls: (await truthReads(hostId)) - before };
+}
+
+const refused = (result: ProbeResult) => !result.ok && result.status === 401 && result.code === "host_unauthorized";
 
 try {
   const warm = await start(OBJECT, "a", "h-quiet");
@@ -488,6 +568,240 @@ try {
       objectDown: summary(elsewhereDown),
       otherUser: summary(elsewhereStranger),
     },
+  );
+
+  const joinedA = await start(OBJECT, "a", "h-joined");
+  const joinedB = await start(OBJECT, "b", "h-joined");
+  const joinedC = await start(OBJECT, "c", "h-joined");
+  const sessionA = joinedA.sessionId ?? "";
+  const notifyCases = [
+    { name: "open session", sessionId: sessionA, token: undefined },
+    { name: "unknown session", sessionId: "missing-session", token: undefined },
+    { name: "wrong host credential", sessionId: sessionA, token: "token-wrong" },
+  ];
+  const notifyBefore = await objectState(OBJECT, "h-joined");
+  const notifyPairs = [];
+  for (const notifyCase of notifyCases) {
+    const extra = notifyCase.token === undefined ? {} : { token: notifyCase.token };
+    const joined = await hostSession(OBJECT, "h-joined", notifyCase.sessionId, "joined", extra);
+    const split = await hostSession(OBJECT, "h-joined", notifyCase.sessionId, "split", extra);
+    notifyPairs.push({ name: notifyCase.name, joined, split });
+  }
+  const notifyAfter = await objectState(OBJECT, "h-joined");
+  const joinedRowsWritten =
+    notifyAfter.rowsWritten - notifyBefore.rowsWritten - (notifyAfter.truthReads - notifyBefore.truthReads);
+  const [openPair, unknownPair, wrongPair] = notifyPairs;
+  check(
+    "joined read: a notification check makes 1 object call in place of 2 and writes 0 object rows, with the same answers as the two-call path",
+    joinedA.ok &&
+      openPair !== undefined &&
+      unknownPair !== undefined &&
+      wrongPair !== undefined &&
+      notifyPairs.every((pair) => sameAnswer(pair.joined, pair.split)) &&
+      openPair.joined.open === true &&
+      unknownPair.joined.open === false &&
+      wrongPair.joined.status === 401 &&
+      JSON.stringify(reads(openPair.joined)) === JSON.stringify(["readTruthHostSessions"]) &&
+      JSON.stringify(reads(openPair.split)) === JSON.stringify(["readTruth", "readTruthSession"]) &&
+      reads(unknownPair.joined).length === 1 &&
+      reads(unknownPair.split).length === 2 &&
+      joinedRowsWritten === 0,
+    {
+      objectRowsWritten: joinedRowsWritten,
+      cases: notifyPairs.map((pair) => ({ name: pair.name, joined: counted(pair.joined), split: counted(pair.split) })),
+    },
+  );
+
+  const unreadSession = "never-read-session";
+  const wrongTokenRead = await hostSession(OBJECT, "h-joined", unreadSession, "joined", { token: "token-wrong" });
+  const afterWrongToken = await hostSession({ source: "object", object: "down" }, "h-joined", unreadSession, "joined");
+  check(
+    "joined read: a wrong host credential keeps no session answer, so the object outage after it gives a retryable 503",
+    wrongTokenRead.status === 401 && !afterWrongToken.ok && afterWrongToken.status === 503,
+    { wrongToken: summary(wrongTokenRead), afterOutage: summary(afterWrongToken) },
+  );
+
+  const batchHosts = ["h-joined", "h-quiet"];
+  const batchSessions: ProbeClaimSession[] = [
+    { hostId: "h-joined", sessionId: sessionA },
+    { hostId: "h-joined", sessionId: joinedB.sessionId ?? "" },
+    { hostId: "h-joined", sessionId: "missing-session" },
+  ];
+  const HIDDEN: ProbeOptions = { ...OBJECT, joined: "hidden" };
+  const batchJoined = await validateBatch(OBJECT, batchHosts, batchSessions);
+  const batchFirstFallback = await validateBatch(HIDDEN, batchHosts, batchSessions);
+  const batchSplit = await validateBatch(HIDDEN, batchHosts, batchSessions);
+  const countOf = (result: ProbeResult, name: string) => reads(result).filter((read) => read === name).length;
+  check(
+    "joined read: a validate-batch call makes 1 object call for each host in place of 1 + N, with the same answers",
+    batchJoined.ok &&
+      JSON.stringify(batchJoined.valid) === JSON.stringify([true, true, true, true, false]) &&
+      sameAnswer(batchJoined, batchSplit) &&
+      sameAnswer(batchJoined, batchFirstFallback) &&
+      countOf(batchJoined, "readTruthHostSessions") === 1 &&
+      countOf(batchJoined, "readTruth") === 1 &&
+      countOf(batchJoined, "readTruthSession") === 0 &&
+      countOf(batchSplit, "readTruthHostSessions") === 0 &&
+      countOf(batchSplit, "readTruth") === 2 &&
+      countOf(batchSplit, "readTruthSession") === 3,
+    { joined: counted(batchJoined), firstFallback: counted(batchFirstFallback), split: counted(batchSplit) },
+  );
+
+  const joinedBefore = await hostSession(OBJECT, "h-joined", joinedC.sessionId ?? "", "joined");
+  const joinedRevoked = await hostSession(OBJECT, "h-joined", joinedC.sessionId ?? "", "joined", {
+    revokeBetween: "c",
+  });
+  const splitBefore = await hostSession(OBJECT, "h-joined", joinedB.sessionId ?? "", "split");
+  const splitRevoked = await hostSession(OBJECT, "h-joined", joinedB.sessionId ?? "", "split", {
+    revokeBetween: "b",
+  });
+  check(
+    "joined read: a sign-in revoke between the object read and the send check still refuses, as on the two-call path",
+    joinedC.ok &&
+      joinedB.ok &&
+      joinedBefore.open === true &&
+      splitBefore.open === true &&
+      joinedRevoked.ok &&
+      joinedRevoked.revoked === true &&
+      joinedRevoked.open === false &&
+      splitRevoked.ok &&
+      splitRevoked.revoked === true &&
+      splitRevoked.open === false,
+    {
+      joined: { before: counted(joinedBefore), revoked: counted(joinedRevoked) },
+      split: { before: counted(splitBefore), revoked: counted(splitRevoked) },
+    },
+  );
+
+  const OLD: ProbeOptions = { source: "object", object: "old" };
+  const OLD_LATER: ProbeOptions = { ...OLD, clockOffsetMs: ANSWER_MAX_AGE_MS + 1_000 };
+  const oldStart = await start(OLD, "a", "h-old");
+  const oldSession = oldStart.sessionId ?? "";
+  const oldFirst = await hostSession(OLD, "h-old", oldSession, "joined");
+  const oldSecond = await hostSession(OLD, "h-old", oldSession, "joined");
+  const oldWrong = await hostSession(OLD, "h-old", oldSession, "joined", { token: "token-wrong" });
+  const oldBatch = await validateBatch(
+    OLD,
+    ["h-old"],
+    [
+      { hostId: "h-old", sessionId: oldSession },
+      { hostId: "h-old", sessionId: "missing-session" },
+    ],
+  );
+  const oldLater = await hostSession(OLD_LATER, "h-old", oldSession, "joined");
+  const oldSplit = await hostSession(OLD, "h-old", oldSession, "split");
+  check(
+    "old object Worker: a caller without the new method on the object uses the two old calls and gets the same answers",
+    oldStart.ok &&
+      oldFirst.ok &&
+      oldFirst.open === true &&
+      sameAnswer(oldFirst, oldSplit) &&
+      JSON.stringify(reads(oldFirst)) === JSON.stringify(["readTruthHostSessions", "readTruth", "readTruthSession"]) &&
+      JSON.stringify(reads(oldSecond)) === JSON.stringify(["readTruth", "readTruthSession"]) &&
+      oldSecond.open === true &&
+      oldWrong.status === 401 &&
+      oldBatch.ok &&
+      JSON.stringify(oldBatch.valid) === JSON.stringify([true, true, false]) &&
+      countOf(oldBatch, "readTruthHostSessions") === 0 &&
+      oldLater.open === true &&
+      countOf(oldLater, "readTruthHostSessions") === 1,
+    {
+      first: counted(oldFirst),
+      second: counted(oldSecond),
+      wrongCredential: counted(oldWrong),
+      batch: counted(oldBatch),
+      after60Seconds: counted(oldLater),
+      split: counted(oldSplit),
+    },
+  );
+
+  const filled = await Promise.all(
+    ["h-colo", "h-colo-off", "h-colo-delete", "h-colo-ticket"].map((id) => host(OBJECT, id)),
+  );
+  check(
+    "colo cache: each test host object answers before the measured checks",
+    filled.every((result) => result.ok),
+    filled.map(summary),
+  );
+  const coloOff = await measured("h-colo-off", () => repeat(COLO_CHECKS, () => credential(OBJECT, "h-colo-off")));
+  const coloOn = await measured("h-colo", () => repeat(COLO_CHECKS, () => credential(COLO, "h-colo")));
+  check(
+    "colo cache: repeated checks of the same host credential make one object call",
+    coloOff.results.every((result) => result.ok) &&
+      coloOn.results.every((result) => result.ok) &&
+      coloOff.objectCalls === COLO_CHECKS &&
+      coloOn.objectCalls === 1,
+    { checks: COLO_CHECKS, objectCalls: { cacheOff: coloOff.objectCalls, cacheOn: coloOn.objectCalls } },
+  );
+
+  const outage = await credential({ ...COLO, object: "down" }, "h-colo-off");
+  const afterOutage = await measured("h-colo-off", async () => [await credential(COLO, "h-colo-off")]);
+  check(
+    "colo cache: an answer recalled during an object outage is never put in the colo cache",
+    outage.ok && afterOutage.results.every((result) => result.ok) && afterOutage.objectCalls === 1,
+    { outage: summary(outage), objectCallsAfterOutage: afterOutage.objectCalls },
+  );
+
+  const wrong = await measured("h-colo", () => repeat(TICKETS, () => credential(COLO, "h-colo", "token-wrong")));
+  check(
+    "colo cache: a wrong credential is refused each time and is never cached",
+    wrong.results.every(refused) && wrong.objectCalls === TICKETS,
+    { results: wrong.results.map(summary), objectCalls: wrong.objectCalls },
+  );
+
+  const revokeWarm = await measured("h-colo", async () => [await credential(COLO, "h-colo")]);
+  const revokedHost = await call(COLO, { op: "revoke-host", hostId: "h-colo", token: "token-h-colo" });
+  const afterRevoke = await measured("h-colo", async () => [await credential(COLO, "h-colo")]);
+  check(
+    "colo cache: a credential revoke refuses the cached credential at once",
+    revokeWarm.results.every((result) => result.ok) &&
+      revokeWarm.objectCalls === 0 &&
+      revokedHost.ok &&
+      afterRevoke.results.every(refused),
+    {
+      warm: { objectCalls: revokeWarm.objectCalls },
+      revoke: summary(revokedHost),
+      afterRevoke: afterRevoke.results.map(summary),
+    },
+  );
+
+  const deleteWarm = await measured("h-colo-delete", () => repeat(2, () => credential(COLO, "h-colo-delete")));
+  const deletedColo = await call(COLO, { op: "delete-host", hostId: "h-colo-delete" });
+  const afterDelete = await credential(COLO, "h-colo-delete");
+  check(
+    "colo cache: a host delete refuses the cached credential at once",
+    deleteWarm.results.every((result) => result.ok) &&
+      deleteWarm.objectCalls === 1 &&
+      deletedColo.ok &&
+      refused(afterDelete),
+    { warm: { objectCalls: deleteWarm.objectCalls }, delete: summary(deletedColo), afterDelete: summary(afterDelete) },
+  );
+
+  const ticketWarm = await measured("h-colo-ticket", () => repeat(2, () => credential(COLO, "h-colo-ticket")));
+  const tickets: { ok: boolean; objectCalls: number }[] = [];
+  for (let index = 0; index < TICKETS; index += 1) {
+    const issued = await measured("h-colo-ticket", async () => [
+      await call(COLO, { op: "host-ticket", hostId: "h-colo-ticket", token: "token-h-colo-ticket" }),
+    ]);
+    tickets.push({ ok: issued.results.every((result) => result.ok), objectCalls: issued.objectCalls });
+  }
+  const stillWarm = await measured("h-colo-ticket", async () => [await credential(COLO, "h-colo-ticket")]);
+  check(
+    "colo cache: each host ticket calls the object, also while the credential is in the colo cache",
+    ticketWarm.results.every((result) => result.ok) &&
+      ticketWarm.objectCalls === 1 &&
+      tickets.every((ticket) => ticket.ok && ticket.objectCalls >= 1) &&
+      stillWarm.results.every((result) => result.ok) &&
+      stillWarm.objectCalls === 0,
+    { warm: ticketWarm.objectCalls, tickets, credentialAfterTickets: stillWarm.objectCalls },
+  );
+
+  const LATER: ProbeOptions = { ...COLO, clockOffsetMs: COLO_TTL_MS + 1_000 };
+  const expired = await measured("h-colo-ticket", async () => [await credential(LATER, "h-colo-ticket")]);
+  check(
+    "colo cache: a cached credential older than the TTL calls the object again",
+    expired.results.every((result) => result.ok) && expired.objectCalls === 1,
+    { objectCalls: expired.objectCalls },
   );
 } finally {
   await worker.stop();

@@ -19,6 +19,8 @@ export const messages = {
   "error.voice.prepareRequired":
     "Локальное распознавание голоса недоступно. Запустите `bun run voice:prepare` и перезапустите OpenBot.",
   "error.voice.transcriptionFailed": "OpenBot не удалось расшифровать эту запись.",
+  "error.voice.notUnderstood":
+    "OpenBot не удалось разобрать эту запись. Скажите ещё раз или проверьте язык и модель распознавания речи в разделе «Настройки» → «Голос».",
   "error.voice.videoModelMissing":
     "В разделе «Настройки» → «Голос» не настроена модель распознавания речи для записей.",
   "error.voice.videoModelMissingServer":

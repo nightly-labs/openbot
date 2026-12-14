@@ -1365,7 +1365,7 @@
   border-radius: var(--openbot-radius-xs);
   background: none;
   padding: 0;
-  cursor: pointer;
+  cursor: var(--openbot-action-cursor, pointer);
 }
 
 .message-reply-context .message-reply-open:focus-visible {
@@ -1570,7 +1570,7 @@
 
 .ui-button.message-file-reference {
   height: 22px;
-  cursor: pointer;
+  cursor: var(--openbot-action-cursor, pointer);
 }
 
 .ui-button.message-file-reference:focus-visible,
@@ -1718,7 +1718,7 @@
   vertical-align: top;
 }
 
-.reference-chip.message-reference-chip .reference-chip-icon > svg.lucide {
+.reference-chip.message-reference-chip .reference-chip-icon > svg.openbot-icon {
   margin-top: var(--openbot-space-0-5);
 }
 

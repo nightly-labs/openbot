@@ -1,3 +1,4 @@
+import { loaderCirclePath, mousePointerPath } from "@openbot/brand/icons";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
   CLIENT_BROWSER_LIMITS,
@@ -436,7 +437,8 @@ type OverlayStep = Parameters<typeof pageOverlay>[0]["step"];
 async function overlay(tabId: number, step: OverlayStep, x = 0, y = 0): Promise<void> {
   const control = userControl.has(tabId) ? "user" : "agent";
   const labels = tabLabels.get(tabId) ?? overlayLabels;
-  await inPage(tabId, pageOverlay, { step, x, y, control, ...labels }).catch((error: unknown) => {
+  const iconPath = control === "user" ? mousePointerPath : loaderCirclePath;
+  await inPage(tabId, pageOverlay, { step, x, y, control, iconPath, ...labels }).catch((error: unknown) => {
     if (endsCommand(error)) throw error;
   });
 }
@@ -1358,6 +1360,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
 }
 
 function pageOverlay(input: {
+  iconPath: string;
   step: "show" | "hide" | "remove" | "point" | "click";
   x: number;
   y: number;
@@ -1376,9 +1379,6 @@ function pageOverlay(input: {
   const ISLAND_SLOP_PX = 8;
   const PRESS_MS = 5_000;
   const PRESS_SLOP_PX = 2;
-  const SPINNER = "M21 12a9 9 0 1 1-6.219-8.56";
-  const POINTER =
-    "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z";
   const FONT = '-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif';
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let host = document.querySelector<HTMLElement>(TAG);
@@ -1474,13 +1474,13 @@ function pageOverlay(input: {
     const icon = document.createElementNS(svg, "svg");
     icon.id = "icon";
     icon.setAttribute("aria-hidden", "true");
-    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("viewBox", "0 0 20 20");
     const iconAttributes = {
       width: "14",
       height: "14",
       fill: "none",
       stroke: "currentColor",
-      "stroke-width": "2",
+      "stroke-width": "1.65",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
     };
@@ -1563,7 +1563,7 @@ function pageOverlay(input: {
   )
     return { done: false };
   glow.style.display = user ? "none" : "block";
-  iconPath.setAttribute("d", user ? POINTER : SPINNER);
+  iconPath.setAttribute("d", input.iconPath);
   label.textContent = user ? input.userControl : input.working;
   handoff.textContent = user ? input.done : input.takeOver;
   const spinning = icon.getAnimations().length > 0;

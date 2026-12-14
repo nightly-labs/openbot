@@ -1,9 +1,9 @@
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { InlineAction } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import type { OpenBotIcon } from "@/shared/ui/icons";
 
 export type AgentNoticeTone = "warning" | "danger" | "muted";
 
@@ -35,7 +35,7 @@ export function ChatAgentNotice({
   alert = false,
   action,
 }: {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   tone: AgentNoticeTone;
   text: string;
   accessibilityLabel?: string;

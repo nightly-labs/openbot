@@ -62,9 +62,7 @@ export class MessageDeletion {
     const mailbox = yield* this.#mailbox.deleteShownMessage(agentId, message.id, () => {
       const current = taskId ? this.#tasks.read(agentId, taskId) : this.#conversation.ensureSnapshot(agentId, threadId);
       const activeTurnId =
-        current.threadId === threadId
-          ? current.activeTurnId
-          : this.#store.database.readConversationPage(agentId, threadId, { type: "latest" }, 1).activeTurnId;
+        current.threadId === threadId ? current.activeTurnId : this.#store.database.readActiveTurnId(agentId, threadId);
       const revision = this.#store.database.persistConversationChanges({
         agentId,
         threadId,

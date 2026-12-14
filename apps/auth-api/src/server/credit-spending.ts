@@ -281,7 +281,7 @@ export class CreditSpending {
     ];
     if (servers.length === 0 || this.#analytics === NO_ACCOUNT_ANALYTICS) return Effect.succeed(rows);
     return billingCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT host_id, owner_user_id FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?1))")
         .bind(JSON.stringify(servers))
         .all<{ host_id: string; owner_user_id: string }>(),

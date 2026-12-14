@@ -621,7 +621,6 @@ export const messages = {
     "Ta osoba straci dostęp do serwera {server}. Aby dołączyć ponownie, potrzebuje nowego zaproszenia.",
   "mobile.server.members.expires": "Wygasa",
   "mobile.server.members.revokeInvitation": "Unieważnij zaproszenie",
-  "mobile.server.settings.yourRole": "Twoja rola",
   "mobile.server.settings.memberCount": {
     one: "{count} z {limit}",
     few: "{count} z {limit}",
@@ -708,6 +707,7 @@ export const messages = {
     "Ile wątków agentów może działać jednocześnie na tym serwerze. Więcej wątków zużywa więcej pamięci.",
   "mobile.server.settings.turnLimitAutomatic": "Automatycznie ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatycznie (bez limitu)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatycznie",
   "mobile.server.settings.turnLimitUnlimited": "Bez limitu",
   "mobile.server.settings.turnLimitsLoadFailed": "Nie udało się wczytać limitów wątków tego serwera.",
   "mobile.server.settings.turnLimitsSaveFailed": "Nie udało się zapisać limitu wątków. Spróbuj ponownie.",

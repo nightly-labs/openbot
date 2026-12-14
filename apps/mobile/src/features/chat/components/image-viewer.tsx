@@ -4,11 +4,6 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Image } from "expo-image";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
-import Download from "lucide-react-native/icons/download";
-import Share from "lucide-react-native/icons/share";
-import X from "lucide-react-native/icons/x";
 import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Modal, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -34,6 +29,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { clamp } from "@/shared/lib/worklet-math";
+import { Check, Copy, Download, Share, X } from "@/shared/ui/icons";
 import type { ImageDimensions } from "../model/image-dimensions";
 import {
   coverSize,

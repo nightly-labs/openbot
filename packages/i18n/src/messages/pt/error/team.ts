@@ -78,6 +78,7 @@ export const messages = {
   "error.team.agentHideUnsupported": "Esta conexão não oferece suporte à ocultação de agentes.",
   "error.team.agentColorsUnsupported": "Esta conexão não oferece suporte a cores de agentes.",
   "error.team.agentVoicesUnsupported": "Esta conexão não oferece suporte a vozes de agentes.",
+  "error.team.voiceAudioUnsupported": "Esta conexão não pode enviar gravações de voz para os modelos.",
   "error.team.chatColorsUnsupported": "Esta conexão não oferece suporte a cores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexão não pode alterar onde uma rotina é executada.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexão não pode mostrar por que uma rotina está pausada.",

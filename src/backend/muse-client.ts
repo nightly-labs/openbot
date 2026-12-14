@@ -35,7 +35,14 @@ import {
   type UsableMcpServer,
   usableMcpServers,
 } from "./mcp-provider-shapes";
-import { isInheritedProfileValue, mcpSecretValues, redactMcpValues } from "./mcp-redaction";
+import {
+  isInheritedProfileValue,
+  mcpModelTextValues,
+  mcpSecretValues,
+  mcpShownServerOrigins,
+  redactMcpModelText,
+  redactMcpValues,
+} from "./mcp-redaction";
 import {
   isShownMuseItem,
   MuseApproval,
@@ -107,6 +114,10 @@ interface MuseTurn {
   deltaPending: Map<string, string>;
   summaryParts: Map<string, number>;
 }
+interface MuseTextMask {
+  values: string[];
+  text(value: string): string;
+}
 interface MuseThread {
   id: string;
   cwd: string;
@@ -158,6 +169,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly #children = new Map<string, MuseAgentClient>();
   readonly #opening = new Set<MuseAgentClient>();
   readonly #secrets = new Set<string>();
+  readonly #mcpValues = new Set<string>();
   readonly #schemaChecks: SchemaChecks;
   readonly #diagnostics = createDiagnosticStream({
     redact: (value) => this.#redact(value),
@@ -492,16 +504,25 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   });
 
   #redactionValues(): string[] {
-    const key = this.#options.apiKey();
-    if (key) this.#secrets.add(key);
-    const secrets = [...this.#secrets, ...mcpSecretValues(this.#options.mcpServers?.() ?? [])];
-    return secrets
-      .flatMap((secret) => [secret, JSON.stringify(secret).slice(1, -1)])
-      .filter((secret) => secret.length >= 4);
+    const configs = this.#options.mcpServers?.() ?? [];
+    return withJsonForms([...this.#ownSecrets(), ...this.#mcpValues, ...mcpSecretValues(configs)]);
   }
 
-  #redact(value: string): string {
-    return redactMcpValues(redactText(value), this.#redactionValues());
+  #modelTextValues(): string[] {
+    const configs = this.#options.mcpServers?.() ?? [];
+    const shown = mcpShownServerOrigins(configs);
+    const mcpValues = [...this.#mcpValues].filter((value) => !shown.has(value));
+    return withJsonForms([...this.#ownSecrets(), ...mcpValues, ...mcpModelTextValues(configs)]);
+  }
+
+  #ownSecrets(): Set<string> {
+    const key = this.#options.apiKey();
+    if (key) this.#secrets.add(key);
+    return this.#secrets;
+  }
+
+  #redact(value: string, values = this.#redactionValues()): string {
+    return redactMcpValues(redactText(value), values);
   }
   #turnFailureText(message: string, unexplained: boolean): string {
     if (MUSE_MODEL_UNAVAILABLE.test(message))
@@ -628,7 +649,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         this.#options.mcpEndpoint,
         mcpAgentParam(params),
       ).pipe(toProviderClientOperationError);
-      for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#secrets.add(secret);
+      for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#mcpValues.add(secret);
       const refused = new Set(acpMcpServers(resolved).dropped.map((drop) => drop.name));
       const unsupported = yield* this.#unsupportedSchemaDrops(
         resolved.filter((server) => !refused.has(server.config.name)),
@@ -636,7 +657,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       const handoff = acpMcpServers(resolved.filter((server) => !unsupported.has(server.config.id)));
       for (const server of [...handoff.servers, ...bridge.servers]) {
         for (const entry of "headers" in server ? server.headers : server.env) {
-          if (!isInheritedProfileValue(entry.name, entry.value)) this.#secrets.add(entry.value);
+          if (!isInheritedProfileValue(entry.name, entry.value)) this.#mcpValues.add(entry.value);
         }
       }
       this.#options.reportMcpDrops?.(this.provider, [...handoff.dropped, ...unsupported.values()]);
@@ -853,10 +874,12 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   });
 
   #publicItem(item: MuseItem, turn?: MuseTurn): ThreadItem {
+    const masks = this.#itemTextMask(item);
     const redact = (text: string, field: string): string => {
-      if (!turn || item.status !== "inProgress") return this.#redact(text);
+      const mask = masks(field);
+      if (!turn || item.status !== "inProgress") return mask.text(text);
       turn.deltaPending.delete(`${item.itemId}:${field}`);
-      return this.#streamDelta(turn, item.itemId, field, text);
+      return this.#streamDelta(turn, item.itemId, field, text, mask);
     };
     return museThreadItem({
       ...item,
@@ -872,11 +895,22 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     });
   }
 
-  #streamDelta(turn: MuseTurn, itemId: string, field: string, delta: string): string {
+  #itemTextMask(item: MuseItem): (field: string) => MuseTextMask {
+    return (field) => {
+      if (!isModelText(item, field)) {
+        const values = this.#redactionValues();
+        return { values, text: (value) => this.#redact(value, values) };
+      }
+      const values = this.#modelTextValues();
+      return { values, text: (value) => redactMcpModelText(value, values) };
+    };
+  }
+
+  #streamDelta(turn: MuseTurn, itemId: string, field: string, delta: string, mask: MuseTextMask): string {
     const key = `${itemId}:${field}`;
-    const text = this.#redact((turn.deltaPending.get(key) ?? "") + delta);
+    const text = mask.text((turn.deltaPending.get(key) ?? "") + delta);
     let held = 0;
-    for (const secret of this.#redactionValues()) {
+    for (const secret of mask.values) {
       for (let length = Math.min(secret.length - 1, text.length); length > held; length--) {
         if (secret.startsWith(text.slice(-length))) {
           held = length;
@@ -1086,6 +1120,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         item.itemId,
         field === "visibleOutput" ? "output" : field,
         delta,
+        this.#itemTextMask(item)(field),
       );
       if (safeDelta)
         this.#emit(event, { threadId: thread.id, turnId: thread.turn.id, itemId, delta: safeDelta, summaryIndex: 0 });
@@ -1324,4 +1359,13 @@ function isNamespace(value: unknown): value is DynamicToolNamespace {
 }
 function isToolResult(value: unknown): value is DynamicToolResult {
   return isRecord(value) && typeof value.success === "boolean" && Array.isArray(value.contentItems);
+}
+
+function isModelText(item: MuseItem, field: string): boolean {
+  if (item.kind === "agentMessage") return field === "text";
+  return item.kind === "reasoning" && (field === "text" || field.startsWith("summary"));
+}
+
+function withJsonForms(values: readonly string[]): string[] {
+  return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]).filter((value) => value.length >= 4);
 }

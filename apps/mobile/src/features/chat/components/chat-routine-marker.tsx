@@ -1,14 +1,4 @@
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import CalendarCheck from "lucide-react-native/icons/calendar-check";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import CalendarPlus from "lucide-react-native/icons/calendar-plus";
-import CalendarX2 from "lucide-react-native/icons/calendar-x-2";
-import CirclePause from "lucide-react-native/icons/circle-pause";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Clock3 from "lucide-react-native/icons/clock-3";
-import LoaderCircle from "lucide-react-native/icons/loader-circle";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -23,6 +13,18 @@ import Animated, {
 import type { RoutineMarker, RoutineMarkerEvent, RoutineRunGroup } from "@/features/chat/model/chat-messages";
 import { useText } from "@/shared/lib/text";
 import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX2,
+  CirclePause,
+  CircleX,
+  Clock3,
+  LoaderCircle,
+  type OpenBotIcon,
+  TriangleAlert,
+} from "@/shared/ui/icons";
+import {
   ACTIVITY_ICON_SIZE,
   type ActivityColors,
   ChatActivityLine,
@@ -32,7 +34,7 @@ import {
 import { ChatMarkdown } from "./chat-markdown";
 import { Spinner } from "./chat-subagents";
 
-const ROUTINE_MARKER_ICONS: Record<RoutineMarkerEvent, LucideIcon> = {
+const ROUTINE_MARKER_ICONS: Record<RoutineMarkerEvent, OpenBotIcon> = {
   created: CalendarPlus,
   updated: CalendarClock,
   deleted: CalendarX2,

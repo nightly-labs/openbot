@@ -70,6 +70,8 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.commandDescription":
     "The program only. The launch does not read this field as a command line, so a word such as serve-sqlite goes in Arguments below.",
   "mcp.panel.arguments": "Arguments",
+  "mcp.panel.argumentsDescription":
+    "Put each argument in its own row, for example -y in one row and the package name in the next. Keep a folder path with spaces in one row.",
   "mcp.panel.addArgument": "Add argument",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Remove argument {position}",

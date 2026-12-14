@@ -1,10 +1,6 @@
 import { CREDIT_PACK_INDEXES, type CreditsState, creditStopAt, creditStopPrice } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import History from "lucide-react-native/icons/history";
-import Hourglass from "lucide-react-native/icons/hourglass";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import { useCallback } from "react";
 import { type TextStyle, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -23,6 +19,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { ArrowLeftRight, History, Hourglass, Sparkles } from "@/shared/ui/icons";
 
 const HIGHLIGHT_MAX_AGE_MS = 5000;
 const HERO_STAR_SIZE = 34;

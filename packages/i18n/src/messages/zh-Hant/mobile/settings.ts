@@ -591,13 +591,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "無法移除語音伺服器。",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot 使用一次性令牌將你的語音流式傳輸給 ElevenLabs，費用由 ElevenLabs 從你的帳戶扣除。金鑰儲存在此手機上。",
-  "mobile.settings.agents.title": "助手",
-  "mobile.settings.agents.serversFooter": "選擇一台伺服器。這裡只顯示你是所有者或管理員的伺服器。",
   "mobile.settings.agents.offline": "連線該伺服器以更改其助手設定。",
   "mobile.settings.agents.loadFailed": "無法讀取助手。",
   "mobile.settings.agents.defaults": "預設值",
-  "mobile.settings.agents.defaultsFooter": "助手會遵循這些預設值，除非你為某個助手單獨更改。",
-  "mobile.settings.agents.value": "預設：{value}",
   "mobile.settings.agents.on": "開",
   "mobile.settings.agents.off": "關",
   "mobile.settings.agents.count": "{total} 箇中有 {on} 個已開啟",

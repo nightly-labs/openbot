@@ -1,5 +1,3 @@
-import BellRing from "lucide-react-native/icons/bell-ring";
-import Bot from "lucide-react-native/icons/bot";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
@@ -13,6 +11,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { useText } from "@/shared/lib/text";
+import { BellRing, Bot } from "@/shared/ui/icons";
 
 export function CreditUseSwitches() {
   const server = useMobileWorkspaceSelector((workspace) => workspace.activeServer);

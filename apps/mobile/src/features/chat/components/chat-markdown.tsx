@@ -14,13 +14,6 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Blocks from "lucide-react-native/icons/blocks";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
-import FileText from "lucide-react-native/icons/file-text";
-import Globe from "lucide-react-native/icons/globe";
-import Maximize2 from "lucide-react-native/icons/maximize-2";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import type { Token, Tokens } from "marked";
 import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import {
@@ -63,6 +56,7 @@ import {
   textDirection,
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
+import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
 import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
 import { withLooseTables } from "../model/chat-loose-tables";
@@ -84,6 +78,8 @@ import { ChatMath } from "./chat-math";
 import { useOpenTaggedTab } from "./chat-tag-actions";
 import { CHAT_CODE_STYLES, CHAT_HEADING_RAMP, CHAT_TEXT_STYLES, type ChatTextType } from "./chat-text-styles";
 import { copyToClipboard } from "./use-copy-message";
+import { useHistoryShown } from "./use-history-shown";
+import { usePreviewReady } from "./use-list-settled";
 import { type ReplyPlayback, useReplyPlayback } from "./use-reply-playback";
 
 interface MarkdownTokenByType {
@@ -167,16 +163,16 @@ function textSize(presentation: TextPresentation): number {
 
 function textContainerStyle(source: string, presentation: TextPresentation): TextStyle {
   const hasMention =
-    chatTagReferences(source).some(
+    source.includes("@") &&
+    (chatTagReferences(source).some(
       (reference) =>
         reference.kind === "agent" ||
         reference.kind === "skill" ||
         reference.kind === "mcp" ||
         reference.kind === "tab",
-    ) || plainMentionParts(source, presentation.agents).some((part) => part.agent);
-  const hasMath = chatMathStart(source) !== undefined;
-  const hasChip = source.includes("`");
-  return hasMention || hasMath || hasChip
+    ) ||
+      plainMentionParts(source, presentation.agents).some((part) => part.agent));
+  return hasMention || source.includes("`") || chatMathStart(source) !== undefined
     ? { ...presentation.style, paddingBottom: presentation.mentionOffset, overflow: "visible" }
     : presentation.style;
 }
@@ -540,10 +536,9 @@ function shownTokens(tokens: Token[], presentation: TextPresentation): Token[] {
   return presentation.literalWordStars ? withLiteralWordStars(tokens) : tokens;
 }
 
-function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNode {
-  const shown = shownTokens(tokens, parentPresentation);
+function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
+  const shown = shownTokens(tokens, presentation);
   return sourceEntries(shown, (token) => token.raw).map(({ value: token, offset }) => {
-    const presentation = { ...parentPresentation, animateTail: parentPresentation.animateTail };
     if (token.type === "agentMention") {
       const reference = chatTagReferences(token.raw)[0];
       const agent = presentation.agents.find((candidate) => candidate.id === reference?.id);
@@ -585,6 +580,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
       const text = decodeHtmlEntities(token.text);
+      if (!presentation.animateTail && !text.includes("@")) return text;
       return (
         <Fragment key={offset}>
           {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
@@ -931,6 +927,8 @@ function ChatChart({
   const source = useMemo(() => chatChartSource(token.text, token.lang), [token.text, token.lang]);
   const { tone } = presentation;
   const title = spec.title || t("mobile.chat.chart.title");
+  const settled = usePreviewReady();
+  const shown = useHistoryShown();
   const chartArea = useAnimatedRef();
   const addNoHoldArea = useContext(ChatNoHoldAreaContext);
   useEffect(() => addNoHoldArea?.(chartArea), [addNoHoldArea, chartArea]);
@@ -971,13 +969,17 @@ function ChatChart({
         </Pressable>
       </View>
       <Animated.View ref={chartArea}>
-        <ChartView
-          source={source}
-          title={title}
-          height={CHAT_CHART_HEIGHT}
-          scroll={false}
-          unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
-        />
+        {settled && shown ? (
+          <ChartView
+            source={source}
+            title={title}
+            height={CHAT_CHART_HEIGHT}
+            scroll={false}
+            unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
+          />
+        ) : (
+          <View style={{ height: CHAT_CHART_HEIGHT }} />
+        )}
       </Animated.View>
     </View>
   );
@@ -1124,6 +1126,42 @@ function MarkdownBlocks({
   );
 }
 
+function paragraph(token: Tokens.Paragraph | Tokens.Text, presentation: TextPresentation, inList: boolean) {
+  if (
+    inList &&
+    Platform.OS !== "android" &&
+    token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
+  ) {
+    return <ListParagraph tokens={token.tokens} presentation={presentation} />;
+  }
+  const direction = textDirection(token.raw, presentation.direction);
+  return (
+    <Text
+      selectable={presentation.selectable}
+      style={[
+        CHAT_TEXT_STYLES[presentation.type],
+        textContainerStyle(token.raw, presentation),
+        textDirectionStyle(direction, presentation.direction),
+      ]}
+    >
+      {directionMark(token.raw, direction)}
+      {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
+    </Text>
+  );
+}
+
+function listBody(tokens: Token[], presentation: TextPresentation) {
+  const first = tokens[0];
+  if (
+    tokens.length === 1 &&
+    first &&
+    (tokenIs(first, "text") || tokenIs(first, "paragraph")) &&
+    !first.tokens?.some(isDisplayMath)
+  )
+    return paragraph(first, presentation, true);
+  return <MarkdownBlocks tokens={tokens} inList presentation={presentation} />;
+}
+
 const MarkdownBlock = memo(function MarkdownBlock({
   token,
   presentation,
@@ -1135,26 +1173,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 }) {
   if (token.type === "space" || token.type === "def" || token.type === "checkbox") return null;
   if (tokenIs(token, "paragraph") || tokenIs(token, "text")) {
-    if (
-      inList &&
-      Platform.OS !== "android" &&
-      token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
-    ) {
-      return <ListParagraph tokens={token.tokens} presentation={presentation} />;
-    }
-    return (
-      <Text
-        selectable={presentation.selectable}
-        style={[
-          CHAT_TEXT_STYLES[presentation.type],
-          textContainerStyle(token.raw, presentation),
-          blockDirectionStyle(token.raw, presentation),
-        ]}
-      >
-        {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
-      </Text>
-    );
+    return paragraph(token, presentation, inList);
   }
   if (tokenIs(token, "heading")) {
     const heading: TextPresentation = { ...presentation, type: token.depth <= 2 ? "h4" : "h5" };
@@ -1250,9 +1269,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
               >
                 {item.task ? (item.checked ? "☑" : "☐") : token.ordered ? `${Number(token.start) + itemIndex}.` : "•"}
               </Text>
-              <View className="min-w-0 shrink">
-                <MarkdownBlocks tokens={item.tokens} inList presentation={withDirection(presentation, direction)} />
-              </View>
+              <View className="min-w-0 shrink">{listBody(item.tokens, withDirection(presentation, direction))}</View>
             </View>
           );
         })}
