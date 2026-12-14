@@ -52,6 +52,8 @@ interface FakeTurn {
   background?: string;
   subagent?: string;
   later?: string;
+  wakeAgain?: FakeTurn;
+  lost?: boolean;
   commands?: string[];
   screenshots?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
@@ -115,10 +117,13 @@ const finish = (turn) => {
 };
 const finishBackground = (threadId, script) => {
   if (!fs.existsSync(script.background)) return setTimeout(() => finishBackground(threadId, script), 25);
+  if (script.lost) return write({ method: "openbot/background-work", params: { threadId, running: false, closed: true } });
   const turnId = "turn-" + process.pid + "-" + (++turns);
   write({ method: "turn/started", params: { threadId, turn: { id: turnId }, unprompted: true } });
+  if (script.wakeAgain) write({ method: "openbot/background-work", params: { threadId, running: true } });
   write({ method: "item/completed", params: { threadId, turnId, item: { type: "agentMessage", id: "message-" + turnId, text: script.later || "Done.", phase: "final_answer" } } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+  if (script.wakeAgain) return finishBackground(threadId, script.wakeAgain);
   write({ method: "openbot/background-work", params: { threadId, running: false } });
 };
 const callNext = (turn) => {
@@ -1373,6 +1378,74 @@ try {
         ),
     );
     return { turns: turnsSince(mark).length, checks: check.length, result: result.text };
+  });
+
+  await check("a teammate's waiting line on a background wake waits until its work ends or is lost", async () => {
+    const delegate = async (leadName: string, workerName: string, script: FakeTurn) => {
+      const lead = await createAgent(leadName);
+      const worker = await createAgent(workerName);
+      const mark = loggedTurns().length;
+      const asked = await send(
+        lead.id,
+        `Ship it. ${plan({
+          steps: [],
+          answer: "I asked the builder.",
+          calls: [{ tool: "send_message", arguments: { recipientAgentIds: [worker.id], text: plan(script) } }],
+        })}`,
+      );
+      assert.equal(await settled(asked), "completed");
+      const fromWorker = (text: string, part: string) => text.includes(part) && !text.includes("<<PLAN");
+      const reached = (part: string) =>
+        chatMessages(lead.id).some((message) => fromWorker(message.text, part)) ||
+        current.service.listQueue(lead.id).deliveries.some((delivery) => fromWorker(delivery.text, part));
+      const woke = (part: string) => turnsSince(mark).filter((turn) => fromWorker(turn.text, part)).length;
+      const said = (part: string) =>
+        waitFor(`the builder's own line "${part}"`, () =>
+          chatMessages(worker.id).some((message) => message.text.includes(part)),
+        );
+      const settledAll = () =>
+        waitFor("no open delivery", () =>
+          [lead.id, worker.id].every(
+            (agentId) =>
+              current.service.listQueue(agentId).deliveries.filter((delivery) => !ended(delivery.status)).length === 0,
+          ),
+        );
+      await waitFor("the builder's first reply", () => reached("The build runs in the background."));
+      return { reached, woke, said, settledAll };
+    };
+    const finished = join(root, "builder-step-1");
+    const lastStep = join(root, "builder-step-2");
+    const ok = await delegate("Shipper", "Builder", {
+      steps: [],
+      answer: "The build runs in the background.",
+      background: finished,
+      later: "Step 1 is done; I wait for step 2.",
+      wakeAgain: { steps: [], background: lastStep, later: "The build is done: build-ok." },
+    });
+    await writeFile(finished, "");
+    await ok.said("Step 1 is done; I wait for step 2.");
+    await writeFile(lastStep, "");
+    await waitFor("the builder's final result", () => ok.reached("build-ok"));
+    await ok.settledAll();
+    assert.equal(ok.reached("Step 1 is done"), false, "The waiting line does not go to the lead.");
+    assert.equal(ok.woke("Step 1 is done"), 0, "The waiting line does not wake the lead.");
+    assert.equal(ok.woke("build-ok"), 1, "The final result wakes the lead once.");
+    const started = join(root, "lost-step-1");
+    const stopped = join(root, "lost-step-2");
+    const lost = await delegate("Sender", "Maker", {
+      steps: [],
+      answer: "The build runs in the background.",
+      background: started,
+      later: "Step 1 is done; I wait for step 2: lost-wait.",
+      wakeAgain: { steps: [], background: stopped, lost: true },
+    });
+    await writeFile(started, "");
+    await lost.said("lost-wait");
+    assert.equal(lost.reached("lost-wait"), false, "The waiting line waits while the work runs.");
+    await writeFile(stopped, "");
+    await waitFor("the held line after the work is lost", () => lost.reached("lost-wait"));
+    await lost.settledAll();
+    return { finalWakes: ok.woke("build-ok"), heldAfterLoss: lost.woke("lost-wait") };
   });
 
   await check("a teammate's answer is checked against the user's request from many messages before", async () => {
