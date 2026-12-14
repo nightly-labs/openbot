@@ -3547,11 +3547,15 @@ export class OpenBotToolRouter {
       ),
       Effect.forkDetach,
     );
-    const bytes = yield* Fiber.join(reading).pipe(Effect.timeoutOption(Duration.seconds(READ_IMAGE_TIMEOUT_SECONDS)));
-    if (Option.isNone(bytes)) {
-      read.stalled = true;
-      return openBotToolFailure(READ_IMAGE_STALLED);
-    }
+    const bytes = yield* Fiber.join(reading).pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          read.stalled = true;
+        }),
+      ),
+      Effect.timeoutOption(Duration.seconds(READ_IMAGE_TIMEOUT_SECONDS)),
+    );
+    if (Option.isNone(bytes)) return openBotToolFailure(READ_IMAGE_STALLED);
     const image = fitImage(bytes.value);
     if (image === "unsupported")
       return openBotToolFailure("OpenBot can open only PNG and JPEG images. Make a PNG or JPEG copy first.");
