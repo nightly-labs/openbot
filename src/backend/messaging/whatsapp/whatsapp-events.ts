@@ -429,7 +429,8 @@ function quoteOf(
   const business = businessMessage(raw);
   const quoted = business ?? raw;
   const authorJid = contextInfo.participant ? jidNormalizedUser(contextInfo.participant) : null;
-  const author = authorJid ? userOf(authorJid) : null;
+  const ownAuthor = authorJid !== null && isMe(authorJid, context.me);
+  const author = ownAuthor ? context.me.number : authorJid ? userOf(authorJid) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(
     (stored?.message ? normalizeMessageContent(stored.message) : null) ?? quoted,
@@ -441,7 +442,7 @@ function quoteOf(
       key: {
         remoteJid: where.rawChat,
         id: where.quotedId,
-        fromMe: authorJid !== null && isMe(authorJid, context.me),
+        fromMe: ownAuthor,
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
       message: business ? mediaOf(business) : (contextInfo.quotedMessage ?? null),

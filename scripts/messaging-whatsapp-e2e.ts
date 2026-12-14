@@ -2594,6 +2594,17 @@ async function run() {
           assert.equal(event?.type, "message", "A reply did not reach the agent.");
           return event?.type === "message" ? (event.message.replyTo?.text ?? null) : null;
         };
+        const lidEvent = await whatsAppInbound(
+          message({
+            chat: `${FRIEND}@s.whatsapp.net`,
+            text: "Is this still on?",
+            quotedId: "OWNER-LID",
+            quotedParticipant: `${OWNER_LID}@lid`,
+          }),
+          context,
+        );
+        const lidAuthor = lidEvent?.type === "message" ? (lidEvent.message.replyTo?.authorName ?? null) : null;
+        assert.equal(lidAuthor, OWNER, "A quote of the owner's message under a LID did not name the owner's number.");
         const selfChatOwn = await quoteOf({
           chat: OWNER_JID,
           fromMe: true,
@@ -2617,7 +2628,7 @@ async function run() {
           quotedParticipant: OWNER_JID,
         });
         assert.equal(agentPost, null, "A reply to an agent post repeated the post as a quote.");
-        return { selfChatOwn, contactOwn, agentPost };
+        return { selfChatOwn, contactOwn, agentPost, lidAuthor };
       },
     );
 
