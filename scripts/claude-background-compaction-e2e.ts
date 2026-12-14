@@ -473,7 +473,12 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       await waitFor("the copy to be ready", () => calls.prepared.includes(true));
       await waitFor("the switch before the prompt cache expires", () => calls.applied.some(Boolean), 15_000);
       cacheExpiry = false;
-      result.compactionAtSwitch = contextState(agent.id)?.compaction ?? null;
+      result.compactionAtSwitch = structuredClone(
+        await waitFor("the switch to show its compaction", () => {
+          const compaction = contextState(agent.id)?.compaction;
+          return compaction?.status === "completed" && compaction.afterTokens !== undefined ? compaction : null;
+        }),
+      );
       await runTurn("Third message on the copy TOKENS=300000.");
     } else {
       if (enabled)

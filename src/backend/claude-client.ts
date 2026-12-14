@@ -455,6 +455,7 @@ interface ActiveTurn {
 }
 
 interface ClaudeTurnEndUsage {
+  contextRequest: number;
   tokens: number;
   growth: number;
   threshold: number | null;
@@ -2521,12 +2522,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return { turn: { id: turnId, status: "inProgress" } };
   });
 
-  #noteTurnEndUsage(threadId: string, usage: DynamicRecord): void {
+  #noteTurnEndUsage(threadId: string, contextRequest: number, usage: DynamicRecord): void {
     const tokens = usage.totalTokens;
     if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < 0) return;
     const threshold = usage.autoCompactThreshold;
     const before = this.#turnEndUsage.get(threadId);
     this.#turnEndUsage.set(threadId, {
+      contextRequest,
       tokens,
       growth: before ? tokens - before.tokens : 0,
       threshold: typeof threshold === "number" && Number.isFinite(threshold) && threshold > 0 ? threshold : null,
@@ -2543,7 +2545,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const config = runtime.config;
     if (!config.persistSession || config.profileGeneration || config.outputSchema) return false;
     const usage = this.#turnEndUsage.get(threadId);
-    if (claudeThreadBusy(runtime) || !usage) return null;
+    if (claudeThreadBusy(runtime) || usage?.contextRequest !== runtime.contextRequest) return null;
     const preparation: ClaudePreparedCompaction = {
       sourceId: threadId,
       model: config.model,
@@ -3662,7 +3664,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                 !isRecord(usage)
               )
                 return;
-              this.#noteTurnEndUsage(runtime.id, usage);
+              this.#noteTurnEndUsage(runtime.id, contextRequest, usage);
               this.#emitContextUsage(runtime, usage.totalTokens, usage.rawMaxTokens, claudeContextCategories(usage));
             }),
           ),

@@ -1459,6 +1459,7 @@ jobs:
             .openbot-build/agent-commit-co-author-tool-e2e/
             .openbot-build/claude-usage-resume-e2e/
             .openbot-build/claude-background-hold-e2e/
+            .openbot-build/claude-background-compaction-e2e/
             .openbot-build/claude-turn-context-e2e/
             .openbot-build/claude-late-steer-e2e/
             .openbot-build/claude-steer-now-e2e/
