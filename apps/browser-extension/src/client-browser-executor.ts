@@ -1423,6 +1423,9 @@ function pageOverlay(input: {
     globalThis.openbotOverlayHost = created;
     Object.assign(created.style, { position: "fixed", inset: "0", zIndex: "2147483647", pointerEvents: "none" });
     const root = created.attachShadow({ mode: "open" });
+    const hiddenInPrint = new CSSStyleSheet();
+    hiddenInPrint.replaceSync("@media print { :host { display: none !important; } }");
+    root.adoptedStyleSheets = [hiddenInPrint];
     const glow = document.createElement("div");
     glow.id = "glow";
     Object.assign(glow.style, {
