@@ -597,15 +597,54 @@ function botProtectionRefusingFetch(fetchFn: FetchLike): FetchLike {
 }
 
 async function refuseBotProtection(response: Response, input: string | URL): Promise<Response> {
-  if (!isBotProtectionReply(response)) return response;
+  if (!(await isBotProtectionReply(response))) return response;
   await response.body?.cancel();
   throw new McpBotProtection(new URL(response.url || String(input)).hostname);
 }
 
-function isBotProtectionReply(response: Response): boolean {
+async function isBotProtectionReply(response: Response): Promise<boolean> {
   if (response.status !== 403 && response.status !== 429) return false;
   const vercel = mitigation(response, "x-vercel-mitigated");
-  return vercel === "challenge" || vercel === "deny" || mitigation(response, "cf-mitigated") === "challenge";
+  if (vercel === "challenge" || vercel === "deny" || mitigation(response, "cf-mitigated") === "challenge") return true;
+  return response.status === 403 && isHtmlReply(response) && isCloudflareBlockPage(await pageStart(response));
+}
+
+const CLOUDFLARE_BLOCK_PAGE_MARKERS = [
+  "sorry, you have been blocked",
+  "attention required! | cloudflare",
+  "cf-error-details",
+];
+
+const BLOCK_PAGE_READ_BYTES = 16 * 1024;
+
+const BLOCK_PAGE_READ_MS = 2_000;
+
+function isHtmlReply(response: Response): boolean {
+  return response.headers.get("content-type")?.toLowerCase().includes("text/html") ?? false;
+}
+
+function isCloudflareBlockPage(page: string): boolean {
+  const text = page.toLowerCase();
+  return CLOUDFLARE_BLOCK_PAGE_MARKERS.some((marker) => text.includes(marker));
+}
+
+async function pageStart(response: Response): Promise<string> {
+  const reader = response.clone().body?.getReader();
+  if (!reader) return "";
+  const release = () => void reader.cancel().catch(() => undefined);
+  const deadline = setTimeout(release, BLOCK_PAGE_READ_MS);
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  while (bytes < BLOCK_PAGE_READ_BYTES) {
+    const chunk = await reader.read().catch(() => null);
+    if (!chunk || chunk.done) break;
+    bytes += chunk.value.byteLength;
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  clearTimeout(deadline);
+  release();
+  return text;
 }
 
 function mitigation(response: Response, header: string): string | undefined {
