@@ -240,7 +240,8 @@ export function visiblePeerChannels(
   member: { id: string; role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
 ) {
-  return visibleOf(channels.store, channels.store.list(member.id), member, hiddenAgentIds);
+  const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
+  return visibleOf(channels.store, channels.store.list(member.id, false, hidden), hidden);
 }
 
 export function visiblePeerChannelsByIds(
@@ -249,16 +250,22 @@ export function visiblePeerChannelsByIds(
   hiddenAgentIds: ReadonlySet<string>,
   channelIds: readonly string[],
 ) {
-  return visibleOf(channels.store, channels.store.summaries(member.id, channelIds), member, hiddenAgentIds);
+  const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
+  return visibleOf(channels.store, channels.store.summaries(member.id, channelIds, hidden), hidden);
+}
+
+function channelHiddenAgentIdsOf(
+  member: { role: TeamRole | null },
+  hiddenAgentIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
 }
 
 function visibleOf(
   store: ChannelService["store"],
   summaries: readonly ChannelSummary[],
-  member: { role: TeamRole | null },
-  hiddenAgentIds: ReadonlySet<string>,
+  channelHiddenAgentIds: ReadonlySet<string>,
 ) {
-  const channelHiddenAgentIds: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
   return summaries
     .filter((channel) => seesChannel(channel.members, channelHiddenAgentIds))
     .map((channel) =>
