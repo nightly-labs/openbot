@@ -27,6 +27,9 @@ const MODEL = "fake/empty";
 const DISPLAY_NAME = agentProviderDescriptor(PROVIDER).displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: DISPLAY_NAME });
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: DISPLAY_NAME });
+const CHAT_TOO_LARGE = sourceText("error.provider.piChatTooLarge", { provider: DISPLAY_NAME });
+const COMPACTION_FAILED = sourceText("error.provider.piCompactionFailed", { provider: DISPLAY_NAME });
+const CONTEXT_TOO_SMALL = sourceText("error.provider.opencodeContextTooSmall");
 
 process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
@@ -265,9 +268,15 @@ try {
   if (unreadBody.lastAnswer !== "Done.")
     report.failures.push(`an unread request body: the last answer is ${JSON.stringify(unreadBody.lastAnswer)}.`);
 
+  expect("a failed compaction of a too long chat", await runCase("COMPACTION-TOO-LARGE"), "failed", [CHAT_TOO_LARGE]);
+  expect("a failed compaction", await runCase("COMPACTION-FAILED"), "failed", [COMPACTION_FAILED]);
+  expect("a failed compaction and an answer", await runCase("COMPACTION-THEN-ANSWER"), "completed", [], "Done.");
+  expect("a session that does not fit the window", await runCase("COMPACTION-WINDOW"), "failed", [CONTEXT_TOO_SMALL]);
+  expect("a step and a failed compaction", await runCase("STEP-THEN-COMPACTION"), "completed", [NO_ANSWER_AFTER_STEPS]);
+
   const failureNotices = (messages: readonly { itemType?: string | undefined; text: string }[]) =>
     messages.filter((message) => message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE).map((message) => message.text);
-  const expectedNotices = [NO_ANSWER, NO_ANSWER];
+  const expectedNotices = [NO_ANSWER, NO_ANSWER, CHAT_TOO_LARGE, COMPACTION_FAILED, CONTEXT_TOO_SMALL];
   report.failureNotices.stored = failureNotices(
     database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages,
   );
@@ -282,9 +291,16 @@ try {
   const readText = read.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");
   const page = JSON.parse(readText);
   const entries: unknown[] = isDynamicRecord(page) && Array.isArray(page.messages) ? page.messages : [];
-  report.failureNotices.history = entries.flatMap((entry) =>
-    isDynamicRecord(entry) && entry.author === "system" && entry.text === NO_ANSWER ? [NO_ANSWER] : [],
-  );
+  report.failureNotices.history = entries
+    .toReversed()
+    .flatMap((entry) =>
+      isDynamicRecord(entry) &&
+      entry.author === "system" &&
+      typeof entry.text === "string" &&
+      expectedNotices.includes(entry.text)
+        ? [entry.text]
+        : [],
+    );
   await runCauseEffect(agents.stop());
   database.close();
   const reopened = new OpenBotDatabase(userData);
