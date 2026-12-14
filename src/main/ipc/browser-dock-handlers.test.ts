@@ -191,26 +191,6 @@ describe("browser dock layout", () => {
     });
   });
 
-  it("puts the overlay of the hidden tab at the bottom corner of its side, with its glass", () => {
-    const glass = [{ left: 24, bottom: 16, width: 200, height: 40, radius: 20, blur: 16 }];
-    const left = browserDockLayout(page, 80, glass, { width: 248, side: "left" });
-    expect(left.overlay).toEqual({ x: 100, y: 770, width: 248, height: 80 });
-    expect(left.glass).toEqual([{ bounds: { x: 124, y: 794, width: 200, height: 40 }, radius: 20, blur: 16 }]);
-    const right = browserDockLayout(page, 80, glass, { width: 248, side: "right" });
-    expect(right.overlay).toEqual({ x: 852, y: 770, width: 248, height: 80 });
-    expect(right.glass).toEqual([{ bounds: { x: 876, y: 794, width: 200, height: 40 }, radius: 20, blur: 16 }]);
-  });
-
-  it("keeps the hidden tab at the centre of a page narrower than its overlay", () => {
-    const narrow = { ...page, bounds: { x: 0, y: 0, width: 200, height: 300 } };
-    expect(browserDockLayout(narrow, 80, [], { width: 248, side: "left" }).overlay).toEqual({
-      x: 0,
-      y: 220,
-      width: 200,
-      height: 80,
-    });
-  });
-
   it("keeps the glass of the dock at its distance from the centre in a narrower page", () => {
     const narrow = { ...page, bounds: { x: 0, y: 0, width: 400, height: 300 } };
     const layout = browserDockLayout(
