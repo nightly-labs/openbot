@@ -8,7 +8,7 @@ import { type ReactNode, useMemo } from "react";
 import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
-import { ChartView } from "@/shared/components/chart-view";
+import { ChartView, chartScrolls } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -19,7 +19,6 @@ const CHART_HEIGHT = 200;
 const TALL_CHART_HEIGHT = 280;
 const MENU_BUTTON_SIZE = 32;
 const MARK_SIZE = 16;
-const SCROLLED_CHARTS = new Set(["heatmap", "gantt"]);
 
 export interface CardTitleAccessibility {
   actions: readonly AccessibilityActionInfo[];
@@ -173,7 +172,7 @@ function CardBody({ card }: { card: DashboardCard }) {
           source={body.source}
           title={card.title}
           height={chartHeight(card)}
-          scroll={SCROLLED_CHARTS.has(dashboardChartType(body) ?? "")}
+          scroll={chartScrolls(dashboardChartType(body))}
           unavailable={<ChartUnavailable height={chartHeight(card)} />}
         />
       );

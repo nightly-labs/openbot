@@ -1,7 +1,6 @@
 import {
   type ChatChartCell,
   type ChatChartSpec,
-  type ChatChartType,
   chatChartFenceType,
   isChatChartLanguage,
   parseChatChart,
@@ -11,12 +10,6 @@ import type { Token, Tokens } from "marked";
 type CellAlign = Tokens.TableCell["align"];
 
 type FormatNumber = (value: number) => string;
-
-const SCROLLED_CHART_TYPES: ReadonlySet<ChatChartType> = new Set(["heatmap", "gantt"]);
-
-export function chatChartScrolls(type: ChatChartType): boolean {
-  return SCROLLED_CHART_TYPES.has(type);
-}
 
 const CLOSED_FENCE = /\n[ \t]*(`{3,}|~{3,})[ \t]*$/u;
 

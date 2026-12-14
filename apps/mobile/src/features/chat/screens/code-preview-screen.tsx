@@ -36,13 +36,13 @@ import HtmlPreview from "@/features/chat/components/html-preview.dom";
 import { PdfPreview } from "@/features/chat/components/pdf-preview";
 import { RemoteContentHold } from "@/features/chat/components/remote-content-hold";
 import { copyToClipboard } from "@/features/chat/components/use-copy-message";
-import { chatChartScrolls, chatChartSource } from "@/features/chat/model/chat-chart-table";
+import { chatChartSource } from "@/features/chat/model/chat-chart-table";
 import { type CodePreviewEntry, codePreview } from "@/features/chat/model/code-preview-store";
 import { type MarkdownPreviewPart, markdownPreviewSeries } from "@/features/chat/model/markdown-preview-parts";
 import { loadMermaidDiagram, useMermaidDiagram } from "@/features/chat/model/mermaid-diagrams";
 import { webLink } from "@/features/chat/model/message-file-target";
 import { textPreviewParts } from "@/features/chat/model/text-preview-parts";
-import { ChartView, clearChartTooltips } from "@/shared/components/chart-view";
+import { ChartView, chartScrolls, clearChartTooltips } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
@@ -518,7 +518,7 @@ function ChartPreview({
         source={shownSource}
         title={title}
         height={height}
-        scroll={spec ? chatChartScrolls(spec.type) : false}
+        scroll={chartScrolls(spec?.type ?? null)}
         unavailable={
           <Typography.Paragraph className="text-center text-muted">
             {t("mobile.chat.preview.chartFailed")}

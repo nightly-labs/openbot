@@ -1,3 +1,4 @@
+import type { ChatChartType } from "@openbot/contracts/chat-chart";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { WebView } from "react-native-webview";
@@ -9,6 +10,12 @@ const PAGE_ADDRESS = "about:blank";
 const ANDROID = Platform.OS === "android";
 const HEIGHT_MESSAGE = /^height:(\d+)$/u;
 const CLEAR_SCRIPT = "window.openbotChartView&&window.openbotChartView.clear();true;";
+const SCROLLED_CHART_TYPES: ReadonlySet<ChatChartType> = new Set(["heatmap", "gantt"]);
+
+export function chartScrolls(type: ChatChartType | null): boolean {
+  return type !== null && SCROLLED_CHART_TYPES.has(type);
+}
+
 const HIDDEN_FRAME = { height: 0, overflow: "hidden" } as const;
 const shownCharts = new Map<symbol, () => void>();
 
