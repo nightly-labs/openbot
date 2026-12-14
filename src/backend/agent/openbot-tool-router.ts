@@ -3690,6 +3690,7 @@ export class OpenBotToolRouter {
     });
     return yield* tools.handle({
       agentId,
+      threadId,
       turnId: params.turnId,
       tool: params.tool,
       arguments: params.arguments,
