@@ -344,14 +344,14 @@ try {
     { statuses, output: typedTrigger?.output },
   );
 
-  const typedOutput = async (count: number) => {
-    const runs = await runsOf(typed.summary.id);
-    return runs.length === count ? (runs[0]?.steps.find((step) => step.nodeId === "trigger")?.output ?? null) : null;
-  };
+  const typedOutput = async (deliveryId: string) =>
+    (await runsOf(typed.summary.id))
+      .map(({ steps }) => steps.find((step) => step.nodeId === "trigger")?.output ?? "")
+      .find((output) => output.includes(`"id":"${deliveryId}"`)) ?? null;
   statuses.flatTyped = (
     await deliverBody(typedRoute, typedSecret.secret, "typed-2", { type: "order.paid", order: DATA_MARKER, total: 3 })
   ).status;
-  const flatTypedOutput = await typedOutput(2);
+  const flatTypedOutput = await typedOutput("typed-2");
   check(
     "a flat body with a type gives the trigger fields from the top level",
     statuses.flatTyped === 202 && flatTypedOutput?.includes('"total":3') === true,
@@ -360,7 +360,7 @@ try {
   statuses.flatUntyped = (
     await deliverBody(typedRoute, typedSecret.secret, "typed-3", { order: DATA_MARKER, total: "4" })
   ).status;
-  const flatUntypedOutput = await typedOutput(3);
+  const flatUntypedOutput = await typedOutput("typed-3");
   check(
     "a flat body with no type starts a run with the webhook event type",
     statuses.flatUntyped === 202 &&
@@ -374,6 +374,12 @@ try {
   check(
     "a flat body with a wrong field value is refused with 400 and starts no run",
     statuses.flatBad === 400 && (await runsOf(typed.summary.id)).length === 3,
+    statuses,
+  );
+  statuses.noFieldsNoType = (await deliverBody(routeId, second.secret, "no-type-1", { order: DATA_MARKER })).status;
+  check(
+    "a trigger with no fields still refuses a body with no type",
+    statuses.noFieldsNoType === 400 && (await runsOf(ordersId)).length === 3,
     statuses,
   );
 

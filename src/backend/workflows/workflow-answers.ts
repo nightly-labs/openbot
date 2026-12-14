@@ -253,7 +253,8 @@ export function webhookAnswerEvent(
   body: DynamicRecord | null,
 ): { event: ReceivedWebhookEvent } | { problems: WorkflowAnswerValueProblem[] } {
   const fields = workflowAnswerFieldsOf(trigger);
-  if (fields.length === 0) return { event };
+  if (fields.length === 0)
+    return body && !Object.hasOwn(body, "type") ? { problems: [{ name: "type", problem: "missing" }] } : { event };
   const given = body ? triggerInputRecord(body) : event.data;
   const { answer, problems } = checkWorkflowAnswer(fields, given, "refuseMiscased");
   if (problems.length > 0) return { problems };

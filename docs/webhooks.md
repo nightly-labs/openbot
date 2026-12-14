@@ -97,9 +97,9 @@ and the path of a file on the server that has all of it. Filters still read all 
 
 ### Workflow webhook triggers
 
-A workflow webhook trigger uses the same URL, headers and signature. `type` is optional: without it,
-the event type is `webhook`. When the trigger has fields, the body can give them in `data`, or at the
-top level when the body has no `data` key, the same as a run started from the app:
+A workflow webhook trigger uses the same URL, headers and signature. When the trigger has fields,
+`type` is optional (without it, the event type is `webhook`), and the body can give the fields in
+`data`, or at the top level when the body has no `data` key, the same as a run started from the app:
 
 ```json
 { "name": "Ada", "question": "When?" }
