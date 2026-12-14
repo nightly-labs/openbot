@@ -46,6 +46,7 @@ import {
 } from "../backend/browser-shortcuts";
 import { allowPinchZoom } from "../backend/pinch-zoom";
 import type { HighlightDisplay } from "./computer-use-highlight-window";
+import type { PermissionGuide } from "./computer-use-permission-help-window";
 import { shouldShowDevelopmentWindow } from "./development-profile";
 import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
@@ -59,6 +60,7 @@ import {
   keepPanelThroughAppHide,
   preventPanelActivation,
 } from "./mac-panel-activation";
+import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -72,7 +74,7 @@ import type { RemoteWorkflowError } from "./remote-service-effects";
 import { sendToRenderer } from "./renderer-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 import type { UpdateService } from "./update-service";
-import { followAppearance, followWindowGlass, glassWindowOptions, windowBackgroundColor } from "./window-appearance";
+import { followWindowGlass, glassWindowOptions } from "./window-appearance";
 import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
 
 const MAIN_WINDOW_DARK_BACKGROUND = "#0b0d0e";
@@ -940,30 +942,122 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   return window;
 }
 
-export function createComputerUsePermissionHelpWindow(
-  translate: AppTranslate,
-  getLayoutDirection: () => LayoutDirection,
-): BrowserWindow {
-  const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width = 340;
-  const height = 322;
+const HELP_WIDTH = 356;
+const HELP_HEIGHT = 164;
+const SETTINGS_LIST_LEFT = 243;
+const SETTINGS_LIST_RIGHT = 20;
+const SETTINGS_LIST_TOP = { "screen-recording": 112, accessibility: 88 };
+
+function permissionPanelBounds(settings: Rectangle | null): Rectangle {
+  const work = settings
+    ? screen.getDisplayMatching(settings).workArea
+    : screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const right = work.x + work.width - HELP_WIDTH - 12;
+  const bottom = work.y + work.height - HELP_HEIGHT - 12;
+  if (!settings) return { x: right, y: bottom, width: HELP_WIDTH, height: HELP_HEIGHT };
+  const center = settings.x + (settings.width + SETTINGS_LIST_LEFT - SETTINGS_LIST_RIGHT) / 2;
+  return {
+    x: Math.max(work.x, Math.min(right, Math.round(center - HELP_WIDTH / 2))),
+    y: Math.min(bottom, Math.round(settings.y + settings.height - 44)),
+    width: HELP_WIDTH,
+    height: HELP_HEIGHT,
+  };
+}
+
+export function startPermissionGuide(panel: BrowserWindow, permission: MacPermissionId): PermissionGuide {
+  let overlay: BrowserWindow | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const startupDeadline = Date.now() + 2500;
+  let loaded = false;
+  let pane: SettingsWindow | undefined;
+  let last: Rectangle | undefined;
+  function close() {
+    clearTimeout(timer);
+    if (overlay && !overlay.isDestroyed()) overlay.destroy();
+    overlay = undefined;
+  }
+  function update(settings: SettingsWindow) {
+    const position = permissionPanelBounds(settings);
+    const top = Math.round(settings.y + SETTINGS_LIST_TOP[permission]);
+    const bounds = {
+      x: Math.round(settings.x + SETTINGS_LIST_LEFT),
+      y: top,
+      width: Math.round(settings.width - SETTINGS_LIST_LEFT - SETTINGS_LIST_RIGHT),
+      height: position.y - top + 32,
+    };
+    if (
+      last &&
+      last.x === bounds.x &&
+      last.y === bounds.y &&
+      last.height === bounds.height &&
+      last.width === bounds.width
+    )
+      return true;
+    panel.setBounds(position, false);
+    const listCenter = bounds.x + bounds.width / 2;
+    const panelCenter = position.x + HELP_WIDTH / 2;
+    if (bounds.height < 210 || Math.abs(listCenter - panelCenter) > 1) {
+      last = undefined;
+      return false;
+    }
+    last = bounds;
+    if (overlay) {
+      overlay.setBounds(bounds, false);
+      return true;
+    }
+    const guide = createComputerUseHighlightWindow(bounds);
+    overlay = guide;
+    guide.setVisibleOnAllWorkspaces(false);
+    const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+    url.searchParams.set("surface", "computer-use-permission-guide");
+    void guide
+      .loadURL(url.toString())
+      .then(() => {
+        if (guide.isDestroyed()) return;
+        loaded = true;
+      })
+      .catch(close);
+    return true;
+  }
+  function refresh() {
+    try {
+      if (panel.isDestroyed()) return close();
+      const settings = frontSystemSettingsWindow();
+      if (!settings && !overlay && Date.now() > startupDeadline) return close();
+      timer = setTimeout(refresh, loaded && !settings ? 750 : 180);
+      timer.unref();
+      if (settings && pane && settings.windowId !== pane.windowId) return close();
+      if (settings && loaded) pane ??= settings;
+      if (!settings || (pane?.titleHash != null && settings.titleHash !== pane.titleHash) || !update(settings)) {
+        if (overlay?.isVisible()) overlay.hide();
+        return;
+      }
+      if (loaded && overlay && !overlay.isVisible()) overlay.showInactive();
+    } catch (error) {
+      close();
+      logger.warn("Could not place the permission guide.", { error: toLogValue(error) });
+    }
+  }
+  refresh();
+  return { close };
+}
+
+export function createComputerUsePermissionHelpWindow(translate: AppTranslate): BrowserWindow {
   const window = new BrowserWindow({
-    width,
-    height,
-    x: workArea.x + workArea.width - width - 16,
-    y: workArea.y + 52,
+    ...permissionPanelBounds(frontSystemSettingsWindow()),
     show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    acceptFirstMouse: true,
     resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    backgroundColor: windowBackgroundColor(MAIN_WINDOW_DARK_BACKGROUND),
+    backgroundColor: "#00000000",
     title: translate("window.computerUsePermissionTitle"),
-    ...(process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
-      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -974,8 +1068,6 @@ export function createComputerUsePermissionHelpWindow(
     },
   });
   window.setAlwaysOnTop(true, "floating");
-  followAppearance(window, MAIN_WINDOW_DARK_BACKGROUND);
-  followWindowButtonSide(window, getLayoutDirection);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -1040,17 +1132,19 @@ function helperRendererUrl(developmentUrl: string | undefined): URL {
   return developmentUrl ? new URL("helper.html", `${developmentUrl}/`) : new URL("openbot-app://app/helper.html");
 }
 
-export function loadComputerUsePermissionHelpRenderer(
+export async function loadComputerUsePermissionHelpRenderer(
   window: BrowserWindow,
   permission: MacPermissionId,
-  sunshine = false,
+  application?: "sunshine" | "screen-ask",
 ): Promise<void> {
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const url = helperRendererUrl(developmentUrl);
   url.searchParams.set("surface", "computer-use-permission-help");
   url.searchParams.set("permission", permission);
-  if (sunshine) url.searchParams.set("application", "sunshine");
-  return window.loadURL(url.toString());
+  if (application) url.searchParams.set("application", application);
+  await window.loadURL(url.toString());
+  const settings = frontSystemSettingsWindow();
+  if (settings && !window.isDestroyed()) window.setBounds(permissionPanelBounds(settings), false);
 }
 
 export function loadBrowserDockRenderer(contents: WebContents): Promise<void> {

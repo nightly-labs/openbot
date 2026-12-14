@@ -36,6 +36,7 @@ export interface QueueControlsHooks {
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   turnSession(turnId: string): string | undefined;
@@ -352,6 +353,7 @@ export class QueueControls {
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),
               liveVoice: this.#hooks.liveVoiceRelayed(input.deliveryId),
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
+              sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(context.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),

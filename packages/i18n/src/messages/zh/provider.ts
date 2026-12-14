@@ -370,6 +370,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。按 Tab 键即可使用。每条建议会多使用一次简短的模型请求。",
   "provider.settings.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
+  "provider.settings.voice": "语音",
+  "provider.settings.voiceAudio": "以音频发送语音",
+  "provider.settings.voiceAudioDescription":
+    "在语音对话中，模型会听到你的录音，而不只是转写文字。录音会和转写文字一起发送，模型可以纠正转写中的错误。",
+  "provider.settings.voiceAudioLoadFailed": "无法加载此服务器的语音设置。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
   "provider.settings.claudeUserSetupDescription":

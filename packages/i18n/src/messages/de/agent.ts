@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Details schwärzen",
   "agent.screenAsk.shortcut": "Klicke auf die Tasten, um einen Kurzbefehl für alle Apps festzulegen.",
   "agent.screenAsk.taken": "{shortcut} ist nicht verfügbar. Wähle einen anderen Kurzbefehl.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} öffnet OpenBot nicht",
+  "agent.screenAsk.takenNotice.description":
+    "Eine andere App verwendet {shortcut}. Wähle einen anderen Kurzbefehl, um zum Bildschirm zu fragen.",
+  "agent.screenAsk.takenNotice.action": "Kurzbefehl wählen",
   "agent.screenAsk.permission":
     "Erlaube OpenBot in den Systemeinstellungen die Bildschirmaufnahme. Beende OpenBot und öffne es erneut.",
   "agent.dock.label": "Agenten-Dock",
