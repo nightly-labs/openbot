@@ -33,7 +33,8 @@ export type VoiceTranscriptionFailure = "runtime-unavailable" | "model-load-fail
 export type VoiceTranscriptionResponse =
   | { id: number; text: string }
   | { id: number; speech: boolean }
-  | { id: number; error: VoiceTranscriptionFailure };
+  | { id: number; error: VoiceTranscriptionFailure }
+  | { id: number; partDone: true };
 
 export interface VoiceTranscriptionHostProcess {
   send(request: VoiceHostRequest): void;

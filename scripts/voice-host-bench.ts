@@ -147,6 +147,7 @@ function startHost<
   });
   let pending: { resolve: (response: Response) => void; reject: (error: Error) => void } | null = null;
   child.on("message", (message: unknown) => {
+    if (typeof message === "object" && message !== null && "partDone" in message) return;
     const request = pending;
     pending = null;
     if (!request) return;

@@ -97,6 +97,7 @@ function hostFactory(electron: string, record: HostRecord): () => VoiceTranscrip
 function hostResponse(message: unknown): VoiceTranscriptionResponse {
   if (typeof message !== "object" || message === null || !("id" in message) || typeof message.id !== "number")
     throw new Error("The host sent a message with no id.");
+  if ("partDone" in message) return { id: message.id, partDone: true };
   if ("text" in message && typeof message.text === "string") return { id: message.id, text: message.text };
   if ("speech" in message && typeof message.speech === "boolean") return { id: message.id, speech: message.speech };
   return { id: message.id, error: "inference-failed" };
