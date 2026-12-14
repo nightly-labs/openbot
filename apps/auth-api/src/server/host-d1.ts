@@ -19,7 +19,11 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
 
 const DEFAULT_BACKFILL_ROWS = 2000;
 
-export function hostD1(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBindings): D1Database {
+export function hostD1(bindings: Pick<WorkerBindings, "DB">): D1Database {
+  return bindings.DB;
+}
+
+export function hostD1DisplayReads(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBindings): D1Database {
   const split = bindings.HOST_DB;
   if (!split || hostD1Mode(bindings) !== "read" || !d1SplitSettled(HOST_D1, split)) return bindings.DB;
   return observedD1(split);

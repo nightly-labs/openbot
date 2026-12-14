@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { decodeJwt } from "jose";
 import { setD1SplitDefer } from "../src/server/d1-split-mode";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
+import { hostD1DisplayReads } from "../src/server/host-d1";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { type HostStateStore, hostStateStore } from "../src/server/host-state";
 import { HostState, type HostStateSnapshot } from "../src/server/host-state-object";
@@ -85,7 +86,8 @@ export type ProbeRequest =
   | { op: "session-open"; hostId: string; sessionId: string }
   | { op: "list-hosts"; userId: string }
   | { op: "license-changed"; ownerUserId: string; users: number }
-  | { op: "copy-to-hosts"; hostId: string };
+  | { op: "copy-to-hosts"; hostId: string }
+  | { op: "host-db-rows"; hostId: string; membershipId: string; sessionId: string };
 
 interface ProbeOptions {
   mode: string;
@@ -221,6 +223,10 @@ async function copyToHosts(env: ProbeEnv, hosts: D1Database, hostId: string) {
     ),
   ]);
 }
+
+const HOST_DB_ROWS_SQL = `SELECT (SELECT count(*) FROM remote_hosts WHERE host_id = ?1) AS hosts,
+       (SELECT count(*) FROM remote_memberships WHERE membership_id = ?2 AND status = 'active') AS memberships,
+       (SELECT count(*) FROM remote_sessions WHERE session_id = ?3) AS sessions`;
 
 const hostCalls: D1Call[] = [];
 const hostCount: D1Count = { rowsRead: 0 };
@@ -381,6 +387,13 @@ async function run(
       await copyToHosts(env, env.HOST_DB, request.hostId);
       return { ok: true };
     }
+    case "host-db-rows": {
+      if (!env.HOST_DB) return { ok: false, code: "no_binding" };
+      const rows = await env.HOST_DB.prepare(HOST_DB_ROWS_SQL)
+        .bind(request.hostId, request.membershipId, request.sessionId)
+        .first<{ hosts: number; memberships: number; sessions: number }>();
+      return { ok: true, hostDbRows: rows };
+    }
     case "license-changed": {
       await env.DB.prepare("UPDATE licenses SET users = ?, updated_at = updated_at + 1 WHERE user_id = ?")
         .bind(request.users, request.ownerUserId)
@@ -420,6 +433,9 @@ export default {
     const deferred: Promise<void>[] = [];
     if (hostReads) setD1SplitDefer((work) => deferred.push(work));
     hostCalls.length = 0;
+    const hostDisplay = hostReads
+      ? hostD1DisplayReads({ DB: database, HOST_DB: hostReads, HOST_D1_MODE: "read" }) !== database
+      : false;
     const plane = new RemoteControlPlane(
       {
         DB: database,
@@ -441,6 +457,6 @@ export default {
     );
     const result = await run(plane, body.request, env, body.options, database);
     await Promise.all(deferred);
-    return Response.json({ ...result, d1: calls, hostD1: [...hostCalls], rowsRead: count.rowsRead });
+    return Response.json({ ...result, d1: calls, hostD1: [...hostCalls], hostDisplay, rowsRead: count.rowsRead });
   },
 };

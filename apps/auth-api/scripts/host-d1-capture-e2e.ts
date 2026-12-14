@@ -5,10 +5,19 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Effect, Schema } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { tickD1Split } from "../src/server/d1-split-copy";
 import { setD1SplitDefer } from "../src/server/d1-split-mode";
-import { type HostD1ModeBindings, hostD1, hostD1Main, hostD1Mode, tickHostD1 } from "../src/server/host-d1";
+import {
+  type HostD1ModeBindings,
+  hostD1,
+  hostD1DisplayReads,
+  hostD1Main,
+  hostD1Mode,
+  tickHostD1,
+} from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { recordServerUsage } from "../src/server/server-usage";
 import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
 import { checkHostD1 } from "./host-d1-check";
 
@@ -424,6 +433,7 @@ try {
     const enabled = await captureEnabled();
     const requestDb = hostD1Main(bindings);
     const hostReads = hostD1(bindings);
+    const displayReads = hostD1DisplayReads(bindings);
     await settleDeferred();
     check(
       `${setting.label} runs as off: the cron turns capture off, the request path keeps the main D1 handle for main and host reads, and nothing calls HOST_DB`,
@@ -432,7 +442,8 @@ try {
         enabled === 0 &&
         requestDb === main &&
         hostReads === main &&
-        hostD1(bindings) === main &&
+        displayReads === main &&
+        hostD1DisplayReads(bindings) === main &&
         calls.calls === 0,
       {
         mode: hostD1Mode(bindings),
@@ -671,9 +682,9 @@ try {
     HOST_D1_BACKFILL_ROWS: "3",
   });
   const settledHandle = async (bindings: ReturnType<typeof readBindings>) => {
-    const first = hostD1(bindings);
+    const first = hostD1DisplayReads(bindings);
     await settleDeferred();
-    return { first, handle: hostD1(bindings) };
+    return { first, handle: hostD1DisplayReads(bindings) };
   };
   const hostName = async (database: D1Database, hostId: string) =>
     (await database.prepare(hostRead).bind(hostId).first<{ host_id: string; name: string }>())?.name ?? null;
@@ -687,7 +698,7 @@ try {
   );
   const stale = await settledHandle(read);
   check(
-    "in read, while the last sync is older than 3 minutes, the host reads keep the main D1 handle",
+    "in read, while the last sync is older than 3 minutes, the display reads keep the main D1 handle",
     stale.first === main && stale.handle === main && readCalls.calls === 1,
     { stateReads: readCalls.calls },
   );
@@ -716,18 +727,19 @@ try {
   const freshTick = await Effect.runPromise(tickHostD1(read, Date.now()));
   const settledCalls = { calls: 0 };
   const settled = readBindings(countingD1(hosts, settledCalls));
-  const firstCall = hostD1(settled);
+  const firstCall = hostD1DisplayReads(settled);
   const ready = await settledHandle(settled);
   const stateReads = settledCalls.calls;
   const readName = await hostName(ready.handle, "host-route");
   const mainName = await hostName(main, "host-route");
   check(
-    "in read after a fresh sync of all host tables, hostD1 gives one HOST_DB handle after 1 background state read, and a host read returns the HOST_DB row",
+    "in read after a fresh sync of all host tables, hostD1DisplayReads gives one HOST_DB handle after 1 background state read and returns the HOST_DB row, and hostD1 keeps the main D1 handle",
     freshTick?.mode === "read" &&
       ready.first === main &&
       firstCall === main &&
       ready.handle !== main &&
-      hostD1(settled) === ready.handle &&
+      hostD1DisplayReads(settled) === ready.handle &&
+      hostD1(settled) === main &&
       stateReads === 1 &&
       readName === "Planted" &&
       mainName !== "Planted",
@@ -735,33 +747,51 @@ try {
   );
   check(
     "a settled HOST_DB is not used in compare, or when host-d1-read and host-d1-compare are both set",
-    hostD1({ ...settled, TRUTH_ADD_BACK_CUTS: productionCuts }) === main &&
-      hostD1({ ...settled, TRUTH_ADD_BACK_CUTS: `${productionCuts},host-d1-read` }) === main &&
-      hostD1({ ...settled, HOST_D1_MODE: "compare" }) === main,
+    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: productionCuts }) === main &&
+      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${productionCuts},host-d1-read` }) === main &&
+      hostD1DisplayReads({ ...settled, HOST_D1_MODE: "compare" }) === main,
   );
 
+  const usage = async (hosts: D1Database) =>
+    (
+      await Effect.runPromise(
+        recordServerUsage({ database: main, hosts }, NO_ACCOUNT_ANALYTICS, USER_ID, {
+          serverId: "host-read",
+          day: "2026-12-13",
+          aiTasks: 1,
+          activeMembers: 1,
+          clients: { web: { activeMembers: 1, messages: 1 } },
+        }),
+      )
+    ).recorded;
   await insertHost("host-read");
   const readWrites = (await changes()).length;
   const beforeCopy = await hostName(ready.handle, "host-read");
   const onMain = await hostName(main, "host-read");
+  const onHostD1 = await hostName(hostD1(settled), "host-read");
+  const usageBeforeCopy = await usage(hostD1DisplayReads(settled));
   const copyTick = await Effect.runPromise(tickHostD1(read, Date.now()));
   const afterCopy = await hostName(ready.handle, "host-read");
+  const usageAfterCopy = await usage(hostD1DisplayReads(settled));
   check(
-    "in read, host writes stay on the main D1 and reach the HOST_DB reads only through the next cron copy",
+    "in read, host writes stay on the main D1, hostD1 reads them at once, and the server usage display read finds them on HOST_DB only after the next cron copy",
     readWrites > 0 &&
       onMain === "Host" &&
+      onHostD1 === "Host" &&
       beforeCopy === null &&
+      usageBeforeCopy === false &&
       (copyTick?.drained ?? 0) >= readWrites &&
       afterCopy === "Host" &&
+      usageAfterCopy === true &&
       (await changes()).length === 0,
-    { queued: readWrites, onMain, beforeCopy, tick: copyTick, afterCopy },
+    { queued: readWrites, onMain, onHostD1, beforeCopy, usageBeforeCopy, tick: copyTick, afterCopy, usageAfterCopy },
   );
 
   await hosts.prepare("UPDATE host_d1_backfill SET phase = 'copy' WHERE table_name = 'remote_hosts'").run();
   const partial = await settledHandle(readBindings(countingD1(hosts, { calls: 0 })));
   await hosts.prepare("UPDATE host_d1_backfill SET phase = 'done' WHERE table_name = 'remote_hosts'").run();
   check(
-    "in read, while one host table is not backfilled for the current epoch, the host reads keep the main D1 handle",
+    "in read, while one host table is not backfilled for the current epoch, the display reads keep the main D1 handle",
     partial.first === main && partial.handle === main,
   );
 

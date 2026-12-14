@@ -45,6 +45,8 @@ interface ProbeResult {
   rowsRead: number;
   d1: D1Call[];
   hostD1: D1Call[];
+  hostDisplay: boolean;
+  hostDbRows?: { hosts: number; memberships: number; sessions: number };
 }
 
 function tokenHash(token: string): string {
@@ -158,6 +160,7 @@ const AUTH_USER = { ...OWNER, avatarUrl: null, analyticsEnabled: null, chatColor
 const LISTER = "lister";
 const BOOKMARK_HOST = "h-bookmark";
 const SPLIT_HOST = "h-split";
+const SPLIT_NEW_HOST = "h-split-new";
 const PRIMARY_SESSIONS: readonly string[] = ["primary", "first-primary"];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -181,6 +184,7 @@ function seedSql(start: number, periodEnd: number): string {
     "h-broken",
     BOOKMARK_HOST,
     SPLIT_HOST,
+    SPLIT_NEW_HOST,
   ];
   const members = new Map<string, string[]>([
     ...Object.values(TICKET_HOSTS).map((hostId): [string, string[]] => [hostId, MEMBERS]),
@@ -189,7 +193,8 @@ function seedSql(start: number, periodEnd: number): string {
     ["h-retry", ["m0"]],
     ["h-broken", MEMBERS],
     [BOOKMARK_HOST, ["m0", "m1"]],
-    [SPLIT_HOST, ["m0"]],
+    [SPLIT_HOST, ["m0", "m1"]],
+    [SPLIT_NEW_HOST, ["m0"]],
   ]);
   const rows = users.flatMap((userId) => [
     `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
@@ -262,15 +267,6 @@ const credentialCopyReads = (result: ProbeResult) =>
     )
     .map(readTarget);
 const onlyReads = (reads: string[], target: string) => reads.length > 0 && reads.every((read) => read === target);
-const ownerReads = (result: ProbeResult) =>
-  result.d1.filter((call) => call.sql.startsWith("SELECT token_hash, user_id FROM auth_sessions")).map(readTarget);
-const hostCopyReads = (result: ProbeResult) => ({
-  hostSessions: sessionCopyReads({ ...result, d1: result.hostD1 }),
-  mainSessions: sessionCopyReads(result),
-  hostCredentials: credentialCopyReads({ ...result, d1: result.hostD1 }),
-  mainCredentials: credentialCopyReads(result),
-  owners: ownerReads(result),
-});
 
 const same = (left: ProbeResult, right: ProbeResult) => JSON.stringify(answer(left)) === JSON.stringify(answer(right));
 
@@ -669,44 +665,90 @@ try {
     },
   );
 
-  const splitSession = await startSession("read", "m0", SPLIT_HOST);
+  const splitRemoved = await startSession("read", "m1", SPLIT_HOST);
   const copied = await call("read", { op: "copy-to-hosts", hostId: SPLIT_HOST });
   const splitCall = (request: ProbeRequest) => call("read", request, false, false, false, true);
-  const splitOpen = () => splitCall({ op: "session-open", hostId: SPLIT_HOST, sessionId: splitSession.sessionId });
-  const splitState = async () => (await splitCall({ op: "state", hostId: SPLIT_HOST })).bookmark ?? null;
-  await splitState();
-  const splitFill = await splitOpen();
-  const splitBookmark = await splitState();
-  clock.now += 11 * MINUTE;
-  const splitRefill = await splitOpen();
-  const splitTicket = await splitCall({ op: "ticket", hostId: SPLIT_HOST, token: hostToken(SPLIT_HOST) });
-  const splitResults = [splitFill, splitRefill, splitTicket];
-  const hostBookmarkSessions = splitResults.flatMap((result) =>
-    result.hostD1.filter((entry) => isAccountBookmark(entry.session)),
+  const warmUp = await splitCall({ op: "state", hostId: SPLIT_HOST });
+  const newHostTicket = await splitCall({ op: "ticket", hostId: SPLIT_NEW_HOST, token: hostToken(SPLIT_NEW_HOST) });
+  const newSessionStart = await splitCall({
+    op: "session-start",
+    userId: "m0",
+    hostId: SPLIT_NEW_HOST,
+    authSessionHash: tokenHash(signInToken("m0")),
+  });
+  const newSessionId = newSessionStart.sessionId ?? "";
+  const newSessionTicket = await splitCall({
+    op: "session-ticket",
+    sessionId: newSessionId,
+    signedInTokenHash: tokenHash(signInToken("m0")),
+  });
+  const newSessionOpen = await splitCall({ op: "session-open", hostId: SPLIT_NEW_HOST, sessionId: newSessionId });
+  const splitRemoval = await splitCall({
+    op: "revoke-member",
+    hostId: SPLIT_HOST,
+    actorUserId: OWNER.id,
+    membershipId: `${SPLIT_HOST}:m1`,
+  });
+  const removedTicket = await splitCall({
+    op: "session-ticket",
+    sessionId: splitRemoved.sessionId,
+    signedInTokenHash: tokenHash(signInToken("m1")),
+  });
+  const removedOpen = await splitCall({ op: "session-open", hostId: SPLIT_HOST, sessionId: splitRemoved.sessionId });
+  const behindNew = await call("read", {
+    op: "host-db-rows",
+    hostId: SPLIT_NEW_HOST,
+    membershipId: `${SPLIT_NEW_HOST}:m0`,
+    sessionId: newSessionId,
+  });
+  const behindRemoved = await call("read", {
+    op: "host-db-rows",
+    hostId: SPLIT_HOST,
+    membershipId: `${SPLIT_HOST}:m1`,
+    sessionId: splitRemoved.sessionId,
+  });
+  const splitResults = [
+    newHostTicket,
+    newSessionStart,
+    newSessionTicket,
+    newSessionOpen,
+    splitRemoval,
+    removedTicket,
+    removedOpen,
+  ];
+  const hostTableReads = splitResults.flatMap((result) =>
+    result.hostD1.filter((entry) => !entry.sql.includes("host_d1_backfill")).map((entry) => entry.sql),
   );
   check(
-    "host D1 read: the copy fill reads the host rows on the HOST_DB primary and the owners on the main D1, the kept bookmark is the main D1 bookmark, and HOST_DB never opens a session with it",
+    "host D1 read with a copy that is behind: a new host ticket, a new session ticket and a membership removal see the main D1 at once, and only display reads use HOST_DB",
     copied.ok &&
-      splitFill.open === true &&
-      onlyReads(hostCopyReads(splitFill).hostSessions, "first-primary") &&
-      hostCopyReads(splitFill).mainSessions.length === 0 &&
-      onlyReads(hostCopyReads(splitFill).owners, "first-primary") &&
-      isAccountBookmark(splitBookmark) &&
-      splitRefill.open === true &&
-      onlyReads(hostCopyReads(splitRefill).hostSessions, "first-primary") &&
-      hostCopyReads(splitRefill).mainSessions.length === 0 &&
-      onlyReads(hostCopyReads(splitRefill).owners, "bookmark") &&
-      splitTicket.ok &&
-      onlyReads(hostCopyReads(splitTicket).hostCredentials, "first-primary") &&
-      hostCopyReads(splitTicket).mainCredentials.length === 0 &&
-      hostBookmarkSessions.length === 0,
+      warmUp.hostDisplay === false &&
+      splitResults.every((result) => result.hostDisplay) &&
+      behindNew.hostDbRows?.hosts === 0 &&
+      behindNew.hostDbRows.memberships === 0 &&
+      behindNew.hostDbRows.sessions === 0 &&
+      behindRemoved.hostDbRows?.memberships === 1 &&
+      behindRemoved.hostDbRows.sessions === 1 &&
+      newHostTicket.ok &&
+      newSessionStart.ok &&
+      newSessionTicket.ok &&
+      newSessionOpen.open === true &&
+      splitRemoval.ok &&
+      removedTicket.code === "session_inactive" &&
+      removedOpen.open === false &&
+      hostTableReads.length === 0,
     {
       copied: copied.ok,
-      fill: { open: splitFill.open ?? null, reads: hostCopyReads(splitFill) },
-      splitBookmark,
-      refill: { open: splitRefill.open ?? null, reads: hostCopyReads(splitRefill) },
-      ticket: { ok: splitTicket.ok, code: splitTicket.code ?? null, reads: hostCopyReads(splitTicket) },
-      hostBookmarkSessions,
+      display: { warmUp: warmUp.hostDisplay, after: splitResults.map((result) => result.hostDisplay) },
+      hostDb: { newHost: behindNew.hostDbRows ?? null, removed: behindRemoved.hostDbRows ?? null },
+      newHostTicket: newHostTicket.ok ? "issued" : newHostTicket.code,
+      newSession: {
+        start: newSessionStart.ok,
+        ticket: newSessionTicket.ok ? "issued" : newSessionTicket.code,
+        open: newSessionOpen.open ?? null,
+      },
+      removal: { ok: splitRemoval.ok, ticket: removedTicket.code ?? "issued", open: removedOpen.open ?? null },
+      hostTableReads,
     },
   );
 
