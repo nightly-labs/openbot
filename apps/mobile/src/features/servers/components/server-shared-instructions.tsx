@@ -86,7 +86,7 @@ export function ServerSharedInstructionsPage({ serverId }: { serverId: string })
         label={label}
         value={text(name)}
         placeholder={placeholder}
-        editable={Boolean(current)}
+        editable={Boolean(current) && !setting.saving}
         maxLength={TEXT_LIMIT}
         onChangeText={(value: string) => setDrafts((previous) => ({ ...previous, [name]: value }))}
       />
