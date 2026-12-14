@@ -269,7 +269,15 @@
     "ynab",
     "you",
     "zapier",
-    "zoominfo"
+    "zoominfo",
+    "seedvr2",
+    "findworkemails",
+    "depthcarve"
   ],
-  "featured": ["aave", "canva", "notion", "figma"]
+  "featured": [
+    "aave",
+    "canva",
+    "notion",
+    "figma"
+  ]
 }

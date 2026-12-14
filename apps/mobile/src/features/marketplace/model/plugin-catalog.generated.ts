@@ -9112,4 +9112,106 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       },
     ],
   },
+  {
+    slug: "seedvr2",
+    name: "SeedVR2",
+    tagline: "Cloud 4K AI video restoration and upscaling",
+    description:
+      "SeedVR2 lets agents estimate video restoration credits, pick the right restoration engine, submit cloud 4K AI video upscaling jobs with 0 GB local VRAM, and retrieve completed downloads with 100% auto-refund on failure. Each user signs in to their own SeedVR2 account through OAuth 2.1.",
+    category: "design",
+    creatorName: "SeedVR2",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-estimate", text: "Estimate credits to upscale a 20-second blurry iPhone video to 4K on SeedVR2." },
+      { id: "prompt-balance", text: "Check my SeedVR2 credit balance." },
+      { id: "prompt-upscale", text: "Submit a 4K video restoration job on SeedVR2 and poll until ready." },
+    ],
+    websiteUrl: "https://seedvr2.net",
+    privacyPolicyUrl: "https://seedvr2.net/privacy",
+    termsUrl: "https://seedvr2.net/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-seedvr2-mcp",
+        name: "SeedVR2",
+        description:
+          "Cloud 4K AI video restoration, engine recommendation, credit estimation, and async job submission over SeedVR2's remote MCP server with OAuth 2.1.",
+        server: {
+          name: "seedvr2",
+          transport: "http",
+          url: "https://seedvr2.net/api/mcp",
+          auth: [{ id: "seedvr2-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
+    slug: "findworkemails",
+    name: "FindWorkEmails",
+    tagline: "Verified B2B work email finder and SMTP verifier",
+    description:
+      "FindWorkEmails lets agents find verified corporate work emails from a person's name and company domain, run live SMTP deliverability checks, and inspect prepaid credit balances with zero subscriptions and automatic refunds on misses. Each user signs in through OAuth 2.1.",
+    category: "research",
+    creatorName: "FindWorkEmails",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-roi",
+        text: "Compare FindWorkEmails pay-as-you-go pack cost for 500 emails/month vs subscriptions.",
+      },
+      { id: "prompt-find", text: "Find and SMTP-verify the corporate work email for Jane Doe at acme.com." },
+      { id: "prompt-balance", text: "Check my FindWorkEmails credit balance." },
+    ],
+    websiteUrl: "https://findworkemails.com",
+    privacyPolicyUrl: "https://findworkemails.com/privacy",
+    termsUrl: "https://findworkemails.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-findworkemails-mcp",
+        name: "FindWorkEmails",
+        description:
+          "Pay-as-you-go B2B corporate email discovery and live SMTP verification over FindWorkEmails' remote MCP server with OAuth 2.1.",
+        server: {
+          name: "findworkemails",
+          transport: "http",
+          url: "https://findworkemails.com/api/mcp",
+          auth: [{ id: "findworkemails-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
+    slug: "depthcarve",
+    name: "DepthCarve",
+    tagline: "True 16-bit CNC and laser relief depth maps",
+    description:
+      "DepthCarve lets makers and CNC/laser shops look up Vectric Aspire, VCarve, and LightBurn 16-bit depth presets, model blank scrap-waste ROI, and generate production 16-bit relief depth maps from images over OAuth 2.1.",
+    category: "design",
+    creatorName: "DepthCarve",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-preset", text: "Get the DepthCarve 16-bit depth preset for a LightBurn fiber laser." },
+      { id: "prompt-roi", text: "Estimate CNC scrap-waste ROI for brass coin blanks costing $18." },
+      { id: "prompt-generate", text: "Generate a 16-bit CNC relief depth map on DepthCarve." },
+    ],
+    websiteUrl: "https://depthcarve.com",
+    privacyPolicyUrl: "https://depthcarve.com/privacy",
+    termsUrl: "https://depthcarve.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-depthcarve-mcp",
+        name: "DepthCarve",
+        description:
+          "16-bit CNC router and fiber/CO2 laser depth-map generation and machine presets over DepthCarve's remote MCP server with OAuth 2.1.",
+        server: {
+          name: "depthcarve",
+          transport: "http",
+          url: "https://depthcarve.com/api/mcp",
+          auth: [{ id: "depthcarve-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
 ];

@@ -1,0 +1,48 @@
+{
+  "slug": "findworkemails",
+  "name": "FindWorkEmails",
+  "tagline": "Verified B2B work email finder and SMTP verifier",
+  "description": "FindWorkEmails lets agents find verified corporate work emails from a person's name and company domain, run live SMTP deliverability checks, and inspect prepaid credit balances with zero subscriptions and automatic refunds on misses. Each user signs in through OAuth 2.1.",
+  "category": "research",
+  "creatorName": "FindWorkEmails",
+  "iconUrl": "https://findworkemails.com/icon-512.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-roi",
+      "text": "Compare FindWorkEmails pay-as-you-go pack cost for 500 emails/month vs subscriptions."
+    },
+    {
+      "id": "prompt-find",
+      "text": "Find and SMTP-verify the corporate work email for Jane Doe at acme.com."
+    },
+    {
+      "id": "prompt-balance",
+      "text": "Check my FindWorkEmails credit balance."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-findworkemails-mcp",
+      "name": "FindWorkEmails",
+      "description": "Pay-as-you-go B2B corporate email discovery and live SMTP verification over FindWorkEmails' remote MCP server with OAuth 2.1.",
+      "iconUrl": "https://findworkemails.com/icon-512.png",
+      "server": {
+        "name": "findworkemails",
+        "transport": "http",
+        "url": "https://findworkemails.com/api/mcp",
+        "auth": [
+          {
+            "id": "findworkemails-oauth",
+            "kind": "link",
+            "label": "Sign in"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://findworkemails.com",
+  "privacyPolicyUrl": "https://findworkemails.com/privacy",
+  "termsUrl": "https://findworkemails.com/terms"
+}

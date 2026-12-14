@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "afd5b27a5f1917d545d86d860d134a58c19b739e5bebd3f4782604eb36171f1f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1621,6 +1621,24 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510",
+    },
+    {
+      slug: "seedvr2",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "a9b2ac92bb96782ab0be94fa58769db88216f76a7ccb661ee0579327e531bfe0",
+    },
+    {
+      slug: "findworkemails",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1e7fa1f543c290f88aa51c7f5d92483b70a497031be0fec6ffa404c38b3206fd",
+    },
+    {
+      slug: "depthcarve",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "ba2a2482a168bee0e778c2b5f6060eccba98655799f83de543e64e88b8e6a432",
     },
   ],
 };
@@ -11317,6 +11335,114 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.zoominfo.com",
     privacyPolicyUrl: "https://www.zoominfo.com/legal/privacy-policy",
     termsUrl: "https://www.zoominfo.com/legal/terms-of-use",
+    skills: [],
+  },
+  seedvr2: {
+    slug: "seedvr2",
+    name: "SeedVR2",
+    tagline: "Cloud 4K AI video restoration and upscaling",
+    description:
+      "SeedVR2 lets agents estimate video restoration credits, pick the right restoration engine, submit cloud 4K AI video upscaling jobs with 0 GB local VRAM, and retrieve completed downloads with 100% auto-refund on failure. Each user signs in to their own SeedVR2 account through OAuth 2.1.",
+    category: "design",
+    creatorName: "SeedVR2",
+    iconUrl: "https://seedvr2.net/images/icons/android-chrome-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-estimate", text: "Estimate credits to upscale a 20-second blurry iPhone video to 4K on SeedVR2." },
+      { id: "prompt-balance", text: "Check my SeedVR2 credit balance." },
+      { id: "prompt-upscale", text: "Submit a 4K video restoration job on SeedVR2 and poll until ready." },
+    ],
+    apps: [
+      {
+        id: "app-seedvr2-mcp",
+        name: "SeedVR2",
+        description:
+          "Cloud 4K AI video restoration, engine recommendation, credit estimation, and async job submission over SeedVR2's remote MCP server with OAuth 2.1.",
+        iconUrl: "https://seedvr2.net/images/icons/android-chrome-512x512.png",
+        server: {
+          name: "seedvr2",
+          transport: "http",
+          url: "https://seedvr2.net/api/mcp",
+          auth: [{ id: "seedvr2-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://seedvr2.net",
+    privacyPolicyUrl: "https://seedvr2.net/privacy",
+    termsUrl: "https://seedvr2.net/terms",
+    skills: [],
+  },
+  findworkemails: {
+    slug: "findworkemails",
+    name: "FindWorkEmails",
+    tagline: "Verified B2B work email finder and SMTP verifier",
+    description:
+      "FindWorkEmails lets agents find verified corporate work emails from a person's name and company domain, run live SMTP deliverability checks, and inspect prepaid credit balances with zero subscriptions and automatic refunds on misses. Each user signs in through OAuth 2.1.",
+    category: "research",
+    creatorName: "FindWorkEmails",
+    iconUrl: "https://findworkemails.com/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-roi",
+        text: "Compare FindWorkEmails pay-as-you-go pack cost for 500 emails/month vs subscriptions.",
+      },
+      { id: "prompt-find", text: "Find and SMTP-verify the corporate work email for Jane Doe at acme.com." },
+      { id: "prompt-balance", text: "Check my FindWorkEmails credit balance." },
+    ],
+    apps: [
+      {
+        id: "app-findworkemails-mcp",
+        name: "FindWorkEmails",
+        description:
+          "Pay-as-you-go B2B corporate email discovery and live SMTP verification over FindWorkEmails' remote MCP server with OAuth 2.1.",
+        iconUrl: "https://findworkemails.com/icon-512.png",
+        server: {
+          name: "findworkemails",
+          transport: "http",
+          url: "https://findworkemails.com/api/mcp",
+          auth: [{ id: "findworkemails-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://findworkemails.com",
+    privacyPolicyUrl: "https://findworkemails.com/privacy",
+    termsUrl: "https://findworkemails.com/terms",
+    skills: [],
+  },
+  depthcarve: {
+    slug: "depthcarve",
+    name: "DepthCarve",
+    tagline: "True 16-bit CNC and laser relief depth maps",
+    description:
+      "DepthCarve lets makers and CNC/laser shops look up Vectric Aspire, VCarve, and LightBurn 16-bit depth presets, model blank scrap-waste ROI, and generate production 16-bit relief depth maps from images over OAuth 2.1.",
+    category: "design",
+    creatorName: "DepthCarve",
+    iconUrl: "https://depthcarve.com/logo.svg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-preset", text: "Get the DepthCarve 16-bit depth preset for a LightBurn fiber laser." },
+      { id: "prompt-roi", text: "Estimate CNC scrap-waste ROI for brass coin blanks costing $18." },
+      { id: "prompt-generate", text: "Generate a 16-bit CNC relief depth map on DepthCarve." },
+    ],
+    apps: [
+      {
+        id: "app-depthcarve-mcp",
+        name: "DepthCarve",
+        description:
+          "16-bit CNC router and fiber/CO2 laser depth-map generation and machine presets over DepthCarve's remote MCP server with OAuth 2.1.",
+        iconUrl: "https://depthcarve.com/logo.svg",
+        server: {
+          name: "depthcarve",
+          transport: "http",
+          url: "https://depthcarve.com/api/mcp",
+          auth: [{ id: "depthcarve-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://depthcarve.com",
+    privacyPolicyUrl: "https://depthcarve.com/privacy",
+    termsUrl: "https://depthcarve.com/terms",
     skills: [],
   },
 };

@@ -1603,6 +1603,24 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510"
+    },
+    {
+      "slug": "seedvr2",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a9b2ac92bb96782ab0be94fa58769db88216f76a7ccb661ee0579327e531bfe0"
+    },
+    {
+      "slug": "findworkemails",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1e7fa1f543c290f88aa51c7f5d92483b70a497031be0fec6ffa404c38b3206fd"
+    },
+    {
+      "slug": "depthcarve",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ba2a2482a168bee0e778c2b5f6060eccba98655799f83de543e64e88b8e6a432"
     }
   ]
 }
