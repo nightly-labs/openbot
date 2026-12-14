@@ -80,13 +80,17 @@ export function choiceBlockOf(prompt: ConversationQuestionPrompt, uiBlock: Conve
 export function QuestionText({
   question,
   variant,
+  header,
   remoteContent = false,
 }: {
   question: string;
   variant: "title" | "body" | "secondary";
+  header?: string;
   remoteContent?: boolean;
 }) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
+  if (question.trim().includes("\n"))
+    return <ConfirmPreview markdown={question} title={header} remoteContent={remoteContent} looseTables />;
   return (
     <ChatMarkdown
       body={question}
@@ -139,7 +143,17 @@ const PREVIEW_CLIP = { maxHeight: PREVIEW_MAX_HEIGHT };
 const MAX_KNOWN_CUT_OFF = 100;
 const knownCutOff = new Map<string, boolean>();
 
-function ConfirmPreview({ markdown, title }: { markdown: string; title: string }) {
+function ConfirmPreview({
+  markdown,
+  title,
+  remoteContent = false,
+  looseTables = false,
+}: {
+  markdown: string;
+  title?: string;
+  remoteContent?: boolean;
+  looseTables?: boolean;
+}) {
   const { t } = useText();
   const [cutOff, setCutOff] = useState(() => knownCutOff.get(markdown) ?? false);
   return (
@@ -160,6 +174,8 @@ function ConfirmPreview({ markdown, title }: { markdown: string; title: string }
             finished
             animationEnabled={false}
             linkFavicons={false}
+            remoteContent={remoteContent}
+            looseTables={looseTables}
           />
         </View>
       </View>
@@ -170,7 +186,13 @@ function ConfirmPreview({ markdown, title }: { markdown: string; title: string }
             size="sm"
             className="px-0"
             onPress={() => {
-              const previewId = storeCodePreview({ kind: "markdown", source: markdown, title });
+              const previewId = storeCodePreview({
+                kind: "markdown",
+                source: markdown,
+                title,
+                remoteContent,
+                looseTables,
+              });
               router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
             }}
           >
