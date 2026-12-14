@@ -506,6 +506,7 @@ export const messages = {
   "mobile.server.route.storage": "Хранилище",
   "mobile.server.route.storageFiles": "Все файлы",
   "mobile.server.storage.group.workspaces": "Рабочие пространства агентов",
+  "mobile.server.storage.group.shared": "Общая папка",
   "mobile.server.storage.group.files": "Файлы чатов",
   "mobile.server.storage.group.chats": "История чатов",
   "mobile.server.storage.group.downloads": "Загрузки",

@@ -449,6 +449,7 @@ export const messages = {
   "mobile.server.route.storage": "저장 공간",
   "mobile.server.route.storageFiles": "모든 파일",
   "mobile.server.storage.group.workspaces": "에이전트 워크스페이스",
+  "mobile.server.storage.group.shared": "공유 폴더",
   "mobile.server.storage.group.files": "채팅 파일",
   "mobile.server.storage.group.chats": "채팅 기록",
   "mobile.server.storage.group.downloads": "다운로드",

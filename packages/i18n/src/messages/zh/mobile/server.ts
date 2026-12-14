@@ -452,6 +452,7 @@ export const messages = {
   "mobile.server.route.storage": "存储空间",
   "mobile.server.route.storageFiles": "所有文件",
   "mobile.server.storage.group.workspaces": "助手的工作区",
+  "mobile.server.storage.group.shared": "共享文件夹",
   "mobile.server.storage.group.files": "聊天文件",
   "mobile.server.storage.group.chats": "聊天记录",
   "mobile.server.storage.group.downloads": "下载内容",

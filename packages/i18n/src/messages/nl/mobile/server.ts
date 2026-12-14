@@ -459,6 +459,7 @@ export const messages = {
   "mobile.server.route.storage": "Opslag",
   "mobile.server.route.storageFiles": "Alle bestanden",
   "mobile.server.storage.group.workspaces": "Werkruimten van agents",
+  "mobile.server.storage.group.shared": "Gedeelde map",
   "mobile.server.storage.group.files": "Chatbestanden",
   "mobile.server.storage.group.chats": "Chatgeschiedenis",
   "mobile.server.storage.group.downloads": "Downloads",

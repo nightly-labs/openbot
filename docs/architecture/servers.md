@@ -34,6 +34,12 @@ surface asks for an update; a change is refused before any request. The desktop 
 the phone Library (the server drawer) read the same `host` scope. The file types, the type filter
 and the order of both are in `@openbot/team-client/stored-files`.
 
+The `host` scope also measures the Shared folder (`~/OpenBot/Shared`) as the `shared` category. It
+leaves out `Shared/Transfers`, because the sent and generated files there already count as
+`attachments` and `generated`. The row cannot be cleared. A released client refuses an unknown
+category, so the host sends the row only to a peer with the optional `storage-shared-v1` capability
+(`team-protocol/storage-shared-v1.ts`, protocol 10). An older peer gets the breakdown without it.
+
 The optional `storage-channel-v1` capability adds `POST /v1/storage/channel-files`
 (`team-protocol/storage-channel-v1.ts`), with `channelId` and an optional `force`. It answers the file
 rows of the `channel` scope: the files of that channel's messages, with the message that carries each

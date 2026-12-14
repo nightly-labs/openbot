@@ -184,6 +184,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   providerManyAccountsV2: true,
   routineResultsWhatsApp: true,
   storageWorkflowFiles: true,
+  storageShared: true,
 };
 
 export function decodeRemoteBody<T>(

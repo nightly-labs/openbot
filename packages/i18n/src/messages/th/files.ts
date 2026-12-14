@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "ไฟล์เซิร์ฟเวอร์ในแคช",
   "files.category.runtimes": "รันไทม์ของผู้ให้บริการ",
   "files.category.logs": "บันทึก",
+  "files.category.shared": "โฟลเดอร์ที่แชร์",
   "files.group.workspaces": "เวิร์กสเปซของเอเจนต์",
   "files.group.files": "ไฟล์ในแชท",
   "files.group.chats": "ประวัติแชท",

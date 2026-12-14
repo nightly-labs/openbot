@@ -463,6 +463,7 @@ export const messages = {
   "mobile.server.route.storage": "Depolama",
   "mobile.server.route.storageFiles": "Tüm dosyalar",
   "mobile.server.storage.group.workspaces": "Ajan çalışma alanları",
+  "mobile.server.storage.group.shared": "Paylaşılan klasör",
   "mobile.server.storage.group.files": "Sohbet dosyaları",
   "mobile.server.storage.group.chats": "Sohbet geçmişi",
   "mobile.server.storage.group.downloads": "İndirilenler",

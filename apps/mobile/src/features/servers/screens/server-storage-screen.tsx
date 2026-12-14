@@ -36,7 +36,7 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
-const GROUPS = ["workspaces", "files", "chats", "downloads", "runtimes", "app"] as const;
+const GROUPS = ["workspaces", "shared", "files", "chats", "downloads", "runtimes", "app"] as const;
 type StorageGroup = (typeof GROUPS)[number];
 const GROUP_OF: Record<StorageCategory, StorageGroup> = {
   workspaces: "workspaces",
@@ -47,9 +47,11 @@ const GROUP_OF: Record<StorageCategory, StorageGroup> = {
   caches: "app",
   runtimes: "runtimes",
   logs: "app",
+  shared: "shared",
 };
 const GROUP_LABELS: Record<StorageGroup, MobileTextKey> = {
   workspaces: "mobile.server.storage.group.workspaces",
+  shared: "mobile.server.storage.group.shared",
   files: "mobile.server.storage.group.files",
   chats: "mobile.server.storage.group.chats",
   downloads: "mobile.server.storage.group.downloads",
@@ -312,6 +314,7 @@ export function ServerStorageScreen() {
 function useStorageGroupColors(): Record<StorageGroup, string> {
   return {
     workspaces: String(useCSSVariable("--openbot-chart-storage-workspaces")),
+    shared: String(useCSSVariable("--openbot-chart-storage-shared")),
     files: String(useCSSVariable("--openbot-chart-storage-files")),
     chats: String(useCSSVariable("--openbot-chart-storage-chats")),
     downloads: String(useCSSVariable("--openbot-chart-storage-downloads")),

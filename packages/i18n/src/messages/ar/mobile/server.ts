@@ -529,6 +529,7 @@ export const messages = {
   "mobile.server.route.storage": "التخزين",
   "mobile.server.route.storageFiles": "كل الملفات",
   "mobile.server.storage.group.workspaces": "مساحات عمل الوكلاء",
+  "mobile.server.storage.group.shared": "المجلد المشترك",
   "mobile.server.storage.group.files": "ملفات الدردشة",
   "mobile.server.storage.group.chats": "سجل الدردشة",
   "mobile.server.storage.group.downloads": "التنزيلات",

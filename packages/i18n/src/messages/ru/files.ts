@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Кэшированные файлы сервера",
   "files.category.runtimes": "Среды исполнения провайдеров",
   "files.category.logs": "Журналы",
+  "files.category.shared": "Общая папка",
   "files.group.workspaces": "Рабочие пространства агентов",
   "files.group.files": "Файлы из чатов",
   "files.group.chats": "Переписка в чатах",

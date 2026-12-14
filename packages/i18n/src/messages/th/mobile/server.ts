@@ -438,6 +438,7 @@ export const messages = {
   "mobile.server.route.storage": "พื้นที่จัดเก็บ",
   "mobile.server.route.storageFiles": "ไฟล์ทั้งหมด",
   "mobile.server.storage.group.workspaces": "เวิร์กสเปซของเอเจนต์",
+  "mobile.server.storage.group.shared": "โฟลเดอร์ที่แชร์",
   "mobile.server.storage.group.files": "ไฟล์ในแชท",
   "mobile.server.storage.group.chats": "ประวัติแชท",
   "mobile.server.storage.group.downloads": "ดาวน์โหลด",

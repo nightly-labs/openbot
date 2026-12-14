@@ -157,6 +157,7 @@
   --openbot-chart-storage-chats: #199e70;
   --openbot-chart-storage-downloads: #9085e9;
   --openbot-chart-storage-runtimes: #c98500;
+  --openbot-chart-storage-shared: #d55181;
   --openbot-chart-storage-app: var(--openbot-text-dim);
 
   --openbot-chart-1: #3987e5;

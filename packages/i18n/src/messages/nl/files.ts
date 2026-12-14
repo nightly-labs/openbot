@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "Gecachete serverbestanden",
   "files.category.runtimes": "Runtimes van aanbieders",
   "files.category.logs": "Logboeken",
+  "files.category.shared": "Gedeelde map",
   "files.group.workspaces": "Agentwerkruimten",
   "files.group.files": "Chatbestanden",
   "files.group.chats": "Chatgeschiedenis",

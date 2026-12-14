@@ -10,6 +10,7 @@ export const messages = {
   "files.category.caches": "캐시된 서버 파일",
   "files.category.runtimes": "제공자 런타임",
   "files.category.logs": "로그",
+  "files.category.shared": "공유 폴더",
   "files.group.workspaces": "에이전트 워크스페이스",
   "files.group.files": "채팅 파일",
   "files.group.chats": "채팅 기록",

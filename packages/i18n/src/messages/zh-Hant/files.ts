@@ -11,6 +11,7 @@ export const messages = {
   "files.category.caches": "伺服器檔案快取",
   "files.category.runtimes": "供應商執行環境",
   "files.category.logs": "日誌檔案",
+  "files.category.shared": "共享資料夾",
   "files.group.workspaces": "智慧體工作區",
   "files.group.files": "聊天檔案",
   "files.group.chats": "對話歷史",

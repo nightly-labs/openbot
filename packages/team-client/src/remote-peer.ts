@@ -2144,6 +2144,7 @@ export function createRemoteTeamPeer(
                       providerManyAccountsV2: true,
                       routineResultsWhatsApp: true,
                       storageWorkflowFiles: true,
+                      storageShared: true,
                     }),
                     body,
                   ),

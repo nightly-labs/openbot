@@ -469,6 +469,7 @@ export const messages = {
   "mobile.server.route.storage": "אחסון",
   "mobile.server.route.storageFiles": "כל הקבצים",
   "mobile.server.storage.group.workspaces": "סביבות עבודה של סוכנים",
+  "mobile.server.storage.group.shared": "תיקייה משותפת",
   "mobile.server.storage.group.files": "קבצי צ'אט",
   "mobile.server.storage.group.chats": "היסטוריית צ'אטים",
   "mobile.server.storage.group.downloads": "הורדות",
