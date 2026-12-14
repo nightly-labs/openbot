@@ -47,7 +47,7 @@ interface SelectionWindow {
   window: BrowserWindow;
   display: Display;
   snapshot: Deferred.Deferred<ScreenAskSnapshot, Error> | null;
-  previewingShortcut: boolean;
+  shortcutPreview: "recording" | "active" | null;
   claimed: boolean;
   sending: boolean;
   closeAfterSend: boolean;
@@ -149,6 +149,10 @@ export class ScreenAskWindowController {
       main.webContents.on("render-process-gone", reset);
       main.once("closed", reset);
     }
+    if (this.#selection?.shortcutPreview === "recording") {
+      if (workspace?.shortcut) return "off";
+      this.#selection.shortcutPreview = null;
+    }
     return this.#registerShortcut(workspace?.shortcut ?? null);
   }
 
@@ -156,7 +160,7 @@ export class ScreenAskWindowController {
     const entry = this.#selection;
     if (!this.available || !entry || entry.snapshot || entry.target || entry.sending || !this.#workspace?.shortcut)
       return "unavailable";
-    entry.previewingShortcut = true;
+    entry.shortcutPreview = shortcut ? "active" : "recording";
     return this.#registerShortcut(shortcut);
   }
 
@@ -220,7 +224,7 @@ export class ScreenAskWindowController {
       window,
       display,
       snapshot: Deferred.makeUnsafe<ScreenAskSnapshot, Error>(),
-      previewingShortcut: false,
+      shortcutPreview: null,
       claimed: false,
       sending: false,
       closeAfterSend: false,
@@ -417,7 +421,7 @@ export class ScreenAskWindowController {
     const entry = this.#selection;
     this.#selection = null;
     entry?.abort.abort();
-    if (entry?.previewingShortcut && this.available) {
+    if (entry?.shortcutPreview && this.available) {
       const restored = this.#registerShortcut(this.#workspace?.shortcut ?? null);
       if (restored === "taken") this.#replaceShortcut(null);
     }

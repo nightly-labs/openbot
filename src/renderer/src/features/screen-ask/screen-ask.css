@@ -195,9 +195,7 @@
   border: 1px solid var(--openbot-border-strong);
   border-radius: var(--openbot-radius-xl);
   background: var(--openbot-bg-surface-raised);
-  box-shadow:
-    var(--openbot-shadow-raised),
-    0 0 0 100vmax color-mix(in srgb, var(--openbot-drawer-scrim) 36%, transparent);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--openbot-drawer-scrim) 36%, transparent);
   text-align: center;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
