@@ -42,7 +42,11 @@ import {
   whatsappAgentAnswerers,
   whatsappAgentState,
 } from "../settings/WhatsAppAgentPanel";
-import { whatsappIntegrationState, whatsappOrchestrator } from "../settings/WhatsAppIntegrationPanel";
+import {
+  whatsappIntegrationState,
+  whatsappOrchestrator,
+  whatsappReconnecting,
+} from "../settings/WhatsAppIntegrationPanel";
 
 export type ConnectorDetail =
   | { id: "github"; props: GitHubConnectorPanelProps }
@@ -215,7 +219,7 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
             ? t("connector.whatsapp.attentionTitle", { count: state.attention })
             : count === 0
               ? t("connector.whatsapp.description")
-              : state.status === "connecting"
+              : whatsappReconnecting(connections)
                 ? t("connector.whatsapp.summaryReconnecting")
                 : orchestrator
                   ? t("connector.whatsapp.summaryConnected", { count })

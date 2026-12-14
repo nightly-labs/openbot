@@ -1111,6 +1111,8 @@ export const messages = {
     "WhatsApp bu sunucuyu bağlı cihazlardan kaldırdı. Numarayı yeniden bağlayın.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot bu numarada WhatsApp'a ulaşamıyor. Yeniden bağlanın veya numaranın bağlantısını kesin.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot'un WhatsApp bağlantısı koptu ve kendiliğinden yeniden bağlanıyor. Ajan gönderileri birkaç dakika bekler.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot bu numaranın kayıtlı anahtarlarını okuyamıyor. Numarayı yeniden bağlayın.",
   "mobile.server.connectors.whatsapp.retryAt":

@@ -1127,6 +1127,8 @@ export const messages = {
     "WhatsApp ha rimosso questo server dai dispositivi collegati. Collega di nuovo il numero.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot non riesce a raggiungere WhatsApp su questo numero. Riconnettiti, oppure disconnetti il numero.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot ha perso la connessione a WhatsApp e si riconnette da solo. I post degli agenti attendono qualche minuto.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot non riesce a leggere le chiavi salvate di questo numero. Collega di nuovo il numero.",
   "mobile.server.connectors.whatsapp.retryAt":

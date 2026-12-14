@@ -212,11 +212,15 @@ export function whatsappIntegrationState(
   ).length;
   if (attention > 0) return { status: "attention", label: "connector.whatsapp.statusAttention", attention };
   if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
-  if (connections.some((connection) => connection.state === "reconnecting"))
-    return { status: "connecting", label: "connector.whatsapp.statusReconnecting", attention };
+  if (whatsappReconnecting(connections))
+    return { status: "attention", label: "connector.whatsapp.statusReconnecting", attention };
   return (
     pausedChannelState(connections) ?? { status: "connected", label: "connector.whatsapp.statusConnected", attention }
   );
+}
+
+export function whatsappReconnecting(connections: readonly MessagingConnection[]): boolean {
+  return connections.some((connection) => connection.state === "reconnecting");
 }
 
 type DialogStart = "number" | "agent";
@@ -236,15 +240,33 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
       .map((connection) => connection.workspaceId)
       .join(" "),
   );
-  const [longReconnects, setLongReconnects] = createSignal<readonly string[]>([]);
-  createEffect(reconnecting, (workspaceIds) => {
-    setLongReconnects([]);
-    if (!workspaceIds) return;
-    const timer = setTimeout(() => setLongReconnects(workspaceIds.split(" ")), RECONNECT_OFFER_MS);
+  const loaded = createMemo(() => props.connections.length > 0);
+  const [reconnectSince, setReconnectSince] = createSignal<ReadonlyMap<string, number>>(new Map());
+  const [now, setNow] = createSignal(Date.now());
+  let watching = false;
+  createEffect(
+    () => ({ workspaceIds: reconnecting(), ready: loaded() }),
+    ({ workspaceIds, ready }) => {
+      const at = watching ? Date.now() : 0;
+      if (ready) watching = true;
+      const earlier = untrack(reconnectSince);
+      setReconnectSince(new Map(workspaceIds ? workspaceIds.split(" ").map((id) => [id, earlier.get(id) ?? at]) : []));
+    },
+  );
+  createEffect(reconnectSince, (since) => {
+    const waits = [...since.values()].map((at) => at + RECONNECT_OFFER_MS - Date.now()).filter((wait) => wait > 0);
+    if (waits.length === 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
     return () => clearTimeout(timer);
   });
-  const offersReconnect = (connection: MessagingConnection) =>
-    connection.state === "reconnecting" && longReconnects().includes(connection.workspaceId);
+  const offersReconnect = (connection: MessagingConnection) => {
+    const since = reconnectSince().get(connection.workspaceId);
+    return connection.state === "reconnecting" && since !== undefined && now() - since >= RECONNECT_OFFER_MS;
+  };
+  const reconnectLater = (workspaceId: string) => {
+    setReconnectSince((since) => new Map(since).set(workspaceId, Date.now()));
+    props.onReconnect(workspaceId);
+  };
   const linked = () =>
     props.connections.flatMap((connection) => {
       const settings = account(connection.workspaceId);
@@ -340,7 +362,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                               variant="outline"
                               disabled={props.busy}
                               aria-label={rowLabel(t("connector.whatsapp.reconnect"), numberName(connection))}
-                              onClick={() => props.onReconnect(connection.workspaceId)}
+                              onClick={() => reconnectLater(connection.workspaceId)}
                             >
                               {t("connector.whatsapp.reconnect")}
                             </Button>
