@@ -1,13 +1,13 @@
 import { ArrowUpToLine, ChevronRight, ContextMenu, Pin, PinOff } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
+import { SidebarFolderPinItem } from "./SidebarFolderPinItem";
 import type { SidebarPinnedItem } from "./sidebar-pins";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarPinSubmenu(menuProps: { item: SidebarPinnedItem; pinned: boolean; folderPinAllowed: boolean }) {
-  const { chatIsFolderPinned, customSectionById, props } = useSidebarScope();
+  const { customSectionById, props } = useSidebarScope();
   const { t } = useText();
-  const folderPinned = () => chatIsFolderPinned(menuProps.item);
   const folderPinShown = () =>
     menuProps.folderPinAllowed &&
     !menuProps.pinned &&
@@ -15,8 +15,6 @@ export function SidebarPinSubmenu(menuProps: { item: SidebarPinnedItem; pinned: 
     props.onFolderUnpin !== undefined &&
     customSectionById().has(props.layout.agentAssignments[menuProps.item.id] ?? "");
   const pinToTop = () => props.onPin(menuProps.item);
-  const toggleFolderPin = () =>
-    folderPinned() ? props.onFolderUnpin?.(menuProps.item) : props.onFolderPin?.(menuProps.item);
   const plainItem = () => (
     <ContextMenu.Item
       data-cuelume-tap="toggle"
@@ -45,12 +43,7 @@ export function SidebarPinSubmenu(menuProps: { item: SidebarPinnedItem; pinned: 
               <ArrowUpToLine class="agent-context-icon size-4" aria-hidden="true" />
               <span>{t("sidebar.pinToTop")}</span>
             </ContextMenu.Item>
-            <ContextMenu.Item data-cuelume-tap="toggle" onSelect={toggleFolderPin}>
-              <Show when={folderPinned()} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>
-                <PinOff class="agent-context-icon size-4" aria-hidden="true" />
-              </Show>
-              <span>{folderPinned() ? t("sidebar.unpinFromFolder") : t("sidebar.pinInFolder")}</span>
-            </ContextMenu.Item>
+            <SidebarFolderPinItem item={menuProps.item} />
           </ContextMenu.SubContent>
         </ContextMenu.Portal>
       </ContextMenu.Sub>
