@@ -90,7 +90,7 @@ interface GeminiSession {
   readonly agentId: string;
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
-  lastAsk: { readonly words: string; readonly deliveryId: string } | null;
+  lastAsk: { readonly words: string; readonly deliveryId: string; readonly awaitingTranscript: boolean } | null;
   readonly skippedHeard: GeminiLiveLine[];
 }
 
@@ -212,6 +212,11 @@ export class GeminiLiveVoice {
     }
     const newHeard = heardLines(input.heard);
     const last = session.lastAsk;
+    const firstUser = newHeard.findIndex((line) => line.role === "user");
+    if (last?.awaitingTranscript && firstUser >= 0) {
+      if (requestWords(newHeard[firstUser]?.text ?? "") === last.words) newHeard.splice(firstUser, 1);
+      session.lastAsk = { ...last, awaitingTranscript: false };
+    }
     if (
       last?.words === words &&
       !newHeard.some((line) => line.role === "user") &&
@@ -222,7 +227,8 @@ export class GeminiLiveVoice {
       this.#sendResult(session, [input.callId], true, ANSWERED_MARK);
       return;
     }
-    const heard = [...session.skippedHeard.splice(0), ...newHeard].slice(-HEARD_LINE_LIMIT);
+    const skipped = session.skippedHeard.splice(0);
+    const heard = [...skipped, ...newHeard].slice(-HEARD_LINE_LIMIT);
     const pending: PendingAsk = { session, callIds: [input.callId], deliveryId: null, words };
     this.#asks.add(pending);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
@@ -232,6 +238,8 @@ export class GeminiLiveVoice {
     if (!this.#asks.has(pending)) return;
     if (Result.isFailure(sent)) {
       this.#asks.delete(pending);
+      session.skippedHeard.unshift(...skipped);
+      session.skippedHeard.splice(0, session.skippedHeard.length - HEARD_LINE_LIMIT);
       const cause = sent.failure.cause;
       this.#answer(session, pending.callIds, {
         success: false,
@@ -240,7 +248,7 @@ export class GeminiLiveVoice {
       return;
     }
     pending.deliveryId = sent.success;
-    session.lastAsk = { words, deliveryId: sent.success };
+    session.lastAsk = { words, deliveryId: sent.success, awaitingTranscript: !said };
     this.#settle();
   });
 
