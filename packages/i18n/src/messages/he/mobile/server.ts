@@ -650,6 +650,7 @@ export const messages = {
     "כמה שרשורים של סוכנים יכולים לרוץ בו־זמנית בשרת הזה. יותר שרשורים משתמשים ביותר זיכרון.",
   "mobile.server.settings.turnLimitAutomatic": "אוטומטי ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "אוטומטי (ללא הגבלה)",
+  "mobile.server.settings.turnLimitAutomaticShort": "אוטומטי",
   "mobile.server.settings.turnLimitUnlimited": "ללא הגבלה",
   "mobile.server.settings.turnLimitsLoadFailed": "לא ניתן לטעון את מגבלות השרשורים של השרת הזה.",
   "mobile.server.settings.turnLimitsSaveFailed": "לא ניתן לשמור את מגבלת השרשורים. אפשר לנסות שוב.",

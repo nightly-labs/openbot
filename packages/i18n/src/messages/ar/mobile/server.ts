@@ -735,6 +735,7 @@ export const messages = {
     "عدد سلاسل الوكلاء التي يمكن تشغيلها في الوقت نفسه على هذا الخادم. السلاسل الأكثر تستخدم ذاكرة أكثر.",
   "mobile.server.settings.turnLimitAutomatic": "تلقائي ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "تلقائي (بلا حد)",
+  "mobile.server.settings.turnLimitAutomaticShort": "تلقائي",
   "mobile.server.settings.turnLimitUnlimited": "بلا حد",
   "mobile.server.settings.turnLimitsLoadFailed": "تعذّر تحميل حدود السلاسل لهذا الخادم.",
   "mobile.server.settings.turnLimitsSaveFailed": "تعذّر حفظ حد السلاسل. أعد المحاولة.",

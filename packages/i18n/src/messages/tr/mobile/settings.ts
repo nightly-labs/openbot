@@ -623,14 +623,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Ses sunucusu kaldırılamadı.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot sesini tek kullanımlık bir belirteçle ElevenLabs'e aktarır ve ElevenLabs bunu hesabından ücretlendirir. Anahtar bu telefonda kalır.",
-  "mobile.settings.agents.title": "Ajanlar",
-  "mobile.settings.agents.serversFooter":
-    "Bir sunucu seçin. Burada yalnızca sahibi veya yöneticisi olduğunuz sunucular görünür.",
   "mobile.settings.agents.offline": "Ajan ayarlarını değiştirmek için bu sunucuya bağlanın.",
   "mobile.settings.agents.loadFailed": "Ajanlar okunamadı.",
   "mobile.settings.agents.defaults": "Varsayılanlar",
-  "mobile.settings.agents.defaultsFooter": "Bir ajan için değiştirmediğiniz sürece ajanlar bu varsayılanları izler.",
-  "mobile.settings.agents.value": "Varsayılan: {value}",
   "mobile.settings.agents.on": "Açık",
   "mobile.settings.agents.off": "Kapalı",
   "mobile.settings.agents.count": "{total} içinden {on} açık",

@@ -604,6 +604,7 @@ export const messages = {
   "mobile.server.settings.turnLimitDescription": "จำนวนเธรดของเอเจนต์ที่รันพร้อมกันได้บนเซิร์ฟเวอร์นี้ เธรดมากขึ้นใช้หน่วยความจำมากขึ้น",
   "mobile.server.settings.turnLimitAutomatic": "อัตโนมัติ ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "อัตโนมัติ (ไม่จำกัด)",
+  "mobile.server.settings.turnLimitAutomaticShort": "อัตโนมัติ",
   "mobile.server.settings.turnLimitUnlimited": "ไม่จำกัด",
   "mobile.server.settings.turnLimitsLoadFailed": "ไม่สามารถโหลดขีดจำกัดเธรดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.settings.turnLimitsSaveFailed": "ไม่สามารถบันทึกขีดจำกัดเธรดได้ ลองอีกครั้ง",
