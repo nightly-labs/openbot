@@ -230,6 +230,9 @@ export const messages = {
   "agentSettings.links.routinesCount": {
     other: "已配置 {count} 项",
   },
+  "agentSettings.checkIn.label": "主动查看",
+  "agentSettings.checkIn.routineName": "主动查看",
+  "agentSettings.checkIn.failed": "无法更改主动查看。请重试。",
   "agentSettings.runtime.workspaceNote":
     "“仅限工作区”会将写入限制在此助手的工作区、共享文件夹和临时文件夹内。读取和网络访问仍可使用。",
   "agentSettings.runtime.workspaceEnforcedCommand": "必须在外部写入的命令会先询问你。",

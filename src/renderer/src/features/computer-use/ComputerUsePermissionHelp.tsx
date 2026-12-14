@@ -1,8 +1,9 @@
 import { type ComputerUsePermissionApp, LOCAL_SERVER_ID, type MacPermissionId } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { Button, FolderOpen, GripVertical, Monitor, MousePointer2 } from "@openbot/ui";
+import { Button, Check, GripVertical, IconButton, Monitor, MousePointer2, Settings, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { shortcutLabel } from "../../keyboard-shortcut-preference";
 import { computerUsePort } from "./computer-use-port";
 
 const PERMISSION_HELP: Record<MacPermissionId, { title: AppTextKey; pane: AppTextKey; icon: typeof Monitor }> = {
@@ -27,17 +28,23 @@ export function permissionFromQuery(search: string): MacPermissionId {
   return new URLSearchParams(search).get("permission") === "accessibility" ? "accessibility" : "screen-recording";
 }
 
-export function ComputerUsePermissionHelp(props: { permission: MacPermissionId; sunshine?: boolean | undefined }) {
+export function ComputerUsePermissionHelp(props: {
+  permission: MacPermissionId;
+  sunshine?: boolean | undefined;
+  screenAsk?: boolean | undefined;
+}) {
   const { t, errorMessage } = useText();
   const permission = props.permission;
   const help = PERMISSION_HELP[permission];
   const PermissionIcon = help.icon;
-  const [granted, setGranted] = createSignal(false);
+  const [granted, setGranted] = createSignal<boolean | null>(null);
   const [app, setApp] = createSignal<ComputerUsePermissionApp | null>(null);
-  const [dragging, setDragging] = createSignal(false);
+  const [opening, setOpening] = createSignal(false);
+  const name = () => app()?.name ?? (props.sunshine ? SUNSHINE_APP_NAME : OPENBOT_APP_NAME);
   const [error, setError] = createSignal<string | null>(null);
   let disposed = false;
   let reading = false;
+  let dragged = false;
 
   function close(): void {
     void computerUsePort().computerUse.closePermissionHelp();
@@ -51,12 +58,15 @@ export function ComputerUsePermissionHelp(props: { permission: MacPermissionId; 
         const state = await computerUsePort().remoteDesktop.checkSetup(LOCAL_SERVER_ID);
         if (!disposed)
           setGranted(state[permission === "screen-recording" ? "screenRecording" : "accessibility"] === "allowed");
+      } else if (permission === "screen-recording") {
+        const access = await computerUsePort().computerUse.hasScreenRecordingAccess();
+        if (!disposed) setGranted(access);
       } else {
         const state = await computerUsePort().computerUse.getState();
         if (!disposed) setGranted(state.permissions.some((entry) => entry.id === permission && entry.granted));
       }
     } catch {
-      if (!disposed && props.sunshine) setGranted(false);
+      if (!disposed) setGranted(false);
     } finally {
       reading = false;
     }
@@ -78,6 +88,38 @@ export function ComputerUsePermissionHelp(props: { permission: MacPermissionId; 
     }
   }
 
+  const needsGuide = () => granted() === false && app() !== null;
+
+  function setGuideVisible(visible: boolean): void {
+    void computerUsePort()
+      .computerUse.setPermissionGuideVisible(visible)
+      .catch(() => undefined);
+  }
+
+  createEffect(needsGuide, setGuideVisible);
+
+  async function openSettings(): Promise<void> {
+    setError(null);
+    setOpening(true);
+    try {
+      await computerUsePort().computerUse.reopenPermissionPane(permission);
+      if (!disposed && needsGuide()) setGuideVisible(true);
+    } catch (cause) {
+      setError(errorMessage(cause, t("computerUse.error.openSettings")));
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  function startDrag(event: DragEvent): void {
+    event.preventDefault();
+    dragged = true;
+    setError(null);
+    void computerUsePort()
+      .computerUse.startPermissionAppDrag()
+      .catch((cause) => setError(errorMessage(cause, t("computerUse.help.dragFailed"))));
+  }
+
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key === "Escape") close();
   };
@@ -85,7 +127,7 @@ export function ComputerUsePermissionHelp(props: { permission: MacPermissionId; 
   window.addEventListener("keydown", closeOnEscape);
   const refreshOnFocus = () => void read();
   const timer = props.sunshine ? undefined : setInterval(() => void read(), POLL_INTERVAL_MS);
-  if (props.sunshine) window.addEventListener("focus", refreshOnFocus);
+  window.addEventListener("focus", refreshOnFocus);
 
   onSettled(() => {
     void read();
@@ -100,83 +142,86 @@ export function ComputerUsePermissionHelp(props: { permission: MacPermissionId; 
 
   return (
     <main class="computer-use-help" aria-labelledby="computer-use-help-title">
-      <header class="computer-use-help-header">
-        <span class="computer-use-help-icon" aria-hidden="true">
-          <PermissionIcon />
-        </span>
-        <div>
-          <h1 id="computer-use-help-title">{t("computerUse.help.title", { permission: t(help.title) })}</h1>
-          <p>{t("computerUse.help.paneOpen", { pane: t(help.pane) })}</p>
-        </div>
-      </header>
-
-      <Show when={app()}>
-        {(bundle) => (
+      <div class="computer-use-help-actions">
+        <IconButton
+          variant="ghost"
+          label={t("settings.testNotification.openSettings")}
+          tooltip={t(help.pane)}
+          loading={opening()}
+          onClick={() => void openSettings()}
+        >
+          <Settings />
+        </IconButton>
+        <Show
+          when={needsGuide()}
+          fallback={
+            <Show
+              when={granted()}
+              fallback={
+                <span class="computer-use-result-icon">
+                  <PermissionIcon aria-hidden="true" />
+                </span>
+              }
+            >
+              <Button class="computer-use-result-icon" type="button" variant="ghost" onClick={close}>
+                <Check aria-hidden="true" />
+                {t("common.done")}
+              </Button>
+            </Show>
+          }
+        >
           <Button
             type="button"
             variant="ghost"
-            class={`computer-use-drag-card${dragging() ? " is-dragging" : ""}`}
+            class="computer-use-drag-card"
             draggable="true"
-            aria-label={t("computerUse.help.dragLabel", { name: bundle().name })}
-            onClick={() => void reveal()}
-            onDragStart={(event) => {
-              event.preventDefault();
-              setDragging(true);
-              setError(null);
-              void computerUsePort()
-                .computerUse.startPermissionAppDrag()
-                .catch((cause) => setError(errorMessage(cause, t("computerUse.help.dragFailed"))))
-                .finally(() => setDragging(false));
+            aria-label={t("computerUse.help.dragLabel", { name: name() })}
+            title={t("computerUse.help.showInFinder")}
+            onPointerDown={() => {
+              dragged = false;
             }}
-            onDragEnd={() => setDragging(false)}
+            onClick={(event) => {
+              if (!dragged || event.detail === 0) void reveal();
+            }}
+            onDragStart={startDrag}
           >
-            <span class="computer-use-drag-handle" aria-hidden="true">
-              <GripVertical />
-            </span>
-            <span class="computer-use-drag-icon" aria-hidden="true">
-              <Show when={bundle().iconDataUrl} fallback={<Monitor />}>
-                {(source) => <img src={source()} alt="" />}
-              </Show>
-            </span>
-            <strong>{`${bundle().name}.app`}</strong>
-            <span>{t("computerUse.help.dragToAdd")}</span>
-          </Button>
-        )}
-      </Show>
-
-      <ol class="computer-use-help-steps">
-        <li>
-          <Show
-            when={app()}
-            fallback={t("computerUse.help.findInList", {
-              name: props.sunshine ? SUNSHINE_APP_NAME : OPENBOT_APP_NAME,
-            })}
-          >
-            {(bundle) => t("computerUse.help.dragIntoList", { name: bundle().name })}
-          </Show>
-        </li>
-        <li>{t("computerUse.help.turnOn")}</li>
-      </ol>
-
-      <Show when={error()}>
-        {(message) => (
-          <p class="computer-use-help-status is-error" role="alert">
-            {message()}
-          </p>
-        )}
-      </Show>
-
-      <footer class="computer-use-help-footer">
-        <Show when={app()}>
-          <Button type="button" variant="outline" size="sm" onClick={() => void reveal()}>
-            <FolderOpen aria-hidden="true" />
-            {t("computerUse.help.showInFinder")}
+            <Show when={app()?.iconDataUrl} fallback={<PermissionIcon aria-hidden="true" />}>
+              {(source) => <img src={source()} alt="" draggable="false" />}
+            </Show>
+            <strong>
+              <bdi>{name()}</bdi>
+            </strong>
+            <GripVertical aria-hidden="true" />
           </Button>
         </Show>
-        <Button type="button" variant={granted() ? "default" : "outline"} size="sm" onClick={close}>
-          {t("common.done")}
-        </Button>
-      </footer>
+        <IconButton variant="ghost" label={t("common.close")} onClick={close}>
+          <X />
+        </IconButton>
+      </div>
+      <div class="computer-use-help-body">
+        <h1 id="computer-use-help-title" aria-live="polite">
+          {granted()
+            ? t("computerUse.help.enabled", { permission: t(help.title) })
+            : t("computerUse.help.title", { permission: t(help.title) })}
+        </h1>
+        <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+        <Show
+          when={!granted()}
+          fallback={
+            <Show when={permission === "screen-recording" && !props.sunshine}>
+              <Show when={props.screenAsk}>
+                <p>{t("computerUse.help.select", { shortcut: shortcutLabel("askScreen", t) })}</p>
+              </Show>
+              <p>{t("computerUse.help.reopen", { name: name() })}</p>
+            </Show>
+          }
+        >
+          <p>{t("computerUse.help.enableApp", { name: name() })}</p>
+          <Show when={app()}>
+            <p>{t("computerUse.help.ifMissing")}</p>
+          </Show>
+        </Show>
+      </div>
     </main>
   );
 }

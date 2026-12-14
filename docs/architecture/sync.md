@@ -348,11 +348,13 @@ that is not in the page rows. Thus the client shows each quoted message, also fo
 
 Limits:
 
-- The host reads the meta with the same function as HTTP (`readConversationPageFor` with limit 1),
-  so each read also runs the mailbox reconcile. The agent log `since` reads the same limit-1 page
-  for its head, so a connection that has only the log also gets the reconciled rows.
-  `ConversationQueries` keeps the older count and `oldestAt` of a thread for each marker filter,
-  and reads them again only when the last change sequence of the thread changes.
+- The host saves pending text and reconciles the mailbox before it reads the agent log or its
+  metadata. Reconciliation can load recent messages when the thread or mailbox changes.
+  `readConversationMetadataFor` then reads the thread header, the visible message count,
+  the oldest visible date and the member's read state without loading another message page.
+  `ConversationQueries` caches the count and date for each marker filter until the thread's
+  message change sequence changes. The log checks for one older visible message to set its
+  cursor. The HTTP page still includes the exact count for clients with `history-extent-v1`.
 - `channels-changed` marks the meta of its channel only. It marks all channel metas when the tasks
   or the assignments of that channel change (`channelWaitsMark`), because `waits` depends on the
   tasks of other channels. It also marks them on `usage-limit-reached`, `runtime-snapshot` (a usage

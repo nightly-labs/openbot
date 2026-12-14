@@ -30,17 +30,21 @@ const report = {
   menuBarWithShortcutOff: testMenuBar ? false : null,
   reset: expectConflict ? null : false,
   conflictKeptPrevious: expectConflict ? false : null,
+  conflictNoticeReturned: expectConflict ? false : null,
   resetAll: false,
   preferencesRestored: false,
 };
 const enableKey = "openbot:screen-ask-shortcut";
 const shortcutsKey = "openbot:keyboard-shortcuts";
-const keys = [enableKey, shortcutsKey];
+const keys = [enableKey, shortcutsKey, "openbot:screen-ask-taken-shown"];
 const saved = await page.evaluate((names) => names.map((key) => ({ key, value: localStorage.getItem(key) })), keys);
 const t = translateFor(resolveLocale("system", await page.evaluate(() => document.documentElement.lang)));
 const title = t("agent.screenAsk.title");
 const record = page.getByRole("button", { name: t("settings.shortcuts.change", { command: title }), exact: true });
 const toggle = page.getByRole("switch", { name: title, exact: true });
+const resetScreen = page
+  .locator('[data-settings-row="agent.screenAsk.title"]')
+  .getByRole("button", { name: t("settings.shortcuts.reset"), exact: true });
 const tab = page.getByRole("tab", { name: t("settings.tab.keyboard.title"), exact: true });
 const closeSettings = page.getByRole("button", { name: t("common.close"), exact: true });
 
@@ -163,10 +167,7 @@ try {
   }
   await toggle.press("Space");
   assert.deepEqual(await savedBinding(true, code), custom);
-  await page
-    .locator('[data-settings-row="agent.screenAsk.title"]')
-    .getByRole("button", { name: t("settings.shortcuts.reset"), exact: true })
-    .click();
+  await resetScreen.click();
   if (expectConflict) {
     await checkDefaultConflict();
     assert.deepEqual(await savedBinding(true, code), custom);
@@ -194,6 +195,23 @@ try {
   assert.deepEqual(remaining, expectConflict ? { askScreen: custom.shortcut } : {});
   if (expectConflict) await checkDefaultConflict();
   report.resetAll = true;
+  if (expectConflict) {
+    const choose = page.getByRole("button", { name: t("agent.screenAsk.takenNotice.action"), exact: true });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await toggle.press("Space");
+      await savedBinding(false);
+      await resetScreen.click();
+      await savedBinding(false, null);
+      await toggle.press("Space");
+      await checkDefaultConflict();
+      await choose.click();
+      await choose.waitFor({ state: "hidden" });
+      await startRecording();
+      await page.keyboard.press(`Control+Alt+Shift+${key}`);
+      assert.deepEqual(await savedBinding(true, code), custom);
+    }
+    report.conflictNoticeReturned = true;
+  }
 } finally {
   try {
     await page.evaluate((items) => {
@@ -211,7 +229,9 @@ try {
     report.preferencesRestored = true;
   } finally {
     report.passed =
-      report.preferencesRestored && report.resetAll && (report.reset === true || report.conflictKeptPrevious === true);
+      report.preferencesRestored &&
+      report.resetAll &&
+      (report.reset === true || (report.conflictKeptPrevious === true && report.conflictNoticeReturned === true));
     process.stdout.write(`${writeReport(name, report)}\n`);
     await client.close();
   }

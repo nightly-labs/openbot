@@ -914,6 +914,12 @@ const INLINE_PICTURE_SIGNATURES: ReadonlyArray<{ type: EmailInlinePictureType; o
   { type: "image/bmp", offset: 0, bytes: [0x42, 0x4d] },
 ];
 
+export function isEmailPdf(bytes: Uint8Array): boolean {
+  if (bytes.byteLength > EMAIL_LIMITS.fileBytes) return false;
+  const decoder = new TextDecoder();
+  return decoder.decode(bytes.subarray(0, 5)) === "%PDF-" && decoder.decode(bytes.subarray(-1024)).includes("%%EOF");
+}
+
 export function emailInlinePictureType(bytes: Uint8Array): EmailInlinePictureType | null {
   if (bytes.byteLength === 0 || bytes.byteLength > EMAIL_LIMITS.inlinePictureBytes) return null;
   const match = INLINE_PICTURE_SIGNATURES.find((signature) =>

@@ -5,7 +5,11 @@ import { expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => {
   vi.stubGlobal("window", { addEventListener: () => {}, location: { search: "" } });
   const api: { current: OpenBotDesktopApi | null } = { current: null };
-  return { api, listeners: new Map<string, Set<(event: null, payload: unknown) => void>>() };
+  return {
+    api,
+    invoke: vi.fn<() => Promise<unknown>>(),
+    listeners: new Map<string, Set<(event: null, payload: unknown) => void>>(),
+  };
 });
 vi.mock("electron", () => ({
   contextBridge: {
@@ -15,6 +19,7 @@ vi.mock("electron", () => ({
   },
   webUtils: {},
   ipcRenderer: {
+    invoke: bridge.invoke,
     on: (channel: string, callback: (event: null, payload: unknown) => void) => {
       const listeners = bridge.listeners.get(channel) ?? new Set();
       listeners.add(callback);
@@ -73,4 +78,13 @@ it("delivers the placements of each agent and refuses a list that has an invalid
   stop();
   send([placement]);
   expect(drawn).toHaveBeenCalledTimes(2);
+});
+
+it("accepts only a boolean for OpenBot's Screen Recording access", async () => {
+  if (!bridge.api.current) throw new Error("The preload API was not exposed.");
+  const { computerUse } = bridge.api.current;
+  bridge.invoke.mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValueOnce("false");
+  await expect(computerUse.hasScreenRecordingAccess()).resolves.toBe(false);
+  await expect(computerUse.hasScreenRecordingAccess()).resolves.toBe(true);
+  await expect(computerUse.hasScreenRecordingAccess()).rejects.toThrow("Invalid Screen Recording permission.");
 });

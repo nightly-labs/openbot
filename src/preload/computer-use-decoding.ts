@@ -9,6 +9,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 
+export function decodeScreenRecordingAccess(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid Screen Recording permission.");
+  return value;
+}
+
 export function decodeComputerUseState(value: unknown): ComputerUseState {
   if (
     !isDynamicRecord(value) ||

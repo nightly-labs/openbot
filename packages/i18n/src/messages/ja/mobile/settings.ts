@@ -624,14 +624,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "音声サーバーを削除できませんでした。",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot は 1 回限りのトークンで音声を ElevenLabs にストリーミングし、料金は ElevenLabs のアカウントに請求されます。キーはこの端末に保存されます。",
-  "mobile.settings.agents.title": "エージェント",
-  "mobile.settings.agents.serversFooter":
-    "サーバーを選んでください。オーナーまたは管理者であるサーバーだけが表示されます。",
   "mobile.settings.agents.offline": "エージェントの設定を変更するには、このサーバーに接続してください。",
   "mobile.settings.agents.loadFailed": "エージェントを読み込めませんでした。",
   "mobile.settings.agents.defaults": "デフォルト",
-  "mobile.settings.agents.defaultsFooter": "エージェントごとに変更しない限り、エージェントはこのデフォルトに従います。",
-  "mobile.settings.agents.value": "デフォルト: {value}",
   "mobile.settings.agents.on": "オン",
   "mobile.settings.agents.off": "オフ",
   "mobile.settings.agents.count": "{total} 件中 {on} 件がオン",

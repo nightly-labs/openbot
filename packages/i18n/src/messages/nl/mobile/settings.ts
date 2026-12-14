@@ -528,14 +528,9 @@ export const messages = {
   "mobile.settings.voice.speed.value": "{speed}×",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot streamt je spraak met een eenmalige token naar ElevenLabs, en ElevenLabs brengt het in rekening op je account. De sleutel blijft op deze telefoon.",
-  "mobile.settings.agents.title": "Agents",
-  "mobile.settings.agents.serversFooter":
-    "Kies een server. Hier staan alleen de servers waar je eigenaar of beheerder bent.",
   "mobile.settings.agents.offline": "Maak verbinding met deze server om de agentinstellingen te wijzigen.",
   "mobile.settings.agents.loadFailed": "De agents konden niet worden gelezen.",
   "mobile.settings.agents.defaults": "Standaarden",
-  "mobile.settings.agents.defaultsFooter": "Agents volgen deze standaarden, tenzij je ze voor een agent wijzigt.",
-  "mobile.settings.agents.value": "Standaard: {value}",
   "mobile.settings.agents.on": "Aan",
   "mobile.settings.agents.off": "Uit",
   "mobile.settings.agents.count": "{on} van {total} aan",

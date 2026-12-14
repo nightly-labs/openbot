@@ -503,6 +503,8 @@ export const messages = {
     "O {provider} bloqueou esta mensagem por causa das regras de segurança dele. Se o {provider} também bloquear suas próximas mensagens, inicie um novo chat.",
   "error.provider.codexAudioRefused":
     "Este modelo não consegue ouvir áudio, por isso não aceitou o som deste chat. O OpenBot iniciou uma nova sessão do Codex com o histórico do chat. Para continuar, envie sua solicitação de novo e peça ao agente para trabalhar sem o som. Para verificar o som, selecione no menu de modelos do agente um modelo que consiga ouvir áudio.",
+  "error.provider.codexAudioUnreadable":
+    "O modelo não conseguiu ler o som deste chat. O OpenBot iniciou uma nova sessão do Codex com o histórico do chat. Tente novamente. Se você enviou um arquivo de áudio, envie outro.",
   "error.provider.codexAccountSettingsUnreadable":
     "O Codex não conseguiu carregar as configurações da sua conta do ChatGPT, por isso o agente parou. Tente novamente. Se ele parar de novo, selecione Reconectar para o ChatGPT em Configurações do servidor → Provedores.",
   "error.provider.imageTooSmall":
@@ -717,6 +719,12 @@ export const messages = {
   "error.provider.museSignIn": "Entre no Muse no computador anfitrião para continuar.",
   "error.provider.inceptionSignIn": "Adicione uma chave de API da Inception para continuar.",
   "error.provider.deepseekSignIn": "Adicione uma chave de API da DeepSeek para continuar.",
+  "error.provider.openrouterKeyLimit":
+    "Esta solicitação excede o limite de gastos da chave de API do OpenRouter salva. Confira o limite na página Keys do OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Suas solicitações em andamento atingiram o limite temporário de gastos do OpenRouter. Aguarde um momento e tente novamente.",
+  "error.provider.openrouterCreditLimit":
+    "O OpenRouter recusou esta solicitação. No OpenRouter, confira o limite da chave de API em Keys e o saldo em Credits. Você também pode testar um modelo mais barato.",
   "error.provider.openrouterSignIn": "Adicione uma chave de API do OpenRouter para continuar.",
   "error.provider.terminalLoginFailed":
     "O terminal de login não pôde abrir. Abra a CLI do provedor neste computador anfitrião e entre por lá, depois atualize os provedores.",

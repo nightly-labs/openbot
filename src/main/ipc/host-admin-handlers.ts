@@ -26,6 +26,8 @@ import {
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
+  decodeSetVoiceAudioInput,
+  decodeVoiceAudioSetting,
   type HostAgentLimitInput,
   type HostPersonality,
   type HostSharedInstructions,
@@ -62,6 +64,7 @@ import {
   type ServerAuditLog,
   type ServerAuditName,
   type ServerSummary,
+  type SetVoiceAudioInput,
   UPDATE_RESTART_MODES,
   type UpdateHostIdentityInput,
   type UpdateRestartMode,
@@ -181,6 +184,10 @@ import {
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -216,6 +223,7 @@ import {
 } from "../server-shared-instructions-preference-store";
 import { parseServerTimezone, type ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import { parseAgentMemoryLimitPreference, parseHostUpdateSettings, parseMemoryReviewPreference } from "./app-inputs";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
@@ -259,6 +267,7 @@ interface HostAdminIpcDependencies {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   promptSuggestions: PromptSuggestionsControl;
+  voiceAudio: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   googleAppsUsage: GoogleAppsUsageControl;
   contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
@@ -295,6 +304,7 @@ export function hostAdminIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   promptSuggestions,
+  voiceAudio,
   mediaApprovalCredits,
   googleAppsUsage,
   contextCompactionSizes,
@@ -429,6 +439,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(
       remoteServers.request(serverId, route, decodePromptSuggestionsResponse, { method: "POST", body }),
     );
+  }
+  function remoteVoiceAudio(serverId: string, route: string, body: SetVoiceAudioInput | Record<string, never>) {
+    if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
+      throw new Error(sourceText("error.team.voiceAudioUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeVoiceAudioSetting, { method: "POST", body }));
   }
   function remoteMediaApprovalCredits(serverId: string, route: string, body: MediaApprovalCreditsUpdate) {
     if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY))
@@ -783,6 +798,14 @@ export function hostAdminIpcHandlers({
       setPromptSuggestions: scopedHandler(parsePromptSuggestions, {
         local: (enabled) => runCauseEffect(promptSuggestions.set(enabled)),
         remote: (enabled, serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.update, { enabled }),
+      }),
+      getVoiceAudio: scopedQueryHandler({
+        local: () => voiceAudio.read(),
+        remote: (serverId) => remoteVoiceAudio(serverId, VOICE_MESSAGE_AUDIO_ROUTES.settings, {}),
+      }),
+      setVoiceAudio: scopedHandler(decodeSetVoiceAudioInput, {
+        local: (change) => runCauseEffect(voiceAudio.set(change)),
+        remote: (change, serverId) => remoteVoiceAudio(serverId, VOICE_MESSAGE_AUDIO_ROUTES.update, change),
       }),
       getMediaApprovalCredits: scopedQueryHandler({
         local: () => mediaApprovalCredits.get(),

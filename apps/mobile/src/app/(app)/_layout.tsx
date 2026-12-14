@@ -502,7 +502,13 @@ function AuthenticatedStack() {
         <Stack.Screen name="section-form" listeners={refocusNameField} options={formSheet([0.85])} />
         <Stack.Screen name="library-folders" listeners={refocusNameField} options={formSheet([0.85])} />
         <Stack.Screen name="thread-rename" listeners={refocusNameField} options={formSheet([0.85])} />
-        <Stack.Screen name="new-task" options={formSheet([0.85])} />
+        <Stack.Screen
+          name="new-task"
+          options={{
+            ...formSheet(isAndroid ? [0.85] : [1]),
+            sheetInitialDetentIndex: "last",
+          }}
+        />
         <Stack.Screen name="add-server" options={formSheet([0.85])} />
         <Stack.Screen name="hosted-server" options={formSheet([0.85])} />
         <Stack.Screen name="hidden-chats" options={formSheet([0.85])} />

@@ -61,6 +61,9 @@ export const messages = {
   "agent.screenAsk.cover": "הסתרת פרטים",
   "agent.screenAsk.shortcut": "לחצו על המקשים כדי להגדיר קיצור מקשים שיפעל בכל יישום.",
   "agent.screenAsk.taken": "קיצור המקשים {shortcut} אינו זמין. נסו קיצור אחר.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} לא פותח את OpenBot",
+  "agent.screenAsk.takenNotice.description": "אפליקציה אחרת משתמשת ב-{shortcut}. בחרו קיצור אחר כדי לשאול על המסך.",
+  "agent.screenAsk.takenNotice.action": "בחירת קיצור",
   "agent.screenAsk.permission":
     "בהגדרות המערכת, אפשרו ל־OpenBot להקליט את המסך. לאחר מכן סגרו את OpenBot ופתחו אותו שוב.",
   "agent.dock.label": "מעגן הסוכנים",

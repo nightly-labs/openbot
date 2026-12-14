@@ -1,5 +1,4 @@
 import { agentSteersTurns } from "@openbot/contracts/agent-providers";
-import { rasterImageMimeType } from "@openbot/contracts/attachment-files";
 import {
   attachmentReferenceIds,
   expandAttachmentReferences,
@@ -24,6 +23,7 @@ import {
   insertAtSelection,
   insertPastedText,
 } from "@openbot/ui/features/conversation/ComposerEditor";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { currentText } from "@openbot/ui/text";
 import { playActionSound } from "../../../action-sounds";
 import { claimDictatedSend, forgetDictatedMessage } from "../../speech/speech-replies";
@@ -56,47 +56,25 @@ export interface PastePreview {
   id: string;
   draftKey: string;
   name: string;
-  url: string;
-}
-
-const PASTE_PREVIEW_DELAY_MS = 150;
-
-async function readPastePreviews(files: readonly File[], draftKey: string): Promise<PastePreview[]> {
-  const previews = await Promise.all(
-    files.map(async (file) => {
-      const type = rasterImageMimeType(file.name);
-      if (!type) return null;
-      const url = await new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(new Blob([file], { type }));
-      });
-      return url ? { id: crypto.randomUUID(), draftKey, name: file.name, url } : null;
-    }),
-  );
-  return previews.filter((preview) => preview !== null);
+  preview: Promise<string | null>;
 }
 
 type SetPastePreviews = (update: (current: readonly PastePreview[]) => readonly PastePreview[]) => void;
 
 export function pastePreviewTracker(draftKey: string, setPastePreviews: SetPastePreviews) {
-  let importing = true;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const ids = new Set<string>();
   return {
     onAccepted(files: readonly File[]): void {
-      timer = setTimeout(() => {
-        void readPastePreviews(files, draftKey).then((ready) => {
-          if (!importing || ready.length === 0) return;
-          for (const preview of ready) ids.add(preview.id);
-          setPastePreviews((current) => [...current, ...ready]);
-        });
-      }, PASTE_PREVIEW_DELAY_MS);
+      const previews = files.flatMap((file) => {
+        const preview = composerFilePreview(file);
+        if (!preview) return [];
+        const id = crypto.randomUUID();
+        ids.add(id);
+        return [{ id, draftKey, name: file.name, preview }];
+      });
+      if (previews.length) setPastePreviews((current) => [...current, ...previews]);
     },
     stop(): void {
-      importing = false;
-      clearTimeout(timer);
       if (ids.size) setPastePreviews((current) => current.filter((preview) => !ids.has(preview.id)));
     },
   };
@@ -808,7 +786,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       if (claimDictatedSend(target)) forgetDictatedMessage(target);
       if (voice?.recordingDraftId)
         void conversationRuntime(deps.props)
-          .agent.discardDraftAttachment(voice.recordingDraftId, LOCAL_SERVER_ID)
+          .agent.discardDraftAttachment(voice.recordingDraftId, target.serverId)
           .catch(() => {});
       stopTeamTyping();
       deps.setComposerError(null, target);
@@ -816,7 +794,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.clearSubmittedDraft(target, submittedSnapshot ?? draft);
       return true;
     }
-    if (!agentId || !target || deps.submitting() || (!text.trim() && draft.attachments.length === 0)) return false;
+    if (
+      !agentId ||
+      !target ||
+      deps.submitting() ||
+      (!text.trim() && draft.attachments.length === 0 && !voice?.recordingDraftId)
+    )
+      return false;
     const provider =
       deps.props.agent?.id === agentId
         ? deps.props.agent.provider
@@ -923,7 +907,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (current.text.trim() || current.attachments.length > 0) return;
     const removed = deps.pendingSends.remove(target, clientMessageId);
     if (!removed) return;
-    discardVoiceRecording(removed);
+    discardVoiceRecording(removed, target.serverId);
     deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: removed.draft }));
     deps.setComposerFocusRequest((value) => value + 1);
   }
@@ -934,13 +918,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const removed = deps.pendingSends.remove(target, clientMessageId);
     for (const attachment of removed?.draft.attachments ?? [])
       void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, target.serverId);
-    if (removed) discardVoiceRecording(removed);
+    if (removed) discardVoiceRecording(removed, target.serverId);
   }
 
-  function discardVoiceRecording(send: PendingSend): void {
+  function discardVoiceRecording(send: PendingSend, serverId: string): void {
     if (send.voiceRecordingDraftId)
       void conversationRuntime(deps.props)
-        .agent.discardDraftAttachment(send.voiceRecordingDraftId, LOCAL_SERVER_ID)
+        .agent.discardDraftAttachment(send.voiceRecordingDraftId, serverId)
         .catch(() => {});
   }
 

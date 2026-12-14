@@ -227,12 +227,12 @@ private fun SettingsPage() {
       SwitchButton(
         checked = state.themed,
         onCheckedChange = store::setThemed,
-        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+        modifier = listButtonModifier(spec),
         transformation = SurfaceTransformation(spec),
         label = { Text(text(TextKey.SETTINGS_THEME), maxLines = 2, overflow = TextOverflow.Ellipsis) },
       )
     }
-    item { Note(text(TextKey.SETTINGS_THEME_DETAIL), modifier = Modifier.padding(horizontal = 8.dp)) }
+    roundItem(spec) { Note(text(TextKey.SETTINGS_THEME_DETAIL), modifier = Modifier.padding(horizontal = 8.dp)) }
   }
 }
 
@@ -263,6 +263,7 @@ fun ServerPickerScreen(snapshot: WatchReadySnapshot, nav: NavHostController) {
           modifier =
             Modifier.fillMaxWidth()
               .transformedHeight(this, spec)
+              .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
               .clip(ButtonDefaults.shape)
               .serverRowBackdrop(server, tint, picture, logoSide),
           colors =

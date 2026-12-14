@@ -15,7 +15,7 @@ import {
 import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createStore, For, onCleanup, Show, untrack } from "solid-js";
+import { createMemo, createStore, createUniqueId, For, onCleanup, Show, untrack } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
@@ -319,6 +319,7 @@ export function McpServerForm(props: McpServerFormProps) {
 
             <McpRowList
               label={t("mcp.panel.arguments")}
+              description={t("mcp.panel.argumentsDescription")}
               addLabel={t("mcp.panel.addArgument")}
               disabled={disabled()}
               onAdd={() =>
@@ -722,20 +723,27 @@ export function McpServerForm(props: McpServerFormProps) {
 
 function McpRowList(props: {
   label: string;
+  description?: string;
   addLabel: string;
   error?: string | undefined;
   disabled: boolean;
   onAdd: () => void;
   children: JSX.Element;
 }) {
+  const descriptionId = `server-mcp-repeat-description-${createUniqueId()}`;
   return (
-    <fieldset class="server-mcp-repeat">
+    <fieldset class="server-mcp-repeat" aria-describedby={props.description ? descriptionId : undefined}>
       <legend class="server-mcp-repeat-legend">
         <Text variant="caption" tone="muted">
           {props.label}
         </Text>
       </legend>
       {props.children}
+      <Show when={props.description}>
+        <Text id={descriptionId} tone="muted">
+          {props.description}
+        </Text>
+      </Show>
       <Show when={props.error}>
         <Text variant="caption" tone="danger" role="alert">
           {props.error}

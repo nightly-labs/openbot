@@ -1156,9 +1156,14 @@
   list-style: none;
 }
 
+.email-thread-file {
+  display: flex;
+  max-width: min(320px, 100%);
+}
+
 .ui-button.email-file {
   display: inline-flex;
-  max-width: 320px;
+  min-width: 0;
   height: 28px;
   align-items: center;
   gap: var(--openbot-space-1-5);
@@ -1168,6 +1173,48 @@
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-regular);
+}
+
+.ui-button.email-file[aria-haspopup="dialog"] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.ui-button.email-file-save {
+  flex: none;
+  height: 100%;
+  border: 1px solid var(--openbot-border);
+  border-inline-start: 0;
+  border-radius: var(--openbot-radius-md);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  color: var(--openbot-text-secondary);
+}
+
+.ui-dialog-content.ui-confirm-dialog.email-pdf-dialog {
+  width: min(1040px, 100%);
+  height: calc(100dvh - 2 * var(--openbot-space-6));
+}
+
+.email-pdf-viewer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (forced-colors: none) {
+  .email-pdf-viewer::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: min-content;
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    pointer-events: none;
+    backdrop-filter: url("#email-pdf-scrollbar");
+  }
 }
 
 .ui-button.email-file > svg {
