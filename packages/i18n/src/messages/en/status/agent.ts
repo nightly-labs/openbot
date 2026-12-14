@@ -243,6 +243,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.gmailSend.textVersion": "Mail apps that show only plain text show this version:",
   "status.agent.gmailSend.send": "Send email",
   "status.agent.gmailSend.cancel": "Don't send",
+  "status.agent.gmailSend.sent": "OpenBot sent this email.",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",

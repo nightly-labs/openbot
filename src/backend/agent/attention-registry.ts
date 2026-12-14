@@ -126,6 +126,7 @@ import {
   type ConfirmedActionOutput,
   closedQuestionTitle,
   commandText,
+  confirmedActionLateAnswerText,
   confirmedActionPromptResult,
   declinedMcpElicitationText,
   detachedPromptResult,
@@ -225,7 +226,11 @@ export interface SurfacedUiBlock {
   spec: UiBlockSpec;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
-  confirmed?: { actionId: string; run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }> };
+  confirmed?: {
+    actionId: string;
+    doneText: string;
+    run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+  };
   location?: true;
   health?: UiBlockHealthRequest;
 }
@@ -1220,7 +1225,10 @@ export class AttentionRegistry {
           ? apiKeyLateAnswerText(pending.uiBlock.spec.title ?? "", saved?.key ?? null)
           : pending.uiBlock?.vault
             ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
-            : lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers);
+            : confirmedActionLateAnswerText(
+                lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers),
+                done,
+              );
       if (pending.detached && lateAnswer)
         this.#sendLateAnswer(pending.agentId, pending.detached, lateAnswer, responder?.sender);
       this.#emitRuntimeSnapshot();
@@ -1339,7 +1347,7 @@ export class AttentionRegistry {
       if (responder && !responder.privileged)
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
       pending.saving = true;
-      return { pending, run: confirmed.run };
+      return { pending, run: confirmed.run, doneText: confirmed.doneText };
     });
     if (!answer) return null;
     const output = yield* answer.run().pipe(
@@ -1350,7 +1358,7 @@ export class AttentionRegistry {
         }),
       ),
     );
-    return { pending: answer.pending, output };
+    return { pending: answer.pending, output, doneText: answer.doneText };
   });
 
   readonly respondToMediaApproval = Effect.fn("AttentionRegistry.respondToMediaApproval")(function* (
