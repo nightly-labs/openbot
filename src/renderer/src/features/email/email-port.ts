@@ -41,7 +41,9 @@ import type {
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
+import type { EmailPdfPreview } from "@openbot/ui/features/email/email-model";
 import { appPort } from "../../app-port";
+import { releaseFilePreviewPage } from "../conversation/conversation-port";
 
 export type EmailChangeCause = "change" | "templates" | "resync";
 
@@ -78,6 +80,7 @@ export interface EmailHost {
   addPicture(input: EmailPictureUpload): Promise<EmailPictureResult>;
   picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
+  previewPdf(input: EmailAttachmentInput): Promise<EmailPdfPreview | null>;
   saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
   inlinePicture(input: EmailAttachmentInput): Promise<EmailInlinePicture>;
   addFiles(files: readonly File[]): Promise<DraftAttachment[]>;
@@ -115,6 +118,10 @@ export function desktopEmailHost(serverId: string): EmailHost {
     addPicture: (input) => api().addPicture(input, serverId),
     picture: (input) => api().picture(input, serverId),
     suggest: (input) => api().suggest(input, serverId),
+    async previewPdf(input) {
+      const url = await api().previewPdf(input, serverId);
+      return url ? { url, release: () => releaseFilePreviewPage(url) } : null;
+    },
     saveAttachment: (input) => api().saveAttachment(input, serverId),
     inlinePicture: (input) => api().inlinePicture(input, serverId),
     addFiles: async (files) =>

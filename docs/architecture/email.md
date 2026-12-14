@@ -360,6 +360,14 @@ shows as a plain folder.
   writes the file with mode `0o600`. The web client gets the file response
   (`Content-Disposition: attachment`) and saves it in the browser. The thread shows the newest file
   for each name.
+- Select a PDF attachment to open it in the mail reader. The client requests the part only when
+  the preview opens. It uses the same `email-files-v1` capability and attachment route as Save.
+  The desktop returns a temporary `openbot-visual://preview/` URL through `email:preview-pdf`.
+  The web client makes a blob URL. Both check the PDF header and end marker, use a fixed
+  `application/pdf` content type and release the URL when the dialog closes.
+  The viewer opens with the page panel closed. It owns the scrollbar inside its frame.
+  The mail preview uses a color filter over the system scrollbar width to darken the light
+  track. The filter leaves pointer input to the viewer and is off in forced colors mode.
 - The composer attaches files with the paperclip button or a drop. Each file goes to the host as a
   chat draft attachment (`importAttachmentData`), one upload at a time. The send holds the draft IDs
   in `EmailSendInput.attachments`, at most `EMAIL_LIMITS.sendFiles` (10) and
@@ -593,6 +601,10 @@ client needs `workflows-email-v1`.
 
 ## Tests
 
+- Open a message with a PDF in the desktop dev app. Run
+  `bun scripts/email-pdf-preview-e2e.ts --file=invoice.pdf --allow-mutations` with the attachment name.
+  The script checks the page panel, close, Save availability and reopen. It writes
+  `.openbot-build/email-pdf-preview-e2e/report.json`.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the
