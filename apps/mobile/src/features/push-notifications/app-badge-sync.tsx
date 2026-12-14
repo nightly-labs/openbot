@@ -1,5 +1,5 @@
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import type { MobileChannelStore } from "@/features/channels/model/channel-store";
 import { usePushNotificationPreference } from "@/features/settings/model/push-notifications";
@@ -25,14 +25,24 @@ export function AppBadgeSync({ servers, serversReady, agents, preferences }: App
     state.ready ? state.enabled && state.permission !== "denied" : null,
   );
 
+  const input = useRef({ servers, agents, preferences });
+  const scheduleRef = useRef<(() => void) | null>(null);
+  const serverIds = servers.map((server) => server.id).join("\n");
+
+  useEffect(() => {
+    input.current = { servers, agents, preferences };
+    scheduleRef.current?.();
+  }, [servers, agents, preferences]);
+
   useEffect(() => {
     const setBadge = native?.setBadge;
     if (!setBadge || !serversReady || shown === null) return;
     let sent: number | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const send = () => {
+      if (timer) clearTimeout(timer);
       timer = null;
-      const count = shown ? unreadTotal({ servers, agents, preferences, liveState, channelStore }) : 0;
+      const count = shown ? unreadTotal({ ...input.current, liveState, channelStore }) : 0;
       if (count === null || count === sent) return;
       sent = count;
       setBadge(count).catch((error: unknown) =>
@@ -42,21 +52,26 @@ export function AppBadgeSync({ servers, serversReady, agents, preferences }: App
     const schedule = () => {
       timer ??= setTimeout(send, BADGE_DELAY_MS);
     };
+    scheduleRef.current = schedule;
     schedule();
     const stopLive = liveState.subscribeKeys(UNREAD_KEYS, schedule);
-    const stopChannels = servers.map((server) => channelStore.subscribe(server.id, schedule));
+    const stopChannels = serverIds
+      .split("\n")
+      .filter(Boolean)
+      .map((serverId) => channelStore.subscribe(serverId, schedule));
     const appState = AppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
       sent = null;
-      schedule();
+      if (state === "active") schedule();
+      else send();
     });
     return () => {
+      if (scheduleRef.current === schedule) scheduleRef.current = null;
       appState.remove();
       stopLive();
       for (const stop of stopChannels) stop();
       if (timer) clearTimeout(timer);
     };
-  }, [servers, serversReady, agents, preferences, liveState, channelStore, shown]);
+  }, [serverIds, serversReady, liveState, channelStore, shown]);
 
   return null;
 }
