@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentTask, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import {
+  type AgentTask,
+  type ConversationMessage,
+  type ConversationSnapshot,
+  isContextResetMarker,
+} from "@openbot/contracts/ipc";
 import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
 
 const fromArgument = argument("from");
@@ -753,13 +758,11 @@ try {
     });
     try {
       await bridge.send(
-        to,
+        from,
         [
-          "Do these steps in order:",
-          "1. Call openbot.start_new_chat with no arguments.",
-          `2. Write the single word ${ready} as a short message.`,
-          `3. ${busyFor(90)}.`,
-          `4. Reply with the single word ${done}.`,
+          `Use openbot.send_message to send ${toAgentInfo.name} (agent id "${to}") this request, with expectsReply true:`,
+          `"Do these steps in order: 1. Call openbot.start_new_chat with no arguments. 2. Write the single word ${ready} as a short message. 3. Then ${busyFor(90)}. 4. Send me only the word ${done}."`,
+          "Then end your turn and reply with the single word SENT. Do not wait for the answer.",
         ].join("\n"),
       );
       const requested = await waitFor(
@@ -770,7 +773,7 @@ try {
         TURN_MS,
       );
       const turnId = requested.activeTurnId;
-      details.threadBefore = requested.threadId;
+      details.newChatsBefore = count(requested, isContextResetMarker);
       const answer = (m: ConversationMessage) => m.senderAgentId === to && m.text.replaceAll(run, "").includes("21");
       const answersBefore = count(await bridge.main(from), answer);
       await bridge.send(from, ask(word, "What is 8+13?", toAgentInfo.name));
@@ -790,9 +793,9 @@ try {
       );
       const after = await waitFor(page, "B's own chat is idle at the end", () => bridge.main(to), idle, TURN_MS);
       details.requestTurnId = after.messages.find((m) => m.senderAgentId === from && m.text.includes(word))?.turnId;
-      details.threadAfter = after.threadId;
+      details.newChatsAfter = count(after, isContextResetMarker);
       assert.notEqual(details.requestTurnId, turnId, "The request ran in the turn that asked for a new chat.");
-      assert.equal(details.threadAfter, details.threadBefore, "The new chat started before the request ran.");
+      assert.equal(details.newChatsAfter, details.newChatsBefore, "The new chat started before the request ran.");
     } finally {
       await page.evaluate((input) => window.openbot.agent.updateAgentHostSettings(input), {
         agentId: to,
