@@ -49,6 +49,7 @@ export interface AcpReplyEvent {
   readonly sessionId: string;
   readonly reply: string;
   readonly failure: string | null;
+  readonly skippedAfterAnswer?: true;
 }
 
 export interface AcpCustomEndpoint {
@@ -257,6 +258,7 @@ export const CLINE_ACP_FLAVOR: AcpFlavor = {
 };
 
 const COPILOT_SESSION_EVENT = "github.com/copilot/sessionEvent";
+const COPILOT_EMPTY_TURN = "empty_turn";
 
 export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   relayStdioMcpServers: true,
@@ -279,7 +281,13 @@ function copilotReplyEvent(method: string, params: DynamicRecord): AcpReplyEvent
   const { sessionId, type, data, agentId } = params;
   if (method.replace(/^_/u, "") !== COPILOT_SESSION_EVENT || agentId !== undefined) return null;
   if (typeof sessionId !== "string" || !isRecord(data) || typeof data.message !== "string") return null;
-  if (type === "session.error") return { sessionId, reply: `Error: ${data.message}`, failure: data.message };
+  if (type === "session.error")
+    return {
+      sessionId,
+      reply: `Error: ${data.message}`,
+      failure: data.message,
+      ...(data.errorCode === COPILOT_EMPTY_TURN ? { skippedAfterAnswer: true } : {}),
+    };
   if (type === "session.info" && data.infoType === "model_retry")
     return { sessionId, reply: `Info: ${data.message}`, failure: null };
   return null;
