@@ -2353,7 +2353,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               requestTimezone: (deliveryId: string) => this.#routines.deliveryTimezone(deliveryId),
             }
           : {}),
-        awaitsChannelResult: (agentId, taskId) => this.#channelRequestReturns.awaitsResult(agentId, taskId),
+        awaitsChannelResult: (agentId, taskId, turnIds) =>
+          this.#channelRequestReturns.awaitsResult(agentId, taskId, turnIds),
         emitToolUsage: (usage) => this.emit("toolUsage", usage),
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         turnAccount: (agentId, turnId) => this.#drain.accountForTurn(agentId, turnId),

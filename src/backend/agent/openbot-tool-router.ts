@@ -2573,6 +2573,7 @@ export class OpenBotToolRouter {
         channelId: args.channelId,
         senderAgentId,
         ...(senderTaskId ? { senderTaskId } : {}),
+        senderTurnId: params.turnId,
         text: args.text,
         recipientAgentIds: args.recipientAgentIds ?? [],
         sourcePaths: args.paths ?? [],

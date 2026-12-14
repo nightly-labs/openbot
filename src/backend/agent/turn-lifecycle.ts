@@ -343,7 +343,7 @@ export interface TurnHooks {
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
-  awaitsChannelResult(agentId: string, taskId: string | null): boolean;
+  awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
@@ -3723,6 +3723,13 @@ export class TurnLifecycle {
       const routineDelivery = deliveries[0]?.delivery.id;
       if (routineSession && routineDelivery && outcome === "completed" && !quiet && !markerAnswer && latestAssistant)
         yield* this.#hooks.routineAnswered(agentId, routineDelivery, latestAssistant.text);
+      const requestTurns = new Set([
+        turnId,
+        ...deliveries.flatMap(({ resumeAfterUsageLimit, planContinuation }) => [
+          ...(resumeAfterUsageLimit?.previousTurnIds ?? []),
+          ...(planContinuation?.turnIds ?? []),
+        ]),
+      ]);
       const planMode: FinishCheckMode =
         outcome === "completed" &&
         reportedFailure === undefined &&
@@ -3731,17 +3738,8 @@ export class TurnLifecycle {
         !channelTurn &&
         !routineSession &&
         (!taskTurn || laneTaskId !== null) &&
-        !this.#mailbox.awaitsTeammate(
-          agentId,
-          laneTaskId,
-          new Set([
-            turnId,
-            ...deliveries.flatMap(({ resumeAfterUsageLimit, planContinuation }) => [
-              ...(resumeAfterUsageLimit?.previousTurnIds ?? []),
-              ...(planContinuation?.turnIds ?? []),
-            ]),
-          ]),
-        )
+        !this.#mailbox.awaitsTeammate(agentId, laneTaskId, requestTurns) &&
+        !this.#hooks.awaitsChannelResult(agentId, laneTaskId, requestTurns)
           ? this.#planContinues(agentId, laneTaskId, turnId, deliveries, latestAssistant?.text)
           : "no";
       const continueMode: FinishCheckMode =
@@ -3757,7 +3755,7 @@ export class TurnLifecycle {
         continueMode !== "no" &&
         (this.#mailbox.awaitsTeammate(agentId, laneTaskId, null) ||
           this.#teammateWorksInBackground(agentId, laneTaskId) ||
-          this.#hooks.awaitsChannelResult(agentId, laneTaskId));
+          this.#hooks.awaitsChannelResult(agentId, laneTaskId, null));
       const turnPlan = continuationPlan(
         snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
         planMark,
