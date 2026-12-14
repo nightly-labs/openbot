@@ -2864,6 +2864,14 @@ export class ProviderRuntime implements ProviderPort {
     if (confined) yield* this.#stopConfined(agentId, confined);
   }, Effect.uninterruptible).bind(this);
 
+  readonly agentProcessLost = Effect.fn("ProviderRuntime.agentProcessLost")(function* (
+    this: ProviderRuntime,
+    agent: AgentSummary,
+  ) {
+    yield* this.#awaitConfinedStart(agent.id);
+    return !this.#confined.has(agent.id) && this.#ownProcessFor(agent) !== null;
+  }).bind(this);
+
   readonly #awaitConfinedStart = Effect.fn("ProviderRuntime.awaitConfinedStart")(function* (
     this: ProviderRuntime,
     agentId: string,
