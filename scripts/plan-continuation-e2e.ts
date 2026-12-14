@@ -1156,8 +1156,7 @@ try {
       "The turn that handed the work to the channel does not continue.",
     );
     const check = loggedChecks().slice(checks);
-    assert.equal(check.length, 1, "One finish check runs.");
-    assert.ok(check[0]?.text.includes("they still work on them"), "The finish check knows about the open hand-off.");
+    assert.equal(check.length, 0, "The turn that sent the request gets no finish check.");
     const quietChecks = loggedChecks().length;
     const quiet = loggedTurns().length;
     const status = await send(
@@ -1175,7 +1174,12 @@ try {
       [false],
       "A waiting line does not continue on a next step while the channel works.",
     );
-    assert.equal(loggedChecks().length - quietChecks, 1, "The finish check runs in place of the next-step note.");
+    const statusChecks = loggedChecks().slice(quietChecks);
+    assert.equal(statusChecks.length, 1, "The finish check runs in place of the next-step note.");
+    assert.ok(
+      statusChecks[0]?.text.includes("they still work on them"),
+      "The finish check knows about the open hand-off.",
+    );
     assert.equal(continuationLines(lead.id).length, 0, "No continuation line shows.");
     await writeFile(release, "");
     await waitFor(
@@ -1193,6 +1197,108 @@ try {
       60_000,
     );
     return { turns: turnsSince(mark).length, checks: check.length };
+  });
+
+  await check("open steps that wait for the request's channel hand-off do not continue", async () => {
+    const lead = await createAgent("Reviewer");
+    const worker = await createAgent("Checker");
+    const release = join(root, "checker-turn");
+    const channelId = randomUUID();
+    await runCauseEffect(
+      current.service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Reviews",
+            title: "Review results",
+            instructions: "",
+            members: [{ agentId: worker.id }],
+            leadAgentId: worker.id,
+          },
+        },
+        { id: "member-e2e", name: "Owner" },
+      ),
+    );
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const handed = await send(
+      lead.id,
+      `Get the review through the channel. ${plan({
+        steps: [
+          ["Send the review to the channel", "completed"],
+          ["Read the review result", "pending"],
+          ["Report the result", "pending"],
+        ],
+        answer: "I sent the review to the channel. I'll report when the result comes back.",
+        calls: [
+          {
+            tool: "send_to_channel",
+            arguments: {
+              channelId,
+              recipientAgentIds: [worker.id],
+              text: plan({ steps: [], answer: "The review passes.", holdUntil: release }),
+            },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(handed), "completed");
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Get the review"))?.threadId;
+    assert.deepEqual(
+      turnsSince(mark)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false],
+      "The open steps do not continue while the channel works on the request.",
+    );
+    assert.equal(loggedChecks().length - checks, 0, "No finish check runs.");
+    assert.equal(continuationLines(lead.id).length, 0, "No continuation line shows.");
+    const next = loggedTurns().length;
+    const fixed = await send(
+      lead.id,
+      `Fix the typo. ${plan(
+        {
+          steps: [
+            ["Fix the typo", "completed"],
+            ["Run the tests", "pending"],
+          ],
+          answer: "The typo is fixed.",
+        },
+        {
+          steps: [
+            ["Fix the typo", "completed"],
+            ["Run the tests", "completed"],
+          ],
+          answer: "The tests pass.",
+        },
+      )}`,
+    );
+    assert.equal(await settled(fixed), "completed");
+    assert.deepEqual(
+      turnsSince(next)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false, true],
+      "A new request continues while the channel works on an older hand-off.",
+    );
+    await writeFile(release, "");
+    await waitFor(
+      "the channel result and the lead's answer turn",
+      () =>
+        current.service
+          .listQueue(lead.id)
+          .deliveries.some((delivery) =>
+            delivery.text.includes("This answers your openbot.send_to_channel request."),
+          ) &&
+        [lead.id, worker.id].every(
+          (agentId) =>
+            current.service.listQueue(agentId).deliveries.filter((delivery) => !ended(delivery.status)).length === 0,
+        ),
+      60_000,
+    );
+    return { turns: turnsSince(mark).length };
   });
 
   await check("a teammate's note while its background work runs does not end the wait", async () => {
