@@ -639,6 +639,62 @@ if (!OPTION_SET) {
     { racedDeactivate, raced, liveSessions: liveSessions(SCIM_PERSON) },
   );
 
+  await flow("SCIM activate before late code", () => service.scimSetActive(connection, scimId, true));
+  let lateDeactivates = 0;
+  main.function("deactivated_after_code", () => {
+    lateDeactivates += 1;
+    host.prepare("UPDATE company_sign_in_users SET active = 0 WHERE host_id = ? AND user_id = ?").run(HOST, scimId);
+    return 0;
+  });
+  main.exec(
+    `CREATE TRIGGER late_code AFTER INSERT ON company_sign_in_codes WHEN NEW.user_id = '${scimId}' BEGIN SELECT deactivated_after_code(); END`,
+  );
+  provider.email = SCIM_PERSON;
+  provider.subject = "scim-subject";
+  const lateVerifier = "verifier-scim-subject-0000000000";
+  const lateChallenge = await hash(lateVerifier);
+  const lateStarted = await flow("late code sign-in start", () =>
+    service.startSignIn(
+      {
+        email: SCIM_PERSON,
+        returnTo: RETURN_TO,
+        clientState: "client-state-0003",
+        clientChallenge: lateChallenge,
+        sourceIp: "203.0.113.1",
+      },
+      REQUEST_URL,
+    ),
+  );
+  const lateFinished = await flow("late code sign-in finish", () =>
+    service.finish(finishParams(urlOf(lateStarted)), REQUEST_URL),
+  );
+  main.exec("DROP TRIGGER late_code");
+  const lateCode = lateFinished.ok ? queryOf(lateFinished.value, "code") : null;
+  const lateExchanged = await flow("late code exchange", () =>
+    service.exchange({ code: lateCode ?? "missing-code-000000", codeVerifier: lateVerifier }),
+  );
+  const late = {
+    finish: returnResult(lateFinished),
+    exchanged: lateExchanged.ok,
+    lateDeactivates,
+    openCodes: value(
+      main,
+      "SELECT COUNT(*) FROM company_sign_in_codes WHERE user_id = ? AND redeemed_at IS NULL",
+      scimId,
+    ),
+    liveSessions: liveSessions(SCIM_PERSON),
+  };
+  check(
+    "a sign-in that issues its code after the inactive write and the revoke fails and leaves no live code or session",
+    late.lateDeactivates === 1 &&
+      "error" in late.finish &&
+      late.finish.error === "company_account_disabled" &&
+      !late.exchanged &&
+      late.openCodes === 0 &&
+      late.liveSessions === 0,
+    late,
+  );
+
   host.exec(
     "CREATE TRIGGER fail_company_user_insert BEFORE INSERT ON company_sign_in_users BEGIN SELECT RAISE(ABORT, 'host write failed'); END",
   );

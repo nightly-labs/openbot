@@ -833,17 +833,35 @@ export class CompanySignInService {
       return yield* new CompanySignInError(409, "company_sign_in_not_found", "Company sign-in is off for this email.");
     }
     const userId = yield* this.#accountFor(metadata.issuer, identity);
-    const inactive = yield* storeCall(() =>
+    const disabled = new CompanySignInError(403, "company_account_disabled", "Your company turned this account off.");
+    if (yield* this.#companyUserInactive(flow.host_id, userId)) return yield* disabled;
+    yield* this.#join(flow.host_id, userId, { restore: false });
+    const exchangeCode = yield* this.#issueCode(userId, flow.client_challenge);
+    if (this.#hostTruth && (yield* this.#companyUserInactive(flow.host_id, userId))) {
+      const codeHash = yield* sha256(exchangeCode).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
+      yield* storeCall(() =>
+        this.#database
+          .prepare("UPDATE company_sign_in_codes SET redeemed_at = ? WHERE code_hash = ? AND redeemed_at IS NULL")
+          .bind(this.#now(), codeHash)
+          .run(),
+      );
+      return yield* disabled;
+    }
+    return { code: exchangeCode };
+  });
+
+  readonly #companyUserInactive = Effect.fn("CompanySignIn.companyUserInactive")(function* (
+    this: CompanySignInService,
+    hostId: string,
+    userId: string,
+  ): Effect.fn.Return<boolean, CompanySignInFailure> {
+    const row = yield* storeCall(() =>
       this.#hosts
         .prepare("SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0")
-        .bind(flow.host_id, userId)
+        .bind(hostId, userId)
         .first<{ found: number }>(),
     );
-    if (inactive) {
-      return yield* new CompanySignInError(403, "company_account_disabled", "Your company turned this account off.");
-    }
-    yield* this.#join(flow.host_id, userId, { restore: false });
-    return { code: yield* this.#issueCode(userId, flow.client_challenge) };
+    return Boolean(row);
   });
 
   readonly issueBrowserExtensionCode = Effect.fn("CompanySignIn.issueBrowserExtensionCode")(function* (
