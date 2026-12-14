@@ -47,6 +47,7 @@ interface SelectionWindow {
   window: BrowserWindow;
   display: Display;
   snapshot: Deferred.Deferred<ScreenAskSnapshot, Error> | null;
+  shortcutPreview: "recording" | "active" | null;
   claimed: boolean;
   sending: boolean;
   closeAfterSend: boolean;
@@ -148,17 +149,33 @@ export class ScreenAskWindowController {
       main.webContents.on("render-process-gone", reset);
       main.once("closed", reset);
     }
-    if (!workspace?.shortcut) {
+    if (this.#selection?.shortcutPreview === "recording") {
+      if (workspace?.shortcut) return "off";
+      this.#selection.shortcutPreview = null;
+    }
+    return this.#registerShortcut(workspace?.shortcut ?? null);
+  }
+
+  previewShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
+    const entry = this.#selection;
+    if (!this.available || !entry || entry.snapshot || entry.target || entry.sending || !this.#workspace?.shortcut)
+      return "unavailable";
+    entry.shortcutPreview = shortcut ? "active" : "recording";
+    return this.#registerShortcut(shortcut);
+  }
+
+  #registerShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
+    if (!shortcut) {
       this.#replaceShortcut(null);
       return "off";
     }
-    const accelerator = acceleratorFor(workspace.shortcut);
+    const accelerator = acceleratorFor(shortcut);
     if (accelerator === this.accelerator) return "on";
     let lock: number | null = null;
     let registered = false;
     try {
       if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
-      if (this.#options.heldByAnotherApp(workspace.shortcut)) return "taken";
+      if (this.#options.heldByAnotherApp(shortcut)) return "taken";
       registered = this.#options.shortcuts.register(accelerator, () => {
         if (this.#selection?.sending) return;
         if (this.#selection && !this.#selection.target) this.close();
@@ -207,6 +224,7 @@ export class ScreenAskWindowController {
       window,
       display,
       snapshot: Deferred.makeUnsafe<ScreenAskSnapshot, Error>(),
+      shortcutPreview: null,
       claimed: false,
       sending: false,
       closeAfterSend: false,
@@ -403,6 +421,10 @@ export class ScreenAskWindowController {
     const entry = this.#selection;
     this.#selection = null;
     entry?.abort.abort();
+    if (entry?.shortcutPreview && this.available) {
+      const restored = this.#registerShortcut(this.#workspace?.shortcut ?? null);
+      if (restored === "taken") this.#replaceShortcut(null);
+    }
     if (entry?.snapshot) {
       Deferred.doneUnsafe(entry.snapshot, Effect.fail(new Error(sourceText("error.backend.windowUnavailable"))));
       entry.snapshot = null;
