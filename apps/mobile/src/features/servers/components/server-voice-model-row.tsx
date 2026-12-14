@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import AudioLines from "lucide-react-native/icons/audio-lines";
 import { serverVoiceModels, useServerVoiceModel } from "@/features/servers/model/use-server-voice-model";
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useText } from "@/shared/lib/text";
+import { AudioLines } from "@/shared/ui/icons";
 
 export function ServerVoiceModelRow({ serverId }: { serverId: string }) {
   const { t } = useText();

@@ -410,6 +410,6 @@
   --panel-translate-x: -24px;
 }
 
-:dir(rtl) .file-preview-header svg[class~="lucide-arrow-left"] {
+:dir(rtl) .file-preview-header svg[class~="openbot-icon-arrow-left"] {
   transform: scaleX(-1);
 }

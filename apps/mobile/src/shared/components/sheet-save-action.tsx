@@ -1,9 +1,9 @@
 import { Stack } from "expo-router";
-import Check from "lucide-react-native/icons/check";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 export function SheetSaveAction({
   dirty,

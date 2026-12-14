@@ -1,10 +1,10 @@
 import { Redirect, router, useNavigation } from "expo-router";
-import Share from "lucide-react-native/icons/share";
 import { useEffect, useRef, useState } from "react";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { SignInScreen } from "@/features/auth/screens/sign-in-screen";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Share } from "@/shared/ui/icons";
 import { discardWaitingShare, hasIncomingShare } from "../model/incoming-share";
 import { holdShareSheet, openShareSheet, releaseShareSheet } from "../model/share-sheet-opener";
 

@@ -332,7 +332,7 @@
 }
 
 .custom-provider-preset-chevron:dir(rtl),
-.custom-provider-header .ui-icon-button > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.custom-provider-header .ui-icon-button > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

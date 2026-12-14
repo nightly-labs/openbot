@@ -2,7 +2,6 @@ import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { useState } from "react";
 import { localeName } from "@/features/chat/model/language-names";
 import {
@@ -16,6 +15,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 import { PREFERENCE_LANGUAGES, usePreferredLanguages } from "../model/voice-models";
 import { saveVoiceSettings } from "../model/voice-settings";
 

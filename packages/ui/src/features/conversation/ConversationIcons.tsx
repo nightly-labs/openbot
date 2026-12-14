@@ -1,212 +1,92 @@
+import { ChevronLeft, ChevronRight, Download, Link2, Monitor, Plus, Reload, X } from "../../icons";
+import { interfaceIcon } from "../../interface-icon";
+
+export {
+  Check as CheckIcon,
+  Copy as CopyIcon,
+  Ellipsis as MoreIcon,
+  Pencil as EditIcon,
+  Reply as ReplyIcon,
+  Smile as ReactionIcon,
+  Trash2 as TrashIcon,
+} from "../../icons";
+
 export function CloseIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 size-[14px] fill-none stroke-current">
-      <path d="m5 5 10 10M15 5 5 15" stroke-linecap="round" />
-    </svg>
-  );
+  return <X class="size-[14px]" />;
 }
 
 export function DownloadIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="ui-glyph-20 image-generation-download-icon fill-none stroke-current"
-    >
-      <path
-        d="M10 3.5v8m0 0 3.25-3.25M10 11.5 6.75 8.25M4 14.5v1.75h12V14.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  );
+  return <Download class="image-generation-download-icon" />;
 }
 
+const Stop = interfaceIcon("stop", () => (
+  <rect data-icon-motion="tap" x="4" y="4" width="12" height="12" rx="2.75" fill="currentColor" stroke="none" />
+));
+
 export function StopIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 size-[14px] fill-current">
-      <rect x="6" y="6" width="8" height="8" rx="1.5" />
-    </svg>
-  );
+  return <Stop class="size-[14px]" />;
 }
 
 export function PlusIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 size-[14px] fill-none stroke-current">
-      <path d="M10 4v12M4 10h12" stroke-linecap="round" />
-    </svg>
-  );
+  return <Plus class="size-[14px]" />;
 }
 
 export function LinkIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" class="ui-glyph-16 message-link-fallback">
-      <path
-        d="M6.6 9.4 9.4 6.6M5.2 10.8l-1 .9a2.2 2.2 0 0 1-3.1-3.1l2.1-2.1a2.2 2.2 0 0 1 3.1 0M10.8 5.2l1-.9a2.2 2.2 0 1 1 3.1 3.1l-2.1 2.1a2.2 2.2 0 0 1-3.1 0"
-        fill="none"
-        stroke="currentColor"
-        stroke-linecap="round"
-      />
-    </svg>
-  );
+  return <Link2 class="message-link-fallback" />;
 }
 
-export function ReactionIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <circle cx="10" cy="10" r="7.25" />
-      <path d="M7.25 8h.01M12.75 8h.01M6.9 11.5c.85 1.25 1.88 1.85 3.1 1.85s2.25-.6 3.1-1.85" />
-    </svg>
-  );
-}
+export const BranchIcon = interfaceIcon("branch", () => (
+  <path data-icon-motion="up" d="M2.5 7V2.5H7m6 0h4.5V7M10 17.5v-6a4 4 0 0 0-1.17-2.83L2.5 2.5M12.5 7.5l5-5" />
+));
 
-export function ReplyIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="m8.25 5-4.5 4.1 4.5 4.1V10c4.1 0 6.45 1.35 8 4.35-.25-5.2-2.9-7.65-8-7.65z" />
-    </svg>
-  );
-}
+export const QueueIcon = interfaceIcon("queue", () => (
+  <path data-icon-motion="right" d="M3.5 3.5V11a3 3 0 0 0 3 3h10M13 10.5l3.5 3.5-3.5 3.5" />
+));
 
-export function MoreIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <circle cx="4.75" cy="10" r="1.35" />
-      <circle cx="10" cy="10" r="1.35" />
-      <circle cx="15.25" cy="10" r="1.35" />
-    </svg>
-  );
-}
-
-export function BranchIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 fill-none stroke-current">
-      <path
-        d="M13.33 2.5h4.17v4.17M6.67 2.5H2.5v4.17M10 17.5v-6.08a3.33 3.33 0 0 0-.98-2.36L2.5 2.5m10 5 5-5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function QueueIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="M4.5 4.5v8.25a2 2 0 0 0 2 2h8.75" />
-      <path d="m12.25 11.75 3 3-3 3" />
-    </svg>
-  );
-}
-
-export function TrashIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="M4.5 6.5h11M8 6.5V4.75h4V6.5M6.25 6.5l.75 9h6l.75-9M8.5 9v4M11.5 9v4" />
-    </svg>
-  );
-}
-
-export function EditIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="m5 13.9-.7 2.8 2.8-.7L15.4 7.7a1.8 1.8 0 0 0-2.5-2.5z" />
-      <path d="m11.7 6.8 1.5 1.5" />
-    </svg>
-  );
-}
-
-export function SteerIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="M4.25 5.5h3.5v5.75a3.5 3.5 0 0 0 3.5 3.5h4" />
-      <path d="m12.25 11.75 3 3-3 3" />
-    </svg>
-  );
-}
-
-export function CopyIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <rect x="6.5" y="6.5" width="9" height="9" rx="1.5" />
-      <path d="M13 6.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v6.5A1.5 1.5 0 0 0 5 13h1.5" />
-    </svg>
-  );
-}
-
-export function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="m4.5 10.5 3.25 3.25L15.5 6" />
-    </svg>
-  );
-}
+export const SteerIcon = interfaceIcon("steer", () => (
+  <path data-icon-motion="right" d="M2.5 4H5a2 2 0 0 1 2 2v5a3 3 0 0 0 3 3h6.5M13 10.5l3.5 3.5-3.5 3.5" />
+));
 
 export function ComputerIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 size-[14px] fill-none stroke-current">
-      <rect x="2.5" y="3" width="15" height="10" rx="1.5" />
-      <path d="M7 17h6M10 13v4" stroke-linecap="round" />
-    </svg>
-  );
+  return <Monitor class="size-[14px]" />;
 }
+
+const RemoteDesktop = interfaceIcon("remote-desktop", () => (
+  <>
+    <rect x="2" y="2.75" width="16" height="11.5" rx="2.75" />
+    <path d="M10 14.25v3.25M6.5 17.5h7" />
+    <path data-icon-motion="indicator" d="M12 9h.1" />
+    <path data-icon-motion="indicator" d="M12 6q2.5.5 3 3" />
+  </>
+));
 
 export function RemoteDesktopIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 size-[14px] fill-none stroke-current">
-      <rect x="2.5" y="3" width="15" height="10" rx="1.5" />
-      <path d="M7 17h6M10 13v4" stroke-linecap="round" />
-      <path d="M13.8 6.2c.9.45 1.45 1.15 1.65 2.05M13.65 8.3h.01" stroke-linecap="round" />
-    </svg>
-  );
+  return <RemoteDesktop class="size-[14px]" />;
 }
 
+const BrowserControl = interfaceIcon("browser-control", () => (
+  <g fill="currentColor" stroke="none">
+    <path data-icon-motion="launch" d="M2.5 2 15 11l-5.5 1.75L7 18Z" />
+    <circle data-icon-motion="beat" cx="15.5" cy="4.5" r="2" />
+  </g>
+));
+
 export function BrowserControlIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" class="ui-glyph-16 browser-tab-control-icon">
-      <path d="M3.25 2.5 11 8.2 7.55 9.3l-1.5 3.45z" />
-      <circle cx="11.75" cy="3.75" r="1.45" />
-    </svg>
-  );
+  return <BrowserControl class="browser-tab-control-icon" />;
 }
 
 export function BrowserBackIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="ui-glyph-20 browser-toolbar-icon fill-none stroke-current ui-rtl-mirror"
-    >
-      <path d="m12 4-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  );
+  return <ChevronLeft class="browser-toolbar-icon ui-rtl-mirror" />;
 }
 
 export function BrowserForwardIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="ui-glyph-20 browser-toolbar-icon fill-none stroke-current ui-rtl-mirror"
-    >
-      <path d="m8 4 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  );
+  return <ChevronRight class="browser-toolbar-icon ui-rtl-mirror" />;
 }
 
 export function BrowserStopIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 browser-toolbar-icon fill-none stroke-current">
-      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke-linecap="round" />
-    </svg>
-  );
+  return <X class="browser-toolbar-icon" />;
 }
 
 export function BrowserReloadIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 browser-toolbar-icon fill-none stroke-current">
-      <path d="M15.5 7.5A6 6 0 1 0 16 11" stroke-linecap="round" />
-      <path d="M15.5 4.5v3h-3" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  );
+  return <Reload class="browser-toolbar-icon" />;
 }

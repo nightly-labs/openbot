@@ -1,7 +1,6 @@
 import type { SharedTable } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
-import Table2 from "lucide-react-native/icons/table-2";
 import { useState } from "react";
 import { RowDeleteButton } from "@/features/agents/components/agent-files";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -13,6 +12,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Table2 } from "@/shared/ui/icons";
 
 export function AgentSharedTables({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const { t } = useText();

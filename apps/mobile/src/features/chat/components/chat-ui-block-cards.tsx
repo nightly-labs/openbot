@@ -21,8 +21,6 @@ import { localizeGmailSendCard } from "@openbot/i18n/source";
 import { router } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -37,6 +35,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useSecondsUntil } from "@/shared/lib/countdown";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Check, X } from "@/shared/ui/icons";
 
 const DEFAULT_HOLD_MS = 800;
 const PREVIEW_MAX_HEIGHT = 240;

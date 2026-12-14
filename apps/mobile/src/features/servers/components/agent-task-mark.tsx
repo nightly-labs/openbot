@@ -1,9 +1,7 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
-import Check from "lucide-react-native/icons/check";
-import Circle from "lucide-react-native/icons/circle";
-import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { Check, Circle, X } from "@/shared/ui/icons";
 
 export function AgentTaskMark({ task }: { task: AgentTask }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));

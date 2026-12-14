@@ -27,6 +27,8 @@ export const messages = defineMessages("settings", {
   "settings.backgroundBlur.description": "Blur behind menus and dialogs. It starts off on a computer with no GPU.",
   "settings.movingFaces.title": "Moving agent faces",
   "settings.movingFaces.description": "Agent faces blink and move. They start still on a computer with no GPU.",
+  "settings.iconAnimations.title": "Icon animations",
+  "settings.iconAnimations.description": "Icons bounce when you point to a control.",
   "settings.startupAnimation.title": "Startup animation",
   "settings.startupAnimation.description": "Show the agent animation while OpenBot opens.",
   "settings.logoColor.title": "Logo color",

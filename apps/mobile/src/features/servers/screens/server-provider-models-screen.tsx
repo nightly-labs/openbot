@@ -2,8 +2,6 @@ import { type AgentModelId, isAgentProvider } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -22,6 +20,7 @@ import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check, EllipsisVertical } from "@/shared/ui/icons";
 
 const PAGE_SIZE = 100;
 const END_DISTANCE = 600;

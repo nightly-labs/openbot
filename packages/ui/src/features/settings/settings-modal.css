@@ -830,7 +830,8 @@
   width: 100%;
 }
 
-.settings-mobile-dialog-footer svg:is([class~="lucide-arrow-left"], [class~="lucide-arrow-right"]):dir(rtl) {
+.settings-mobile-dialog-footer
+  svg:is([class~="openbot-icon-arrow-left"], [class~="openbot-icon-arrow-right"]):dir(rtl) {
   transform: scaleX(-1);
 }
 

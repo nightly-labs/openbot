@@ -9,7 +9,6 @@ import { isOneOf } from "@openbot/contracts/runtime-values";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -35,6 +34,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { RotateCw } from "@/shared/ui/icons";
 
 const GROUPS = ["workspaces", "files", "chats", "downloads", "runtimes", "app"] as const;
 type StorageGroup = (typeof GROUPS)[number];

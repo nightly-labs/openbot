@@ -1,69 +1,5 @@
 import type { MenuAction, MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
 import { Menu, type MenuTriggerRef, Separator, SubMenu, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Archive from "lucide-react-native/icons/archive";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
-import Bell from "lucide-react-native/icons/bell";
-import BellOff from "lucide-react-native/icons/bell-off";
-import Calendar from "lucide-react-native/icons/calendar";
-import ChartColumn from "lucide-react-native/icons/chart-column";
-import Check from "lucide-react-native/icons/check";
-import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CirclePlus from "lucide-react-native/icons/circle-plus";
-import CircleStop from "lucide-react-native/icons/circle-stop";
-import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
-import Code from "lucide-react-native/icons/code";
-import Copy from "lucide-react-native/icons/copy";
-import CopyPlus from "lucide-react-native/icons/copy-plus";
-import Crosshair from "lucide-react-native/icons/crosshair";
-import Download from "lucide-react-native/icons/download";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
-import File from "lucide-react-native/icons/file";
-import FileText from "lucide-react-native/icons/file-text";
-import Folder from "lucide-react-native/icons/folder";
-import FolderPlus from "lucide-react-native/icons/folder-plus";
-import GitBranch from "lucide-react-native/icons/git-branch";
-import Globe from "lucide-react-native/icons/globe";
-import Hash from "lucide-react-native/icons/hash";
-import Image from "lucide-react-native/icons/image";
-import Images from "lucide-react-native/icons/images";
-import Info from "lucide-react-native/icons/info";
-import LayoutGrid from "lucide-react-native/icons/layout-grid";
-import Link from "lucide-react-native/icons/link";
-import List from "lucide-react-native/icons/list";
-import ListChecks from "lucide-react-native/icons/list-checks";
-import LogOut from "lucide-react-native/icons/log-out";
-import MailBadge from "lucide-react-native/icons/mail-badge";
-import MailOpen from "lucide-react-native/icons/mail-open";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
-import Pause from "lucide-react-native/icons/pause";
-import Pencil from "lucide-react-native/icons/pencil";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
-import Play from "lucide-react-native/icons/play";
-import Plus from "lucide-react-native/icons/plus";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import ScanText from "lucide-react-native/icons/scan-text";
-import Settings from "lucide-react-native/icons/settings";
-import Share from "lucide-react-native/icons/share";
-import Star from "lucide-react-native/icons/star";
-import StarOff from "lucide-react-native/icons/star-off";
-import Sun from "lucide-react-native/icons/sun";
-import SwitchCamera from "lucide-react-native/icons/switch-camera";
-import TextWrap from "lucide-react-native/icons/text-wrap";
-import Trash2 from "lucide-react-native/icons/trash";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import Users from "lucide-react-native/icons/users";
-import X from "lucide-react-native/icons/x";
-import Zap from "lucide-react-native/icons/zap";
-import ZapOff from "lucide-react-native/icons/zap-off";
 import {
   Fragment,
   type Ref,
@@ -78,10 +14,79 @@ import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View, type Vie
 import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Bell,
+  BellOff,
+  Calendar,
+  ChartColumn,
+  Check,
+  Circle,
+  CircleCheck,
+  CirclePlus,
+  CircleStop,
+  ClipboardPaste,
+  Code,
+  Copy,
+  CopyPlus,
+  Crosshair,
+  Download,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  File,
+  FileText,
+  Folder,
+  FolderPlus,
+  Gauge,
+  GitBranch,
+  Globe,
+  Hash,
+  Image,
+  Images,
+  Info,
+  LayoutGrid,
+  Link,
+  List,
+  ListChecks,
+  LogOut,
+  MailBadge,
+  MailOpen,
+  MessageCircleQuestionMark,
+  MessagesSquare,
+  Minimize2,
+  Monitor,
+  MousePointerClick,
+  type OpenBotIcon,
+  Pause,
+  Pencil,
+  Pin,
+  PinOff,
+  Play,
+  Plus,
+  RotateCw,
+  ScanText,
+  Settings,
+  Share,
+  Star,
+  StarOff,
+  Sun,
+  SwitchCamera,
+  TextWrap,
+  Trash2,
+  TriangleAlert,
+  Users,
+  X,
+  Zap,
+  ZapOff,
+} from "@/shared/ui/icons";
 
 export type { MenuAction, MenuComponentRef } from "@expo/ui/community/menu";
 
-const ICONS: Partial<Record<string, LucideIcon>> = {
+const ICONS: Partial<Record<string, OpenBotIcon>> = {
   archivebox: Archive,
   "arrow.clockwise": RotateCw,
   bolt: Zap,
@@ -98,6 +103,10 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "bubble.left.and.bubble.right": MessagesSquare,
   calendar: Calendar,
   "chart.bar": ChartColumn,
+  "chart.bar.xaxis": ChartColumn,
+  "display.2": Monitor,
+  speedometer: Gauge,
+  "arrow.down.right.and.arrow.up.left": Minimize2,
   checkmark: Check,
   "checkmark.circle": CircleCheck,
   "circle.fill": Circle,

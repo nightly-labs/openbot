@@ -1,3 +1,5 @@
+@import "./icons.css";
+
 :where(.ui-text, .ui-heading) {
   margin: 0;
   color: var(--openbot-text-primary);
@@ -319,7 +321,7 @@
   flex: 0 0 auto;
 }
 
-:where(.ui-icon-button) svg:where(:not(.lucide, .ui-glyph-20, .ui-glyph-16)) {
+:where(.ui-icon-button) svg:where(:not(.openbot-icon, .ui-glyph-20, .ui-glyph-16)) {
   stroke-width: 2;
 }
 
@@ -496,14 +498,6 @@
   border-color: var(--openbot-border-strong);
   background: transparent;
   color: var(--openbot-accent-text);
-}
-
-:where(svg.lucide, svg.ui-glyph-20, svg.ui-glyph-16) {
-  stroke-width: var(--openbot-icon-stroke);
-}
-
-:where(svg.lucide > *, svg.ui-glyph-20 > *, svg.ui-glyph-16 > *) {
-  vector-effect: non-scaling-stroke;
 }
 
 :where(.ui-checkbox) {
@@ -2328,21 +2322,20 @@ html.ui-textarea-resizing {
 
 :where(
   svg:is(
-    [class~="lucide-chevron-left"],
-    [class~="lucide-chevron-right"],
-    [class~="lucide-chevrons-left"],
-    [class~="lucide-chevrons-right"],
-    [class~="lucide-arrow-left"],
-    [class~="lucide-arrow-right"],
-    [class~="lucide-arrow-right-to-line"],
-    [class~="lucide-panel-left"],
-    [class~="lucide-panel-right"],
-    [class~="lucide-undo-2"],
-    [class~="lucide-redo-2"],
-    [class~="lucide-log-in"],
-    [class~="lucide-log-out"],
-    [class~="lucide-corner-down-left"],
-    [class~="lucide-message-square-reply"],
+    [class~="openbot-icon-chevron-left"],
+    [class~="openbot-icon-chevron-right"],
+    [class~="openbot-icon-chevrons-right"],
+    [class~="openbot-icon-arrow-left"],
+    [class~="openbot-icon-arrow-right"],
+    [class~="openbot-icon-arrow-right-to-line"],
+    [class~="openbot-icon-panel-left"],
+    [class~="openbot-icon-panel-right"],
+    [class~="openbot-icon-undo-2"],
+    [class~="openbot-icon-redo-2"],
+    [class~="openbot-icon-log-in"],
+    [class~="openbot-icon-log-out"],
+    [class~="openbot-icon-corner-down-left"],
+    [class~="openbot-icon-message-square-reply"],
     .ui-rtl-mirror
   ):dir(rtl):not(.ui-kbd *)
 ) {

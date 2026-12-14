@@ -1,9 +1,6 @@
 import { Image } from "expo-image";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -19,6 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import { Check, RotateCcw, X } from "@/shared/ui/icons";
 import { ChatGlassButton, ChatGlassIconButton } from "./chat-glass-icon-button";
 import type { ScanCrop } from "./use-chat-attachments";
 

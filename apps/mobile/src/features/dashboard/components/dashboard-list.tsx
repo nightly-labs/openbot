@@ -1,10 +1,6 @@
 import type { DashboardCard } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ChartArea from "lucide-react-native/icons/chart-area";
-import FileText from "lucide-react-native/icons/file-text";
-import Hash from "lucide-react-native/icons/hash";
 import {
   type ComponentRef,
   createContext,
@@ -36,6 +32,7 @@ import type { LargeTitleScrollProps } from "@/shared/components/large-title";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ChartArea, FileText, Hash, type OpenBotIcon } from "@/shared/ui/icons";
 import { beforeCardId, cardsInOrder, type DashboardRow, dashboardRows, movedCardIds } from "../model/use-dashboard";
 import { type DashboardCardActions, DashboardCardView } from "./dashboard-card";
 
@@ -59,7 +56,7 @@ const COLLAPSE = { duration: 260, easing: EASE, reduceMotion: ReduceMotion.Syste
 const SETTLE = { duration: 180, easing: EASE, reduceMotion: ReduceMotion.System } as const;
 const OVERLAY_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 const OVERLAY_OUT = FadeOut.duration(200).reduceMotion(ReduceMotion.System);
-const KIND_ICON: Readonly<Record<DashboardCard["body"]["kind"], LucideIcon>> = {
+const KIND_ICON: Readonly<Record<DashboardCard["body"]["kind"], OpenBotIcon>> = {
   chart: ChartArea,
   stat: Hash,
   numbers: Hash,
