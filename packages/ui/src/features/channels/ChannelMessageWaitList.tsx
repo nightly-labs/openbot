@@ -67,6 +67,9 @@ function WaitSummary(props: ChannelMessageWaitListProps) {
   ]);
   return (
     <>
+      <span class="sr-only" role="status">
+        {t("channel.conversation.waitingCount", { count: props.waits.length })}
+      </span>
       <Button
         variant="ghost"
         size="xs"
