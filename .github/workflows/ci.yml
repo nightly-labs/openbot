@@ -1653,7 +1653,7 @@ jobs:
         run: bun scripts/pi-step-note-e2e.ts
 
       - name: Check Pi empty replies and OpenRouter spending limits
-        if: matrix.shard == 1 || matrix.shard == 0
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-empty-answer-e2e.ts
 
       - name: Run the Pi idle release E2E test
