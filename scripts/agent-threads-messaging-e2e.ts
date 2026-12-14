@@ -784,6 +784,7 @@ try {
       details.requestJoinedRunningTurn = waiting?.turnId === turnId;
       assert.equal(details.turnRunsAfterRequest, true, "B's turn ended before A sent the request.");
       assert.equal(details.requestJoinedRunningTurn, false, "The request joined the turn that asked for a new chat.");
+      assert.equal(details.requestStatus, "queued", "The request left the queue while the new chat was pending.");
       await waitFor(
         page,
         "A gets the result in its own chat",
@@ -794,6 +795,7 @@ try {
       const after = await waitFor(page, "B's own chat is idle at the end", () => bridge.main(to), idle, TURN_MS);
       details.requestTurnId = after.messages.find((m) => m.senderAgentId === from && m.text.includes(word))?.turnId;
       details.newChatsAfter = count(after, isContextResetMarker);
+      assert.ok(details.requestTurnId, "The request did not run in a turn of B.");
       assert.notEqual(details.requestTurnId, turnId, "The request ran in the turn that asked for a new chat.");
       assert.equal(details.newChatsAfter, details.newChatsBefore, "The new chat started before the request ran.");
     } finally {
