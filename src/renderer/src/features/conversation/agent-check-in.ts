@@ -1,5 +1,5 @@
 import type { RoutineSchedule } from "@openbot/contracts/ipc";
-import { routineScheduleOf } from "./routine-summary";
+import { isEventRoutine, routineScheduleOf } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 
 export const AGENT_CHECK_IN_INSTRUCTION = [
@@ -32,7 +32,10 @@ async function resumeCheckIn(port: RoutinesPort, routine: RoutineEditorRecord): 
     active: true,
     timezone: routine.timezone,
     schedule,
-    trigger: { kind: "schedule", schedule },
+    trigger:
+      isEventRoutine(routine) && routine.trigger.kind === "webhook"
+        ? { kind: "webhook", eventType: routine.trigger.eventType, filters: routine.trigger.filters }
+        : { kind: "schedule", schedule },
     ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
     ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
   });

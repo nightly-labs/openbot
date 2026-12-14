@@ -340,6 +340,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
         state.memories.open = false;
         state.routines.open = false;
         state.routines.checkIn = false;
+        state.routines.savingCheckIn = false;
         state.files.open = false;
         state.instructions.open = false;
         state.skills.open = false;
@@ -387,11 +388,14 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       });
   }
 
+  let routinesLoad = 0;
   function loadRoutinesCount(port: RoutinesPort): void {
+    const load = ++routinesLoad;
     void port
       .list()
       .catch(() => [])
       .then((items) => {
+        if (load !== routinesLoad || port !== routinesPort()) return;
         setDraft((state) => {
           state.routines.count = items.length;
           state.routines.checkIn = agentCheckInOn(items);
@@ -401,6 +405,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
 
   function changeCheckIn(on: boolean): void {
     const port = routinesPort();
+    routinesLoad += 1;
     setDraft((state) => {
       state.routines.checkIn = on;
       state.routines.savingCheckIn = true;
@@ -410,6 +415,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
         actionToast.error(errorMessage(error, t("agentSettings.checkIn.failed")));
       })
       .finally(() => {
+        if (port !== routinesPort()) return;
         setDraft((state) => {
           state.routines.savingCheckIn = false;
         });
