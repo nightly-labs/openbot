@@ -53,7 +53,7 @@ export function createAccountDeletion(input: {
     database: input.database,
     hosts: input.hosts,
     now: Date.now,
-    remote: () => accountDeletionRemote(input.database, input.remote()),
+    remote: () => accountDeletionRemote(input.hosts, input.remote()),
     closeAccount: (userId, at) => input.repository.closeAccount(userId, at),
     removeAvatar: (userId, avatarUrl) => (avatars ? deleteStoredAvatar(avatars, userId, avatarUrl) : Effect.void),
     profileChanged: input.profileChanged,

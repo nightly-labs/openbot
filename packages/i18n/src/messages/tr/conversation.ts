@@ -136,7 +136,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Geri al",
   "conversation.sidePanel.pane.settings": "Ajan ayarları",
   "conversation.sidePanel.pane.question": "Yan soru",
-  "conversation.sidePanel.pane.voice": "Ses",
   "conversation.sidePanel.pane.subagent": "Alt ajan",
   "conversation.sideQuestion.emptyTitle": "Bu sohbet hakkında sor",
   "conversation.sideQuestion.emptyBody":

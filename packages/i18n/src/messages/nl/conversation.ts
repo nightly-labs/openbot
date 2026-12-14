@@ -135,7 +135,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Ongedaan maken",
   "conversation.sidePanel.pane.settings": "Agentinstellingen",
   "conversation.sidePanel.pane.question": "Zijvraag",
-  "conversation.sidePanel.pane.voice": "Spraak",
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "conversation.sideQuestion.emptyBody":

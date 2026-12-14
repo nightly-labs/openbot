@@ -54,6 +54,7 @@ import {
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
+  withAudioModels,
   withFastServiceTiers,
   withKeptModels,
   withModelInputs,
@@ -232,6 +233,10 @@ import {
 } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -284,6 +289,7 @@ import { acceptEmpty, decodeVoid, type ResponseDecoder } from "../remote-host-de
 import type { RemoteServerManager } from "../remote-server-manager";
 import { OWNER_PIN_KEY, type SidebarPinStore } from "../sidebar-pin-store";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import {
   parseAcknowledgeFailedTurn,
   parseAgentId,
@@ -394,6 +400,7 @@ export interface AgentIpcDependencies {
   messageLinks: MessageLinkRelay;
   openExternal: (url: string) => Promise<void>;
   modelVisibility: Pick<ModelVisibility, "picker">;
+  voiceAudio: Pick<VoiceAudioControl, "gate">;
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
   creditAsks: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   recapTimeZone: () => string;
@@ -412,6 +419,7 @@ export function agentIpcHandlers({
   messageLinks,
   openExternal,
   modelVisibility,
+  voiceAudio,
   closeChatNotifications,
   creditAsks,
   recapTimeZone,
@@ -587,7 +595,9 @@ export function agentIpcHandlers({
       listModels: scopedQueryHandler({
         local: async () =>
           withWorkspaceOnlyLimit(
-            await runCauseEffect(modelVisibility.picker(logRejectedModels(service.listModels(), "local"))),
+            await runCauseEffect(
+              modelVisibility.picker(voiceAudio.gate(logRejectedModels(service.listModels(), "local"))),
+            ),
             !canConfineProcesses(),
           ),
         remote: (serverId) => {
@@ -641,17 +651,28 @@ export function agentIpcHandlers({
                     })
                     .pipe(Effect.orElseSucceed(() => []))
                 : Effect.succeed([]);
-              const [options, fastModels, listed, steered, keptModels, modelInputs] = yield* Effect.all(
-                [models, fast, listings, steering, kept, inputs],
+              const hearing = remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY)
+                ? remoteServers
+                    .request(serverId, VOICE_MESSAGE_AUDIO_ROUTES.models, decodeAgentSteeringModels, {
+                      method: "POST",
+                      body: {},
+                    })
+                    .pipe(Effect.orElseSucceed(() => []))
+                : Effect.succeed([]);
+              const [options, fastModels, listed, steered, keptModels, modelInputs, audioModels] = yield* Effect.all(
+                [models, fast, listings, steering, kept, inputs, hearing],
                 { concurrency: "unbounded" },
               );
               return withWorkspaceOnlyLimit(
-                withModelInputs(
-                  withSteeringModels(
-                    withKeptModels(withModelListings(withFastServiceTiers(options, fastModels), listed), keptModels),
-                    steered,
+                withAudioModels(
+                  withModelInputs(
+                    withSteeringModels(
+                      withKeptModels(withModelListings(withFastServiceTiers(options, fastModels), listed), keptModels),
+                      steered,
+                    ),
+                    modelInputs,
                   ),
-                  modelInputs,
+                  audioModels,
                 ),
                 remoteServers.supportsCapability(serverId, WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
               );
@@ -1414,10 +1435,28 @@ export function agentIpcHandlers({
               },
             );
           }
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const { voiceRecordingDraftId, ...message } = input;
+          if (voiceRecordingDraftId !== undefined) {
+            if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
+              throw new Error(sourceText("error.team.voiceAudioUnsupported"));
+            return runCauseEffect(
+              remoteServers.request(serverId, VOICE_MESSAGE_AUDIO_ROUTES.send, decodeQueuedMessageReceipt, {
+                method: "POST",
+                body: {
+                  agentId: input.agentId,
+                  text: input.text,
+                  voiceRecordingDraftId,
+                  ...(input.clientMessageId === undefined ? {} : { clientMessageId: input.clientMessageId }),
+                  timezone,
+                },
+              }),
+            );
+          }
           return runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agent.messages(input.agentId), decodeQueuedMessageReceipt, {
               method: "POST",
-              body: { ...input, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+              body: { ...message, timezone },
             }),
           );
         },

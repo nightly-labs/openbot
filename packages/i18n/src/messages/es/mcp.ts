@@ -74,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Solo el programa. Al iniciar, este campo no se interpreta como una línea de comandos, por lo que una palabra como serve-sqlite debe ir en Argumentos, más abajo.",
   "mcp.panel.arguments": "Argumentos",
+  "mcp.panel.argumentsDescription":
+    "Pon cada argumento en su propia fila, por ejemplo -y en una fila y el nombre del paquete en la siguiente. Deja en una sola fila una ruta de carpeta con espacios.",
   "mcp.panel.addArgument": "Añadir argumento",
   "mcp.panel.argument": "Argumento {position}",
   "mcp.panel.removeArgument": "Eliminar argumento {position}",

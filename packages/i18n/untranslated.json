@@ -1227,6 +1227,23 @@
     "tr",
     "zh"
   ],
+  "connector.whatsappAgent.linkNumberInstead": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "connector.whatsappAgent.newKey": [
     "ar",
     "de",
@@ -1450,6 +1467,23 @@
     "pl",
     "pt",
     "ru",
+    "tr",
+    "zh"
+  ],
+  "error.backend.mcpApprovalUnavailable": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
     "tr",
     "zh"
   ],

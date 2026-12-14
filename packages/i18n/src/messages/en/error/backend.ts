@@ -292,6 +292,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpHeaderNameInvalid":
     "Header names cannot contain spaces or symbols such as : ( ) /. Use a name such as Authorization, and put the key or token in Value.",
   "error.backend.mcpServerNoAnswer": "The server did not answer in {seconds} seconds.",
+  "error.backend.mcpServerNoAnswerWithOutput": "The server did not answer in {seconds} seconds. It wrote: {detail}",
   "error.backend.mcpSignInNotAccepted": "The server did not accept that sign-in.",
   "error.backend.mcpSignInGrantRefused":
     "The server did not accept the sign-in. Sign in again. If the problem continues, make sure that your account is on the same site or region as this app.",
@@ -397,6 +398,8 @@ export const messages = defineMessages("error.backend", {
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
   "error.backend.mcpOAuthScopeNeeded":
     "The MCP server needs more access for this request than the sign-in gives. The sign-in is kept for the other tools. The user must sign in to the server again in OpenBot and allow the access that it asks for.",
+  "error.backend.mcpApprovalUnavailable":
+    "This app asks for the user's approval for this action, but this agent cannot show the approval yet. Nothing was changed. The user can do this action in the app itself, for example on its web page.",
   "error.backend.mcpServerUnreachable": "OpenBot could not reach the server. Check the URL and your network.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot does not trust the security certificate of this server. Make sure that the computer that runs OpenBot trusts it. If you trusted it after OpenBot started, quit OpenBot on that computer and open it again.",

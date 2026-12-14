@@ -76,8 +76,8 @@ fun OfflineScreen() {
         Text(text(TextKey.RETRY))
       }
     },
-  ) {
-    item {
+  ) { spec ->
+    roundItem(spec) {
       Column(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -96,8 +96,8 @@ fun OfflineScreen() {
 @Composable
 fun LockedScreen() {
   val text = watchText
-  WatchScreen {
-    item {
+  WatchScreen { spec ->
+    roundItem(spec) {
       Column(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

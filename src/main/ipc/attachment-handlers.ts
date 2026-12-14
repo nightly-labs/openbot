@@ -93,6 +93,7 @@ export interface AttachmentIpcDependencies {
     | "downloadSharedFile"
     | "downloadWorkspaceFile"
     | "uploadAttachment"
+    | "finishAttachmentDraft"
   >;
   getMainWindow: () => BrowserWindow | null;
   translate: AppTranslate;
@@ -204,10 +205,12 @@ export function attachmentIpcHandlers({
       }),
       discardDraftAttachment: scopedHandler(parseAttachmentId, {
         local: (attachmentId) => runCauseEffect(service.discardDraftAttachment(attachmentId)),
-        remote: (attachmentId, serverId) =>
-          runCauseEffect(
+        remote: async (attachmentId, serverId) => {
+          await runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.attachment(attachmentId), decodeVoid, { method: "DELETE" }),
-          ),
+          );
+          remoteServers.finishAttachmentDraft(serverId, attachmentId);
+        },
       }),
       downloadAttachments: payloadHandler(agentRequest(parseDownloadAttachments), async (scoped) => {
         const parsed = scoped.payload;
@@ -489,7 +492,7 @@ const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function*
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),
-          bytes: new Uint8Array(bytes),
+          bytes,
         })),
       ),
     { concurrency: "unbounded" },
@@ -518,7 +521,7 @@ const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(funct
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),
-          bytes: new Uint8Array(bytes),
+          bytes,
         })),
       ),
     { concurrency: "unbounded" },

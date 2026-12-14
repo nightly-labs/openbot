@@ -20,6 +20,7 @@ export interface PushNotificationsNative {
   ): void;
   takeUnopened(): readonly UnopenedNotification[];
   removeKeys(): void;
+  setBadge?(count: number): Promise<void>;
   previewSound(sound: NotificationSound): Promise<void>;
 }
 

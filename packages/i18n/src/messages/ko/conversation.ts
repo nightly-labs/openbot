@@ -134,7 +134,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "실행 취소",
   "conversation.sidePanel.pane.settings": "에이전트 설정",
   "conversation.sidePanel.pane.question": "곁다리 질문",
-  "conversation.sidePanel.pane.voice": "음성",
   "conversation.sidePanel.pane.subagent": "하위 에이전트",
   "conversation.sideQuestion.emptyTitle": "이 채팅에 대해 물어보세요",
   "conversation.sideQuestion.emptyBody":

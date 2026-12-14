@@ -69,6 +69,9 @@ export function ServerProviderAccountScreen() {
     ? accounts.list.data?.pools?.find((entry) => entry.provider === provider)?.pool
     : undefined;
   const offRow = rows.find((row) => row.id === provider && row.status?.off === true);
+  const providerRow = rows.find((row) => row.id === provider);
+  const primarySignIn =
+    providerRow && (!providerRow.runtime || providerRow.runtime.phase === "ready") ? providerRow.signIn : null;
   if (!available)
     return (
       <ServerUnavailablePage
@@ -108,6 +111,7 @@ export function ServerProviderAccountScreen() {
       accounts={admin.accounts}
       pool={pool}
       usageResets={admin.usageResets}
+      primarySignIn={primarySignIn}
       signOut={
         account.id === DEFAULT_PROVIDER_ACCOUNT_ID &&
         account.state === "connected" &&
@@ -138,6 +142,7 @@ function AccountPage({
   accounts,
   pool,
   usageResets,
+  primarySignIn,
   signOut,
   offNote,
   onChanged,
@@ -151,6 +156,7 @@ function AccountPage({
   accounts: NonNullable<ProviderAdmin["accounts"]>;
   pool: ProviderAccountPool | undefined;
   usageResets: ProviderAdmin["usageResets"];
+  primarySignIn: "code" | "relay" | null;
   signOut: ProviderAdmin["signOut"];
   offNote: string | null;
   onChanged: () => Promise<void>;
@@ -227,6 +233,14 @@ function AccountPage({
   const apiKeyAccount = provider === "claude" && account.id === CLAUDE_API_KEY_ACCOUNT_ID;
   const inPool = pool !== undefined && !apiKeyAccount && !keyAccount && !pool.leftOut.includes(account.id);
   const removable = account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && !apiKeyAccount;
+  const primary = account.id === DEFAULT_PROVIDER_ACCOUNT_ID;
+  const signInAgain = primary
+    ? account.usesApiKey === true
+      ? null
+      : primarySignIn
+    : accounts.canSignIn(provider)
+      ? "relay"
+      : null;
   const codeSignIn =
     account.id !== DEFAULT_PROVIDER_ACCOUNT_ID &&
     !apiKeyAccount &&
@@ -288,16 +302,26 @@ function AccountPage({
             </SettingsRow>
           </SettingsSection>
         ) : null
-      ) : offNote && (accounts.canSignIn(provider) || codeSignIn) ? (
+      ) : offNote && (signInAgain || codeSignIn) ? (
         <SettingsNote>{offNote}</SettingsNote>
-      ) : accounts.canSignIn(provider) || codeSignIn ? (
-        <SettingsSection footer={t("mobile.server.providers.relayHint")}>
-          {accounts.canSignIn(provider) ? (
+      ) : signInAgain || codeSignIn ? (
+        <SettingsSection
+          footer={t(
+            signInAgain === "code" ? "mobile.server.providers.connectHint" : "mobile.server.providers.relayHint",
+          )}
+        >
+          {signInAgain ? (
             <SettingsRow
               disclosure={false}
               disabled={pending !== null}
               leading={<RowIcon icon={RefreshCw} tone="accent" />}
-              onPress={() => openSignIn({ serverId, provider, method: "relay", account: account.id })}
+              onPress={() =>
+                openSignIn(
+                  primary
+                    ? { serverId, provider, method: signInAgain }
+                    : { serverId, provider, method: signInAgain, account: account.id },
+                )
+              }
             >
               <Typography.Paragraph className="text-accent">
                 {t("mobile.server.providers.accountSignInAgain")}

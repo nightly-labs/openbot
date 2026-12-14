@@ -139,7 +139,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "تراجع",
   "conversation.sidePanel.pane.settings": "إعدادات الوكيل",
   "conversation.sidePanel.pane.question": "سؤال جانبي",
-  "conversation.sidePanel.pane.voice": "الصوت",
   "conversation.sidePanel.pane.subagent": "وكيل فرعي",
   "conversation.sideQuestion.emptyTitle": "اسأل عن هذه الدردشة",
   "conversation.sideQuestion.emptyBody": "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها.",

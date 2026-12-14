@@ -575,7 +575,7 @@ export function parseSendMessage(value: unknown): SendMessageInput {
   }
   if (!isString(value.text)) throw new Error("text is required.");
   if (value.text.length > INPUT_LIMITS.messageText) throw new Error(sourceText("error.agent.messageTooLong"));
-  if (!value.text.trim() && attachmentDraftIds.length === 0) {
+  if (!value.text.trim() && attachmentDraftIds.length === 0 && value.voiceRecordingDraftId === undefined) {
     throw new Error(sourceText("error.agent.messageOrAttachmentRequired"));
   }
   const replyToMessageId = value.replyToMessageId ?? null;
@@ -616,6 +616,8 @@ export function parseSendMessage(value: unknown): SendMessageInput {
 
 export function parseStartAgentTask(value: unknown): StartAgentTaskInput {
   const { agentId, text, attachmentDraftIds, clientMessageId } = parseSendMessage(value);
+  if (!text.trim() && !attachmentDraftIds?.length)
+    throw new Error(sourceText("error.agent.messageOrAttachmentRequired"));
   return {
     agentId,
     text,

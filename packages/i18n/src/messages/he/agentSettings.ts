@@ -240,6 +240,9 @@ export const messages = {
   "agentSettings.links.files": "קבצים",
   "agentSettings.links.routines": "שגרות",
   "agentSettings.links.routinesCount": { one: "אחת הוגדרה", two: "שתיים הוגדרו", other: "{count} הוגדרו" },
+  "agentSettings.checkIn.label": "בודק מיוזמתו",
+  "agentSettings.checkIn.routineName": "בדיקה יזומה",
+  "agentSettings.checkIn.failed": "לא ניתן לשנות את הבדיקה היזומה. נסה שוב.",
   "agentSettings.runtime.workspaceNote":
     "סביבת עבודה בלבד מגבילה כתיבה לסביבת העבודה של הסוכן הזה, לתיקייה המשותפת ולתיקיות הזמניות. קריאה ורשת נשארות זמינות.",
   "agentSettings.runtime.workspaceEnforcedCommand": "פקודה שחייבת לכתוב בחוץ שואלת אותך קודם.",

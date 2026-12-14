@@ -137,7 +137,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Rückgängig",
   "conversation.sidePanel.pane.settings": "Agenteneinstellungen",
   "conversation.sidePanel.pane.question": "Nebenfrage",
-  "conversation.sidePanel.pane.voice": "Sprache",
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Frage zu diesem Chat",
   "conversation.sideQuestion.emptyBody":

@@ -185,7 +185,13 @@ Use one of these shapes. Times are 24-hour `HH:MM` in the routine's time zone. D
 | Every week | `{ "kind": "weekly", "weekday": 1, "time": "09:00" }` |
 | Every month | `{ "kind": "monthly", "day": 1, "time": "09:00" }` |
 | Every N minutes, hours, or days | `{ "kind": "interval", "amount": 30, "unit": "minutes" }` |
+| One time, on one date | `{ "kind": "once", "date": "2026-12-24", "time": "09:00" }` |
 | Cron expression | `{ "kind": "custom", "expression": "0 9 * * 1-5" }` |
+
+A task that runs only one time uses `once`, with its date as `YYYY-MM-DD`. Do not write it as a cron
+expression: a cron expression with a fixed day and month runs again each year. Keep the task also
+when its time has passed, and set `"active": false` on it: OpenBot does not import an active one-time
+routine whose time has passed.
 
 When a schedule does not fit a shape, use `custom` with a cron expression. OpenBot skips a routine
 with an invalid schedule and tells the user; the rest of the agent still imports.
@@ -214,6 +220,8 @@ about each such task in step 7.
       `lead` is one of the members or `null`.
 - [ ] Each schedule of each task is a routine, and no routine has a made-up schedule for a task
       that starts on an event.
+- [ ] Each task that runs only one time uses `once`, not a cron expression, and has `"active": false`
+      when its time has passed.
 - [ ] No secrets, `.env` files, keys, or nested archives.
 - [ ] No folders that a tool makes again, such as `node_modules`, `.git`, `.venv`, `dist`, or `build`.
 - [ ] Workspace files are included only if the user said yes. `INSTRUCTIONS.md` and

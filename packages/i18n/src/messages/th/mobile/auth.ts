@@ -69,8 +69,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "ป้อนรหัสผิดหลายครั้งเกินไป ส่งรหัสใหม่",
   "mobile.auth.email.error.verifyFailed": "OpenBot ไม่สามารถยืนยันรหัส ลองอีกครั้ง",
   "mobile.auth.error.sessionEnded": "เซสชันของคุณสิ้นสุดแล้ว ลงชื่อเข้าใช้อีกครั้ง",
-  "mobile.auth.sessionEnded.title": "คุณออกจากระบบแล้ว",
-  "mobile.auth.sessionEnded.signIn": "ลงชื่อเข้าใช้",
   "mobile.auth.error.connectionInProgress": "มีการเชื่อมต่ออื่นกำลังดำเนินการอยู่ รอให้เสร็จก่อน",
   "mobile.auth.error.invalidCode": "นี่ไม่ใช่รหัส OpenBot Mobile Connect ที่ถูกต้อง",
   "mobile.auth.error.codeOutdated": "สร้างรหัส Mobile Connect ใหม่ในแอปเดสก์ท็อปที่อัปเดตแล้ว",

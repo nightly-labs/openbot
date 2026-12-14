@@ -53,7 +53,6 @@ import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
-import { localeDirection } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
@@ -390,12 +389,13 @@ import { localSkillTools } from "./local-skill-tools";
 import { createLoginItem } from "./login-item";
 import { LogoColorService } from "./logo-color-service";
 import type { MacHapticFeedback } from "./mac-haptic-feedback";
+import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
 import { restartFromInstalledCopy } from "./mac-installed-copy";
 import { hidePanelFromWindowSwitchers } from "./mac-panel-activation";
 import { MAC_PERMISSION_URLS } from "./mac-permission-urls";
 import { stageSquirrelUpdate } from "./mac-squirrel-stage";
 import { MACHINE_ALERTS_PREFERENCE_FILE, MachineAlertMonitor, MachineAlertPreferenceStore } from "./machine-alerts";
-import { MachineMetricsSampler } from "./machine-metrics";
+import { desktopMemoryLow, MachineMetricsSampler } from "./machine-metrics";
 import { MainStallStackCapture } from "./main-stall-stack";
 import {
   computerUseCoveringWindowIds,
@@ -416,6 +416,7 @@ import {
   type MainWindowController,
   sendComputerUseHighlightPlacement,
   showMainWindow,
+  startPermissionGuide,
   startWindowsShow,
   windowsOpenInBackground,
 } from "./main-window";
@@ -583,6 +584,11 @@ import { VaultService } from "./vault-service";
 import { VaultStore } from "./vault-store";
 import { VideoReader } from "./video-reader";
 import { VoiceApiKeyStore } from "./voice-api-key-store";
+import {
+  createVoiceAudioPreferenceStore,
+  type VoiceAudioControl,
+  voiceAudioControl,
+} from "./voice-audio-preference-store";
 import { openScribeSocket } from "./voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
@@ -652,6 +658,7 @@ const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
 const PROMPT_SUGGESTIONS_PREFERENCE_FILE = "openbot-prompt-suggestions-v1.json";
+const VOICE_AUDIO_PREFERENCE_FILE = "openbot-voice-audio-v1.json";
 const MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE = "openbot-media-approval-credits-v1.json";
 const GOOGLE_APPS_USAGE_PREFERENCE_FILE = "openbot-google-apps-usage-v1.json";
 const CREDIT_ASKS_MUTED_PREFERENCE_FILE = "openbot-credit-asks-muted-v1.json";
@@ -889,6 +896,7 @@ export interface ApplicationServices {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   promptSuggestions: PromptSuggestionsControl;
+  voiceAudio: VoiceAudioControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   googleAppsUsage: GoogleAppsUsageControl;
   creditAsks: CreditAsksControl;
@@ -1426,36 +1434,61 @@ export async function createApplicationServices({
     available: windowKind !== null && !hasSeparateAgentDisplay(process.platform),
     screen,
     shortcuts: globalShortcut,
-    captureDisplay: (displayId) => screenCapturer.capture({ target: "screen", displayId }, "selection"),
+    heldByAnotherApp: macHotkeyHeldByAnotherApp,
+    captureDisplay: (displayId) => {
+      computerUsePermissionHelp.closeScreenRecordingHelp();
+      return screenCapturer.capture({ target: "screen", displayId }, "selection");
+    },
     getMainWindow: windows.getMainWindow,
     presentMainWindow: showMainWindow,
     createWindow: createScreenAskWindow,
     loadWindow: loadScreenAskRenderer,
     showInDock: (target, displayId) => agentDock.showScreenChat(target, displayId),
     reportFailure(reason) {
-      const t = language.translate;
-      const permission = reason === "permission";
-      void dialog
-        .showMessageBox({
-          type: "warning",
-          message: t(
-            permission
-              ? "agent.screenAsk.permission"
-              : reason === "send"
-                ? "chat.errorStatus.send"
-                : "error.agent.screenCaptureFailed",
-          ),
-          ...(permission && {
-            buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],
-            cancelId: 1,
-          }),
-        })
-        .then(({ response }) => {
-          if (permission && response === 0) return shell.openExternal(MAC_PERMISSION_URLS["screen-recording"]);
-        })
-        .catch(() => logger.warn("Could not show the screen capture help."));
+      if (
+        reason === "permission" &&
+        process.platform === "darwin" &&
+        systemPreferences.getMediaAccessStatus("screen") !== "granted"
+      ) {
+        void shell
+          .openExternal(MAC_PERMISSION_URLS["screen-recording"])
+          .then(() =>
+            Effect.runPromise(
+              computerUsePermissionHelp.show("screen-recording", screenAsk.accelerator ? "screen-ask" : undefined),
+            ),
+          )
+          .catch((cause: unknown) => {
+            logger.warn("Could not show the Screen Recording steps.", { cause: toLogValue(cause) });
+            showScreenAskFailure(reason);
+          });
+        return;
+      }
+      showScreenAskFailure(reason);
     },
   });
+  function showScreenAskFailure(reason: "permission" | "capture" | "send"): void {
+    const t = language.translate;
+    const permission = reason === "permission";
+    void dialog
+      .showMessageBox({
+        type: "warning",
+        message: t(
+          permission
+            ? "agent.screenAsk.permission"
+            : reason === "send"
+              ? "chat.errorStatus.send"
+              : "error.agent.screenCaptureFailed",
+        ),
+        ...(permission && {
+          buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],
+          cancelId: 1,
+        }),
+      })
+      .then(({ response }) => {
+        if (permission && response === 0) return shell.openExternal(MAC_PERMISSION_URLS["screen-recording"]);
+      })
+      .catch(() => logger.warn("Could not show the screen capture help."));
+  }
   teardown.push(TEARDOWN_ORDER.screenAsk, "screen selection", () => screenAsk.destroy());
   const centralAuth = createCentralAuthManager({
     companySignInBrowser: { open: (url) => shell.openExternal(url), language: () => language },
@@ -1766,7 +1799,7 @@ export async function createApplicationServices({
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
-    ...(hostMemory ? { tabLimit: () => hostMemory.browserTabLimit() } : {}),
+    ...(hostMemory ? { tabLimit: () => hostMemory.browserTabLimit() } : { idleMemoryLow: desktopMemoryLow }),
     browserProfile: (agentId) => {
       const agent = store.get(agentId);
       return agent ? agentBrowserProfile(agent) : { kind: "shared" };
@@ -1919,6 +1952,9 @@ export async function createApplicationServices({
   const promptSuggestions = createPromptSuggestionsPreferenceStore(
     join(app.getPath("userData"), PROMPT_SUGGESTIONS_PREFERENCE_FILE),
   );
+  const voiceAudioPreference = createVoiceAudioPreferenceStore(
+    join(app.getPath("userData"), VOICE_AUDIO_PREFERENCE_FILE),
+  );
   const mediaApprovalCredits = createMediaApprovalCreditsPreferenceStore(
     join(app.getPath("userData"), MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE),
   );
@@ -1988,6 +2024,7 @@ export async function createApplicationServices({
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
       promptSuggestions.load(),
+      voiceAudioPreference.load(),
       mediaApprovalCredits.load(),
       googleAppsAllowance.load(),
       creditAsksMuted.load(),
@@ -2507,8 +2544,8 @@ export async function createApplicationServices({
     await Effect.runPromise(computerUseReads.close());
   });
   const computerUsePermissionHelp = new ComputerUsePermissionHelpWindowController({
-    createWindow: () =>
-      createComputerUsePermissionHelpWindow(language.translate, () => localeDirection(language.locale)),
+    createWindow: () => createComputerUsePermissionHelpWindow(language.translate),
+    startGuide: startPermissionGuide,
     loadWindow: loadComputerUsePermissionHelpRenderer,
     bundlePath: () => applicationBundlePath(app.getPath("exe"), process.platform),
     bundleIcon: async (path) => {
@@ -2516,7 +2553,7 @@ export async function createApplicationServices({
       const names: string[] = await readdir(resources).catch(() => []);
       const iconName = applicationIconName(path, names);
       const icon = iconName ? nativeImage.createFromPath(join(resources, iconName)) : nativeImage.createEmpty();
-      return (icon.isEmpty() ? nativeImage.createFromPath(appIconPath) : icon).resize({ width: 32, height: 32 });
+      return (icon.isEmpty() ? nativeImage.createFromPath(appIconPath) : icon).resize({ width: 144, height: 144 });
     },
     revealPath: (path) => shell.showItemInFolder(path),
   });
@@ -2694,6 +2731,7 @@ export async function createApplicationServices({
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
+    sendsVoiceAudio: (provider) => voiceAudioPreference.get().providers.includes(provider),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
         startToolRuntimes: () => {
@@ -2880,6 +2918,11 @@ export async function createApplicationServices({
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
   const promptSuggestionsSetting = promptSuggestionsControl(promptSuggestions);
+  const voiceAudio = voiceAudioControl(
+    voiceAudioPreference,
+    () => service.listModels(),
+    () => service.notifyProviderSettingsChanged(),
+  );
   const claudeUserSetupSetting = claudeUserSetupControl(claudeUserSetup, () => service.notifyProviderSettingsChanged());
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
@@ -3942,7 +3985,13 @@ export async function createApplicationServices({
     memberServersLimited: () => mcpAccessStore.memberServersLimited(),
     limitMemberServers: (limits) => mcpAccessStore.limitMemberServers(limits),
   };
-  const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults, mcpAccess });
+  const agentHostSettings = createAgentHostSettings({
+    agents: service,
+    busyMessageMode,
+    agentDefaults,
+    mcpAccess,
+    voiceAudio,
+  });
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
   const resolveHostOwner = () => {
@@ -4196,6 +4245,7 @@ export async function createApplicationServices({
       claudeUserSetup: claudeUserSetupSetting,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       promptSuggestions: promptSuggestionsSetting,
+      voiceAudio,
       mediaApprovalCredits: mediaApprovalCreditsSetting,
       googleAppsUsage: googleAppsAllowance,
       creditAsks,
@@ -4389,7 +4439,7 @@ export async function createApplicationServices({
           if (action === "reveal") shell.showItemInFolder(appPath);
           else {
             await shell.openExternal(MAC_PERMISSION_URLS[action]);
-            await computerUsePermissionHelp.show(action, appPath);
+            await Effect.runPromise(computerUsePermissionHelp.show(action, { sunshineAppPath: appPath }));
           }
         },
         catch: (cause) => new RemoteWorkflowError({ cause }),
@@ -5520,6 +5570,7 @@ export async function createApplicationServices({
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     promptSuggestions: promptSuggestionsSetting,
+    voiceAudio,
     mediaApprovalCredits: mediaApprovalCreditsSetting,
     googleAppsUsage: googleAppsAllowance,
     creditAsks,

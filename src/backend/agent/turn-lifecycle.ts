@@ -475,6 +475,7 @@ interface RunningTurn {
   openTools: Set<string>;
   failureReports: Set<string>;
   lastEventAt: number;
+  ownFailureAt: number | null;
   unprompted: boolean;
   reports: Map<string, string>;
   continues: readonly string[];
@@ -1914,21 +1915,25 @@ export class TurnLifecycle {
     run: RunAccount | undefined,
     failover: HeldProviderError,
     windowReset: number | null,
+    turn: RunningTurn | undefined,
   ) {
-    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model, run);
-    const { resetDelayMs, spent, refused, notOffered, unlicensed, usageLimit } = this.#failureFlags(failover);
-    this.#usageLimits.failed(
-      agentId,
-      model,
-      resetDelayMs,
-      spent,
-      refused,
-      notOffered,
-      failover.message,
-      unlicensed,
-      usageLimit,
-      run,
-    );
+    if (windowReset !== null) yield* this.#usageLimits.reached(agentId, windowReset, model, run);
+    else {
+      const { resetDelayMs, spent, refused, notOffered, unlicensed, usageLimit } = this.#failureFlags(failover);
+      this.#usageLimits.failed(
+        agentId,
+        model,
+        resetDelayMs,
+        spent,
+        refused,
+        notOffered,
+        failover.message,
+        unlicensed,
+        usageLimit,
+        run,
+      );
+    }
+    if (turn) turn.ownFailureAt = Date.now();
   });
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {
@@ -2146,6 +2151,7 @@ export class TurnLifecycle {
           openTools: new Set(),
           failureReports: new Set(),
           lastEventAt: Date.now(),
+          ownFailureAt: null,
           unprompted,
           reports: new Map(),
           continues:
@@ -2688,6 +2694,7 @@ export class TurnLifecycle {
               this.#hooks.turnAccount(agentId, errorTurnId),
               { message, context, quiet: true },
               null,
+              this.#runningTurns.get(errorTurnId),
             );
           if (
             notification.method === "error" &&
@@ -2777,6 +2784,7 @@ export class TurnLifecycle {
             this.#hooks.turnAccount(agentId, errorTurnId),
             { message, context },
             null,
+            this.#runningTurns.get(errorTurnId),
           );
         if (
           notification.method === "error" &&
@@ -3621,7 +3629,7 @@ export class TurnLifecycle {
             : undefined,
           running?.failureReports,
         );
-        if (marksFailure) yield* this.#markFailed(agentId, model, run, failover, windowReset);
+        if (marksFailure) yield* this.#markFailed(agentId, model, run, failover, windowReset, running);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
         this.#hooks.scheduleDrain(agentId);
@@ -3640,6 +3648,7 @@ export class TurnLifecycle {
           run,
           failover,
           yield* this.#spentWindowReset(agentId, model, run, failover),
+          running,
         );
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
@@ -3647,7 +3656,13 @@ export class TurnLifecycle {
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
       if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
-      else if (status === "completed") yield* this.#usageLimits.completed(agentId, model, run);
+      else if (status === "completed")
+        yield* this.#usageLimits.completed(
+          agentId,
+          model,
+          run,
+          running ? (running.ownFailureAt ?? running.startedAt) : null,
+        );
       let requeued = repeatable && channelTurn;
       for (const { delivery } of requeued ? deliveries : []) {
         if (yield* this.#hooks.requeueChannelDelivery(delivery.id)) continue;

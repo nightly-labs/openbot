@@ -18,11 +18,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import type { AgentMessage } from "@openbot/ui/data";
+import type { ComposerPendingImage } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
 import {
   type ComposerPasteResult,
   type ComposerSelection,
   insertAtSelection,
 } from "@openbot/ui/features/conversation/ComposerEditor";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { KIND_LABEL } from "@openbot/ui/features/workflows/WorkflowAddMenu";
 import { customStepName } from "@openbot/ui/features/workflows/workflow-board";
 import { currentText } from "@openbot/ui/text";
@@ -555,6 +557,7 @@ export function createWorkflowBuilderSession(options: {
     });
   };
 
+  const [pendingImages, setPendingImages] = createSignal<ComposerPendingImage[]>([]);
   const addFiles = async (
     files: readonly File[],
     selection?: ComposerSelection,
@@ -564,8 +567,14 @@ export function createWorkflowBuilderSession(options: {
       toast.error(currentText().t("composer.error.attachmentLimit", { limit: INPUT_LIMITS.attachments }));
       return undefined;
     }
+    const chosen = files.slice(0, room);
+    const previews: ComposerPendingImage[] = chosen.flatMap((file) => {
+      const preview = composerFilePreview(file);
+      return preview ? [{ id: crypto.randomUUID(), name: file.name, preview }] : [];
+    });
+    if (previews.length) setPendingImages((list) => [...list, ...previews]);
     try {
-      const imported = await host.builder.importFiles(files.slice(0, room));
+      const imported = await host.builder.importFiles(chosen);
       if (disposed) {
         for (const file of imported) void host.builder.discardFile(file.id).catch(() => undefined);
         return undefined;
@@ -581,6 +590,8 @@ export function createWorkflowBuilderSession(options: {
     } catch (error) {
       errorToast(error);
       return undefined;
+    } finally {
+      if (!disposed && previews.length) setPendingImages((list) => list.filter((image) => !previews.includes(image)));
     }
   };
 
@@ -592,7 +603,7 @@ export function createWorkflowBuilderSession(options: {
     void host.builder.discardFile(id).catch(() => undefined);
   };
 
-  const canSend = () => state.draft.trim().length > 0 || state.attachments.length > 0;
+  const canSend = () => pendingImages().length === 0 && (state.draft.trim().length > 0 || state.attachments.length > 0);
 
   const send = async (steps: readonly BuilderStep[]) => {
     if (!untrack(canSend) || untrack(working)) return;
@@ -739,6 +750,7 @@ export function createWorkflowBuilderSession(options: {
       });
     },
     attachments: () => state.attachments,
+    pendingImages,
     addFiles,
     removeAttachment,
     canSend,

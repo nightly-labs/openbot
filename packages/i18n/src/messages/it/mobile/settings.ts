@@ -122,7 +122,7 @@ export const messages = {
   "mobile.settings.appearance.messageColorSaturation": "Saturazione",
   "mobile.settings.appearance.messageColorLightness": "Luminosità",
   "mobile.settings.appearance.messageColorFooter":
-    "Con Colore dell'agente, i tuoi messaggi in una chat con un agente usano il colore di quell'agente. Con Colore personalizzato, i tuoi messaggi in tutte le chat usano il colore che scegli. Il colore del testo cambia per restare leggibile.",
+    "Con Colore dell'agente, i tuoi messaggi in una chat con un agente usano il colore di quell'agente. Con Colore personalizzato, i tuoi messaggi in tutte le chat usano il colore che scegli. Il colore personalizzato è il colore chat del tuo account: lo vedono anche gli altri tuoi dispositivi e le persone sui tuoi server. Il colore del testo cambia per restare leggibile.",
   "mobile.settings.appearance.bubbleStyle": "Stile delle bolle",
   "mobile.settings.appearance.bubbleStyleSolid": "Pieno",
   "mobile.settings.appearance.bubbleStyleTint": "Tinta",
@@ -635,15 +635,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Impossibile rimuovere il server vocale.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot invia la tua voce a ElevenLabs con un token monouso, ed ElevenLabs lo addebita sul tuo account. La chiave resta su questo telefono.",
-  "mobile.settings.agents.title": "Agenti",
-  "mobile.settings.agents.serversFooter":
-    "Scegli un server. Qui compaiono solo i server di cui sei proprietario o amministratore.",
   "mobile.settings.agents.offline": "Connettiti a questo server per cambiare le impostazioni dei suoi agenti.",
   "mobile.settings.agents.loadFailed": "Impossibile leggere gli agenti.",
   "mobile.settings.agents.defaults": "Predefiniti",
-  "mobile.settings.agents.defaultsFooter":
-    "Gli agenti seguono queste impostazioni, a meno che tu non le cambi per un agente.",
-  "mobile.settings.agents.value": "Predefinito: {value}",
   "mobile.settings.agents.on": "Attivato",
   "mobile.settings.agents.off": "Disattivato",
   "mobile.settings.agents.count": "Attivo per {on} su {total}",

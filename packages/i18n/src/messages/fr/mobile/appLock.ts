@@ -57,7 +57,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "Se déconnecter d’OpenBot ?",
   "mobile.appLock.lock.signOutBody":
     "Cela supprime le verrouillage de l’app et vous déconnecte sur ce téléphone. Reconnectez-vous en scannant un nouveau code depuis OpenBot sur votre ordinateur.",
-  "mobile.appLock.lock.signedOut": "Trop de PIN incorrects. OpenBot vous a déconnecté sur ce téléphone.",
   "mobile.appLock.lock.delete": "Effacer le chiffre",
   "mobile.appLock.lock.progress": {
     one: "{count} chiffre sur 4 saisi",

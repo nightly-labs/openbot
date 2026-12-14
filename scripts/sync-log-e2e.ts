@@ -12,6 +12,7 @@ import {
   type ChannelMessage,
   type ConversationMessage,
   decodeChannelPage,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -22,6 +23,10 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import {
+  AGENT_THREAD_PAGES_CAPABILITY,
+  AGENT_THREAD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import {
   encodeTeamCapabilitiesV10,
@@ -55,6 +60,7 @@ import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
+import { AgentThreadStore } from "../src/backend/agent-threads/agent-thread-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -75,6 +81,7 @@ const CAPABILITIES = [
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   AGENT_HIDDEN_CAPABILITY,
+  AGENT_THREAD_PAGES_CAPABILITY,
   MESSAGE_DELETE_CAPABILITY,
   TEAM_CONVERSATION_UNREAD_CAPABILITY,
   TEAM_HISTORY_EXTENT_CAPABILITY,
@@ -444,14 +451,14 @@ function sameAsHttp<Entity>(spec: SyncLogSpec<Entity>, rows: readonly SyncLogRow
 async function call(
   method: string,
   path: string,
-  input: { token?: string; body?: unknown } = {},
+  input: { token?: string; body?: unknown; capabilities?: string[] } = {},
 ): Promise<{ status: number; body: unknown }> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
     [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
   };
-  const lists = encodeTeamCapabilitiesV10(CAPABILITIES);
+  const lists = encodeTeamCapabilitiesV10(input.capabilities ?? CAPABILITIES);
   headers[TEAM_CAPABILITIES_HEADER] = lists.capabilities.join(",");
   if (lists.absent.length) headers[TEAM_ABSENT_CAPABILITIES_HEADER] = lists.absent.join(",");
   if (input.body !== undefined) headers["Content-Type"] = "application/json";
@@ -593,6 +600,7 @@ try {
   const visibleAgent = await createAgent("Visible");
   const hiddenAgent = await createAgent("Hidden");
   const spareAgent = await createAgent("Spare");
+  const historyAgent = await createAgent("History");
   const bulkAgent = await createAgent("Bulk");
   const queueAgent = await createAgent("Queue");
   const service = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
@@ -624,6 +632,7 @@ try {
   server = new TeamApiServer({
     store: team,
     agents: service,
+    agentTasks: service,
     mailbox,
     browser: teamBrowser,
     sidebarLayout: sidebar,
@@ -702,6 +711,102 @@ try {
     },
     () => ({ agentMessages: 6, channelMessages: CHANNEL_SEED }),
   );
+
+  await step("Side thread pages skip hidden markers and keep a complete turn.", async () => {
+    const agentId = visibleAgent.id;
+    const { taskId, threadId } = new AgentThreadStore(database).create({
+      agentId,
+      origin: "user",
+      title: "History",
+      titleSource: "auto",
+    });
+    database.persistConversationChanges({
+      agentId,
+      threadId,
+      activeTurnId: null,
+      eventType: "conversation.sync-log-e2e",
+      changedMessages: [
+        message("quiet", "assistant", 0, "Quiet answer.", undefined, ROUTINE_QUIET_ANSWER_ITEM_TYPE),
+        message("first", "user", 1, "First question.", "first-turn"),
+        message("second", "assistant", 2, "First answer.", "first-turn"),
+        message("third", "user", 3, "Second question."),
+        message("last", "assistant", 4, "Second answer."),
+      ],
+    });
+    const read = async (beforeMessageId: string, limit: number) => {
+      const input = { agentId, taskId, beforeMessageId, limit };
+      const remote = await ok("POST", AGENT_THREAD_PAGES_ROUTES.readOlder, memberToken, input);
+      const local = service.readTaskPage(input, { excludeRoutineQuietAnswers: true });
+      assert.deepEqual(remote, local);
+      return local;
+    };
+    assert.equal((await read("missing", 0)).hasOlder, false);
+    assert.equal((await read("first", 0)).hasOlder, false);
+    assert.equal(service.readTaskPage({ agentId, taskId, beforeMessageId: "first", limit: 0 }).hasOlder, true);
+    const check = await read("last", 0);
+    assert.equal(check.hasOlder, true);
+    assert.deepEqual(check.conversation.messages, []);
+    const recent = await read("last", 1);
+    assert.equal(recent.hasOlder, true);
+    assert.deepEqual(
+      recent.conversation.messages.map((row) => row.id),
+      ["third"],
+    );
+    const oldest = await read("third", 1);
+    assert.equal(oldest.hasOlder, false);
+    assert.deepEqual(
+      oldest.conversation.messages.map((row) => row.id),
+      ["first", "second"],
+    );
+    const around = service.readTaskAround(
+      { agentId, taskId, messageId: "first", limit: 1 },
+      { excludeRoutineQuietAnswers: true },
+    );
+    assert.equal(around.hasOlder, false);
+    assert.equal(around.hasNewer, true);
+    return {
+      latestHasOlder: recent.hasOlder,
+      firstHasOlder: oldest.hasOlder,
+      firstTurn: oldest.conversation.messages.length,
+    };
+  });
+
+  await step("The sync metadata counts only messages that the member can see.", async () => {
+    const agentId = historyAgent.id;
+    writeAgentMessages(agentId, [
+      message("quiet-first", "assistant", 0, "Quiet answer.", undefined, ROUTINE_QUIET_ANSWER_ITEM_TYPE),
+      message("s1", "user", 1, "First question."),
+      message("s2", "user", 2, "Another question.", "spare-turn"),
+      message("s3", "assistant", 3, "Another answer.", "spare-turn"),
+    ]);
+    const socket = await openSync(memberToken, undefined, META_CAPABILITIES);
+    const window = await subscribeLog(socket, syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId), 1);
+    const meta = CONVERSATION_PAGE_META_SYNC_COLLECTION.decode(window.meta);
+    assert.equal(meta.messageCount, 3);
+    assert.equal(meta.oldestAt, at(1));
+    assert.deepEqual(
+      window.rows.map((row) => row.key),
+      ["s2", "s3"],
+    );
+    assert.ok(window.olderCursor);
+    const path = `${TEAM_API_ROUTES.agent.conversationPage(agentId)}?limit=1`;
+    const current = await ok("GET", path, memberToken);
+    const legacy = await call("GET", path, {
+      token: memberToken,
+      capabilities: CAPABILITIES.filter((capability) => capability !== TEAM_HISTORY_EXTENT_CAPABILITY),
+    });
+    assert.equal(legacy.status, 200);
+    const cursor = { hasOlder: true, olderCursor: window.olderCursor };
+    assert.deepEqual(record(legacy.body, "legacy page").pageInfo, cursor);
+    assert.deepEqual(current?.pageInfo, { ...cursor, olderCount: 1, oldestAt: at(1) });
+    const oldest = await olderPage(socket, syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId), window.olderCursor, 1);
+    assert.deepEqual(
+      oldest.rows.map((row) => row.key),
+      ["s1"],
+    );
+    assert.equal(oldest.olderCursor, null);
+    return { messageCount: meta.messageCount, oldestAt: meta.oldestAt };
+  });
 
   const live = await openSync(memberToken);
   const agentView = new LogView();

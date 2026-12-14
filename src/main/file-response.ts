@@ -154,16 +154,16 @@ export const fileResponse = Effect.fn("FileResponse.open")(function* (
         const pull = Effect.fn("FileResponse.read")(function* (
           controller: ReadableStreamDefaultController<Uint8Array>,
         ) {
-          const chunk = new Uint8Array(CHUNK_BYTES);
-          const length = Math.min(CHUNK_BYTES, end + 1 - position);
-          const { bytesRead } = yield* remoteCall(() => file.read(chunk, 0, length, position));
-          if (bytesRead === 0) {
+          const chunk = new Uint8Array(Math.min(CHUNK_BYTES, end + 1 - position));
+          const { bytesRead } = yield* remoteCall(() => file.read(chunk, 0, chunk.length, position));
+          if (bytesRead > 0) {
+            position += bytesRead;
+            controller.enqueue(chunk.subarray(0, bytesRead));
+          }
+          if (bytesRead === 0 || position > end) {
             controller.close();
             yield* close();
-            return;
           }
-          position += bytesRead;
-          controller.enqueue(chunk.subarray(0, bytesRead));
         });
         const body = new ReadableStream<Uint8Array>({
           pull: (controller) =>

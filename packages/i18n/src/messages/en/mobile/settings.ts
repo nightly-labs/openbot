@@ -215,7 +215,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.appearance.messageColorSaturation": "Saturation",
   "mobile.settings.appearance.messageColorLightness": "Lightness",
   "mobile.settings.appearance.messageColorFooter":
-    "With Agent color, your messages in an agent chat use the color of that agent. With Custom color, your messages in all chats use the color that you select. The text color changes so that it stays readable.",
+    "With Agent color, your messages in an agent chat use the color of that agent. With Custom color, your messages in all chats use the color that you select. The custom color is your account chat color: your other devices and the people on your servers see it too. The text color changes so that it stays readable.",
   "mobile.settings.appearance.bubbleStyle": "Bubble style",
   "mobile.settings.appearance.bubbleStyleSolid": "Solid",
   "mobile.settings.appearance.bubbleStyleTint": "Tint",
@@ -721,14 +721,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.server.removeFailed": "Could not remove the voice server.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot streams your speech to ElevenLabs with a single-use token, and ElevenLabs bills your account. The key stays on this phone.",
-  "mobile.settings.agents.title": "Agents",
-  "mobile.settings.agents.serversFooter":
-    "Choose a server. Only the servers where you are an owner or admin show here.",
   "mobile.settings.agents.offline": "Connect to this server to change its agent settings.",
   "mobile.settings.agents.loadFailed": "The agents could not be read.",
   "mobile.settings.agents.defaults": "Defaults",
-  "mobile.settings.agents.defaultsFooter": "Agents follow these defaults, unless you change them for an agent.",
-  "mobile.settings.agents.value": "Default: {value}",
   "mobile.settings.agents.on": "On",
   "mobile.settings.agents.off": "Off",
   "mobile.settings.agents.count": "{on} of {total} on",

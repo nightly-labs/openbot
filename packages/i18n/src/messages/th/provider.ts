@@ -370,6 +370,11 @@ export const messages = {
   "provider.settings.promptSuggestionsDescription":
     "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
   "provider.settings.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
+  "provider.settings.voice": "เสียง",
+  "provider.settings.voiceAudio": "ส่งเสียงเป็นไฟล์เสียง",
+  "provider.settings.voiceAudioDescription":
+    "ในการสนทนาด้วยเสียง โมเดลจะได้ยินเสียงที่คุณบันทึก ไม่ใช่แค่ข้อความถอดเสียง เสียงที่บันทึกจะส่งไปพร้อมข้อความถอดเสียง โมเดลจึงแก้ข้อผิดพลาดในข้อความถอดเสียงได้",
+  "provider.settings.voiceAudioLoadFailed": "โหลดการตั้งค่าเสียงของเซิร์ฟเวอร์นี้ไม่ได้",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "ใช้การตั้งค่า Claude Code ของฉัน",
   "provider.settings.claudeUserSetupDescription":
