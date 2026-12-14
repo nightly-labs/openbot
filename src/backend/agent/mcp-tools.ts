@@ -130,6 +130,7 @@ export interface AgentMcpServers {
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
   repairsToolLists(agentId: string): boolean;
+  repairsToolListOf(agentId: string, config: McpServerConfig): boolean;
   callTool(
     config: McpServerConfig,
     name: string,
@@ -222,6 +223,7 @@ export function mcpServersFromGateway(
     forAgent,
     allowsAgent,
     repairsToolLists: (agentId) => gateway.repairsToolLists(agentId),
+    repairsToolListOf: (agentId, config) => gateway.repairsToolListOf(agentId, config),
     callTool: (config, name, args, agentId) =>
       prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args, agentId).pipe(toToolFailure))),
   };
@@ -497,8 +499,20 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
 const LEFT_OUT_TOOLS_NEXT =
   "The server describes the input of the tools in leftOutTools in a form that Claude Code refuses, so OpenBot leaves them out and the other tools work. Tell the user that these tools stay unavailable until the maker of the server fixes them.";
 
-function toolRepairs(servers: AgentMcpServers, agentId: string | undefined, outcome: McpProbeOutcome) {
+const REFUSED_TOOLS_NEXT =
+  "Claude Code refuses the tool list of this server because of the tools in refusedTools, so no tool of this server loads in this chat. Tell the user that the maker of the server must fix these tools.";
+
+function toolRepairs(
+  servers: AgentMcpServers,
+  agentId: string | undefined,
+  config: McpServerConfig,
+  outcome: McpProbeOutcome,
+) {
   if (agentId === undefined || !servers.repairsToolLists(agentId)) return {};
+  if (!servers.repairsToolListOf(agentId, config)) {
+    const refused = [...(outcome.repairedTools ?? []), ...(outcome.droppedTools ?? [])];
+    return refused.length ? { refusedTools: refused, next: REFUSED_TOOLS_NEXT } : {};
+  }
   return {
     ...(outcome.repairedTools?.length ? { repairedTools: outcome.repairedTools } : {}),
     ...(outcome.droppedTools?.length ? { leftOutTools: outcome.droppedTools, next: LEFT_OUT_TOOLS_NEXT } : {}),
@@ -522,7 +536,7 @@ const report = Effect.fnUntraced(function* (
       tools: outcome.tools,
       ...(justSaved ? { appliesFrom: "the next turn of each agent" } : {}),
       ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : {}),
-      ...toolRepairs(servers, call.agentId, outcome),
+      ...toolRepairs(servers, call.agentId, saved, outcome),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);

@@ -253,6 +253,16 @@ try {
     });
   }
 
+  const stdio: McpServerConfig = { ...broken, id: "stdio-row", transport: "stdio", command: "node", url: "" };
+  const repairs = {
+    claudeBroken: gateway.repairsToolListOf("agent-claude", broken),
+    claudeHealthy: gateway.repairsToolListOf("agent-claude", good),
+    claudeStdio: gateway.repairsToolListOf("agent-claude", stdio),
+    codexBroken: gateway.repairsToolListOf("agent-codex", broken),
+  };
+  assert.deepEqual(repairs, { claudeBroken: true, claudeHealthy: false, claudeStdio: false, codexBroken: false });
+  checks.push({ name: "the test reports a repair only for a server that the gateway repairs", evidence: repairs });
+
   const codex = await runCauseEffect(gateway.endpoint(broken, "agent-codex"));
   assert("url" in codex && !codex.proxied && codex.url === broken.url);
   const healthy = await runCauseEffect(gateway.endpoint(good, "agent-claude"));

@@ -115,6 +115,8 @@ interface ToolListCheck {
   answerBy: number;
   until: number;
   answeredDirect: boolean;
+  previous: boolean;
+  refused?: boolean;
 }
 
 function toolListCheckKey(config: McpServerConfig): string {
@@ -223,6 +225,12 @@ export class McpGateway {
     return this.#agents().find((agent) => agent.id === agentId)?.provider === "claude";
   }
 
+  repairsToolListOf(agentId: string, config: McpServerConfig): boolean {
+    if (!this.repairsToolLists(agentId) || config.transport !== "http") return false;
+    if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID) return false;
+    return this.#proxied(config) || this.#repairRoutes.has(mcpOAuthProxyRoute(config.id, config.url));
+  }
+
   readonly #claudeRefusesToolList = Effect.fnUntraced(function* (
     this: McpGateway,
     config: McpServerConfig,
@@ -239,6 +247,7 @@ export class McpGateway {
             answerBy: Date.now() + TOOL_LIST_CHECK_WAIT_MS,
             until: Infinity,
             answeredDirect: false,
+            previous: known?.refused === true,
           };
     if (check !== known) {
       this.#toolListChecks.set(key, check);
@@ -260,9 +269,10 @@ export class McpGateway {
               return Deferred.interrupt(check.refuses);
             }
             const refuses = Exit.isSuccess(done) ? done.value : undefined;
+            check.refused = refuses ?? check.previous;
             check.until = Date.now() + (refuses === undefined ? TOOL_LIST_CHECK_RETRY_MS : TOOL_LIST_CHECK_KEEP_MS);
             if (refuses) this.#logger.warn("Claude Code refuses the tool list of an MCP server. OpenBot repairs it.");
-            const answered = Deferred.succeed(check.refuses, refuses === true);
+            const answered = Deferred.succeed(check.refuses, check.refused);
             if (!refuses || !check.answeredDirect) return answered;
             return answered.pipe(
               Effect.andThen(this.#hooks.refreshAllAgentRuntimes("after-background-work")),
@@ -275,6 +285,7 @@ export class McpGateway {
       );
     }
     if (Deferred.isDoneUnsafe(check.refuses)) return yield* Deferred.await(check.refuses);
+    if (check.previous) return true;
     const answer = yield* Deferred.await(check.refuses).pipe(
       Effect.timeoutOption(Math.max(0, check.answerBy - Date.now())),
     );
