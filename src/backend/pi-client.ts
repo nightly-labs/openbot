@@ -261,10 +261,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (message && this.provider !== "pi") {
       const provider = agentProviderName(this.provider);
       if (/^401\b/u.test(message)) return sourceText("error.provider.keyProviderRefused", { provider });
-      if (/^402\b/u.test(message) && /\bcan only afford\b/iu.test(message)) {
-        return sourceText("error.provider.keyProviderLowCredit", { provider });
+      if (/^402\b/u.test(message)) {
+        if (this.provider === "openrouter") return openRouterCreditError(message);
+        return /\bcan only afford\b/iu.test(message)
+          ? sourceText("error.provider.keyProviderLowCredit", { provider })
+          : sourceText("error.provider.keyProviderNoBalance", { provider });
       }
-      if (/^402\b/u.test(message)) return sourceText("error.provider.keyProviderNoBalance", { provider });
     }
     const refused = message === null ? null : /^403\b:?\s*([\s\S]*)$/u.exec(message);
     if (refused) {
@@ -1592,6 +1594,14 @@ function piRefusalReason(body: string): string | null {
   return reason.length <= PI_REFUSAL_REASON_LIMIT
     ? reason
     : `${reason.slice(0, PI_REFUSAL_REASON_LIMIT - 1).trimEnd()}…`;
+}
+
+function openRouterCreditError(message: string): string {
+  if (/\b(?:openrouter_in_flight_budget|in[- ]flight (?:spending )?budget)\b/iu.test(message))
+    return sourceText("error.provider.openrouterInFlightBudget");
+  if (/\b(?:openrouter_key_limit|key (?:spending |credit )?limit (?:exceeded|reached|exhausted))\b/iu.test(message))
+    return sourceText("error.provider.openrouterKeyLimit");
+  return sourceText("error.provider.openrouterCreditLimit");
 }
 
 function piFailureCause(message: string | null): CauseCode {
