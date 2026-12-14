@@ -1,5 +1,5 @@
 import type { RoutineSchedule } from "@openbot/contracts/ipc";
-import { isEventRoutine, routineScheduleOf } from "./routine-summary";
+import { routineActiveSaveInput } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 
 export const AGENT_CHECK_IN_INSTRUCTION = [
@@ -23,24 +23,6 @@ export function agentCheckInOn(routines: readonly RoutineEditorRecord[]): boolea
   return routines.some((routine) => routine.active && isAgentCheckIn(routine));
 }
 
-async function resumeCheckIn(port: RoutinesPort, routine: RoutineEditorRecord): Promise<void> {
-  const schedule = routineScheduleOf(routine);
-  await port.save({
-    routineId: routine.id,
-    name: routine.name,
-    instruction: routine.instruction,
-    active: true,
-    timezone: routine.timezone,
-    schedule,
-    trigger:
-      isEventRoutine(routine) && routine.trigger.kind === "webhook"
-        ? { kind: "webhook", eventType: routine.trigger.eventType, filters: routine.trigger.filters }
-        : { kind: "schedule", schedule },
-    ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
-    ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
-  });
-}
-
 export async function setAgentCheckIn(port: RoutinesPort, on: boolean, name: string): Promise<void> {
   const checkIns = (await port.list()).filter(isAgentCheckIn);
   if (!on) {
@@ -50,7 +32,7 @@ export async function setAgentCheckIn(port: RoutinesPort, on: boolean, name: str
   if (checkIns.some((routine) => routine.active)) return;
   const [paused] = checkIns;
   if (paused) {
-    await resumeCheckIn(port, paused);
+    await port.save(routineActiveSaveInput(paused, true));
     return;
   }
   await port.save({
