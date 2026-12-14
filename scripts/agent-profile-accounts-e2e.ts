@@ -42,6 +42,10 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
+const { CentralAuthManager } = await import("../src/main/central-auth-manager");
+const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
+const { localSkillTools } = await import("../src/main/local-skill-tools");
+const { SkillMarketplaceService } = await import("../src/main/skill-marketplace-service");
 
 const CALL_MARK = "PROFILE-CALL";
 const HOLD_MARK = "PROFILE-HOLD";
@@ -194,6 +198,7 @@ interface ProfileToolBody {
     endpoints: { id: string; name: string; provider: string; models: string[]; message?: string }[];
   };
   updated?: number;
+  skills?: { skillId: string; location?: string; problem?: string }[];
 }
 
 const report: {
@@ -274,6 +279,18 @@ await runCauseEffect(accounts.rename("codex", second.id, "Team B"));
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+const skillService = new SkillMarketplaceService(
+  new CentralAuthManager({
+    apiUrl: "https://example.invalid",
+    storagePath: join(root, "auth.json"),
+    canPersist: () => false,
+    encrypt: (value) => Buffer.from(value),
+    decrypt: (value) => value.toString("utf8"),
+  }),
+  () => store.list(),
+  () => Effect.void,
+  new LocalSkillLibrary(join(root, "skill-library"), () => store.list()),
+);
 const agents = new AgentService({
   store,
   mailbox,
@@ -282,6 +299,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: { ...NO_PROVIDER_CREDENTIALS, customProviders: () => [ENDPOINT] },
+  localSkillTools: () => localSkillTools(skillService),
 });
 
 const idle = (agentId: string) =>
@@ -471,6 +489,17 @@ try {
     created.text,
   );
 
+  const workerWorkspace = storedAgent(worker.id).workspacePath;
+  for (const { folder, name } of [
+    { folder: ".agents/skills", name: "old-name" },
+    { folder: ".claude/skills", name: "two-copies" },
+  ]) {
+    mkdirSync(join(workerWorkspace, folder, "two-copies"), { recursive: true });
+    writeFileSync(
+      join(workerWorkspace, folder, "two-copies", "SKILL.md"),
+      `---\nname: ${name}\ndescription: A skill in two folders.\n---\nBody.\n`,
+    );
+  }
   const read = await callTool("read worker", coordinator.id, "read_agent", { agentId: worker.id });
   pass(
     "read_agent returns the account and the backup models",
@@ -478,6 +507,12 @@ try {
       read.body.backupModels?.automatic === true &&
       read.body.backupModels.order.map((choice) => choice.providerAccountId).join(",") === `default,${second.id}` &&
       read.body.usageLimitReturn === null,
+    read.text,
+  );
+  const twoCopies = read.body?.skills?.find((skill) => skill.skillId === "workspace:two-copies");
+  pass(
+    "read_agent names the checked copy of a skill that is in two folders",
+    twoCopies?.location === ".agents/skills/two-copies" && twoCopies.problem !== undefined,
     read.text,
   );
 

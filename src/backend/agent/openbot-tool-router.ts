@@ -2407,6 +2407,7 @@ export class OpenBotToolRouter {
           state: skill.state,
           installedVersion: skill.installedVersion,
           ...(skill.problem ? { problem: skill.problem } : {}),
+          ...(skill.location ? { location: skill.location } : {}),
         }));
       }),
     );
