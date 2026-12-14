@@ -569,13 +569,13 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   }
 
   async function retryKeptRecording(recording: KeptVoiceRecording | null = keptRecording()): Promise<void> {
-    const kept = keptRecording();
-    if (!kept || kept !== recording) return;
+    const kept = recording;
+    if (!kept) return;
     if (deps.voicePhase() !== "idle") {
       if (kept.threadKey !== undefined) deps.thread?.reportError(kept.message, () => void retryKeptRecording(kept));
       return;
     }
-    setKeptRecording(null);
+    if (keptRecording() === kept) setKeptRecording(null);
     const { target, threadKey } = kept;
     if (threadKey === undefined) deps.clearConversationError(target);
     deps.setVoiceThreadKey(threadKey);
@@ -600,7 +600,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         const draft = current[key] ?? EMPTY_DRAFT;
         return { ...current, [key]: { ...draft, text: appendVoiceTranscript(draft.text, text) } };
       });
-      deps.setComposerFocusRequest((current) => current + 1);
+      if (conversationOwnerId(deps.props) === target.agentId && (deps.props.server?.id ?? "local") === target.serverId)
+        deps.setComposerFocusRequest((current) => current + 1);
     } finally {
       if (!resources.voiceDisposed) deps.setVoicePhase("idle");
     }
