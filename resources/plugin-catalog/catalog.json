@@ -333,6 +333,12 @@
       "detailSha256": "e805bf80072abe0a87728991ac49dd29b379f7aaaa62a58e6c70e4bdf2de96f1"
     },
     {
+      "slug": "warden",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4daec03050d030e5247018fb370aa3c6d1a5d3f8c9679a560ca5d00afd3c73a8"
+    },
+    {
       "slug": "robinhood",
       "version": "1.0.0",
       "featured": false,

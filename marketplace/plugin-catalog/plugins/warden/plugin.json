@@ -1,0 +1,52 @@
+{
+  "slug": "warden",
+  "name": "Warden",
+  "tagline": "Token search, prices and swaps",
+  "description": "Warden lets agents find tokens, read trending lists and price charts, and quote swaps on Base, BNB Chain, Robinhood Chain, Arc and Solana, with no sign-in. When the wallet owner signs in to Warden through the browser, or pastes an agent key, agents can also read that wallet, prepare swaps for the owner to sign, and execute swaps once the owner turns on a hands-free session in Warden. Every wallet action needs the owner's approval in Warden first.",
+  "category": "data-analytics",
+  "creatorName": "Warden",
+  "iconUrl": "https://tokens.wardenprotocol.org/warden-icon-512.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-trending", "text": "What's trending on Base right now?" },
+    { "id": "prompt-quote", "text": "What would 100 USDC buy in ETH on Base right now?" },
+    { "id": "prompt-permissions", "text": "What can my agent do with my Warden wallet today?" }
+  ],
+  "apps": [
+    {
+      "id": "app-warden-mcp",
+      "name": "Warden",
+      "description": "Token search, trending lists, price charts and swap quotes with no sign-in, plus wallet reads and swaps after the owner connects, over one MCP server.",
+      "iconUrl": "https://tokens.wardenprotocol.org/warden-icon-512.png",
+      "server": {
+        "name": "warden",
+        "transport": "http",
+        "url": "https://tokens.wardenprotocol.org/mcp",
+        "auth": [
+          { "id": "warden-oauth", "kind": "link", "label": "Sign in" },
+          {
+            "id": "warden-key",
+            "kind": "key",
+            "label": "Agent key",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Agent key",
+                "header": "Authorization",
+                "prefix": "Bearer ",
+                "placeholder": "wk_…",
+                "hint": "Warden app → Portfolio → Agent access → Connect your agent"
+              }
+            ],
+            "docsUrl": "https://tokens.wardenprotocol.org/mcp",
+            "docsLabel": "Set up Warden MCP"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://tokens.wardenprotocol.org/mcp",
+  "privacyPolicyUrl": "https://wardenprotocol.org/privacy-policy",
+  "termsUrl": "https://tokens.wardenprotocol.org/terms"
+}
