@@ -789,6 +789,12 @@
       "detailSha256": "24a981d12b27a27cb90993dd5f8b39c6d29c0fa4679aeb622d34d1ea8a7f765f"
     },
     {
+      "slug": "indiecrm",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bbf310b84c3919fa40e992d4271dcabdfe0da0611557b5deab165b56195f6e8e"
+    },
+    {
       "slug": "freee",
       "version": "1.0.0",
       "featured": false,

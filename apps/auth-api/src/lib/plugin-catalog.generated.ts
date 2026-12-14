@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "60c0b771ba803e43f47e06154cec1afdb1c7cc0e5ffceec3c4bc1fda90310d55",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -805,6 +805,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "24a981d12b27a27cb90993dd5f8b39c6d29c0fa4679aeb622d34d1ea8a7f765f",
+    },
+    {
+      slug: "indiecrm",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "bbf310b84c3919fa40e992d4271dcabdfe0da0611557b5deab165b56195f6e8e",
     },
     {
       slug: "freee",
@@ -6458,6 +6464,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.folk.app",
     privacyPolicyUrl: "https://www.folk.app/privacy-policy",
     termsUrl: "https://www.folk.app/terms-of-use",
+    skills: [],
+  },
+  indiecrm: {
+    slug: "indiecrm",
+    name: "IndieCRM",
+    tagline: "Sales pipeline and contacts",
+    description:
+      "Review your IndieCRM pipeline, find saved contacts and companies, create or move deals, and record notes, calls, emails and meeting activities. Sign in with your IndieCRM account and choose a workspace you can access. Recording an email or meeting activity does not send a message or schedule a meeting. Lead research requires access to the New leads private beta.",
+    category: "productivity",
+    creatorName: "Daniel Sinewe",
+    iconUrl: "https://indiecrm.app/brand/indiecrm-connect.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-workspaces", text: "Which IndieCRM workspaces can I access?" },
+      {
+        id: "prompt-pipeline",
+        text: "Review the open deals in my IndieCRM workspace and suggest a next step for each.",
+      },
+      { id: "prompt-contact", text: "Find a saved contact by name in my IndieCRM workspace." },
+    ],
+    apps: [
+      {
+        id: "app-indiecrm-mcp",
+        name: "IndieCRM",
+        description:
+          "Your sales pipeline, saved contacts, companies, deals and activities through IndieCRM’s hosted MCP server.",
+        iconUrl: "https://indiecrm.app/brand/indiecrm-connect.png",
+        server: {
+          name: "indiecrm",
+          transport: "http",
+          url: "https://indiecrm.app/mcp",
+          auth: [{ id: "indiecrm-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://indiecrm.app/plugin",
+    privacyPolicyUrl: "https://indiecrm.app/privacy",
+    termsUrl: "https://indiecrm.app/terms",
     skills: [],
   },
   freee: {

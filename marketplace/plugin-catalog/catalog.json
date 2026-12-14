@@ -134,6 +134,7 @@
     "fireflies",
     "floot",
     "folk",
+    "indiecrm",
     "freee",
     "futu",
     "gitbook",
@@ -271,5 +272,10 @@
     "zapier",
     "zoominfo"
   ],
-  "featured": ["aave", "canva", "notion", "figma"]
+  "featured": [
+    "aave",
+    "canva",
+    "notion",
+    "figma"
+  ]
 }
