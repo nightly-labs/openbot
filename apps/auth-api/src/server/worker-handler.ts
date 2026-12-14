@@ -317,12 +317,15 @@ export function createWorkerHandler(
                 }),
               ),
             );
+            result.remoteSessions += yield* pruneHostRemoteSessions(hostTruth, now);
           }
           return result;
         }
         yield* pruneExpiredRemoteSessions(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Remote session retention failed."))),
         );
+        const hostTruth = hostD1WriteTruth(bindings);
+        if (hostTruth) yield* pruneHostRemoteSessions(hostTruth, now);
         return null;
       });
       const [retention, sites] = await runApiEffect(
@@ -474,13 +477,25 @@ function tickAnalytics(bindings: AnalyticsBindings) {
   return { analytics, flush: Effect.suspend(() => Effect.all(sends, { concurrency: "unbounded", discard: true })) };
 }
 
+function pruneHostRemoteSessions(hostTruth: D1Database, now: number) {
+  return pruneExpiredRemoteSessions(hostTruth, now).pipe(
+    Effect.catch(() =>
+      Effect.sync(() => {
+        console.warn("Host remote session retention failed.");
+        return 0;
+      }),
+    ),
+  );
+}
+
 const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
-  bindings: AnalyticsBindings & { MEDIA_GATEWAY?: Fetcher | undefined },
+  bindings: AnalyticsBindings & HostD1ModeBindings & { MEDIA_GATEWAY?: Fetcher | undefined },
   now: number,
 ) {
   const { analytics, flush } = tickAnalytics(bindings);
   const result = yield* new CreditMediaService({
     database: bindings.DB,
+    hosts: hostD1Rows(bindings),
     billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => now,
@@ -494,12 +509,13 @@ const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
 });
 
 const tickCreditGrants = Effect.fn("CreditGrants.tick")(function* (
-  bindings: AnalyticsBindings & Pick<WorkerBindings, "TOKEN_OWNER_READS">,
+  bindings: AnalyticsBindings & HostD1ModeBindings & Pick<WorkerBindings, "TOKEN_OWNER_READS">,
   now: number,
 ) {
   const { analytics, flush } = tickAnalytics(bindings);
   const result = yield* new CreditGrants({
     database: bindings.DB,
+    hosts: hostD1Rows(bindings),
     billing: billingD1(bindings),
     now: () => now,
     analytics,
