@@ -154,7 +154,7 @@
   font-size: clamp(var(--openbot-text-xs), 7cqw, var(--openbot-text-sm));
 }
 
-.openbot-chart-radial-legend {
+.openbot-chart .openbot-chart-radial-legend {
   display: grid;
   flex: 1 1 0;
   max-width: 340px;
@@ -163,6 +163,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.openbot-chart .openbot-chart-radial-legend > li {
+  margin: 0;
 }
 
 .openbot-chart-radial-legend.is-fitted {

@@ -1,4 +1,5 @@
 import "./extension.css";
+import { ChatChartProvider } from "@openbot/charts/chat-chart-provider";
 import { formatLocale, loadLocale, localeDirection, resolveLocale } from "@openbot/i18n";
 import { TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
@@ -24,7 +25,13 @@ await loadLocale(locale).catch(() => undefined);
 render(
   () => (
     <TextProvider locale={locale} formatLocale={formatLocale("system", navigator.language)}>
-      {microphonePage ? <MicrophonePage /> : <App />}
+      {microphonePage ? (
+        <MicrophonePage />
+      ) : (
+        <ChatChartProvider>
+          <App />
+        </ChatChartProvider>
+      )}
     </TextProvider>
   ),
   root,
