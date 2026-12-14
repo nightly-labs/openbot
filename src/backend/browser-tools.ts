@@ -18,6 +18,7 @@ import {
   BROWSER_FILL_FIELDS_MAX_TEXT_BYTES,
   BROWSER_FILL_FIELDS_MAX_TIMEOUT_MS,
 } from "./browser-fill-fields";
+import { formatBrowserToolArgumentFailure } from "./browser-tool-errors";
 import { repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "./password-vault";
 
@@ -97,7 +98,7 @@ function browserTool<const Name extends string, Shape extends z.ZodRawShape>(def
     schema,
     parse(value: unknown) {
       const result = schema.safeParse(value);
-      if (!result.success) throw new Error(`Invalid browser tool arguments: ${z.prettifyError(result.error)}`);
+      if (!result.success) throw formatBrowserToolArgumentFailure(definition.name, value, result.error);
       return { tool: definition.name, args: result.data };
     },
   };
