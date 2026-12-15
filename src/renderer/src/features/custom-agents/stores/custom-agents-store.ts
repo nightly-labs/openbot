@@ -65,12 +65,14 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
       apply(result.agents, from);
       return result.restart;
     } finally {
-      changesRunning -= 1;
+      if (from === generation) changesRunning -= 1;
     }
   }
 
   function resetCustomAgents(): void {
     generation += 1;
+    changesStarted = 0;
+    changesRunning = 0;
     setState((current) => {
       current.agents = [];
       current.loaded = false;
