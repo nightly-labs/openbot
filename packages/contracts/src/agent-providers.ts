@@ -632,6 +632,17 @@ export function isKeyOnlyProvider(provider: AgentProviderRef): provider is KeyOn
   return isOneOf(KEY_ONLY_PROVIDERS, provider);
 }
 
+export const PROMPT_SUGGESTION_PROVIDERS = [
+  "claude",
+  "codex",
+  "pi",
+  ...KEY_ONLY_PROVIDERS,
+] as const satisfies readonly AgentProviderId[];
+
+export function suggestsNextMessage(provider: AgentProviderRef): boolean {
+  return isOneOf(PROMPT_SUGGESTION_PROVIDERS, provider);
+}
+
 export function pasteCodeSignInSupported(platform: string): boolean {
   return platform === "linux";
 }
