@@ -1,6 +1,13 @@
 name: Desktop Native Windows
 
 on:
+  push:
+    branches:
+      - feat/desktop-native-rust
+    paths:
+      - "apps/desktop-native/**"
+      - "apps/web/**"
+      - ".github/workflows/desktop-native-windows.yml"
   workflow_dispatch:
 
 jobs:
