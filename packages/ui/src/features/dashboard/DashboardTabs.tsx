@@ -13,6 +13,7 @@ export interface DashboardPageTabs {
   ids: readonly string[];
   onClose: (view: string) => void;
   onCloseOthers: (view: string) => void;
+  onCloseLeft: (view: string) => void;
   onCloseRight: (view: string) => void;
   onMove: (view: string, index: number) => void;
 }
@@ -55,6 +56,7 @@ export function DashboardTabs(props: {
         onNew={() => undefined}
         onClose={(view) => props.control?.onClose(view)}
         onCloseOthers={(view) => props.control?.onCloseOthers(view)}
+        onCloseToTheLeft={(view) => props.control?.onCloseLeft(view)}
         onCloseToTheRight={(view) => props.control?.onCloseRight(view)}
         onMove={(view, index) => props.control?.onMove(view, index)}
         onRestore={props.onSelect}

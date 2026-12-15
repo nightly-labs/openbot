@@ -89,6 +89,23 @@ export const messages = {
     "O OpenBot não pode usar este tipo de chave de acesso. Tente outra chave de acesso.",
   "sitePage.nearSign.failure.tooLarge": "A assinatura é grande demais para enviar ao OpenBot.",
   "sitePage.nearSign.failure.failed": "A assinatura não foi concluída. Tente novamente.",
+  "sitePage.humanCheck.pageTitle": "Confirme que você é uma pessoa",
+  "sitePage.humanCheck.eyebrow": "Código de acesso",
+  "sitePage.humanCheck.loading": "Carregando a verificação",
+  "sitePage.humanCheck.intro":
+    "Conclua a verificação abaixo. Depois o OpenBot poderá enviar mais um código de acesso para o seu e-mail.",
+  "sitePage.humanCheck.working": "Verificando…",
+  "sitePage.humanCheck.doneTitle": "Verificação concluída",
+  "sitePage.humanCheck.doneBody":
+    "Volte ao OpenBot e selecione Enviar código novamente. Verifique também a pasta de spam.",
+  "sitePage.humanCheck.failed": "A verificação não foi aprovada. Tente novamente.",
+  "sitePage.humanCheck.expiredTitle": "Este link não funciona",
+  "sitePage.humanCheck.expiredBody": "Volte ao OpenBot e envie um código novamente para receber um novo link.",
+  "sitePage.humanCheck.limitTitle": "Sem mais verificações hoje",
+  "sitePage.humanCheck.limitBody":
+    "Você usou todas as verificações deste e-mail hoje. Tente novamente amanhã ou use outro e-mail.",
+  "sitePage.humanCheck.unavailableTitle": "A verificação não está disponível",
+  "sitePage.humanCheck.unavailableBody": "Tente novamente em alguns minutos.",
   "sitePage.report.pageTitle": "Denunciar um site hospedado — OpenBot",
   "sitePage.report.title": "Denunciar um site hospedado",
   "sitePage.report.intro": "Envie uma denúncia sobre conteúdo prejudicial ou ilegal em um endereço openbot.site.",

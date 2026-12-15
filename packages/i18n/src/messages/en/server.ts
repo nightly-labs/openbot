@@ -943,6 +943,8 @@ export const messages = defineMessages("server", {
   "server.settings.computerAccess": "Share this computer with agents",
   "server.settings.computerAccessDescription":
     "Agents on this server can then run commands, read and write files, open pages and take screenshots on this computer when you ask them. Only your own messages can use it, and only while OpenBot is open here.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Agents on this server can then run commands, read and write files, open pages, take screenshots and use your apps with the mouse and keyboard through Computer Use on this computer when you ask them. Only your own messages can use it, and only while OpenBot is open here.",
   "server.settings.computerAccessMode": "Approval",
   "server.settings.computerAccessAsk": "Ask each time",
   "server.settings.computerAccessFull": "Full access",
@@ -961,6 +963,7 @@ export const messages = defineMessages("server", {
   "server.computer.approve.open": "Open {target}",
   "server.computer.approve.screenshot": "Take a screenshot of the main display",
   "server.computer.approve.rename": "Rename this computer to {name}",
+  "server.computer.approve.computerUse": "Use the mouse, keyboard and screen of this computer: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Deny",
   "server.computer.approve.allow": "Allow",
   "server.computer.approve.always": "Always allow this agent",

@@ -611,6 +611,7 @@ export interface CreditServerWallet {
   name: string;
   role: CreditServerRole;
   balance: number;
+  personalCredits?: true;
   expiring?: CreditExpiring;
 }
 
@@ -622,6 +623,34 @@ export interface CreditsState {
   servers: CreditServerWallet[];
   expiring?: CreditExpiring;
   welcome?: number;
+}
+
+export function personalCreditServer(credits: CreditsState): CreditServerWallet | null {
+  const [server] = credits.servers;
+  return credits.servers.length === 1 && server?.role === "owner" && server.personalCredits ? server : null;
+}
+
+export function primaryCreditServer(credits: CreditsState): CreditServerWallet | null {
+  const server = personalCreditServer(credits);
+  return server && credits.balance === 0 && server.balance > 0 ? server : null;
+}
+
+export interface ServerCreditBalances {
+  server: number;
+  personal: number | null;
+}
+
+export function serverCreditBalances(credits: CreditsState, server: CreditServerWallet): ServerCreditBalances {
+  return {
+    server: server.balance,
+    personal: personalCreditServer(credits)?.serverId === server.serverId ? creditsMovable(credits) : null,
+  };
+}
+
+export function hasSingleCreditBalance(credits: CreditsState): boolean {
+  if (!credits.servers.length) return true;
+  const server = personalCreditServer(credits);
+  return server !== null && (server.balance === 0 || credits.balance === 0);
 }
 
 export const CREDITS_UNAVAILABLE_STATE: CreditsState = {
@@ -715,6 +744,7 @@ function parseServerWallet(value: unknown): CreditServerWallet | null {
     role: value.role,
     balance: value.balance,
   };
+  if (wallet.role === "owner" && value.personalCredits === true) wallet.personalCredits = true;
   const expiring = parseExpiring(value.expiring);
   if (expiring) wallet.expiring = expiring;
   return wallet;

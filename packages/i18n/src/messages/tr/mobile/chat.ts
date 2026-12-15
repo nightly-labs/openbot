@@ -608,6 +608,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "Bu turdaki her düşünceyi gösterir",
   "mobile.chat.thinking.empty": "Bu tur için gösterilecek düşünce yok.",
   "mobile.chat.thinking.latest": "En yeni",
+  "mobile.chat.thinking.showError": "Hatayı göster",
+  "mobile.chat.thinking.hideError": "Hatayı gizle",
   "mobile.chat.history.loadingOlder": "Eski mesajlar yükleniyor…",
   "mobile.chat.history.connecting": "Sunucuyla bağlantı kuruluyor",
   "mobile.chat.history.loading": "Sohbet geçmişi getiriliyor",

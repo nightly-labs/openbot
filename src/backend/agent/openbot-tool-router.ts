@@ -335,6 +335,7 @@ import {
 } from "./setting-links";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
+import { keepTeammateApprovals, teammateLimits } from "./teammate-limits";
 import { isDynamicToolCall } from "./thread-items";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import {
@@ -2371,10 +2372,6 @@ export class OpenBotToolRouter {
     return agent;
   }
 
-  #computerUseOnlyInOwnChat(executionThreadId: string): boolean {
-    return this.#conversation.isTaskThread(executionThreadId) && !this.#tasks.isRoutineThreadId(executionThreadId);
-  }
-
   #peerAgents(senderAgentId: string): AgentSummary[] {
     return this.#hooks
       .listAgents()
@@ -2385,14 +2382,11 @@ export class OpenBotToolRouter {
     this: OpenBotToolRouter,
     agentId: string,
     senderAgentId: string,
-    executionThreadId: string,
   ) {
     const agent = yield* toolStep(() => this.#requireAgent(agentId, senderAgentId));
     const computerUse = agentComputerUseEnabled(agent);
     const mcpServers = agentMcpServers(this.#hooks.enabledMcpServers(agentId), computerUse);
     const computerUseReady = mcpServers.some((server) => server.id === COMPUTER_USE_MCP_SERVER_ID);
-    const computerUseOnlyInOwnChat =
-      computerUse && agentId === senderAgentId && this.#computerUseOnlyInOwnChat(executionThreadId);
     const computerUseMissing =
       computerUse && !computerUseReady
         ? (this.#hooks.computerUseMissingPermissions?.() ?? []).map((id) => MAC_PERMISSION_NAMES[id])
@@ -2442,7 +2436,6 @@ export class OpenBotToolRouter {
       permissionLevels: agentPermissionLevels(agent.provider, permissions),
       computerUse,
       ...(computerUse ? { computerUseReady } : {}),
-      ...(computerUseOnlyInOwnChat ? { computerUseInThisThread: false } : {}),
       ...(computerUseMissing.length > 0 ? { computerUseMissingPermissions: computerUseMissing } : {}),
       notifications: agent.notifications,
       ...this.#agentBrowserProfile(agent),
@@ -2875,11 +2868,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "read_agent") {
       const args = readAgentToolSchema.parse(params.arguments ?? {});
-      const payload = yield* this.#readAgent(
-        args.agentId ?? senderAgentId,
-        senderAgentId,
-        this.#conversation.publicThreadId(senderAgentId, params.threadId),
-      );
+      const payload = yield* this.#readAgent(args.agentId ?? senderAgentId, senderAgentId);
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 
@@ -4415,10 +4404,7 @@ export class OpenBotToolRouter {
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
       const sectionId = this.#sidebarLayout?.getSnapshot().agentAssignments[senderAgentId] ?? null;
-      const limits: Pick<UpdateAgentInput, "access" | "computerUse"> = {
-        ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
-        ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
-      };
+      const limits = teammateLimits(caller);
       const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
       const request: TeammateRequestSender = {
         agentId: senderAgentId,
@@ -4446,10 +4432,7 @@ export class OpenBotToolRouter {
           (agent) =>
             Effect.gen({ self: this }, function* () {
               if (assign) yield* assign(agent.id).pipe(toToolOperationFailed);
-              if (!this.#approvalAutomation.autoApproves(caller.id) && this.#approvalAutomation.autoApproves(agent.id))
-                yield* this.#approvalAutomation
-                  .set({ agentId: agent.id, autoApprove: false })
-                  .pipe(toToolOperationFailed);
+              yield* keepTeammateApprovals(this.#approvalAutomation, caller.id, agent.id).pipe(toToolOperationFailed);
               if (lateEffort !== undefined) {
                 const models = this.#hooks.listModels();
                 const model = models.find(

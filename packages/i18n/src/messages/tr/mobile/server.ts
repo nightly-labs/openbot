@@ -2005,7 +2005,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Sunucu bir ayda {limit} kullandığında Google uygulaması çağrıları {date} tarihine kadar durur.",
   "mobile.server.googleApps.limitOff":
-    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar sunucu kredilerini kullanır.",
+    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar kredileri kullanır.",
   "mobile.server.googleApps.limitInvalid": "0 ile {max} arasında bir tam sayı yazın.",
   "mobile.server.googleApps.appsSection": "Uygulamaya göre",
   "mobile.server.googleApps.app.gmail": "Gmail",

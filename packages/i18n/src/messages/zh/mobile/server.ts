@@ -1892,7 +1892,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "上限",
   "mobile.server.googleApps.creditsUnit": "积分",
   "mobile.server.googleApps.limitOn": "服务器一个月内用掉 {limit} 后，Google 应用调用会停止，直到 {date}。",
-  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会使用服务器积分，直到积分用完。",
+  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会在积分用完时停止。",
   "mobile.server.googleApps.limitInvalid": "请输入 0 到 {max} 之间的整数。",
   "mobile.server.googleApps.appsSection": "按应用",
   "mobile.server.googleApps.app.gmail": "Gmail",

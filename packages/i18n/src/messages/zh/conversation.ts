@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "话题名称",
   "conversation.threads.closeTab": "关闭标签页",
   "conversation.threads.closeOthers": "关闭其他标签页",
+  "conversation.threads.closeLeft": "关闭左侧标签页",
   "conversation.threads.closeRight": "关闭右侧标签页",
   "conversation.threads.toSide": "在聊天旁打开",
   "conversation.threads.toChat": "在聊天中打开",

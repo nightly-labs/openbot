@@ -2292,7 +2292,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.limitAmount": "Limit",
   "mobile.server.googleApps.creditsUnit": "credits",
   "mobile.server.googleApps.limitOn": "When the server uses {limit} in a month, Google app calls stop until {date}.",
-  "mobile.server.googleApps.limitOff": "No limit. Google app calls use server credits until no credits are left.",
+  "mobile.server.googleApps.limitOff": "No limit. Google app calls stop when you run out of credits.",
   "mobile.server.googleApps.limitInvalid": "Type a whole number from 0 to {max}.",
   "mobile.server.googleApps.appsSection": "By app",
   "mobile.server.googleApps.app.gmail": "Gmail",

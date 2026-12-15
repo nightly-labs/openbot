@@ -3,6 +3,7 @@ export {
   ArrowDownWideNarrow,
   ArrowLeft,
   ArrowLeftRight,
+  ArrowLeftToLine,
   ArrowRight,
   ArrowRightToLine,
   ArrowUp,

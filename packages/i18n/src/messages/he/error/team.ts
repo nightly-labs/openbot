@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "הנתיב לא נמצא.",
   "error.team.requestFailed": "הבקשה נכשלה.",
   "error.team.tooManySignInAttempts": "יותר מדי ניסיונות התחברות. אפשר לנסות שוב מאוחר יותר.",
+  "error.team.newAddressSignInLimit":
+    "לכתובת האימייל הזו עדיין אין חשבון OpenBot, ולכן היא מקבלת רק מעט קודי התחברות. אפשר לנסות שוב מאוחר יותר.",
   "error.team.clientUpdateRequired": "יש לעדכן את לקוח OpenBot הזה לפני ההתחברות למארח הזה.",
   "error.team.hostUpdateRequired": "יש לעדכן את OpenBot במארח לפני ההתחברות.",
   "error.team.serverSafeMode": "השרת הזה במצב בטוח כי OpenBot לא מופעל בו.",

@@ -84,6 +84,20 @@ export const messages = {
   "account.login.checkAgainIn": "In {time} erneut prüfen",
   "account.login.sendCode": "Anmeldecode senden",
   "account.login.tryAgainIn": "In {time} erneut versuchen",
+  "account.login.tryAgainInHours": {
+    one: "In {count} Stunde erneut versuchen",
+    other: "In {count} Stunden erneut versuchen",
+  },
+  "account.login.tryAgainInDays": {
+    one: "In {count} Tag erneut versuchen",
+    other: "In {count} Tagen erneut versuchen",
+  },
+  "account.login.humanCheck": "Bestätigen, dass Sie ein Mensch sind",
+  "account.login.humanCheckOpen": "Schließen Sie die Prüfung im neuen Fenster ab",
+  "account.login.humanCheckFailed": "Die Prüfung wurde nicht geöffnet. Versuchen Sie es erneut.",
+  "account.login.humanCheckHint":
+    "Keine Codes erhalten? Sehen Sie im Spam-Ordner nach. Oder schließen Sie eine kurze Prüfung ab, um einen weiteren Code zu erhalten.",
+  "account.login.spamHint": "Keinen Code erhalten? Sehen Sie im Spam- oder Junk-Ordner nach.",
   "account.login.checkingDelivery": "Zustellung wird geprüft…",
   "account.login.sendingCode": "Code wird gesendet…",
   "account.login.localData": "Deine Chats und Dateien bleiben auf dem Computer, auf dem OpenBot läuft.",

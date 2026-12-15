@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -9,6 +10,7 @@ import { normalizeAccountUsage, UsageReadFailed } from "../src/backend/agent/acc
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveAntigravityCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import type { ProcessLaunch, ProcessLaunchOptions } from "../src/backend/process-launch";
 import { type AccountRateLimitsReadResult, decodeAccountRateLimitsReadResult } from "../src/backend/protocol";
 import {
   NO_PROVIDER_CREDENTIALS,
@@ -284,6 +286,7 @@ interface Report {
   claudeOnly?: UsageCase;
   argonOnly?: UsageCase;
   providerVariables?: UsageCase;
+  launcher?: UsageCase & { launches: number };
   savedKey?: UsageCase;
   noToken?: UsageCase;
   signedOut?: UsageCase & { processStopped: boolean };
@@ -547,6 +550,24 @@ try {
     "provider variables do not replace the usage command's own sign-in settings",
   );
   assert.deepEqual(report.providerVariables.readings[0]?.rateLimits, gemini, "the read gives the usage");
+
+  process.env.GEMINI_HOME = (await signedInHome("launcher-gemini", FIRST)).home;
+  const usageLaunches: ProcessLaunchOptions[] = [];
+  const launchProcess: ProcessLaunch = (options) => {
+    if (options.args.some((arg) => arg === "/usage" || arg === "usage")) usageLaunches.push(options);
+    return spawn(options.command, [...options.args], {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsVerbatimArguments: options.windowsVerbatimArguments === true,
+    });
+  };
+  const launched = await readUsage(cli, "process launcher", [null], { ...NO_PROVIDER_CREDENTIALS, launchProcess });
+  report.launcher = { ...launched, launches: usageLaunches.length };
+  assert.equal(usageLaunches.length, 1, "the usage command starts through the process launcher");
+  assert.equal(launched.usageRuns.length, 1, "the launched usage command runs once");
+  assert.equal(launched.usageRuns[0]?.email, FIRST, "the launched usage command reads the account's own token");
+  assert.deepEqual(launched.readings[0]?.rateLimits, gemini, "the launched read gives the same usage");
 
   const keyed = await signedInHome("key-gemini", FIRST);
   process.env.GEMINI_HOME = keyed.home;

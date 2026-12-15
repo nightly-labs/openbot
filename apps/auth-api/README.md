@@ -86,10 +86,15 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
-When the server wallet does not have enough credits for a model with a welcome route, the hold uses
-the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
-member who asked, so each active member can use them. A user who is not an active member gets
-`credits_spend_member`.
+Each request uses one balance. The service tries the server balance first. If it is too low,
+a model with a welcome route can use the owner's welcome credits. The host does not send the
+member who asked, so each active member can use these credits.
+
+For media and Google Apps, the server can also use the original owner's paid credits if the owner
+has only one active membership and is the only active member of that server. A server that changed
+owners cannot use paid personal credits. The service checks the host database before each new hold. It never uses the cached server list to approve a payment.
+An owner charge keeps the server ID in `credit_holds.via_server_id`. Retries use the original
+hold. No transfer occurs.
 
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
@@ -306,7 +311,16 @@ before.
   address.
 - Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
   domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
-  one UTC day (`mail_recipient_days`).
+  one UTC day (`mail_recipient_days`). An address with no account gets 2 a day and 3 in 7 days.
+- With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, a refused code (`429`) also has
+  `error.humanCheckToken`, a signed value that expires after 1 hour. The desktop app opens
+  `/human-check#t=<token>` in its own window. The web client and the browser extension show
+  `/human-check?embed=true#t=<token>` in a frame in the sign-in form; the frame page posts
+  `{ type: "openbot-human-check", step, height }` to its parent. That page shows Cloudflare Turnstile and posts the answer to
+  `POST /v1/auth/human-check`, which allows one more code (`mail_recipient_days.human_checks`, at
+  most 3 a day). After a passed check, the clients ask for the code again. Without the secrets, the
+  429 has no token. Local development uses the Turnstile
+  test keys.
 - The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
   `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
   0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
