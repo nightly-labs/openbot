@@ -1,6 +1,6 @@
 ### Changed
 
-- Stopped channel tasks now share one row above the message box. Expand the row to review each task, continue selected tasks, or reassign them.
+- Stopped channel tasks and scheduled retries now share one row above the message box. Expand it to retry, pause, continue, or reassign a task.
 
 ### Added
 

@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon } from "@openbot/contracts/ipc";
+import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon, ChannelRetryRule } from "@openbot/contracts/ipc";
 import {
   Button,
   buttonVariants,
@@ -28,7 +28,6 @@ import { ChannelContextActions } from "@openbot/ui/features/channels/ChannelCont
 import { type ChannelFolders, ChannelFoldersRow } from "@openbot/ui/features/channels/ChannelFolders";
 import { ChannelMemberRow } from "@openbot/ui/features/channels/ChannelMemberRow";
 import { ChannelPictureEditor } from "@openbot/ui/features/channels/ChannelPictureEditor";
-import { ChannelRetryMenu } from "@openbot/ui/features/channels/ChannelStoppedTasks";
 import { ContentExitMotion } from "@openbot/ui/menu-motion";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, For, onSettled, Show } from "solid-js";
@@ -43,6 +42,8 @@ interface ChannelEditorProps {
   folders?: ChannelFolders | undefined;
   onOpenFolders: () => void;
 }
+
+const retryRules: ChannelRetryRule[] = ["wait", "backup", "lead"];
 
 export function ChannelEditor(props: ChannelEditorProps) {
   const channels = useChannels();
@@ -281,6 +282,11 @@ export function ChannelEditor(props: ChannelEditorProps) {
     });
   }
 
+  const retryLabel = (rule: ChannelRetryRule) => {
+    if (rule === "backup") return t("channel.retry.backup");
+    if (rule === "lead") return t("channel.retry.lead");
+    return t("channel.retry.wait");
+  };
   const retrySettings = () => {
     const current = channel();
     return current && channels.retrySettings(current);
@@ -380,7 +386,24 @@ export function ChannelEditor(props: ChannelEditorProps) {
       <Show when={retrySettings()}>
         {(settings) => (
           <SettingsField label={t("channel.retry.when")}>
-            <ChannelRetryMenu {...settings()} disabled={channels.state.pending} />
+            <Select<ChannelRetryRule>
+              options={retryRules}
+              optionDisabled={(rule) => rule === "lead" && !settings().hasLead}
+              value={settings().rule}
+              disabled={channels.state.pending}
+              onChange={(rule) => {
+                if (rule && rule !== settings().rule) void settings().onRule(rule);
+              }}
+              itemComponent={(item) => <SelectItem item={item.item}>{retryLabel(item.item.rawValue)}</SelectItem>}
+            >
+              <SelectTrigger aria-label={t("channel.retry.when")}>
+                <SelectValue<ChannelRetryRule>>{() => retryLabel(settings().rule)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent />
+            </Select>
+            <Show when={settings().rule !== "wait"}>
+              <span class="ui-field-limit">{t("channel.retry.cost")}</span>
+            </Show>
           </SettingsField>
         )}
       </Show>

@@ -1,4 +1,4 @@
-import type { ChannelRetryRule } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ComposerAgent } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
@@ -6,7 +6,7 @@ import { ChannelAvatar } from "@openbot/ui/features/channels/ChannelAvatar";
 import { type ChannelMessageWait, ChannelMessageWaitList } from "@openbot/ui/features/channels/ChannelMessageWaitList";
 import { ChannelStoppedTasks } from "@openbot/ui/features/channels/ChannelStoppedTasks";
 import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/AwaitingReplies";
-import { createSignal, Show, untrack } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { fn } from "storybook/test";
 import type { ConversationChannelSource } from "../src/features/conversation/conversation-types";
 import { StoryConversation } from "./conversation-story-support";
@@ -147,7 +147,6 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
       </Show>
     ),
     AboveComposer: () => {
-      const [rule, setRule] = createSignal<ChannelRetryRule>(untrack(() => props.scheduled) ? "backup" : "wait");
       const [resolved, setResolved] = createSignal<string[]>([]);
       const [paused, setPaused] = createSignal(false);
       const resolve = async (id: string) => {
@@ -166,7 +165,16 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
       const tasks = () =>
         [
           ...(props.stopped ?? []),
-          ...(paused() ? [{ ...pending, error: "The channel task stopped.", retry: undefined }] : []),
+          ...(paused()
+            ? [
+                {
+                  ...pending,
+                  state: "paused" as const,
+                  error: sourceText("error.backend.channelTaskStopped"),
+                  retry: undefined,
+                },
+              ]
+            : []),
         ]
           .filter((task) => !resolved().includes(task.id))
           .map((task) => ({ ...task, revision: 1 }));
@@ -176,15 +184,6 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
           agents={STORY_AGENTS}
           scheduled={scheduled()}
           activity={[...tasks(), ...scheduled()]}
-          settings={{
-            rule: rule(),
-            hasLead: true,
-            onRule: async (value) => {
-              setRule(value);
-              if (value === "wait" && scheduled().length) setPaused(true);
-              return true;
-            },
-          }}
           pending={false}
           members={members}
           name={agentName}

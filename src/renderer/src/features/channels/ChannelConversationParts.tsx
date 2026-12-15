@@ -275,7 +275,6 @@ export function ChannelAboveComposer(props: { channelId: string; limitWaits: Lim
             tasks={stoppedChannelTasks(current())}
             pending={channels.state.pending}
             agents={channels.agents()}
-            settings={channels.retrySettings(current().channel)}
             scheduled={scheduled(current())}
             activity={current()
               .tasks.filter((task) => task.retry || task.error)
