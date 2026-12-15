@@ -1474,7 +1474,7 @@ async function reportIceFailure(state: PeerState, connection: RTCPeerConnection)
     type: "ice-failed",
     peerId: state.id,
     side: state.role,
-    privateNetwork: state.privateNetwork,
+    ...(state.role === "host" ? { privateNetwork: state.privateNetwork } : {}),
     localCandidates: tallyIceCandidates(stats, "local-candidate"),
     remoteCandidates: tallyIceCandidates(stats, "remote-candidate"),
   });

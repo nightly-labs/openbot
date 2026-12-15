@@ -531,7 +531,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
       this.emit("path", message.peerId, message.path);
     } else if (message.type === "ice-failed" && message.localCandidates && message.remoteCandidates)
       logger.warn(
-        `WebRTC ${message.side ?? "unknown"} connection failed. Local candidates: ${iceCandidateTallyText(message.localCandidates)}. Remote candidates: ${iceCandidateTallyText(message.remoteCandidates)}. Private network: ${message.privateNetwork ? "on" : "off"}.`,
+        `WebRTC ${message.side ?? "unknown"} connection failed. Local candidates: ${iceCandidateTallyText(message.localCandidates)}. Remote candidates: ${iceCandidateTallyText(message.remoteCandidates)}.${message.privateNetwork === undefined ? "" : ` Private network: ${message.privateNetwork ? "on" : "off"}.`}`,
       );
     else if (message.type === "ice-candidate-error" && message.errorCode !== undefined)
       logger.warn(
