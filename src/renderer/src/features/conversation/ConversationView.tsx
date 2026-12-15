@@ -32,7 +32,7 @@ export function ConversationView(props: ConversationProps) {
     dropActive,
     filePreviewOpen,
     activeRightPanel,
-    sidePanelMaximized,
+    sidePanel,
     sidePanelOpen,
     sideSplits,
     handleChatSearchShortcut,
@@ -56,7 +56,7 @@ export function ConversationView(props: ConversationProps) {
     voicePhase,
     voiceLevels,
     voiceElapsedSeconds,
-    stopVoiceRecording,
+    submitComposer,
     cancelVoiceRecording,
   } = scope;
   const { t } = useText();
@@ -74,8 +74,7 @@ export function ConversationView(props: ConversationProps) {
     observer.observe(element);
     return () => observer.disconnect();
   });
-  const narrowSidePanel = () => sidePanelOpen() && sidePanelCoversChat(conversationWidth());
-  const sidePanelOverlays = () => narrowSidePanel() && !sidePanelMaximized();
+  const sidePanelOverlays = () => sidePanelOpen() && !sidePanel().maximized && sidePanelCoversChat(conversationWidth());
   const closeOverlaidSidePanel = () => {
     toggleSidePanel();
     focusComposer();
@@ -120,8 +119,7 @@ export function ConversationView(props: ConversationProps) {
             "conversation-drop-active": dropActive(),
             "browser-panel-active": sidePanelUsesBrowserWidth(),
             "side-panel-docked": sidePanelOpen(),
-            "side-panel-maximized": sidePanelMaximized(),
-            "side-panel-narrow": narrowSidePanel(),
+            "side-panel-maximized": sidePanelOpen() && sidePanel().maximized,
             "side-panel-overlay": sidePanelOverlays(),
             "side-panel-split": sideSplitsShown(),
           },
@@ -180,7 +178,8 @@ export function ConversationView(props: ConversationProps) {
               levels={voiceLevels()}
               elapsedSeconds={voiceElapsedSeconds()}
               onCancel={cancelVoiceRecording}
-              onFinish={stopVoiceRecording}
+              // A pause sends here too: this is the main composer while the workspace is covered.
+              onFinish={submitComposer}
             />
           </Portal>
         </Show>
