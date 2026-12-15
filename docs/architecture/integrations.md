@@ -1218,7 +1218,7 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   the command's time: `timeoutMs` (1 s to 10 min, default 2 min) for `run`, else 60 s.
 - **Tool** (`src/backend/agent/client-computer-tools.ts`). `user_computer` is an `openbot` tool
   (`openbot.tool_call`) with the actions `run`, `read_file`, `write_file`, `list_directory`, `open`,
-  `screenshot`, `list_machines` and `rename_machine`. Only a turn whose messages all come from one human
+  `screenshot`, `list_machines`, `rename_machine`, `computer_tools` and `computer_use`. Only a turn whose messages all come from one human
   member who shares a computer can use it; that turn gets a note in its prompt with the name, platform,
   home folder, shell and approval mode of each shared computer. `machine` (a name or an id) chooses the
   computer; it is necessary when the member shares more than one, and an unknown or shared name gives a
@@ -1248,6 +1248,30 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   other file types and does not read a binary file; a picture comes back as a JPEG. `list_directory` shows at most 1000 entries. `open` passes `http`, `https` and `mailto` links to
   the default browser and opens other targets as a path. `screenshot` captures the main display as a
   JPEG of at most 700,000 base64 characters. `~` and relative paths start at the home folder.
+- **Computer Use** (`client-computer-use-v1`). A desktop that has Computer Use running (the
+  `cua-driver` daemon, both macOS grants) and a host with the capability sends `computerUse: true` in
+  the presence. Then the tool has two more actions: `computer_tools` gives the names of the driver
+  tools, or the input schema of one tool, with no approval; `computer_use` sends `{ tool, arguments }`
+  (a name of at most 64 characters, arguments of at most 200,000 characters as JSON) and needs the
+  same approval as the other actions. The host refuses both with "not shared" for a computer without
+  the flag, because an older desktop cannot decode them. The desktop (`src/main/client-computer-use.ts`)
+  sends the call through the tap socket of the agent session `remote:<serverId>:<agentId>`, so the
+  member sees the agent cursor, the rim glow and the agent name and color (`agentColor` in the command
+  event) as for a local agent. In "Ask" mode, "Allow" covers one call, and "Always allow this agent"
+  covers the agent until sharing stops. The approval shows the tool name and the arguments as JSON,
+  with the same 1,500-character and hidden-character limits as `run`. One agent's calls run one at a
+  time on its session. The tray "Stop" item stops the agent and ends its session; the next call
+  asks again, also after "Always" and in "Full access" mode. The tools that change the driver, record
+  the screen or start a session are refused with no question. When Computer Use stops on the desktop,
+  all sessions end. A `get_window_state` picture is at most 1568 px on its long side and comes
+  back as a JPEG. The host waits 90 s for a `computer_use` command. The session ends after 5 minutes
+  with no call, or when sharing stops. After it sends the tool list, the desktop sends one
+  `list_windows` call to the driver in the background and discards the answer. The first full
+  `list_windows` of a driver process takes about 0.5 s, so the agent's first call then takes about
+  40 ms. It does not take a screenshot. The turn note names the tool `openbot.user_computer` and says
+  that `computer_tools` and `computer_use` are actions of it, not separate tools. Server Settings
+  shows a sharing description that mentions the mouse and keyboard only when the host has
+  `client-computer-use-v1`.
 
 The web client and the phone app cannot run commands on their device, so they do not share a computer.
 A message that the member sends from them can still use a computer that the same member shares
@@ -1260,3 +1284,7 @@ the Team API. `scripts/client-computer-e2e.ts` (`bun run test:client-computer`) 
 real client with the real shell and disk in a temporary folder, and checks the approval answers, file
 actions, the end of a process group at its deadline, full access, and the end of sharing during an
 open question. It writes `.openbot-build/client-computer-e2e/report.json`.
+`scripts/client-computer-use-e2e.ts` connects a real hub and client to the real `cua-driver` daemon
+and tap, and checks the presence flag, the tool list, a call through the agent tap session, the tray
+name and Stop, and the approval after a Stop. It writes
+`.openbot-build/client-computer-use-e2e/report.json`.
