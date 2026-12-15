@@ -4917,12 +4917,28 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId, voiceRecordingDraftId) => {
+                  onSendMessage={async (
+                    text,
+                    attachments,
+                    replyTo,
+                    target,
+                    clientMessageId,
+                    voiceRecordingDraftId,
+                    spoken,
+                  ) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId, voiceRecordingDraftId);
+                    return workspace.send(
+                      id,
+                      text,
+                      attachments,
+                      replyTo,
+                      clientMessageId,
+                      voiceRecordingDraftId,
+                      spoken,
+                    );
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

@@ -80,6 +80,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Esta conexión no admite colores de agentes.",
   "error.team.agentVoicesUnsupported": "Esta conexión no admite voces de agentes.",
   "error.team.voiceAudioUnsupported": "Esta conexión no puede enviar grabaciones de voz a los modelos.",
+  "error.team.spokenMessagesUnsupported": "Esta conexión no puede enviar mensajes desde una llamada de voz.",
   "error.team.chatColorsUnsupported": "Esta conexión no admite colores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexión no puede cambiar dónde se ejecuta una rutina.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexión no puede mostrar por qué una rutina está en pausa.",

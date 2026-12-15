@@ -81,7 +81,7 @@ function useSendToOutbox(target: (text: string) => OutboxTarget) {
   const targetRef = useRef(target);
   targetRef.current = target;
   return useCallback(
-    (text: string) => store.add(targetRef.current(text), { text, replyToMessageId: null, files: [] }),
+    (text: string) => store.add(targetRef.current(text), { text, replyToMessageId: null, files: [], spoken: true }),
     [store],
   );
 }

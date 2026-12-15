@@ -707,6 +707,7 @@ import { routeSkillLearning } from "./team-api/route-skill-learning";
 import { routeSkillLibrary } from "./team-api/route-skill-library";
 import { routeSkillSuggestionSave } from "./team-api/route-skill-suggestion-save";
 import { routeSkillsAdmin } from "./team-api/route-skills-admin";
+import { routeSpokenMessage } from "./team-api/route-spoken-message";
 import { routeStorage } from "./team-api/route-storage";
 import { routeTeam } from "./team-api/route-team";
 import { routeThreadMessageSearch } from "./team-api/route-thread-message-search";
@@ -1983,6 +1984,7 @@ export class TeamApiServer {
         return;
       if ((await routeVoiceMessageAudio(context, this.#options.agents, this.#options.admin, hidden)) === "handled")
         return;
+      if ((await routeSpokenMessage(context, this.#options.agents, this.#options.admin, hidden)) === "handled") return;
       if ((await routeChatHistory(context, this.#options.agents, this.#options.channels, hidden)) === "handled") return;
       if (
         (await routeChannelCompactAvailability(context, this.#options.agents, this.#options.channels, hidden)) ===

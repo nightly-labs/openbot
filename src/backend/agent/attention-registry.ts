@@ -145,6 +145,7 @@ import {
   promptQuestionsProblem,
   promptResolution,
   questionPromptText,
+  SPOKEN_TURN_PROMPT_NOTE,
   uiBlockPromptResult,
   userMessagePromptResult,
   validPromptQuestions,
@@ -2965,7 +2966,13 @@ export class AttentionRegistry {
     );
   }
 
-  releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string, privileged = true): void {
+  releaseForUserMessage(
+    agentId: string,
+    publicThreadId: string,
+    turnId: string,
+    privileged = true,
+    spoken = false,
+  ): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
@@ -2974,19 +2981,25 @@ export class AttentionRegistry {
         !privileged &&
         waitsForPrivilegedAnswer(pending) &&
         this.#detachForLateAnswer(requestId, pending, OWNER_DECISION_PROMPT_NOTE);
+      const keptForSpeech =
+        !keptForOwner &&
+        spoken &&
+        pending.uiBlock !== undefined &&
+        this.#detachForLateAnswer(requestId, pending, SPOKEN_TURN_PROMPT_NOTE);
       if (keptForOwner) pending.heldForOwner = true;
-      else this.#closeForUserMessage(requestId, pending);
+      else if (!keptForSpeech) this.#closeForUserMessage(requestId, pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
   }
 
-  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true): void {
+  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true, spoken = false): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (!privileged && waitsForPrivilegedAnswer(pending)) continue;
+      if (spoken && pending.uiBlock !== undefined) continue;
       if (!this.#closeForUserMessage(requestId, pending)) continue;
       this.#noteClosedPrompt(pending);
       changed = true;

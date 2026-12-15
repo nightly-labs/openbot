@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Ajan renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentVoicesUnsupported": "Ajan sesleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.voiceAudioUnsupported": "Bu bağlantı ses kayıtlarını modellere gönderemez.",
+  "error.team.spokenMessagesUnsupported": "Bu bağlantı sesli aramadan mesaj gönderemez.",
   "error.team.chatColorsUnsupported": "Sohbet renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.routineRunPlaceUnsupported": "Bu bağlantı bir rutinin nerede çalıştığını değiştiremez.",
   "error.team.routinePauseReasonsUnsupported": "Bu bağlantı bir rutinin neden duraklatıldığını gösteremez.",

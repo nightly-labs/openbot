@@ -76,6 +76,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีของเอเจนต์",
   "error.team.agentVoicesUnsupported": "การเชื่อมต่อนี้ไม่รองรับเสียงของเอเจนต์",
   "error.team.voiceAudioUnsupported": "การเชื่อมต่อนี้ส่งเสียงที่บันทึกไปยังโมเดลไม่ได้",
+  "error.team.spokenMessagesUnsupported": "การเชื่อมต่อนี้ส่งข้อความจากการโทรด้วยเสียงไม่ได้",
   "error.team.chatColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีแชท",
   "error.team.routineRunPlaceUnsupported": "การเชื่อมต่อนี้ไม่สามารถเปลี่ยนตำแหน่งที่งานประจำทำงาน",
   "error.team.routinePauseReasonsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงเหตุผลที่งานประจำหยุดชั่วคราว",

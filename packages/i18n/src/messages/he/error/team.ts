@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "צבעי סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.agentVoicesUnsupported": "קולות סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.voiceAudioUnsupported": "החיבור הזה לא יכול לשלוח הקלטות קול למודלים.",
+  "error.team.spokenMessagesUnsupported": "החיבור הזה לא יכול לשלוח הודעות משיחה קולית.",
   "error.team.chatColorsUnsupported": "צבעי צ'אטים אינם נתמכים בחיבור הזה.",
   "error.team.routineRunPlaceUnsupported": "החיבור הזה אינו יכול לשנות היכן שגרה רצה.",
   "error.team.routinePauseReasonsUnsupported": "החיבור הזה אינו יכול להציג מדוע שגרה מושהית.",
