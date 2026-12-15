@@ -46,7 +46,6 @@
     ]
   },
   "vars": {
-    "AUTH_EXPOSE_DEVELOPMENT_CODE": "false",
     "BROWSER_EXTENSION_IDS": "eggdpikcggoicfcfdpdihfkinajchpfj",
     "EMAIL_SMTP_HOST": "email-smtp.us-east-1.amazonaws.com,mail.privateemail.com",
     "EMAIL_SMTP_PORT": "465",
@@ -102,7 +101,6 @@
     "ACTIVITY_TRUTH_MODE": "object",
     "AUTH_EVENT_PUSH": "on",
     "SESSION_DIRECTORY_FILL": "on",
-    "SESSION_TRUTH_COMPARE_SAMPLE": "100",
     "SESSION_TRUTH_SWEEP_USERS": "300",
     "SESSION_TRUTH_READ_WAIT_MS": "400",
     "TRUTH_COUNTER_SINK": "object",
