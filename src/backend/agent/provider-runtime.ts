@@ -1857,6 +1857,7 @@ export class ProviderRuntime implements ProviderPort {
       refreshRuntimeInBackground?: boolean;
       startTimeoutMs?: number;
       wake?: boolean;
+      skipUnusedLaunchers?: boolean;
     },
     phase: "starting" | "restarting" = "starting",
   ) {
@@ -4681,7 +4682,7 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isStopping() || disposals !== this.#disposals || this.#clients.has(provider)) return;
     const notifyReady =
       !afterTimeout || this.#exitRecovery.has(provider) || (this.#clients.size === 0 && this.#released.size === 0);
-    yield* this.#startProvider(provider, { notifyReady }, "restarting").pipe(
+    yield* this.#startProvider(provider, { notifyReady, skipUnusedLaunchers: true }, "restarting").pipe(
       Effect.catch((failure) => Effect.sync(() => this.#emitProviderError(provider, "restart_failed", failure.cause))),
     );
     recordRestartActivity();
@@ -4762,7 +4763,7 @@ export class ProviderRuntime implements ProviderPort {
         return;
       }
       Effect.runFork(
-        this.#startProvider(provider, { preserveCheckErrors: true }).pipe(
+        this.#startProvider(provider, { preserveCheckErrors: true, skipUnusedLaunchers: true }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               if (this.#signInRechecks.get(provider)?.timer === null) this.#signInRechecks.delete(provider);
