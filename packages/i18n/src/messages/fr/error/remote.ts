@@ -208,7 +208,7 @@ export const messages = {
   "error.remote.iceFailed":
     "Impossible d’établir une connexion directe avec l’hôte. Un pare-feu, un VPN ou un proxy peut la bloquer.",
   "error.remote.hostPrivateNetwork":
-    "L’hôte accepte les connexions uniquement sur son réseau privé (Tailscale ou le même Wi-Fi). Connectez cet appareil à ce réseau, ou sur l’hôte, réglez Appli mobile > Connexion des appareils sur Via OpenBot.",
+    "L’hôte n’a proposé que des adresses de réseau privé (Tailscale ou le même Wi-Fi), et cet appareil ne peut pas les joindre. Connectez cet appareil à ce réseau. Si l’hôte utilise Réseau privé, sur l’hôte, réglez Appli mobile > Connexion des appareils sur Via OpenBot.",
   "error.remote.iceDisconnected": "La connexion directe avec l’hôte a été perdue.",
   "error.remote.webrtcBlocked":
     "Cet appareil bloque la connexion dont OpenBot a besoin. Si le mode Isolement est activé, désactivez-le pour OpenBot dans Réglages > Confidentialité et sécurité > Mode Isolement.",

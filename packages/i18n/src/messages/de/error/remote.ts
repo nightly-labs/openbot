@@ -210,7 +210,7 @@ export const messages = {
   "error.remote.iceFailed":
     "Es konnte keine direkte Verbindung zum Host hergestellt werden. Eine Firewall, ein VPN oder ein Proxy kann sie blockieren.",
   "error.remote.hostPrivateNetwork":
-    "Der Host nimmt Verbindungen nur in seinem privaten Netzwerk an (Tailscale oder dasselbe WLAN). Verbinde dieses Gerät mit diesem Netzwerk oder stelle auf dem Host Mobilverbindung > Wie Geräte sich verbinden auf Über OpenBot.",
+    "Der Host bietet nur Adressen im privaten Netzwerk an (Tailscale oder dasselbe WLAN), und dieses Gerät erreicht sie nicht. Verbinde dieses Gerät mit diesem Netzwerk. Wenn der Host Privates Netzwerk nutzt, stelle auf dem Host Mobilverbindung > Wie Geräte sich verbinden auf Über OpenBot.",
   "error.remote.iceDisconnected": "Die direkte Verbindung zum Host wurde unterbrochen.",
   "error.remote.webrtcBlocked":
     "Dieses Gerät blockiert die Verbindung, die OpenBot braucht. Wenn der Blockierungsmodus aktiv ist, schalte ihn für OpenBot aus unter Einstellungen > Datenschutz & Sicherheit > Blockierungsmodus.",

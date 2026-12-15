@@ -200,7 +200,7 @@ export const messages = defineMessages("error.remote", {
   "error.remote.relayUnavailable": "Signal sent no relay servers for this connection. Try again later.",
   "error.remote.iceFailed": "A direct connection to the host could not be made. A firewall, VPN or proxy can block it.",
   "error.remote.hostPrivateNetwork":
-    "The host accepts connections only on its private network (Tailscale or the same Wi-Fi). Connect this device to that network, or on the host set Mobile Connect > How devices connect to Through OpenBot.",
+    "The host offered only private network addresses (Tailscale or the same Wi-Fi), and this device cannot reach them. Connect this device to that network. If the host uses Private network, on the host set Mobile Connect > How devices connect to Through OpenBot.",
   "error.remote.iceDisconnected": "The direct connection to the host was lost.",
   "error.remote.webrtcBlocked":
     "This device blocks the connection that OpenBot needs. If Lockdown Mode is on, turn it off for OpenBot in Settings > Privacy & Security > Lockdown Mode.",

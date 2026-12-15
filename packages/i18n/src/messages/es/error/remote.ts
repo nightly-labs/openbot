@@ -209,7 +209,7 @@ export const messages = {
   "error.remote.iceFailed":
     "No se pudo establecer una conexión directa con el host. Un cortafuegos, una VPN o un proxy pueden bloquearla.",
   "error.remote.hostPrivateNetwork":
-    "El host solo acepta conexiones en su red privada (Tailscale o la misma Wi-Fi). Conecta este dispositivo a esa red o, en el host, cambia Conexión móvil > Cómo se conectan los dispositivos a A través de OpenBot.",
+    "El host solo ofreció direcciones de red privada (Tailscale o la misma Wi-Fi) y este dispositivo no puede llegar a ellas. Conecta este dispositivo a esa red. Si el host usa Red privada, en el host cambia Conexión móvil > Cómo se conectan los dispositivos a A través de OpenBot.",
   "error.remote.iceDisconnected": "Se perdió la conexión directa con el host.",
   "error.remote.webrtcBlocked":
     "Este dispositivo bloquea la conexión que necesita OpenBot. Si el modo de aislamiento está activado, desactívalo para OpenBot en Ajustes > Privacidad y seguridad > Modo de aislamiento.",

@@ -17,6 +17,7 @@ import { sourceText } from "@openbot/i18n/source";
 import {
   type IceCandidateTally,
   iceCandidateRoute,
+  isPrivateHostCandidate,
   onlyPrivateHostCandidates,
   tallyIceCandidates,
 } from "@openbot/team-client/ice-diagnostics";
@@ -26,7 +27,7 @@ import {
 } from "@openbot/team-client/remote-path-watch";
 import { TEAM_RELAY_DELAY_MS, TeamRelay } from "@openbot/team-client/team-relay";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./team-webrtc-framing";
-import { isPrivateNetworkCandidate, privateNetworkSdp } from "./team-webrtc-private-network";
+import { privateNetworkSdp } from "./team-webrtc-private-network";
 
 export interface BridgeCommand {
   commandId: string;
@@ -941,7 +942,7 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     countRemoteCandidates(state, sdpCandidateLines(message.sdp));
   } else if (message.type === "ice-candidate") {
     countRemoteCandidates(state, [message.candidate]);
-    if (state.privateNetwork && !isPrivateNetworkCandidate(message.candidate)) return;
+    if (state.privateNetwork && !isPrivateHostCandidate(message.candidate)) return;
     await state.peerConnection?.addIceCandidate({
       candidate: message.candidate,
       sdpMid: message.sdpMid,
@@ -1142,7 +1143,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
   connection.onicecandidate = (event) => {
     if (state.peerConnection !== connection) return;
     if (!event.candidate?.candidate || !state.connectionId || state.preparedOffer) return;
-    if (state.privateNetwork && !isPrivateNetworkCandidate(event.candidate.candidate)) return;
+    if (state.privateNetwork && !isPrivateHostCandidate(event.candidate.candidate)) return;
     sendSignal(state, {
       type: "ice-candidate",
       version: SIGNAL_PROTOCOL_VERSION,
@@ -1366,6 +1367,8 @@ async function restartIce(state: PeerState): Promise<void> {
   const connection = state.peerConnection;
   if (!connection || !state.connectionId || state.role !== "client") return;
   if (++state.iceRestarts > maximumIceRestarts) return dropConnection(state);
+  remoteCandidateLines.delete(connection);
+  reportedIceFailures.delete(connection);
   connection.restartIce();
   const offer = await connection.createOffer({ iceRestart: true });
   await connection.setLocalDescription(offer);
@@ -1466,7 +1469,7 @@ async function reportIceFailure(state: PeerState, connection: RTCPeerConnection)
   if (reportedIceFailures.has(connection)) return;
   reportedIceFailures.add(connection);
   const stats = [...(await connection.getStats()).values()];
-  if (state.closed) return;
+  if (state.closed || state.peerConnection !== connection) return;
   post({
     type: "ice-failed",
     peerId: state.id,

@@ -208,7 +208,7 @@ export const messages = {
   "error.remote.iceFailed":
     "ホストに直接接続できませんでした。ファイアウォール、VPN、プロキシが接続をブロックしている可能性があります。",
   "error.remote.hostPrivateNetwork":
-    "ホストはプライベートネットワーク（Tailscale または同じ Wi-Fi）からの接続のみを受け付けます。このデバイスをそのネットワークに接続するか、ホストで Mobile Connect > デバイスの接続方法 を OpenBot 経由 に設定してください。",
+    "ホストはプライベートネットワーク（Tailscale または同じ Wi-Fi）のアドレスだけを提示しましたが、このデバイスからは到達できません。このデバイスをそのネットワークに接続してください。ホストが プライベートネットワーク を使用している場合は、ホストで Mobile Connect > デバイスの接続方法 を OpenBot 経由 に設定してください。",
   "error.remote.iceDisconnected": "ホストへの直接接続が切れました。",
   "error.remote.webrtcBlocked":
     "このデバイスは OpenBot に必要な接続をブロックしています。ロックダウンモードがオンの場合は、設定 > プライバシーとセキュリティ > ロックダウンモードで OpenBot に対してオフにしてください。",

@@ -76,11 +76,15 @@ function candidateLine(line: string): CandidateLine | null {
   return fields[6] === "typ" && address && type ? { type: type.toLowerCase(), address } : null;
 }
 
+export function isPrivateHostCandidate(line: string): boolean {
+  const candidate = candidateLine(line);
+  return candidate?.type === "host" && isPrivateNetworkAddress(candidate.address);
+}
+
 export function onlyPrivateHostCandidates(lines: Iterable<string>): boolean {
   let found = false;
   for (const line of lines) {
-    const candidate = candidateLine(line);
-    if (candidate?.type !== "host" || !isPrivateNetworkAddress(candidate.address)) return false;
+    if (!isPrivateHostCandidate(line)) return false;
     found = true;
   }
   return found;

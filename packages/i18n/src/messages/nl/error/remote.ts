@@ -209,7 +209,7 @@ export const messages = {
   "error.remote.iceFailed":
     "Er kon geen directe verbinding met de host worden gemaakt. Een firewall, VPN of proxy kan deze blokkeren.",
   "error.remote.hostPrivateNetwork":
-    "De host accepteert alleen verbindingen op zijn privénetwerk (Tailscale of hetzelfde wifi-netwerk). Verbind dit apparaat met dat netwerk, of zet op de host Mobile Connect > Hoe apparaten verbinden op Via OpenBot.",
+    "De host bood alleen privénetwerkadressen aan (Tailscale of hetzelfde wifi-netwerk), en dit apparaat kan ze niet bereiken. Verbind dit apparaat met dat netwerk. Als de host Privénetwerk gebruikt, zet dan op de host Mobile Connect > Hoe apparaten verbinden op Via OpenBot.",
   "error.remote.iceDisconnected": "De directe verbinding met de host is verbroken.",
   "error.remote.webrtcBlocked":
     "Dit apparaat blokkeert de verbinding die OpenBot nodig heeft. Als de isolatiemodus aan staat, zet die dan uit voor OpenBot via Instellingen > Privacy en beveiliging > Isolatiemodus.",

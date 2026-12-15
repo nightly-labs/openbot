@@ -3028,7 +3028,7 @@ export function createRemoteTeamPeer(
   }
 
   function privateNetworkFailure(): RemotePeerError {
-    return referenced(sourceText("error.remote.hostPrivateNetwork"), "webrtc/ice/private-network");
+    return referenced(sourceText("error.remote.hostPrivateNetwork"), "webrtc/ice/private_network");
   }
 
   function iceFailure(state: PeerState, connectionState: RTCPeerConnectionState | undefined): RemotePeerError {
