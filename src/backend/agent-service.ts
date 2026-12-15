@@ -2066,6 +2066,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           const lead = this.channels.store.get(channelId).leadAgentId;
           return lead !== null && !this.#usageLimits.mayDrain(lead);
         },
+        forkRun: this.#forkRoutineRun,
       },
     });
     this.routineRecords = new RoutineRecords({

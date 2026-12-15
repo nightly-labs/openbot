@@ -282,6 +282,7 @@ try {
       webhook_answers_415: 1,
       webhook_answers_429: 0,
       webhook_answers_503: 2,
+      webhook_answers_504: 0,
       webhook_waits: 0,
       webhook_slow_waits: 0,
     },
