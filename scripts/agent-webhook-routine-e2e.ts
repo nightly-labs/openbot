@@ -178,6 +178,7 @@ const report: {
     legacyStandard: number;
     activity: EventActivity[];
     queuedDeliveryId: string;
+    listedWithDelivery: boolean;
     retry: number;
     runsAfterRetry: number;
   };
@@ -456,9 +457,16 @@ try {
     return Effect.runPromise(events.receive({ routeId, deliveryId, timestamp, signature, body }));
   };
   const wrong = await deliver("whsec_not-the-secret");
+  const webhookRoutineId = result.routineId;
+  const listedDeliveries: (string | null)[] = [];
+  const listRunsOnChange = (event: { type: string }) => {
+    if (event.type !== "routines-changed" || !webhookRoutineId) return;
+    for (const run of agents.routineRecords.listRuns(owner, webhookRoutineId, 10))
+      if (run.source === "webhook" && "deliveryId" in run) listedDeliveries.push(run.deliveryId ?? null);
+  };
+  agents.on("event", listRunsOnChange);
   const signedId = randomUUID();
   const signed = await deliver(secret, signedId);
-  const webhookRoutineId = result.routineId;
   const webhookRuns = () =>
     Effect.runPromise(events.listRoutineRuns({ owner, routineId: webhookRoutineId })).then((runs) =>
       runs.filter((run) => run.source === "webhook"),
@@ -467,6 +475,12 @@ try {
     const [run, ...others] = await webhookRuns();
     return run && others.length === 0 && "deliveryId" in run ? run.deliveryId : null;
   });
+  const listedWithDelivery = await waitFor(
+    "a routines-changed event with the queued delivery",
+    () => listedDeliveries.includes(queuedDeliveryId),
+    10_000,
+  ).catch(() => false);
+  agents.off("event", listRunsOnChange);
   const retry = await deliver(secret, signedId);
   const runsAfterRetry = (await webhookRuns()).length;
   const cardStandardBody = new TextEncoder().encode(JSON.stringify({ type: "build.failed", branch: "main" }));
@@ -500,6 +514,7 @@ try {
     legacyStandard: legacyStandard.status,
     activity,
     queuedDeliveryId,
+    listedWithDelivery,
     retry: retry.status,
     runsAfterRetry,
   };
@@ -509,6 +524,7 @@ try {
     signed.status === 202 && activity.some((item) => item.status === "started"),
   );
   pass("The run is queued for the agent after the host answers 202", queuedDeliveryId.length > 0);
+  pass("The routine list is told when the queued run gets its delivery", listedWithDelivery);
   pass(
     "A retry with the same delivery ID gets 200 and starts no second run",
     retry.status === 200 && runsAfterRetry === 1,

@@ -1064,6 +1064,7 @@ export class RoutineScheduler implements RoutineDueSource {
     const enqueue = this.#enqueueRunEffect(run).pipe(
       Effect.asVoid,
       Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError(failureCode, failure.cause, run.agentId))),
+      Effect.andThen(Effect.sync(() => this.stateChanged(run.agentId))),
     );
     if (!forkRun) {
       const runsCheckScript = yield* routineStep(
