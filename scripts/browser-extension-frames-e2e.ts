@@ -75,6 +75,12 @@ customElements.define("shadow-part", class extends HTMLElement {
     this.attachShadow({ mode: "open" }).innerHTML = "<a href='#next'>Nested link ${run}</a>";
   }
 });
+customElements.define("shadow-button", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = "<button type='button'><slot></slot></button>";
+  }
+});
 customElements.define("shadow-app", class extends HTMLElement {
   constructor() {
     super();
@@ -82,7 +88,7 @@ customElements.define("shadow-app", class extends HTMLElement {
 <slot>Unused fallback ${run}</slot>
 <input type="password" aria-label="Shadow password" value="hunter2-${run}">
 <button type="button" onclick="document.body.dataset.shadow='clicked'">Shadow continue</button>
-<shadow-part></shadow-part>\`;
+<shadow-part></shadow-part><shadow-button>Save draft</shadow-button>\`;
   }
 });
 </script>`),
@@ -115,6 +121,7 @@ interface Report {
   inner?: string;
   shadowClick?: string;
   shadowTextClick?: string;
+  shadowWait?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -159,6 +166,9 @@ try {
   );
   assert.match(snapshot, new RegExp(`\\[e\\d+\\] link "Nested link ${run}"`), "A nested open shadow root is read.");
   assert.doesNotMatch(snapshot, /Take over|Frames test/, "The agent overlay of OpenBot stays out of the snapshot.");
+  assert.match(snapshot, /\[e\d+\] button "Save draft"/, "A button gets its name from slotted text.");
+  report.shadowWait = await command({ kind: "wait_for", tabId, text: `Shadow access ${run}` });
+  assert.match(report.shadowWait, /The page shows/, "Waiting for text finds the text of an open shadow root.");
   const shadowRef = /\[(e\d+)\] button "Shadow continue"/.exec(snapshot)?.[1];
   assert.ok(shadowRef, "The snapshot gives a ref for a button in an open shadow root.");
   report.shadowClick = await command({ kind: "click", tabId, target: { ref: shadowRef } });

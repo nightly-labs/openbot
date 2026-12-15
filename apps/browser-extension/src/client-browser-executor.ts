@@ -1191,7 +1191,14 @@ async function waitForText(id: number, text: string): Promise<ClientBrowserResul
   await attach(id);
   const deadline = Date.now() + CLIENT_BROWSER_LIMITS.waitMs;
   for (;;) {
-    if ((await inPage(id, pageHasText, text)).found === true)
+    const page = await inPage(id, pageSnapshot, {
+      text: Number.MAX_SAFE_INTEGER,
+      elements: 0,
+      interactive: INTERACTIVE,
+      shadowRoots: SHADOW_ROOTS,
+      start: 0,
+    });
+    if (isString(page.text) && page.text.toLowerCase().includes(text.toLowerCase()))
       return result(`The page shows "${text}".`, await chrome.tabs.get(id));
     if (Date.now() > deadline) throw new BrowserCommandError("failed", `The page did not show "${text}" in 30 s.`);
     await sleep(TEXT_POLL_MS);
@@ -1334,8 +1341,13 @@ function pageSnapshot(input: {
       if (getComputedStyle(node).display === "contents") return shownText(node);
       return node.checkVisibility() ? [node.innerText] : [];
     });
+  const slottedText = (element: Element) =>
+    [...element.querySelectorAll("slot")]
+      .flatMap((slot) => slot.assignedNodes({ flatten: true }))
+      .map((node) => (node instanceof HTMLElement ? node.innerText : (node.textContent ?? "")))
+      .join(" ");
   const refs = new Map<string, WeakRef<Element>>();
-  globalThis.openbotRefs = refs;
+  if (input.elements > 0) globalThis.openbotRefs = refs;
   const lines: string[] = [];
   let count = 0;
   for (const element of roots.flatMap((root) => [...root.querySelectorAll(input.interactive)])) {
@@ -1357,6 +1369,7 @@ function pageSnapshot(input: {
       element.getAttribute("aria-label") ||
         (field?.labels?.[0]?.innerText ?? "") ||
         element.innerText ||
+        slottedText(element) ||
         element.getAttribute("placeholder") ||
         element.getAttribute("title") ||
         (field && (field.type === "submit" || field.type === "button") ? field.value : ""),
@@ -1704,10 +1717,6 @@ function pageViewport(_input: null) {
   };
 }
 
-function pageHasText(text: string) {
-  return { found: (document.body?.innerText ?? "").toLowerCase().includes(text.toLowerCase()) };
-}
-
 function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string; shadowRoots: number }) {
   const { target } = input;
   const visible = (element: Element) => {
@@ -1715,10 +1724,16 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     const style = getComputedStyle(element);
     return box.width >= 1 && box.height >= 1 && style.visibility !== "hidden" && style.display !== "none";
   };
+  const slottedText = (element: Element) =>
+    [...element.querySelectorAll("slot")]
+      .flatMap((slot) => slot.assignedNodes({ flatten: true }))
+      .map((node) => (node instanceof HTMLElement ? node.innerText : (node.textContent ?? "")))
+      .join(" ");
   const nameOf = (element: Element) =>
     (
       element.getAttribute("aria-label") ||
       (element instanceof HTMLElement ? element.innerText : "") ||
+      slottedText(element) ||
       (element instanceof HTMLInputElement ? element.value || element.placeholder : "") ||
       element.getAttribute("title") ||
       ""
