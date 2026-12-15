@@ -23,6 +23,8 @@ export const messages = {
   "mobile.channel.task.resume": "ทำต่อ",
   "mobile.channel.task.reassign": "มอบหมายใหม่",
   "mobile.channel.task.cancel": "ยกเลิกงาน",
+  "mobile.channel.task.assignmentLoop": "{names} ส่งงานนี้ต่อกันไปมาหลายครั้งเกินไป งานจึงหยุดเพื่อป้องกันการวนซ้ำ",
+  "mobile.channel.task.assignmentLoopMembers": "สมาชิกส่งงานนี้ต่อกันไปมาหลายครั้งเกินไป งานจึงหยุดเพื่อป้องกันการวนซ้ำ",
   "mobile.channel.actions.historyStale": "งานถูกเปลี่ยนแล้ว แต่รีเฟรชประวัติแชทไม่สำเร็จ",
   "mobile.channel.actions.refreshFailed": "รีเฟรชประวัติงานไม่สำเร็จ ลองอีกครั้ง",
   "mobile.channel.actions.changeFailed": "เปลี่ยนงานนี้ไม่สำเร็จ ลองอีกครั้ง",

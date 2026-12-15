@@ -30,6 +30,10 @@ export const messages = {
   "mobile.channel.task.resume": "استئناف",
   "mobile.channel.task.reassign": "إعادة التعيين",
   "mobile.channel.task.cancel": "إلغاء المهمة",
+  "mobile.channel.task.assignmentLoop":
+    "تبادل {names} هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "تبادل الأعضاء هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
   "mobile.channel.actions.historyStale": "تم تغيير المهمة، لكن تعذّر تحديث سجل الدردشة.",
   "mobile.channel.actions.refreshFailed": "تعذّر تحديث سجل المهمة. حاول مرة أخرى.",
   "mobile.channel.actions.changeFailed": "تعذّر تغيير هذه المهمة. حاول مرة أخرى.",

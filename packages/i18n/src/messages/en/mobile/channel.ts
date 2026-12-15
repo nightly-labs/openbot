@@ -22,6 +22,10 @@ export const messages = defineMessages("mobile.channel", {
   "mobile.channel.task.resume": "Resume",
   "mobile.channel.task.reassign": "Reassign",
   "mobile.channel.task.cancel": "Cancel task",
+  "mobile.channel.task.assignmentLoop":
+    "{names} passed this task between them too many times. It stopped to prevent a loop.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "The members passed this task between them too many times. It stopped to prevent a loop.",
   "mobile.channel.actions.historyStale": "The task was changed, but chat history could not refresh.",
   "mobile.channel.actions.refreshFailed": "Could not refresh task history. Try again.",
   "mobile.channel.actions.changeFailed": "Could not change this task. Try again.",

@@ -23,6 +23,9 @@ export const messages = {
   "mobile.channel.task.resume": "再開",
   "mobile.channel.task.reassign": "割り当てを変更",
   "mobile.channel.task.cancel": "タスクを中止",
+  "mobile.channel.task.assignmentLoop": "{names} がこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
+  "mobile.channel.task.assignmentLoopMembers":
+    "メンバーがこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
   "mobile.channel.actions.historyStale": "タスクは変更されましたが、チャット履歴を更新できませんでした。",
   "mobile.channel.actions.refreshFailed": "タスクの履歴を更新できませんでした。もう一度お試しください。",
   "mobile.channel.actions.changeFailed": "このタスクを変更できませんでした。もう一度お試しください。",
