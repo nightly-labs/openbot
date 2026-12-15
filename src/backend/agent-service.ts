@@ -1329,6 +1329,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isProviderBusyApartFrom: (provider, agentId) => this.#isProviderBusyApartFrom(provider, agentId),
         isAgentBusy: (agentId) => this.#runsTurn(agentId),
         isProviderAssigned: (provider) => this.#store.list().some((agent) => providerForAgent(agent) === provider),
+        isProviderReferenced: (provider) =>
+          this.#store
+            .list()
+            .some(
+              (agent) =>
+                providerForAgent(agent) === provider ||
+                agent.usageLimitReturn?.provider === provider ||
+                agent.backupModels?.order.some((choice) => choice.provider === provider) === true,
+            ),
         afterIdleCheck: () => this.#deleteReleasedFolders(),
         captureConfigRevision: () => this.#endpoints.committedRevision(),
         endpointsPending: (harness) => this.#endpoints.pending(harness),

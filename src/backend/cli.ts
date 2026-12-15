@@ -1084,7 +1084,10 @@ const withoutLaunchers = Effect.fn("Cli.withoutLaunchers")(function* (
   const launchers = yield* Effect.filter(paths, (path) => isVersionManagerLauncher(path));
   if (launchers.length === 0) return paths;
   const others = paths.filter((path) => !launchers.includes(path));
-  if (bundledExecutable || (yield* Effect.filter(others, (path) => isExecutable(path))).length > 0) return others;
+  const runnable = yield* Effect.filter(bundledExecutable ? [bundledExecutable, ...others] : others, (path) =>
+    isExecutable(path),
+  );
+  if (runnable.length > 0) return others;
   logger.info("Skipped a provider CLI that a version manager starts.", { provider });
   return yield* Effect.fail(
     providerFailure(

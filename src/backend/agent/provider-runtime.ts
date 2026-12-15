@@ -372,6 +372,7 @@ export interface ProviderHooks {
   isProviderBusyApartFrom?(provider: AgentProvider, agentId: string): boolean;
   isAgentBusy(agentId: string): boolean;
   isProviderAssigned(provider: AgentProvider): boolean;
+  isProviderReferenced?(provider: AgentProvider): boolean;
   afterIdleCheck?(): Effect.Effect<void>;
   onAgentClientLost(agentId: string, client: AgentClient, lowMemoryStop: string | null): Effect.Effect<void>;
   lowMemoryStopText?(provider: AgentProvider): string | null;
@@ -496,6 +497,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
   readonly #startWaitsForUser = new Set<AgentProvider>();
+  readonly #launchersAllowed = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
   readonly #activatedAt = new Map<AgentProvider, number>();
   readonly #servedTurn = new WeakSet<AgentClient>();
@@ -894,11 +896,13 @@ export class ProviderRuntime implements ProviderPort {
       const unchanged = wake ? this.#unchangedWakeCli(provider, choice) : null;
       if (unchanged) return unchanged;
       this.#wakeClis.delete(provider);
+      if (!skipUnusedLaunchers) this.#launchersAllowed.add(provider);
       const skipLaunchers =
         skipUnusedLaunchers &&
         !choice.installedChosen &&
         !this.#released.has(provider) &&
-        !this.#hooks.isProviderAssigned(provider);
+        !this.#launchersAllowed.has(provider) &&
+        !(this.#hooks.isProviderReferenced ?? this.#hooks.isProviderAssigned)(provider);
       const { cli, passedOver } = yield* chooseInstalledFirst(
         (input) => driver.resolveCli({ ...input, launchProcess: this.#credentials.launchProcess, skipLaunchers }),
         choice.bundledExecutable,

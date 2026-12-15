@@ -55,8 +55,8 @@ const runsLog = join(root, "runs.log");
 interface Report {
   passed: boolean;
   unused?: { rows: Record<string, string | null | undefined>; runsAfterStart: string[]; runsAfterRefresh: string[] };
-  explicit?: { runs: string[] };
-  assigned?: { runs: string[] };
+  explicit?: { runs: string[]; runsAfterRefresh: string[] };
+  referenced?: { runs: string[] };
   error?: string;
 }
 
@@ -75,7 +75,7 @@ async function waitFor(label: string, check: () => boolean | Promise<boolean>): 
   }
 }
 
-async function withRuntime(assigned: boolean, run: (providers: ProviderRuntime) => Promise<void>): Promise<void> {
+async function withRuntime(referenced: boolean, run: (providers: ProviderRuntime) => Promise<void>): Promise<void> {
   const profile = await mkdtemp(join(root, "profile-"));
   await rm(runsLog, { force: true });
   const store = new AgentStore(
@@ -98,7 +98,8 @@ async function withRuntime(assigned: boolean, run: (providers: ProviderRuntime) 
       isStopping: () => false,
       isProviderBusy: () => false,
       isAgentBusy: () => false,
-      isProviderAssigned: () => assigned,
+      isProviderAssigned: () => false,
+      isProviderReferenced: () => referenced,
       onAgentClientLost: () => Effect.void,
       sharedRoot: () => join(profile, "shared"),
       onProviderResumed: () => undefined,
@@ -110,7 +111,7 @@ async function withRuntime(assigned: boolean, run: (providers: ProviderRuntime) 
     requestTimeoutMs: 5_000,
     preferredProvider: "copilot",
     clientFactory: null,
-    bundledExecutables: {},
+    bundledExecutables: { copilot: join(profile, "runtime", "copilot", "bin", "copilot") },
     credentials: { ...NO_PROVIDER_CREDENTIALS, providerTempDirectory: join(profile, "temp") },
     redactMcp: (text) => text,
   });
@@ -147,20 +148,27 @@ try {
     await waitFor("the launcher to run after the user starts Copilot", async () =>
       (await runs()).some((line) => line.startsWith("copilot ")),
     );
-    report.explicit = { runs: await runs() };
+    const runsAfterExplicit = await runs();
+    await runCauseEffect(providers.refreshProviders({ automatic: true }).pipe(Effect.ignore));
+    await waitFor(
+      "the next refresh to run Copilot's launcher again",
+      async () => (await runs()).length > runsAfterExplicit.length,
+    );
+    report.explicit = { runs: runsAfterExplicit, runsAfterRefresh: await runs() };
     assert.ok(
-      report.explicit.runs.every((line) => !line.startsWith("mise x -- pi")),
+      report.explicit.runsAfterRefresh.every((line) => !line.startsWith("mise x -- pi")),
       "starting Copilot does not start Pi",
     );
+    assert.equal(row("pi")?.message, skippedText("pi"), "Pi still waits for the user");
   });
 
   await withRuntime(true, async (providers) => {
     await runCauseEffect(providers.start().pipe(Effect.ignore));
-    await waitFor("the launchers of providers that agents use to run", async () => {
+    await waitFor("the launchers of providers that agents use, also as a backup model, to run", async () => {
       const lines = await runs();
       return lines.some((line) => line.startsWith("copilot ")) && lines.some((line) => line.startsWith("mise x -- pi"));
     });
-    report.assigned = { runs: await runs() };
+    report.referenced = { runs: await runs() };
   });
   report.passed = true;
 } catch (error) {
