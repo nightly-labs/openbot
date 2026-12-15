@@ -26,7 +26,7 @@ import {
   twoStepKeySecret,
   twoStepRemainingMs,
 } from "@openbot/contracts/two-step-code";
-import { vaultWebsiteAddresses as websiteAddresses } from "@openbot/contracts/vault-website";
+import { vaultPrimaryWebsite, vaultWebsiteAddresses as websiteAddresses } from "@openbot/contracts/vault-website";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
@@ -92,10 +92,6 @@ function isWebAddress(address: string): boolean {
   return url !== null && isWebProtocol(url);
 }
 
-function primaryAddress(website: string): string {
-  return websiteAddresses(website).find(isWebAddress) ?? website;
-}
-
 function webAddressList(website: string): string {
   return websiteAddresses(website).filter(isWebAddress).join(",");
 }
@@ -131,7 +127,7 @@ function coversAddresses(website: string, wanted: string): boolean {
 }
 
 function loginTitle(website: string): string {
-  return websiteUrl(primaryAddress(website))?.hostname ?? website;
+  return websiteUrl(vaultPrimaryWebsite(website))?.hostname ?? website;
 }
 
 function sameScheme(left: string, right: string): boolean {
