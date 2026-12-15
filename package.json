@@ -383,6 +383,7 @@
     "test:ui-blocks": "bun scripts/ui-blocks-e2e.ts",
     "test:composer-attachments": "bun scripts/composer-attachments-e2e.ts",
     "test:agent-api-keys": "bun scripts/agent-api-keys-e2e.ts",
+    "test:vault-website-list": "bun scripts/vault-website-list-e2e.ts",
     "test:gmail-send-draft": "bun scripts/gmail-send-draft-e2e.ts",
     "test:email-agent-tools": "bun scripts/email-agent-tools-e2e.ts",
     "test:antigravity-start": "bun scripts/antigravity-start-e2e.ts",

@@ -29,7 +29,13 @@ import {
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
-import { type PasswordVault, PasswordVaultError, websiteMatchesOrigin, websiteUrl } from "../backend/password-vault";
+import {
+  isWebProtocol,
+  type PasswordVault,
+  PasswordVaultError,
+  websiteMatchesOrigin,
+  websiteUrl,
+} from "../backend/password-vault";
 import type {
   VaultAgent,
   VaultAgentApiKey,
@@ -80,12 +86,48 @@ function makeCode(key: TwoStepKey, at: number): Effect.Effect<string, PasswordVa
   return Effect.tryPromise({ try: () => twoStepCode(key, at), catch: (cause) => new PasswordVaultError({ cause }) });
 }
 
+const ADDRESS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
+
+function websiteAddresses(website: string): string[] {
+  const addresses: string[] = [];
+  let rest = website.trim();
+  while (rest) {
+    const start = ADDRESS_SCHEME.exec(rest)?.[0].length ?? 0;
+    const end = rest.slice(start).search(/[/?#,]/u);
+    if (end < 0 || rest[start + end] !== ",") {
+      addresses.push(rest);
+      break;
+    }
+    const address = rest.slice(0, start + end).trim();
+    if (address) addresses.push(address);
+    rest = rest.slice(start + end + 1).trim();
+  }
+  return addresses;
+}
+
+function primaryAddress(website: string): string {
+  return (
+    websiteAddresses(website).find((address) => {
+      const url = websiteUrl(address);
+      return url !== null && isWebProtocol(url);
+    }) ?? website
+  );
+}
+
+function loginMatchesOrigin(website: string, origin: string, schemeOf?: string): boolean {
+  return websiteAddresses(website).some(
+    (address) =>
+      (schemeOf === undefined || sameScheme(address, schemeOf)) &&
+      websiteMatchesOrigin({ url: address, autofill: "anywhere" }, origin),
+  );
+}
+
 function loginTitle(website: string): string {
-  return websiteUrl(website)?.hostname ?? website;
+  return websiteUrl(primaryAddress(website))?.hostname ?? website;
 }
 
 function sameScheme(left: string, right: string): boolean {
-  return websiteUrl(left)?.protocol === websiteUrl(right)?.protocol;
+  return websiteUrl(primaryAddress(left))?.protocol === websiteUrl(primaryAddress(right))?.protocol;
 }
 
 function typedLoginWebsite(website: string): string {
@@ -95,7 +137,7 @@ function typedLoginWebsite(website: string): string {
 }
 
 function loginHost(website: string): string | undefined {
-  return websiteUrl(website)?.host.replace(/^www\./u, "");
+  return websiteUrl(primaryAddress(website))?.host.replace(/^www\./u, "");
 }
 
 function origin(existing: { addedBy?: string } | undefined, addedBy: string | undefined): { addedBy?: string } {
@@ -479,11 +521,7 @@ export class VaultService {
         if (this.#status !== "ready") return null;
         return this.#store
           .read()
-          .logins.filter(
-            (login) =>
-              this.#allows(login, agentId) &&
-              websiteMatchesOrigin({ url: login.website, autofill: "anywhere" }, origin),
-          )
+          .logins.filter((login) => this.#allows(login, agentId) && loginMatchesOrigin(login.website, origin))
           .map((login) => ({
             id: login.id,
             title: loginTitle(login.website),
@@ -495,11 +533,7 @@ export class VaultService {
       Effect.suspend(() => {
         if (this.#status !== "ready") return Effect.succeed(null);
         const login = this.#store.read().logins.find((item) => item.id === loginId);
-        if (
-          !login ||
-          !this.#allows(login, agentId) ||
-          !websiteMatchesOrigin({ url: login.website, autofill: "anywhere" }, origin)
-        )
+        if (!login || !this.#allows(login, agentId) || !loginMatchesOrigin(login.website, origin))
           return Effect.succeed(null);
         if (kind === "password") return Effect.succeed(login.password || null);
         const key = login.twoStepKey ? parseTwoStepKey(login.twoStepKey) : null;
@@ -566,9 +600,7 @@ export class VaultService {
     const outcome: { saved: (VaultAgentResult & { created: boolean; changed: boolean }) | null } = { saved: null };
     yield* this.#change((record) => {
       const matches = (item: StoredLogin) =>
-        item.username === username &&
-        sameScheme(item.website, website) &&
-        websiteMatchesOrigin({ url: item.website, autofill: "anywhere" }, website);
+        item.username === username && loginMatchesOrigin(item.website, website, website);
       const usable = record.logins.filter((item) => vaultItemAllows(item, agent.id) && matches(item));
       const existing =
         usable.find((item) => loginHost(item.website) === loginHost(website)) ??
