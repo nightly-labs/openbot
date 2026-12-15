@@ -1401,6 +1401,11 @@ export const messages = {
     "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossible de charger le réglage de compactage de ce serveur.",
+  "mobile.server.providers.backgroundCompaction": "Compactage en arrière-plan",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "mobile.server.providers.promptSuggestions": "Suggérer le message suivant",
   "mobile.server.providers.promptSuggestionsHint":
     "Après la réponse d’un agent, la zone de saisie peut proposer un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",

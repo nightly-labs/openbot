@@ -1360,6 +1360,11 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "mobile.server.providers.backgroundCompaction": "バックグラウンド圧縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude と Pi のエージェントは作業中に圧縮を準備するため、長いチャットが圧縮を待ちません。準備した圧縮ごとにモデル呼び出しが 1 回増えます。",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "このサーバーのバックグラウンド圧縮の設定を読み込めませんでした。",
   "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
   "mobile.server.providers.promptSuggestionsHint":
     "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。提案ごとに短いモデルリクエストが 1 回増えます。",

@@ -159,6 +159,7 @@ import {
   getHostAgentAccess,
   getHostAgentMemoryLimit,
   getHostAuditLog,
+  getHostBackgroundCompaction,
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
   getHostContextCompactionSizes,
@@ -184,6 +185,7 @@ import {
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
+  setHostBackgroundCompaction,
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
   setHostContextCompactionSize,
@@ -397,6 +399,7 @@ import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
+import type { HostBackgroundCompactionCalls } from "../servers/ServerBackgroundCompactionSetting";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
 import type { GeminiLiveKeyCalls } from "../servers/ServerGeminiLiveKeySetting";
 import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../servers/ServerGoogleAppsPanel";
@@ -2232,6 +2235,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setCacheExpiryCompaction: async (enabled, serverId) =>
       runTeamEffect(
         setHostCacheExpiryCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const hostBackgroundCompactionCalls: HostBackgroundCompactionCalls = {
+    getBackgroundCompaction: async (serverId) =>
+      runTeamEffect(getHostBackgroundCompaction(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setBackgroundCompaction: async (enabled, serverId) =>
+      runTeamEffect(
+        setHostBackgroundCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
   const hostPromptSuggestionsCalls: HostPromptSuggestionsCalls = {
@@ -4441,6 +4452,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
+                        backgroundCompaction={{ calls: hostBackgroundCompactionCalls }}
                         voiceAudio={{ calls: hostVoiceAudioCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}

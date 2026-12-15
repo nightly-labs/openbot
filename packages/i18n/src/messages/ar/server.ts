@@ -405,6 +405,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "اعرض صفحة CRM للمالكين والمسؤولين، واسمح للوكلاء بقراءة CRM، وزامن Stripe. عند إيقافه تبقى البيانات.",
+  "server.settings.backgroundCompaction": "الضغط في الخلفية",
+  "server.settings.backgroundCompactionDescription":
+    "يُعِدّ وكلاء Claude وPi الضغط أثناء عملهم، فلا تنتظره المحادثة الطويلة. كل ضغط مُعَدّ هو استدعاء إضافي للنموذج.",
+  "server.settings.backgroundCompactionLoadFailed": "تعذّر تحميل إعداد الضغط في الخلفية لهذا الخادم.",
   "server.settings.email": "البريد",
   "server.settings.emailDescription":
     "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",

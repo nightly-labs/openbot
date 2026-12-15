@@ -1547,6 +1547,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "mobile.server.providers.backgroundCompaction": "כיווץ ברקע",
+  "mobile.server.providers.backgroundCompactionHint":
+    "סוכני Claude ו-Pi מכינים כיווץ בזמן שהם עובדים, כך שצ׳אט ארוך לא מחכה לו. כל כיווץ מוכן הוא קריאה נוספת למודל.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ ברקע של השרת הזה.",
   "mobile.server.providers.promptSuggestions": "הצעה להודעה הבאה",
   "mobile.server.providers.promptSuggestionsHint":
     "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",

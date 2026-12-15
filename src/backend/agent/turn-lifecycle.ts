@@ -2411,7 +2411,7 @@ export class TurnLifecycle {
       case "thread/tokenUsage/updated": {
         if (!threadId || !agentId) return;
         if (this.#conversation.openClientFor(threadId) !== source) return;
-        this.#compaction.updateBudget(threadId, params, agentId, source.provider);
+        this.#compaction.updateBudget(threadId, params, agentId, source);
         const usage = getRecord(params, "tokenUsage");
         const last = getRecord(usage, "last");
         if (typeof last?.totalTokens === "number" && typeof usage?.modelContextWindow === "number")
@@ -2471,9 +2471,12 @@ export class TurnLifecycle {
         if (status === "completed")
           for (const turn of this.#runningTurns.values())
             if (turn.threadId === threadId && turn.client === source) turn.compacted = true;
-        if (source.compactsOnDemand === true && this.#compaction.requested(threadId)) return;
+        if (this.#compaction.requested(threadId)) {
+          if (source.contextCompaction === "events" && status === "completed") this.#compaction.markCompacted(threadId);
+          if (source.compactsOnDemand === true || source.contextCompaction === "events") return;
+        }
         this.#compaction.observeCompaction(threadId, status, "none");
-        if (status === "completed" && source.contextCompaction === "handoff" && getString(params, "compactionId"))
+        if (status === "completed" && getString(params, "compactionId"))
           this.#countHandoffCompaction(agentId, threadId, source);
         return;
       }

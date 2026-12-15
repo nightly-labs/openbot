@@ -1288,6 +1288,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
+  "mobile.server.providers.backgroundCompaction": "后台压缩",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude 和 Pi 助手会在工作时准备压缩，这样长对话无需等待压缩。每次准备的压缩都会多一次模型调用。",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "无法加载该服务器的后台压缩设置。",
   "mobile.server.providers.promptSuggestions": "建议下一条消息",
   "mobile.server.providers.promptSuggestionsHint":
     "助手回复后，输入框可能会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",

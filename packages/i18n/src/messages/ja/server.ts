@@ -366,6 +366,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "オーナーと管理者に CRM ページを表示し、エージェントが CRM を読めるようにして、Stripe と同期します。オフにしてもデータは残ります。",
+  "server.settings.backgroundCompaction": "バックグラウンド圧縮",
+  "server.settings.backgroundCompactionDescription":
+    "Claude と Pi のエージェントは作業中に圧縮を準備するため、長いチャットが圧縮を待ちません。準備した圧縮ごとにモデル呼び出しが 1 回増えます。",
+  "server.settings.backgroundCompactionLoadFailed": "このサーバーのバックグラウンド圧縮の設定を読み込めませんでした。",
   "server.settings.email": "メール",
   "server.settings.emailDescription":
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",

@@ -1681,6 +1681,55 @@ export class ThreadLifecycle {
     return yield* this.startProviderThread(agent, client, publicThreadId);
   }, Effect.uninterruptible).bind(this);
 
+  readonly adoptCompactedSession = Effect.fn("ThreadLifecycle.adoptCompactedSession")(function* (
+    this: ThreadLifecycle,
+    agentId: string,
+    client: AgentClient,
+    externalThreadId: string,
+    requested: boolean,
+  ) {
+    const apply = client.applyPreparedCompaction?.bind(client);
+    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+    if (!apply || !agent || agent.provider !== client.provider) return null;
+    const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const session = this.#store.database.activeProviderSession(publicThreadId, client.provider);
+    if (session?.externalSessionId !== externalThreadId) return null;
+    const applied = yield* apply(externalThreadId, requested).pipe(toThreadOperationFailed);
+    if (!applied) return null;
+    const next = applied.externalThreadId;
+    const handoff = this.#pendingHandoffs.get(externalThreadId);
+    yield* threadStep(() => {
+      if (publicThreadId === agent.threadId) this.#store.bindProviderSession(agent.id, client.provider, next);
+      else
+        this.#store.database.bindProviderSession({
+          threadId: publicThreadId,
+          provider: client.provider,
+          externalSessionId: next,
+          model: agent.model,
+          effort: agent.reasoningEffort,
+        });
+    });
+    this.#hooks.endThreadWork(externalThreadId);
+    this.#conversation.bindThread(next, agent.id, publicThreadId);
+    this.#conversation.unbindThread(externalThreadId);
+    this.#conversation.unloadThread(externalThreadId);
+    yield* this.#releaseProviderSession(externalThreadId, client);
+    this.#pendingHandoffs.delete(externalThreadId);
+    this.#compaction.adoptSession(agent.id, externalThreadId, next, applied.contextTokens);
+    if (handoff !== undefined)
+      yield* this.#handoffWrites.withPermit(
+        Effect.gen({ self: this }, function* () {
+          yield* threadIo(() => writeFile(this.handoffPath(next), handoff, { mode: 0o600 }));
+          this.#pendingHandoffs.set(next, handoff);
+          yield* threadIo(() => rm(this.handoffPath(externalThreadId), { force: true }));
+        }),
+      );
+    yield* this.resumeThread(agent, client, next);
+    this.#conversation.bindThread(next, agent.id, publicThreadId);
+    logger.info("Switched a provider session to its compacted copy.", { provider: client.provider });
+    return next;
+  }, Effect.uninterruptible).bind(this);
+
   retireProviderSession(agent: AgentSummary, externalThreadId: string): void {
     const publicThreadId = this.#conversation.publicThreadId(agent.id, externalThreadId);
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);

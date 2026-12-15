@@ -1333,6 +1333,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
+  "mobile.server.providers.backgroundCompaction": "백그라운드 압축",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude와 Pi 에이전트는 작업하는 동안 압축을 준비해서 긴 채팅이 압축을 기다리지 않아요. 준비한 압축마다 모델 호출이 한 번 더 발생해요.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "이 서버의 백그라운드 압축 설정을 불러올 수 없어요.",
   "mobile.server.providers.promptSuggestions": "다음 메시지 제안",
   "mobile.server.providers.promptSuggestionsHint":
     "에이전트가 답한 뒤 입력창에 다음 메시지 제안이 표시될 수 있습니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",

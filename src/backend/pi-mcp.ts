@@ -11,6 +11,8 @@ import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
 import { COMPUTER_USE_GUIDE_URI, piMcpServerName } from "./pi-mcp-names";
 import { providerCall } from "./provider-client-effects";
 
+export const PI_PREPARED_COMPACTION_COMMAND = "openbot-prepared-compaction";
+
 const EXTENSION = String.raw`export default function (pi) {
   pi.on("tool_result", (event) => {
     if (event.toolName !== "tool_search" || event.isError) return undefined;
@@ -41,6 +43,46 @@ const EXTENSION = String.raw`export default function (pi) {
       return index > 0 && empty ? [] : [{ ...message, sections }];
     });
     return { messages };
+  });
+  let prepared;
+  const forgetPrepared = () => {
+    prepared = undefined;
+  };
+  pi.registerCommand(${JSON.stringify(PI_PREPARED_COMPACTION_COMMAND)}, {
+    description: "Keep a compaction that OpenBot prepared on a copy of this session",
+    handler: async (args) => {
+      const encoded = args.trim();
+      prepared = encoded ? JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) : undefined;
+    },
+  });
+  pi.on("session_compact", forgetPrepared);
+  pi.on("model_select", (event) => {
+    if (prepared && event.model?.provider + "/" + event.model?.id !== prepared.model) forgetPrepared();
+  });
+  pi.on("session_shutdown", forgetPrepared);
+  pi.on("session_before_compact", (event, ctx) => {
+    const ready = prepared;
+    if (!ready || event.customInstructions) return undefined;
+    if (ctx.model?.provider + "/" + ctx.model?.id !== ready.model) return undefined;
+    if (ctx.sessionManager?.getSessionFile?.() !== ready.sessionFile) return undefined;
+    const entries = event.branchEntries ?? [];
+    const leaf = entries.findIndex((entry) => entry.id === ready.leafId);
+    const kept = entries.findIndex((entry) => entry.id === ready.firstKeptEntryId);
+    if (leaf < 0 || kept < 0 || kept > leaf) return undefined;
+    if (entries.slice(leaf + 1).some((entry) => entry.type === "compaction" || entry.type === "context_edit")) return undefined;
+    const tokensBefore = event.preparation?.tokensBefore;
+    if (!Number.isFinite(tokensBefore)) return undefined;
+    const after = ready.estimatedTokensAfter + Math.max(0, tokensBefore - ready.tokensBefore);
+    if (!(after < ready.limitTokens)) return undefined;
+    return {
+      compaction: {
+        summary: ready.summary,
+        firstKeptEntryId: ready.firstKeptEntryId,
+        tokensBefore,
+        usage: ready.usage,
+        details: ready.details,
+      },
+    };
   });
 }
 `;
