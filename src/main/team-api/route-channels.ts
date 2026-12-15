@@ -6,6 +6,7 @@ import {
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   type ChannelCommand,
+  type ChannelDraft,
   type ChannelMessage,
   type ChannelPreview,
   type ChannelSummary,
@@ -135,6 +136,8 @@ export async function routeChannels(
   if (input.type === "cancel" && !capabilities.has(CHANNEL_TASK_CANCEL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
   if (input.type === "save") requireChatForAddedAgents(context, input, channels, hiddenAgentIds);
+  if (input.type === "save") requireVisibleNewLeadAndBrowser(input, channels, channelHiddenAgentIds);
+  else requireChatForTaskAgents(context, input, channels, channelHiddenAgentIds);
   const channel = await runCauseEffect(
     channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
       keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
@@ -166,10 +169,14 @@ export function channelReadPage(
       ? firstChannelPageLimit(channels.store.messagesAfterRead(channelId, memberId, DEFAULT_CHANNEL_PAGE_LIMIT))
       : DEFAULT_CHANNEL_PAGE_LIMIT;
   const newest = channels.store.pageWithoutExtent(channelId, beforeSequence, initialLimit);
-  const tasks =
+  const tasks = visibleTasks(
+    channels,
+    channelId,
     seenSubtasks && beforeSequence === undefined
       ? channels.store.withSeenDependencies(channelId, newest.tasks)
-      : newest.tasks;
+      : newest.tasks,
+    channelHiddenAgentIds,
+  );
   const waits = taskWaits
     ? visibleWaits(
         channels,
@@ -233,6 +240,29 @@ export function channelReadPage(
       return { ...body, messages: body.messages.map((item) => ({ ...item, message: cut(item.message) })) };
     }
   }
+}
+
+function visibleTasks(
+  channels: Pick<ChannelService, "store">,
+  channelId: string,
+  tasks: readonly ChannelTask[],
+  hiddenAgentIds: ReadonlySet<string>,
+): ChannelTask[] {
+  if (hiddenAgentIds.size === 0) return [...tasks];
+  const hidden = (agentId: string | null | undefined) => agentId != null && hiddenAgentIds.has(agentId);
+  const listed = new Map(tasks.map((task) => [task.id, task]));
+  const parentOwner = (parentTaskId: string) =>
+    (listed.get(parentTaskId) ?? channels.store.task(channelId, parentTaskId))?.ownerAgentId;
+  const writtenByHiddenAgent = (task: ChannelTask) => {
+    if (task.parentTaskId !== null && hidden(parentOwner(task.parentTaskId))) return true;
+    const request = channels.store.message(channelId, task.requestMessageId);
+    return request !== null && hiddenAuthor(request, hiddenAgentIds);
+  };
+  return tasks.flatMap((task) => {
+    if (hidden(task.ownerAgentId)) return [];
+    if (!writtenByHiddenAgent(task)) return [task];
+    return [{ ...task, instruction: "", expectedResult: "", error: task.error === null ? null : "" }];
+  });
 }
 
 export function visiblePeerChannels(
@@ -357,11 +387,16 @@ function keepHiddenMembers(
   const named = new Set(input.draft.members.map((item) => item.agentId));
   const kept = stored.members.filter((item) => hiddenAgentIds.has(item.agentId) && !named.has(item.agentId));
   const leadAgentId =
-    input.draft.leadAgentId === null && stored.leadAgentId !== null && hiddenAgentIds.has(stored.leadAgentId)
+    stored.leadAgentId !== null && hiddenAgentIds.has(stored.leadAgentId)
       ? stored.leadAgentId
       : input.draft.leadAgentId;
-  if (kept.length === 0 && leadAgentId === input.draft.leadAgentId) return input;
-  return { ...input, draft: { ...input.draft, members: [...input.draft.members, ...kept], leadAgentId } };
+  const storedBrowser = browserAgentId(stored);
+  const browser = storedBrowser !== null && hiddenAgentIds.has(storedBrowser) ? stored.browser : input.draft.browser;
+  if (kept.length === 0 && leadAgentId === input.draft.leadAgentId && browser === input.draft.browser) return input;
+  return {
+    ...input,
+    draft: { ...input.draft, members: [...input.draft.members, ...kept], leadAgentId, ...(browser ? { browser } : {}) },
+  };
 }
 
 function peerInstructions(text: string): string {
@@ -401,6 +436,55 @@ function requireChatForAddedAgents(
   }
 }
 
+function requireChatForTaskAgents(
+  context: TeamApiRequestContext,
+  input: Exclude<ChannelCommand, { type: "save" }>,
+  channels: ChannelService,
+  hiddenAgentIds: ReadonlySet<string>,
+): void {
+  const agentIds: (string | null)[] = [];
+  if (input.type === "send" || input.type === "request" || input.type === "reassign")
+    agentIds.push(input.recipientAgentId);
+  if (input.type === "stop" || input.type === "resume" || input.type === "reassign" || input.type === "cancel")
+    agentIds.push(channels.store.task(input.channelId, input.taskId)?.ownerAgentId ?? null);
+  for (const agentId of agentIds) if (agentId !== null) requireChatAgent(context, agentId, hiddenAgentIds);
+}
+
+function requireChatAgent(context: TeamApiRequestContext, agentId: string, hiddenAgentIds: ReadonlySet<string>): void {
+  if (hiddenAgentIds.has(agentId)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
+  requireAgentLevel(context, agentId, "chat");
+}
+
+function requireChatLead(
+  context: TeamApiRequestContext,
+  channels: ChannelService,
+  channelId: string,
+  hiddenAgentIds: ReadonlySet<string>,
+): void {
+  const lead = channels.store.exists(channelId) ? channels.store.get(channelId).leadAgentId : null;
+  if (lead !== null) requireChatAgent(context, lead, hiddenAgentIds);
+}
+
+function requireVisibleNewLeadAndBrowser(
+  input: Extract<ChannelCommand, { type: "save" }>,
+  channels: ChannelService,
+  hiddenAgentIds: ReadonlySet<string>,
+): void {
+  if (hiddenAgentIds.size === 0) return;
+  const stored = channels.store.exists(input.channelId) ? channels.store.get(input.channelId) : null;
+  const lead = input.draft.leadAgentId;
+  const browser = browserAgentId(input.draft);
+  if (
+    (lead !== null && lead !== stored?.leadAgentId && hiddenAgentIds.has(lead)) ||
+    (browser !== null && browser !== (stored ? browserAgentId(stored) : null) && hiddenAgentIds.has(browser))
+  )
+    throw new HttpError(404, sourceText("error.team.agentNotFound"));
+}
+
+function browserAgentId(channel: Pick<ChannelDraft, "browser">): string | null {
+  return channel.browser?.kind === "member" ? channel.browser.agentId : null;
+}
+
 async function routeChannelSettings(
   context: TeamApiRequestContext,
   agents: ChannelSettingsAgents,
@@ -432,12 +516,14 @@ async function routeChannelSettings(
       );
     case CHANNEL_ROUTES.routineCreate: {
       const input = parseCreateChannelRoutine(body);
+      requireChatLead(context, channels, input.channelId, hiddenAgentIds);
       requireReleasedSchedule(input.schedule);
       return json(201, agents.createChannelRoutine(input));
     }
     case CHANNEL_ROUTES.routineUpdate: {
       const input = parseUpdateChannelRoutine(body);
       requireReleasedSchedule(input.schedule);
+      if (input.active !== false) requireChatLead(context, channels, input.channelId, hiddenAgentIds);
       const hidden = agents
         .listChannelRoutines(input.channelId)
         .some((routine) => routine.id === input.routineId && !isReleasedRoutineSchedule(routine.trigger.schedule));
@@ -447,8 +533,11 @@ async function routeChannelSettings(
     case CHANNEL_ROUTES.routineDelete:
       agents.deleteChannelRoutine(parseDeleteChannelRoutine(body));
       return empty(204);
-    case CHANNEL_ROUTES.routineTest:
-      return json(201, await runCauseEffect(agents.testChannelRoutine(parseTestChannelRoutine(body))));
+    case CHANNEL_ROUTES.routineTest: {
+      const input = parseTestChannelRoutine(body);
+      requireChatLead(context, channels, input.channelId, hiddenAgentIds);
+      return json(201, await runCauseEffect(agents.testChannelRoutine(input)));
+    }
     default:
       return json(200, agents.listChannelRoutineRuns(parseListChannelRoutineRuns(body)));
   }

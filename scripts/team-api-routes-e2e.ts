@@ -15515,6 +15515,156 @@ try {
         twoMembers: twoMembers.map((channel) => [channel?.unreadCount, channel?.lastMessage?.text]),
       },
     );
+    const workChannel = pictures.store.create("channel-mixed-work", {
+      name: "mixed-work",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+      leadAgentId: "agent-ada",
+      browser: { kind: "member", agentId: "agent-ada" },
+    });
+    pictures.store.update(workChannel);
+    const workTask = (
+      id: string,
+      ownerAgentId: string,
+      state: ChannelTask["state"],
+      parentTaskId: string | null = null,
+    ): ChannelTask => ({
+      id,
+      channelId: workChannel.id,
+      parentTaskId,
+      rootTaskId: parentTaskId ?? id,
+      ownerAgentId,
+      requestMessageId: `request-${id}`,
+      instruction: `TEST-${id}-instruction`,
+      attachmentDraftIds: [],
+      expectedResult: `TEST-${id}-result`,
+      sourceMessageIds: [],
+      dependencies: [],
+      resources: [],
+      state,
+      revision: 0,
+      assignmentCount: 0,
+      error: state === "paused" ? `TEST-${id}-error` : null,
+    });
+    pictures.store.commit("mixed-work-tasks", {
+      channel: pictures.store.get(workChannel.id),
+      messages: [],
+      tasks: [
+        workTask("hidden-paused", "agent-ada", "paused"),
+        workTask("hidden-running", "agent-ada", "running"),
+        workTask("hidden-brief", "agent-oc", "paused", "hidden-paused"),
+        workTask("visible-running", "agent-oc", "running"),
+      ],
+      assignments: [],
+    });
+    const historyUse = { ...use, capabilities: [...pictured, CHAT_HISTORY_CAPABILITY] };
+    const workCommand = (token: typeof bobToken, json: Record<string, unknown>) =>
+      call("POST", CHANNEL_ROUTES.command, {
+        ...use,
+        token,
+        json: { operationId: `work-${String(json.type)}-${String(json.taskId ?? "")}`, channelId: workChannel.id, ...json },
+      });
+    const workRow = async (token: typeof bobToken) =>
+      list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
+        (row) => field(row, "id") === workChannel.id,
+      );
+    const hiddenRefused = (reply: Reply) => errorIs(reply, 404, sourceText("error.team.agentNotFound"));
+    accessLevels = { revision: 16, everyone: { "agent-ada": "none" }, roles: [] };
+    const workPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      token: bobToken,
+      json: { channelId: workChannel.id },
+    });
+    const workAdminPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      json: { channelId: workChannel.id },
+    });
+    const workTasks = list(field(workPage.body, "tasks"));
+    const shownTask = (id: string) => workTasks.find((task) => field(task, "id") === id);
+    const workMemberRow = await workRow(bobToken);
+    const workAdminRow = await workRow(adaToken);
+    const workRefusals = [
+      await workCommand(bobToken, { type: "resume", taskId: "hidden-paused", recipientAgentId: null }),
+      await workCommand(bobToken, { type: "stop", taskId: "hidden-running", recipientAgentId: null }),
+      await workCommand(bobToken, { type: "reassign", taskId: "hidden-paused", recipientAgentId: "agent-oc" }),
+      await workCommand(bobToken, { type: "reassign", taskId: "hidden-brief", recipientAgentId: "agent-ada" }),
+      await workCommand(bobToken, {
+        type: "send",
+        text: "TEST-send-to-hidden",
+        recipientAgentId: "agent-ada",
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      }),
+      await call("POST", CHANNEL_ROUTES.routineCreate, {
+        ...use,
+        token: bobToken,
+        json: {
+          channelId: workChannel.id,
+          name: "TEST hidden lead",
+          instruction: "TEST-routine",
+          active: true,
+          timezone: "UTC",
+          schedule: { kind: "daily", time: "09:00" },
+        },
+      }),
+      await call("POST", CHAT_HISTORY_ROUTES.channelClear, {
+        ...historyUse,
+        token: bobToken,
+        json: { channelId: workChannel.id },
+      }),
+    ];
+    const workSave = await workCommand(bobToken, {
+      type: "save",
+      draft: {
+        name: "mixed-work",
+        title: "",
+        instructions: "",
+        members: [{ agentId: "agent-oc" }],
+        leadAgentId: "agent-oc",
+        browser: { kind: "none" },
+      },
+    });
+    const savedWork = pictures.store.get(workChannel.id);
+    const workAdminResume = await workCommand(adaToken, {
+      type: "resume",
+      taskId: "hidden-paused",
+      recipientAgentId: null,
+    });
+    accessLevels = { revision: 17, everyone: {}, roles: [] };
+    const workReopenedRow = await workRow(bobToken);
+    check(
+      "a member who cannot see an agent of a channel gets none of its tasks or the text it wrote, cannot start, stop, move or reach its work, keeps it as the lead and browser agent on a save, and gets its tasks and counts back with the access, while an admin keeps all",
+      workPage.status === 200 &&
+        shownTask("hidden-paused") === undefined &&
+        shownTask("hidden-running") === undefined &&
+        field(shownTask("hidden-brief"), "instruction") === "" &&
+        field(shownTask("hidden-brief"), "expectedResult") === "" &&
+        field(shownTask("hidden-brief"), "error") === "" &&
+        field(shownTask("visible-running"), "instruction") === "TEST-visible-running-instruction" &&
+        !JSON.stringify(workPage.body).includes("TEST-hidden") &&
+        list(field(workAdminPage.body, "tasks")).length === 4 &&
+        field(workMemberRow, "activeTasks") === 1 &&
+        field(workAdminRow, "activeTasks") === 2 &&
+        workRefusals.every(hiddenRefused) &&
+        workSave.status === 200 &&
+        savedWork.leadAgentId === "agent-ada" &&
+        savedWork.browser?.kind === "member" &&
+        savedWork.browser.agentId === "agent-ada" &&
+        savedWork.members.some((item) => item.agentId === "agent-ada") &&
+        workAdminResume.status === 200 &&
+        field(workReopenedRow, "activeTasks") === 2,
+      {
+        workTasks,
+        workMemberRow,
+        workAdminRow,
+        workRefusals: workRefusals.map(summary),
+        workSave: summary(workSave),
+        savedWork,
+        workAdminResume: summary(workAdminResume),
+        workReopenedRow,
+      },
+    );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
       title: "",
