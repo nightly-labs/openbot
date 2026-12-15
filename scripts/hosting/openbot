@@ -366,7 +366,7 @@ publish_command() {
   control POST /v1/publish
   check_answer || exit 1
   for ((second = 0; second < 90; second += 2)); do
-    case $(value server) in online | error) break ;; esac
+    case $(value server) in starting | stopping) ;; *) break ;; esac
     sleep 2
     control GET /v1/status
   done

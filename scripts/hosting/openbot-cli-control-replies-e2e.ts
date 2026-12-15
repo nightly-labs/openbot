@@ -590,6 +590,33 @@ const cases: Case[] = [
   {
     name: "publish that the account service refuses",
     args: ["publish"],
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({
+          account: "signed_in",
+          email: "owner@example.com",
+          server: "error",
+          server_message: "The owner removed this server from the account.",
+        }),
+      },
+    ],
+    exitCode: 1,
+    stdout: ["Server: Office (error)", "The owner removed this server from the account."],
+  },
+  {
+    name: "publish of a server that is still stopping and then stays private",
+    args: ["publish"],
+    replies: [
+      { status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com", server: "stopping" }) },
+      { status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com", server: "idle" }) },
+    ],
+    exitCode: 1,
+    stdout: ["Server: Office (idle)"],
+  },
+  {
+    name: "publish that cannot name the server",
+    args: ["publish"],
     replies: [{ status: 502, lines: { error: "publish_failed", message: "The account server does not answer." } }],
     exitCode: 1,
     stderr: ["The account server does not answer."],

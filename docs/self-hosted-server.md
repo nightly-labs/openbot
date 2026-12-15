@@ -154,7 +154,7 @@ open a database that a newer one migrated. It also refuses a computer that is a 
 | `openbot login [<email>] [--name <name>]` | Sign in with an email code. |
 | `openbot login --claim [--name <name>]` | Sign in with an operator's one-time claim (see [Sign in with a server claim](#sign-in-with-a-server-claim)). |
 | `openbot mobile-connect` | Show a Mobile Connect QR code for the phone app (see [Phone app](#phone-app)). |
-| `openbot publish` | Publish the server again after the owner removed it in the app. `openbot status` then says that it was removed. A restart does not publish it again. |
+| `openbot publish` | Publish the server again when `openbot status` says that the owner removed it from the account. A restart does not publish it again. |
 | `openbot logout` | Sign out. The server is not available until the next sign-in. |
 | `openbot name <name>` | Change the server name. |
 | `openbot logs [-f]` | Show the journal of `openbot.service`. |
