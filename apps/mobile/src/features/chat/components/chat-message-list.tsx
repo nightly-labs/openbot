@@ -1694,7 +1694,6 @@ function ProviderSilenceNotice({ provider, minutes }: { provider: string; minute
         icon={TriangleAlert}
         tone="warning"
         text={t("mobile.chat.providerSilent", { provider, count: minutes })}
-        alert
       />
     </View>
   );
@@ -2389,7 +2388,9 @@ export const ChatMessageList = memo(function ChatMessageList({
     browserRequests.length === 0 &&
     !messages.some((message) => message.kind === "compaction" && message.status === "running");
   const providerSilentMinutes = useProviderSilentMinutes(
-    watchesProvider ? turnUpdateKey(messages, [silenceTurnId, activity?.phase, activity?.detail]) : null,
+    watchesProvider && silenceTurnId !== null
+      ? turnUpdateKey(messages, silenceTurnId, [activity?.phase, activity?.detail])
+      : null,
   );
   const silentProviderName =
     providerSilentMinutes !== null && silenceProvider ? agentProviderName(silenceProvider) : null;
@@ -2407,6 +2408,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     const latestStep =
       showThinking && !replying && latestThinking?.kind === "thinking" ? latestThinking.steps.at(-1) : undefined;
     const thinkingDetail = latestStep && !latestStep.progress ? activityLine(latestStep.text) : null;
+    const silentLabel =
+      silentProviderName && (activity?.agentId ?? target.id) === target.id
+        ? t("mobile.chat.activity.waitingForProvider", { provider: silentProviderName })
+        : null;
     const activityLabel =
       sending && !activity
         ? t("common.sending")
@@ -2427,8 +2432,8 @@ export const ChatMessageList = memo(function ChatMessageList({
                   browserRequests.some((request) => request.agentId === (activity.agentId ?? target.id))
                 ? t("mobile.chat.activity.waitingForBrowser")
                 : t("mobile.chat.activity.waitingOnDesktop")
-          : silentProviderName
-            ? t("mobile.chat.activity.waitingForProvider", { provider: silentProviderName })
+          : silentLabel
+            ? silentLabel
             : thinkingDetail
               ? thinkingDetail
               : activity?.phase === "responding"
@@ -2461,7 +2466,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         motion.responseVisible &&
         !reducedMotion &&
         activity?.phase !== "waiting" &&
-        !silentProviderName,
+        !silentLabel,
     };
   };
   const openTaggedTab = useTaggedTabOpener(target.serverId);

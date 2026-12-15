@@ -26,12 +26,18 @@ function rowProgress(message: ChatMessage): string {
   }
 }
 
-export function turnUpdateKey(messages: readonly ChatMessage[], parts: readonly unknown[]): string {
-  const keys = [...parts];
+function rowTurnId(message: ChatMessage): string | undefined {
+  return "turnId" in message && typeof message.turnId === "string" ? message.turnId : undefined;
+}
+
+export function turnUpdateKey(messages: readonly ChatMessage[], turnId: string, parts: readonly unknown[]): string {
+  const keys = [turnId, ...parts];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (!message) continue;
     if (message.kind === "message" && message.author === "user") break;
+    const messageTurnId = rowTurnId(message);
+    if (messageTurnId !== undefined && messageTurnId !== turnId) break;
     keys.push(message.id, rowProgress(message));
   }
   return keys.join("\u0000");
