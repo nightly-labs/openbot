@@ -525,3 +525,18 @@ The agent works only on the apps of the signed-in Outer account, with the same r
 account. It can also delete apps, restore a database from a backup, set app secrets and custom
 domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
 visitor text as untrusted.
+
+## SeoByAgents
+
+The listing connects to SeoByAgents at `https://seobyagents.com/mcp` with browser
+sign-in or an API key in `Authorization: Bearer …`. The service documents the
+connection at <https://seobyagents.com/docs>.
+
+Account activation is currently required. Search Console tools have no per-call
+charge and need a separate Google connection. Paid research uses the account
+balance. The general endpoint also exposes backlink purchases, report sharing,
+and scheduled tracking; ask for an estimate and approve each action first.
+
+The catalog has no bundled skills. An authenticated OpenBot sign-in and tool call
+have not been tested with a review account. Public metadata checks do not prove
+that an authenticated session works.

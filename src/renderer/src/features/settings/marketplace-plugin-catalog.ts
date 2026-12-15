@@ -2275,6 +2275,71 @@ const POSTIZ: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/postiz",
 };
 
+const SEOBYAGENTS: MarketplacePluginDetail = {
+  id: "plugin-seobyagents",
+  slug: "seobyagents",
+  name: "SeoByAgents",
+  tagline: "SEO research and AI visibility",
+  description:
+    "SeoByAgents lets agents review Google Search Console data, research keywords and search results, check AI recommendations, and inspect ranking history. Sign in through the browser or paste a SeoByAgents API key. Account activation is currently required. Search Console tools have no per-call charge; connect Google separately to read your properties. Paid research uses your SeoByAgents balance. Ask for a price estimate before each paid call. The server also exposes tools that purchase backlinks, share reports, and schedule tracking. Review each such action before you approve it. Support: info@seobyagents.com.",
+  category: "automation",
+  creatorName: "SeoByAgents",
+  iconUrl: null,
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-account", text: "Check my SeoByAgents account and list my projects without running paid research." },
+    {
+      id: "prompt-search",
+      text: "Show which pages lost Google clicks in the last 28 days compared with the previous 28 days.",
+    },
+    {
+      id: "prompt-estimate",
+      text: "Estimate the cost of checking my brand in three AI recommendation questions. Do not run paid calls yet.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-seobyagents-mcp",
+      name: "SeoByAgents",
+      description:
+        "Search Console, SEO research, AI visibility and ranking history through the SeoByAgents MCP server.",
+      iconUrl: null,
+      server: {
+        name: "seobyagents",
+        transport: "http",
+        url: "https://seobyagents.com/mcp",
+        auth: [
+          { id: "seobyagents-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "seobyagents-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Paste the API key from your SeoByAgents account.",
+              },
+            ],
+            docsUrl: "https://seobyagents.com/docs",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://seobyagents.com",
+  privacyPolicyUrl: "https://seobyagents.com/privacy",
+  termsUrl: null,
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/seobyagents",
+};
+
 const TRYPOST: MarketplacePluginDetail = {
   id: "plugin-trypost",
   slug: "trypost",
@@ -11280,6 +11345,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RESEND,
   OMNISEND,
   POSTIZ,
+  SEOBYAGENTS,
   TRYPOST,
   BULKPUBLISH,
   COMPOSIO,
