@@ -5,7 +5,6 @@ import { decodeT3CodeRuntime, type T3CodeRuntime } from "@openbot/contracts/team
 import { Effect, Option, Schema } from "effect";
 
 const RUNTIME_FILE_LENGTH = 16_384;
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 const ServerRuntime = Schema.Struct({
   pid: Schema.Int,
@@ -28,12 +27,6 @@ function isRunning(pid: number): boolean {
   }
 }
 
-function loopbackOrigin(origin: string): URL | null {
-  if (!URL.canParse(origin)) return null;
-  const url = new URL(origin);
-  return (url.protocol === "http:" || url.protocol === "https:") && LOOPBACK_HOSTS.has(url.hostname) ? url : null;
-}
-
 function runtimeOrNull(value: { mcpUrl: string; version: string | null }): T3CodeRuntime | null {
   try {
     return decodeT3CodeRuntime(value);
@@ -49,7 +42,6 @@ export const findT3Code = Effect.fn("T3Code.find")(function* (home: string = t3C
   if (text === null || text.length > RUNTIME_FILE_LENGTH) return null;
   const runtime = Option.getOrNull(decodeServerRuntime(text));
   if (!runtime || !isRunning(runtime.pid)) return null;
-  const origin = loopbackOrigin(runtime.origin);
-  if (!origin) return null;
-  return runtimeOrNull({ mcpUrl: new URL("/mcp", origin).href, version: runtime.serverVersion ?? null });
+  if (!URL.canParse(runtime.origin)) return null;
+  return runtimeOrNull({ mcpUrl: new URL("/mcp", runtime.origin).href, version: runtime.serverVersion ?? null });
 });
