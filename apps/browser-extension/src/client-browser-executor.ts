@@ -1192,14 +1192,14 @@ async function waitForText(id: number, text: string): Promise<ClientBrowserResul
   const deadline = Date.now() + CLIENT_BROWSER_LIMITS.waitMs;
   for (;;) {
     const page = await inPage(id, pageSnapshot, {
-      text: Number.MAX_SAFE_INTEGER,
+      text: 0,
       elements: 0,
       interactive: INTERACTIVE,
       shadowRoots: SHADOW_ROOTS,
       start: 0,
+      find: text,
     });
-    if (isString(page.text) && page.text.toLowerCase().includes(text.toLowerCase()))
-      return result(`The page shows "${text}".`, await chrome.tabs.get(id));
+    if (page.found === true) return result(`The page shows "${text}".`, await chrome.tabs.get(id));
     if (Date.now() > deadline) throw new BrowserCommandError("failed", `The page did not show "${text}" in 30 s.`);
     await sleep(TEXT_POLL_MS);
   }
@@ -1315,6 +1315,7 @@ function pageSnapshot(input: {
   interactive: string;
   shadowRoots: number;
   start: number;
+  find?: string;
 }) {
   const clean = (value: string, max: number) => {
     const text = value.replace(/\s+/g, " ").trim();
@@ -1341,13 +1342,19 @@ function pageSnapshot(input: {
       if (getComputedStyle(node).display === "contents") return shownText(node);
       return node.checkVisibility() ? [node.innerText] : [];
     });
+  const text = [document.body?.innerText ?? "", ...roots.slice(1).flatMap(shownText)]
+    .filter(Boolean)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (input.find !== undefined) return { found: text.toLowerCase().includes(input.find.toLowerCase()) };
   const slottedText = (element: Element) =>
     [...element.querySelectorAll("slot")]
       .flatMap((slot) => slot.assignedNodes({ flatten: true }))
       .map((node) => (node instanceof HTMLElement ? node.innerText : (node.textContent ?? "")))
       .join(" ");
   const refs = new Map<string, WeakRef<Element>>();
-  if (input.elements > 0) globalThis.openbotRefs = refs;
+  globalThis.openbotRefs = refs;
   const lines: string[] = [];
   let count = 0;
   for (const element of roots.flatMap((root) => [...root.querySelectorAll(input.interactive)])) {
@@ -1391,11 +1398,6 @@ function pageSnapshot(input: {
       `[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags.length ? ` (${flags.join(", ")})` : ""}${href}`,
     );
   }
-  const text = [document.body?.innerText ?? "", ...roots.slice(1).flatMap(shownText)]
-    .filter(Boolean)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
   return {
     title: document.title,
     url: location.href,
