@@ -129,7 +129,6 @@
 @import "@openbot/ui/skill-preview.css";
 @import "./styles/window-glass.css";
 @import "./styles/chat-background.css";
-@import "./styles/pointer.css";
 
 @source "../../../packages/ui/src";
 
