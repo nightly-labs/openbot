@@ -75,7 +75,7 @@ function unconfirmedStepAt(
     ...result,
     content: content.map((item) =>
       isDynamicRecord(item) && typeof item.text === "string" && item.text.includes(failedLine)
-        ? { ...item, text: item.text.replace(failedLine, `${FAILED_ACTION_LINE}${press.message}`) }
+        ? { ...item, text: item.text.replace(failedLine, () => `${FAILED_ACTION_LINE}${press.message}`) }
         : item,
     ),
     structuredContent: {
