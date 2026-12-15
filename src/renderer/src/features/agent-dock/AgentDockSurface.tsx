@@ -378,7 +378,11 @@ export function AgentDockSurface() {
   const availableChannels = createMemo(() => (presentation()?.availableChannels ?? []).map(uiChannel));
   const chats = createMemo(() => {
     const bySeat = new Map<string, AgentDockChatModel>();
-    for (const chat of presentation()?.chats ?? []) {
+    const dock = presentation();
+    if (!dock) return bySeat;
+    for (const chat of dock.chats) {
+      const request = (type: "archive-thread" | "request-delete-thread", threadId: string) =>
+        void perform({ type, serverId: dock.serverId, agentId: chat.seat.id, threadId }).catch(() => undefined);
       const messages = chat.messages.map(
         (message): AgentMessage => ({
           id: message.id,
@@ -398,6 +402,8 @@ export function AgentDockSurface() {
           ? {
               activeId: chat.threads.activeId,
               threads: chat.threads.threads.map((thread) => ({ ...thread, kind: "side" as const })),
+              onArchive: chat.threads.canArchive ? (id) => request("archive-thread", id) : undefined,
+              onDelete: chat.threads.canDelete ? (id) => request("request-delete-thread", id) : undefined,
             }
           : null,
         messages,

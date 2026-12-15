@@ -1,8 +1,9 @@
-import { Archive, Button, ContextMenu, IconButton, MessageCirclePlus, PanelRight, Trash2 } from "@openbot/ui";
+import { Button, ContextMenu, IconButton, MessageCirclePlus, PanelRight } from "@openbot/ui";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import { ThreadActionMenuItems } from "./ThreadActionMenuItems";
 import { ThreadStemMark } from "./ThreadMenu";
 import { ThreadStatusMark } from "./ThreadStatusMark";
 import { ThreadTitle } from "./ThreadTitle";
@@ -32,8 +33,7 @@ function ThreadsPaneRow(props: {
 }) {
   const { t, format } = useText();
   const draft = () => props.thread.kind === "draft";
-  const busy = () =>
-    threadBusy(props.thread.status) || props.thread.status.kind === "queued" || props.thread.status.kind === "awaiting";
+  const busy = () => threadBusy(props.thread.status);
   const content = () => (
     <>
       <Button
@@ -78,22 +78,7 @@ function ThreadsPaneRow(props: {
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
-            <Show when={props.onArchive}>
-              {(archive) => (
-                <ContextMenu.Item disabled={busy()} onSelect={() => archive()()}>
-                  <Archive aria-hidden="true" />
-                  {t("conversation.threads.archive")}
-                </ContextMenu.Item>
-              )}
-            </Show>
-            <Show when={props.onDelete}>
-              {(remove) => (
-                <ContextMenu.Item class="ui-action-menu-danger" disabled={busy()} onSelectAfterClose={() => remove()()}>
-                  <Trash2 aria-hidden="true" />
-                  {t("common.delete")}
-                </ContextMenu.Item>
-              )}
-            </Show>
+            <ThreadActionMenuItems busy={busy()} onArchive={props.onArchive} onDelete={props.onDelete} />
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

@@ -174,6 +174,8 @@ export interface AgentDockThreadChoice {
 export interface AgentDockThreadChoices {
   activeId: string;
   threads: AgentDockThreadChoice[];
+  canArchive?: boolean;
+  canDelete?: boolean;
 }
 
 export interface AgentDockChat {
@@ -271,6 +273,7 @@ export type AgentDockAction =
       clientMessageId: string;
     }
   | { type: "open-thread"; serverId: string; agentId: string; threadId: string; started?: boolean }
+  | { type: "archive-thread" | "request-delete-thread"; serverId: string; agentId: string; threadId: string }
   | { type: "new-thread"; serverId: string; agentId: string }
   | {
       type: "start-thread";
@@ -374,6 +377,14 @@ export function isAgentDockAction(value: unknown): value is AgentDockAction {
     case "open-window":
     case "new-thread":
       return isIdentifier(value.agentId);
+    case "archive-thread":
+    case "request-delete-thread":
+      return (
+        isIdentifier(value.agentId) &&
+        isIdentifier(value.threadId) &&
+        value.threadId !== "main" &&
+        value.threadId !== "draft"
+      );
     case "open-thread":
       return (
         isIdentifier(value.agentId) &&
@@ -609,6 +620,8 @@ function isThreadChoices(value: unknown): value is AgentDockThreadChoices {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.activeId) &&
+    (value.canArchive === undefined || isBoolean(value.canArchive)) &&
+    (value.canDelete === undefined || isBoolean(value.canDelete)) &&
     isList(value.threads, AGENT_DOCK_LIMITS.threads, isThreadChoice)
   );
 }

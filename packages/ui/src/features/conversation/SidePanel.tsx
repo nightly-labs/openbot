@@ -1,6 +1,5 @@
 import type { AppTextKey } from "@openbot/i18n";
 import {
-  Archive,
   ArrowDown,
   ArrowUp,
   Badge,
@@ -28,7 +27,6 @@ import {
   SquareArrowOutUpRight,
   SquareTerminal,
   Tabs,
-  Trash2,
   Ungroup,
   Workflow,
   X,
@@ -55,6 +53,7 @@ import {
   setCarriedPaneTab,
 } from "./pane-tab-drag";
 import { TabCloseMenu } from "./threads/TabCloseMenu";
+import { ThreadActionMenuItems } from "./threads/ThreadActionMenuItems";
 import { ThreadStatusText, ThreadTabIcon, threadAttention } from "./threads/ThreadStatusMark";
 import { ThreadTabGhost } from "./threads/ThreadTabGhost";
 import { carriedThreadTab, setCarriedThreadTab, swallowNextClick } from "./threads/thread-tab-drag";
@@ -615,38 +614,12 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
             {(thread) => (
               <>
                 <ContextMenu.Separator />
-                <Show when={props.threads?.onArchive}>
-                  {(archive) => (
-                    <ContextMenu.Item
-                      class="side-panel-menu-item"
-                      disabled={
-                        threadBusy(thread().status) ||
-                        thread().status.kind === "queued" ||
-                        thread().status.kind === "awaiting"
-                      }
-                      onSelect={() => archive()(thread().id)}
-                    >
-                      <Archive aria-hidden="true" />
-                      {t("conversation.threads.archive")}
-                    </ContextMenu.Item>
-                  )}
-                </Show>
-                <Show when={props.threads?.onDelete}>
-                  {(remove) => (
-                    <ContextMenu.Item
-                      class="side-panel-menu-item ui-action-menu-danger"
-                      disabled={
-                        threadBusy(thread().status) ||
-                        thread().status.kind === "queued" ||
-                        thread().status.kind === "awaiting"
-                      }
-                      onSelectAfterClose={() => remove()(thread().id)}
-                    >
-                      <Trash2 aria-hidden="true" />
-                      {t("common.delete")}
-                    </ContextMenu.Item>
-                  )}
-                </Show>
+                <ThreadActionMenuItems
+                  itemClass="side-panel-menu-item"
+                  busy={threadBusy(thread().status)}
+                  onArchive={props.threads?.onArchive ? () => props.threads?.onArchive?.(thread().id) : undefined}
+                  onDelete={props.threads?.onDelete ? () => props.threads?.onDelete?.(thread().id) : undefined}
+                />
               </>
             )}
           </Show>

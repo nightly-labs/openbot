@@ -7,7 +7,7 @@ import {
   taskSections,
   taskTone,
 } from "@openbot/team-client/agent-tasks";
-import { Archive, ArchiveRestore, ArrowUp, Button, ContextMenu, LoaderCircle, Mic, Trash2, X } from "@openbot/ui";
+import { ArrowUp, Button, ContextMenu, LoaderCircle, Mic, X } from "@openbot/ui";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import type { AgentProfile } from "@openbot/ui/data";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
@@ -36,6 +36,7 @@ import { prefersReducedMotion } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, createUniqueId, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
+import { ThreadActionMenuItems } from "../conversation/threads/ThreadActionMenuItems";
 import { TasksEmptyBoard, TasksEmptyPitch } from "./TasksEmpty";
 
 export interface TasksVoice {
@@ -313,36 +314,12 @@ function TaskRow(props: {
         <ContextMenu.Trigger as="div">{row()}</ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
-            <Show
-              when={props.task.state === "closed"}
-              fallback={
-                <Show when={props.onArchive}>
-                  {(archive) => (
-                    <ContextMenu.Item disabled={busy()} onSelect={() => archive()()}>
-                      <Archive aria-hidden="true" />
-                      <span>{t("conversation.threads.archive")}</span>
-                    </ContextMenu.Item>
-                  )}
-                </Show>
-              }
-            >
-              <Show when={props.onRestore}>
-                {(restore) => (
-                  <ContextMenu.Item onSelect={() => restore()()}>
-                    <ArchiveRestore aria-hidden="true" />
-                    <span>{t("conversation.threads.restore")}</span>
-                  </ContextMenu.Item>
-                )}
-              </Show>
-            </Show>
-            <Show when={props.onDelete}>
-              {(remove) => (
-                <ContextMenu.Item class="ui-action-menu-danger" disabled={busy()} onSelectAfterClose={() => remove()()}>
-                  <Trash2 aria-hidden="true" />
-                  <span>{t("common.delete")}</span>
-                </ContextMenu.Item>
-              )}
-            </Show>
+            <ThreadActionMenuItems
+              busy={busy()}
+              onArchive={props.task.state === "closed" ? undefined : props.onArchive}
+              onRestore={props.task.state === "closed" ? props.onRestore : undefined}
+              onDelete={props.onDelete}
+            />
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

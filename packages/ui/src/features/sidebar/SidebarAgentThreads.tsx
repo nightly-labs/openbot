@@ -1,8 +1,9 @@
-import { Archive, Button, ChevronDown, ContextMenu, MessageCirclePlus, Popover, Trash2 } from "@openbot/ui";
+import { Button, ChevronDown, ContextMenu, MessageCirclePlus, Popover } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
+import { ThreadActionMenuItems } from "../conversation/threads/ThreadActionMenuItems";
 import { ThreadStatusText, ThreadTabIcon } from "../conversation/threads/ThreadStatusMark";
 import { ThreadTitle } from "../conversation/threads/ThreadTitle";
 import { type ThreadItem, threadBusy } from "../conversation/threads/thread-types";
@@ -35,8 +36,7 @@ function ThreadRowItem(props: {
   children: JSX.Element;
 }) {
   const { t } = useText();
-  const busy = () =>
-    threadBusy(props.thread.status) || props.thread.status.kind === "queued" || props.thread.status.kind === "awaiting";
+  const busy = () => threadBusy(props.thread.status);
   let menuOpen = false;
   const menuChange = (open: boolean) => {
     menuOpen = open;
@@ -61,26 +61,13 @@ function ThreadRowItem(props: {
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
-            <Show when={props.model.onArchive}>
-              {(archive) => (
-                <ContextMenu.Item disabled={busy()} onSelect={() => archive()(props.agentId, props.thread.id)}>
-                  <Archive class="agent-context-icon size-4" aria-hidden="true" />
-                  <span>{t("conversation.threads.archive")}</span>
-                </ContextMenu.Item>
-              )}
-            </Show>
-            <Show when={props.model.onDelete}>
-              {(remove) => (
-                <ContextMenu.Item
-                  class="ui-action-menu-danger"
-                  disabled={busy()}
-                  onSelectAfterClose={() => remove()(props.agentId, props.thread.id)}
-                >
-                  <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
-                  <span>{t("common.delete")}</span>
-                </ContextMenu.Item>
-              )}
-            </Show>
+            <ThreadActionMenuItems
+              busy={busy()}
+              onArchive={
+                props.model.onArchive ? () => props.model.onArchive?.(props.agentId, props.thread.id) : undefined
+              }
+              onDelete={props.model.onDelete ? () => props.model.onDelete?.(props.agentId, props.thread.id) : undefined}
+            />
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

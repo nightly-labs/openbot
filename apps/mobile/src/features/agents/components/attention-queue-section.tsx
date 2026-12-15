@@ -47,6 +47,7 @@ import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
+import { confirmThreadDeletion } from "@/features/servers/model/use-thread-actions";
 import {
   agentListWaitReason,
   useAgentListActivity,
@@ -159,11 +160,12 @@ interface QueueActions {
   serverId: string;
   offline: boolean;
   pendingId: string | null;
-  archive: (entry: QueueEntry) => void;
+  manage: ((entry: QueueEntry, action: "archive" | "delete") => void) | null;
   markRead: ((entry: QueueEntry) => void) | null;
 }
 
-const archivable = (entry: QueueEntry) => entry.item.taskId !== null && entry.kind === "failed";
+const managedThread = (entry: QueueEntry, actions: QueueActions) =>
+  entry.item.taskId !== null && actions.manage !== null;
 
 const readable = (entry: QueueEntry) =>
   entry.item.taskId !== null && entry.item.messageId !== null && (entry.kind === "failed" || entry.kind === "reply");
@@ -227,13 +229,13 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
 }
 
 export function AgentThreadReplies({ serverId, entries }: { serverId: string; entries: readonly QueueEntry[] }) {
-  const markRead = useQueueMarkRead(serverId);
   const online = useMobileWorkspaceSelector((workspace) =>
     workspace.servers.some((server) => server.id === serverId && showsOnline(server)),
   );
-  const actions: QueueActions = { serverId, offline: !online, pendingId: null, archive: () => undefined, markRead };
+  const { actions, archived, restore } = useQueueActions(serverId, !online);
   return (
     <View className="gap-4 pt-2.5 pb-3" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
+      {archived ? <UndoBar onUndo={() => restore(archived)} /> : null}
       {entries.map((entry) => (
         <ItemBlock key={entry.item.id} entry={entry} actions={actions} />
       ))}
@@ -241,35 +243,15 @@ export function AgentThreadReplies({ serverId, entries }: { serverId: string; en
   );
 }
 
-export function AttentionQueueSection({
-  serverId,
-  queue,
-  entries,
-  replies,
-}: {
-  serverId: string;
-  queue: AttentionQueueState;
-  entries: readonly QueueEntry[];
-  replies: ReadonlyMap<string, readonly QueueEntry[]>;
-}) {
-  const { t } = useText();
-  const reduced = useReducedMotion();
+function useQueueActions(serverId: string, offline: boolean) {
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
-  const { controlAgentTask } = useMobileWorkspaceActions();
+  const { controlAgentTask, archiveIdleThread, deleteIdleThread } = useMobileWorkspaceActions();
+  const supported = useMobileWorkspaceSelector((workspace) => workspace.canManageIdleThreads(serverId));
   const markRead = useQueueMarkRead(serverId);
-  const [expanded, setExpanded] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [archived, setArchived] = useState<QueueEntry | null>(null);
   const queryKey = useMemo(() => queryKeys.attentionQueue(queryScope, serverId), [queryScope, serverId]);
-  const groups = useMemo(
-    () =>
-      byAgent(entries).map((group) => ({
-        ...group,
-        entries: [...group.entries, ...(replies.get(group.agent.id) ?? [])],
-      })),
-    [entries, replies],
-  );
 
   useEffect(() => {
     if (!archived) return;
@@ -278,23 +260,25 @@ export function AttentionQueueSection({
   }, [archived]);
 
   const busy = useRef(false);
-  const archive = useCallback(
-    (entry: QueueEntry) => {
+  const changeThread = useCallback(
+    (entry: QueueEntry, action: "archive" | "delete") => {
       const { taskId, agentId, id } = entry.item;
-      if (!taskId || busy.current) return;
+      if (!taskId || busy.current || offline || !supported || WAIT_KINDS.has(entry.kind)) return;
       busy.current = true;
       void haptics.impact("light");
       setPendingId(id);
-      const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
-      controlAgentTask("close", { agentId, taskId }, serverId)
+      const request = action === "archive" ? archiveIdleThread : deleteIdleThread;
+      request({ agentId, taskId }, serverId)
         .then(() => {
           queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
-          setArchived(entry);
+          if (action === "archive") setArchived(entry);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.agentTasks(queryScope, serverId, agentId) });
         })
         .catch((cause: unknown) => {
-          if (before) queryClient.setQueryData(queryKey, before);
           const text = currentText();
-          const title = text.t("mobile.server.threads.error.close");
+          const title = text.t(
+            action === "archive" ? "mobile.server.threads.error.close" : "mobile.chat.threads.error.delete",
+          );
           showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
         })
         .finally(() => {
@@ -302,7 +286,7 @@ export function AttentionQueueSection({
           setPendingId(null);
         });
     },
-    [controlAgentTask, queryClient, queryKey, serverId],
+    [archiveIdleThread, deleteIdleThread, offline, supported, queryClient, queryKey, queryScope, serverId],
   );
 
   const restore = useCallback(
@@ -322,11 +306,41 @@ export function AttentionQueueSection({
     [controlAgentTask, queryClient, queryKey, serverId],
   );
 
-  if (!queue.supported) return null;
+  const manage = (entry: QueueEntry, action: "archive" | "delete") => {
+    if (action === "delete") confirmThreadDeletion(() => changeThread(entry, action));
+    else changeThread(entry, action);
+  };
+  const actions: QueueActions = { serverId, offline, pendingId, manage: supported ? manage : null, markRead };
+  return { actions, archived, restore };
+}
+
+export function AttentionQueueSection({
+  serverId,
+  queue,
+  entries,
+  replies,
+}: {
+  serverId: string;
+  queue: AttentionQueueState;
+  entries: readonly QueueEntry[];
+  replies: ReadonlyMap<string, readonly QueueEntry[]>;
+}) {
+  const { t } = useText();
+  const reduced = useReducedMotion();
   const offline = !queue.online;
+  const { actions, archived, restore } = useQueueActions(serverId, offline);
+  const [expanded, setExpanded] = useState(true);
+  const groups = useMemo(
+    () =>
+      byAgent(entries).map((group) => ({
+        ...group,
+        entries: [...group.entries, ...(replies.get(group.agent.id) ?? [])],
+      })),
+    [entries, replies],
+  );
+  if (!queue.supported) return null;
   const failed = queue.error !== null && queue.data === undefined;
   if (!failed && entries.length === 0 && !archived) return null;
-  const actions: QueueActions = { serverId, offline, pendingId, archive, markRead };
 
   return (
     <Animated.View
@@ -556,26 +570,32 @@ function PictureStrip({ serverId, pictures }: { serverId: string; pictures: read
   );
 }
 
-function menuActions(entry: QueueEntry, offline: boolean, canMarkRead: boolean): MenuAction[] {
+function menuActions(entry: QueueEntry, actions: QueueActions, disabled: boolean): MenuAction[] {
   const { t } = currentText();
   return [
-    ...(canMarkRead && readable(entry)
+    ...(actions.markRead && readable(entry)
       ? [
           {
             id: "markRead",
             title: t("mobile.agent.menu.markRead"),
             image: "envelope.open",
-            attributes: { disabled: offline },
+            attributes: { disabled: actions.offline },
           } satisfies MenuAction,
         ]
       : []),
-    ...(archivable(entry)
+    ...(managedThread(entry, actions)
       ? [
           {
             id: "archive",
             title: t("mobile.server.threads.close"),
             image: "archivebox",
-            attributes: { disabled: offline },
+            attributes: { disabled },
+          } satisfies MenuAction,
+          {
+            id: "delete",
+            title: t("mobile.chat.threads.delete.action"),
+            image: "trash",
+            attributes: { disabled, destructive: true },
           } satisfies MenuAction,
         ]
       : []),
@@ -721,10 +741,11 @@ function ItemBlock({
   const pending = actions.pendingId === item.id;
   const [menuKey, setMenuKey] = useState(0);
   const title = item.title || t(KIND_STATE[kind]);
-  const canArchive = archivable(entry) && !offline;
+  const manageable = managedThread(entry, actions);
+  const disabled = offline || actions.pendingId !== null || WAIT_KINDS.has(kind);
   const canMarkReadNow = actions.markRead !== null && readable(entry) && !offline;
   const onMenu = (id: string) => {
-    if (id === "archive") actions.archive(entry);
+    if (manageable && !disabled && (id === "archive" || id === "delete")) actions.manage?.(entry, id);
     if (id === "markRead") actions.markRead?.(entry);
     if (id === "open") router.push(href);
     if (id === "threads") showInThreads(serverId, entry);
@@ -735,7 +756,12 @@ function ItemBlock({
       accessibilityLabel={t("mobile.agent.list.withState", { label: title, state: t(KIND_STATE[kind]) })}
       accessibilityActions={[
         ...(canMarkReadNow ? [{ name: "markRead", label: t("mobile.agent.menu.markRead") }] : []),
-        ...(canArchive ? [{ name: "archive", label: t("mobile.server.threads.close") }] : []),
+        ...(manageable && !disabled
+          ? [
+              { name: "archive", label: t("mobile.server.threads.close") },
+              { name: "delete", label: t("mobile.chat.threads.delete.action") },
+            ]
+          : []),
       ]}
       onAccessibilityAction={({ nativeEvent }) => onMenu(nativeEvent.actionName)}
       className="w-full"
@@ -762,7 +788,7 @@ function ItemBlock({
     </Pressable>
   );
   const canMarkRead = actions.markRead !== null && readable(entry);
-  const hasMenu = canMarkRead || archivable(entry) || item.taskId !== null;
+  const hasMenu = canMarkRead || item.taskId !== null;
   if (!isAndroid)
     return hasMenu ? (
       <Link href={href} asChild>
@@ -773,9 +799,14 @@ function ItemBlock({
               {t("mobile.agent.menu.markRead")}
             </Link.MenuAction>
           ) : null}
-          {archivable(entry) ? (
-            <Link.MenuAction icon="archivebox" disabled={offline} onPress={() => actions.archive(entry)}>
+          {manageable ? (
+            <Link.MenuAction icon="archivebox" disabled={disabled} onPress={() => onMenu("archive")}>
               {t("mobile.server.threads.close")}
+            </Link.MenuAction>
+          ) : null}
+          {manageable ? (
+            <Link.MenuAction destructive icon="trash" disabled={disabled} onPress={() => onMenu("delete")}>
+              {t("mobile.chat.threads.delete.action")}
             </Link.MenuAction>
           ) : null}
           {item.taskId ? (
@@ -799,7 +830,7 @@ function ItemBlock({
         <AndroidRowMenu key={menuKey}>
           {(size) => (
             <OpenRowMenu
-              actions={menuActions(entry, offline, actions.markRead !== null)}
+              actions={menuActions(entry, actions, disabled)}
               size={size}
               onClose={() => setMenuKey(0)}
               onAction={onMenu}

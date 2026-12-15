@@ -38,7 +38,7 @@ export interface ThreadReadingPlaces {
 }
 
 export function threadBusy(status: ThreadStatus): boolean {
-  return status.kind === "working" || status.kind === "waiting";
+  return status.kind !== "idle" && status.kind !== "failed";
 }
 
 export interface ThreadHeaderProps {

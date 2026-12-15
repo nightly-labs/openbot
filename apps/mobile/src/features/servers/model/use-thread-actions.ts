@@ -38,6 +38,14 @@ function controlAction(task: AgentTask): ControlAction {
 const isThreadAction = (id: string): id is ThreadAction =>
   id === "stop" || id === "close" || id === "reopen" || id === "rename" || id === "delete";
 
+export function confirmThreadDeletion(remove: () => void) {
+  const { t } = currentText();
+  showConfirmSheet(t("mobile.chat.threads.delete.title"), t("mobile.chat.threads.delete.body"), [
+    { text: t("common.cancel"), style: "cancel" },
+    { text: t("mobile.chat.threads.delete.action"), style: "destructive", onPress: remove },
+  ]);
+}
+
 export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask, serverId: string) => void) {
   const { t } = useText();
   const queryScope = useQueryScope();
@@ -86,6 +94,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
     (task: AgentTask): MenuAction[] => {
       const control = controlAction(task);
       const busy = acting.has(task.id);
+      const awaiting = Boolean(task.awaitedReplies?.length);
       return [
         ...(control !== "close" || safeActions
           ? [
@@ -93,7 +102,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
                 id: control,
                 title: t(CONTROL_TEXT[control].label),
                 image: CONTROL_TEXT[control].icon,
-                attributes: { disabled: busy, destructive: control === "stop" },
+                attributes: { disabled: busy || (control === "close" && awaiting), destructive: control === "stop" },
               } satisfies MenuAction,
             ]
           : []),
@@ -116,7 +125,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
                           id: "delete",
                           title: t("mobile.chat.threads.delete.action"),
                           image: "trash",
-                          attributes: { disabled: busy || threadBusy(task), destructive: true },
+                          attributes: { disabled: busy || threadBusy(task) || awaiting, destructive: true },
                         } satisfies MenuAction,
                       ]
                     : []),
@@ -137,10 +146,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
         return;
       }
       if (id === "delete") {
-        showConfirmSheet(t("mobile.chat.threads.delete.title"), t("mobile.chat.threads.delete.body"), [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("mobile.chat.threads.delete.action"), style: "destructive", onPress: () => void remove(task) },
-        ]);
+        confirmThreadDeletion(() => void remove(task));
         return;
       }
       void haptics.impact("light");
@@ -150,7 +156,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
           : controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
       );
     },
-    [track, remove, controlAgentTask, archiveIdleThread, serverId, t],
+    [track, remove, controlAgentTask, archiveIdleThread, serverId],
   );
 
   return useMemo(() => ({ menu, run, acting: (task: AgentTask) => acting.has(task.id) }), [menu, run, acting]);

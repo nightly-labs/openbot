@@ -1,7 +1,8 @@
-import { Archive, ContextMenu, PanelRight, PencilLine, RotateCcw, Trash2 } from "@openbot/ui";
+import { ContextMenu, PanelRight, PencilLine } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { TabCloseMenu } from "./TabCloseMenu";
+import { ThreadActionMenuItems } from "./ThreadActionMenuItems";
 import { type ThreadHeaderProps, threadBusy } from "./thread-types";
 
 export function ThreadTabMenuItems(props: {
@@ -18,9 +19,7 @@ export function ThreadTabMenuItems(props: {
   const isSide = () => target()?.kind === "side";
   const busy = () => {
     const thread = target();
-    return thread
-      ? threadBusy(thread.status) || thread.status.kind === "queued" || thread.status.kind === "awaiting"
-      : false;
+    return thread ? threadBusy(thread.status) : false;
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
   const canMoveToSide = () => isSide() && index() >= 0 && props.header.onMoveToSide !== undefined;
@@ -62,30 +61,12 @@ export function ThreadTabMenuItems(props: {
         <Show when={index() >= 0}>
           <ContextMenu.Separator />
         </Show>
-        <Show when={archived()}>
-          <ContextMenu.Item onSelect={() => props.header.onRestore(props.threadId)}>
-            <RotateCcw class="agent-context-icon size-4" aria-hidden="true" />
-            <span>{t("conversation.threads.restore")}</span>
-          </ContextMenu.Item>
-        </Show>
-        <Show when={!archived() && props.header.onArchive}>
-          {(archive) => (
-            <ContextMenu.Item disabled={busy()} onSelect={() => archive()(props.threadId)}>
-              <Archive class="agent-context-icon size-4" aria-hidden="true" />
-              <span>{t("conversation.threads.archive")}</span>
-            </ContextMenu.Item>
-          )}
-        </Show>
-        <Show when={canDelete()}>
-          <ContextMenu.Item
-            class="ui-action-menu-danger"
-            disabled={busy()}
-            onSelectAfterClose={() => props.header.onDelete?.(props.threadId)}
-          >
-            <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
-            <span>{t("common.delete")}</span>
-          </ContextMenu.Item>
-        </Show>
+        <ThreadActionMenuItems
+          busy={busy()}
+          onRestore={archived() ? () => props.header.onRestore(props.threadId) : undefined}
+          onArchive={!archived() && props.header.onArchive ? () => props.header.onArchive?.(props.threadId) : undefined}
+          onDelete={canDelete() ? () => props.header.onDelete?.(props.threadId) : undefined}
+        />
       </Show>
     </>
   );
