@@ -244,12 +244,14 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     threads: Pick<ConversationThreads, "onSend">,
     typed: string,
     key = openDraftKey(),
+    context = "",
   ): Promise<boolean> {
     const target = currentConversationTarget(deps.props);
     await importsEnded(key);
     const images = key ? rowImages(key) : [];
     const typedText = key ? draft(key).text.trim() : typed;
-    const text = typedText || images.map((image) => serializeAttachmentReference(image.name, image.id)).join(" ");
+    const body = typedText || images.map((image) => serializeAttachmentReference(image.name, image.id)).join(" ");
+    const text = body && context ? `${body}\n\n${context}` : body || context;
     if (!text) return false;
     const before = key ? draft(key).text : "";
     const attachments = key ? draft(key).attachments : [];

@@ -7,6 +7,7 @@ import {
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
@@ -23,7 +24,7 @@ import { dialogShown, toast } from "@openbot/ui";
 import type { QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
 import type { AgentMessage } from "@openbot/ui/data";
 import { awaitingReplyEnded } from "@openbot/ui/features/conversation/AwaitingReplies";
-import type { QuoteRequest } from "@openbot/ui/features/conversation/ComposerEditor";
+import { expandComposerMentions, type QuoteRequest } from "@openbot/ui/features/conversation/ComposerEditor";
 import type { AgentThreadVoice } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
@@ -170,6 +171,14 @@ const WAITING_QUESTION_CARD = '.question-prompt-bubble:not([data-state="done"])'
 interface PreviewThreadTarget {
   draftKey: string;
   panelThreadId?: string;
+}
+
+export interface BrowserThreadTarget {
+  text: () => string;
+  setText: (text: string) => void;
+  fits: (context: string) => boolean;
+  send: (context: string) => Promise<boolean>;
+  back: (() => void) | undefined;
 }
 
 export function createConversationViewScope(props: ConversationProps) {
@@ -358,6 +367,7 @@ export function createConversationViewScope(props: ConversationProps) {
     openSubagentPanel,
     panelThreadId,
     openPanelThread,
+    browserThreadSource,
     sidePanel,
     sidePanelOpen,
     setSidePanelMaximized,
@@ -2246,6 +2256,35 @@ export function createConversationViewScope(props: ConversationProps) {
     return sent;
   }
 
+  const browserThread = createMemo((): BrowserThreadTarget | undefined => {
+    const source = browserThreadSource();
+    const threads = props.threads;
+    if (!source || !threads || !browserExpandedOpen()) return undefined;
+    const panelThreadId = "panelThreadId" in source ? source.panelThreadId : undefined;
+    const destination = panelThreadId
+      ? threads.side.thread(panelThreadId)
+      : "openThreadId" in source && threads.open?.id === source.openThreadId
+        ? threads
+        : undefined;
+    const draftKey = panelThreadId ? threadComposer.sideDraftKey(panelThreadId) : threadComposer.openDraftKey();
+    if (!destination || !draftKey) return undefined;
+    return {
+      text: () => threadComposer.draft(draftKey).text,
+      setText: (text) => threadComposer.setText(draftKey, text),
+      fits: (context) =>
+        expandComposerMentions(`${threadComposer.draft(draftKey).text.trimEnd()}\n\n${context}`).length <=
+        INPUT_LIMITS.messageText,
+      send: (context) => threadComposer.send(destination, "", draftKey, context),
+      back: panelThreadId ? () => openPanelThread(panelThreadId) : undefined,
+    };
+  });
+
+  function closeBrowserFullView() {
+    const back = browserThread()?.back;
+    if (back) back();
+    else setActiveRightPanel("browser");
+  }
+
   const taggableBrowserTabs = createMemo(() =>
     props.channel ? [] : browserTabs().filter((tab) => tab.ownerAgentId === props.agent?.id),
   );
@@ -3161,6 +3200,8 @@ export function createConversationViewScope(props: ConversationProps) {
     releaseBrowserControl,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
+    browserThread,
+    closeBrowserFullView,
     startedBrowserElementPickers,
     browserTeach,
     canTeachBrowserTask,

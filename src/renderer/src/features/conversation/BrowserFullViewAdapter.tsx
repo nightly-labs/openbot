@@ -48,6 +48,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     addPageText,
     browserTabs,
     changeBrowserElementNotes,
+    closeBrowserFullView,
     startedBrowserElementPickers,
   } = useConversationViewScope();
   const { t } = useText();
@@ -177,7 +178,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       liveViewRuntime={props.browserRuntime ?? conversationPort().browser}
       liveViewClipboard={serverSupportsCapability(props.server, "browser-view-clipboard")}
       pageShownElsewhere={nativePageShownElsewhere() ? pageShownHere : undefined}
-      onBack={() => setActiveRightPanel("browser")}
+      onBack={closeBrowserFullView}
       onOpenFullView={full() ? undefined : () => setActiveRightPanel("browser-expanded")}
       onEnterPip={props.runtime ? () => undefined : showBrowserPip}
       onOpenWindow={windowOpener()}
