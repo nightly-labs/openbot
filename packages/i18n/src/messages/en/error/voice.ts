@@ -38,7 +38,8 @@ export const messages = defineMessages("error.voice", {
   "error.voice.speech.providerRefused": "{provider} refused to make the audio: {reason}",
   "error.voice.speech.providerUnreachable": "Could not connect to {provider}. Check the connection.",
   "error.voice.recordingNotKept": "OpenBot could not keep the voice recording.",
-  "error.voice.live.timedOut": "Codex live voice did not start in time. Try again.",
+  "error.voice.live.timedOut":
+    "Codex live voice did not start in time. Check the internet connection and try again, or turn off Codex live voice in Settings → Voice to talk by voice.",
   "error.voice.live.failed": "Live voice stopped: {reason}",
   "error.voice.live.disconnected": "Live voice disconnected.",
   "error.voice.live.connectionLost": "Live voice lost its connection. Unmute the microphone to start it again.",

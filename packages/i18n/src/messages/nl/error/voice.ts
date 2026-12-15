@@ -39,7 +39,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot kon het antwoord niet voorlezen.",
   "error.voice.speech.providerRefused": "{provider} weigerde de audio te maken: {reason}",
   "error.voice.recordingNotKept": "OpenBot kon de spraakopname niet bewaren.",
-  "error.voice.live.timedOut": "Codex live spraak is niet op tijd gestart. Probeer het opnieuw.",
+  "error.voice.live.timedOut":
+    "Codex live spraak is niet op tijd gestart. Controleer de internetverbinding en probeer het opnieuw, of zet Codex live spraak uit in Instellingen → Spraak om met je stem te praten.",
   "error.voice.live.failed": "Live spraak is gestopt: {reason}",
   "error.voice.live.disconnected": "Live spraak is verbroken.",
   "error.voice.live.connectionLost":

@@ -41,7 +41,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot konnte die Antwort nicht vorlesen.",
   "error.voice.speech.providerRefused": "{provider} hat die Audioausgabe abgelehnt: {reason}",
   "error.voice.recordingNotKept": "OpenBot konnte die Sprachaufnahme nicht speichern.",
-  "error.voice.live.timedOut": "Codex-Live-Sprache ist nicht rechtzeitig gestartet. Versuche es erneut.",
+  "error.voice.live.timedOut":
+    "Codex-Live-Sprache ist nicht rechtzeitig gestartet. Prüfe die Internetverbindung und versuche es erneut, oder schalte die Codex-Live-Sprache unter Einstellungen → Diktat aus, um per Sprache zu sprechen.",
   "error.voice.live.failed": "Live-Sprache wurde beendet: {reason}",
   "error.voice.live.disconnected": "Live-Sprache wurde getrennt.",
   "error.voice.live.connectionLost":

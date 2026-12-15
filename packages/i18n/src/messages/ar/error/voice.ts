@@ -35,7 +35,8 @@ export const messages = {
   "error.voice.speech.failed": "تعذّر على OpenBot قراءة الرد بصوت عالٍ.",
   "error.voice.speech.providerRefused": "رفضت {provider} إنشاء الصوت: {reason}",
   "error.voice.recordingNotKept": "تعذّر على OpenBot الاحتفاظ بالتسجيل الصوتي.",
-  "error.voice.live.timedOut": "لم يبدأ صوت Codex المباشر في الوقت المحدد. حاول مرة أخرى.",
+  "error.voice.live.timedOut":
+    "لم يبدأ صوت Codex المباشر في الوقت المحدد. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى، أو أوقف صوت Codex المباشر من الإعدادات ← الصوت للتحدث بالصوت.",
   "error.voice.live.failed": "توقف الصوت المباشر: {reason}",
   "error.voice.live.disconnected": "انقطع اتصال الصوت المباشر.",
   "error.voice.live.connectionLost": "انقطع اتصال الصوت المباشر. ألغِ كتم الميكروفون لبدئه مرة أخرى.",

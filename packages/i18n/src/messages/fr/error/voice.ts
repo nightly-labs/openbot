@@ -40,7 +40,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot n’a pas pu lire la réponse à voix haute.",
   "error.voice.speech.providerRefused": "{provider} a refusé de créer l’audio : {reason}",
   "error.voice.recordingNotKept": "OpenBot n’a pas pu conserver l’enregistrement vocal.",
-  "error.voice.live.timedOut": "La voix en direct Codex n’a pas démarré à temps. Réessayez.",
+  "error.voice.live.timedOut":
+    "La voix en direct Codex n’a pas démarré à temps. Vérifiez la connexion internet et réessayez, ou désactivez la voix en direct Codex dans Réglages → Voix pour parler à la voix.",
   "error.voice.live.failed": "La voix en direct s’est arrêtée : {reason}",
   "error.voice.live.disconnected": "La voix en direct est déconnectée.",
   "error.voice.live.connectionLost": "La voix en direct a perdu la connexion. Réactivez le micro pour la relancer.",

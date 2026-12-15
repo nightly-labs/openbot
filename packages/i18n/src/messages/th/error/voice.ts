@@ -36,7 +36,8 @@ export const messages = {
   "error.voice.speech.providerRefused": "{provider} ปฏิเสธการสร้างเสียง: {reason}",
   "error.voice.speech.providerUnreachable": "เชื่อมต่อกับ {provider} ไม่สำเร็จ ตรวจสอบการเชื่อมต่อ",
   "error.voice.recordingNotKept": "OpenBot เก็บการบันทึกเสียงไว้ไม่สำเร็จ",
-  "error.voice.live.timedOut": "เสียงสดของ Codex เริ่มไม่ทันเวลา ลองอีกครั้ง",
+  "error.voice.live.timedOut":
+    "เสียงสดของ Codex เริ่มไม่ทันเวลา ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง หรือปิดเสียงสดของ Codex ใน การตั้งค่า → เสียง เพื่อพูดด้วยเสียง",
   "error.voice.live.failed": "เสียงสดหยุดทำงาน: {reason}",
   "error.voice.live.disconnected": "เสียงสดตัดการเชื่อมต่อแล้ว",
   "error.voice.live.connectionLost": "เสียงสดขาดการเชื่อมต่อ เปิดไมโครโฟนเพื่อเริ่มใหม่",

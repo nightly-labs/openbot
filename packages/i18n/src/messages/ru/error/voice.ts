@@ -39,7 +39,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot не смог прочитать ответ вслух.",
   "error.voice.speech.providerRefused": "{provider} отказался создать аудио: {reason}",
   "error.voice.recordingNotKept": "OpenBot не смог сохранить голосовую запись.",
-  "error.voice.live.timedOut": "Живой голос Codex не запустился вовремя. Попробуйте ещё раз.",
+  "error.voice.live.timedOut":
+    "Живой голос Codex не запустился вовремя. Проверьте подключение к интернету и попробуйте ещё раз или выключите живой голос Codex в Настройки → Голос, чтобы говорить голосом.",
   "error.voice.live.failed": "Живой голос остановлен: {reason}",
   "error.voice.live.disconnected": "Живой голос отключён.",
   "error.voice.live.connectionLost": "Живой голос потерял соединение. Включите микрофон, чтобы запустить его снова.",

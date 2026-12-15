@@ -332,7 +332,10 @@ export class LiveVoice {
       return yield* Deferred.await(session.answer).pipe(
         Effect.timeoutOrElse({
           duration: ANSWER_TIMEOUT_MS,
-          orElse: () => Effect.fail(liveFailure(sourceText("error.voice.live.timedOut"))),
+          orElse: () =>
+            Effect.sync(() =>
+              logger.warn("Codex sent no live voice answer in time.", { waitedMs: ANSWER_TIMEOUT_MS }),
+            ).pipe(Effect.andThen(Effect.fail(liveFailure(sourceText("error.voice.live.timedOut"))))),
         }),
       );
     }).pipe(

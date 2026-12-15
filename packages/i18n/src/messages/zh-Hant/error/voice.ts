@@ -35,7 +35,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot 無法朗讀這條回覆。",
   "error.voice.speech.providerRefused": "{provider} 拒絕生成音訊：{reason}",
   "error.voice.recordingNotKept": "OpenBot 無法保留這段語音錄音。",
-  "error.voice.live.timedOut": "Codex 即時語音未能及時啟動。請重試。",
+  "error.voice.live.timedOut":
+    "Codex 即時語音未能及時啟動。檢查網路連線後重試，或在 設定 → 語音 中關閉 Codex 即時語音以用語音對話。",
   "error.voice.live.failed": "即時語音已停止：{reason}",
   "error.voice.live.disconnected": "即時語音已斷開。",
   "error.voice.live.connectionLost": "即時語音連線已中斷。取消麥克風靜音以重新開始。",

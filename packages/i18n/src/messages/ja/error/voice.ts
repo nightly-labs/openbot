@@ -39,7 +39,8 @@ export const messages = {
   "error.voice.speech.failed": "OpenBot は返信を読み上げられませんでした。",
   "error.voice.speech.providerRefused": "{provider} が音声の作成を拒否しました: {reason}",
   "error.voice.recordingNotKept": "OpenBot は音声録音を保存できませんでした。",
-  "error.voice.live.timedOut": "Codex ライブ音声が時間内に開始しませんでした。もう一度お試しください。",
+  "error.voice.live.timedOut":
+    "Codex ライブ音声が時間内に開始しませんでした。インターネット接続を確認してもう一度お試しいただくか、設定 → 音声 で Codex ライブ音声をオフにして音声で話してください。",
   "error.voice.live.failed": "ライブ音声が停止しました: {reason}",
   "error.voice.live.disconnected": "ライブ音声の接続が切れました。",
   "error.voice.live.connectionLost": "ライブ音声の接続が切れました。マイクのミュートを解除すると再開します。",
