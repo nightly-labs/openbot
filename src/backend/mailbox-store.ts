@@ -2932,6 +2932,16 @@ export class MailboxStore {
     return null;
   }
 
+  isDirectAnswerFrom(agentId: string, messageId: string): boolean {
+    const message = this.#messageById(messageId);
+    return (
+      message !== undefined &&
+      isAnswer(message) &&
+      message.sender.agentId === agentId &&
+      message.channelId === undefined
+    );
+  }
+
   followsUpOwnAnswer(delivery: QueueDelivery): boolean {
     if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId || delivery.expectsReply !== false) return false;
     const replied = this.#messageById(delivery.replyToMessageId);

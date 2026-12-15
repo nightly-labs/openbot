@@ -58,6 +58,7 @@ interface FakeCall {
     recipientAgentIds?: string[];
     text?: string;
     expectsReply?: boolean;
+    replyToMessageId?: string;
   };
 }
 
@@ -552,6 +553,60 @@ try {
         delivery.replyToMessageId === requestMessageId,
     );
   pass("The teammate who asked gets the one reply and no second result", repliesToRelay.length === 1, repliesToRelay);
+
+  const resultMessageId = repliesToRelay[0]?.messageId;
+  assert.ok(resultMessageId);
+  const followUp: FakeCall = {
+    tool: "send_message",
+    arguments: {
+      recipientAgentIds: [checker.id],
+      text: "Rework the release build. TEAMMATE-REQUEST",
+      replyToMessageId: resultMessageId,
+      expectsReply: true,
+    },
+  };
+  await runCauseEffect(agents.sendMessage({ agentId: relay.id, text: `Ask for rework. ${calls(followUp)}` }));
+  const followUpTurn = await waitFor("the follow-up request's turn", () =>
+    fakeEntries().find(
+      (entry) =>
+        entry.method === "turn/start" &&
+        entry.text?.includes("Rework the release build.") === true &&
+        !entry.text.includes("<<CALLS"),
+    ),
+  );
+  const followUpEvent = await waitFor("the follow-up request's turn-completed", () =>
+    events.find((event) => event.type === "turn-completed" && event.turnId === followUpTurn.turnId),
+  );
+  const [earlyFollowUp, lateFollowUp] = toolResults(followUpTurn.turnId, "routine_no_update").map(
+    (entry) => entry.result,
+  );
+  const followUpAnswers = store.database.readTurnAssistantMessages(checker.id, followUpTurn.turnId);
+  const followUpMessageId = /Message ID: (\S+)/.exec(followUpTurn.text ?? "")?.[1];
+  const storedFollowUp = agents
+    .listQueue(checker.id)
+    .deliveries.find((delivery) => delivery.messageId === followUpMessageId);
+  const repliesToFollowUp = agents
+    .listQueue(relay.id)
+    .deliveries.filter(
+      (delivery) => delivery.sender.kind === "agent" && delivery.replyToMessageId === followUpMessageId,
+    );
+  pass(
+    "A teammate's follow-up request that refers to the agent's own result is a request and ends quiet after the reply (#31538)",
+    storedFollowUp !== undefined &&
+      storedFollowUp.replyToMessageId === null &&
+      followUpTurn.text?.includes("Finish the whole request") === true &&
+      !followUpTurn.text.includes("This replies to a message you sent") &&
+      earlyFollowUp?.success === false &&
+      earlyFollowUp.contentItems.some((item) => item.text.includes("send_message first")) &&
+      lateFollowUp?.success === true &&
+      lateFollowUp.contentItems.some((item) => item.text.includes('"quiet"')) &&
+      followUpEvent.type === "turn-completed" &&
+      followUpEvent.quiet === true &&
+      followUpAnswers.every((message) => message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) &&
+      latestTurnAnswer(followUpAnswers, followUpTurn.turnId) === undefined &&
+      repliesToFollowUp.length === 1,
+    { storedFollowUp, earlyFollowUp, lateFollowUp, followUpEvent, followUpAnswers, repliesToFollowUp },
+  );
 
   const requestTurnOf = async (text: string) => {
     const ask: FakeCall = { tool: "send_message", arguments: { recipientAgentIds: [checker.id], text } };

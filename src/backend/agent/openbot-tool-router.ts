@@ -4868,6 +4868,12 @@ export class OpenBotToolRouter {
       const taskId = answerTaskId && this.#tasks.threadId(answerTaskId) !== null ? answerTaskId : undefined;
       const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues);
       const text = params.arguments.text;
+      const [onlyRecipient] = recipientValues.length === 1 ? recipientValues : [];
+      const asksAfterAnswer =
+        replyTo !== null &&
+        expectsReply !== false &&
+        onlyRecipient !== undefined &&
+        this.#mailbox.isDirectAnswerFrom(onlyRecipient, replyTo);
       const receipt = yield* this.#mailbox
         .enqueue({
           sender: { kind: "agent", agentId: senderAgentId },
@@ -4875,7 +4881,7 @@ export class OpenBotToolRouter {
           recipientAgentIds: recipientValues,
           text,
           sourcePaths: paths,
-          replyToMessageId: replyTo,
+          replyToMessageId: asksAfterAnswer ? null : replyTo,
           ...(expectsReply === undefined ? {} : { expectsReply }),
           ...(messaging ? { messaging } : {}),
           ...(messagingReturn ? { messagingReturn } : {}),
