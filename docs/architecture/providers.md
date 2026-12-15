@@ -1520,6 +1520,14 @@ hooks, rules, MCP and permission files there and in the CLI config folder, and t
 `.workspace-trusted` and `mcp-approvals.json` files in each folder in `projects`. Migration 24 adds
 `cursor` to `projection_provider_sessions`.
 
+Since 2026.12.14 the CLI refuses `session/new`, `session/load` and `session/resume` in a folder that
+it does not trust. `--trust` trusts only the folder that the process starts in, and a confined
+process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
+the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
+`<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder, or
+for the start folder for the model list and private prompts. The agent already works in that
+folder, and earlier CLIs trusted every folder.
+
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
 first is not a home folder but one Cursor API key (`ProviderKeyAccountSupport` in

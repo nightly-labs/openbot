@@ -796,7 +796,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       label: () => this.#label,
       provider: options.provider,
       requestTimeoutMs,
-      discoveryCwd: options.discoveryCwd,
+      discoveryCwd: () => this.#trustedDiscoveryCwd(),
       processWideModel: options.flavor.processWideModel === true,
       setsConfigOnlyOnChange: options.flavor.setsConfigOnlyOnChange === true,
       modelSetUnsaved: options.flavor.modelSetUnsaved,
@@ -984,6 +984,22 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   get #label(): string {
     return this.options.label ?? agentProviderName(this.provider);
+  }
+
+  #trustedDiscoveryCwd(): string {
+    const cwd = this.options.discoveryCwd?.() ?? process.cwd();
+    this.#trustFolder(cwd);
+    return cwd;
+  }
+
+  #trustFolder(cwd: string): void {
+    const trustFolder = this.#flavor.trustFolder;
+    if (!trustFolder) return;
+    try {
+      trustFolder(cwd);
+    } catch (error) {
+      this.emit("diagnostic", this.#redact(`OpenBot could not trust the ${this.#label} folder: ${error}`));
+    }
   }
 
   #redact(text: string): string {
@@ -1352,7 +1368,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (this.#privateSession) this.#discardedSessions.add(this.#privateSession.sessionId);
       const { sessionId } = yield* providerCall(() =>
         connection.newSession({
-          cwd: this.options.discoveryCwd?.() ?? process.cwd(),
+          cwd: this.#trustedDiscoveryCwd(),
           mcpServers: [],
           ...(this.#flavor.sessionMeta ? { _meta: this.#flavor.sessionMeta } : {}),
         }),
@@ -2283,6 +2299,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             }
             given = this.#withMcpReconnects(given, usable, ownMcpServerNames);
             let mcpServers = [...given, ...mcp.servers];
+            this.#trustFolder(cwd);
             const enableMcpServers = this.#flavor.enableMcpServers;
             if (enableMcpServers) {
               const names = mcp.servers.map((server) => server.name);
