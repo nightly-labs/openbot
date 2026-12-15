@@ -2281,7 +2281,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
       relay: (agent) => this.#liveVoiceRelay(agent),
       prepare: (agentId) => this.prepareVoiceAgent(agentId),
-      send: (agentId, relayed, sender) => this.#sendLiveVoiceRequest(agentId, relayed, sender),
+      send: (agentId, relayed, sender, privileged) => this.#sendLiveVoiceRequest(agentId, relayed, sender, privileged),
       reply: (agentId, deliveryId) => this.#liveVoiceReply(agentId, deliveryId),
       turn: (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.turnId ?? null,
       busy: (agentId) => this.#drain.busyWithOtherWork(agentId, null),
@@ -2303,7 +2303,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return agent;
       },
       apiKey: () => options.geminiLiveKey?.() ?? null,
-      send: (agentId, relayed, sender) => this.#sendLiveVoiceRequest(agentId, relayed, sender),
+      send: (agentId, relayed, sender, privileged) => this.#sendLiveVoiceRequest(agentId, relayed, sender, privileged),
       reply: (agentId, deliveryId) => this.#liveVoiceReply(agentId, deliveryId),
       emit: (event, memberId) => this.emit("geminiLive", event, memberId),
       redact: (text) => this.#mcp.redact(text),
@@ -7529,6 +7529,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentId: string,
     relayed: LiveVoiceRelayed,
     sender: ConversationMessageSender | undefined,
+    privileged: boolean,
   ): Effect.Effect<string, { readonly cause: unknown }> {
     return this.#sendUserMessage(
       { agentId, text: relayed.shown },
@@ -7538,6 +7539,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       false,
       false,
       relayed,
+      false,
+      false,
+      privileged,
     ).pipe(
       Effect.flatMap((receipt) => {
         const deliveryId = receipt.deliveries[0]?.id;
@@ -8891,6 +8895,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     input: SetMessageReactionInput,
     sender?: ConversationMessageSender,
+    privileged = true,
   ) {
     const agent = yield* this.#store
       .existing(input.agentId)
@@ -8932,6 +8937,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       { agentId: agent.id, text: answer, replyToMessageId: input.messageId },
       sender,
       undefined,
+      undefined,
+      false,
+      false,
+      undefined,
+      false,
+      false,
+      privileged,
     ).pipe(Effect.tapError(() => saveReaction(previous).pipe(Effect.ignore)));
   }, Effect.uninterruptible).bind(this);
 

@@ -153,6 +153,7 @@ export async function routeAgentConversation(
           emoji,
         },
         memberSender(member),
+        canAdministerServer(member.role),
       ),
     );
     return empty(204);

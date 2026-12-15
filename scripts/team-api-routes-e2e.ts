@@ -2324,9 +2324,9 @@ const fakeAgents: TeamApiAgents = {
         deliveries: [{ id: "delivery-voice", recipientAgentId: input.agentId, status: "queued", position: 1 }],
       };
     }),
-  setMessageReaction: (input, sender) =>
+  setMessageReaction: (input, sender, privileged) =>
     Effect.sync(() => {
-      record("setMessageReaction", input, sender);
+      record("setMessageReaction", input, sender, privileged);
       return undefined;
     }),
   deleteConversationMessage: (input, access) => {
@@ -3360,7 +3360,14 @@ let liveVoiceStopped: (() => void) | null = null;
 const liveVoice: TeamApiLiveVoice = {
   prepareVoiceAgent: (agentId) => Effect.sync(() => record("prepareVoiceAgent", agentId)),
   startLiveVoice: (input, voice, owner) => {
-    record("startLiveVoice", input, voice, owner?.memberId ?? null, owner?.sender?.id ?? null);
+    record(
+      "startLiveVoice",
+      input,
+      voice,
+      owner?.memberId ?? null,
+      owner?.sender?.id ?? null,
+      owner?.privileged ?? null,
+    );
     if (input.sdp === "offer-without-sign-in")
       return Effect.fail(
         new AgentLifecycleFailed({
@@ -3430,7 +3437,7 @@ let geminiKey: string | null = null;
 let geminiStopped: (() => void) | null = null;
 let geminiSendGate: Promise<void> | null = null;
 let geminiSendsStarted = 0;
-const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
+const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null; privileged: boolean }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
 const geminiVoice = new GeminiLiveVoice({
@@ -3440,14 +3447,14 @@ const geminiVoice = new GeminiLiveVoice({
     return found;
   },
   apiKey: () => geminiKey,
-  send: (agentId, relayed, sender) =>
+  send: (agentId, relayed, sender, privileged) =>
     Effect.sync(() => {
       geminiSendsStarted += 1;
     }).pipe(
       Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
       Effect.andThen(
         Effect.sync(() => {
-          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
+          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null, privileged });
           return `gemini-delivery-${geminiSends.length}`;
         }),
       ),
@@ -19139,13 +19146,13 @@ try {
       json: { messageId: "message-1", emoji: "nope" },
     });
     check(
-      "a reaction gives 204 and names the caller as sender, a removal too, and an emoji that is not in the list gets 400",
+      "a reaction gives 204 and names the caller as sender with no owner rights (#29282), a removal too, and an emoji that is not in the list gets 400",
       react.status === 204 &&
         unreact.status === 204 &&
         badEmoji.status === 400 &&
         isDeepStrictEqual(callsOf("setMessageReaction"), [
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender],
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender, false],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender, false],
         ]),
       [summary(react), summary(unreact), summary(badEmoji), callsOf("setMessageReaction")],
     );
@@ -19654,13 +19661,13 @@ try {
     const adaSocket = await openVoiceSocket(adaToken);
     const started = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     check(
-      "a member who can chat starts live voice and gets the answer, with the member as owner and sender",
+      "a member who can chat starts live voice and gets the answer, with the member as owner and sender, with no owner rights (#29282)",
       bobSocket.ready &&
         adaSocket.ready &&
         started.status === 200 &&
         isDeepStrictEqual(started.body, { sessionId: "voice-1", sdp: "answer to offer-1" }) &&
         isDeepStrictEqual(callsOf("startLiveVoice"), [
-          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId],
+          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId, false],
         ]),
       [summary(started), callsOf("startLiveVoice")],
     );
@@ -19718,6 +19725,7 @@ try {
           null,
           bobId,
           bobId,
+          false,
         ]),
       [summary(noSignIn), callsOf("startLiveVoice").at(-1)],
     );
@@ -19950,6 +19958,7 @@ try {
               ],
             },
             senderId: bobId,
+            privileged: false,
           },
         ]),
       [summary(asked), geminiSends],

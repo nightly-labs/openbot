@@ -693,6 +693,10 @@ try {
       assert.equal(message.uiBlock?.state.status, "pending");
       registry.closeDetachedForUserMessage("agent-1", THREAD, false);
       assert.equal(message.uiBlock?.state.status, "pending", "a second member message closed the card");
+      const next = ask(repliesSpec, "turn-owner-1b");
+      assert.equal(message.uiBlock?.state.status, "pending", "the agent's next question closed the card");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-1b", true);
+      assert.equal(next.message.uiBlock?.state.status, "closed");
       await answer(id, asNewClient(spec, { actionId: "yes" }), OWNER);
       assert.equal(message.uiBlock?.state.status, "answered");
       assert.deepEqual(message.uiBlock?.state.response, { actionId: "yes" });

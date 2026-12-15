@@ -1,4 +1,9 @@
-import type { GeminiLiveAsk, GeminiLiveEvent, GeminiLiveSession } from "@openbot/contracts/ipc";
+import {
+  canAdministerServer,
+  type GeminiLiveAsk,
+  type GeminiLiveEvent,
+  type GeminiLiveSession,
+} from "@openbot/contracts/ipc";
 import {
   decodeGeminiLiveVoiceAsk,
   decodeGeminiLiveVoiceKey,
@@ -119,7 +124,13 @@ export async function routeGeminiLiveVoice(
   if (!options.hasEventConnection(sessionId, member.id))
     throw new HttpError(409, sourceText("error.voice.live.disconnected"));
   const session = await userFacing(
-    runCauseEffect(geminiLive.start(agentId, { memberId: member.id, sender: memberSender(member) })),
+    runCauseEffect(
+      geminiLive.start(agentId, {
+        memberId: member.id,
+        sender: memberSender(member),
+        privileged: canAdministerServer(member.role),
+      }),
+    ),
   );
   if (!options.hasEventConnection(sessionId, member.id)) {
     await runCauseEffect(geminiLive.stop(session.sessionId, member.id));
