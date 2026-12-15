@@ -379,7 +379,7 @@ export function ServerRoutinesScreen() {
   return (
     <>
       {header}
-      <LargeTitleScrollView title={title} caption={server.name} contentContainerClassName={PAGE_CONTENT}>
+      <LargeTitleScrollView title={title} contentContainerClassName={PAGE_CONTENT}>
         <View className="gap-2">
           <Typography.Paragraph
             weight="medium"

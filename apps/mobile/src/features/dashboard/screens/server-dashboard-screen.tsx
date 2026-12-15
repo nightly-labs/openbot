@@ -100,7 +100,6 @@ export function ServerDashboardScreen() {
   return (
     <LargeTitleScrollView
       title={title}
-      caption={server?.name}
       renderScroll={(scrollProps, largeTitle) => (
         <DashboardList
           scrollProps={scrollProps}
