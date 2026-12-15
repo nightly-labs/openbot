@@ -13,12 +13,13 @@ profile can also read local credentials.
 ## Use Server Settings
 
 1. On desktop or web, open **Server Settings → MCP access → New connection** as the owner.
-   Give each client a different name. Select agents and actions. Use the minimum access needed.
+   Give each client a different name. Select agents and permissions. **More options** shows the
+   other permissions. Selected permissions stay visible when you collapse the list.
 2. Select the workflows, routines, channels, Library folders or dashboard cards to share.
-   Select all agents that the resource uses. For other records, enter exact resource IDs,
+   Select all agents that the resource uses. When the resource ID field appears, enter exact IDs,
    separated by commas. Use table names for tables, customer IDs for CRM and member IDs for
    team administration. A blank list gives no access to resources that require an ID.
-3. Set the expiry and task limits. For a client on another computer, first configure
+3. For a client on another computer, first configure
    [remote access](openbot-mcp-remote.md) and select **Use the public HTTPS address for this key**.
    Leave the OAuth redirect blank for API keys. Confirm that you trust the client and create the connection.
 4. Copy the URL and API key now. In a Streamable HTTP client, set the URL and use the key as
@@ -166,8 +167,9 @@ node resources/cli/openbot-mcp.mjs revoke editor
 ```
 
 Revocation blocks subsequent calls and queued starts. Stop active work in OpenBot.
-CLI grants expire after 30 days. Revoke before reusing a name. The default limit is
-30 new task messages per rolling hour. The host counts retained deliveries after a restart.
+Keys created in Settings or with the CLI expire after 30 days. Revoke before reusing a name.
+The default limit is 30 new task messages per rolling hour. The host counts retained deliveries
+after a restart.
 A USD limit checks estimated task cost before the next submission. With this limit only one
 task message runs at a time. An unknown cost blocks another start. A running turn can exceed
 the estimate. Task limits do not cap separate workflows, routines, channel actions or charges

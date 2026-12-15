@@ -2,8 +2,8 @@
 
 Use this option when a client cannot run the [local MCP command](openbot-mcp.md).
 The host that does the work owns the grant. It checks each tool call. Give each client
-a separate grant with the fewest actions, agents and resources it needs. Choose a short
-expiry. A client with a valid token can start paid work if its grant permits it.
+a separate grant with the fewest actions, agents and resources it needs. Keys expire after 30 days
+by default. A client with a valid token can start paid work if its grant permits it.
 
 ## Set up the receiving host
 
@@ -67,7 +67,7 @@ and revoke the grant before creating a replacement.
 
 1. Use a client that supports a registered public client ID, a fixed callback,
    authorization code flow with PKCE S256 and MCP resource indicators.
-   Register the app by creating a grant on B with the app's exact redirect URI.
+   On B, select **More options** and enter the app's exact OAuth redirect URI.
    Use HTTPS, or HTTP on `127.0.0.1`, `[::1]` or `localhost` for a native app.
    Include the port and path. A different port needs a new registration.
 2. Give the app only the MCP URL and client ID from the configuration. The grant name

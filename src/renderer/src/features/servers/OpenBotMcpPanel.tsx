@@ -43,6 +43,9 @@ const ACTION_LABELS = new Map<string, AppTextKey>([
   ["crm", "crm.page.title"],
 ]);
 
+const commonPermissions = new Set(["tasks", "control", "files", "agents"]);
+const manualTargets = new Set(["tables", "crm", "admin", "delegate"]);
+
 function initialGrant() {
   const agentIds: string[] = [];
   const selected: string[] = [];
@@ -52,10 +55,7 @@ function initialGrant() {
     actions: ["tasks", "control"],
     selected,
     resourceIds: "",
-    days: "30",
-    runs: "30",
-    concurrent: "",
-    budget: "",
+    more: false,
     redirectUri: "",
     remoteKey: false,
   };
@@ -95,20 +95,14 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       /^[A-Za-z0-9-]{1,48}$/.test(draft.name) &&
       panel.accepted &&
       draft.actions.length > 0 &&
-      (!draft.actions.includes("tasks") || draft.agentIds.length > 0) &&
-      Number.isInteger(Number(draft.days)) &&
-      Number(draft.days) > 0 &&
-      Number(draft.days) <= 365 &&
-      Number.isInteger(Number(draft.runs)) &&
-      Number(draft.runs) > 0 &&
-      Number(draft.runs) <= 1000 &&
-      (!draft.concurrent ||
-        (Number.isInteger(Number(draft.concurrent)) &&
-          Number(draft.concurrent) > 0 &&
-          Number(draft.concurrent) <= 1000)) &&
-      (!draft.budget || Number(draft.budget) > 0)
+      (!draft.actions.includes("tasks") || draft.agentIds.length > 0)
     );
   };
+  const needsResourceIds = () => panel.draft.actions.some((action) => manualTargets.has(action));
+  const permissions = () =>
+    panel.state?.actions.filter(
+      (action) => panel.draft.more || commonPermissions.has(action) || panel.draft.actions.includes(action),
+    );
   async function submit(input: McpManagementInput) {
     if (panel.busy) return;
     setPanel((s) => {
@@ -151,15 +145,13 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
         ...draft.selected.filter((id) =>
           panel.state?.resources?.some((item) => item.id === id && draft.actions.includes(item.action)),
         ),
-        ...draft.resourceIds
+        ...(needsResourceIds() ? draft.resourceIds : "")
           .split(",")
           .map((value) => value.trim())
           .filter(Boolean),
       ],
-      expiresAt: daysFrom(Number(draft.days)),
-      runsPerHour: Number(draft.runs),
-      ...(draft.concurrent ? { maxConcurrent: Number(draft.concurrent) } : {}),
-      ...(draft.budget ? { budgetUsd: Number(draft.budget) } : {}),
+      expiresAt: daysFrom(30),
+      runsPerHour: 30,
       ...(draft.remoteKey ? { remoteKey: true } : {}),
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
     });
@@ -183,209 +175,188 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       </label>
     );
   }
-  function numberField(field: "days" | "runs" | "concurrent" | "budget", title: string) {
-    return (
-      <Field label={title}>
-        <Input
-          type="number"
-          value={panel.draft[field]}
-          onValueChange={(value) =>
-            setPanel((s) => {
-              s.draft[field] = value;
-            })
-          }
-        />
-      </Field>
-    );
-  }
   const actionLabel = (action: string) => (action === "create_agent" ? t("agent.setup.create") : mcpLabel(action));
   const transferValue = () => (panel.state?.connection ? undefined : (panel.state?.config ?? panel.state?.invite));
   const transferLabel = () => (panel.state?.config ? t("server.mcp.config") : t("server.mcp.link"));
   return (
     <>
-      <SettingsSection
-        title={t("server.mcp.access")}
-        description={panel.state?.publicOrigin}
-        actions={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={panel.busy}
-            onClick={() => void submit({ action: "list" })}
-          >
-            {t("provider.refresh")}
-          </Button>
-        }
-      >
-        <Show when={panel.error}>
-          <Alert role="alert" tone="danger">
-            <AlertContent>
-              <AlertDescription>{panel.error}</AlertDescription>
-            </AlertContent>
-          </Alert>
-        </Show>
-        <Show when={panel.state?.test !== undefined}>
-          <ItemDescription role="status">
-            {panel.state?.test ? t("server.mcp.passed") : t("server.mcp.failed")}
-          </ItemDescription>
-        </Show>
-        <Show when={panel.state?.connection} keyed>
-          {(connection) => (
-            <ItemGroup class="settings-modal-card">
-              <Item>
-                <ItemContent>
-                  <ItemTitle>{t("provider.action.apiKey")}</ItemTitle>
-                  <ItemDescription>{t("server.mcp.keyHint")}</ItemDescription>
-                  <div class="company-sign-in-copy-row">
-                    <Input aria-label={t("mcp.panel.serverUrl")} value={connection.url} readonly />
-                    <CopyButton
-                      value={connection.url}
-                      label={t("server.mcp.copyUrl")}
-                      variant="outline"
-                      onCopyError={props.onCopyError}
-                    />
-                  </div>
-                  <ItemActions class="mcp-grant-buttons">
-                    <Show when={panel.state?.config} keyed>
-                      {(config) => (
-                        <CopyButton
-                          value={config}
-                          label={t("server.mcp.copyConfig")}
-                          variant="outline"
-                          onCopyError={props.onCopyError}
-                        />
-                      )}
-                    </Show>
-                    <CopyButton
-                      value={connection.apiKey}
-                      label={t("server.mcp.copyKey")}
-                      variant="outline"
-                      onCopyError={props.onCopyError}
-                    />
-                  </ItemActions>
-                </ItemContent>
-              </Item>
-            </ItemGroup>
-          )}
-        </Show>
-        <Show when={transferValue()} keyed>
-          {(value) => (
-            <ItemGroup class="settings-modal-card">
-              <Item>
-                <ItemContent>
-                  <ItemTitle>{transferLabel()}</ItemTitle>
-                  <ItemDescription>{t("server.mcp.private")}</ItemDescription>
-                  <div class="company-sign-in-copy-row">
-                    <Show when={panel.state?.invite}>
-                      <Input aria-label={transferLabel()} value={value} readonly />
-                    </Show>
-                    <CopyButton value={value} size="sm" variant="outline" onCopyError={props.onCopyError} />
-                  </div>
-                </ItemContent>
-              </Item>
-            </ItemGroup>
-          )}
-        </Show>
-        <Show when={panel.state}>
-          <ItemGroup class="settings-modal-card">
-            <For
-              each={panel.state?.grants}
-              fallback={
+      <Show when={panel.error}>
+        <Alert role="alert" tone="danger">
+          <AlertContent>
+            <AlertDescription>{panel.error}</AlertDescription>
+          </AlertContent>
+        </Alert>
+      </Show>
+      <Show when={!panel.creating}>
+        <SettingsSection
+          title={t("server.mcp.access")}
+          description={panel.state?.publicOrigin}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={panel.busy}
+              onClick={() => void submit({ action: "list" })}
+            >
+              {t("provider.refresh")}
+            </Button>
+          }
+        >
+          <Show when={panel.state?.test !== undefined}>
+            <ItemDescription role="status">
+              {panel.state?.test ? t("server.mcp.passed") : t("server.mcp.failed")}
+            </ItemDescription>
+          </Show>
+          <Show when={panel.state?.connection} keyed>
+            {(connection) => (
+              <ItemGroup class="settings-modal-card">
                 <Item>
                   <ItemContent>
-                    <ItemDescription>{t("server.mcp.empty")}</ItemDescription>
+                    <ItemTitle>{t("provider.action.apiKey")}</ItemTitle>
+                    <ItemDescription>{t("server.mcp.keyHint")}</ItemDescription>
+                    <div class="company-sign-in-copy-row">
+                      <Input aria-label={t("mcp.panel.serverUrl")} value={connection.url} readonly />
+                      <CopyButton
+                        value={connection.url}
+                        label={t("server.mcp.copyUrl")}
+                        variant="outline"
+                        onCopyError={props.onCopyError}
+                      />
+                    </div>
+                    <ItemActions class="mcp-grant-buttons">
+                      <Show when={panel.state?.config} keyed>
+                        {(config) => (
+                          <CopyButton
+                            value={config}
+                            label={t("server.mcp.copyConfig")}
+                            variant="outline"
+                            onCopyError={props.onCopyError}
+                          />
+                        )}
+                      </Show>
+                      <CopyButton
+                        value={connection.apiKey}
+                        label={t("server.mcp.copyKey")}
+                        variant="outline"
+                        onCopyError={props.onCopyError}
+                      />
+                    </ItemActions>
                   </ItemContent>
                 </Item>
-              }
-            >
-              {(grant) => (
+              </ItemGroup>
+            )}
+          </Show>
+          <Show when={transferValue()} keyed>
+            {(value) => (
+              <ItemGroup class="settings-modal-card">
                 <Item>
                   <ItemContent>
-                    <ItemTitle>{grant.name}</ItemTitle>
-                    <ItemDescription>{format.list(grant.actions.map(label))}</ItemDescription>
-                    <ItemDescription>
-                      {format.list([
-                        ...grant.agentIds.map((id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id),
-                        ...grant.resourceIds,
-                      ])}
-                    </ItemDescription>
-                    <ItemDescription>
-                      {t("server.mcp.usage", {
-                        used: format.number(grant.used),
-                        limit: format.number(grant.runsPerHour),
-                        date: date(grant.expiresAt),
-                      })}
-                      {grant.costUsd !== undefined ? ` · ${format.currencyUsd(grant.costUsd)}` : ""}
-                      {grant.budgetUsd !== undefined ? ` / ${format.currencyUsd(grant.budgetUsd)}` : ""}
-                      {grant.maxConcurrent !== undefined
-                        ? ` · ${t("server.mcp.parallel", { limit: format.number(grant.maxConcurrent) })}`
-                        : ""}
-                    </ItemDescription>
-                    <ItemActions class="mcp-grant-buttons">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={panel.busy}
-                        onClick={() => void submit({ action: "test", name: grant.name })}
-                      >
-                        {t("mcp.panel.testTitle")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={panel.busy}
-                        onClick={() =>
-                          void submit({
-                            action: "renew",
-                            name: grant.name,
-                            expiresAt: daysFrom(30, Math.max(Date.now(), Date.parse(grant.expiresAt))),
-                          })
-                        }
-                      >
-                        {t("server.mcp.renew")}
-                      </Button>
-                      <Show
-                        when={panel.state?.publicOrigin && !grant.remote && Date.parse(grant.expiresAt) > Date.now()}
-                      >
+                    <ItemTitle>{transferLabel()}</ItemTitle>
+                    <ItemDescription>{t("server.mcp.private")}</ItemDescription>
+                    <div class="company-sign-in-copy-row">
+                      <Show when={panel.state?.invite}>
+                        <Input aria-label={transferLabel()} value={value} readonly />
+                      </Show>
+                      <CopyButton value={value} size="sm" variant="outline" onCopyError={props.onCopyError} />
+                    </div>
+                  </ItemContent>
+                </Item>
+              </ItemGroup>
+            )}
+          </Show>
+          <Show when={panel.state}>
+            <ItemGroup class="settings-modal-card">
+              <For
+                each={panel.state?.grants}
+                fallback={
+                  <Item>
+                    <ItemContent>
+                      <ItemDescription>{t("server.mcp.empty")}</ItemDescription>
+                    </ItemContent>
+                  </Item>
+                }
+              >
+                {(grant) => (
+                  <Item>
+                    <ItemContent>
+                      <ItemTitle>{grant.name}</ItemTitle>
+                      <ItemDescription>{format.list(grant.actions.map(label))}</ItemDescription>
+                      <ItemDescription>
+                        {format.list([
+                          ...grant.agentIds.map(
+                            (id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id,
+                          ),
+                          ...grant.resourceIds,
+                        ])}
+                      </ItemDescription>
+                      <ItemDescription>
+                        {t("server.join.expires")} {date(grant.expiresAt)}
+                      </ItemDescription>
+                      <ItemActions class="mcp-grant-buttons">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={panel.busy}
-                          onClick={() => void submit({ action: "invite", name: grant.name })}
+                          onClick={() => void submit({ action: "test", name: grant.name })}
                         >
-                          {t("server.mcp.invite")}
+                          {t("mcp.panel.testTitle")}
                         </Button>
-                      </Show>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={panel.busy}
-                        onClick={() =>
-                          setPanel((s) => {
-                            s.revoke = grant.name;
-                          })
-                        }
-                      >
-                        {t("server.invite.revoke")}
-                      </Button>
-                    </ItemActions>
-                  </ItemContent>
-                </Item>
-              )}
-            </For>
-          </ItemGroup>
-          <Show when={!panel.creating}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={panel.busy}
+                          onClick={() =>
+                            void submit({
+                              action: "renew",
+                              name: grant.name,
+                              expiresAt: daysFrom(30, Math.max(Date.now(), Date.parse(grant.expiresAt))),
+                            })
+                          }
+                        >
+                          {t("server.mcp.renew")}
+                        </Button>
+                        <Show
+                          when={panel.state?.publicOrigin && !grant.remote && Date.parse(grant.expiresAt) > Date.now()}
+                        >
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={panel.busy}
+                            onClick={() => void submit({ action: "invite", name: grant.name })}
+                          >
+                            {t("server.mcp.invite")}
+                          </Button>
+                        </Show>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={panel.busy}
+                          onClick={() =>
+                            setPanel((s) => {
+                              s.revoke = grant.name;
+                            })
+                          }
+                        >
+                          {t("server.invite.revoke")}
+                        </Button>
+                      </ItemActions>
+                    </ItemContent>
+                  </Item>
+                )}
+              </For>
+            </ItemGroup>
             <Button
               type="button"
               variant="outline"
               disabled={panel.busy}
               onClick={() =>
                 setPanel((s) => {
+                  s.error = "";
                   s.creating = true;
                   s.accepted = false;
                   s.draft.actions = s.draft.actions.filter((action) => s.state?.actions.includes(action));
@@ -395,8 +366,8 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               {t("server.mcp.add")}
             </Button>
           </Show>
-        </Show>
-      </SettingsSection>
+        </SettingsSection>
+      </Show>
       <Show when={panel.creating}>
         <SettingsSection title={t("server.mcp.add")}>
           <Field label={t("mcp.panel.name")} description={t("server.mcp.nameHint")}>
@@ -423,9 +394,26 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               </For>
             </div>
           </SettingsSection>
-          <SettingsSection title={t("server.mcp.permissions")}>
+          <SettingsSection
+            title={t("server.mcp.permissions")}
+            actions={
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-expanded={panel.draft.more ? "true" : "false"}
+                onClick={() =>
+                  setPanel((s) => {
+                    s.draft.more = !s.draft.more;
+                  })
+                }
+              >
+                {panel.draft.more ? t("server.mcp.less") : t("server.mcp.more")}
+              </Button>
+            }
+          >
             <div class="mcp-grant-fields">
-              <For each={panel.state?.actions}>
+              <For each={permissions()}>
                 {(action) =>
                   option(
                     "actions",
@@ -458,22 +446,18 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               );
             }}
           </For>
-          <Field label={t("server.mcp.resources")}>
-            <Input
-              value={panel.draft.resourceIds}
-              onValueChange={(value) =>
-                setPanel((s) => {
-                  s.draft.resourceIds = value;
-                })
-              }
-            />
-          </Field>
-          <div class="mcp-grant-fields">
-            {numberField("days", t("server.mcp.days"))}
-            {numberField("runs", t("server.mcp.runs"))}
-            {numberField("concurrent", t("server.mcp.concurrent"))}
-            {numberField("budget", t("server.mcp.budget"))}
-          </div>
+          <Show when={needsResourceIds()}>
+            <Field label={t("server.mcp.resources")}>
+              <Input
+                value={panel.draft.resourceIds}
+                onValueChange={(value) =>
+                  setPanel((s) => {
+                    s.draft.resourceIds = value;
+                  })
+                }
+              />
+            </Field>
+          </Show>
           <Show when={panel.state?.publicOrigin}>
             <label class="mcp-grant-option" for="mcp-remote-key">
               <Checkbox
@@ -489,19 +473,20 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               />
               {t("server.mcp.remoteKey")}
             </label>
-            <Field label={t("server.mcp.redirect")}>
-              <Input
-                type="url"
-                autocomplete="off"
-                disabled={panel.draft.remoteKey}
-                value={panel.draft.redirectUri}
-                onValueChange={(value) =>
-                  setPanel((s) => {
-                    s.draft.redirectUri = value;
-                  })
-                }
-              />
-            </Field>
+            <Show when={!panel.draft.remoteKey && (panel.draft.more || panel.draft.redirectUri.trim())}>
+              <Field label={t("server.mcp.redirect")}>
+                <Input
+                  type="url"
+                  autocomplete="off"
+                  value={panel.draft.redirectUri}
+                  onValueChange={(value) =>
+                    setPanel((s) => {
+                      s.draft.redirectUri = value;
+                    })
+                  }
+                />
+              </Field>
+            </Show>
           </Show>
           <label class="mcp-grant-option" for="mcp-trust">
             <Checkbox
@@ -524,6 +509,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               disabled={panel.busy}
               onClick={() =>
                 setPanel((s) => {
+                  s.error = "";
                   s.creating = false;
                   Object.assign(s.draft, initialGrant());
                 })
@@ -537,7 +523,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           </ItemActions>
         </SettingsSection>
       </Show>
-      <Show when={panel.state}>
+      <Show when={!panel.creating && panel.state}>
         <SettingsSection title={t("server.mcp.redeem")} description={t("server.mcp.redeemHint")}>
           <div class="company-sign-in-copy-row">
             <Input
@@ -562,7 +548,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           </div>
         </SettingsSection>
       </Show>
-      <Show when={panel.state?.activity.length}>
+      <Show when={!panel.creating && panel.state?.activity.length}>
         <SettingsSection title={t("server.mcp.activity")}>
           <ItemGroup class="settings-modal-card">
             <For each={panel.state?.activity}>
