@@ -731,11 +731,18 @@ const TABLE_COLUMN_MIN_WIDTH = 56;
 const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
+const TABLE_WORD_CHARACTER_WIDTH = 0.76;
+const TABLE_WORD_BREAK = /[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+/u;
 const TABLE_INSET = 3;
 const CHAT_CHART_HEIGHT = 240;
 
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
+}
+
+function longestTableWord(cellText: string): number {
+  const shown = decodeHtmlEntities(markdownInlinePlainText(cellText));
+  return Math.max(0, ...shown.split(TABLE_WORD_BREAK).map((word) => graphemes(word).length));
 }
 
 function useTableCardColor(presentation: TextPresentation): string {
@@ -768,19 +775,25 @@ function MarkdownTable({
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const characterWidth = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale * TABLE_CHARACTER_WIDTH;
+  const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
+  const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
+  const wordCharacterWidth = letterSize * TABLE_WORD_CHARACTER_WIDTH;
   const contentWidths = useMemo(
     () =>
       token.header.map((_, column) => {
-        const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
-        );
+        const cellTexts = [token.header, ...token.rows].map((row) => row[column]?.text ?? "");
+        const longest = Math.max(...cellTexts.map((text) => graphemes(decodeHtmlEntities(text)).length));
+        const longestWord = Math.max(...cellTexts.map(longestTableWord));
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
-          Math.max(TABLE_COLUMN_MIN_WIDTH, longest * characterWidth + TABLE_CELL_PADDING),
+          Math.max(
+            TABLE_COLUMN_MIN_WIDTH,
+            longest * characterWidth + TABLE_CELL_PADDING,
+            longestWord * wordCharacterWidth + TABLE_CELL_PADDING,
+          ),
         );
       }),
-    [token, characterWidth],
+    [token, characterWidth, wordCharacterWidth],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
