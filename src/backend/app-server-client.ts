@@ -77,6 +77,7 @@ const CODEX_TOOL_STALL_MS = 60 * 60_000;
 const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_PERSISTENT_TURN_STALL_MS = 25 * 60 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
+const APP_TOOLS_REFRESH_WAIT_MS = 30_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
 const logger = createOpenBotLogger("codex-app-server");
@@ -178,6 +179,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #nextId = 1;
   #stopping = false;
   #probing = false;
+  #chatgptSignIn = false;
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
@@ -217,6 +219,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
     this.#stopping = false;
     this.#linuxSandboxFailure = null;
+    this.#chatgptSignIn = false;
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
@@ -290,6 +293,20 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     child.stdin.end();
     yield* endCodexProcess(child);
   }, Effect.uninterruptible);
+
+  readonly refreshAppTools = Effect.fn("CodexAppServer.refreshAppTools")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.#chatgptSignIn) return;
+    const refreshed = yield* Effect.result(
+      this.request("app/installed", { threadId, forceRefresh: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
+    );
+    if (Result.isFailure(refreshed))
+      logger.warn("Codex did not refresh the ChatGPT app tools before a routine run.", {
+        timedOut: refreshed.failure.cause instanceof RequestTimeoutError,
+      });
+  });
 
   readonly releaseThread = Effect.fn("CodexAppServer.releaseThread")(function* (
     this: CodexAppServerClient,
@@ -526,6 +543,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           this.#trackTurnContext(method, params, value);
+          if (method === "account/read")
+            this.#chatgptSignIn = getString(getRecord(value, "account"), "type") === "chatgpt";
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({

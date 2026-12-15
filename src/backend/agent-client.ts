@@ -64,6 +64,7 @@ export interface AgentClient {
   stop(): Effect.Effect<void, ProviderClientOperationError>;
   markTurnsStoppedForShutdown?(): void;
   releaseThread?(externalThreadId: string, resumes?: boolean): Effect.Effect<void, ProviderClientOperationError>;
+  refreshAppTools?(externalThreadId: string): Effect.Effect<void>;
   callRelayedMcpTool?(
     externalThreadId: string,
     config: McpServerConfig,

@@ -1020,6 +1020,7 @@ export class DrainScheduler {
         routineThreadId = yield* this.#threads
           .startRoutineThread(agent, client, execution?.threadId, this.#routines.runsTooFarApartForLongCache(agent.id))
           .pipe(toDeliveryStartFailed);
+        if (client.refreshAppTools) yield* client.refreshAppTools(routineThreadId);
       }
       let threadId =
         routineThreadId ??
