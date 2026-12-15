@@ -87,14 +87,20 @@ function makeCode(key: TwoStepKey, at: number): Effect.Effect<string, PasswordVa
 }
 
 const ADDRESS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
+const NEXT_ADDRESS = /,\s*(?=[a-z][a-z0-9+.-]*:\/\/)/iu;
+
+function addressEnd(tail: string): number {
+  const hostEnd = tail.search(/[/?#,]/u);
+  return hostEnd >= 0 && tail[hostEnd] === "," ? hostEnd : tail.search(NEXT_ADDRESS);
+}
 
 function websiteAddresses(website: string): string[] {
   const addresses: string[] = [];
   let rest = website.trim();
   while (rest) {
     const start = ADDRESS_SCHEME.exec(rest)?.[0].length ?? 0;
-    const end = rest.slice(start).search(/[/?#,]/u);
-    if (end < 0 || rest[start + end] !== ",") {
+    const end = addressEnd(rest.slice(start));
+    if (end < 0) {
       addresses.push(rest);
       break;
     }
@@ -105,13 +111,28 @@ function websiteAddresses(website: string): string[] {
   return addresses;
 }
 
+function isWebAddress(address: string): boolean {
+  const url = websiteUrl(address);
+  return url !== null && isWebProtocol(url);
+}
+
 function primaryAddress(website: string): string {
-  return (
-    websiteAddresses(website).find((address) => {
+  return websiteAddresses(website).find(isWebAddress) ?? website;
+}
+
+function webAddressList(website: string): string {
+  return websiteAddresses(website).filter(isWebAddress).join(",");
+}
+
+function addressListKey(website: string): string {
+  const addresses = websiteAddresses(website);
+  const web = addresses.filter(isWebAddress);
+  return (web.length > 0 ? web : addresses)
+    .map((address) => {
       const url = websiteUrl(address);
-      return url !== null && isWebProtocol(url);
-    }) ?? website
-  );
+      return url ? `${url.protocol}//${url.hostname}` : address;
+    })
+    .join(",");
 }
 
 function loginMatchesOrigin(website: string, origin: string, schemeOf?: string): boolean {
@@ -122,12 +143,23 @@ function loginMatchesOrigin(website: string, origin: string, schemeOf?: string):
   );
 }
 
+function hasLoginHost(website: string, host: string | undefined): boolean {
+  return host !== undefined && websiteAddresses(website).some((address) => loginHost(address) === host);
+}
+
+function sharesAddress(left: string, right: string): boolean {
+  const rights = websiteAddresses(right);
+  return websiteAddresses(left).some((address) =>
+    rights.some((other) => hasLoginHost(address, loginHost(other)) && sameScheme(address, other)),
+  );
+}
+
 function loginTitle(website: string): string {
   return websiteUrl(primaryAddress(website))?.hostname ?? website;
 }
 
 function sameScheme(left: string, right: string): boolean {
-  return websiteUrl(primaryAddress(left))?.protocol === websiteUrl(primaryAddress(right))?.protocol;
+  return websiteUrl(left)?.protocol === websiteUrl(right)?.protocol;
 }
 
 function typedLoginWebsite(website: string): string {
@@ -137,7 +169,7 @@ function typedLoginWebsite(website: string): string {
 }
 
 function loginHost(website: string): string | undefined {
-  return websiteUrl(primaryAddress(website))?.host.replace(/^www\./u, "");
+  return websiteUrl(website)?.host.replace(/^www\./u, "");
 }
 
 function origin(existing: { addedBy?: string } | undefined, addedBy: string | undefined): { addedBy?: string } {
@@ -307,13 +339,7 @@ function sameLoginEdits(
   if (host === undefined) return [];
   const { username, notes, password, twoStepKey, agents } = input;
   return record.logins
-    .filter(
-      (login) =>
-        allows(login) &&
-        login.username === username &&
-        loginHost(login.website) === host &&
-        sameScheme(login.website, input.website),
-    )
+    .filter((login) => allows(login) && login.username === username && sharesAddress(login.website, input.website))
     .map((login, index) => ({
       kind: "login",
       id: login.id,
@@ -440,7 +466,7 @@ export class VaultService {
       imported = 0;
       skipped = parsed.otherRows;
       for (const row of parsed.logins) {
-        const website = vaultWebsite(row.website);
+        const website = vaultWebsite(webAddressList(row.website));
         const valid =
           website !== null &&
           row.password.trim().length > 0 &&
@@ -454,8 +480,7 @@ export class VaultService {
         const twoStepKey = row.twoStepKey ? normalizeTwoStepKey(row.twoStepKey) : null;
         const duplicate = logins.findIndex(
           (login) =>
-            loginTitle(login.website) === loginTitle(website) &&
-            sameScheme(login.website, website) &&
+            addressListKey(login.website) === addressListKey(website) &&
             login.username === row.username &&
             login.password === row.password,
         );
@@ -603,7 +628,7 @@ export class VaultService {
         item.username === username && loginMatchesOrigin(item.website, website, website);
       const usable = record.logins.filter((item) => vaultItemAllows(item, agent.id) && matches(item));
       const existing =
-        usable.find((item) => loginHost(item.website) === loginHost(website)) ??
+        usable.find((item) => hasLoginHost(item.website, loginHost(website))) ??
         usable.find((item) => item.password === login.password);
       const hidden = !existing && record.logins.some((item) => !vaultItemAllows(item, agent.id) && matches(item));
       if (existing?.password === login.password) {

@@ -15,12 +15,24 @@ const LIST_PASSWORD = "e2e-list-password-8d41";
 const PATH_PASSWORD = "e2e-path-password-2c7e";
 const PLAIN_PASSWORD = "e2e-plain-password-91fa";
 const APP_PASSWORD = "e2e-app-password-5b03";
+const APP_FIRST_PASSWORD = "e2e-app-first-password-6e12";
+const PATH_FIRST_PASSWORD = "e2e-path-first-password-0a9d";
+const SINGLE_PASSWORD = "e2e-single-password-73c5";
+const TYPED_PASSWORD = "e2e-typed-password-4f80";
+const HEADER = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp";
 const CSV = [
-  "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp",
+  HEADER,
   `,,login,Example,,,0,"https://example.com,androidapp://com.example.app",list-user,${LIST_PASSWORD},`,
   `,,login,Path,,,0,"https://path.example.org/a,other.example.net",path-user,${PATH_PASSWORD},`,
   `,,login,Plain,,,0,https://plain.example.io,plain-user,${PLAIN_PASSWORD},`,
   `,,login,Both,,,0,"https://first.example.dev,https://second.example.dev,androidapp://dev.example",both-user,${APP_PASSWORD},`,
+  `,,login,App first,,,0,"androidapp://com.appfirst.app,https://appfirst.example.se",app-first-user,${APP_FIRST_PASSWORD},`,
+  `,,login,Path first,,,0,"https://signin.example.co.uk/login,https://example.com.au",path-first-user,${PATH_FIRST_PASSWORD},`,
+  `,,login,Single,,,0,https://single.example.ca,single-user,${SINGLE_PASSWORD},`,
+].join("\n");
+const WIDER_CSV = [
+  HEADER,
+  `,,login,Single wider,,,0,"https://single.example.ca,https://extra.example.fr",single-user,${SINGLE_PASSWORD},`,
 ].join("\n");
 
 const steps: Array<{ step: string; result: unknown }> = [];
@@ -47,7 +59,7 @@ try {
 
   await step("import a Bitwarden CSV with several addresses in login_uri", async () => {
     const result = await Effect.runPromise(vault.importCsv(CSV));
-    assert.equal(result.imported, 4);
+    assert.equal(result.imported, 7);
     return { imported: result.imported, skipped: result.skipped };
   });
 
@@ -97,10 +109,52 @@ try {
     assert.deepEqual(await loginsFor("http://plain.example.io"), []);
   });
 
+  await step("a list that starts with an Android app address fills on its web address", async () => {
+    const found = (await loginsFor("https://appfirst.example.se")) ?? [];
+    assert.equal(found.length, 1);
+    assert.equal(found[0]?.title, "appfirst.example.se");
+    assert.equal(await passwordFor(found[0]?.id ?? "", "https://appfirst.example.se"), APP_FIRST_PASSWORD);
+  });
+
+  await step("an address after a first address with a path fills on its site", async () => {
+    const first = (await loginsFor("https://signin.example.co.uk")) ?? [];
+    const second = (await loginsFor("https://example.com.au")) ?? [];
+    assert.equal(second.length, 1);
+    assert.equal(first[0]?.id, second[0]?.id);
+    assert.equal(second[0]?.title, "signin.example.co.uk");
+    assert.equal(await passwordFor(second[0]?.id ?? "", "https://example.com.au"), PATH_FIRST_PASSWORD);
+  });
+
   await step("importing the same CSV again adds no duplicates", async () => {
     const again = await Effect.runPromise(vault.importCsv(CSV));
     assert.equal(again.imported, 0);
-    assert.equal(again.skipped, 4);
+    assert.equal(again.skipped, 7);
+  });
+
+  await step("a list with more addresses than a saved login is not a duplicate", async () => {
+    const wider = await Effect.runPromise(vault.importCsv(WIDER_CSV));
+    assert.equal(wider.imported, 1);
+    const extra = (await loginsFor("https://extra.example.fr")) ?? [];
+    assert.equal(extra.length, 1);
+    assert.equal(await passwordFor(extra[0]?.id ?? "", "https://extra.example.fr"), SINGLE_PASSWORD);
+  });
+
+  await step("a password typed on the second address updates the list login", async () => {
+    const before = (await loginsFor("https://second.example.dev")) ?? [];
+    assert.equal(before.length, 1);
+    const saved = await Effect.runPromise(
+      vault.items.saveLogin(
+        { origin: "https://second.example.dev", username: "both-user", password: TYPED_PASSWORD },
+        { id: "agent-1", name: "Agent" },
+      ),
+    );
+    assert.equal(saved.created, false);
+    assert.equal(saved.changed, true);
+    assert.equal(saved.id, before[0]?.id);
+    const after = (await loginsFor("https://second.example.dev")) ?? [];
+    assert.equal(after.length, 1);
+    assert.equal(await passwordFor(after[0]?.id ?? "", "https://first.example.dev"), TYPED_PASSWORD);
+    return { created: saved.created, changed: saved.changed };
   });
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);
