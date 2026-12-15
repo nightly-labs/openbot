@@ -112,6 +112,7 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
   decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
@@ -141,7 +142,6 @@ import {
 } from "@openbot/contracts/ipc-events";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
-import { decodeT3CodeRuntime } from "@openbot/contracts/team-protocol/t3-code-v1";
 import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
@@ -1617,7 +1617,7 @@ const openbotApi: OpenBotDesktopApi = {
     discardHermes: decodeVoid,
   }),
   t3Code: bridgeGroup(IPC_ENDPOINTS.t3Code, {
-    find: decodeT3CodeRuntime,
+    find: decodeT3CodeFoundFromMain,
   }),
   instanceTransfer: bridgeGroup(IPC_ENDPOINTS.instanceTransfer, {
     summary: decodeInstanceTransferSummary,

@@ -597,6 +597,28 @@ try {
     passed: stale === 409 && instructions.get("agent-ada") === "From stdin",
     detail: { stale },
   });
+  const instructionsSecret = "obk-e2e-7f3a9c2d4b6e8f1a";
+  registerSecretValue(instructionsSecret);
+  instructions.set("agent-ada", `# Ada\nKey: ${instructionsSecret}\n`);
+  const shown = await cli(["agent", "instructions", "Ada", "--json"]);
+  outputs.push(shown.stdout, shown.stderr);
+  const shownText: string = JSON.parse(shown.stdout).instructions.text;
+  const overwrite = await post("/v1/agents/agent-ada/instructions", { text: shownText.replace("Key", "Token") });
+  checks.push({
+    name: "a save that writes a mask over a hidden secret is refused",
+    passed:
+      !shownText.includes(instructionsSecret) &&
+      shownText.includes("[redacted]") &&
+      overwrite === 409 &&
+      instructions.get("agent-ada")?.includes(instructionsSecret) === true,
+    detail: { overwrite },
+  });
+  const replaced = await post("/v1/agents/agent-ada/instructions", { text: "# Ada\nNo key.\n", expected: shownText });
+  checks.push({
+    name: "a save with the masked text as expected replaces the file",
+    passed: replaced === 200 && instructions.get("agent-ada") === "# Ada\nNo key.\n",
+    detail: { replaced },
+  });
   await check(
     "routine create saves an active routine in the server timezone",
     [

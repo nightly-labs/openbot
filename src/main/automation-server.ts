@@ -321,8 +321,12 @@ export class AutomationServer {
       const text = value.text;
       if (!isString(text) || text.length > INPUT_LIMITS.agentInstructionsFile)
         throw new HttpError(400, "text is invalid.");
-      const expected = value.expected ?? (await this.#options.readInstructions(agentId)).text;
-      if (!isString(expected)) throw new HttpError(400, "expected is invalid.");
+      if (value.expected !== undefined && !isString(value.expected)) throw new HttpError(400, "expected is invalid.");
+      const current = (await this.#options.readInstructions(agentId)).text;
+      const shown = shownText(current);
+      if (hiddenMasks(current, shown).some((mask) => text.includes(mask)))
+        throw new HttpError(409, sourceText("error.agent.instructionsHiddenSecrets"));
+      const expected = value.expected === undefined || value.expected === shown ? current : value.expected;
       const file = await this.#options.saveInstructions({ agentId, text, expected });
       logger.info(`A local script changed the instructions of agent ${agentId}.`);
       return send(response, 200, file);
@@ -654,6 +658,17 @@ function profileRequest(value: DynamicRecord): Pick<UpdateAgentInput, "name" | "
   }
   if (Object.keys(profile).length === 0) throw new HttpError(400, "Send name, title or description.");
   return profile;
+}
+
+const REDACTION_MASK = /\[redacted(?:-[a-z]+)?\]/gu;
+
+function shownText(text: string): string {
+  const shown = responseValue(text);
+  return isString(shown) ? shown : "";
+}
+
+function hiddenMasks(current: string, shown: string): string[] {
+  return [...new Set(shown.match(REDACTION_MASK) ?? [])].filter((mask) => !current.includes(mask));
 }
 
 function decodeRequestId(encoded: string | undefined): string {

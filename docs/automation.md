@@ -225,7 +225,9 @@ The agent's instruction file in its workspace: `{ "fileName": "AGENTS.md", "exis
 Send `{ "text": "...", "expected": "..." }` with `Content-Type: application/json`. `text` replaces
 the file and has at most 32,000 characters. `expected` is the text that you read: when the file
 changed after that read, for example in the agent's settings, the answer is `409` and the file does
-not change. Without `expected`, the text replaces the current file. The agent uses the new
+not change. Without `expected`, the text replaces the current file. The text that `GET` returns is
+secret-redacted: a save whose text contains a mask such as `[redacted]` in place of a hidden value
+gives `409`, so a script cannot overwrite a secret with its mask. Change such a file in OpenBot. The agent uses the new
 instructions from its next turn. The body limit of this route is 256 KiB. The response is the saved
 file, as for `GET`.
 
@@ -259,14 +261,15 @@ No body. Deletes the routine. A successful response is `200 { "ok": true }`.
 
 ### `POST /v1/agents/:agentId/agents`
 
-Creates a teammate of this agent, as the agent's own `create_agent` tool does. Send `{ "name": "Rex",
+Creates a teammate of this agent. Send `{ "name": "Rex",
 "description": "Reviews PRs", "initialMessage": "Review the open PRs" }` with
 `Content-Type: application/json`. The optional fields are `title`, `operationId`, `provider`,
 `model` and `reasoningEffort`. The new agent gets this agent's provider, model, effort and
 account, unless you send a model; the model rules are the same as for `/settings`. It also gets this
 agent's limits: workspace-only access, Computer Use off and approvals that are not automatic stay so.
 It goes into this agent's sidebar section. Other fields, such as `access`, give `400`. The new agent
-starts its first turn with `initialMessage`.
+starts its first turn with `initialMessage`, as a message from you, and answers in its own chat. Unlike
+the agent's `create_agent` tool, the answer does not go back to this agent.
 
 Keep `operationId` (1–128 characters) stable when you retry: OpenBot creates one agent for each key.
 `openbot-cli` sends a new key for each command unless you give `--id`. A successful response is `201`
@@ -344,7 +347,7 @@ only the owner or an admin can press (a danger button or a button with confirm),
 approval that only the owner can give. These answers return `403`; ask the person to answer in
 OpenBot.
 
-All request bodies have a 32 KiB limit. Messages and routine runs share a limit of accepted
+All request bodies have a 32 KiB limit, except the instructions route (256 KiB). Messages and routine runs share a limit of accepted
 requests per agent per hour, including message retries. The limit is 30 by default; change it in
 Server Settings › Agent defaults › Local scripts › Requests an hour: 30, 60, 120, 300 or 1,000. Agent
 creations use the limit too. Reads, attention responses, settings, profile, instruction and routine

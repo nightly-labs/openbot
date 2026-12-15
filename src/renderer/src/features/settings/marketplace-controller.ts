@@ -1629,7 +1629,13 @@ export function createMarketplaceController(
         draft.agentsBusy = true;
       });
       const agents = agentIds === null ? null : [...agentIds];
-      await mcpAccess.set([{ mcpServerId: row.id, access: { ...mcpAccess.entry(row.id), agents } }]);
+      const saved = await mcpAccess.set([{ mcpServerId: row.id, access: { ...mcpAccess.entry(row.id), agents } }]);
+      if (!saved) {
+        setT3Connect((draft) => {
+          draft.agentsBusy = false;
+        });
+        return;
+      }
     }
     endT3Connect(true);
   }

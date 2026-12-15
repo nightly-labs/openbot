@@ -35,6 +35,7 @@ When OpenBot restarts during a wait, the CLI reads the new URL and token and con
 
 const EXIT = { done: 0, failed: 1, usage: 2, needsPerson: 3, timedOut: 4, unreachable: 5 };
 const POLL_MS = 2000;
+const CREATE_TIMEOUT_MS = 120_000;
 const ENDED = new Set(["completed", "failed", "interrupted", "cancelled"]);
 
 class CliError extends Error {
@@ -76,17 +77,18 @@ async function connection() {
  * @param {"GET" | "POST"} method
  * @param {string} path
  * @param {unknown} [body]
+ * @param {number} [timeoutMs]
  * @returns {Promise<any>}
  */
-async function request(target, method, path, body) {
+async function request(target, method, path, body, timeoutMs = 30_000) {
   try {
-    return await requestOnce(target, method, path, body);
+    return await requestOnce(target, method, path, body, timeoutMs);
   } catch (error) {
     if (!(error instanceof CliError) || !error.stale) throw error;
     const fresh = await connection().catch(() => null);
     if (!fresh || (fresh.url === target.url && fresh.token === target.token)) throw error;
     Object.assign(target, fresh);
-    return requestOnce(target, method, path, body);
+    return requestOnce(target, method, path, body, timeoutMs);
   }
 }
 
@@ -95,9 +97,10 @@ async function request(target, method, path, body) {
  * @param {"GET" | "POST"} method
  * @param {string} path
  * @param {unknown} [body]
+ * @param {number} [timeoutMs]
  * @returns {Promise<any>}
  */
-async function requestOnce(target, method, path, body) {
+async function requestOnce(target, method, path, body, timeoutMs = 30_000) {
   /** @type {Response} */
   let response;
   try {
@@ -108,7 +111,7 @@ async function requestOnce(target, method, path, body) {
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new CliError(`OpenBot does not answer at ${target.url}.`, EXIT.unreachable, true);
@@ -385,16 +388,26 @@ async function agentSetupCommand(rest, flags) {
     const effort = flagText(flags, "--effort");
     const target = await connection();
     const parent = await findAgent(target, reference);
-    const created = await request(target, "POST", `${agentPath(parent)}/agents`, {
+    const operationId = flagText(flags, "--id") ?? `cli-${randomUUID()}`;
+    const body = {
       name,
       description,
       initialMessage,
-      operationId: flagText(flags, "--id") ?? `cli-${randomUUID()}`,
+      operationId,
       ...(title === undefined ? {} : { title }),
       ...(model === undefined ? {} : { model }),
       ...(provider === undefined ? {} : { provider }),
       ...(effort === undefined ? {} : { reasoningEffort: effort }),
-    });
+    };
+    const created = await request(target, "POST", `${agentPath(parent)}/agents`, body, CREATE_TIMEOUT_MS).catch(
+      (error) => {
+        if (!(error instanceof CliError) || !error.stale) throw error;
+        throw new CliError(
+          `${error.message} To try again without a second agent, add --id ${operationId}.`,
+          error.exitCode,
+        );
+      },
+    );
     const access = created.localScripts
       ? "Local scripts are on."
       : "Local scripts are off: turn them on in its settings to use it here.";
@@ -470,6 +483,10 @@ async function routineCommand(rest, flags) {
   }
   const instruction = flagText(flags, "--instruction");
   const scheduleText = flagText(flags, "--schedule");
+  if (action !== "create" && action !== "update") throw new CliError(USAGE, EXIT.usage);
+  if (action === "create" && (instruction === undefined || scheduleText === undefined))
+    throw new CliError(USAGE, EXIT.usage);
+  if (flags.has("--pause") && flags.has("--resume")) throw new CliError(USAGE, EXIT.usage);
   /** @type {Record<string, unknown>} */
   const body = {
     ...(instruction === undefined ? {} : { instruction: await textOrStdin(instruction) }),
@@ -477,7 +494,6 @@ async function routineCommand(rest, flags) {
   };
   let path;
   if (action === "create") {
-    if (instruction === undefined || scheduleText === undefined) throw new CliError(USAGE, EXIT.usage);
     const timezone = flagText(flags, "--timezone");
     Object.assign(body, {
       name: second,
@@ -485,8 +501,7 @@ async function routineCommand(rest, flags) {
       ...(timezone === undefined ? {} : { timezone }),
     });
     path = "routines";
-  } else if (action === "update") {
-    if (flags.has("--pause") && flags.has("--resume")) throw new CliError(USAGE, EXIT.usage);
+  } else {
     const name = flagText(flags, "--name");
     Object.assign(body, {
       ...(name === undefined ? {} : { name }),
@@ -494,7 +509,7 @@ async function routineCommand(rest, flags) {
     });
     if (Object.keys(body).length === 0) throw new CliError(USAGE, EXIT.usage);
     path = `routines/${encodeURIComponent(second)}`;
-  } else throw new CliError(USAGE, EXIT.usage);
+  }
   const target = await connection();
   const agent = await findAgent(target, reference);
   const routine = await request(target, "POST", `${agentPath(agent)}/${path}`, body);
