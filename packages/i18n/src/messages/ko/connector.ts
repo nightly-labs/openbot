@@ -435,6 +435,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "코드 {code} · {number}",
   "connector.whatsapp.approve": "승인",
   "connector.whatsapp.deny": "거부",
+  "connector.whatsapp.deniedToast": "{name}의 요청을 거부했어요",
+  "connector.whatsapp.undo": "실행 취소",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "서비스 계정을 통해 전용 1Password 보관함을 OpenBot과 공유하면, 에이전트가 OpenBot 브라우저에서 사이트에 로그인할 수 있어요.",

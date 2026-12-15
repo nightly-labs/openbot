@@ -405,6 +405,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "โค้ด {code} · {number}",
   "connector.whatsapp.approve": "อนุมัติ",
   "connector.whatsapp.deny": "ปฏิเสธ",
+  "connector.whatsapp.deniedToast": "ปฏิเสธคำขอของ {name} แล้ว",
+  "connector.whatsapp.undo": "เลิกทำ",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "แชร์ห้องนิรภัย 1Password เฉพาะกับ OpenBot ผ่านบัญชีบริการ เพื่อให้เอเจนต์ลงชื่อเข้าใช้เว็บไซต์ในเบราว์เซอร์ OpenBot ได้",

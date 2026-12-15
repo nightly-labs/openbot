@@ -511,6 +511,8 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Approve",
   "connector.whatsapp.deny": "Deny",
+  "connector.whatsapp.deniedToast": "Request from {name} denied",
+  "connector.whatsapp.undo": "Undo",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Share a dedicated 1Password vault with OpenBot through a service account, so agents can sign in to sites in the OpenBot browser.",

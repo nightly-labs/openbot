@@ -533,6 +533,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "الرمز {code} · {number}",
   "connector.whatsapp.approve": "موافقة",
   "connector.whatsapp.deny": "رفض",
+  "connector.whatsapp.deniedToast": "تم رفض طلب {name}",
+  "connector.whatsapp.undo": "تراجع",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "شارك خزنة 1Password مخصّصة مع OpenBot عبر حساب خدمة، ليتمكن الوكلاء من تسجيل الدخول إلى المواقع في متصفح OpenBot.",

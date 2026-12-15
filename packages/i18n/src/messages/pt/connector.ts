@@ -491,6 +491,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "Código {code} · {number}",
   "connector.whatsapp.approve": "Aprovar",
   "connector.whatsapp.deny": "Recusar",
+  "connector.whatsapp.deniedToast": "Solicitação de {name} recusada",
+  "connector.whatsapp.undo": "Desfazer",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Compartilhe um cofre dedicado do 1Password com o OpenBot por meio de uma conta de serviço, para que os agentes possam entrar em sites no navegador do OpenBot.",

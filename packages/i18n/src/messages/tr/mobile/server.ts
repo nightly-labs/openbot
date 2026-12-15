@@ -1217,6 +1217,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Onayla",
   "mobile.server.connectors.whatsapp.deny": "Reddet",
+  "mobile.server.connectors.whatsapp.denied": "İstek reddedildi: {name}",
+  "mobile.server.connectors.whatsapp.undo": "Geri al",
   "mobile.server.settings.providers": "Sağlayıcılar",
   "mobile.server.settings.providersConnected": { one: "{count} bağlı", other: "{count} bağlı" },
   "mobile.server.providers.description": "Bu sunucuyu çalıştıran bilgisayarın yapay zekâ sağlayıcıları.",

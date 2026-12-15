@@ -1134,6 +1134,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "代码 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "批准",
   "mobile.server.connectors.whatsapp.deny": "拒绝",
+  "mobile.server.connectors.whatsapp.denied": "已拒绝 {name} 的请求",
+  "mobile.server.connectors.whatsapp.undo": "撤销",
   "mobile.server.settings.providers": "服务商",
   "mobile.server.settings.providersConnected": {
     other: "{count} 个已连接",

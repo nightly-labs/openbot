@@ -1195,6 +1195,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Goedkeuren",
   "mobile.server.connectors.whatsapp.deny": "Weigeren",
+  "mobile.server.connectors.whatsapp.denied": "Verzoek van {name} geweigerd",
+  "mobile.server.connectors.whatsapp.undo": "Ongedaan maken",
   "mobile.server.settings.providers": "Aanbieders",
   "mobile.server.settings.providersConnected": { one: "{count} verbonden", other: "{count} verbonden" },
   "mobile.server.providers.description": "De AI-aanbieders van de computer waarop deze server draait.",

@@ -1197,6 +1197,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "コード {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "承認",
   "mobile.server.connectors.whatsapp.deny": "拒否",
+  "mobile.server.connectors.whatsapp.denied": "{name} のリクエストを拒否しました",
+  "mobile.server.connectors.whatsapp.undo": "元に戻す",
   "mobile.server.settings.providers": "プロバイダー",
   "mobile.server.settings.providersConnected": { other: "{count} 件接続済み" },
   "mobile.server.providers.description": "このサーバーを実行しているコンピューターの AI プロバイダーです。",

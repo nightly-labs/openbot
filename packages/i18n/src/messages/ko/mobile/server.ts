@@ -1173,6 +1173,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "코드 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "승인",
   "mobile.server.connectors.whatsapp.deny": "거부",
+  "mobile.server.connectors.whatsapp.denied": "{name}의 요청을 거부했어요",
+  "mobile.server.connectors.whatsapp.undo": "실행 취소",
   "mobile.server.settings.providers": "제공자",
   "mobile.server.settings.providersConnected": { other: "{count}개 연결됨" },
   "mobile.server.providers.description": "이 서버를 실행하는 컴퓨터의 AI 제공자예요.",

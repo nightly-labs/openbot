@@ -491,6 +491,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "Kod {code} · {number}",
   "connector.whatsapp.approve": "Onayla",
   "connector.whatsapp.deny": "Reddet",
+  "connector.whatsapp.deniedToast": "İstek reddedildi: {name}",
+  "connector.whatsapp.undo": "Geri al",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Ajanların OpenBot tarayıcısında sitelere oturum açabilmesi için özel bir 1Password kasasını bir hizmet hesabı aracılığıyla OpenBot ile paylaşın.",
