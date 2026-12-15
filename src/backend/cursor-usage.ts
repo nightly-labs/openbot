@@ -6,6 +6,7 @@ import { dirname, join, win32 } from "node:path";
 import { promisify } from "node:util";
 import { Effect, Option, Schema } from "effect";
 import { type AccountRateLimitsReadResult, type AccountRateLimitWindowResult, getRecord } from "./protocol";
+import { type UsageFetch, withUsageFetch } from "./usage-fetch";
 
 const CURSOR_API_ENDPOINT = "https://api2.cursor.sh";
 const CURRENT_PERIOD_USAGE_PATH = "/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
@@ -167,6 +168,7 @@ const postDashboard = Effect.fn("Cursor.postDashboard")(function* (
   endpoint: string,
   path: string,
   accessToken: string,
+  fetch: UsageFetch,
 ) {
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
@@ -227,16 +229,18 @@ export const checkCursorApiKey = Effect.fn("Cursor.checkApiKey")(function* (key:
 
 const MergedPlan = Schema.Struct({ isMerged: Schema.Literal(true) });
 
-export const readCursorUsage = Effect.fn("Cursor.readUsage")(function* () {
+export const readCursorUsage = Effect.fn("Cursor.readUsage")(function* (env: NodeJS.ProcessEnv) {
   const accessToken = yield* readAccessToken();
   if (!accessToken) return NO_USAGE;
   const endpoint = process.env.CURSOR_API_ENDPOINT?.trim() || CURSOR_API_ENDPOINT;
-  const [usage, planInfo] = yield* Effect.all(
-    [
-      postDashboard(endpoint, CURRENT_PERIOD_USAGE_PATH, accessToken),
-      postDashboard(endpoint, PLAN_INFO_PATH, accessToken).pipe(Effect.option),
-    ],
-    { concurrency: "unbounded" },
+  const [usage, planInfo] = yield* withUsageFetch(env, (fetch) =>
+    Effect.all(
+      [
+        postDashboard(endpoint, CURRENT_PERIOD_USAGE_PATH, accessToken, fetch),
+        postDashboard(endpoint, PLAN_INFO_PATH, accessToken, fetch).pipe(Effect.option),
+      ],
+      { concurrency: "unbounded" },
+    ),
   );
   if (usage === null) return NO_USAGE;
   const merged = Option.isSome(planInfo) && Option.isSome(Schema.decodeUnknownOption(MergedPlan)(planInfo.value));

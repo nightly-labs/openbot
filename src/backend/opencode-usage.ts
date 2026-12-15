@@ -13,6 +13,7 @@ import {
   getRecord,
   getString,
 } from "./protocol";
+import { type UsageFetch, withUsageFetch } from "./usage-fetch";
 
 const OPENCODE_GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
 
@@ -70,13 +71,21 @@ interface GoUsageCredential {
   readonly workspace?: string;
 }
 
-export const readOpenCodeGoUsage = Effect.fn("OpenCode.readGoUsage")(function* (apiKey: string | null) {
+export const readOpenCodeGoUsage = Effect.fn("OpenCode.readGoUsage")(function* (
+  apiKey: string | null,
+  env: NodeJS.ProcessEnv,
+) {
   const credentials = apiKey ? [{ token: apiKey }] : yield* readOwnCredentials();
-  for (const credential of credentials) {
-    const usage = yield* readGoUsage(credential);
-    if (usage) return usage;
-  }
-  return NO_USAGE;
+  if (credentials.length === 0) return NO_USAGE;
+  return yield* withUsageFetch(env, (fetch) =>
+    Effect.gen(function* () {
+      for (const credential of credentials) {
+        const usage = yield* readGoUsage(credential, fetch);
+        if (usage) return usage;
+      }
+      return NO_USAGE;
+    }),
+  );
 });
 
 function distinctCredentials(candidates: readonly (GoUsageCredential | undefined)[]): GoUsageCredential[] {
@@ -364,7 +373,10 @@ function goUsageHeaders(credential: GoUsageCredential): Record<string, string> {
   return credential.workspace ? { ...authorization, "x-opencode-org-id": credential.workspace } : authorization;
 }
 
-const readGoUsage = Effect.fn("OpenCode.readGoUsageWithKey")(function* (credential: GoUsageCredential) {
+const readGoUsage = Effect.fn("OpenCode.readGoUsageWithKey")(function* (
+  credential: GoUsageCredential,
+  fetch: UsageFetch,
+) {
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
