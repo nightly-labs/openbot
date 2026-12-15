@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "การบันทึกหน้าจอ",
   "computerUse.permission.screenRecording.description": "ให้ OpenBot เห็นหน้าต่างแอป",
+  "computerUse.permission.screenRecording.stillMissing":
+    "หากสวิตช์เปิดอยู่แล้ว ให้นำ OpenBot ออกจาก “การบันทึกหน้าจอและเสียงระบบ” ด้วยปุ่ม − แล้วเพิ่มกลับเข้าไปใหม่ จากนั้นรีสตาร์ต OpenBot",
   "computerUse.permission.screenRecording.pane": "การบันทึกหน้าจอและเสียงระบบ",
   "computerUse.permission.accessibility.title": "การช่วยการเข้าถึง",
   "computerUse.permission.accessibility.description": "ให้ OpenBot คลิกและพิมพ์ได้",
+  "computerUse.permission.accessibility.stillMissing":
+    "หากสวิตช์เปิดอยู่แล้ว ให้นำ OpenBot ออกจาก “การช่วยการเข้าถึง” ด้วยปุ่ม − แล้วเพิ่มกลับเข้าไปใหม่",
   "computerUse.permission.accessibility.pane": "การช่วยการเข้าถึง",
   "computerUse.error.check": "OpenBot ไม่สามารถตรวจสอบการควบคุมคอมพิวเตอร์ได้",
   "computerUse.error.openSettings": "OpenBot ไม่สามารถเปิดการตั้งค่าระบบได้",

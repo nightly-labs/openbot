@@ -37,16 +37,18 @@ export interface ComputerUseSetupProps {
 
 const PERMISSION_DETAILS: Record<
   MacPermissionId,
-  { title: AppTextKey; description: AppTextKey; icon: typeof Monitor }
+  { title: AppTextKey; description: AppTextKey; stillMissing: AppTextKey; icon: typeof Monitor }
 > = {
   "screen-recording": {
     title: "computerUse.permission.screenRecording.title",
     description: "computerUse.permission.screenRecording.description",
+    stillMissing: "computerUse.permission.screenRecording.stillMissing",
     icon: Monitor,
   },
   accessibility: {
     title: "computerUse.permission.accessibility.title",
     description: "computerUse.permission.accessibility.description",
+    stillMissing: "computerUse.permission.accessibility.stillMissing",
     icon: MousePointer2,
   },
 };
@@ -59,32 +61,50 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   const [restarting, setRestarting] = createSignal(false);
   const [restartError, setRestartError] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [grantAttempts, setGrantAttempts] = createSignal<ReadonlySet<MacPermissionId>>(new Set());
+  const [stillMissing, setStillMissing] = createSignal<ReadonlySet<MacPermissionId>>(new Set());
   let disposed = false;
 
   const permissions = () => state()?.permissions ?? [];
 
-  async function loadState(): Promise<void> {
-    if (loading()) return;
+  async function loadState(): Promise<ComputerUseState | null> {
+    if (loading()) return null;
     setLoading(true);
     setError(null);
     try {
       const next = await computerUsePort().computerUse.getState();
-      if (!disposed) setState(next);
+      if (disposed) return null;
+      setState(next);
+      return next;
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.check")));
+      return null;
     } finally {
       if (!disposed) setLoading(false);
     }
   }
 
+  function markStillMissing(next: ComputerUseState | null): void {
+    if (!next) return;
+    const attempts = grantAttempts();
+    const missing =
+      next.status === "permissions-required"
+        ? next.permissions.filter((permission) => !permission.granted && attempts.has(permission.id))
+        : [];
+    setStillMissing(new Set(missing.map((permission) => permission.id)));
+  }
+
   async function openPermission(permission: MacPermissionId): Promise<void> {
     if (busyPermission()) return;
+    const granting = !permissions().some((entry) => entry.id === permission && entry.granted);
     setBusyPermission(permission);
     setError(null);
     desktopAnalytics.track("computer_use_action", { action: "permission_opened", permission });
     try {
       const next = await computerUsePort().computerUse.openPermissionPane(permission);
-      if (!disposed) setState(next);
+      if (disposed) return;
+      setState(next);
+      if (granting) setGrantAttempts((attempts) => new Set(attempts).add(permission));
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.openSettings")));
     } finally {
@@ -107,7 +127,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   }
 
   const recheckOnReturn = () => {
-    if (showPermissions()) void loadState();
+    if (showPermissions()) void loadState().then(markStillMissing);
   };
   window.addEventListener("focus", recheckOnReturn);
 
@@ -206,14 +226,26 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
       <Show when={showPermissions()}>
         <Show
           when={props.variant === "settings"}
-          fallback={<PermissionGroup busy={busyPermission()} permissions={permissions()} onOpen={openPermission} />}
+          fallback={
+            <PermissionGroup
+              busy={busyPermission()}
+              permissions={permissions()}
+              stillMissing={stillMissing()}
+              onOpen={openPermission}
+            />
+          }
         >
           <SettingsSection
             data-settings-row="computerUse.permissions.title"
             title={t("computerUse.permissions.title")}
             description={t("computerUse.permissions.description")}
           >
-            <PermissionGroup busy={busyPermission()} permissions={permissions()} onOpen={openPermission} />
+            <PermissionGroup
+              busy={busyPermission()}
+              permissions={permissions()}
+              stillMissing={stillMissing()}
+              onOpen={openPermission}
+            />
             {recheck()}
           </SettingsSection>
         </Show>
@@ -283,6 +315,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
 function PermissionGroup(props: {
   busy: MacPermissionId | null;
   permissions: ComputerUseState["permissions"];
+  stillMissing: ReadonlySet<MacPermissionId>;
   onOpen: (permission: MacPermissionId) => Promise<void>;
 }) {
   const { t } = useText();
@@ -300,6 +333,9 @@ function PermissionGroup(props: {
               <ItemContent>
                 <ItemTitle>{t(details.title)}</ItemTitle>
                 <ItemDescription>{t(details.description)}</ItemDescription>
+                <Show when={!permission.granted && props.stillMissing.has(permission.id)}>
+                  <ItemDescription>{t(details.stillMissing)}</ItemDescription>
+                </Show>
               </ItemContent>
               <ItemActions>
                 <Show when={permission.granted}>
