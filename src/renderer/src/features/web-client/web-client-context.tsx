@@ -232,6 +232,7 @@ interface WebWorkspaceState {
   hostRestart: { state: "waiting" | "restarting"; version: string | null } | null;
   restartReady: boolean;
   hostStates: Record<string, WebHostState>;
+  connectionSequences: Record<string, number>;
   incompatibility: {
     hostId: string;
     code: WebHostIncompatibleError["code"];
@@ -319,6 +320,7 @@ export function createWebWorkspace(
     hostRestart: null,
     restartReady: false,
     hostStates: {},
+    connectionSequences: {},
     incompatibility: null,
     hostsLoaded: cachedHosts.length > 0,
     hostsLoading: false,
@@ -1619,6 +1621,7 @@ export function createWebWorkspace(
         draft.connectionError = null;
         draft.otherTab = false;
         draft.status = "online";
+        draft.connectionSequences[host.hostId] = (draft.connectionSequences[host.hostId] ?? 0) + 1;
       });
       if (statusChangedDuringRead)
         void runtime.models().then(
