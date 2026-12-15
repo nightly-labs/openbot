@@ -353,6 +353,7 @@ export interface SidePanelBrowsers {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  onCloseMany: (ids: readonly string[]) => void;
   onMove: (id: string, index: number) => void;
 }
 
@@ -530,11 +531,10 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
     const closing = rowTabs().filter((_, at) => !keep(at));
     const closingKeys = new Set(closing.map(menuTabKey));
     const selected = selectedTab();
-    const pages = props.browsers?.items ?? [];
-    const closesBrowser = pages.length > 0 && pages.every((page) => closingKeys.has(menuTabKey({ page: page.id })));
     if (!selected || closingKeys.has(menuTabKey(selected))) flush(() => selectTab(tab));
-    for (const entry of closing) flush(() => closeTab(entry));
-    if (closesBrowser) flush(() => props.onClose("browser"));
+    const pageIds = closing.flatMap((entry) => ("page" in entry ? [entry.page] : []));
+    if (pageIds.length > 0) flush(() => props.browsers?.onCloseMany(pageIds));
+    for (const entry of closing) if (!("page" in entry)) flush(() => closeTab(entry));
   };
   const returnFocus = (event: Event) => {
     const back = menuReturn?.focus?.isConnected

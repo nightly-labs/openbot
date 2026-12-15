@@ -166,7 +166,14 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     if (index <= 1) return;
     const next = [MAIN_THREAD_ID, ...order.slice(index)];
     const current = activeId(agentId);
-    setOrder(agentId, next, next.includes(current) ? current : id, order.slice(1, index));
+    const stored = keptIds(agentId);
+    const storedIndex = stored.indexOf(id);
+    setOrder(
+      agentId,
+      next,
+      next.includes(current) ? current : id,
+      storedIndex < 0 ? stored : stored.slice(0, storedIndex),
+    );
   }
 
   function closeToTheRight(agentId: string, id: string): void {

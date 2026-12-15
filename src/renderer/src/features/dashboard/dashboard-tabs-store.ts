@@ -68,11 +68,13 @@ export function createDashboardTabs(input: {
     onCloseOthers: (view) => keep([view], view),
     onCloseLeft: (view) => {
       const views = untrack(shown);
-      keep(views.slice(views.indexOf(view)), view);
+      const index = views.indexOf(view);
+      if (index >= 0) keep(views.slice(index), view);
     },
     onCloseRight: (view) => {
       const views = untrack(shown);
-      keep(views.slice(0, views.indexOf(view) + 1), view);
+      const index = views.indexOf(view);
+      if (index >= 0) keep(views.slice(0, index + 1), view);
     },
     onMove: (view, index) => {
       const rest = untrack(shown).filter((entry) => entry !== view);
