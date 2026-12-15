@@ -278,11 +278,10 @@ thread. For another side thread, only the phone push uses it (see
 adapters drop this event, so a remote client gets no notification for a turn in a side thread. The released `agent-tasks-v1` routes do not send
 `routineId`; only this computer's IPC list has it.
 
-A routine thread is a side thread, but its runs keep Computer Use when the agent has it on: a
-scheduled run that drives a desktop app has no person to continue the step in the chat. The
-routine thread and the chat of one agent can then drive the screen at the same time, as two agents
-can. A channel thread keeps Computer Use too (see [channels](channels-and-messaging.md)). Only
-`start_task` tasks and branches run without it. The runs of a routine thread also keep the tools of
+Each side thread has the same Computer Use as the agent's chat when the agent has it on: a
+`start_task` task, a branch, a routine thread and a channel thread (see
+[channels](channels-and-messaging.md)). A side thread and the chat of one agent can then drive the
+screen at the same time, as two agents can. The runs of a routine thread also keep the tools of
 the chat that side threads do not have: `OpenBotToolRouter` does not count a routine thread as an
 execution thread, so a run can call `await_event` and `start_task`. A side thread that the user
 opened can call `await_event` too, but not `start_task`. A thread that the agent started cannot. A wait keeps no thread column: `AgentWaits`
@@ -1005,9 +1004,8 @@ instead, as on desktop: a finished task stays with its result until the person c
 opens the task.
 
 Shared writes: each task thread owns its own browser tabs and tab queue. Computer Use is an MCP
-server that the provider starts, so OpenBot cannot queue its calls; `ThreadLifecycle` starts a task
-session without it, and the instructions send desktop work to the agent's own chat. A routine thread
-is the exception (see above). Tasks share the
+server that the provider starts, so OpenBot cannot queue its calls; each task session gets it as the
+agent's chat does, and they can drive the screen at the same time (see above). Tasks share the
 workspace, and OpenBot does not lock files; the `start_task` guidance warns the agent about this.
 
 A provider, account or custom-agent change that a user or an agent asks for while a turn, a task or
