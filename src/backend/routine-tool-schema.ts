@@ -100,7 +100,7 @@ export const routineRunPlaceZodSchema = z
   .describe("chat (default) or the routine's own thread. Use thread only when the user asks.");
 
 const ROUTINE_CHECK_SCRIPT_RULE =
-  'Executable in your workspace scripts folder. It runs before each scheduled run; a last output line {"wakeAgent": false} skips the turn. Own routines only.';
+  'Executable in workspace scripts (Windows: .exe .cmd .bat .ps1). Before scheduled runs; last line {"wakeAgent": false} skips the turn. Own routines only.';
 
 const routineCheckScriptNameZodSchema = z
   .string()

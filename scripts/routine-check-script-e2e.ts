@@ -6,7 +6,11 @@ import type { AgentAccess, Routine, RoutineRun } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
-import { ROUTINE_CHECK_SCRIPT_FOLDER, runRoutineCheckScript } from "../src/backend/agent/routine-check-script";
+import {
+  ROUTINE_CHECK_SCRIPT_FOLDER,
+  routineCheckScriptLaunch,
+  runRoutineCheckScript,
+} from "../src/backend/agent/routine-check-script";
 import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import { AgentStore } from "../src/backend/agent-store";
@@ -278,6 +282,34 @@ async function wakeOnFailure(): Promise<CaseDetails> {
     const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "feed-check.sh"));
     assertWoke(run);
     return details(fixture, run, "A script that exits with an error wakes the agent.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function powerShellScript(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const script = await writeScript(scriptsFolder(fixture), "feed-check.ps1", `echo '${SKIP_LINE}'`);
+    const windowsScript = "C:\\Work\\scripts\\feed-check.PS1";
+    assert.deepEqual(routineCheckScriptLaunch(windowsScript, { SystemRoot: "D:\\Windows" }, "win32"), {
+      command: "D:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", windowsScript],
+      windowsVerbatimArguments: false,
+    });
+    assert.deepEqual(routineCheckScriptLaunch(script, process.env, "linux"), {
+      command: script,
+      args: [],
+      windowsVerbatimArguments: false,
+    });
+    const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "feed-check.ps1"));
+    assertSkipped(run);
+    assert.deepEqual(fixture.errors, []);
+    return details(
+      fixture,
+      run,
+      `A .ps1 script ran on ${process.platform}; Windows starts it with Windows PowerShell.`,
+    );
   } finally {
     fixture.close();
   }
@@ -585,6 +617,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["a script that finds nothing new skips the model", skipWhenNothingIsNew],
   ["other output wakes the agent", wakeOnOtherOutput],
   ["a failed script wakes the agent", wakeOnFailure],
+  ["a .ps1 script runs and can skip the model", powerShellScript],
   ["a missing script wakes the agent", wakeOnMissingScript],
   ["a link out of the scripts folder wakes the agent", wakeOnLinkOutOfFolder],
   ["path names are refused", refusePathNames],
