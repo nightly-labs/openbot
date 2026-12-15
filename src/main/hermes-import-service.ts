@@ -32,6 +32,7 @@ import {
   readSkillFiles,
   routineSchedule,
 } from "./hermes-import-reader";
+import { LocalSkillFailure } from "./local-skill-library";
 
 const SKILL_STAGING = ".openbot/import-skills";
 const SOUL_COPY = ["imported", "hermes", "SOUL.md"] as const;
@@ -208,7 +209,11 @@ export class HermesImportService {
             for (const skill of profile.skills) {
               const allowed = allow.has(`skill:${skill.slug}`);
               if (skill.scripts && !allowed) continue;
-              const installed = yield* Effect.result(this.#installSkill(agent, skill, allowed, published));
+              const installed = yield* Effect.result(
+                this.#installSkill(agent, skill, allowed, published, target !== null, (renamed) =>
+                  warnings.push(sourceText("error.import.skillRenamed", { name: profile.name, ...renamed })),
+                ),
+              );
               if (Result.isFailure(installed))
                 warnings.push(
                   sourceText("error.import.hermesSkillSkipped", {
@@ -271,14 +276,22 @@ export class HermesImportService {
     skill: HermesProfileData["skills"][number],
     allowed: boolean,
     published: Array<{ id: string; revision: number }>,
+    linked: boolean,
+    onRenamed: (renamed: { skill: string; renamed: string }) => void,
   ): Effect.fn.Return<void, ArchiveOperationError> {
     const files = yield* readSkillFiles(skill.directory);
     if (!allowed && hasSkillCode(files.map(([path]) => path)))
       return yield* archiveFailure(new Error(sourceText("error.import.hermesSkillCodeAdded")));
     const library = this.skills.library();
-    const current = (yield* library.list().pipe(Effect.mapError((error) => archiveFailure(error.cause)))).find(
-      (candidate) => candidate.slug === skill.slug,
-    );
+    const skills = this.skills;
+    const installed =
+      linked && skills.installedRevision
+        ? (skillId: string) =>
+            (skills.installedRevision?.(agent.id, skillId) ?? Effect.succeed(null)).pipe(
+              Effect.map((revision) => revision !== null),
+              Effect.mapError((error) => new LocalSkillFailure({ cause: error.cause })),
+            )
+        : undefined;
     const folder = `${SKILL_STAGING}/${skill.slug}`;
     const target = join(agent.workspacePath, ...folder.split("/"));
     yield* Effect.acquireUseRelease(
@@ -287,11 +300,12 @@ export class HermesImportService {
         Effect.gen({ self: this }, function* () {
           yield* writeTreeEffect(target, files);
           const revision = yield* Effect.gen(function* () {
-            const revision = yield* (
-              current ? library.revise(agent.id, current.id, current.version, folder) : library.create(agent.id, folder)
-            ).pipe(Effect.mapError((error) => archiveFailure(error.cause)));
-            published.push({ id: revision.id, revision: revision.version });
-            return revision;
+            const imported = yield* library
+              .importSkill(agent.id, folder, installed)
+              .pipe(Effect.mapError((error) => archiveFailure(error.cause)));
+            if (imported.published) published.push({ id: imported.skill.id, revision: imported.skill.version });
+            if (imported.renamedFrom) onRenamed({ skill: imported.renamedFrom, renamed: imported.skill.name });
+            return imported.skill;
           }).pipe(Effect.uninterruptible);
           yield* this.skills
             .installLocal({ agentId: agent.id, skillId: revision.id, revision: revision.version })

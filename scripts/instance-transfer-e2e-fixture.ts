@@ -121,9 +121,8 @@ export function emptyInstanceTransferService(
   };
   const library: ReturnType<InstanceTransferOptions["skills"]["library"]> = {
     list: () => Effect.fail(new LocalSkillFailure({ cause: unexpected("library.list") })),
-    create: (_agentId, _folder) => Effect.fail(new LocalSkillFailure({ cause: unexpected("library.create") })),
-    revise: (_agentId, _id, _revision, _folder) =>
-      Effect.fail(new LocalSkillFailure({ cause: unexpected("library.revise") })),
+    importSkill: (_agentId, _folder) =>
+      Effect.fail(new LocalSkillFailure({ cause: unexpected("library.importSkill") })),
     withdraw: (_id, _revision) => Effect.fail(new LocalSkillFailure({ cause: unexpected("library.withdraw") })),
   };
   const skills: InstanceTransferOptions["skills"] = {
