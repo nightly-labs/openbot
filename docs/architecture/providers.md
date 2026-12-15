@@ -162,6 +162,144 @@ because the first request of each side thread misses the prompt cache, and each 
 12 seconds against 4 to 6 seconds inline. Both gave the same answers. For that reason a Codex agent does
 not get `openbot.web_search`.
 
+For version-specific API or library code, OpenBot asks agents to check the local types or
+documentation that matches the version. If these sources do not confirm the fields and values,
+the agent should use its existing web search to find the official documentation or source.
+The agent should use only public search terms, follow offline requests and identify details
+that it could not verify. This instruction does not change the provider's search settings.
+
+### Automatic API references
+
+For every provider, the host checks a single coding request in the agent's main chat for
+a supported package and an exact version. It skips offline requests, slash commands, batches,
+resumed work, channels and routines. For Codex, the host also checks that web search is set
+to live. For other providers, the host makes the request directly without a Codex account
+or a provider search tool. It does not read their native search settings.
+
+The host passes the excerpts as context for that turn. It keeps the original user message
+in OpenBot chat history. `openbot.web_search` does not use the lookup. It always runs the
+usual search process, so an agent can find details that the excerpts do not contain.
+
+[The lookup](../../src/backend/agent/api-reference.ts) reads TypeScript declarations from
+the public npm archive for the requested version. It reads `.d.ts`, `.d.mts` and `.d.cts`
+files and skips duplicate declarations. It supports `openai`, `@anthropic-ai/sdk`,
+`stripe`, `@slack/web-api`, `@octokit/rest`, `@supabase/supabase-js`, `discord.js`, `zod`,
+`viem` and `ethers`. A request to disable semantic search in API parameters can still
+use this lookup. An instruction to avoid web search or work offline takes precedence.
+
+The host removes the package name, version and common coding terms from the search text.
+It checks for a match outside documentation comment lines. At least one candidate must
+match two terms, or one term of six or more characters for a short query of up to four terms.
+The host gives priority to identifiers and field names that match the request. It selects
+one module format per file and can include short string choices from a type alias in the
+same file. These checks use text matches. They cannot establish that the excerpts contain
+every field or that a value is valid. When there is no relevant match, automatic lookup
+adds no context.
+
+For `@octokit/rest`, the host reads public npm metadata for that release and follows
+`@octokit/plugin-rest-endpoint-methods` and `@octokit/types` to `@octokit/openapi-types`.
+It selects the latest compatible stable version for exact, caret and tilde dependencies
+with a positive major version. The host checks only those four package names. It does
+not follow URLs in the metadata or read a project lockfile. A local installation can
+have an older compatible version. The host selects the request parameters and JSON
+body for the named operation when it finds a matching declaration.
+
+For Telegram Bot API requests it uses the public reference page only
+when the current version matches. The source receives only the public URL. The host ranks
+excerpts locally and sends them to the model as untrusted context for the turn.
+It does not install or run the package. The lookup has a 4.5 second limit.
+If there is no match or the lookup fails, the turn continues with the usual search tools.
+
+### API coding benchmark
+
+Run `bun scripts/codex-api-bench.ts` to check the task fixtures offline. Add `--live` to run
+the 20 tasks through the OpenBot agent service. Each task uses a new agent and database.
+The default provider is Codex with GPT-6 Luna, low reasoning effort and live web search.
+The benchmark disables the shell and browser for Codex. By default the agent service
+automatically gets API references. The agent can still search for missing details.
+Use `--live --native` to let the agent choose when to search without the automatic lookup.
+
+Use `--provider=claude`, `--provider=grok` or `--provider=antigravity` with a local sign-in
+to run the same checks with Claude Haiku 5.5, Grok 4.7 Build Fast or Gemini 4 Neon.
+For example, run `bun scripts/codex-api-bench.ts --live --holdout --provider=grok`.
+These runs use the model's default reasoning effort. The benchmark declines requests for
+interactive approval. It limits Grok's built-in tools to web search and fetch. It permits
+Grok to read the public npm registry, unpkg, jsDelivr and raw GitHub files. If a declined
+request interrupts the turn, the task counts as a failure. A connection or sign-in error
+stops the run. Resume from the last saved report after the provider is available.
+Tool availability and reasoning effort can differ between providers. The summary omits
+cost and native search counts when the provider does not give comparable usage data.
+Compare the scores for tasks with and without a reference separately. The two groups
+contain different tasks. To measure the effect of the lookup, run the same provider
+and task set again with `--native`.
+
+The [20 tasks](../../scripts/codex-api-tasks.ts) use the published types for
+[`openai@7.74.1`](https://www.npmjs.com/package/openai/v/7.74.1),
+[`@anthropic-ai/sdk@1.21.0`](https://www.npmjs.com/package/@anthropic-ai/sdk/v/1.21.0),
+[`stripe@23.3.0`](https://www.npmjs.com/package/stripe/v/23.3.0) and
+[Telegram Bot API 10.5](https://core.telegram.org/bots/api-changelog#november-22-2026).
+Use `--unseen` to select 16 tasks from eight other SDKs. To compare the two search modes,
+run `bun scripts/codex-api-bench.ts --live --unseen` and then
+`bun scripts/codex-api-bench.ts --live --unseen --native`. The two runs use the same
+prompts, model, input pairs and checks. Each task starts with a new agent. No task installs a
+package or calls the target API. The first run uses automatic retrieval where available.
+Both runs allow the agent to search. A task counts in the total even if no excerpt was available.
+
+The [second set](../../scripts/codex-api-tasks.ts) has two tasks per package. It covers
+[`@slack/web-api@8.8.0`](https://www.npmjs.com/package/@slack/web-api/v/8.8.0),
+[`discord.js@14.28.1`](https://www.npmjs.com/package/discord.js/v/14.28.1),
+[`@supabase/supabase-js@2.120.0`](https://www.npmjs.com/package/@supabase/supabase-js/v/2.120.0),
+[`viem@2.58.13`](https://www.npmjs.com/package/viem/v/2.58.13),
+[`@octokit/rest@22.0.1`](https://www.npmjs.com/package/@octokit/rest/v/22.0.1),
+[`zod@4.6.7`](https://www.npmjs.com/package/zod/v/4.6.7),
+[`ethers@6.17.0`](https://www.npmjs.com/package/ethers/v/6.17.0) and
+[`resend@6.45.0`](https://www.npmjs.com/package/resend/v/6.45.0).
+The two Resend tasks check behavior outside the automatic lookup list.
+The Octokit checks use the request fields from
+[`@octokit/openapi-types@30.0.0`](https://www.npmjs.com/package/@octokit/openapi-types/v/30.0.0).
+The pinned REST SDK resolves to [27.0.0](https://www.npmjs.com/package/@octokit/openapi-types/v/27.0.0).
+That declaration lacks the `return_run_details` field that the `workflow-run` check expects.
+Keep this task in historical comparisons and report the score without it separately.
+The `assistant-search` check requires an explicit `content_types` field even though
+[Slack defaults to messages](https://docs.slack.dev/reference/methods/assistant.search.context/).
+The checks compare the returned objects exactly. They do not measure equivalent server behavior.
+In a direct run, a retrieval status of `failed` means the agent received no excerpt.
+This includes skipped requests. A status of `used` means the agent received an excerpt.
+It does not tell you if the excerpt contained the needed fields.
+
+Use `--holdout` for the [third set of 16 tasks](../../scripts/codex-api-tasks.ts).
+Run `bun scripts/codex-api-bench.ts --live --holdout` and then
+`bun scripts/codex-api-bench.ts --live --holdout --native`. Compare the two groups separately.
+
+- The odd-numbered tasks use eight packages outside the automatic lookup list. The packages are
+  [Notion](https://www.npmjs.com/package/@notionhq/client/v/5.35.2),
+  [Amazon S3](https://www.npmjs.com/package/@aws-sdk/client-s3/v/3.1190.0),
+  [Pinecone](https://www.npmjs.com/package/@pinecone-database/pinecone/v/10.0.0),
+  [SendGrid](https://www.npmjs.com/package/@sendgrid/helpers/v/8.0.0),
+  [Mapbox GL JS](https://www.npmjs.com/package/mapbox-gl/v/3.37.0),
+  [Sentry](https://www.npmjs.com/package/@sentry/core/v/11.27.0),
+  [Algolia](https://www.npmjs.com/package/@algolia/client-search/v/5.67.0) and
+  [Google Gen AI](https://www.npmjs.com/package/@google/genai/v/3.9.0).
+  The agent can choose to search in both runs. A difference in this group alone does not
+  measure an effect of automatic lookup.
+- The even-numbered tasks use other parts of six SDKs from the second set. They cover
+  Slack canvas edits and bookmarks, GitHub check annotations and review comments,
+  Discord invites, viem block subscriptions, Zod datetime validation and ethers log filters.
+  The GitHub checks use the declarations from OpenAPI types 27.0.0.
+
+QuickJS runs each function with the example input and a second input that the model does not see.
+Both results must match the specified request fields. The benchmark makes no calls to the target APIs.
+
+The script saves each result in `.openbot-build/codex-api-bench/report-<timestamp>.json`.
+Use `--report=<path>` to check the saved replies and print the totals offline.
+The full score uses the live checks made before redaction. If redaction prevents execution,
+the separate `replay` count excludes that task and lists its ID under `skipped`.
+Add `--live` to finish an interrupted run in a new report. The Codex report counts completed
+web search calls. Turn time includes search and excludes startup. Cost estimates use
+OpenBot token rates and exclude search fees. The totals include lookup time. The lookup needs no
+extra model request. Each row keeps the lookup time, source and status in `retrieval`. Replay and resume use the provider, model, mode and task set in the saved report.
+Reports without a `suite` field use the original 20 tasks.
+
 ## History retrieval and replacement sessions
 
 A replacement provider session receives a handoff of at most 32,000 characters, including headers
@@ -447,9 +585,13 @@ the number of turns that supplied a value. A zero count means the value is unkno
 ## Compaction ownership
 
 Codex and Muse complete explicit compaction through turn events. Pi completes it through the request
-response. Claude manages compaction natively. ACP and custom ACP expose no explicit compaction
-operation to the OpenBot scheduler. Unsupported or native-managed clients cannot reserve its queue
-for a no-op request. Request completion clears the hold and keeps the minimum-growth guard.
+response. Claude manages compaction natively. OpenCode also uses turn events: `thread/compact/start`
+sends a bare `/compact` prompt as a turn in the session itself, and the `opencode/compaction` marker
+ends it. A compaction turn that shows no completed marker fails. OpenCode 2.4.5 prepares its own
+summary in the background (`compaction.background`, on by default), and `/compact` takes that summary.
+Other ACP and custom ACP agents expose no explicit compaction operation to the OpenBot scheduler.
+Unsupported or native-managed clients cannot reserve its queue for a no-op request. Request
+completion clears the hold and keeps the minimum-growth guard.
 
 Antigravity reports its context fill but has no compact operation, so its flavor sets the `handoff`
 mode. `ThreadLifecycle.rotateProviderSession` saves the work steps, closes the session, and starts a
@@ -460,7 +602,30 @@ fill.
 
 Codex retains the 80% threshold based on its last reported token usage and context-window size.
 Cumulative account usage is not context occupancy. A missing report is not zero usage. No fixed
-200,000-token context window, per-turn model summary, or new automatic model call is added.
+200,000-token context window or per-turn model summary is added. Codex 0.174.0 and later also
+prepares its summary in the background (`features.async_compaction`), which only the OpenAI and Azure
+providers support.
+
+### Background compaction
+
+The server switch "Background compaction" (`background-compaction-v1`, off by default, admin only)
+is the only OpenBot path that adds an automatic model call. `BackgroundCompaction`
+(`src/backend/agent/background-compaction.ts`) starts one preparation per thread when the usage
+reaches 0.65 of the compaction point, through the optional `AgentClient.prepareCompaction`. A real
+compaction, a provider, model or effort change, a session rotate, the thread's end, or the switch
+going off drops it through `discardPreparedCompaction`. The state is in memory only: a restart loses
+it, and the thread then compacts as before.
+
+- Pi copies the session file and runs `compact` in a second Pi on a `--fork` of the copy. It gives the
+  summary to the live Pi's extension (`/openbot-prepared-compaction`). Pi's next compaction takes it in
+  `session_before_compact` with no model call, if the branch, model and size still fit.
+- Claude forks the transcript at the last safe point with the SDK `forkSession`, and runs `/compact`
+  on the copy in a second query. `applyPreparedCompaction` runs before the next turn, or for a
+  cache-expiry compaction, when the next turn would pass Claude's threshold. It refuses while the
+  session is busy or when the copy no longer fits. It closes the source, adds the source entries
+  after the cut to the copy with `forkedFrom`, and `ThreadLifecycle.adoptCompactedSession` binds the
+  copy as the active provider session. The source transcript stays unchanged. The history reader maps
+  `forkedFrom` entries back to their source ids, so items are not repeated.
 
 The design uses Hermes's on-demand discovery, stable instruction ordering, and bounded local
 history recall as references. OpenBot retains each native provider's session and compaction rules.
@@ -2257,6 +2422,29 @@ Pi unchanged. The catalog drops the aliases that start with `~`, such as
 `anthropic/claude-sonnet-5.5`. The model picker groups the models by lab (`openRouterLab` in
 `provider-model-options.ts`) and marks the `:free` models as free. A 402 means the account has no
 credits. Peers see OpenRouter from v8, as Inception.
+
+### OpenRouter speed tiers
+
+Some OpenRouter models have faster endpoints that cost more per token. A request selects one with
+`service_tier`: `fast` (OpenRouter's `priority` endpoints) or `ultrafast`. When the faster endpoint
+cannot serve the request, OpenRouter falls back to a slower tier and bills the tier that served it.
+OpenRouter's per-model endpoint list is the only list that names the tier of an endpoint, and it has
+no bulk filter. `openrouter-service-tiers.ts` reads the public ZDR endpoint list
+(`https://openrouter.ai/api/v1/endpoints/zdr`) in one request, with no key and no user data. It keeps
+the result for one hour, waits at most 5 s, and keeps the last result when the read fails; it reads
+again after 5 minutes. Only one read runs at a time, and it skips an entry that it cannot decode. It reads
+the list while Pi lists the models, also when the runtime lists the models again while it runs (`relistWhileRunning`), so a failed read does not stay until the next start. A model gets `serviceTiers` `fast`, and also `ultrafast` when it
+has one, only when it has a `priority` endpoint in that list. A model whose fast endpoint is not in
+that list shows no speed. The catalog maps them with `serviceTierFields`, so the desktop, web and mobile
+pickers and `agent-speed-v1` show Speed as for Codex and Claude, with no protocol change.
+
+The drain scheduler sends `serviceTier` in each OpenRouter `turn/start`: `fast`, `ultrafast`, or `null`
+for the standard speed, a model with no tiers, or a model that is not in the list. `PiAgentClient` writes the tier to a
+`service-tier` file in the key extension folder of the thread, or removes the file for `null`. The
+OpenRouter key extension reads that file in `before_provider_request` for each request and adds
+`service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
+support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
+request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
 
 ## Muse
 

@@ -2372,10 +2372,6 @@ export class OpenBotToolRouter {
     return agent;
   }
 
-  #computerUseOnlyInOwnChat(executionThreadId: string): boolean {
-    return this.#conversation.isTaskThread(executionThreadId) && !this.#tasks.isRoutineThreadId(executionThreadId);
-  }
-
   #peerAgents(senderAgentId: string): AgentSummary[] {
     return this.#hooks
       .listAgents()
@@ -2386,14 +2382,11 @@ export class OpenBotToolRouter {
     this: OpenBotToolRouter,
     agentId: string,
     senderAgentId: string,
-    executionThreadId: string,
   ) {
     const agent = yield* toolStep(() => this.#requireAgent(agentId, senderAgentId));
     const computerUse = agentComputerUseEnabled(agent);
     const mcpServers = agentMcpServers(this.#hooks.enabledMcpServers(agentId), computerUse);
     const computerUseReady = mcpServers.some((server) => server.id === COMPUTER_USE_MCP_SERVER_ID);
-    const computerUseOnlyInOwnChat =
-      computerUse && agentId === senderAgentId && this.#computerUseOnlyInOwnChat(executionThreadId);
     const computerUseMissing =
       computerUse && !computerUseReady
         ? (this.#hooks.computerUseMissingPermissions?.() ?? []).map((id) => MAC_PERMISSION_NAMES[id])
@@ -2443,7 +2436,6 @@ export class OpenBotToolRouter {
       permissionLevels: agentPermissionLevels(agent.provider, permissions),
       computerUse,
       ...(computerUse ? { computerUseReady } : {}),
-      ...(computerUseOnlyInOwnChat ? { computerUseInThisThread: false } : {}),
       ...(computerUseMissing.length > 0 ? { computerUseMissingPermissions: computerUseMissing } : {}),
       notifications: agent.notifications,
       ...this.#agentBrowserProfile(agent),
@@ -2876,11 +2868,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "read_agent") {
       const args = readAgentToolSchema.parse(params.arguments ?? {});
-      const payload = yield* this.#readAgent(
-        args.agentId ?? senderAgentId,
-        senderAgentId,
-        this.#conversation.publicThreadId(senderAgentId, params.threadId),
-      );
+      const payload = yield* this.#readAgent(args.agentId ?? senderAgentId, senderAgentId);
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 

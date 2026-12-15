@@ -237,6 +237,7 @@ export interface AgentThreadViewProps {
     | undefined;
   onOpenDraftAttachment?: ((attachment: DraftAttachment) => void) | undefined;
   onAttachFiles?: (() => void) | undefined;
+  onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
   voice?: AgentThreadVoice | undefined;
   focusRequest?: number | undefined;
@@ -1366,6 +1367,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               disabled={sending() || voicePhase() === "transcribing"}
               onAttach={props.onAttachFiles}
               onPickSkill={() => setSkillPickerRequest((current) => current + 1)}
+              onTeach={props.onTeach}
               onSideQuestion={props.onSideQuestion}
             />
             <div class="composer-primary-actions">

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
+import { createDecipheriv, createHash, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
   existsSync,
@@ -43,6 +43,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   type Channel,
+  type ChannelCommand,
   type ChannelMessage,
   type ChannelRoutine,
   type ChannelTask,
@@ -305,6 +306,11 @@ import {
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
 import {
+  BACKGROUND_COMPACTION_CAPABILITY,
+  BACKGROUND_COMPACTION_CODECS,
+  BACKGROUND_COMPACTION_ROUTES,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
+import {
   CACHE_EXPIRY_COMPACTION_CAPABILITY,
   CACHE_EXPIRY_COMPACTION_CODECS,
   CACHE_EXPIRY_COMPACTION_ROUTES,
@@ -344,6 +350,7 @@ import {
 import {
   CLIENT_COMPUTER_CAPABILITY,
   CLIENT_COMPUTER_ROUTES,
+  CLIENT_COMPUTER_USE_CAPABILITY,
   type ClientComputerCommandEvent,
   clientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
@@ -372,6 +379,7 @@ import {
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
   TEAM_HISTORY_EXTENT_CAPABILITY,
@@ -857,6 +865,10 @@ import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
 import { BrowsingMemoryPreferenceStore } from "../src/main/browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "../src/main/busy-message-mode-preference-store";
+import {
+  backgroundCompactionControl,
+  createBackgroundCompactionPreferenceStore,
+} from "../src/main/background-compaction-preference-store";
 import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
@@ -3359,7 +3371,10 @@ class ObservedClientBrowserHub extends ClientBrowserHub {
 }
 
 const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
-const clientComputer = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 });
+const clientComputer = new ClientComputerHub(
+  { presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 },
+  (agentId) => (agentId === "agent-ada" ? "#3B82F6" : null),
+);
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -4137,6 +4152,10 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      backgroundCompaction: backgroundCompactionControl(
+        createBackgroundCompactionPreferenceStore(join(root, "background-compaction.json")),
+        () => {},
       ),
       promptSuggestions: promptSuggestionsControl(
         createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
@@ -14165,6 +14184,56 @@ try {
   }
 
   {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [BACKGROUND_COMPACTION_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: true } });
+    const after = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "background-compaction.json"), "utf8"));
+    check(
+      "the host advertises background-compaction-v1 to a protocol 10 peer only, the switch is off by default, and an admin turns it on, which the host saves",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        isDeepStrictEqual(after.body, { enabled: true }) &&
+        BACKGROUND_COMPACTION_CODECS.get(BACKGROUND_COMPACTION_ROUTES.update)?.response(200, on.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: true }),
+      [summary(compatibility), summary(before), summary(on), summary(after)],
+    );
+    const member = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: false },
+    });
+    const memberRead = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, {
+      ...setup,
+      token: bobToken,
+      json: {},
+    });
+    const noCapability = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: false },
+    });
+    const unchanged = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: false } });
+    check(
+      "a member cannot read or set the background compaction switch (403), a client without background-compaction-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.backgroundCompactionUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }),
+      [summary(member), summary(memberRead), summary(noCapability), summary(off)],
+    );
+  }
+
+  {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [PROMPT_SUGGESTION_CAPABILITY] };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
       protocol: TEAM_PROTOCOL_V10,
@@ -15566,11 +15635,16 @@ try {
       assignments: [],
     });
     const historyUse = { ...use, capabilities: [...pictured, CHAT_HISTORY_CAPABILITY] };
-    const workCommand = (token: typeof bobToken, json: Record<string, unknown>) =>
+    type WorkCommand<T = ChannelCommand> = T extends ChannelCommand ? Omit<T, "operationId" | "channelId"> : never;
+    const workCommand = (token: typeof bobToken, json: WorkCommand & { operationId?: string }) =>
       call("POST", CHANNEL_ROUTES.command, {
         ...use,
         token,
-        json: { operationId: `work-${String(json.type)}-${String(json.taskId ?? "")}`, channelId: workChannel.id, ...json },
+        json: {
+          operationId: `work-${json.type}-${"taskId" in json ? json.taskId : ""}`,
+          channelId: workChannel.id,
+          ...json,
+        },
       });
     const workRow = async (token: typeof bobToken) =>
       list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
@@ -16008,6 +16082,70 @@ try {
       assignmentCount: 1,
       error: null,
     });
+    const withRetries = {
+      ...use,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [...pictured, CHANNEL_TASK_RETRY_CAPABILITY],
+    };
+    const retryRule = (rule: string) => ({ type: "set-retry", channelId, rule, operationId: randomUUID() });
+    const unsupported = await call("POST", CHANNEL_ROUTES.command, { ...use, json: retryRule("lead") });
+    const enabled = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: retryRule("lead") });
+    const retryList = await call("GET", CHANNEL_ROUTES.list, withRetries);
+    const legacyList = await call("GET", CHANNEL_ROUTES.list, use);
+    const retryChannel = (result: Reply) => list(result.body).find((row) => field(row, "id") === channelId);
+    const pending = pageTask("task-open", "message-not-in-channel", "waiting");
+    const retryAt = Date.now() + 15000;
+    pictures.store.update(pictures.store.get(channelId), {
+      tasks: [{ ...pending, retry: { attempt: 1, limit: 3, at: retryAt } }],
+    });
+    const retryPage = await call("POST", CHANNEL_ROUTES.read, { ...withRetries, json: { channelId } });
+    const legacyPage = await call("POST", CHANNEL_ROUTES.read, { ...use, json: { channelId } });
+    const retryTask = (result: Reply) =>
+      list(field(result.body, "tasks")).find((task) => field(task, "id") === pending.id);
+    const pauseRetry = {
+      type: "pause-retry",
+      channelId,
+      taskId: pending.id,
+      revision: pending.revision,
+      operationId: randomUUID(),
+    };
+    accessLevels = { revision: 20, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = { ...withRetries, token: bobToken };
+    const viewRule = await call("POST", CHANNEL_ROUTES.command, { ...viewer, json: retryRule("wait") });
+    const viewPause = await call("POST", CHANNEL_ROUTES.command, { ...viewer, json: pauseRetry });
+    const viewNow = await call("POST", CHANNEL_ROUTES.command, {
+      ...viewer,
+      json: { ...pauseRetry, type: "retry-now", operationId: randomUUID() },
+    });
+    accessLevels = { revision: 21, everyone: {}, roles: [] };
+    check(
+      "A member with view access cannot change retries or control an agent's pending retry",
+      viewRule.status === 403 && viewPause.status === 403 && viewNow.status === 403,
+      [summary(viewRule), summary(viewPause), summary(viewNow)],
+    );
+    const refusedPause = await call("POST", CHANNEL_ROUTES.command, { ...use, json: pauseRetry });
+    const paused = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: pauseRetry });
+    check(
+      "Only a client with channel-task-retry-v1 sees the deadline and can pause the retry",
+      field(retryTask(retryPage), "retry", "at") === retryAt &&
+        !objectKeys(retryTask(legacyPage)).includes("retry") &&
+        refusedPause.status === 400 &&
+        paused.status === 200 &&
+        pictures.store.task(channelId, pending.id)?.state === "paused",
+      [summary(retryPage), summary(legacyPage), summary(paused)],
+    );
+    const disabled = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: retryRule("wait") });
+    check(
+      "Only a peer with channel-task-retry-v1 can set and read the channel retry rule",
+      unsupported.status === 400 &&
+        enabled.status === 200 &&
+        field(enabled.body, "retryRule") === "lead" &&
+        field(retryChannel(retryList), "retryRule") === "lead" &&
+        !objectKeys(retryChannel(legacyList)).includes("retryRule") &&
+        disabled.status === 200 &&
+        field(disabled.body, "retryRule") === "wait",
+      [summary(unsupported), summary(enabled), summary(disabled)],
+    );
     pictures.store.commit("page-tasks", {
       channel: pictures.store.get(channelId),
       messages: [],
@@ -23643,6 +23781,7 @@ try {
           id: "",
           agentId: "agent-ada",
           agentName: "Ada",
+          agentColor: "#3b82f6",
           command: { kind: "run", command: "ls -la", cwd: "~/Code", timeoutMs: 120_000 },
         }) &&
         bobOld.events.length === 0 &&
@@ -23739,6 +23878,52 @@ try {
         text(listed).startsWith('"Work Mac" (macOS, home folder /Users/bob') &&
         bobSocket.events.length === renameFrom + 1,
       [renameEvent, renameResult, listed],
+    );
+
+    const computerUseFrom = bobSocket.events.length;
+    const withoutComputerUse = await runTool([bobId], {
+      action: "computer_use",
+      tool: "click",
+      arguments: { x: 1, y: 2 },
+    });
+    const clickCommand = { kind: "computer_use" as const, tool: "click", arguments: { x: 1, y: 2 } };
+    const hubRefused = await Effect.runPromise(Effect.flip(clientComputer.call(bobId, computer.id, agent, clickCommand)));
+    check(
+      "the host advertises client-computer-use-v1 to a protocol 10 peer, and sends no Computer Use command to a computer whose presence does not have computerUse",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLIENT_COMPUTER_USE_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_USE_CAPABILITY) &&
+        !withoutComputerUse.success &&
+        text(withoutComputerUse).includes("Computer Use is not available") &&
+        hubRefused.code === "not-shared" &&
+        bobSocket.events.length === computerUseFrom,
+      [withoutComputerUse, hubRefused.code],
+    );
+    const withComputerUse = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, name: sharedComputer(bobId)?.name, computerUse: true } },
+    });
+    const usingComputer = runTool([bobId], { action: "computer_use", tool: "click", arguments: { x: 1, y: 2 } });
+    await bobSocket.until(() => bobSocket.events.length === computerUseFrom + 1);
+    const computerUseEvent = bobSocket.events[computerUseFrom];
+    await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: computerUseEvent?.id, ok: true, result: { text: "Clicked.", image: "AAAA" } },
+    });
+    const computerUseResult = await usingComputer;
+    check(
+      "a computer whose presence has computerUse gets the Computer Use command with the tool, its arguments and the agent color, and the result reaches the agent with its picture",
+      withComputerUse.status === 200 &&
+        sharedComputer(bobId)?.computerUse === true &&
+        isDeepStrictEqual(computerUseEvent?.command, clickCommand) &&
+        computerUseEvent?.agentColor === "#3b82f6" &&
+        computerUseResult.success &&
+        text(computerUseResult).startsWith("Clicked.") &&
+        computerUseResult.contentItems.some((item) => item.type === "inputImage") &&
+        bobOld.events.length === 0 &&
+        adaSocket.events.length === 0,
+      [summary(withComputerUse), computerUseEvent, computerUseResult.success],
     );
 
     const waitingFrom = bobSocket.events.length;

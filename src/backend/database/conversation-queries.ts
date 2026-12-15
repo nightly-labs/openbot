@@ -465,12 +465,12 @@ export class ConversationQueries {
              AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
                (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
-               OR instr(message_json, '"questionPrompt"') > 0
+               OR message_json GLOB '*"questionPrompt"*'
                   AND json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
-               OR instr(message_json, '"nearPayment"') > 0
+               OR message_json GLOB '*"nearPayment"*'
                   AND json_extract(message_json, '$.nearPayment.state') = 'sending'
-               OR instr(message_json, '"subagents"') > 0
+               OR message_json GLOB '*"subagents"*'
                   AND json_extract(message_json, '$.itemType') = 'subagents'
                   AND EXISTS (
                     SELECT 1 FROM json_each(message_json, '$.subagents')

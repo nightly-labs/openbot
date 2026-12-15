@@ -57,6 +57,7 @@ import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CLIENT_COMPUTER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
@@ -203,6 +204,11 @@ import { ApprovalAutomation, readApprovalAutomation } from "./approval-automatio
 import { AttachmentPreviews } from "./attachment-previews";
 import { AutomationServer } from "./automation-server";
 import { automationTeammateCreator } from "./automation-teammate";
+import {
+  type BackgroundCompactionControl,
+  backgroundCompactionControl,
+  createBackgroundCompactionPreferenceStore,
+} from "./background-compaction-preference-store";
 import { listBackgroundProcesses, stopBackgroundProcess } from "./background-processes";
 import { BillingDesktopService } from "./billing-service";
 import { managedBitwardenCli } from "./bitwarden-cli-installer";
@@ -244,8 +250,9 @@ import {
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
 import { ClientComputerClient } from "./client-computer-client";
-import { electronComputerDevice } from "./client-computer-device";
+import { electronComputerDevice, encodeComputerUseImage } from "./client-computer-device";
 import { ClientComputerHub } from "./client-computer-hub";
+import { RemoteComputerUse } from "./client-computer-use";
 import { createComputerIdle } from "./computer-idle";
 import { ComputerUseDisplayAwake, caffeinateDisplayHold } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
@@ -663,6 +670,7 @@ const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instru
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
+const BACKGROUND_COMPACTION_PREFERENCE_FILE = "openbot-background-compaction-v1.json";
 const PROMPT_SUGGESTIONS_PREFERENCE_FILE = "openbot-prompt-suggestions-v1.json";
 const VOICE_AUDIO_PREFERENCE_FILE = "openbot-voice-audio-v1.json";
 const MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE = "openbot-media-approval-credits-v1.json";
@@ -902,6 +910,7 @@ export interface ApplicationServices {
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  backgroundCompaction: BackgroundCompactionControl;
   promptSuggestions: PromptSuggestionsControl;
   voiceAudio: VoiceAudioControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
@@ -960,6 +969,7 @@ export interface ApplicationServices {
   hyprlandWorkAreas: HyprlandWorkAreas | null;
   agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
+  remoteComputerUse: RemoteComputerUse;
   computerUseHighlight: ComputerUseHighlightController;
   computerUsePermissionHelp: ComputerUsePermissionHelpWindowController;
   analytics: HostAnalytics;
@@ -1744,7 +1754,10 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.browserEgress, "the computer proxies of members", () => browserEgress.dispose());
   const clientBrowser = new ClientBrowserHub();
   teardown.push(TEARDOWN_ORDER.clientBrowser, "the shared Chrome tabs of members", () => clientBrowser.dispose());
-  const clientComputer = new ClientComputerHub();
+  const clientComputer = new ClientComputerHub(
+    undefined,
+    (agentId) => computerUseHighlightAgent(store.get(agentId)).agent?.color ?? null,
+  );
   teardown.push(TEARDOWN_ORDER.clientComputer, "the shared computers of members", () => clientComputer.dispose());
   const hostMemory =
     hostedServer || serverModeEnvironment
@@ -1815,6 +1828,7 @@ export async function createApplicationServices({
     },
     profileExists: (profileId) => browserProfileStore.get(profileId) !== undefined,
     agentChat: (threadId) => browserAgentChat(store, agentThreads, threadId),
+    runningThreadIds: () => new Set(store.database.readRunningTurnIds().keys()),
     profileProxy: (profileId) => browserProxyConnection(browserProxyStore, browserProxyCipher, profileId),
     onProxyStatusChanged: () => browserProxyStatusChanged(),
     computerExit: (memberId) => browserEgress.exit(memberId),
@@ -1958,6 +1972,9 @@ export async function createApplicationServices({
   const cacheExpiryCompaction = createCacheExpiryCompactionPreferenceStore(
     join(app.getPath("userData"), CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE),
   );
+  const backgroundCompaction = createBackgroundCompactionPreferenceStore(
+    join(app.getPath("userData"), BACKGROUND_COMPACTION_PREFERENCE_FILE),
+  );
   const promptSuggestions = createPromptSuggestionsPreferenceStore(
     join(app.getPath("userData"), PROMPT_SUGGESTIONS_PREFERENCE_FILE),
   );
@@ -2032,6 +2049,7 @@ export async function createApplicationServices({
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
+      backgroundCompaction.load(),
       promptSuggestions.load(),
       voiceAudioPreference.load(),
       mediaApprovalCredits.load(),
@@ -2488,8 +2506,22 @@ export async function createApplicationServices({
     quitting,
   });
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use driver", () => runCauseEffect(cuaDriver.stop()));
+  const remoteComputerUse = new RemoteComputerUse({
+    listAddress: () => (cuaDriver.mcpServerForProviders() ? cuaDriver.tapAddress() : null),
+    addressFor: (tapId) => cuaDriver.computerUseAddress(tapId),
+    turnStarted: (tapId, threadId) => cuaDriver.agentTurnStarted(tapId, threadId),
+    turnEnded: (tapId, threadId) => cuaDriver.agentTurnEnded(tapId, threadId),
+    stopAgent: (tapId) => cuaDriver.stopAgentComputerUse(tapId),
+    encodeImage: encodeComputerUseImage,
+  });
+  const computerUseHighlightLabel = (agentId: string): { agent?: ComputerUseHighlightAgent } => {
+    const local = computerUseHighlightAgent(store.get(agentId));
+    if (local.agent) return local;
+    const remote = remoteComputerUse.label(agentId);
+    return remote && isAvatarColor(remote.color) ? { agent: { name: remote.name, color: remote.color } } : {};
+  };
   const computerUseDisplayAwake = new ComputerUseDisplayAwake({
-    turnRunning: () => service.earliestRunningTurnStartedAt() !== null,
+    turnRunning: () => service.earliestRunningTurnStartedAt() !== null || remoteComputerUse.active(),
     hold: caffeinateDisplayHold((error) =>
       logger.warn("The Computer Use display hold did not start.", toLogValue(error)),
     ),
@@ -2504,12 +2536,12 @@ export async function createApplicationServices({
     loadWindow: loadComputerUseHighlightRenderer,
     place: sendComputerUseHighlightPlacement,
     displays: computerUseDisplays,
-    idle: () => service.earliestRunningTurnStartedAt() === null,
+    idle: () => service.earliestRunningTurnStartedAt() === null && !remoteComputerUse.active(),
     readTargets: (previous) =>
       Effect.gen(function* () {
         if (!cuaDriver.mcpServerForProviders()) return [];
         const turnStartedAt = service.earliestRunningTurnStartedAt();
-        if (turnStartedAt === null) return [];
+        if (turnStartedAt === null && !remoteComputerUse.active()) return [];
         const sessions = cuaDriver.computerUseSessions();
         if (sessions.length > 0) {
           const windows = yield* computerUseReads.listWindows();
@@ -2525,9 +2557,10 @@ export async function createApplicationServices({
             id: agentId,
             target,
             cursor: pointer ? computerUseDesktopPoint(pointer) : null,
-            ...computerUseHighlightAgent(store.get(agentId)),
+            ...computerUseHighlightLabel(agentId),
           }));
         }
+        if (turnStartedAt === null) return [];
         const session = liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000);
         if (!session) return [];
         const windows = yield* computerUseReads.listWindows();
@@ -2671,6 +2704,7 @@ export async function createApplicationServices({
     conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
+    backgroundCompaction: () => backgroundCompaction.get().enabled,
     promptSuggestions: () => promptSuggestions.get().enabled,
     contextCompactionSize: (provider) => openBotContextCompactionSize(contextCompactionSizes, provider),
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -2826,6 +2860,7 @@ export async function createApplicationServices({
       }),
     },
     computerUseMcpServer: (agentId) => cuaDriver.mcpServerForProviders(agentId),
+    stopComputerUse: (agentId) => cuaDriver.stopAgentComputerUse(agentId),
     githubConnector: {
       mcpServer: () => githubConnector.mcpServer(),
       mcpAuthorization: () => githubConnector.mcpAuthorization().pipe(toMcpGatewayFailed),
@@ -2928,6 +2963,9 @@ export async function createApplicationServices({
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
+  const backgroundCompactionSetting = backgroundCompactionControl(backgroundCompaction, (enabled) =>
+    service.backgroundCompactionChanged(enabled),
+  );
   const promptSuggestionsSetting = promptSuggestionsControl(promptSuggestions);
   const voiceAudio = voiceAudioControl(
     voiceAudioPreference,
@@ -3350,6 +3388,10 @@ export async function createApplicationServices({
   const startComputerUseHighlight = () => {
     if (drawsComputerUseHighlight && cuaDriver.mcpServerForProviders()) computerUseHighlight.start();
   };
+  remoteComputerUse.onChanged(() => {
+    if (remoteComputerUse.active()) startComputerUseHighlight();
+    else computerUseDisplayAwake.turnEnded();
+  });
   cuaDriver.onMcpServerChanged(() => {
     if (cuaDriver.mcpServerForProviders()) {
       startComputerUseHighlight();
@@ -3862,6 +3904,10 @@ export async function createApplicationServices({
         get: () => cacheExpiryCompaction.get().enabled,
         set: (enabled) => cacheExpiryCompactionSetting.set(enabled),
       },
+      backgroundCompaction: {
+        get: () => backgroundCompaction.get().enabled,
+        set: (enabled) => backgroundCompactionSetting.set(enabled),
+      },
       promptSuggestions: {
         get: () => promptSuggestions.get().enabled,
         set: (enabled) => promptSuggestionsSetting.set(enabled),
@@ -4268,6 +4314,7 @@ export async function createApplicationServices({
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
+      backgroundCompaction: backgroundCompactionSetting,
       promptSuggestions: promptSuggestionsSetting,
       voiceAudio,
       mediaApprovalCredits: mediaApprovalCreditsSetting,
@@ -4875,6 +4922,7 @@ export async function createApplicationServices({
       computerName: () => remoteServers.computerName(),
       renameComputer: (name) => remoteServers.renameComputer(name),
       sharedServerIds: () => remoteServers.sharedComputerServerIds(),
+      computerUseHost: (serverId) => remoteServers.supportsCapability(serverId, CLIENT_COMPUTER_USE_CAPABILITY),
       access: (serverId) => remoteServers.computerSharingAccess(serverId),
       serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,
       post: (serverId, route, body) => remoteServers.postClientComputer(serverId, route, body),
@@ -4895,14 +4943,21 @@ export async function createApplicationServices({
       shell: process.env.SHELL,
       environment: process.env,
     },
+    remoteComputerUse,
   );
   remoteServers.on("changed", clientComputerClient.reconcile);
   remoteServers.on("clientComputerCommand", clientComputerClient.receive);
+  const stopComputerUseReconcile = cuaDriver.onMcpServerChanged(() => {
+    if (!remoteComputerUse.available()) remoteComputerUse.endAll();
+    clientComputerClient.reconcile();
+  });
   clientComputerClient.reconcile();
   teardown.push(TEARDOWN_ORDER.computerSharing, "the shared computer of this member", () => {
     remoteServers.off("changed", clientComputerClient.reconcile);
     remoteServers.off("clientComputerCommand", clientComputerClient.receive);
+    stopComputerUseReconcile();
     clientComputerClient.dispose();
+    remoteComputerUse.dispose();
   });
   performance.mark("openbot:services.plugin-catalog");
   const localServers =
@@ -5596,6 +5651,7 @@ export async function createApplicationServices({
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
+    backgroundCompaction: backgroundCompactionSetting,
     promptSuggestions: promptSuggestionsSetting,
     voiceAudio,
     mediaApprovalCredits: mediaApprovalCreditsSetting,
@@ -5659,6 +5715,7 @@ export async function createApplicationServices({
     hyprlandWorkAreas,
     agentTerminals,
     cuaDriver,
+    remoteComputerUse,
     computerUseHighlight,
     computerUsePermissionHelp,
     analytics,

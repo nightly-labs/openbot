@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Nessuna risposta dall’agente",
+  "mobile.channel.retry.wait": "Aspetta il mio intervento",
+  "mobile.channel.retry.backup": "Riprova fino a 3 volte, poi usa un modello di riserva",
+  "mobile.channel.retry.lead": "Riprova fino a 3 volte, poi assegna al responsabile del canale",
+  "mobile.channel.retry.now": "Riprova ora",
+  "mobile.channel.retry.pause": "Pausa",
+  "mobile.channel.retry.all": "Continua tutte",
+  "mobile.channel.retry.pauseAll": "Sospendi tutti i tentativi",
+  "mobile.channel.retry.settings": "Impostazioni tentativi",
+  "mobile.channel.retry.cost": "Se il turno costa più di 0,25 USD, riprova una sola volta.",
   "mobile.channel.route.info": "Info",
   "mobile.channel.route.memories": "Memorie",
   "mobile.channel.route.memory": "Memoria",
@@ -23,6 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Riprendi",
   "mobile.channel.task.reassign": "Riassegna",
   "mobile.channel.task.cancel": "Annulla attività",
+  "mobile.channel.task.assignmentLoop":
+    "{names} si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "I membri si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
   "mobile.channel.actions.historyStale":
     "L'attività è stata modificata, ma non è stato possibile aggiornare la cronologia della chat.",
   "mobile.channel.actions.refreshFailed": "Impossibile aggiornare la cronologia dell'attività. Riprova.",

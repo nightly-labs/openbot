@@ -81,7 +81,7 @@ jobs:
           docs='^((docs|plans|changelog\.d)/.+\.md|(.+/)?AGENTS\.md|(ANALYTICS|CODE_OF_CONDUCT|CONTRIBUTING|PRIVACY|README|SECURITY|SUPPORT)\.md)$'
           all="$changed"
           changed="$(grep -Ev "$docs" <<<"$changed" || true)"
-          shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
+          shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome(\.full)?\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
           key_commit=HEAD
           if [[ "$EVENT_NAME" == "pull_request" ]]; then key_commit=HEAD^2; fi
           entries="$(git ls-tree -r --full-tree "$key_commit" | awk -F'\t' -v OFS='\t' '{ split($1, a, " "); print $2, a[3] }' | DOCS="$docs" awk -F'\t' '$1 !~ ENVIRON["DOCS"]')"
@@ -354,6 +354,10 @@ jobs:
       - name: Run the browser idle freeze E2E
         if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-idle-freeze
+
+      - name: Run the browser idle close E2E
+        if: matrix.shard == 2 || matrix.shard == 0
+        run: xvfb-run -a bun run test:browser-idle-close
 
       - name: Run the browser fingerprint E2E
         if: matrix.shard == 2 || matrix.shard == 0
@@ -1091,6 +1095,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:claude-background-hold
 
+      - name: Run the Claude background compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:claude-background-compaction
+
       - name: Run the Claude turn context after a runtime refresh E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-turn-context
@@ -1464,6 +1472,7 @@ jobs:
             .openbot-build/agent-commit-co-author-tool-e2e/
             .openbot-build/claude-usage-resume-e2e/
             .openbot-build/claude-background-hold-e2e/
+            .openbot-build/claude-background-compaction-e2e/
             .openbot-build/claude-turn-context-e2e/
             .openbot-build/claude-late-steer-e2e/
             .openbot-build/claude-steer-now-e2e/
@@ -1666,6 +1675,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-empty-answer-e2e.ts
 
+      - name: Check the OpenRouter speed tiers
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun scripts/openrouter-speed-e2e.ts
+
       - name: Check the suggested next message of Pi agents
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun scripts/pi-prompt-suggestion-e2e.ts
@@ -1677,6 +1690,10 @@ jobs:
       - name: Run the Pi idle release E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
+
+      - name: Run the Pi background compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:pi-background-compaction
 
       - name: Run the Muse instructions once E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
@@ -1705,6 +1722,10 @@ jobs:
       - name: Run the OpenCode background turn E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-background-turn
+
+      - name: Run the OpenCode compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:opencode-compaction
 
       - name: Run the Cursor stream closed E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
@@ -1759,6 +1780,7 @@ jobs:
             .openbot-build/pi-steer-e2e/
             .openbot-build/pi-step-note-e2e/
             .openbot-build/pi-empty-answer-e2e/
+            .openbot-build/openrouter-speed-e2e/
             .openbot-build/pi-prompt-suggestion-e2e/
             .openbot-build/acp-prompt-suggestion-e2e/
             .openbot-build/pi-idle-release-e2e/
@@ -2066,7 +2088,7 @@ jobs:
           [ "${#scripts[@]}" -gt 2 ]
           [ "${#scripts[@]}" -eq "${#parts[@]}" ]
           last=$((${#scripts[@]} - 1))
-          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:access-token-revoke]=70 [test:session-read-cuts]=45 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:host-list-copy]=85 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
+          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:access-token-revoke]=70 [test:session-read-cuts]=45 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:host-list-copy]=160 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
           declare -A load=([2]=0 [3]=0 [4]=39)
           mine=()
           while read -r cost name; do

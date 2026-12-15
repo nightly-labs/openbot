@@ -1513,6 +1513,11 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "mobile.server.providers.backgroundCompaction": "Background compaction",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude and Pi agents prepare a compaction while they work, so a long chat does not wait for it. Each prepared compaction is one more model call.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Could not load the background compaction setting of this server.",
   "mobile.server.providers.promptSuggestions": "Suggest the next message",
   "mobile.server.providers.promptSuggestionsHint":
     "After an agent replies, the composer can show a suggested next message. Each suggestion uses one more short model request.",
@@ -2292,7 +2297,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.limitAmount": "Limit",
   "mobile.server.googleApps.creditsUnit": "credits",
   "mobile.server.googleApps.limitOn": "When the server uses {limit} in a month, Google app calls stop until {date}.",
-  "mobile.server.googleApps.limitOff": "No limit. Google app calls use server credits until no credits are left.",
+  "mobile.server.googleApps.limitOff": "No limit. Google app calls stop when you run out of credits.",
   "mobile.server.googleApps.limitInvalid": "Type a whole number from 0 to {max}.",
   "mobile.server.googleApps.appsSection": "By app",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -21,6 +21,7 @@ import {
   SwitchField,
   Text,
   Textarea,
+  toast,
   X,
 } from "@openbot/ui";
 import { createEffect, createStore, createUniqueId, onSettled, Show, untrack } from "solid-js";
@@ -169,7 +170,7 @@ export function RoutineCalendarCreateCard(props: {
       if (popups.some((popup) => !popup.contains(own) && !popup.querySelector("[role=tooltip]"))) return;
       event.preventDefault();
       event.stopPropagation();
-      props.onClose();
+      close();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
@@ -209,10 +210,12 @@ export function RoutineCalendarCreateCard(props: {
       await props.create.save(routine);
       if (props.slot === slot) props.onClose();
     } catch (caught) {
+      const message = errorMessage(caught, t("routine.settings.saveFailed"));
       if (props.slot === slot)
         setDraft((value) => {
-          value.error = errorMessage(caught, t("routine.settings.saveFailed"));
+          value.error = message;
         });
+      else toast.error(message, { error: caught });
     } finally {
       if (props.slot === slot)
         setDraft((value) => {
@@ -220,6 +223,10 @@ export function RoutineCalendarCreateCard(props: {
         });
     }
   }
+
+  const close = () => {
+    if (!draft.saving) props.onClose();
+  };
 
   const nameMissing = () => draft.showErrors && !draft.name.trim();
   const instructionMissing = () => draft.showErrors && !draft.instruction.trim();
@@ -229,7 +236,7 @@ export function RoutineCalendarCreateCard(props: {
     <Popover.Root
       open={props.slot !== null}
       onOpenChange={(next) => {
-        if (!next) props.onClose();
+        if (!next) close();
       }}
       getAnchorRect={() => ({ x: props.slot?.x ?? 0, y: props.slot?.y ?? 0, width: 0, height: 0 })}
       placement="right-start"
@@ -247,7 +254,13 @@ export function RoutineCalendarCreateCard(props: {
         >
           <header class="routine-planner-create-head">
             <Popover.Title class="routine-planner-create-title">{t("routine.calendar.new")}</Popover.Title>
-            <IconButton variant="ghost" size="icon-sm" label={t("common.close")} onClick={() => props.onClose()}>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              label={t("common.close")}
+              disabled={draft.saving}
+              onClick={close}
+            >
               <X aria-hidden="true" />
             </IconButton>
           </header>
@@ -385,7 +398,7 @@ export function RoutineCalendarCreateCard(props: {
             )}
           </Show>
           <div class="routine-planner-create-actions">
-            <Button type="button" variant="ghost" size="sm" onClick={() => props.onClose()}>
+            <Button type="button" variant="ghost" size="sm" disabled={draft.saving} onClick={close}>
               {t("common.cancel")}
             </Button>
             <Button

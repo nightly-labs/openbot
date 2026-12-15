@@ -2,12 +2,12 @@ import { CREDIT_MEDIA_KINDS } from "@openbot/contracts/credit-media";
 import { creditsFromTenths, creditTenths } from "@openbot/contracts/credits";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Result } from "effect";
 import { type AccountAnalytics, type CreditActionEvent, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import { billingWalletChanged } from "./billing-copy-notice";
 import { BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
-import { consumeGrantsSql, type WalletColumn, welcomeTenthsSql } from "./credit-grants";
+import { consumeGrantsSql, serverOwnerStatement, type WalletColumn, welcomeTenthsSql } from "./credit-grants";
 
 type Failure = BillingError | BillingOperationError;
 
@@ -162,12 +162,29 @@ function walletIds(wallet: CreditWallet): { userId: string | null; serverId: str
   return "userId" in wallet ? { userId: wallet.userId, serverId: null } : { userId: null, serverId: wallet.serverId };
 }
 
+export const PERSONAL_CREDIT_SERVER_SQL = `EXISTS (
+    SELECT 1 FROM remote_memberships owner
+     WHERE owner.host_id = h.host_id AND owner.user_id = h.owner_user_id AND owner.status = 'active' AND owner.role = 'owner'
+       AND owner.created_at = h.created_at
+  ) AND NOT EXISTS (
+    SELECT 1 FROM remote_owner_transfers transfer
+     WHERE transfer.host_id = h.host_id AND transfer.status = 'accepted'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM remote_memberships member
+     WHERE member.host_id = h.host_id AND member.status = 'active' AND member.user_id <> h.owner_user_id
+  ) AND NOT EXISTS (
+    SELECT 1 FROM remote_memberships other
+     WHERE other.user_id = h.owner_user_id AND other.status = 'active' AND other.host_id <> h.host_id
+  )`;
+
 const USER_SPENDER_HOST_SQL = `SELECT CASE
     WHEN ?4 IS NULL THEN ?3 IS NOT NULL AND ?3 = ?1
     ELSE EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?4 AND owner_user_id = ?1) AND (?3 IS NULL OR ?3 = ?1 OR EXISTS (
       SELECT 1 FROM remote_memberships m WHERE m.host_id = ?4 AND m.user_id = ?3 AND m.status = 'active'
     ))
-  END AS allowed`;
+  END AS allowed, CASE WHEN ?4 IS NOT NULL AND (?3 IS NULL OR ?3 = ?1) AND EXISTS (
+    SELECT 1 FROM remote_hosts h WHERE h.host_id = ?4 AND h.owner_user_id = ?1 AND ${PERSONAL_CREDIT_SERVER_SQL}
+  ) THEN 1 ELSE 0 END AS personal`;
 
 const SERVER_SPENDER_HOST_SQL = `SELECT ?4 IS NULL AND EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?2) AND (?3 IS NULL OR EXISTS (
     SELECT 1 FROM remote_memberships m WHERE m.host_id = ?2 AND m.user_id = ?3 AND m.status = 'active'
@@ -175,24 +192,33 @@ const SERVER_SPENDER_HOST_SQL = `SELECT ?4 IS NULL AND EXISTS (SELECT 1 FROM rem
 
 const SPENDER_ACCOUNT_SQL = "SELECT EXISTS (SELECT 1 FROM users WHERE id = ?) AS allowed";
 
-function spenderAllowed(
+type SpendAccess = "denied" | "welcome" | "full";
+
+function spendAccess(
   databases: { readonly database: D1Database; readonly hosts: D1Database },
   wallet: CreditWallet,
   actorUserId: string | null,
   viaServerId: string | null,
-): Effect.Effect<boolean, BillingError | BillingOperationError> {
+): Effect.Effect<SpendAccess, BillingError | BillingOperationError> {
   const ids = walletIds(wallet);
-  const allowed = (statement: D1PreparedStatement) =>
-    billingCall(() => statement.first<{ allowed: number }>()).pipe(Effect.map((row) => row?.allowed === 1));
-  const host = allowed(
+  const host = billingCall(() =>
     databases.hosts
       .prepare("userId" in wallet ? USER_SPENDER_HOST_SQL : SERVER_SPENDER_HOST_SQL)
-      .bind(ids.userId, ids.serverId, actorUserId, viaServerId),
+      .bind(ids.userId, ids.serverId, actorUserId, viaServerId)
+      .first<{ allowed: number; personal?: number }>(),
   );
-  if (!("userId" in wallet)) return host;
-  return Effect.all([allowed(databases.database.prepare(SPENDER_ACCOUNT_SQL).bind(wallet.userId)), host], {
+  if (!("userId" in wallet)) return host.pipe(Effect.map((row) => (row?.allowed === 1 ? "full" : "denied")));
+  const account = billingCall(() =>
+    databases.database.prepare(SPENDER_ACCOUNT_SQL).bind(wallet.userId).first<{ allowed: number }>(),
+  );
+  return Effect.all([account, host], {
     concurrency: "unbounded",
-  }).pipe(Effect.map(([known, member]) => known && member));
+  }).pipe(
+    Effect.map(([known, member]) => {
+      if (known?.allowed !== 1 || member?.allowed !== 1) return "denied";
+      return viaServerId === null || member.personal === 1 ? "full" : "welcome";
+    }),
+  );
 }
 
 function toHold(row: HoldRow): CreditHold {
@@ -216,11 +242,12 @@ function toHold(row: HoldRow): CreditHold {
 
 function sameRequest(hold: CreditHold, input: CreditHoldInput): boolean {
   const ids = walletIds(input.wallet);
+  const sameWallet =
+    hold.userId === ids.userId && hold.serverId === ids.serverId && hold.viaServerId === (input.viaServerId ?? null);
+  const viaServer = ids.serverId !== null && hold.viaServerId === ids.serverId && hold.userId !== null;
   return (
-    hold.userId === ids.userId &&
-    hold.serverId === ids.serverId &&
+    (sameWallet || viaServer) &&
     hold.actorUserId === input.actorUserId &&
-    hold.viaServerId === (input.viaServerId ?? null) &&
     hold.modelId === input.modelId &&
     creditTenths(hold.credits) === creditTenths(input.credits)
   );
@@ -309,6 +336,29 @@ export class CreditSpending {
     );
   }
 
+  readonly holdForServer = Effect.fn("CreditSpending.holdForServer")(function* (
+    this: CreditSpending,
+    serverId: string,
+    request: Omit<CreditHoldInput, "wallet" | "viaServerId" | "welcome">,
+    issueWelcome?: (owner: string) => Effect.Effect<void>,
+  ): Effect.fn.Return<CreditHold, Failure> {
+    const result = yield* Effect.result(this.hold({ ...request, wallet: { serverId } }));
+    if (Result.isSuccess(result)) return result.success;
+    const error = result.failure;
+    if (!(error instanceof BillingError) || error.code !== "credits_spend_not_enough") return yield* error;
+    const owner = yield* billingCall(() =>
+      serverOwnerStatement(this.#hosts, serverId).first<{ owner_user_id: string }>(),
+    );
+    if (!owner) return yield* error;
+    if (issueWelcome) yield* issueWelcome(owner.owner_user_id);
+    return yield* this.hold({
+      ...request,
+      wallet: { userId: owner.owner_user_id },
+      viaServerId: serverId,
+      welcome: issueWelcome !== undefined,
+    });
+  }).bind(this);
+
   readonly hold = Effect.fn("CreditSpending.hold")(function* (
     this: CreditSpending,
     input: CreditHoldInput,
@@ -318,7 +368,7 @@ export class CreditSpending {
     const now = this.#now();
     const welcome = `(?11 = 1 AND ${welcomeTenthsSql(column, "?10")} >= ?6)`;
     const viaServerId = "userId" in input.wallet ? (input.viaServerId ?? null) : null;
-    const allowed = yield* spenderAllowed(
+    const access = yield* spendAccess(
       { database: this.#database, hosts: this.#hosts },
       input.wallet,
       input.actorUserId,
@@ -332,8 +382,8 @@ export class CreditSpending {
              funding, via_server_id
            )
            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, CASE WHEN ${welcome} THEN 'welcome' ELSE 'paid' END, ?12
-            WHERE ?13 = 1
-              AND (${welcome} OR (?12 IS NULL
+            WHERE ?13 IN ('welcome', 'full')
+              AND (${welcome} OR (?13 = 'full'
                 AND ${paidTenthsSql(column, "?10")} - ${overdueGrantTenthsSql(column, "?10", "?7")} >= ?6))
            ON CONFLICT(job_id) DO NOTHING`,
         )
@@ -350,17 +400,18 @@ export class CreditSpending {
           ids.userId ?? ids.serverId,
           input.welcome === true ? 1 : 0,
           viaServerId,
-          allowed ? 1 : 0,
+          access,
         )
         .run(),
     );
     const stored = yield* this.find(input.jobId);
     if (stored) {
-      billingWalletChanged(ids.userId);
-      if (sameRequest(stored, input)) return stored;
-      return yield* new BillingError(409, "credits_job_conflict", sourceText("error.billing.creditsJobConflict"));
+      if (!sameRequest(stored, input))
+        return yield* new BillingError(409, "credits_job_conflict", sourceText("error.billing.creditsJobConflict"));
+      billingWalletChanged(stored.userId);
+      return stored;
     }
-    if (!allowed)
+    if (access === "denied")
       return yield* new BillingError(403, "credits_spend_member", sourceText("error.billing.creditsSpendMember"));
     return yield* new BillingError(409, "credits_spend_not_enough", sourceText("error.billing.creditsSpendNotEnough"));
   }).bind(this);

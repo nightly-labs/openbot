@@ -1,13 +1,13 @@
 # Host D1
 
-Status: production selects the mode `compare` with the member `host-d1-compare` of
-`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). The cron keeps the capture on the main D1 on, finishes
-the backfill of `openbot-hosts`, copies the captured changes to it and compares sampled reads (see
-[Compare](#compare)). No request reads `HOST_DB` in production.
+Status: production selects the mode `read` with the member `host-d1-read` of
+`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). The cron keeps the capture on the main D1 on, copies the
+captured changes to `openbot-hosts` and compares sampled reads (see [Compare](#compare)). The
+display reads that can be 3 minutes old go to `HOST_DB` while the copy is synced (see [Read](#read)).
 `env.test` and `env.preview` set `HOST_D1_MODE` to `off`. Each request has a D1 session for
 `HOST_DB` with its own bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)).
 The mode `read` (member `host-d1-read`) sends only the display reads that can be 3 minutes old to
-this session, while the copy is synced (see [Read](#read)). Production does not use `read` yet. The main D1 (`openbot-auth`,
+this session, while the copy is synced (see [Read](#read)). The main D1 (`openbot-auth`,
 binding `DB`) stays the only source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
@@ -300,7 +300,8 @@ The value `on` turns on all cuts but selects no host mode, so `on` cannot start 
 `HOST_D1_MODE` stays the first choice, so the test and preview Workers stay `off`, and a later step
 can use `HOST_D1_MODE` in production when a text binding is free.
 
-Rollback: set `host-d1-shadow` in place of `host-d1-compare` and deploy. The capture stays on, so the
+Rollback: set `host-d1-compare` in place of `host-d1-read` and deploy. Then no request reads
+`HOST_DB`, and the compare continues. To stop the compare, set `host-d1-shadow` and deploy. The capture stays on, so the
 copy keeps its epoch and no backfill starts again. To stop the copy, remove the `host-d1-*` member
 and deploy. The next cron run turns the capture off and clears the outbox. `HOST_DB` keeps its copy.
 The next `shadow` starts a new epoch, wipes the copy and backfills again.
@@ -354,7 +355,7 @@ tables, it tries again in the next run, up to 5 times, then counts `unsettled`. 
 The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
 modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
 
-Production sets `host-d1-compare` in place of `host-d1-shadow`. The switch keeps the epoch, because
+The switch from `host-d1-shadow` to `host-d1-compare` keeps the epoch, because
 the capture is on (`D1SplitCopy` increments the epoch only when it turns the capture on). Compare
 starts when the backfill is done. Until then, the queue holds up to 500 sampled reads.
 
@@ -610,7 +611,7 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `remote-control-plane.ts` | `listMembers` | `remote_memberships` | `users` | The memberships, then one `users` read. A membership whose user is gone is dropped, as the inner join did. |
 | `billing-entitlement.ts` | `getServerEntitlement` | `remote_hosts`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The payers read and the payments read run in parallel. `serverEntitlementRows` keeps a subscription when the host exists and the payer is the owner or an accepted transfer sender, or when the payer is the hosted owner. |
 | `billing-entitlement.ts` | `accountHasServerPlan`, `ownerLicenseForHost` | `hosted_servers`, `remote_hosts` | `billing_subscriptions`, `licenses` | `accountHasServerPlan`: two reads in parallel. `ownerLicenseForHost`: the host owner, then the owner licenses. |
-| `credit-spending.ts` | `spenderAllowed` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. A server wallet makes only the host check. |
+| `credit-spending.ts` | `spendAccess` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. The host check also decides if a server can use the owner's paid credits. A server wallet makes only the host check. |
 | `credit-codes.ts`, `credit-service.ts` | `redeemCreditCode`, `#fulfil` | `remote_memberships` | `users` | The account read and the membership read run in parallel. No membership read without a server. |
 | `license-service.ts` | `getState` (`licenseUserRows`, `licenseCoverageRows`) | `remote_memberships`, `remote_hosts` | `users`, `licenses` | The members (or the owners), then one `users` read with `json_each`. Users that are gone are dropped. No coverage read when the user is a member of no other owner's server. |
 | `server-usage.ts` | `recordServerUsage` | `remote_hosts` | `users` | The host read and the owner read run in parallel. No usage is recorded when one row is missing or analytics is off. |
@@ -1786,7 +1787,7 @@ Each step is a separate PR. Each production switch needs the developer's approva
 2. Dual write: done, see [Dual write](#dual-write) and
    [`meta.changes` with the capture on](#metachanges-with-the-capture-on).
 3. Modes `shadow` and `compare`: done, see [Mode](#mode), [Compare](#compare) and [Check](#check).
-   Production runs `compare`.
+   Production ran `compare` from 2026-12-14 to the switch to `read`.
 4. Bookmarks for each database: done, see
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
@@ -1814,9 +1815,10 @@ Each step is a separate PR. Each production switch needs the developer's approva
      [Main guard writes in `write` mode](#main-guard-writes-in-write-mode). Test:
      `test:host-d1-main-guard`. `startSession` also needs the account session revoke sweep on
      `HOST_DB` (see [Left on the main D1](#left-on-the-main-d1)).
-6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
-   `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
-   (developer decision, 2026-12-12).
+6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production runs
+   `read`. The switch came after 1 day with 0 compare differences (developer decision, 2026-12-12):
+   on 2026-12-15, `api:host-d1:check` showed 23 of 23 tables backfilled, a settled copy and 0
+   differences in 107,954 compares.
 7. Mode `write`, as in [Apps D1](apps-d1.md#modes): the truth move. It removes the copy lag, so the
    host reads of `hostD1` can move to `HOST_DB` with it. It needs a plan for each of the
    [Kept writes](#kept-writes) first.
@@ -1844,7 +1846,7 @@ Each step is a separate PR. Each production switch needs the developer's approva
   before `.batch(`. The query counts come from the E2E scripts and the code, not
   from production. This step did not query a production D1.
 - The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
-  D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
+  D1 replica of `openbot-hosts` before the switch to `read`.
 - The mode `read` was tested only with the local D1 adapter. The latency of the `HOST_DB` display
   reads and the cost of the readiness check were not measured in production (see [Read](#read)).
 - The server usage report is the only read that this step found safe for a 3-minute lag. The other

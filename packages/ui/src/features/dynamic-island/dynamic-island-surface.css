@@ -189,10 +189,6 @@
   opacity: calc(1 - 0.1 * var(--dynamic-island-compact-motion, 1));
 }
 
-.dynamic-island-shell[data-compact-settled] .dynamic-island-surface-idle-greeting {
-  animation: dynamic-island-greeting-pop 600ms var(--dynamic-island-greeting-pop-ease);
-}
-
 .dynamic-island-shell {
   --dynamic-island-greeting-pop-ease: linear(
     0,
@@ -250,6 +246,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dynamic-island-shell[data-compact-settled] .dynamic-island-surface-idle-greeting {
+    animation: dynamic-island-greeting-pop 600ms var(--dynamic-island-greeting-pop-ease);
+  }
+
   .dynamic-island-surface-idle-greeting-layer:not([data-active]) {
     scale: 0.88;
     filter: blur(2px);
@@ -416,8 +416,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dynamic-island-surface-logo,
+  .dynamic-island-surface-idle-greeting,
+  .dynamic-island-surface-idle-greeting-layer,
   .dynamic-island-surface-avatar-stack > * {
-    transition-duration: var(--openbot-duration-hover);
+    transition: none;
   }
 }
 
@@ -434,10 +437,6 @@
 .dynamic-island-surface-content-swap {
   min-width: 0;
   display: flex;
-}
-
-.dynamic-island-surface-content-swap[data-swap-phase="update"] {
-  animation: dynamic-island-surface-swap var(--text-swap-dur) var(--text-swap-ease) both;
 }
 
 .dynamic-island-surface-compact-swap {
@@ -914,16 +913,22 @@ div.dynamic-island-surface-context-line span {
   margin-inline-end: auto;
 }
 
-.dynamic-island-surface-animated-row {
-  animation: dynamic-island-surface-row-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .dynamic-island-surface-content-swap[data-swap-phase="update"] {
+    animation: dynamic-island-surface-swap var(--text-swap-dur) var(--text-swap-ease) both;
+  }
 
-.dynamic-island-surface-row-group:nth-child(2) .dynamic-island-surface-animated-row {
-  animation-delay: 40ms;
-}
+  .dynamic-island-surface-animated-row {
+    animation: dynamic-island-surface-row-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+  }
 
-.dynamic-island-surface-row-group:nth-child(3) .dynamic-island-surface-animated-row {
-  animation-delay: 80ms;
+  .dynamic-island-surface-row-group:nth-child(2) .dynamic-island-surface-animated-row {
+    animation-delay: 40ms;
+  }
+
+  .dynamic-island-surface-row-group:nth-child(3) .dynamic-island-surface-animated-row {
+    animation-delay: 80ms;
+  }
 }
 
 @keyframes dynamic-island-surface-swap {

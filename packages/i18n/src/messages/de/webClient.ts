@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Warte, bevor du einen weiteren Code anforderst.",
   "webClient.login.accountInvalid": "Die Kontoantwort ist ungültig.",
   "webClient.login.responseInvalid": "Die Anmeldeantwort ist ungültig.",
-  "webClient.pane.navigation": "Arbeitsbereich-Navigation",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Arbeitsbereich",
   "webClient.phoneApp.title": "Nutze die OpenBot-App",
   "webClient.phoneApp.description":
     "Auf dem Handy funktioniert OpenBot am besten in der App. Melde dich mit derselben E-Mail an.",

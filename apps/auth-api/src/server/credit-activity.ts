@@ -6,7 +6,7 @@ import {
   type CreditActivityStatus,
   creditsFromTenths,
 } from "@openbot/contracts/credits";
-import { GOOGLE_APPS_MODEL_ID, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
+import { GOOGLE_APPS_MODEL_ID, googleAppsMonth, googleAppsMonthStart } from "@openbot/contracts/google-apps-usage";
 import { Effect } from "effect";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { LICENSE_GRANT_PREFIX } from "./credit-grants";
@@ -73,7 +73,8 @@ function ledgerSql(walletFilter: string): string {
 function holdsSql(walletFilter: string): string {
   return `SELECT 'hold:' || h.job_id AS id, 'generation' AS kind, h.created_at AS at,
                  CASE h.status WHEN 'held' THEN -h.credits_tenths WHEN 'charged' THEN -h.charged_tenths ELSE 0 END AS tenths,
-                 h.actor_user_id AS actor_id, h.server_id AS server_id, NULL AS other_server_id,
+                 CASE WHEN h.via_server_id IS NOT NULL AND h.funding = 'paid' THEN h.user_id ELSE h.actor_user_id END AS actor_id,
+                 h.server_id AS server_id, NULL AS other_server_id,
                  h.model_id AS model_id, h.status AS status, h.outcome AS outcome, NULL AS reference
             FROM credit_holds h
            WHERE ${walletFilter} AND h.model_id <> ?5
@@ -102,18 +103,32 @@ const GOOGLE_APPS_SQL = `SELECT 'hold:' || ${GOOGLE_APPS_MONTH_KEY} AS id,
            ORDER BY at DESC
            LIMIT ?2`;
 
+const PERSONAL_GOOGLE_APPS_SQL = `SELECT 'hold:personal:' || ${GOOGLE_APPS_MONTH_KEY} AS id,
+                 'generation' AS kind, MAX(h.created_at) AS at, -SUM(h.charged_tenths) AS tenths,
+                 h.user_id AS actor_id, NULL AS server_id, NULL AS other_server_id,
+                 h.model_id AS model_id, 'charged' AS status, 'completed' AS outcome, NULL AS reference
+            FROM credit_holds h
+           WHERE h.user_id = ?1 AND h.created_at >= ?9 AND h.model_id = ?5 AND h.status = 'charged'
+             AND substr(${GOOGLE_APPS_MONTH_KEY}, -7) >= ?8
+           GROUP BY ${GOOGLE_APPS_MONTH_KEY}
+           ORDER BY at DESC
+           LIMIT ?2`;
+
 function serverFilter(alias: string): string {
   return `${alias}.server_id IN (SELECT value FROM json_each(?3))
       AND (${alias}.actor_user_id = ?1 OR ${alias}.server_id IN (SELECT value FROM json_each(?4)))`;
 }
 
 const ACTIVITY_SQL = `
-  WITH entries AS (
+  WITH google_apps AS (
+    SELECT * FROM (${GOOGLE_APPS_SQL})
+    UNION ALL SELECT * FROM (${PERSONAL_GOOGLE_APPS_SQL})
+  ), entries AS (
     SELECT * FROM (${ledgerSql("l.user_id = ?1")})
     UNION ALL SELECT * FROM (${ledgerSql(serverFilter("l"))})
     UNION ALL SELECT * FROM (${holdsSql("h.user_id = ?1")})
     UNION ALL SELECT * FROM (${holdsSql(serverFilter("h"))})
-    UNION ALL SELECT * FROM (${GOOGLE_APPS_SQL})
+    UNION ALL SELECT * FROM google_apps
   )
   SELECT e.id, e.kind, e.at, e.tenths, e.actor_id, e.server_id, e.other_server_id, e.status, e.outcome,
          e.reference, NULL AS actor_name,
@@ -187,6 +202,7 @@ export const creditActivity = Effect.fn("CreditActivity.read")(function* (
   const wallets = yield* billingCall(() => database.prepare(SERVER_WALLETS_SQL).bind(userId).all<WalletRow>());
   const serverIds = wallets.results.map((wallet) => wallet.id);
   const allServerIds = wallets.results.flatMap((wallet) => (wallet.sees_all === 1 ? [wallet.id] : []));
+  const firstMonth = googleAppsActivityStart(new Date());
   const rows = yield* billingCall(() =>
     billing
       .prepare(ACTIVITY_SQL)
@@ -198,7 +214,8 @@ export const creditActivity = Effect.fn("CreditActivity.read")(function* (
         GOOGLE_APPS_MODEL_ID,
         GOOGLE_APPS_ACTIVITY_NAME,
         GOOGLE_APPS_ACTIVITY_MAKER,
-        googleAppsActivityStart(new Date()),
+        firstMonth,
+        googleAppsMonthStart(firstMonth),
       )
       .all<ActivityRow>(),
   );

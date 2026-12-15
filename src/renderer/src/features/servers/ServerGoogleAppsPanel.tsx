@@ -1,3 +1,4 @@
+import type { ServerCreditBalances } from "@openbot/contracts/credits";
 import { GoogleAppsUsageSection } from "@openbot/ui/features/servers/GoogleAppsUsageSection";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, untrack } from "solid-js";
@@ -12,7 +13,7 @@ export type { HostGoogleAppsUsageCalls } from "./google-apps-usage-store";
 
 export interface ServerGoogleAppsOptions {
   calls?: HostGoogleAppsUsageCalls;
-  balance?: () => number | null;
+  balances?: () => ServerCreditBalances | null;
   onBuy?: (() => void) | undefined;
 }
 
@@ -66,12 +67,10 @@ export function ServerGoogleAppsPanel(
     });
   }
 
-  const balance = () => props.balance?.() ?? null;
-
   return (
     <GoogleAppsUsageSection
       usage={googleAppsUsage(props.serverId) ?? null}
-      balance={balance()}
+      balances={props.balances?.() ?? null}
       loading={state.loading}
       error={state.error}
       disabled={props.disabled}

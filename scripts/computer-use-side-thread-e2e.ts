@@ -66,7 +66,12 @@ const answer = (message) => {
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
+    case "thread/start": {
+      const threadId = "thread-" + process.pid + "-" + (++threads);
+      const servers = (params.config && params.config.mcp_servers) || {};
+      appendFileSync(LOG, JSON.stringify({ start: threadId, servers: Object.keys(servers).filter((name) => servers[name].enabled !== false) }) + "\\n");
+      return write({ id: message.id, result: { thread: { id: threadId, turns: [] } } });
+    }
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -115,7 +120,7 @@ process.stdin.on("data", (chunk) => {
       else if (!message.method && waiting.has(message.id)) {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
-        appendFileSync(LOG, JSON.stringify({ label: turn.label, turnId: turn.turnId, result: message.result ?? null }) + "\\n");
+        appendFileSync(LOG, JSON.stringify({ label: turn.label, threadId: turn.threadId, turnId: turn.turnId, result: message.result ?? null }) + "\\n");
         finish(turn.threadId, turn.turnId);
       }
     }
@@ -126,8 +131,14 @@ process.stdin.on("data", (chunk) => {
 
 interface ToolLog {
   label: string;
+  threadId: string;
   turnId: string;
   result: { success: boolean; contentItems: { type: string; text: string }[] } | null;
+}
+
+interface StartLog {
+  start: string;
+  servers: string[];
 }
 
 interface AgentProfileBody {
@@ -137,7 +148,7 @@ interface AgentProfileBody {
 }
 
 const report: {
-  reads: { label: string; body: AgentProfileBody | null }[];
+  reads: { label: string; body: AgentProfileBody | null; servers: string[] | null }[];
   checks: { name: string; passed: boolean }[];
   passed: boolean;
   error?: string;
@@ -179,6 +190,8 @@ const computerUseServer: McpServerConfig = {
   headers: [],
 };
 
+const computerUseStops: string[] = [];
+
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -189,7 +202,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
   }
 }
 
-function toolLogs(): ToolLog[] {
+function logLines(): (ToolLog | StartLog)[] {
   let text = "";
   try {
     text = readFileSync(fakeLog, "utf8");
@@ -203,12 +216,16 @@ function toolLogs(): ToolLog[] {
     .map((line) => JSON.parse(line));
 }
 
-async function profileRead(label: string): Promise<AgentProfileBody | null> {
-  const entry = await waitFor(`${label} read_agent result`, () => toolLogs().find((log) => log.label === label));
+async function profileRead(label: string): Promise<{ body: AgentProfileBody | null; servers: string[] | null }> {
+  const entry = await waitFor(`${label} read_agent result`, () =>
+    logLines().find((log): log is ToolLog => "label" in log && log.label === label),
+  );
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   const body: AgentProfileBody | null = entry.result?.success === true && text ? JSON.parse(text) : null;
-  report.reads.push({ label, body });
-  return body;
+  const servers =
+    logLines().find((log): log is StartLog => "start" in log && log.start === entry.threadId)?.servers ?? null;
+  report.reads.push({ label, body, servers });
+  return { body, servers };
 }
 
 function pass(name: string, condition: boolean, detail?: string) {
@@ -228,6 +245,10 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: NO_PROVIDER_CREDENTIALS,
   computerUseMcpServer: () => computerUseServer,
+  stopComputerUse: (agentId) => {
+    computerUseStops.push(agentId);
+    return Effect.void;
+  },
 });
 
 try {
@@ -250,16 +271,45 @@ try {
   const main = await profileRead("main");
   pass(
     "In the agent's own chat, read_agent says that Computer Use is ready and gives no thread limit",
-    main?.computerUse === true && main.computerUseReady === true && main.computerUseInThisThread === undefined,
+    main.body?.computerUse === true &&
+      main.body.computerUseReady === true &&
+      main.body.computerUseInThisThread === undefined,
     JSON.stringify(main),
+  );
+  pass(
+    "The agent's own chat session starts with the Computer Use server",
+    main.servers?.includes(COMPUTER_USE_MCP_SERVER_NAME) === true,
+    JSON.stringify(main.servers),
   );
 
   await runCauseEffect(agents.startTask({ agentId: agent.id, text: `${CALL_MARK} <<LABELtaskLABEL>>` }));
   const task = await profileRead("task");
   pass(
-    "In a side thread, read_agent says that Computer Use is ready but not in this thread",
-    task?.computerUse === true && task.computerUseReady === true && task.computerUseInThisThread === false,
+    "In a side thread, read_agent says that Computer Use is ready and gives no thread limit",
+    task.body?.computerUse === true &&
+      task.body.computerUseReady === true &&
+      task.body.computerUseInThisThread === undefined,
     JSON.stringify(task),
+  );
+  pass(
+    "The side thread session starts with the Computer Use server, as the agent's own chat does",
+    task.servers?.includes(COMPUTER_USE_MCP_SERVER_NAME) === true,
+    JSON.stringify(task.servers),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
+  pass(
+    "Turning off Computer Use stops the agent's Computer Use at once",
+    computerUseStops.length === 1 && computerUseStops[0] === agent.id,
+    JSON.stringify(computerUseStops),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, title: "Operator lead" }));
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: true }));
+  pass(
+    "Other changes and turning Computer Use on again do not stop it",
+    computerUseStops.length === 1,
+    JSON.stringify(computerUseStops),
   );
 
   report.passed = true;

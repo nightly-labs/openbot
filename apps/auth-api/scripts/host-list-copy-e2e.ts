@@ -16,7 +16,8 @@ const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "host-list-copy-e2e");
 const FAR_FUTURE = 4_102_444_800_000;
-const REVOKE_LIMIT_MS = 60_000;
+const REVOKE_LIMIT_MS = 130_000;
+const COPY_KEPT_MS = 100_000;
 const REVOKE_POLL_MS = 2_000;
 const TICKET_KEY_ID = "ticket-copy-1";
 const HOST_A = "host-copy-a";
@@ -439,6 +440,11 @@ async function onMode(offBody: string): Promise<void> {
     check(
       "with no notice, the copy keeps the host until it is too old",
       host(daveBefore, HOST_A) !== undefined && host(daveKept, HOST_A) !== undefined,
+    );
+    check(
+      `with no notice, the copy keeps the host for more than ${COPY_KEPT_MS / 1000} s`,
+      goneAfter === null || goneAfter > COPY_KEPT_MS,
+      { goneAfter },
     );
     check(
       `with no notice, a removed member loses the host in ${REVOKE_LIMIT_MS / 1000} s or less`,
