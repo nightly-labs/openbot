@@ -30,7 +30,6 @@ import {
   useContext,
 } from "solid-js";
 import { useText } from "../../text";
-import { prefersReducedMotion } from "../../utils";
 import type { WorkflowGitHubCanvas } from "./workflow-github";
 import type { Box } from "./workflow-ink";
 import type { WorkflowLoop } from "./workflow-loops";
@@ -1309,11 +1308,23 @@ export function createBoard(options: BoardOptions) {
     schedule();
   };
 
+  const cancelPortDrag = (stop: () => void) => {
+    stop();
+    suppressPress = true;
+    const release = () =>
+      setTimeout(() => {
+        suppressPress = false;
+      });
+    window.addEventListener("pointerup", release, { once: true, capture: true });
+    window.addEventListener("pointercancel", release, { once: true, capture: true });
+  };
+
   onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       const active = document.activeElement;
       if (options.root && !inCanvas(options.root(), active)) return;
       if (event.key === "Escape" && (state.pending || state.edge)) {
+        if (stopDrag) cancelPortDrag(stopDrag);
         setState((draft) => {
           draft.pending = null;
           draft.draft = null;
@@ -1374,7 +1385,6 @@ export function createBoard(options: BoardOptions) {
       if (id !== null || draft.removing !== null) draft.removing = id;
     });
   const showsActions = (id: string) => state.edge === id || (state.hover === id && state.pending === null);
-  const motion = !prefersReducedMotion();
 
   const shapeOf = (edge: WfnEdge, from: WfnPoint, to: WfnPoint) => {
     const loop = options.loops?.().get(edge.id);
@@ -1498,7 +1508,6 @@ export function createBoard(options: BoardOptions) {
         data-removing={
           state.removing === props.edge.id || isDoomed(props.edge.from) || isDoomed(props.edge.to) ? "" : undefined
         }
-        data-motion={motion ? "" : undefined}
         data-build={options.buildState?.(props.edge.id)}
       >
         <path class="wfn-edge-line" d={props.path} />

@@ -110,18 +110,20 @@ function playFilm(
   }
 
   function frame(now: number): void {
-    request = requestAnimationFrame(frame);
+    request = 0;
     const atExit = exitTime();
     if (atExit >= 0) {
       for (let cue = film.exit.faces[exitCue]; cue && cue.at <= atExit; cue = film.exit.faces[++exitCue]) {
         show(cue.index, cue.face);
       }
+      if (film.exit.faces[exitCue]) request = requestAnimationFrame(frame);
       return;
     }
     const at = introTime(now);
     for (let cue = film.intro.faces[introCue]; cue && cue.at <= at; cue = film.intro.faces[++introCue]) {
       show(cue.index, cue.face);
     }
+    if (film.intro.faces[introCue] || exit.length > 0) request = requestAnimationFrame(frame);
   }
   let request = requestAnimationFrame(frame);
 
@@ -143,10 +145,12 @@ function playFilm(
         animation.currentTime = seek;
         return animation;
       });
+      if (request === 0) request = requestAnimationFrame(frame);
       return { delay: exitDelay, length: film.exit.length * 1000 };
     },
     stop() {
-      cancelAnimationFrame(request);
+      if (request !== 0) cancelAnimationFrame(request);
+      request = 0;
       for (const animation of [...intro.map((track) => track.animation), ...breaths, ...exit]) animation.cancel();
     },
   };

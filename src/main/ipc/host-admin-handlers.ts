@@ -76,6 +76,11 @@ import {
   AGENT_MEMORY_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import {
+  BACKGROUND_COMPACTION_CAPABILITY,
+  BACKGROUND_COMPACTION_ROUTES,
+  decodeBackgroundCompactionResponse,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
+import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
@@ -193,6 +198,7 @@ import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
+import type { BackgroundCompactionControl } from "../background-compaction-preference-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
@@ -266,6 +272,7 @@ interface HostAdminIpcDependencies {
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
+  backgroundCompaction: BackgroundCompactionControl;
   promptSuggestions: PromptSuggestionsControl;
   voiceAudio: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits: MediaApprovalCreditsControl;
@@ -303,6 +310,7 @@ export function hostAdminIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  backgroundCompaction,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -431,6 +439,13 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.cacheExpiryCompactionUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
+    );
+  }
+  function remoteBackgroundCompaction(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, BACKGROUND_COMPACTION_CAPABILITY))
+      throw new Error(sourceText("error.team.backgroundCompactionUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeBackgroundCompactionResponse, { method: "POST", body }),
     );
   }
   function remotePromptSuggestions(serverId: string, route: string, body: { enabled?: boolean }) {
@@ -791,6 +806,15 @@ export function hostAdminIpcHandlers({
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
       }),
+      getBackgroundCompaction: scopedQueryHandler({
+        local: () => backgroundCompaction.get(),
+        remote: (serverId) => remoteBackgroundCompaction(serverId, BACKGROUND_COMPACTION_ROUTES.settings, {}),
+      }),
+      setBackgroundCompaction: scopedHandler(parseBackgroundCompaction, {
+        local: (enabled) => runCauseEffect(backgroundCompaction.set(enabled)),
+        remote: (enabled, serverId) =>
+          remoteBackgroundCompaction(serverId, BACKGROUND_COMPACTION_ROUTES.update, { enabled }),
+      }),
       getPromptSuggestions: scopedQueryHandler({
         local: () => promptSuggestions.get(),
         remote: (serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.settings, {}),
@@ -911,6 +935,11 @@ function parseClaudeUserSetup(value: unknown): boolean {
 
 function parseCacheExpiryCompaction(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
+  return value;
+}
+
+function parseBackgroundCompaction(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid background compaction setting.");
   return value;
 }
 

@@ -3,6 +3,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "智慧體未回覆時",
+  "mobile.channel.retry.wait": "等我處理",
+  "mobile.channel.retry.backup": "最多重試 3 次，然後使用備用模型",
+  "mobile.channel.retry.lead": "最多重試 3 次，然後分配給頻道負責人",
+  "mobile.channel.retry.now": "立即重試",
+  "mobile.channel.retry.pause": "暫停",
+  "mobile.channel.retry.all": "全部繼續",
+  "mobile.channel.retry.pauseAll": "暫停所有重試",
+  "mobile.channel.retry.settings": "重試設定",
+  "mobile.channel.retry.cost": "單輪費用超過 0.25 美元時，僅重試一次。",
   "mobile.channel.route.info": "詳情",
   "mobile.channel.route.memories": "記憶",
   "mobile.channel.route.memory": "記憶",

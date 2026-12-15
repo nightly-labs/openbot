@@ -1190,11 +1190,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Toegevoegd",
   "mobile.server.connectors.whatsapp.requestsTitle": "Verzoeken voor {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf.",
+    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf. Als je een verzoek weigert, kan de persoon opnieuw schrijven en een nieuwe code krijgen.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Geen verzoeken.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Goedkeuren",
   "mobile.server.connectors.whatsapp.deny": "Weigeren",
+  "mobile.server.connectors.whatsapp.denied": "Verzoek van {name} geweigerd",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Als deze persoon opnieuw schrijft, verschijnt hier een nieuw verzoek.",
   "mobile.server.settings.providers": "Aanbieders",
   "mobile.server.settings.providersConnected": { one: "{count} verbonden", other: "{count} verbonden" },
   "mobile.server.providers.description": "De AI-aanbieders van de computer waarop deze server draait.",
@@ -1357,6 +1360,11 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "mobile.server.providers.backgroundCompaction": "Comprimeren op de achtergrond",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude- en Pi-agents bereiden een compressie voor terwijl ze werken, zodat een lange chat er niet op wacht. Elke voorbereide compressie is een extra modelaanroep.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "De instelling voor comprimeren op de achtergrond van deze server kon niet worden geladen.",
   "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
   "mobile.server.providers.promptSuggestionsHint":
     "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Elke suggestie gebruikt één extra korte modelaanvraag.",
@@ -1993,7 +2001,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
   "mobile.server.googleApps.limitOff":
-    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+    "Geen limiet. Aanroepen naar Google-apps gebruiken credits tot er geen meer over zijn.",
   "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

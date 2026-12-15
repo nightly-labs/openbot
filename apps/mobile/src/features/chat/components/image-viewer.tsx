@@ -233,24 +233,31 @@ export function ImageViewer({
     origin.set({ x: measured.pageX, y: measured.pageY, width: measured.width, height: measured.height });
   }
 
-  function open() {
+  function finishOpening() {
     "worklet";
-    measureOrigin();
-    hiddenSource.set(keys[index.get()] ?? null);
     const settled = (finished?: boolean) => {
       "worklet";
-      if (finished) phase.set(PHASE_OPEN);
+      if (finished && phase.get() === PHASE_OPENING) phase.set(PHASE_OPEN);
     };
     t.set(reduced ? withTiming(1, { duration: 200 }, settled) : withSpring(1, OPEN_SPRING, settled));
+  }
+
+  function open() {
+    "worklet";
+    if (phase.get() !== PHASE_OPENING) return;
+    measureOrigin();
+    hiddenSource.set(keys[index.get()] ?? null);
+    if (gestureMode.get() === MODE_DISMISS) return;
+    finishOpening();
     chrome.set(withDelay(120, withTiming(1, { duration: 200 })));
   }
 
   function startClose(velocityX: number, velocityY: number) {
     "worklet";
     if (phase.get() === PHASE_CLOSING) return;
+    if (phase.get() === PHASE_OPEN) measureOrigin();
     phase.set(PHASE_CLOSING);
     gestureMode.set(MODE_NONE);
-    measureOrigin();
     chrome.set(withTiming(0, { duration: 120 }));
     const done = (finished?: boolean) => {
       "worklet";
@@ -370,12 +377,17 @@ export function ImageViewer({
       return;
     }
     if (count > 1 && Math.abs(translationX) > Math.abs(translationY)) {
+      if (phase.get() === PHASE_OPENING) {
+        gestureMode.set(MODE_UNDECIDED);
+        return;
+      }
       gestureMode.set(MODE_PAGE);
       cancelAnimation(pageOffset);
       startX.set(pageOffset.get());
       return;
     }
     gestureMode.set(MODE_DISMISS);
+    if (phase.get() === PHASE_OPENING) cancelAnimation(t);
     chrome.set(withTiming(0, { duration: 120 }));
     scheduleOnRN(tick);
   }
@@ -384,7 +396,7 @@ export function ImageViewer({
     .maxPointers(1)
     .minDistance(8)
     .onStart((event) => {
-      if (phase.get() !== PHASE_OPEN || pinching.get()) {
+      if (phase.get() === PHASE_CLOSING || pinching.get()) {
         gestureMode.set(MODE_NONE);
         return;
       }
@@ -439,9 +451,10 @@ export function ImageViewer({
           startClose(event.velocityX, event.velocityY);
           return;
         }
-        dragX.set(withSpring(0, SETTLE_SPRING));
-        dragY.set(withSpring(0, SETTLE_SPRING));
-        shrink.set(withSpring(1, SETTLE_SPRING));
+        if (phase.get() === PHASE_OPENING) finishOpening();
+        dragX.set(reduced ? 0 : withSpring(0, SETTLE_SPRING));
+        dragY.set(reduced ? 0 : withSpring(0, SETTLE_SPRING));
+        shrink.set(reduced ? 1 : withSpring(1, SETTLE_SPRING));
         fade.set(withTiming(1, { duration: 180 }));
         chrome.set(withTiming(chromeOn.get() ? 1 : 0, { duration: 180 }));
       }
@@ -858,7 +871,7 @@ function ViewerPicture({
     const from = motion.origin.get();
     const flies = from !== null && !reduced;
     const rect = flies ? lerpRect(from, fit, progress) : fit;
-    const visualScale = motion.scale.get() * motion.shrink.get() * (flies ? 1 : lerp(0.92, 1, settled));
+    const visualScale = motion.scale.get() * motion.shrink.get() * (flies || reduced ? 1 : lerp(0.92, 1, settled));
     const corner = flies ? lerp(originRadius, CORNER_RADIUS, progress) : CORNER_RADIUS;
     return {
       left: rect.x,

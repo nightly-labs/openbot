@@ -6,7 +6,7 @@ import type { SidebarPinnedItem } from "./sidebar-pins";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarPinSubmenu(menuProps: { item: SidebarPinnedItem; pinned: boolean; folderPinAllowed: boolean }) {
-  const { customSectionById, props } = useSidebarScope();
+  const { customSectionById, props, setMenuPin } = useSidebarScope();
   const { t } = useText();
   const folderPinShown = () =>
     menuProps.folderPinAllowed &&
@@ -14,12 +14,9 @@ export function SidebarPinSubmenu(menuProps: { item: SidebarPinnedItem; pinned: 
     props.onFolderPin !== undefined &&
     props.onFolderUnpin !== undefined &&
     customSectionById().has(props.layout.agentAssignments[menuProps.item.id] ?? "");
-  const pinToTop = () => props.onPin(menuProps.item);
+  const pinToTop = () => setMenuPin(menuProps.item, true);
   const plainItem = () => (
-    <ContextMenu.Item
-      data-cuelume-tap="toggle"
-      onSelect={() => (menuProps.pinned ? props.onUnpin(menuProps.item) : pinToTop())}
-    >
+    <ContextMenu.Item data-cuelume-tap="toggle" onSelect={() => setMenuPin(menuProps.item, !menuProps.pinned)}>
       <Show when={menuProps.pinned} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>
         <PinOff class="agent-context-icon size-4" aria-hidden="true" />
       </Show>

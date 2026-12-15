@@ -1231,11 +1231,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Aggiunto",
   "mobile.server.connectors.whatsapp.requestsTitle": "Richieste per {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice.",
+    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice. Se rifiuti una richiesta, la persona può scrivere di nuovo per ricevere un nuovo codice.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Nessuna richiesta.",
   "mobile.server.connectors.whatsapp.requestDetail": "Codice {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Approva",
   "mobile.server.connectors.whatsapp.deny": "Rifiuta",
+  "mobile.server.connectors.whatsapp.denied": "Richiesta di {name} rifiutata",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Se questa persona scrive di nuovo, qui comparirà una nuova richiesta.",
   "mobile.server.settings.providers": "Provider",
   "mobile.server.settings.providersConnected": { one: "{count} connesso", other: "{count} connessi" },
   "mobile.server.providers.description": "I provider di IA del computer su cui gira questo server.",
@@ -1400,6 +1403,11 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.backgroundCompaction": "Compattazione in background",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
   "mobile.server.providers.promptSuggestionsHint":
     "Dopo la risposta di un agente, la casella di testo può mostrare un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
@@ -2033,7 +2041,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quando il server usa {limit} in un mese, le chiamate alle app Google si fermano fino al {date}.",
   "mobile.server.googleApps.limitOff":
-    "Nessun limite. Le chiamate alle app Google usano i crediti del server finché non finiscono.",
+    "Nessun limite. Le chiamate alle app Google usano i crediti disponibili finché non finiscono.",
   "mobile.server.googleApps.limitInvalid": "Inserisci un numero intero da 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

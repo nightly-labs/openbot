@@ -1243,11 +1243,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "เพิ่มแล้ว",
   "mobile.server.connectors.whatsapp.requestsTitle": "คำขอสำหรับ {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "ผู้คนเหล่านี้เขียนถึงหมายเลขนี้และได้รับรหัส อนุมัติเฉพาะคนที่ให้รหัสเดียวกันแก่คุณ",
+    "ผู้คนเหล่านี้เขียนถึงหมายเลขนี้และได้รับรหัส อนุมัติเฉพาะคนที่ให้รหัสเดียวกันแก่คุณ หากปฏิเสธคำขอ บุคคลนั้นสามารถเขียนมาอีกครั้งเพื่อรับโค้ดใหม่",
   "mobile.server.connectors.whatsapp.requestsEmpty": "ไม่มีคำขอ",
   "mobile.server.connectors.whatsapp.requestDetail": "รหัส {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "อนุมัติ",
   "mobile.server.connectors.whatsapp.deny": "ปฏิเสธ",
+  "mobile.server.connectors.whatsapp.denied": "ปฏิเสธคำขอของ {name} แล้ว",
+  "mobile.server.connectors.whatsapp.deniedDetail": "หากบุคคลนี้เขียนมาอีกครั้ง คำขอใหม่จะแสดงที่นี่",
   "mobile.server.settings.providers": "ผู้ให้บริการ",
   "mobile.server.settings.providersConnected": { other: "เชื่อมต่อแล้ว {count}" },
   "mobile.server.providers.description": "ผู้ให้บริการ AI ของคอมพิวเตอร์ที่รันเซิร์ฟเวอร์นี้",
@@ -1416,6 +1418,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
+  "mobile.server.providers.backgroundCompaction": "บีบอัดเบื้องหลัง",
+  "mobile.server.providers.backgroundCompactionHint":
+    "เอเจนต์ Claude และ Pi จะเตรียมการบีบอัดระหว่างทำงาน แชทที่ยาวจึงไม่ต้องรอ การบีบอัดที่เตรียมไว้แต่ละครั้งคือการเรียกโมเดลเพิ่มอีกหนึ่งครั้ง",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดเบื้องหลังของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.promptSuggestions": "แนะนำข้อความถัดไป",
   "mobile.server.providers.promptSuggestionsHint":
     "หลังจากเอเจนต์ตอบ ช่องพิมพ์อาจแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
@@ -2158,7 +2164,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "ขีดจำกัด",
   "mobile.server.googleApps.creditsUnit": "เครดิต",
   "mobile.server.googleApps.limitOn": "เมื่อเซิร์ฟเวอร์ใช้ {limit} ในหนึ่งเดือน การเรียกใช้แอป Google จะหยุดจนถึง {date}",
-  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตของเซิร์ฟเวอร์จนกว่าเครดิตจะหมด",
+  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตจนกว่าเครดิตจะหมด",
   "mobile.server.googleApps.limitInvalid": "พิมพ์จำนวนเต็มตั้งแต่ 0 ถึง {max}",
   "mobile.server.googleApps.appsSection": "ตามแอป",
   "mobile.server.googleApps.app.gmail": "Gmail",

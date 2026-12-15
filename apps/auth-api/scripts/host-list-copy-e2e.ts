@@ -216,10 +216,6 @@ interface Queries {
   sql: string[];
 }
 
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
-}
-
 class Probe {
   readonly worker: Unstable_DevWorker;
   readonly origin: string;
@@ -430,12 +426,12 @@ async function onMode(offBody: string): Promise<void> {
     await probe.mutate({ op: "revoke-member-silently", membershipId: `${HOST_A}:dave` });
     const daveKept = await probe.list("dave");
     let goneAfter: number | null = null;
-    while (Date.now() - revokedAt <= REVOKE_LIMIT_MS) {
+    for (let offsetMs = 0; Date.now() - revokedAt + offsetMs <= REVOKE_LIMIT_MS; offsetMs += REVOKE_POLL_MS) {
+      await probe.mutate({ op: "set-clock-offset", userId: "dave", offsetMs });
       if (host(await probe.list("dave"), HOST_A) === undefined) {
-        goneAfter = Date.now() - revokedAt;
+        goneAfter = Date.now() - revokedAt + offsetMs;
         break;
       }
-      await wait(REVOKE_POLL_MS);
     }
     check(
       "with no notice, the copy keeps the host until it is too old",

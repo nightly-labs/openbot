@@ -1131,11 +1131,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "已新增",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} 的請求",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。",
+    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。拒絕請求後，對方可以再次發訊息來取得新程式碼。",
   "mobile.server.connectors.whatsapp.requestsEmpty": "沒有請求。",
   "mobile.server.connectors.whatsapp.requestDetail": "程式碼 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "批准",
   "mobile.server.connectors.whatsapp.deny": "拒絕",
+  "mobile.server.connectors.whatsapp.denied": "已拒絕 {name} 的請求",
+  "mobile.server.connectors.whatsapp.deniedDetail": "如果對方再次發訊息，這裡會顯示新的請求。",
   "mobile.server.settings.providers": "供應商",
   "mobile.server.settings.providersConnected": {
     other: "{count} 個已連線",
@@ -1290,6 +1292,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "mobile.server.providers.backgroundCompaction": "背景壓縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude 和 Pi 助手會在工作時準備壓縮，這樣長對話無需等待壓縮。每次準備的壓縮都會多一次模型呼叫。",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "無法載入該伺服器的背景壓縮設定。",
   "mobile.server.providers.promptSuggestions": "建議下一條訊息",
   "mobile.server.providers.promptSuggestionsHint":
     "助手回覆後，輸入框可能會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
@@ -1895,7 +1901,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "上限",
   "mobile.server.googleApps.creditsUnit": "點數",
   "mobile.server.googleApps.limitOn": "伺服器一個月內用掉 {limit} 後，Google 應用呼叫會停止，直到 {date}。",
-  "mobile.server.googleApps.limitOff": "無上限。Google 應用呼叫會使用伺服器點數，直到點數用完。",
+  "mobile.server.googleApps.limitOff": "無上限。Google 應用呼叫會在點數用完時停止。",
   "mobile.server.googleApps.limitInvalid": "請輸入 0 到 {max} 之間的整數。",
   "mobile.server.googleApps.appsSection": "按應用",
   "mobile.server.googleApps.app.gmail": "Gmail",

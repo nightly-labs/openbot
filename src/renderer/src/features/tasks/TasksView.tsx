@@ -497,7 +497,7 @@ export function TasksView(props: TasksViewProps) {
       draft.pending = null;
       draft.took = null;
       if (draft.selectedId === start.task.id) draft.selectedId = null;
-      draft.draft = start.text;
+      draft.draft = draft.draft.trim() ? `${start.text}\n\n${draft.draft}` : start.text;
       draft.agentId = start.task.agentId;
       draft.focusRequest += 1;
     });
@@ -523,6 +523,7 @@ export function TasksView(props: TasksViewProps) {
   }
 
   async function sendToTask(taskId: string, text: string): Promise<boolean> {
+    if (state.selectedId !== taskId) return false;
     const task = taskOf(taskId);
     if (!task || task.id.startsWith("pending:")) return false;
     const target = { agentId: task.agentId, taskId: task.id };

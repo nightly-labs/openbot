@@ -662,10 +662,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       return { ...params, input: this.#heardInput(this.#turnModels.get(params.threadId), params.input) };
     if (method !== "turn/start") return params;
     if (isString(params.model)) this.#turnModels.set(params.threadId, params.model);
-    this.#turnContext.noteStop(params.threadId, params);
-    const blocks = this.#turnContext.take(params.threadId);
+    const blocks = this.#turnContext.take(params.threadId, params);
     const input = this.#heardInput(isString(params.model) ? params.model : undefined, params.input);
-    return { ...params, input: [...blocks.map((text) => ({ type: "text", text })), ...input] };
+    const { openBotApiReference: _reference, openBotStopNote: _stopNote, ...wire } = params;
+    return { ...wire, input: [...blocks.map((text) => ({ type: "text", text })), ...input] };
   }
 
   #heardInput(model: string | undefined, input: readonly unknown[]): unknown[] {

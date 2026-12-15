@@ -32,6 +32,7 @@ import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, ME
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
+import { type automaticApiReference, referenceBlock } from "./api-reference";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import {
@@ -113,6 +114,7 @@ interface SessionRetry {
 }
 
 export interface DrainHooks {
+  apiReference: typeof automaticApiReference;
   emitError(code: string, error: unknown, agentId?: string): void;
   isStopping(): boolean;
   isDeleting(agentId: string): boolean;
@@ -1024,6 +1026,17 @@ export class DrainScheduler {
       let threadId =
         routineThreadId ??
         (yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed));
+      if (!routineThreadId && !this.#hooks.stopNote(threadId) && this.#compaction.preparedReady(threadId)) {
+        const adopted = yield* Effect.result(this.#threads.adoptCompactedSession(agent.id, client, threadId, false));
+        if (Result.isSuccess(adopted)) threadId = adopted.success ?? threadId;
+        else {
+          logger.warn("OpenBot could not switch to the compaction prepared beside the session.", {
+            provider: client.provider,
+            error: String(adopted.failure.cause),
+          });
+          threadId = yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed);
+        }
+      }
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
@@ -1211,6 +1224,11 @@ export class DrainScheduler {
         !messagingDelivery &&
         batch.every((item) => item.delivery.sender.kind === "user") &&
         this.#conversation.publicThreadId(agent.id, providerThreadId) === this.#store.get(agent.id)?.threadId;
+      let reference = null;
+      if (batch.length === 1 && inOwnChat(threadId) && !context.resumeAfterUsageLimit && !context.restartedResult) {
+        reference = yield* this.#hooks.apiReference(client, delivery.text).pipe(Effect.interruptible);
+        if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
+      }
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
@@ -1250,13 +1268,14 @@ export class DrainScheduler {
                 promptSuggestions: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
+                ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
                 ...stopNoteFor(providerThreadId),
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
                 approvalsReviewer: "user",
                 sandboxPolicy,
-                ...(client.provider === "codex" || client.provider === "claude"
+                ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
                   ? this.#serviceTier(agent, client.provider)
                   : {}),
               },
@@ -1865,7 +1884,7 @@ export class DrainScheduler {
     return agent ? [providerForAgent(agent)] : [...AGENT_PROVIDERS];
   }
 
-  #serviceTier(agent: AgentSummary, provider: "codex" | "claude"): { serviceTier?: string | null } {
+  #serviceTier(agent: AgentSummary, provider: ServiceTierProvider): { serviceTier?: string | null } {
     const current = this.#store.get(agent.id) ?? agent;
     return serviceTier(current, provider, [
       ...this.#providers.accountModels(provider, current.providerAccountId),
@@ -1880,15 +1899,18 @@ export class DeliveryStartFailed extends Schema.TaggedError<DeliveryStartFailed>
 
 const { sync: drainStep, rewrap: toDeliveryStartFailed } = causeHelpers(DeliveryStartFailed);
 
+type ServiceTierProvider = "codex" | "claude" | "openrouter";
+
 function serviceTier(
   agent: Pick<AgentSummary, "fastMode" | "ultrafast" | "model">,
-  provider: "codex" | "claude",
+  provider: ServiceTierProvider,
   models: readonly AgentModelOption[],
 ): { serviceTier?: string | null } {
   if (agent.fastMode === false) return { serviceTier: null };
   const model = models.find((candidate) => candidate.provider === provider && candidate.id === agent.model);
-  if (!model) return {};
-  if (agent.fastMode === undefined) return provider === "codex" && model.fastServiceTier ? { serviceTier: null } : {};
+  if (!model) return provider === "openrouter" ? { serviceTier: null } : {};
+  if (agent.fastMode === undefined)
+    return provider === "openrouter" || (provider === "codex" && model.fastServiceTier) ? { serviceTier: null } : {};
   if (agent.ultrafast) return { serviceTier: model.ultrafastServiceTier ?? model.fastServiceTier ?? null };
   return { serviceTier: model.fastServiceTier ?? null };
 }

@@ -11,10 +11,12 @@ import {
   FolderOpen,
   LabelTooltip,
   LabelTooltipTrigger,
+  toast,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createContext, createSignal, For, Show, untrack, useContext } from "solid-js";
+import { prefersReducedMotion } from "../../utils";
 import { hueOf, initials, senderName } from "./email-model";
 import { type EmailOrderItem, type EmailViewState, orderTarget } from "./email-state";
 
@@ -141,6 +143,16 @@ function selectionIn(element: Element): string {
 export function EmailAddressMenu(props: { address: string; children: JSX.Element }) {
   const { t } = useText();
   const [selected, setSelected] = createSignal("");
+
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(t("common.copied"), { id: "email-copy", duration: 1_500 });
+    } catch {
+      toast.error(t("app.clipboard.copyFailed"), { id: "email-copy" });
+    }
+  }
+
   return (
     <ContextMenu.Root modal={false}>
       <ContextMenu.Trigger
@@ -156,13 +168,13 @@ export function EmailAddressMenu(props: { address: string; children: JSX.Element
         <ContextMenu.Content aria-label={props.address}>
           <Show when={selected()}>
             {(text) => (
-              <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(text())}>
+              <ContextMenu.Item onSelect={() => void copy(text())}>
                 <Copy aria-hidden="true" />
                 {t("common.copy")}
               </ContextMenu.Item>
             )}
           </Show>
-          <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(props.address)}>
+          <ContextMenu.Item onSelect={() => void copy(props.address)}>
             <AtSign aria-hidden="true" />
             {t("email.action.copyAddress")}
           </ContextMenu.Item>
@@ -314,6 +326,6 @@ export function focusIn(selector: string) {
 
 export function openReply() {
   const reply = document.querySelector<HTMLElement>(".email-reading .email-composer");
-  reply?.scrollIntoView({ block: "end", behavior: "smooth" });
+  reply?.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   reply?.querySelector("textarea")?.focus({ preventScroll: true });
 }

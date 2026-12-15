@@ -271,10 +271,10 @@ export class MailboxSync {
 
   emitQueue(agentId: string): void {
     const queue = this.queueSnapshot(agentId);
-    let routinesChanged = false;
-    for (const delivery of [...queue.deliveries, ...this.#mailbox.taskRoutineDeliveries(agentId)]) {
-      if (this.#routines.reconcileDelivery(delivery)) routinesChanged = true;
-    }
+    const routinesChanged = this.#routines.reconcileDeliveries(agentId, [
+      ...queue.deliveries,
+      ...this.#mailbox.taskRoutineDeliveries(agentId),
+    ]);
     this.#hooks.emit({ type: "queue-changed", snapshot: queue });
     if (routinesChanged) this.#routines.stateChanged(agentId);
     this.#emitThreadRequests();

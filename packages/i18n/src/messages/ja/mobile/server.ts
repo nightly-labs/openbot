@@ -1192,11 +1192,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "追加済み",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} へのリクエスト",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。",
+    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。リクエストを拒否しても、その人はもう一度書き込んで新しいコードを受け取れます。",
   "mobile.server.connectors.whatsapp.requestsEmpty": "リクエストはありません。",
   "mobile.server.connectors.whatsapp.requestDetail": "コード {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "承認",
   "mobile.server.connectors.whatsapp.deny": "拒否",
+  "mobile.server.connectors.whatsapp.denied": "{name} のリクエストを拒否しました",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "この人がもう一度書き込むと、ここに新しいリクエストが表示されます。",
   "mobile.server.settings.providers": "プロバイダー",
   "mobile.server.settings.providersConnected": { other: "{count} 件接続済み" },
   "mobile.server.providers.description": "このサーバーを実行しているコンピューターの AI プロバイダーです。",
@@ -1360,6 +1363,11 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "mobile.server.providers.backgroundCompaction": "バックグラウンド圧縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude と Pi のエージェントは作業中に圧縮を準備するため、長いチャットが圧縮を待ちません。準備した圧縮ごとにモデル呼び出しが 1 回増えます。",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "このサーバーのバックグラウンド圧縮の設定を読み込めませんでした。",
   "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
   "mobile.server.providers.promptSuggestionsHint":
     "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。提案ごとに短いモデルリクエストが 1 回増えます。",
@@ -1996,8 +2004,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "クレジット",
   "mobile.server.googleApps.limitOn":
     "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
-  "mobile.server.googleApps.limitOff":
-    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitOff": "上限なし。Google アプリの呼び出しは、クレジットがなくなると停止します。",
   "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
   "mobile.server.googleApps.appsSection": "アプリ別",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -356,6 +356,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "แสดงหน้า CRM ให้เจ้าของและผู้ดูแล ให้เอเจนต์อ่าน CRM และซิงค์ Stripe เมื่อปิด ข้อมูลจะยังคงอยู่",
+  "server.settings.backgroundCompaction": "บีบอัดเบื้องหลัง",
+  "server.settings.backgroundCompactionDescription":
+    "เอเจนต์ Claude และ Pi จะเตรียมการบีบอัดระหว่างทำงาน แชทที่ยาวจึงไม่ต้องรอ การบีบอัดที่เตรียมไว้แต่ละครั้งคือการเรียกโมเดลเพิ่มอีกหนึ่งครั้ง",
+  "server.settings.backgroundCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดเบื้องหลังของเซิร์ฟเวอร์นี้ได้",
   "server.settings.email": "อีเมล",
   "server.settings.emailDescription": "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
   "server.settings.emailDefault": "กล่องจดหมายเริ่มต้น",
@@ -887,6 +891,8 @@ export const messages = {
   "server.settings.computerAccess": "แชร์คอมพิวเตอร์เครื่องนี้กับเอเจนต์",
   "server.settings.computerAccessDescription":
     "จากนั้นเอเจนต์บนเซิร์ฟเวอร์นี้จะเรียกใช้คำสั่ง อ่านและเขียนไฟล์ เปิดหน้าเว็บ และจับภาพหน้าจอบนคอมพิวเตอร์เครื่องนี้ได้เมื่อคุณขอ ใช้ได้เฉพาะข้อความของคุณเอง และเฉพาะขณะที่ OpenBot เปิดอยู่ที่นี่",
+  "server.settings.computerAccessComputerUseDescription":
+    "เอเจนต์บนเซิร์ฟเวอร์นี้จะสามารถรันคำสั่ง อ่านและเขียนไฟล์ เปิดหน้าเว็บ ถ่ายภาพหน้าจอ และใช้แอปของคุณด้วยเมาส์และคีย์บอร์ดผ่าน Computer Use บนคอมพิวเตอร์เครื่องนี้เมื่อคุณขอ เฉพาะข้อความของคุณเองเท่านั้นที่ใช้ได้ และเฉพาะตอนที่ OpenBot เปิดอยู่ที่นี่",
   "server.settings.computerAccessMode": "การอนุมัติ",
   "server.settings.computerAccessAsk": "ถามทุกครั้ง",
   "server.settings.computerAccessFull": "เข้าถึงเต็มรูปแบบ",
@@ -905,6 +911,7 @@ export const messages = {
   "server.computer.approve.open": "เปิด {target}",
   "server.computer.approve.screenshot": "จับภาพหน้าจอของจอแสดงผลหลัก",
   "server.computer.approve.rename": "เปลี่ยนชื่อคอมพิวเตอร์เครื่องนี้เป็น {name}",
+  "server.computer.approve.computerUse": "ใช้เมาส์ แป้นพิมพ์ และหน้าจอของคอมพิวเตอร์เครื่องนี้: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "ปฏิเสธ",
   "server.computer.approve.allow": "อนุญาต",
   "server.computer.approve.always": "อนุญาตเอเจนต์นี้เสมอ",

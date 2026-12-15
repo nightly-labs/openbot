@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "智能体未回复时",
+  "mobile.channel.retry.wait": "等我处理",
+  "mobile.channel.retry.backup": "最多重试 3 次，然后使用备用模型",
+  "mobile.channel.retry.lead": "最多重试 3 次，然后分配给频道负责人",
+  "mobile.channel.retry.now": "立即重试",
+  "mobile.channel.retry.pause": "暂停",
+  "mobile.channel.retry.all": "全部继续",
+  "mobile.channel.retry.pauseAll": "暂停所有重试",
+  "mobile.channel.retry.settings": "重试设置",
+  "mobile.channel.retry.cost": "单轮费用超过 0.25 美元时，仅重试一次。",
   "mobile.channel.route.info": "详情",
   "mobile.channel.route.memories": "记忆",
   "mobile.channel.route.memory": "记忆",

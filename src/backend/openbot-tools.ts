@@ -121,15 +121,17 @@ const VISUAL_PAGE_ACTIONS = [
 
 const userComputerToolShape = {
   action: z.enum(USER_COMPUTER_ACTIONS),
-  machine: z.string().optional().describe("Computer name, if they share more than one."),
-  command: z.string().optional().describe("run: the shell command."),
+  machine: z.string().optional().describe("Computer name, if several."),
+  command: z.string().optional(),
   cwd: z.string().optional().describe("run: working folder; default home."),
   timeoutMs: z.number().int().optional().describe("run: 1000-600000; default 120000."),
   path: z.string().optional().describe("File or folder; ~ is home."),
-  text: z.string().optional().describe("write_file: the text."),
+  text: z.string().optional(),
   append: z.boolean().optional().describe("write_file: add at the end."),
   target: z.string().optional().describe("open: a URL or path."),
   name: z.string().optional().describe("rename_machine: the new name."),
+  tool: z.string().optional(),
+  arguments: z.unknown().optional(),
 };
 
 export const htmlRenderToolSchema = z.object({
