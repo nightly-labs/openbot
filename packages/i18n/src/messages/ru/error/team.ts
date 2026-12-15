@@ -53,6 +53,8 @@ export const messages = {
   "error.team.routeNotFound": "Такого маршрута нет.",
   "error.team.requestFailed": "Запрос не выполнен.",
   "error.team.tooManySignInAttempts": "Слишком много попыток входа. Повторите попытку позже.",
+  "error.team.newAddressSignInLimit":
+    "У этого адреса эл. почты ещё нет аккаунта OpenBot, поэтому он получает только несколько кодов входа. Попробуйте позже.",
   "error.team.clientUpdateRequired": "Прежде чем подключаться к этому хосту, обновите этот клиент OpenBot.",
   "error.team.hostUpdateRequired": "Прежде чем подключаться, обновите OpenBot на хосте.",
   "error.team.serverSafeMode": "Этот сервер находится в безопасном режиме, потому что OpenBot на нём не запускается.",
