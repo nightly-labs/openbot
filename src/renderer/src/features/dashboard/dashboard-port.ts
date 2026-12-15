@@ -9,6 +9,12 @@ export interface DashboardPort {
   onDashboardPagesChanged: (serverId: string, listener: () => void) => () => void;
   sendMessage: (serverId: string, agentId: string, text: string) => Promise<void>;
   htmlPages?: DashboardHtmlPages | undefined;
+  sharedFiles?: DashboardSharedFiles | undefined;
+}
+
+export interface DashboardSharedFiles {
+  calls: Pick<OpenBotDesktopApi["agent"], "previewSharedFile" | "openSharedFile">;
+  opensFiles: boolean;
 }
 
 export interface DashboardHtmlPages {
@@ -54,5 +60,6 @@ export function dashboardPort(): DashboardPort {
       add: (html) => api.agent.addPreviewPage(html),
       release: (url) => void api.agent.releaseFilePreview(url).catch(() => undefined),
     },
+    sharedFiles: { calls: api.agent, opensFiles: true },
   };
 }

@@ -1026,7 +1026,7 @@ export function filePreviewKey(source: SidebarFilePreview["source"]): string {
   return `${source.kind}\u0000${source.agentId}\u0000${source.path}`;
 }
 
-function filePreviewError(error: unknown, path: string): string {
+export function filePreviewError(error: unknown, path: string): string {
   const name = decodedPath(path).replaceAll("\\", "/").split("/").pop() || t("attachment.error.fileFallback");
   if (error instanceof Error && /\bENOENT\b/u.test(error.message)) {
     return t("attachment.error.fileNotFound", { name });
