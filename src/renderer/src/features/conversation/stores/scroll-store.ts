@@ -95,6 +95,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   let firstRenderedIndex = 0;
   let newMessages: NewMessageTally = { count: 0, anchorId: undefined };
   let talliedConversationIdentity: string | undefined;
+  let olderPagesFillLatestView = false;
 
   const [openRoutineRuns, setOpenRoutineRuns] = createSignal<RoutineRunOpenState>(new Map());
   const answeredTurns = createMemo(
@@ -355,6 +356,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     ({ identity, rows }) => {
       if (identity !== talliedConversationIdentity) {
         talliedConversationIdentity = identity;
+        olderPagesFillLatestView = false;
         newMessages = anchorNewMessages(rows);
         setNewMessageCount(0);
         setUsedPageIds(new Set<string>());
@@ -375,6 +377,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (needsOlderPage) => {
       if (!needsOlderPage) return;
       if (untrack(() => timelineMessages().length) > 0 && !updateHistoryBoundary()) return;
+      olderPagesFillLatestView = deps.sticky.getStickToLatest();
       deps.props.onLoadOlder?.();
     },
   );
@@ -454,7 +457,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        if (deps.sticky.getStickToLatest() && !olderPagesFillLatestView) {
+          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        }
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);
     },
