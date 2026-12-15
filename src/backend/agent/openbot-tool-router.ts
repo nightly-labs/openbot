@@ -335,6 +335,7 @@ import {
 } from "./setting-links";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
+import { keepTeammateApprovals, teammateLimits } from "./teammate-limits";
 import { isDynamicToolCall } from "./thread-items";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import {
@@ -4415,10 +4416,7 @@ export class OpenBotToolRouter {
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
       const sectionId = this.#sidebarLayout?.getSnapshot().agentAssignments[senderAgentId] ?? null;
-      const limits: Pick<UpdateAgentInput, "access" | "computerUse"> = {
-        ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
-        ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
-      };
+      const limits = teammateLimits(caller);
       const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
       const request: TeammateRequestSender = {
         agentId: senderAgentId,
@@ -4446,10 +4444,7 @@ export class OpenBotToolRouter {
           (agent) =>
             Effect.gen({ self: this }, function* () {
               if (assign) yield* assign(agent.id).pipe(toToolOperationFailed);
-              if (!this.#approvalAutomation.autoApproves(caller.id) && this.#approvalAutomation.autoApproves(agent.id))
-                yield* this.#approvalAutomation
-                  .set({ agentId: agent.id, autoApprove: false })
-                  .pipe(toToolOperationFailed);
+              yield* keepTeammateApprovals(this.#approvalAutomation, caller.id, agent.id).pipe(toToolOperationFailed);
               if (lateEffort !== undefined) {
                 const models = this.#hooks.listModels();
                 const model = models.find(

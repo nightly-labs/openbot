@@ -6,6 +6,7 @@ import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catal
 import {
   cancelMcpSignIn,
   deleteLibrarySkills,
+  findT3Code,
   getHostAgentAccess,
   getHostMcpAccess,
   installAgentSkill,
@@ -139,6 +140,10 @@ export function createWebMarketplaceCalls(
       cancelMcpSignIn: async (input, serverId) => {
         await runTeamEffect(cancelMcpSignIn(request(serverId), input).pipe(Effect.mapError((error) => error.cause)));
       },
+    },
+    t3Code: {
+      find: async (serverId) =>
+        runTeamEffect(findT3Code(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
     },
     mcpAccess: {
       get: async (serverId) =>

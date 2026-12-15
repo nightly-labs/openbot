@@ -194,6 +194,7 @@ import { SKILLS_ADMIN_CODECS } from "./skills-admin-v1";
 import { STORAGE_CHANNEL_CODECS } from "./storage-channel-v1";
 import { STORAGE_DISK_CODECS } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CODECS } from "./storage-user-files-v1";
+import { T3_CODE_CODECS } from "./t3-code-v1";
 import { THREAD_MESSAGE_SEARCH_CODECS } from "./thread-message-search-v1";
 import { USAGE_CREDITS_CODECS } from "./usage-credits-v1";
 import { VAULT_IMPORT_CODECS } from "./vault-import-v1";
@@ -463,6 +464,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...INSTANCE_TRANSFER_FULL_COPY_CODECS,
   ...INSTANCE_TRANSFER_LARGE_CODECS,
   ...MEMBER_MESSAGE_STATS_CODECS,
+  ...T3_CODE_CODECS,
   ...SERVER_RECAP_CODECS,
   ...AGENT_THREAD_UNREAD_CODECS,
   ...ROUTINE_CALENDAR_CODECS,

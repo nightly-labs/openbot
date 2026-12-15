@@ -58,10 +58,11 @@ import { HostedSiteStorageError } from "./hosted-site-effects";
 import { enforceHostedSiteReportRateLimit as enforceReportRateLimit } from "./hosted-site-request-policy";
 import { adoptUnlinkedHostedSites, resolveHostedSiteScope } from "./hosted-site-server";
 import { HostedSiteService } from "./hosted-site-service";
+import { type HumanCheckDependencies, HumanCheckError } from "./human-check";
 import { JsonBodyError } from "./json-body";
 import type { ApnsRelaySender } from "./live-activity-relay";
 import { createMailDomainCheck } from "./mail-domain";
-import { mailGuardFor } from "./mail-guard";
+import { humanChecksConfigured, mailGuardFor } from "./mail-guard";
 import { MarketplaceQueryError } from "./marketplace-pagination";
 import {
   enforceMarketplaceMutation,
@@ -190,6 +191,28 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
     mailGuard: mailGuardFor(bindings),
     sourceIpAllowances: sourceIpAllowances(bindings),
   });
+}
+
+export function requestHumanCheck(): { siteKey: string; dependencies: HumanCheckDependencies } | null {
+  const bindings = requireWorkerBindings(env);
+  const siteKey = bindings.TURNSTILE_SITE_KEY?.trim();
+  const turnstileSecret = bindings.TURNSTILE_SECRET_KEY?.trim();
+  if (!siteKey || !turnstileSecret || !humanChecksConfigured(bindings)) return null;
+  return {
+    siteKey,
+    dependencies: {
+      mailGuard: mailGuardFor(bindings),
+      turnstileSecret,
+      fetch: (input, init) => fetch(input, init),
+      allowSourceIp: sourceIpAllowances(bindings).signIn,
+      now: () => Date.now(),
+    },
+  };
+}
+
+export function humanCheckErrorResponse(error: unknown): Response {
+  if (error instanceof HumanCheckError) return apiError(error.status, error.code, error.message);
+  return authErrorResponse(error);
 }
 
 export function requestCompanySignIn(): CompanySignInService {
@@ -868,7 +891,20 @@ export function authErrorResponse(error: unknown): Response {
     return apiError(error.status, error.code, error.message);
   }
   if (error instanceof AuthServiceError) {
-    const response = apiError(error.status, error.code, error.message, error.suggestion);
+    const response =
+      error.humanCheckToken === undefined
+        ? apiError(error.status, error.code, error.message, error.suggestion)
+        : json(
+            {
+              error: {
+                code: error.code,
+                message: error.message,
+                ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
+                humanCheckToken: error.humanCheckToken,
+              },
+            },
+            error.status,
+          );
     if (error.retryAfterSeconds !== undefined) {
       response.headers.set("Retry-After", String(error.retryAfterSeconds));
     }

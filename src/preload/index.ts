@@ -112,6 +112,7 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
   decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
@@ -241,6 +242,7 @@ import {
   decodeHostedServerList,
   decodeHostedSite,
   decodeHostedSiteList,
+  decodeHumanCheckPassed,
   decodeInstalledFonts,
   decodeLicenseState,
   decodeLinkAccountStatus,
@@ -1201,6 +1203,7 @@ const openbotApi: OpenBotDesktopApi = {
     revokeMobileConnectedDevice: decodeVoid,
     logout: decodeCentralAuthState,
     openCompanySignIn: decodeCentralAuthState,
+    openHumanCheck: decodeHumanCheckPassed,
     getCompanySignIn: decodeCompanySignInSettings,
     testCompanySignIn: decodeTestCompanySignInResult,
     cancelCompanySignInTest: decodeVoid,
@@ -1614,6 +1617,9 @@ const openbotApi: OpenBotDesktopApi = {
     chooseHermes: decodeHermesImportPreview,
     applyHermes: decodeHermesImportResult,
     discardHermes: decodeVoid,
+  }),
+  t3Code: bridgeGroup(IPC_ENDPOINTS.t3Code, {
+    find: decodeT3CodeFoundFromMain,
   }),
   instanceTransfer: bridgeGroup(IPC_ENDPOINTS.instanceTransfer, {
     summary: decodeInstanceTransferSummary,

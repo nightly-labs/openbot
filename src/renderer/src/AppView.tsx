@@ -126,6 +126,7 @@ export function AppAccessGate() {
                     inviteField
                     onReset={auth.logoutCentralAccount}
                     onOpenCompanySignIn={auth.openCompanySignIn}
+                    onOpenHumanCheck={() => auth.openHumanCheck()}
                     language={i18n.locale()}
                     onChangeLanguage={languageStep.reopen}
                   />

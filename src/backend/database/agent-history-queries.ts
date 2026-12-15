@@ -1,3 +1,4 @@
+import type { DatabaseSync } from "node:sqlite";
 import {
   AGENT_EXCHANGE_ITEM_TYPE,
   AGENT_WELCOME_ITEM_TYPE,
@@ -8,12 +9,13 @@ import {
   NO_ANSWER_NOTICE_ITEM_TYPE,
   TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
-import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC, ORDERED_THREAD_MESSAGES } from "./conversation-queries";
+import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC } from "./conversation-queries";
 import type { DatabaseCore } from "./database-core";
 import {
   databaseRow,
   databaseRows,
   decodeConversationMessageJson,
+  optionalNumberColumn,
   optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
@@ -38,39 +40,63 @@ export class HistoryReferenceUnavailable extends Error {
 
 export class AgentHistoryQueries {
   readonly #core: DatabaseCore;
+  readonly #lastReset = new WeakMap<DatabaseSync, { threadId: string; sequence: number; messageId: string | null }>();
+
   constructor(core: DatabaseCore) {
     this.#core = core;
   }
 
+  #resetMessageId(threadId: string, sequence: number | null): string | null {
+    const previous = this.#lastReset.get(this.#core.connection);
+    if (previous?.threadId === threadId && sequence === previous.sequence) return previous.messageId;
+    const reset = databaseRow(
+      this.#core
+        .statement(
+          `SELECT message_id FROM projection_thread_messages
+       WHERE thread_id = ? AND item_type = ? AND author = 'system'
+       AND json_extract(message_json, '$.source') = 'system' AND json_extract(message_json, '$.status') = 'completed'
+       ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
+        )
+        .get(threadId, CONTEXT_RESET_ITEM_TYPE),
+    );
+    const resetMessageId = reset ? requiredStringColumn(reset, "message_id") : null;
+    if (sequence !== null)
+      this.#lastReset.set(this.#core.connection, { threadId, sequence, messageId: resetMessageId });
+    return resetMessageId;
+  }
+
   read(agentId: string, threadId: string, selection: AgentHistorySelection) {
-    const owner = this.#core.connection
-      .prepare("SELECT thread_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
-      .get(threadId, agentId);
+    const owner = databaseRow(
+      this.#core
+        .statement(
+          `SELECT (SELECT MAX(sequence) FROM sync_message_changes WHERE scope = 'thread' AND owner_id = ?) AS sequence
+       FROM projection_threads WHERE thread_id = ? AND agent_id = ?`,
+        )
+        .get(threadId, threadId, agentId),
+    );
     if (!owner) throw new Error("History is unavailable in this conversation.");
-    const cte = `${ORDERED_THREAD_MESSAGES}, visible AS (
-      SELECT ordered.*, message.message_json FROM ordered
-      JOIN projection_thread_messages message ON message.thread_id = ? AND message.message_id = ordered.message_id
+    const resetMessageId = this.#resetMessageId(
+      threadId,
+      this.#core.connection.isTransaction ? null : optionalNumberColumn(owner, "sequence"),
+    );
+    const cte = `WITH visible AS (
+      SELECT ${ORDER_KEY_COLUMNS}, author, item_type, message_json
+      FROM projection_thread_messages WHERE thread_id = ?
     ), boundary AS (
-      SELECT * FROM visible WHERE item_type = ? AND author = 'system'
-      AND json_extract(message_json, '$.source') = 'system' AND json_extract(message_json, '$.status') = 'completed'
-      ORDER BY ${ORDER_KEY_DESC} LIMIT 1
+      SELECT ${ORDER_KEY_COLUMNS} FROM visible WHERE message_id = ?
     ), allowed AS (
       SELECT * FROM visible WHERE ? OR NOT EXISTS (SELECT 1 FROM boundary)
       OR (${ORDER_KEY_COLUMNS}) > (SELECT ${ORDER_KEY_COLUMNS} FROM boundary)
     )`;
-    const bindings = [threadId, threadId, CONTEXT_RESET_ITEM_TYPE, selection.acrossResets ? 1 : 0];
-    const reset = databaseRow(this.#core.connection.prepare(`${cte} SELECT message_id FROM boundary`).get(...bindings));
-    const resetMessageId = reset ? requiredStringColumn(reset, "message_id") : null;
+    const bindings = [threadId, resetMessageId, selection.acrossResets ? 1 : 0];
     const anchorId = selection.messageId ?? selection.before;
     const anchor = anchorId
       ? (databaseRow(
-          this.#core.connection
-            .prepare(`${cte} SELECT message_id FROM allowed WHERE message_id = ?`)
-            .get(...bindings, anchorId),
+          this.#core.statement(`${cte} SELECT message_id FROM allowed WHERE message_id = ?`).get(...bindings, anchorId),
         ) ??
         databaseRow(
-          this.#core.connection
-            .prepare(
+          this.#core
+            .statement(
               `${cte} SELECT message_id FROM allowed WHERE json_extract(message_json, '$.exchange.messageId') = ?
               ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
             )
@@ -82,8 +108,8 @@ export class AgentHistoryQueries {
     const messageId = selection.messageId === undefined ? null : anchorMessageId;
     const before = selection.before === undefined ? null : anchorMessageId;
     const rows = databaseRows(
-      this.#core.connection
-        .prepare(`${cte}
+      this.#core
+        .statement(`${cte}
       SELECT message_json,
         COALESCE((${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM boundary), 0) AS before_reset,
         (SELECT provider_session_id FROM projection_turns WHERE thread_id = ? AND turn_id = json_extract(allowed.message_json, '$.turnId')) AS provider_session_id
@@ -95,8 +121,8 @@ export class AgentHistoryQueries {
           OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
             AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
-        AND (? IS NULL OR message_id = ?)
-        AND (? IS NULL OR (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?))
+        ${messageId ? "AND message_id = ?" : ""}
+        ${before ? `AND (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?)` : ""}
       ORDER BY ${ORDER_KEY_DESC} LIMIT ?`)
         .all(
           ...bindings,
@@ -106,10 +132,8 @@ export class AgentHistoryQueries {
           selection.activeUserMessages ? 1 : 0,
           selection.author ?? null,
           selection.author ?? null,
-          messageId,
-          messageId,
-          before,
-          before,
+          ...(messageId ? [messageId] : []),
+          ...(before ? [before] : []),
           selection.limit,
         ),
     );
@@ -125,8 +149,8 @@ export class AgentHistoryQueries {
 
   turnTrace(threadId: string, turnId: string): ConversationTurnTrace | null {
     const row = databaseRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT json_extract(message_json, '$.trace') AS trace FROM projection_thread_messages
           WHERE thread_id = ? AND turn_id = ? AND json_type(message_json, '$.trace') = 'object' LIMIT 1`,
         )
