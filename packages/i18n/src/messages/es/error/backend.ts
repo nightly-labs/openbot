@@ -136,6 +136,8 @@ export const messages = {
   "error.backend.channelRoutingFailed": "La asignación falló. Elige un miembro o inténtalo de nuevo.",
   "error.backend.channelLeadTimedOut":
     "El coordinador del canal no respondió a tiempo. Elige un miembro o inténtalo de nuevo.",
+  "error.backend.channelLeadNotStarted":
+    "El modelo del coordinador no se inició a tiempo. Inténtalo de nuevo o elige un miembro.",
   "error.backend.channelLeadFailed":
     "El coordinador del canal no pudo asignar este mensaje. Elige un miembro o inténtalo de nuevo.",
   "error.backend.channelLeadBusy":

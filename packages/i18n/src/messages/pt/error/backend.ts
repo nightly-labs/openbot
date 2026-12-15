@@ -138,6 +138,7 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "O líder não conseguiu encaminhar esta mensagem. Reatribua-a a um membro.",
   "error.backend.channelRoutingFailed": "O encaminhamento falhou. Escolha um membro ou tente novamente.",
   "error.backend.channelLeadTimedOut": "O líder do canal não respondeu a tempo. Escolha um membro ou tente novamente.",
+  "error.backend.channelLeadNotStarted": "O modelo do líder não iniciou a tempo. Tente novamente ou escolha um membro.",
   "error.backend.channelLeadFailed":
     "O líder do canal não conseguiu encaminhar esta mensagem. Escolha um membro ou tente novamente.",
   "error.backend.channelLeadBusy":

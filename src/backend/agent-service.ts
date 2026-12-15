@@ -227,7 +227,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
@@ -1807,7 +1807,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             selected = fallback;
           }
           if (!model) {
-            if (Result.isFailure(leadStarted)) return yield* Effect.fail(leadStarted.failure);
+            if (Result.isFailure(leadStarted)) {
+              const cause = leadStarted.failure.cause;
+              if (!background && routingSessionNotStarted(cause)) return yield* leadNotStarted(cause);
+              return yield* Effect.fail(leadStarted.failure);
+            }
             return yield* new ProfileGenerationFailed({
               cause: new Error(sourceText("error.backend.channelLeadModelUnavailable")),
             });
@@ -1904,6 +1908,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 const failed: { causeCode: CauseCode; message: string } | null = providerError;
                 const ended =
                   failure instanceof ProfileGenerationFailed && failure.cause instanceof Error ? failure.cause : null;
+                if (!background && selected === lead && routingSessionNotStarted(ended)) return leadNotStarted(ended);
                 const exited = ended?.message === sourceText("error.agent.profileDisconnected");
                 const shown =
                   background || selected !== lead
@@ -9536,6 +9541,22 @@ function settleLifecycleTasks<A>(
       discard: true,
     },
   );
+}
+
+const ROUTING_SESSION_START_REQUESTS = ["initialize", "config/read", "thread/start"] as const;
+const ROUTING_SESSION_START_TIMEOUTS = ["error.provider.acpModelsTimedOut", "error.provider.acpStartTimedOut"] as const;
+
+function routingSessionNotStarted(cause: unknown): cause is Error {
+  if (!(cause instanceof Error)) return false;
+  if (ROUTING_SESSION_START_REQUESTS.some((method) => isRequestTimeout(cause, method))) return true;
+  const keys = matchingSourceKeys(cause.message);
+  return ROUTING_SESSION_START_TIMEOUTS.some((key) => keys.includes(key));
+}
+
+function leadNotStarted(cause: Error): ProfileGenerationFailed {
+  return new ProfileGenerationFailed({
+    cause: new Error(sourceText("error.backend.channelLeadNotStarted"), { cause }),
+  });
 }
 
 function failureMessages(error: unknown): string[] {

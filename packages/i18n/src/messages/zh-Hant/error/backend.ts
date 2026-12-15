@@ -115,6 +115,7 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "負責人無法分派這條訊息。請將其分派給一位成員。",
   "error.backend.channelRoutingFailed": "路由失敗。請選擇一位成員，或重試。",
   "error.backend.channelLeadTimedOut": "頻道負責人未能及時響應。請選擇一位成員，或重試。",
+  "error.backend.channelLeadNotStarted": "頻道主責的模型沒有及時啟動。請重試，或選擇一位成員。",
   "error.backend.channelLeadFailed": "頻道負責人無法為這條訊息選擇路由。請選擇一位成員，或重試。",
   "error.backend.channelLeadBusy": "頻道主責的模型現在繁忙。請幾分鐘後重試，或選擇一位成員。",
   "error.backend.channelLeadOffline": "頻道主責的模型連線中斷。請重試，或選擇一位成員。",

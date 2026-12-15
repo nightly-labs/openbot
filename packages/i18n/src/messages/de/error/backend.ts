@@ -139,6 +139,8 @@ export const messages = {
   "error.backend.channelRoutingFailed": "Die Zuweisung ist fehlgeschlagen. Wähle ein Mitglied oder versuche es erneut.",
   "error.backend.channelLeadTimedOut":
     "Die Kanalleitung hat nicht rechtzeitig geantwortet. Wähle ein Mitglied oder versuche es erneut.",
+  "error.backend.channelLeadNotStarted":
+    "Das Modell der Kanalleitung ist nicht rechtzeitig gestartet. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelLeadFailed":
     "Die Kanalleitung konnte diese Nachricht nicht zuweisen. Wähle ein Mitglied oder versuche es erneut.",
   "error.backend.channelLeadBusy":

@@ -135,6 +135,8 @@ export const messages = {
   "error.backend.channelRoutingFailed": "L'instradamento non è riuscito. Scegli un membro o riprova.",
   "error.backend.channelLeadTimedOut":
     "Il responsabile del canale non ha risposto in tempo. Scegli un membro o riprova.",
+  "error.backend.channelLeadNotStarted":
+    "Il modello del responsabile non si è avviato in tempo. Riprova o scegli un membro.",
   "error.backend.channelLeadFailed":
     "Il responsabile del canale non è riuscito a instradare questo messaggio. Scegli un membro o riprova.",
   "error.backend.channelLeadBusy":

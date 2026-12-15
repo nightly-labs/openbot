@@ -126,6 +126,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.channelRoutingUnreadable": "The lead could not route this message. Reassign it to a member.",
   "error.backend.channelRoutingFailed": "Routing failed. Choose a member or try again.",
   "error.backend.channelLeadTimedOut": "The channel lead did not answer in time. Choose a member or try again.",
+  "error.backend.channelLeadNotStarted": "The lead's model did not start in time. Try again, or choose a member.",
   "error.backend.channelLeadFailed": "The channel lead could not route this message. Choose a member or try again.",
   "error.backend.channelLeadBusy": "The lead's model is busy now. Try again in a few minutes, or choose a member.",
   "error.backend.channelLeadOffline": "The lead's model lost its connection. Try again, or choose a member.",

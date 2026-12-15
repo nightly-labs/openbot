@@ -119,6 +119,7 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "המוביל לא הצליח לנתב את ההודעה הזו. יש להקצות אותה מחדש לחבר.",
   "error.backend.channelRoutingFailed": "הניתוב נכשל. יש לבחור חבר או לנסות שוב.",
   "error.backend.channelLeadTimedOut": "מוביל הערוץ לא ענה בזמן. יש לבחור חבר או לנסות שוב.",
+  "error.backend.channelLeadNotStarted": "המודל של מוביל הערוץ לא התחיל בזמן. יש לנסות שוב, או לבחור חבר.",
   "error.backend.channelLeadFailed": "מוביל הערוץ לא הצליח לנתב את ההודעה הזו. יש לבחור חבר או לנסות שוב.",
   "error.backend.channelLeadBusy": "המודל של מוביל הערוץ עמוס כרגע. יש לנסות שוב בעוד כמה דקות, או לבחור חבר.",
   "error.backend.channelLeadOffline": "המודל של מוביל הערוץ איבד את החיבור. יש לנסות שוב, או לבחור חבר.",
