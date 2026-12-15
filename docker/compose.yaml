@@ -1,6 +1,6 @@
 services:
   openbot:
-    image: ghcr.io/nightly-labs/openbot:latest
+    image: ghcr.io/openbot-hub/openbot:latest
     restart: unless-stopped
     security_opt:
       - seccomp=./seccomp.json

@@ -1,0 +1,59 @@
+name: Copy Docker images to the new package
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ghcr-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: Copy Docker images
+    if: github.repository_id == '1332461149' && github.repository_owner != 'nightly-labs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      packages: write
+    env:
+      SOURCE: ghcr.io/nightly-labs/openbot
+      TARGET: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Copy each tag that the new package does not have
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          list_tags() {
+            local name=$1 token url headers
+            token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:$name:pull" | jq -r .token)
+            url="https://ghcr.io/v2/$name/tags/list?n=1000"
+            headers=$(mktemp)
+            while [[ -n $url ]]; do
+              curl -sS -D "$headers" -H "Authorization: Bearer $token" "$url" | jq -r '.tags // [] | .[]'
+              url=$(grep -i '^link:' "$headers" | sed -E 's/.*<([^>]+)>.*/\1/' | tr -d '\r' || true)
+              [[ -z $url ]] || url="https://ghcr.io$url"
+            done
+            rm -f "$headers"
+          }
+          list_tags "${SOURCE#ghcr.io/}" | grep -v '^sha256-' | sort > source-tags.txt
+          list_tags "${TARGET#ghcr.io/}" | sort > target-tags.txt
+          comm -23 source-tags.txt target-tags.txt > missing-tags.txt
+          echo "Source $(wc -l < source-tags.txt), target $(wc -l < target-tags.txt), missing $(wc -l < missing-tags.txt)"
+          while read -r tag; do
+            media=$(docker buildx imagetools inspect --raw "$SOURCE:$tag" | jq -r '.mediaType')
+            case $media in
+              *index* | *manifest.list*) docker buildx imagetools create --tag "$TARGET:$tag" "$SOURCE:$tag" ;;
+              *) docker buildx imagetools create --prefer-index=false --tag "$TARGET:$tag" "$SOURCE:$tag" ;;
+            esac
+          done < missing-tags.txt
+          for tag in latest $(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' source-tags.txt | sort -V | tail -3); do
+            source_digest=$(docker buildx imagetools inspect "$SOURCE:$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            target_digest=$(docker buildx imagetools inspect "$TARGET:$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$tag $source_digest $target_digest"
+            [[ $source_digest == "$target_digest" ]]
+          done
