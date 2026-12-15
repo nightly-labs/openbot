@@ -464,11 +464,13 @@ async function main(): Promise<void> {
         });
       const press = async (y: number, x = 50) => {
         const before = Number(await contents.executeJavaScript("window.presses"));
+        contents.sendInputEvent({ type: "mouseMove", x, y });
         contents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
         contents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
-        await contents.executeJavaScript(
-          `new Promise((resolve) => { const seen = () => (window.presses > ${before} ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+        const seen = await contents.executeJavaScript(
+          `new Promise((resolve) => { const limit = performance.now() + 10000; const seen = () => (window.presses > ${before} ? resolve(true) : performance.now() > limit ? resolve(false) : requestAnimationFrame(seen)); seen(); })`,
         );
+        assert.equal(seen, true, `The page did not get the press at ${x},${y}.`);
       };
 
       await runCauseEffect(host.activate(tab.id));
