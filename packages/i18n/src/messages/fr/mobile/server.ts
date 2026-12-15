@@ -1402,7 +1402,7 @@ export const messages = {
     "Impossible de charger le réglage de compactage de ce serveur.",
   "mobile.server.providers.promptSuggestions": "Suggérer le message suivant",
   "mobile.server.providers.promptSuggestionsHint":
-    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
+    "Après la réponse d’un agent, la zone de saisie peut proposer un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Impossible de charger le réglage des suggestions de ce serveur.",
   "mobile.server.providers.compactWindow": "Compacter les chats à",

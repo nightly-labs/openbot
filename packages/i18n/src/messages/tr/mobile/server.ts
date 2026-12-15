@@ -1379,7 +1379,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
   "mobile.server.providers.promptSuggestions": "Sonraki mesajı öner",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Her öneri bir kısa model isteği daha kullanır.",
+    "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Her öneri bir kısa model isteği daha kullanır.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "mobile.server.providers.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "mobile.server.providers.compactWindowHint":

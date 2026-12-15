@@ -1030,6 +1030,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "opencode",
         flavor: OPENCODE_ACP_FLAVOR,
         argv: ["acp"],
@@ -1169,6 +1170,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
@@ -1228,6 +1230,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "cursor",
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
@@ -1286,6 +1289,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "cline",
         flavor: CLINE_ACP_FLAVOR,
         argv: CLINE_ARGV,
@@ -1347,6 +1351,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "kimi",
         flavor: isPythonKimiCli(cli) ? KIMI_CLI_ACP_FLAVOR : KIMI_ACP_FLAVOR,
         argv: ["acp"],
@@ -1409,6 +1414,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "devin",
         flavor: DEVIN_ACP_FLAVOR,
         argv: DEVIN_ARGV,
@@ -1467,6 +1473,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
@@ -1525,6 +1532,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "mistral",
         flavor: MISTRAL_ACP_FLAVOR,
         argv: MISTRAL_ARGV,
@@ -1581,6 +1589,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
+        promptSuggestions: context.promptSuggestions,
         provider: "hermes",
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
@@ -1674,6 +1683,7 @@ function customAgentChild(
   const values = config.env.map((entry) => entry.value);
   return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
     launchProcess: context.launchProcess,
+    promptSuggestions: profileGeneration ? undefined : context.promptSuggestions,
     provider: "acp",
     flavor: customAgentFlavor(config.command),
     label: config.name,

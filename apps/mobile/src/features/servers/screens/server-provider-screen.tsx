@@ -1,4 +1,4 @@
-import { poolsProviderAccounts } from "@openbot/contracts/agent-providers";
+import { poolsProviderAccounts, suggestsNextMessage } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
@@ -509,7 +509,7 @@ export function ServerProviderScreen() {
       admin.cacheExpiryCompaction ? (
         <CacheExpiryCompactionSection serverId={serverId} setting={admin.cacheExpiryCompaction} />
       ) : null}
-      {(provider === "claude" || provider === "codex") && !off && admin.promptSuggestions ? (
+      {suggestsNextMessage(provider) && !off && admin.promptSuggestions ? (
         <PromptSuggestionsSection serverId={serverId} setting={admin.promptSuggestions} />
       ) : null}
       {!off && admin.compactWindow?.covers(provider) && isContextCompactionSizeProvider(provider) ? (

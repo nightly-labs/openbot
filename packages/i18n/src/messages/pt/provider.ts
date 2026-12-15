@@ -335,7 +335,7 @@ export const messages = {
   "provider.settings.suggestions": "Sugestões",
   "provider.settings.promptSuggestions": "Sugerir a próxima mensagem",
   "provider.settings.promptSuggestionsDescription":
-    "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Pressione Tab para usá-la. Cada sugestão usa mais uma solicitação curta ao modelo.",
+    "Após a resposta de um agente, a caixa de mensagem pode mostrar uma sugestão de próxima mensagem. Pressione Tab para usá-la. Cada sugestão usa mais uma solicitação curta ao modelo.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Não foi possível carregar a configuração de sugestões deste servidor.",
   "provider.settings.voice": "Voz",

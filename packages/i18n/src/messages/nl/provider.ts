@@ -371,7 +371,7 @@ export const messages = {
   "provider.settings.suggestions": "Suggesties",
   "provider.settings.promptSuggestions": "Volgend bericht voorstellen",
   "provider.settings.promptSuggestionsDescription":
-    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
+    "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "provider.settings.voice": "Spraak",
   "provider.settings.voiceAudio": "Spraak als audio sturen",

@@ -384,7 +384,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.suggestions": "Suggestions",
   "provider.settings.promptSuggestions": "Suggest the next message",
   "provider.settings.promptSuggestionsDescription":
-    "After a Claude or Codex reply, the composer shows a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
+    "After an agent replies, the composer can show a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
   "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "provider.settings.voice": "Voice",
   "provider.settings.voiceAudio": "Send voice as audio",

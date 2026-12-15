@@ -1358,7 +1358,7 @@ export const messages = {
     "De compressie-instelling van deze server kon niet worden geladen.",
   "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
   "mobile.server.providers.promptSuggestionsHint":
-    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Elke suggestie gebruikt één extra korte modelaanvraag.",
+    "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "mobile.server.providers.compactWindow": "Chats comprimeren bij",
   "mobile.server.providers.compactWindowHint":

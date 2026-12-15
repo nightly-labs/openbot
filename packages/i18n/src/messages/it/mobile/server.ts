@@ -1401,7 +1401,7 @@ export const messages = {
     "Impossibile caricare l’impostazione di compattazione di questo server.",
   "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
   "mobile.server.providers.promptSuggestionsHint":
-    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
+    "Dopo la risposta di un agente, la casella di testo può mostrare un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "mobile.server.providers.compactWindow": "Compatta le chat a",

@@ -1404,7 +1404,7 @@ export const messages = {
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "mobile.server.providers.promptSuggestions": "Sugerir a próxima mensagem",
   "mobile.server.providers.promptSuggestionsHint":
-    "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
+    "Após a resposta de um agente, a caixa de mensagem pode mostrar uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Não foi possível carregar a configuração de sugestões deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",

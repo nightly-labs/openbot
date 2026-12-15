@@ -2,10 +2,12 @@ import {
   COMPUTER_USE_STATUSES,
   type ComputerUseCoveredArea,
   type ComputerUseCursorPoint,
+  type ComputerUseHighlightAgent,
   type ComputerUseHighlightPlacement,
   type ComputerUsePermission,
   type ComputerUsePermissionApp,
   type ComputerUseState,
+  isAvatarColor,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 
@@ -32,10 +34,17 @@ export function decodeComputerUseState(value: unknown): ComputerUseState {
 
 function decodeComputerUseCursorPoint(value: unknown): ComputerUseCursorPoint | null {
   if (value === null || value === undefined) return null;
-  if (!isDynamicRecord(value) || typeof value.x !== "number" || typeof value.y !== "number") {
+  if (
+    !isDynamicRecord(value) ||
+    typeof value.x !== "number" ||
+    typeof value.y !== "number" ||
+    (value.pressedAt !== undefined && !Number.isFinite(value.pressedAt))
+  ) {
     throw new Error("Invalid Computer Use highlight placement.");
   }
-  return { x: value.x, y: value.y };
+  return typeof value.pressedAt === "number"
+    ? { x: value.x, y: value.y, pressedAt: value.pressedAt }
+    : { x: value.x, y: value.y };
 }
 
 export function decodeComputerUseHighlightPlacements(value: unknown): readonly ComputerUseHighlightPlacement[] {
@@ -67,7 +76,16 @@ function decodeComputerUseHighlightPlacement(value: unknown): ComputerUseHighlig
     windowTitle: value.windowTitle,
     cursor: decodeComputerUseCursorPoint(value.cursor),
     covered: value.covered.map(decodeComputerUseCoveredArea),
+    ...decodeComputerUseHighlightAgent(value.agent),
   };
+}
+
+function decodeComputerUseHighlightAgent(value: unknown): { agent?: ComputerUseHighlightAgent } {
+  if (value === undefined) return {};
+  if (!isDynamicRecord(value) || !isString(value.name) || !isAvatarColor(value.color)) {
+    throw new Error("Invalid Computer Use highlight placement.");
+  }
+  return { agent: { name: value.name, color: value.color } };
 }
 
 function decodeComputerUseCoveredArea(value: unknown): ComputerUseCoveredArea {

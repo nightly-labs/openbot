@@ -224,8 +224,27 @@ export class ContextCompaction {
       const display =
         this.#display.get(session.externalSessionId) ??
         (this.#compactsMainChatOnRequest(agent, session.externalSessionId) ? UNKNOWN_CONTEXT : null);
-      return display ? [{ agentId: agent.id, threadId: agent.threadId, ...display }] : [];
+      return display
+        ? [
+            {
+              agentId: agent.id,
+              threadId: agent.threadId,
+              ...display,
+              usage: this.#currentUsage(display.usage, agent.provider),
+            },
+          ]
+        : [];
     });
+  }
+
+  compactionSizeChanged(): void {
+    if (this.#display.size > 0) this.#scheduleUsageChange();
+  }
+
+  #currentUsage(usage: AgentContextState["usage"], provider: AgentClient["provider"]): AgentContextState["usage"] {
+    return usage && usage.autoCompactAt !== null
+      ? { ...usage, autoCompactAt: this.autoCompactAt(provider, usage.windowTokens) }
+      : usage;
   }
 
   threadSnapshot(threads: Array<{ id: string; threadId: string }>): AgentContextState[] {
@@ -243,7 +262,7 @@ export class ContextCompaction {
         const usage =
           display.usage && this.#providers.clientForAgent(agent)?.contextCompaction === "handoff"
             ? { ...display.usage, autoCompactAt: null }
-            : display.usage;
+            : this.#currentUsage(display.usage, agent.provider);
         return [{ agentId, threadId, usage, compaction: display.compaction }];
       })
       .slice(0, Math.max(agents.size, AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS) * INPUT_LIMITS.agentTasks);
