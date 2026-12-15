@@ -149,10 +149,9 @@ tests this with a fake model.
 Codex keeps its own inline web search (`web__run`, about 2,450 tokens in each request). Agents on a
 provider with no web search of its own (the Pi-based providers and custom ACP agents) get the deferred
 `openbot.web_search` instead (`AgentService.searchWeb`; `OWN_WEB_SEARCH_PROVIDERS` in
-`agent/tool-catalog.ts` lists the providers whose CLI searches). The tool first checks for a
-matching API reference as described below. Otherwise, it runs one side Codex thread that can only search
-the web (`generateTextWithoutTools` in `webSearch` mode) on the Codex sign-in of this computer.
-The thread returns a short answer with source URLs. A search has two
+`agent/tool-catalog.ts` lists the providers whose CLI searches). It
+runs one side Codex thread that can only search the web (`generateTextWithoutTools` in `webSearch` mode)
+on the Codex sign-in of this computer, and returns a short answer with source URLs. A search has two
 requests, about 13,500 input tokens on GPT-6 Luna. The side thread turns off the permissions,
 environment, collaboration and skill texts (about 2,060 tokens in each request), and all toolless
 threads set `agents.enabled = false`: the model catalog turns on the multi-agent tools for each GPT-6
@@ -178,8 +177,8 @@ to live. For other providers, the host makes the request directly without a Code
 or a provider search tool. It does not read their native search settings.
 
 The host passes the excerpts as context for that turn. It keeps the original user message
-in OpenBot chat history. The host also uses the same lookup for versioned queries to
-`openbot.web_search`.
+in OpenBot chat history. `openbot.web_search` does not use the lookup. It always runs the
+usual search process, so an agent can find details that the excerpts do not contain.
 
 [The lookup](../../src/backend/agent/api-reference.ts) reads TypeScript declarations from
 the public npm archive for the requested version. It reads `.d.ts`, `.d.mts` and `.d.cts`
@@ -195,7 +194,7 @@ The host gives priority to identifiers and field names that match the request. I
 one module format per file and can include short string choices from a type alias in the
 same file. These checks use text matches. They cannot establish that the excerpts contain
 every field or that a value is valid. When there is no relevant match, automatic lookup
-adds no context and `openbot.web_search` can still use the usual search process.
+adds no context.
 
 For `@octokit/rest`, the host reads public npm metadata for that release and follows
 `@octokit/plugin-rest-endpoint-methods` and `@octokit/types` to `@octokit/openapi-types`.
@@ -233,13 +232,6 @@ cost and native search counts when the provider does not give comparable usage d
 Compare the scores for tasks with and without a reference separately. The two groups
 contain different tasks. To measure the effect of the lookup, run the same provider
 and task set again with `--native`.
-
-For Codex, use `--live --retrieve` to compare against a generated search summary. This mode uses
-the same Codex search process as `openbot.web_search`, with the same model as the coding agent.
-It sends the public API name, version and task description, without test inputs or expected answers.
-It passes a short answer to the coding agent as untrusted data only when the search process
-completed a web search and returned a source URL. The agent can still search. If retrieval
-fails, the task runs without the answer and still counts in the score.
 
 The [20 tasks](../../scripts/codex-api-tasks.ts) use the published types for
 [`openai@7.74.1`](https://www.npmjs.com/package/openai/v/7.74.1),
@@ -304,11 +296,8 @@ The full score uses the live checks made before redaction. If redaction prevents
 the separate `replay` count excludes that task and lists its ID under `skipped`.
 Add `--live` to finish an interrupted run in a new report. The Codex report counts completed
 web search calls. Turn time includes search and excludes startup. Cost estimates use
-OpenBot token rates and exclude search fees. The totals include lookup time. For generated
-summaries this includes the separate process startup and token use. Direct lookup needs no
-extra model request. Each row keeps the lookup time, search count, sources,
-status and token usage in `retrieval`. The top-level `nativeSearches` and `requests` of each row
-cover the coding agent only. Replay and resume use the provider, model, mode and task set in the saved report.
+OpenBot token rates and exclude search fees. The totals include lookup time. The lookup needs no
+extra model request. Each row keeps the lookup time, source and status in `retrieval`. Replay and resume use the provider, model, mode and task set in the saved report.
 Reports without a `suite` field use the original 20 tasks.
 
 ## History retrieval and replacement sessions

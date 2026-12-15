@@ -365,7 +365,7 @@ function* operationDeclarations(docs: Iterable<Document>, query: string) {
   }
 }
 
-export const lookupApiReference = Effect.fn("ApiReference.lookup")(
+const lookupApiReference = Effect.fn("ApiReference.lookup")(
   function* (text: string, fetcher: ReferenceFetch = fetch) {
     const source = coding.test(text) ? target(text) : null;
     if (!source) return null;

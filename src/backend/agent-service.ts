@@ -237,7 +237,7 @@ import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
-import { automaticApiReference, lookupApiReference, referenceBlock } from "./agent/api-reference";
+import { automaticApiReference } from "./agent/api-reference";
 import type { ApprovalAutomationPolicy } from "./agent/approval-automation";
 import { AttachmentGateway } from "./agent/attachment-gateway";
 import { AGENT_ATTACHMENT_ITEM_TYPE, buildAttentionQueue } from "./agent/attention-queue";
@@ -7590,9 +7590,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const failed = (message: string) => new ToolOperationFailed({ cause: new Error(message) });
     const agent = this.listAgents().find((candidate) => candidate.id === agentId);
     if (!agent) return yield* failed(sourceText("error.agent.gone"));
-    if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
-    const reference = yield* lookupApiReference(query);
-    if (reference) return referenceBlock(reference);
     if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
     if (!this.#profileClients.hasSpare()) return yield* failed(sourceText("error.agent.webSearchBusy"));
     yield* this.#providers.ensureProvider("codex").pipe(
