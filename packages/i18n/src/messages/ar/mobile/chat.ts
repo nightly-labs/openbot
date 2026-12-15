@@ -739,6 +739,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "يعرض كل فكرة في هذا الدور",
   "mobile.chat.thinking.empty": "لا أفكار لعرضها في هذا الدور.",
   "mobile.chat.thinking.latest": "الأحدث",
+  "mobile.chat.thinking.showError": "إظهار الخطأ",
+  "mobile.chat.thinking.hideError": "إخفاء الخطأ",
   "mobile.chat.history.loadingOlder": "جارٍ تحميل الرسائل الأقدم…",
   "mobile.chat.history.connecting": "جارٍ الاتصال بالخادم",
   "mobile.chat.history.loading": "جارٍ تحميل سجل الدردشة",
