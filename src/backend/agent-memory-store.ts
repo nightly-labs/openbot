@@ -52,7 +52,7 @@ export interface SaveAutomaticMemoryInput {
   site?: string;
 }
 
-export interface RetrievedAgentMemory extends AgentMemory {
+interface RetrievedAgentMemory extends AgentMemory {
   inclusion: AgentMemorySelection["inclusion"];
   userControlled: boolean;
   revision: number;
