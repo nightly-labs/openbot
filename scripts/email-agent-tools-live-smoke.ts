@@ -132,7 +132,7 @@ async function main(): Promise<void> {
     redact: redactPostText,
     agentId: "agent-live-smoke",
     turnId: "turn-live-smoke",
-    personTurn: () => true,
+    requestedByAdministrator: () => true,
   };
   const steps: Step[] = [];
 

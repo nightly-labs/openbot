@@ -48,6 +48,7 @@ const SECRET = "e2e-mailbox-secret-71f3c9d2a8";
 const AGENT = "agent-1";
 const THREAD = "thread-1";
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
+const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
 
 registerSecretValue(SECRET);
 
@@ -164,11 +165,11 @@ interface Calls {
 }
 
 const calls: Calls = { list: 0, thread: 0, apply: [], sent: [], drafts: [] };
-const live: { enabled: boolean; sendError: "auth" | null; staleTotals: boolean; personTurn: boolean } = {
+const live: { enabled: boolean; sendError: "auth" | null; staleTotals: boolean; requestedByAdministrator: boolean } = {
   enabled: true,
   sendError: null,
   staleTotals: false,
-  personTurn: true,
+  requestedByAdministrator: true,
 };
 const sendsWithoutAsking = new Set<string>();
 
@@ -453,7 +454,7 @@ const context = {
   redact: redactPostText,
   agentId: AGENT,
   turnId: "turn-chat",
-  personTurn: () => live.personTurn,
+  requestedByAdministrator: () => live.requestedByAdministrator,
 };
 
 interface ToolAnswer {
@@ -643,7 +644,7 @@ function showCard(card: EmailSendCard, letter: EmailSendInput, members: boolean,
       confirmed: {
         actionId: EMAIL_SEND_ACTION_ID,
         ...(members ? { members: true as const } : {}),
-        run: () => tools.send(letter),
+        run: (responder) => (responder?.automatic ? tools.sendWithoutAsking(AGENT, letter) : tools.send(letter)),
         ...(automatic
           ? {}
           : {
@@ -1184,11 +1185,11 @@ try {
   );
 
   await step("email_send_mode refuses automatic in a turn that no person started and after mail was read", async () => {
-    live.personTurn = false;
+    live.requestedByAdministrator = false;
     const routine = await sendMode({ mode: "automatic" }, "turn-routine");
-    live.personTurn = true;
+    live.requestedByAdministrator = true;
     assert.equal(routine.ok, false);
-    assert.ok(routine.text.includes("Only the user"), routine.text);
+    assert.ok(routine.text.includes("Only an owner or admin"), routine.text);
     const afterMail = await sendMode({ mode: "automatic" }, context.turnId);
     assert.equal(afterMail.ok, false);
     assert.ok(afterMail.text.includes("You read mail"), afterMail.text);
@@ -1203,9 +1204,9 @@ try {
     assert.equal(on.ok, true, on.text);
     assert.ok(sendsWithoutAsking.has(AGENT));
     assert.ok((await sendMode({}, "turn-check")).text.includes('"mode":"automatic"'));
-    live.personTurn = false;
+    live.requestedByAdministrator = false;
     const off = await sendMode({ mode: "ask" }, "turn-off");
-    live.personTurn = true;
+    live.requestedByAdministrator = true;
     assert.equal(off.ok, true, off.text);
     assert.equal(sendsWithoutAsking.size, 0);
     return { on: on.text, off: off.text };
@@ -1219,11 +1220,52 @@ try {
     const card = showCard(result.card, result.letter, true);
     assert.equal(card.spec.title, sourceText("status.agent.gmailSend.title"));
     assert.ok(actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
-    await press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER);
+    const memberRefusal = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER));
+    assert.equal(memberRefusal, sourceText("error.backend.uiBlockActionNotAllowed"));
+    assert.equal(calls.sent.length, before);
+    assert.equal(sendsWithoutAsking.size, 0);
+    await press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN);
     assert.equal(calls.sent.length, before + 1);
     assert.ok(sendsWithoutAsking.has(AGENT));
     assert.ok(client.answers.get(card.id)?.includes("automatic"), client.answers.get(card.id));
     return client.answers.get(card.id);
+  });
+
+  await step("Send, don't ask again keeps asking when the email does not go", async () => {
+    sendsWithoutAsking.clear();
+    const result = await plan({ to: ["dana@client.test"], subject: "Fails", text: "No send." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true);
+    live.sendError = "auth";
+    const failure = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN));
+    live.sendError = null;
+    assert.equal(calls.sent.length, before);
+    assert.equal(sendsWithoutAsking.size, 0);
+    await press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN);
+    assert.equal(calls.sent.length, before + 1);
+    assert.ok(sendsWithoutAsking.has(AGENT));
+    return failure;
+  });
+
+  await step("the countdown does not send when the user turns automatic sending off first", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Late", text: "Turned off." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true, 20);
+    sendsWithoutAsking.clear();
+    const state = await waitFor("the end of the countdown", () => {
+      const current = cardState(card.id);
+      return current && !current.autoAnswer ? current : undefined;
+    });
+    assert.equal(state.status, "pending");
+    assert.equal(calls.sent.length, before);
+    assert.ok(!client.answers.has(card.id), "the agent got an answer");
+    await press(card.id, card.spec, "cancel", MEMBER);
+    sendsWithoutAsking.add(AGENT);
+    return state;
   });
 
   await step("with consent, the card sends by itself after the countdown and stays in the chat", async () => {

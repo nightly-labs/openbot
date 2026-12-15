@@ -1498,6 +1498,12 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return yield* write(null);
   });
 
+  const existingAgents = (ids: readonly string[]): string[] => {
+    if (!options.agentIds) return [...ids];
+    const known = new Set(options.agentIds());
+    return ids.filter((id) => known.has(id));
+  };
+
   const sendsWithoutAsking = Effect.fn("EmailService.sendsWithoutAsking")(function* (agentId: string) {
     yield* load;
     return preferences.get().agentsSendWithoutAsking.includes(agentId);
@@ -1510,11 +1516,12 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const current = preferences.get().agentsSendWithoutAsking;
     if (current.includes(agentId) === allowed) return;
-    if (allowed && current.length >= AGENTS_SEND_WITHOUT_ASKING) return yield* Effect.fail(emailError("limit"));
+    if (allowed && existingAgents(current).length >= AGENTS_SEND_WITHOUT_ASKING)
+      return yield* Effect.fail(emailError("limit"));
     yield* preferences.update((value) => ({
       ...value,
       agentsSendWithoutAsking: allowed
-        ? [...value.agentsSendWithoutAsking, agentId]
+        ? [...existingAgents(value.agentsSendWithoutAsking), agentId]
         : value.agentsSendWithoutAsking.filter((id) => id !== agentId),
     }));
     yield* changed;

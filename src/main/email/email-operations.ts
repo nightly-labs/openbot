@@ -106,6 +106,7 @@ export interface EmailServiceOptions {
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;
+  agentIds?: () => readonly string[];
 }
 
 export interface EmailArrivalListener {

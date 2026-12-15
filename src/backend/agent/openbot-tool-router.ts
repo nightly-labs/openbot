@@ -1551,7 +1551,10 @@ export class OpenBotToolRouter {
       this.#mailbox.turnServesExternalChat(agentId, params.turnId)
     )
       return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-    const plan = yield* this.#email.planSend(params.arguments, this.#emailContext(agentId, params.turnId));
+    const plan = yield* this.#email.planSend(
+      params.arguments,
+      this.#emailContext(agentId, params.turnId, params.threadId),
+    );
     if (plan.kind === "result") return plan.response;
     const automatic = yield* this.#email.sendsWithoutAsking(agentId);
     const spec = emailSendCardSpec(plan.card, automatic ? "automatic" : "ask");
@@ -1569,7 +1572,8 @@ export class OpenBotToolRouter {
         confirmed: {
           actionId: EMAIL_SEND_ACTION_ID,
           members: true,
-          run: () => this.#email.send(letter),
+          run: (responder) =>
+            responder?.automatic ? this.#email.sendWithoutAsking(agentId, letter) : this.#email.send(letter),
           ...(automatic
             ? {}
             : {
@@ -3068,7 +3072,11 @@ export class OpenBotToolRouter {
         this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-      return yield* this.#email.handle(params.tool, params.arguments, this.#emailContext(senderAgentId, params.turnId));
+      return yield* this.#email.handle(
+        params.tool,
+        params.arguments,
+        this.#emailContext(senderAgentId, params.turnId, params.threadId),
+      );
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)
@@ -4129,16 +4137,13 @@ export class OpenBotToolRouter {
     return { success: false, contentItems: [{ type: "inputText", text }] };
   }
 
-  #emailContext(agentId: string, turnId: string): EmailToolContext {
+  #emailContext(agentId: string, turnId: string, threadId: string): EmailToolContext {
     return {
       workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
       redact: (text) => this.#hooks.redactMcpForAgent(text),
       agentId,
       turnId,
-      personTurn: () => {
-        const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
-        return deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
-      },
+      requestedByAdministrator: () => this.#requestedByAdministrator(agentId, turnId, threadId),
     };
   }
 

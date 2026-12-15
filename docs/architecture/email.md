@@ -646,22 +646,27 @@ and no capability or client change is needed. `application-services.ts` gives th
   The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
   on this card (`SurfacedUiBlock.confirmed.members`); other confirm cards stay for owners and
   admins. The card also has "Send, don't ask again" (`send-always`,
-  `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and lets this agent send
-  without asking.
+  `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and then lets this agent send
+  without asking. Only an owner or an admin can press it: the member rule of `members` does not apply
+  to the alternative. When the send fails, the consent does not change.
 - `email_send_mode` reads or sets whether the agent sends without asking. `automatic` works only in
-  a turn that people started (each delivery of the turn has the sender kind `user`, so not a routine,
-  a workflow or another agent) and only before the agent read mail with `email_find` or `email_read`
-  in that turn, so mail text cannot turn it on. `ask` always works.
+  a turn that owners or admins started in their own chat with the agent (`#requestedByAdministrator`:
+  each delivery has the sender kind `user`, the thread is not a channel or a linked chat, and each
+  sender can administer the server; so not a routine, a workflow, another agent or a member) and
+  only before the agent read mail with `email_find` or `email_read` in that turn, so mail text cannot
+  turn it on. `ask` always works.
 
 The consent is per agent, for all mailboxes, new mail and replies to any address. The host keeps the
-agent ids in `agentsSendWithoutAsking` of `email-preferences.json` (up to 500). An older file has no
+agent ids in `agentsSendWithoutAsking` of `email-preferences.json` (up to 500). When it adds an id,
+it removes the ids of deleted agents. An older file has no
 field and reads as empty; an older release drops the field, so its agents ask again. With the
 consent, `email_send` shows the same card with the title "Sending this email" and a 10 second
 countdown (`EMAIL_AUTO_SEND_AFTER_MS`, the UI block `autoAnswer` of plan-start cards). A person can
 press Don't send in that time; then the card presses Send by itself as `AUTOMATIC_RESPONDER`, and
 the sent card stays in the chat. The countdown has `allowed: true`, so the sent card says "without
-asking, as allowed" and not "nobody answered in time". When the automatic send fails, the registry removes the countdown
-and the card waits for a person again. A client that does not read `autoAnswer` (one without
+asking, as allowed" and not "nobody answered in time". At the end of the countdown the host reads the
+consent again (`AgentEmailTools.sendWithoutAsking`). When the consent is off, or the automatic send
+fails, the registry removes the countdown and the card waits for a person again. A client that does not read `autoAnswer` (one without
 `ui-block-auto-answer-v1`, and the desktop with a joined server, see [servers](servers.md)) shows a
 normal card, and the host still sends at the end of the countdown.
 

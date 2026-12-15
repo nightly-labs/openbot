@@ -234,7 +234,7 @@ export interface SurfacedUiBlock {
   confirmed?: {
     actionId: string;
     members?: true;
-    run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    run: (responder: PromptResponder | undefined) => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
     alternative?: {
       actionId: string;
       run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
@@ -1141,7 +1141,7 @@ export class AttentionRegistry {
     const responder = this.#memberConfirmResponder(input.requestId, person);
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
-    const done = yield* this.#runConfirmedAction(input, responder);
+    const done = yield* this.#runConfirmedAction(input, responder, person);
     yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
       if (saved && pending !== saved.pending) return;
@@ -1346,6 +1346,7 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     input: RespondToPromptInput,
     responder: PromptResponder | undefined,
+    person: PromptResponder | undefined,
   ) {
     const answer = yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
@@ -1356,14 +1357,15 @@ export class AttentionRegistry {
       if (!edit) return null;
       const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
       const alternative = confirmed.alternative;
+      const chosenAlternative = alternative !== undefined && response?.actionId === alternative.actionId;
       const run =
         response?.actionId === confirmed.actionId
-          ? confirmed.run
-          : alternative && response?.actionId === alternative.actionId
+          ? () => confirmed.run(responder)
+          : chosenAlternative
             ? alternative.run
             : null;
       if (!run) return null;
-      if (responder && !responder.privileged)
+      if ((responder && !responder.privileged) || (chosenAlternative && person && !person.privileged))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
       pending.saving = true;
       return { pending, run };
