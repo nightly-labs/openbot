@@ -16,7 +16,7 @@ import {
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import { REMOTE_TICKET_AUDIENCE } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect, Exit } from "effect";
-import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
+import { createLocalJWKSet, decodeProtectedHeader, errors, jwtVerify } from "jose";
 import { creditActivity } from "../src/server/credit-activity";
 import {
   buyGoogleAppsCredits,
@@ -255,11 +255,15 @@ async function scenario() {
     readSigned?.payload.hid === HOST_ID && readSigned.payload.paid === 2,
     readSigned,
   );
-  const wrongAudience = await jwtVerify(receiptOf(second) ?? "", jwks, { audience: REMOTE_TICKET_AUDIENCE }).then(
+  const wrongAudience = await jwtVerify(receiptOf(second) ?? "", jwks, {
+    audience: REMOTE_TICKET_AUDIENCE,
+    algorithms: ["ES256"],
+    currentDate: new Date(NOW),
+  }).then(
     () => "accepted",
-    () => "refused",
+    (error: unknown) => (error instanceof errors.JWTClaimValidationFailed ? error.claim : "unexpected failure"),
   );
-  check("a receipt is not valid as a remote ticket", wrongAudience === "refused", wrongAudience);
+  check("a receipt is not valid as a remote ticket", wrongAudience === "aud", wrongAudience);
   const unsigned = await read(unsignedRoute, MONTH, studio);
   check(
     "when the signer fails, the read still answers with the paid credits and no receipt",
