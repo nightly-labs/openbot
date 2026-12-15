@@ -532,6 +532,12 @@ export const messages = {
     "رفض Gemini الطلب لأن مفتاح Gemini API المحفوظ بلغ حد المعدل أو حصته. يُستخدم المفتاح بدلًا من خطة Google. انتظر بضع دقائق أو اختر نموذجًا آخر، ثم أعد المحاولة. لاستخدام خطة Google، أزل المفتاح في الإعدادات.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "ليس لمفتاح Gemini API المحفوظ حصة لهذا النموذج. يُستخدم المفتاح بدلًا من خطة Google. اختر نموذجًا آخر، أو أزل المفتاح في الإعدادات لاستخدام خطة Google.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "رفض Gemini مفتاح API الموجود في المتغير GEMINI_API_KEY. استبدل المتغير أو أزله في الإعدادات، ثم اتصل مرة أخرى.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "رفض Gemini الطلب لأن مفتاح API الموجود في المتغير GEMINI_API_KEY بلغ حد المعدل أو حصته. يُستخدم المفتاح بدلًا من خطة Google. انتظر بضع دقائق أو اختر نموذجًا آخر، ثم أعد المحاولة. لاستخدام خطة Google، أزل المتغير في الإعدادات.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "ليس لمفتاح API الموجود في المتغير GEMINI_API_KEY حصة لهذا النموذج. يُستخدم المفتاح بدلًا من خطة Google. اختر نموذجًا آخر، أو أزل المتغير في الإعدادات لاستخدام خطة Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "لا يستطيع Gemini فتح ملف إعدادات هذا الحساب، لذا لا يمكنه تسجيل الدخول. أزل هذا الحساب ثم أضفه مرة أخرى.",
   "error.provider.geminiSettingsUnreadable":

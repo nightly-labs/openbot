@@ -578,6 +578,12 @@ export const messages = {
     "Gemini hat die Anfrage abgelehnt, weil dein gespeicherter Gemini-API-Schlüssel ein Ratenlimit oder sein Kontingent erreicht hat. Der Schlüssel wird statt deines Google-Tarifs verwendet. Warte ein paar Minuten oder wähle ein anderes Modell und versuche es dann erneut. Um deinen Google-Tarif zu verwenden, entferne den Schlüssel in den Einstellungen.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Dein gespeicherter Gemini-API-Schlüssel hat kein Kontingent für dieses Modell. Der Schlüssel wird statt deines Google-Tarifs verwendet. Wähle ein anderes Modell oder entferne den Schlüssel in den Einstellungen, um deinen Google-Tarif zu verwenden.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini hat den API-Schlüssel in der Variable GEMINI_API_KEY abgelehnt. Ersetze oder entferne die Variable in den Einstellungen und verbinde dich dann erneut.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini hat die Anfrage abgelehnt, weil der API-Schlüssel in der Variable GEMINI_API_KEY ein Ratenlimit oder sein Kontingent erreicht hat. Der Schlüssel wird statt deines Google-Tarifs verwendet. Warte ein paar Minuten oder wähle ein anderes Modell und versuche es dann erneut. Um deinen Google-Tarif zu verwenden, entferne die Variable in den Einstellungen.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "Der API-Schlüssel in der Variable GEMINI_API_KEY hat kein Kontingent für dieses Modell. Der Schlüssel wird statt deines Google-Tarifs verwendet. Wähle ein anderes Modell oder entferne die Variable in den Einstellungen, um deinen Google-Tarif zu verwenden.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini kann die Einstellungsdatei dieses Kontos nicht öffnen und sich deshalb nicht anmelden. Entferne dieses Konto und füge es erneut hinzu.",
   "error.provider.geminiSettingsUnreadable":

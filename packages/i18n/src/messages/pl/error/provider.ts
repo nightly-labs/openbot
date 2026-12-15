@@ -555,6 +555,12 @@ export const messages = {
     "Gemini odrzucił żądanie, ponieważ zapisany klucz API Gemini osiągnął limit zapytań lub swój limit użycia. Klucz jest używany zamiast Twojego planu Google. Zaczekaj kilka minut lub wybierz inny model, a potem spróbuj ponownie. Aby używać planu Google, usuń klucz w Ustawieniach.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Zapisany klucz API Gemini nie ma limitu użycia dla tego modelu. Klucz jest używany zamiast Twojego planu Google. Wybierz inny model lub usuń klucz w Ustawieniach, aby używać planu Google.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini odrzucił klucz API ze zmiennej GEMINI_API_KEY. Zastąp lub usuń zmienną w Ustawieniach, a następnie połącz ponownie.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini odrzucił żądanie, ponieważ klucz API ze zmiennej GEMINI_API_KEY osiągnął limit zapytań lub swój limit użycia. Klucz jest używany zamiast Twojego planu Google. Zaczekaj kilka minut lub wybierz inny model, a potem spróbuj ponownie. Aby używać planu Google, usuń zmienną w Ustawieniach.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "Klucz API ze zmiennej GEMINI_API_KEY nie ma limitu użycia dla tego modelu. Klucz jest używany zamiast Twojego planu Google. Wybierz inny model lub usuń zmienną w Ustawieniach, aby używać planu Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini nie może otworzyć pliku ustawień tego konta, więc nie może się zalogować. Usuń to konto i dodaj je ponownie.",
   "error.provider.geminiSettingsUnreadable":

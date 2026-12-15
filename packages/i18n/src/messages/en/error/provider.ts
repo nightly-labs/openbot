@@ -548,6 +548,12 @@ export const messages = defineMessages("error.provider", {
     "Gemini refused the request because your saved Gemini API key reached a rate limit or its quota. The key is used instead of your Google plan. Wait a few minutes or choose another model, then try again. To use your Google plan, remove the key in Settings.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Your saved Gemini API key has no quota for this model. The key is used instead of your Google plan. Choose another model, or remove the key in Settings to use your Google plan.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini refused the API key in the GEMINI_API_KEY variable. Replace or remove the variable in Settings, then connect again.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini refused the request because the API key in the GEMINI_API_KEY variable reached a rate limit or its quota. The key is used instead of your Google plan. Wait a few minutes or choose another model, then try again. To use your Google plan, remove the variable in Settings.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "The API key in the GEMINI_API_KEY variable has no quota for this model. The key is used instead of your Google plan. Choose another model, or remove the variable in Settings to use your Google plan.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini cannot open the settings file of this account, so it cannot sign in. Remove this account and add it again.",
   "error.provider.geminiSettingsUnreadable":

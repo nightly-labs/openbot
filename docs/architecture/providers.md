@@ -1885,7 +1885,11 @@ Each sends the key as `Authorization: Bearer`. The token of Claude Code comes be
 sign-in, and Claude Code then reports itself signed in, also on a server with no Claude login. With
 `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the variables, OpenBot does not give the saved
 Anthropic key, which Claude Code would send as `x-api-key` next to the token. With
-`AGY_LLM_GATEWAY_URL` or `GEMINI_API_KEY`, it does not give the saved Gemini key. Without "Use my
+`AGY_LLM_GATEWAY_URL` or `GEMINI_API_KEY`, it does not give the saved Gemini key. Without
+`AGY_LLM_GATEWAY_URL`, a `GEMINI_API_KEY` that is not empty is the Gemini key of the first account:
+OpenBot sends the `gemini-api-key` `authenticate` with it, as for a saved key, and the usage ring shows
+no Google plan. Gemini does not use a key from its environment without that call (checked with
+Antigravity 1.5.30), and it keeps the method in `cache/acp-auth-state.json`. Without "Use my
 Claude Code setup", OpenBot copies the `env` of the user's Claude settings into the flag settings,
 which come before the process environment; when the variables name a gateway (`ANTHROPIC_BASE_URL`
 and `ANTHROPIC_AUTH_TOKEN`), the copy leaves out the variables that choose the API and its credential
