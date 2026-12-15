@@ -130,7 +130,7 @@
   padding: var(--openbot-space-1) var(--openbot-space-3);
   border-radius: var(--openbot-radius-pill);
   background: var(--chart-foreground);
-  color: var(--chart-surface, var(--openbot-bg-canvas));
+  color: var(--chart-inverse-text);
   font-size: var(--openbot-text-xs);
   font-weight: var(--openbot-weight-bold);
   line-height: var(--openbot-leading-xs);
