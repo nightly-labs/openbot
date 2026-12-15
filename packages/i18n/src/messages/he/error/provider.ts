@@ -613,6 +613,8 @@ export const messages = {
   "error.provider.sessionSettingsTimedOut": "הסשן של הסוכן לא הגיב בזמן. יש לנסות שוב.",
   "error.provider.piOutdated": "Pi {version} ישן מדי. יש להתקין Pi 1.1.0 ומעלה לתמיכה מקורית ב-RPC וב-MCP.",
   "error.provider.nativeMissing": "ה-CLI של {provider} אינו מותקן. יש להוריד אותו בהגדרות.",
+  "error.provider.launcherNotStarted":
+    "OpenBot לא הפעיל את {provider} שלך מעצמו, כי הוא עלול להוריד או לעדכן תוכנות כשהוא מופעל. הורד את {provider} ב-OpenBot, או כבה והפעל מחדש את {provider} כדי להפעיל את העותק שלך.",
   "error.provider.nativeNotStarted":
     "OpenBot מצא את {provider} שהתקנת, אבל הוא לא הופעל. יש לעדכן או להתקין מחדש את {provider}, ואז לנסות שוב.",
   "error.provider.nativeManagedNotStarted":

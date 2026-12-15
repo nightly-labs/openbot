@@ -86,7 +86,7 @@ export type AgentCliInfo =
 export class CodexCliError extends Error {
   constructor(
     message: string,
-    readonly code: "missing" | "invalid" | "outdated" | "timeout",
+    readonly code: "missing" | "invalid" | "outdated" | "timeout" | "launcher",
   ) {
     super(message);
     this.name = "CodexCliError";
@@ -97,6 +97,7 @@ export interface CliResolveInput {
   systemCandidates?: string[];
   bundledExecutable?: string | null | undefined;
   launchProcess?: ProcessLaunch | undefined;
+  skipLaunchers?: boolean | undefined;
 }
 
 export type HermesCliResolveInput = Omit<CliResolveInput, "bundledExecutable">;
@@ -111,7 +112,7 @@ export const resolveCodexCli: CliResolver<CodexCliInfo> = Effect.fn("Cli.resolve
   function* (input: CliResolveInput = {}): Effect.fn.Return<CodexCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledCodexExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("codex", input.systemCandidates, bundledExecutable, input.launchProcess);
+    const candidates = yield* cliCandidates("codex", input, bundledExecutable);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
     const configured = input.systemCandidates === undefined ? configuredCliPath("codex") : null;
@@ -181,6 +182,7 @@ function bundledCodexExecutable(
 }
 
 const CODEX_LAUNCHER = /^(?:volta-shim|mise|aqua-proxy)(?:\.exe)?$/iu;
+const MISE_EXEC_LINE = /^\s*exec\s+(?:\S*\/)?mise\s+(?:x|exec)\b/mu;
 const CODE_MODE_HOST = process.platform === "win32" ? "codex-code-mode-host.exe" : "codex-code-mode-host";
 const LAUNCHER_HOPS = 4;
 const LAUNCHER_HEAD_BYTES = 8192;
@@ -305,7 +307,7 @@ export const resolveClaudeCli: CliResolver<ClaudeCliInfo> = Effect.fn("Cli.resol
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClaudeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledClaudeExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("claude", input.systemCandidates, bundledExecutable, input.launchProcess);
+    const candidates = yield* cliCandidates("claude", input, bundledExecutable);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
 
@@ -363,7 +365,7 @@ function bundledClaudeExecutable(
 export const resolveGrokCli: CliResolver<GrokCliInfo> = Effect.fn("Cli.resolveGrokCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<GrokCliInfo, ProviderClientOperationError> {
     const bundledExecutable = input.bundledExecutable === undefined ? bundledGrokExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("grok", input.systemCandidates, bundledExecutable, input.launchProcess);
+    const candidates = yield* cliCandidates("grok", input, bundledExecutable);
     const failures: CodexCliError[] = [];
 
     for (const candidate of candidates) {
@@ -405,7 +407,7 @@ export const resolveOpencodeCli: CliResolver<OpencodeCliInfo> = Effect.fn("Cli.r
   function* (input: CliResolveInput = {}): Effect.fn.Return<OpencodeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
       input.bundledExecutable === undefined ? bundledOpencodeExecutable() : input.bundledExecutable;
-    const candidates = yield* cliCandidates("opencode", input.systemCandidates, bundledExecutable, input.launchProcess);
+    const candidates = yield* cliCandidates("opencode", input, bundledExecutable);
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -477,12 +479,7 @@ export const CURSOR_MANIFEST = "cursor-package.json";
 
 export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resolveCursorCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<CursorCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates(
-      "cursor",
-      input.systemCandidates,
-      input.bundledExecutable ?? null,
-      input.launchProcess,
-    );
+    const candidates = yield* cliCandidates("cursor", input, input.bundledExecutable ?? null);
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -512,7 +509,7 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
 
 export const resolveHermesCli: CliResolver<HermesCliInfo, HermesCliResolveInput> = Effect.fn("Cli.resolveHermesCli")(
   function* (input: HermesCliResolveInput = {}): Effect.fn.Return<HermesCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates("hermes", input.systemCandidates, null, input.launchProcess);
+    const candidates = yield* cliCandidates("hermes", input, null);
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -573,12 +570,7 @@ export function parseCursorManifestVersion(manifest: string): string {
 
 export const resolveClineCli: CliResolver<ClineCliInfo> = Effect.fn("Cli.resolveClineCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClineCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates(
-      "cline",
-      input.systemCandidates,
-      input.bundledExecutable ?? null,
-      input.launchProcess,
-    );
+    const candidates = yield* cliCandidates("cline", input, input.bundledExecutable ?? null);
     const failures: CodexCliError[] = [];
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -613,12 +605,7 @@ export const resolveClineCli: CliResolver<ClineCliInfo> = Effect.fn("Cli.resolve
 
 export const resolveKimiCli: CliResolver<KimiCliInfo> = Effect.fn("Cli.resolveKimiCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<KimiCliInfo, ProviderClientOperationError> {
-    const candidates = yield* cliCandidates(
-      "kimi",
-      input.systemCandidates,
-      input.bundledExecutable ?? null,
-      input.launchProcess,
-    );
+    const candidates = yield* cliCandidates("kimi", input, input.bundledExecutable ?? null);
     const failures: CodexCliError[] = [];
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
@@ -819,12 +806,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   provider: NativeCliProvider,
   input: CliResolveInput = {},
 ): Effect.fn.Return<AgentCliInfo, ProviderClientOperationError> {
-  const candidates = yield* cliCandidates(
-    provider,
-    input.systemCandidates,
-    input.bundledExecutable ?? null,
-    input.launchProcess,
-  );
+  const candidates = yield* cliCandidates(provider, input, input.bundledExecutable ?? null);
   let found = false;
   let outdated: CodexCliError | undefined;
   let failedSource: "system" | "managed" | undefined;
@@ -1085,19 +1067,48 @@ export function configuredCliPath(provider: AgentProviderId): string | null {
   return process.env[`OPENBOT_${provider.toUpperCase()}_PATH`]?.trim() || null;
 }
 
+const isVersionManagerLauncher = Effect.fn("Cli.isVersionManagerLauncher")((path: string) =>
+  providerCall(async () => {
+    const program = await realpath(path);
+    if (CODEX_LAUNCHER.test(basename(program))) return true;
+    const head = (await readHead(program)).toString("utf8");
+    return SHELL_SCRIPT.test(head) && MISE_EXEC_LINE.test(head);
+  }).pipe(Effect.orElseSucceed(() => false)),
+);
+
+const withoutLaunchers = Effect.fn("Cli.withoutLaunchers")(function* (
+  provider: AgentProviderId,
+  paths: readonly string[],
+  bundledExecutable: string | null,
+) {
+  const launchers = yield* Effect.filter(paths, (path) => isVersionManagerLauncher(path));
+  if (launchers.length === 0) return paths;
+  const others = paths.filter((path) => !launchers.includes(path));
+  if (bundledExecutable || (yield* Effect.filter(others, (path) => isExecutable(path))).length > 0) return others;
+  logger.info("Skipped a provider CLI that a version manager starts.", { provider });
+  return yield* Effect.fail(
+    providerFailure(
+      new CodexCliError(
+        sourceText("error.provider.launcherNotStarted", { provider: agentProviderName(provider) }),
+        "launcher",
+      ),
+    ),
+  );
+});
+
 const cliCandidates = Effect.fn("Cli.candidates")(function* (
   provider: AgentProviderId,
-  systemCandidates: string[] | undefined,
+  input: CliResolveInput,
   bundledExecutable: string | null,
-  launchProcess: ProcessLaunch | undefined,
 ) {
-  const override = systemCandidates === undefined ? configuredCliPath(provider) : null;
-  const system = (systemCandidates ?? (yield* collectCandidates(provider, override ?? undefined, launchProcess))).map(
-    (executable) => ({
-      executable,
-      source: "system" as const,
-    }),
-  );
+  const override = input.systemCandidates === undefined ? configuredCliPath(provider) : null;
+  const found =
+    input.systemCandidates ?? (yield* collectCandidates(provider, override ?? undefined, input.launchProcess));
+  const paths = input.skipLaunchers && !override ? yield* withoutLaunchers(provider, found, bundledExecutable) : found;
+  const system = paths.map((executable) => ({
+    executable,
+    source: "system" as const,
+  }));
   const managed = bundledExecutable ? [{ executable: bundledExecutable, source: "managed" as const }] : [];
   return (override ? [...system, ...managed] : [...managed, ...system]).filter(
     (candidate, index, all) => all.findIndex((other) => other.executable === candidate.executable) === index,

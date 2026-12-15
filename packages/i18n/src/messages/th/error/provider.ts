@@ -583,6 +583,8 @@ export const messages = {
   "error.provider.sessionSettingsTimedOut": "เซสชันของเอเจนต์ไม่ตอบภายในเวลาที่กำหนด ลองอีกครั้ง",
   "error.provider.piOutdated": "Pi {version} เก่าเกินไป ติดตั้ง Pi 1.1.0 ขึ้นไปเพื่อรองรับ RPC และ MCP แบบเนทีฟ",
   "error.provider.nativeMissing": "ยังไม่ได้ติดตั้ง {provider} CLI ดาวน์โหลดในการตั้งค่า",
+  "error.provider.launcherNotStarted":
+    "OpenBot ไม่ได้เริ่ม {provider} ของคุณเอง เพราะอาจดาวน์โหลดหรืออัปเดตโปรแกรมเมื่อเริ่มทำงาน ดาวน์โหลด {provider} ใน OpenBot หรือปิดแล้วเปิด {provider} อีกครั้งเพื่อเริ่มสำเนาของคุณ",
   "error.provider.nativeNotStarted":
     "OpenBot พบ {provider} ที่คุณติดตั้งไว้ แต่เริ่มทำงานไม่ได้ อัปเดตหรือติดตั้ง {provider} ใหม่ แล้วลองอีกครั้ง",
   "error.provider.nativeManagedNotStarted":

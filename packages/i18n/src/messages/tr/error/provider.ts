@@ -652,6 +652,8 @@ export const messages = {
   "error.provider.sessionSettingsTimedOut": "Ajanın oturumu zamanında yanıt vermedi. Tekrar deneyin.",
   "error.provider.piOutdated": "Pi {version} çok eski. Yerel RPC ve MCP desteği için Pi 1.1.0 veya sonrasını yükleyin.",
   "error.provider.nativeMissing": "{provider} CLI yüklü değil. Ayarlar'dan indirin.",
+  "error.provider.launcherNotStarted":
+    "OpenBot, {provider} kopyanızı kendiliğinden başlatmadı, çünkü başlarken programları indirebilir veya güncelleyebilir. {provider} uygulamasını OpenBot'ta indirin ya da kendi kopyanızı başlatmak için {provider} seçeneğini kapatıp yeniden açın.",
   "error.provider.nativeNotStarted":
     "OpenBot yüklediğiniz {provider} uygulamasını buldu, ancak başlamadı. {provider} uygulamasını güncelleyin veya yeniden yükleyin, sonra tekrar deneyin.",
   "error.provider.nativeManagedNotStarted":

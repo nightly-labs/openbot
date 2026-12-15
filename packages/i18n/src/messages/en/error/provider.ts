@@ -633,6 +633,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.sessionSettingsTimedOut": "The agent's session did not answer in time. Try again.",
   "error.provider.piOutdated": "Pi {version} is too old. Install Pi 1.1.0 or later for native RPC and MCP support.",
   "error.provider.nativeMissing": "The {provider} CLI is not installed. Download it in Settings.",
+  "error.provider.launcherNotStarted":
+    "OpenBot did not start your {provider} by itself, because it can download or update programs when it starts. Download {provider} in OpenBot, or turn {provider} off and on to start your copy.",
   "error.provider.nativeNotStarted":
     "OpenBot found the {provider} that you installed, but it did not start. Update or reinstall your {provider}, then try again.",
   "error.provider.nativeManagedNotStarted":
