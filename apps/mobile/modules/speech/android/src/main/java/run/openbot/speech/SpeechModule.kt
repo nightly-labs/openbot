@@ -1,8 +1,10 @@
 package run.openbot.speech
 
 import android.Manifest
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -99,6 +101,7 @@ class SpeechModule : Module() {
   private val generation = AtomicInteger(0)
   private var tts: OfflineTts? = null
   private var loadedDirectory: String? = null
+  private var ttsThreads = 1
   @Volatile private var track: AudioTrack? = null
   /** The speed of every part. 1 is normal speed; the pitch stays the same. */
   @Volatile private var speed = 1f
@@ -111,13 +114,15 @@ class SpeechModule : Module() {
   private var callBluetoothScoStarted = false
   /** Only the recognition executor reads and writes it. */
   private var recognizer: OfflineSpeechRecognizer? = null
+  private var recognizerSource: RecognizerSource? = null
+  private var memoryCallbacks: ComponentCallbacks2? = null
   private var speakerModel: SpeakerModel? = null
   private val recognition = Executors.newSingleThreadExecutor()
   private val captureExecutor = Executors.newSingleThreadExecutor()
   private val capture = SpeechCapture(
     executor = captureExecutor,
     recognition = recognition,
-    recognizer = { recognizer },
+    recognizer = { recognizer ?: reloadedRecognizer() },
     send = { name, body -> sendEvent(name, body) },
     interrupt = {
       pausePlayback()
@@ -160,6 +165,20 @@ class SpeechModule : Module() {
 
     OnCreate {
       playback = Thread({ playLoop() }, "openbot-speech-playback").apply { start() }
+      val callbacks = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+          if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) freeIdleModels()
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = freeIdleModels()
+      }
+      appContext.reactContext?.applicationContext?.let {
+        it.registerComponentCallbacks(callbacks)
+        memoryCallbacks = callbacks
+      }
     }
 
     /** Loads Supertonic 3 from a downloaded model directory. The same directory keeps the loaded model. */
@@ -174,26 +193,9 @@ class SpeechModule : Module() {
         tts = null
         loadedDirectory = null
         try {
-          val file = { name: String -> File(directory, name).absolutePath }
-          val config = OfflineTtsConfig(
-            model = OfflineTtsModelConfig(
-              supertonic = OfflineTtsSupertonicModelConfig(
-                durationPredictor = file("duration_predictor.int8.onnx"),
-                textEncoder = file("text_encoder.int8.onnx"),
-                vectorEstimator = file("vector_estimator.int8.onnx"),
-                vocoder = file("vocoder.int8.onnx"),
-                ttsJson = file("tts.json"),
-                unicodeIndexer = file("unicode_indexer.bin"),
-                voiceStyle = file("voice.bin"),
-              ),
-              numThreads = threads,
-              debug = false,
-              provider = "cpu",
-            ),
-            maxNumSentences = 1,
-          )
-          tts = OfflineTts(config = config)
+          tts = supertonicOf(directory, threads)
           loadedDirectory = directory
+          ttsThreads = threads
           promise.resolve(null)
         } catch (error: Throwable) {
           promise.reject(SpeechModelException())
@@ -240,6 +242,7 @@ class SpeechModule : Module() {
       recognition.execute {
         recognizer?.release()
         recognizer = null
+        recognizerSource = null
         promise.resolve(null)
       }
     }
@@ -371,7 +374,7 @@ class SpeechModule : Module() {
       val own = generation.get()
       synthesis.execute {
         if (own != generation.get()) return@execute
-        val voice = tts
+        val voice = tts ?: reloadedTts()
         if (voice == null) {
           sendEvent("onSpeechError", mapOf("id" to id, "code" to "model-not-loaded"))
           return@execute
@@ -430,6 +433,8 @@ class SpeechModule : Module() {
     }
 
     OnDestroy {
+      memoryCallbacks?.let { appContext.reactContext?.applicationContext?.unregisterComponentCallbacks(it) }
+      memoryCallbacks = null
       if (conversationCall) {
         conversationCall = false
         callAudio(false)
@@ -509,10 +514,67 @@ class SpeechModule : Module() {
       recognizer = null
       try {
         recognizer = OfflineSpeechRecognizer(directory, model, threads)
+        recognizerSource = RecognizerSource(directory, model, threads)
         promise.resolve(null)
       } catch (error: Throwable) {
         promise.reject(SpeechModelException())
       }
+    }
+  }
+
+  private fun freeIdleModels() {
+    captureExecutor.execute {
+      if (capture.mode != null) return@execute
+      synthesis.execute {
+        tts?.release()
+        tts = null
+      }
+      recognition.execute {
+        recognizer?.release()
+        recognizer = null
+      }
+    }
+  }
+
+  private fun reloadedRecognizer(): OfflineSpeechRecognizer? {
+    val source = recognizerSource ?: return null
+    return try {
+      OfflineSpeechRecognizer(source.directory, source.model, source.threads).also { recognizer = it }
+    } catch (error: Throwable) {
+      recognizerSource = null
+      null
+    }
+  }
+
+  private fun supertonicOf(directory: String, threads: Int): OfflineTts {
+    val file = { name: String -> File(directory, name).absolutePath }
+    val config = OfflineTtsConfig(
+      model = OfflineTtsModelConfig(
+        supertonic = OfflineTtsSupertonicModelConfig(
+          durationPredictor = file("duration_predictor.int8.onnx"),
+          textEncoder = file("text_encoder.int8.onnx"),
+          vectorEstimator = file("vector_estimator.int8.onnx"),
+          vocoder = file("vocoder.int8.onnx"),
+          ttsJson = file("tts.json"),
+          unicodeIndexer = file("unicode_indexer.bin"),
+          voiceStyle = file("voice.bin"),
+        ),
+        numThreads = threads,
+        debug = false,
+        provider = "cpu",
+      ),
+      maxNumSentences = 1,
+    )
+    return OfflineTts(config = config)
+  }
+
+  private fun reloadedTts(): OfflineTts? {
+    val directory = loadedDirectory ?: return null
+    return try {
+      supertonicOf(directory, ttsThreads).also { tts = it }
+    } catch (error: Throwable) {
+      loadedDirectory = null
+      null
     }
   }
 
@@ -644,3 +706,5 @@ class SpeechModule : Module() {
     audio.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
   }
 }
+
+private data class RecognizerSource(val directory: String, val model: RecognizerModel, val threads: Int)
