@@ -14,9 +14,9 @@
     "@fontsource-variable/inter": "catalog:",
     "@openbot/brand": "workspace:*",
     "@openbot/logging": "workspace:*",
+    "@openbot/ui": "workspace:*",
     "@solidjs/web": "catalog:",
     "effect": "catalog:",
-    "lucide-solid": "catalog:",
     "solid-js": "2.0.3"
   },
   "devDependencies": {

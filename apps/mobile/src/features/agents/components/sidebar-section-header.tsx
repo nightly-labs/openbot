@@ -9,10 +9,6 @@ import {
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Folder from "lucide-react-native/icons/folder";
-import FolderOpen from "lucide-react-native/icons/folder-open";
 import { memo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
@@ -29,6 +25,7 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ChevronRight, Ellipsis, Folder, FolderOpen } from "@/shared/ui/icons";
 
 const OPEN_ROTATION = `${90 * END_X}deg`;
 

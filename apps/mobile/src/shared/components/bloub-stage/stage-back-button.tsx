@@ -1,10 +1,8 @@
 import { Button } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import X from "lucide-react-native/icons/x";
-
 import { haptics } from "@/shared/lib/haptics";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronLeft, X } from "@/shared/ui/icons";
 
 export interface StageBackButtonProps {
   icon: "back" | "close";

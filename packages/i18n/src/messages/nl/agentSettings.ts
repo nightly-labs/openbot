@@ -232,6 +232,9 @@ export const messages = {
   "agentSettings.links.files": "Bestanden",
   "agentSettings.links.routines": "Routines",
   "agentSettings.links.routinesCount": { one: "{count} ingesteld", other: "{count} ingesteld" },
+  "agentSettings.checkIn.label": "Meldt zich zelf",
+  "agentSettings.checkIn.routineName": "Check-in",
+  "agentSettings.checkIn.failed": "Kan de check-in niet wijzigen. Probeer het opnieuw.",
   "agentSettings.runtime.workspaceNote":
     "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen en netwerk blijven beschikbaar.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Een opdracht die buiten moet schrijven, vraagt het je eerst.",

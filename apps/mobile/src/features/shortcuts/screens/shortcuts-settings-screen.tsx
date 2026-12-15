@@ -1,14 +1,6 @@
 import { router } from "expo-router";
 import { Skeleton, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowRightLeft from "lucide-react-native/icons/arrow-right-left";
-import AudioWaveform from "lucide-react-native/icons/audio-waveform";
-import List from "lucide-react-native/icons/list";
-import MessageSquareText from "lucide-react-native/icons/message-square-text";
-import Send from "lucide-react-native/icons/send";
-import Smartphone from "lucide-react-native/icons/smartphone";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Zap from "lucide-react-native/icons/zap";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
@@ -25,6 +17,16 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import {
+  ArrowRightLeft,
+  AudioWaveform,
+  List,
+  MessageSquareText,
+  Send,
+  Smartphone,
+  Sparkles,
+  Zap,
+} from "@/shared/ui/icons";
 import { loadShortcutAgent, useShortcutAgent } from "../model/shortcut-agent";
 import { shortcutsSupported } from "../shortcuts-native";
 

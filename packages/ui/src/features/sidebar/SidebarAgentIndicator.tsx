@@ -1,4 +1,4 @@
-import { Clock3, MessageCircleQuestionMark, MousePointer2, ShieldCheck, X } from "@openbot/ui";
+import { Check, Clock3, MessageCircleQuestionMark, MousePointer2, ShieldCheck, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import type { AvatarMood } from "../../bloub-avatar";
@@ -236,10 +236,7 @@ export function SidebarAgentIndicator(props: { state: () => SidebarAgentState | 
               <X aria-hidden="true" />
             </Show>
             <Show when={current().kind === "responded"}>
-              <svg class="ui-glyph-16" viewBox="0 0 12 12">
-                <title>{t("sidebar.state.responded")}</title>
-                <path d="m3 6.2 1.8 1.8L9 3.8" />
-              </svg>
+              <Check aria-label={t("sidebar.state.responded")} />
             </Show>
             <Show when={current().kind === "unread"}>
               <Show when={previousCount()}>

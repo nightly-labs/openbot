@@ -13,6 +13,7 @@ import {
   StoryChannelConversation,
   CHANNEL_STORY_SALES as sales,
 } from "./channel-story-support";
+import { MANY_AGENTS } from "./marketplace-story-support";
 
 const meta = {
   title: "Conversation/Channel",
@@ -251,4 +252,42 @@ export const Archived: Story = {
 
 export const Empty: Story = {
   args: { messages: [] },
+};
+
+const waitingAgents = MANY_AGENTS.slice(3, 9);
+const busyAgents = waitingAgents.slice(0, 2);
+const queuedAgents = waitingAgents.slice(2);
+
+export const ManyWaitsOnMessage: Story = {
+  args: {
+    messages: [
+      ...messages.slice(0, 2),
+      channelStoryMemberMessage("waits", "@everyone read the launch notes and list anything we missed.", "13:10"),
+    ],
+    activeTurnId: "story-run",
+    workers: busyAgents.map((agent) => ({ id: agent.id, name: agent.name, agent })),
+    messageWaits: {
+      messageId: "waits",
+      agents: waitingAgents,
+      working: busyAgents.map((agent) => agent.name),
+      waits: [
+        ...busyAgents.map((agent) => ({
+          taskId: `task-${agent.id}`,
+          agentId: agent.id,
+          name: agent.name,
+          sentence: `Waiting - ${agent.name} finishes another task first`,
+          reason: "Finishes another task first",
+          reassignTo: waitingAgents.filter((other) => other.id !== agent.id),
+        })),
+        ...queuedAgents.map((agent) => ({
+          taskId: `task-${agent.id}`,
+          agentId: agent.id,
+          name: agent.name,
+          sentence: `Waiting - ${agent.name} starts when a place is free`,
+          reason: "Starts when a place is free",
+          reassignTo: [],
+        })),
+      ],
+    },
+  },
 };

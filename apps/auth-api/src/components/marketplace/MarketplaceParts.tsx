@@ -112,12 +112,8 @@ export function CopyLinkButton(props: { link: MarketplaceListingLink }) {
   const icon = () => (copied() ? "check" : "copy");
   const label = () => (copied() ? t("sitePage.marketplace.copied") : t("sitePage.marketplace.copyLink"));
   return (
-    <button
-      type="button"
-      class="landing-button landing-button-secondary landing-button-lg"
-      data-icon={icon()}
-      onClick={() => void copy()}
-    >
+    <button type="button" class="landing-button landing-button-secondary landing-button-lg" onClick={() => void copy()}>
+      <LandingIcon name={icon()} />
       {label()}
     </button>
   );

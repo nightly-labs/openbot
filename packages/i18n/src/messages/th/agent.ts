@@ -45,6 +45,9 @@ export const messages = {
   "agent.deleteUndo.title": "ลบ {name} แล้ว",
   "agent.deleteUndo.action": "เลิกทำ",
   "agent.screenAsk.title": "ถามเกี่ยวกับหน้าจอ",
+  "agent.screenAsk.welcome":
+    "เลือกส่วนที่ต้องการในแอปใดก็ได้ เช่น แผนภูมิหรือข้อความแจ้งข้อผิดพลาด แล้วพิมพ์หรือพูดคำถาม เมื่อส่งคำถาม เอเจนต์จะได้รับภาพเฉพาะส่วนที่คุณเลือก",
+  "agent.screenAsk.startSelection": "เลือกพื้นที่",
   "agent.screenAsk.select": "คลิกบริเวณที่ไฮไลต์หรือลากเพื่อเลือกพื้นที่",
   "agent.screenAsk.question": "ถามเกี่ยวกับพื้นที่ที่เลือก…",
   "agent.screenAsk.reselect": "เลือกพื้นที่อื่น",

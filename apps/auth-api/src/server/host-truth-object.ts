@@ -24,8 +24,11 @@ export type HostTruthSession = {
   expires_at: number;
 };
 
+export type HostTruthDatabase = "main" | "host";
+
 export interface HostTruthSnapshot {
   bookmark: string;
+  database?: "host";
   read_at?: number;
   host: HostTruthHost | null;
   memberships: readonly HostTruthMembership[];
@@ -74,6 +77,11 @@ type HostTruthTicketSession = HostTruthSession & {
 export type HostTruthSessionAnswer =
   | { state: "unsynced" | "stale" | "deleted" | "missing" | "closed" | "inactive" }
   | { state: "valid"; bookmark: string | null; session: HostTruthTicketSession };
+
+export interface HostTruthHostSessionsAnswer {
+  host: HostTruthAnswer;
+  sessions: HostTruthSessionAnswer[];
+}
 
 export type HostTruthStartAnswer =
   | { state: "unsynced" | "stale" | "deleted" | "inactive" }
@@ -145,6 +153,7 @@ export const HOST_TRUTH_TABLES = [
   "truth_mark",
   "truth_outbox",
   "truth_flush",
+  "truth_source",
 ] as const;
 
 const HOST_TRUTH_ENDING_MS = 5 * 60_000;
@@ -181,6 +190,20 @@ const TRUTH_SCHEMA = [
 const OUTBOX_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_outbox (session_id TEXT PRIMARY KEY, host_id TEXT NOT NULL,
   user_id TEXT NOT NULL, membership_id TEXT NOT NULL, auth_session_hash TEXT, started_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL, ended_at INTEGER, queued_at INTEGER NOT NULL, version INTEGER NOT NULL) WITHOUT ROWID`;
+
+const SOURCE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS truth_source (slot INTEGER PRIMARY KEY CHECK (slot = 1), database TEXT NOT NULL)";
+
+const TRUTH_SOURCE = "SELECT database FROM truth_source WHERE slot = 1";
+
+const STORE_SOURCE = `INSERT INTO truth_source(slot, database) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET database = excluded.database`;
+
+const SOURCE_BOOKMARKS = [
+  "UPDATE truth_host SET bookmark = ?",
+  "UPDATE truth_membership SET bookmark = ?",
+  "UPDATE truth_session SET bookmark = ?",
+];
 
 const FLUSH_SCHEMA =
   "CREATE TABLE IF NOT EXISTS truth_flush (slot INTEGER PRIMARY KEY CHECK (slot = 1), flushed_at INTEGER NOT NULL)";
@@ -294,9 +317,12 @@ export class HostTruthTables {
   #markSchema: boolean;
   #outboxSchema: boolean;
   #flushSchema: boolean;
+  #sourceSchema: boolean;
+  #source: HostTruthDatabase | undefined;
   #bookmark: string | null | undefined;
   #flushedAt: number | null | undefined;
-  #copyBookmark: string | null = null;
+  #copyBookmarks: Record<HostTruthDatabase, string | null> = { main: null, host: null };
+  #copiedTo: HostTruthDatabase | null = null;
   #primaryHasNoHost = false;
 
   constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
@@ -307,6 +333,7 @@ export class HostTruthTables {
     this.#markSchema = tables.has("truth_mark");
     this.#outboxSchema = tables.has("truth_outbox");
     this.#flushSchema = tables.has("truth_flush");
+    this.#sourceSchema = tables.has("truth_source");
   }
 
   start(input: HostTruthStartInput): HostTruthStarted {
@@ -423,7 +450,12 @@ export class HostTruthTables {
     return { count: row?.count ?? 0, oldest_queued_at: row?.oldest_queued_at ?? null, flushed_at };
   }
 
-  flushed(rows: readonly HostTruthOutboxRow[], startedAt: number, bookmark: string | null): void {
+  flushed(
+    rows: readonly HostTruthOutboxRow[],
+    startedAt: number,
+    bookmark: string | null,
+    database: HostTruthDatabase,
+  ): void {
     this.#storage.transactionSync(() => {
       if (!this.#flushSchema) {
         this.#sql.exec(FLUSH_SCHEMA);
@@ -435,7 +467,8 @@ export class HostTruthTables {
       }
     });
     this.#flushedAt = Math.max(this.#flushedAt ?? startedAt, startedAt);
-    this.#copyBookmark = newerAccountBookmark(this.#copyBookmark, bookmark);
+    this.#copyBookmarks[database] = newerAccountBookmark(this.#copyBookmarks[database], bookmark);
+    this.#copiedTo = database;
   }
 
   #lastFlushAt(): number | null {
@@ -457,7 +490,9 @@ export class HostTruthTables {
   }
 
   #readBeforeFlush(snapshot: HostTruthSnapshot): boolean {
-    const copied = this.#copyBookmark;
+    const database = snapshot.database ?? "main";
+    if (this.#copiedTo !== null && this.#copiedTo !== database) return true;
+    const copied = this.#copyBookmarks[database];
     if (copied !== null) {
       return snapshot.bookmark !== copied && newerAccountBookmark(snapshot.bookmark, copied) === copied;
     }
@@ -515,13 +550,20 @@ export class HostTruthTables {
     }
     return {
       state: "valid",
-      bookmark: this.#appliedBookmark(),
+      bookmark: this.#answerBookmark(),
       session: {
         ...session,
         role: membership.role,
         auth_epoch: answer.host.auth_epoch,
         signal_home: answer.host.signal_home,
       },
+    };
+  }
+
+  readHostSessions(sessionIds: readonly string[], now: number): HostTruthHostSessionsAnswer {
+    return {
+      host: this.read(),
+      sessions: sessionIds.map((sessionId) => this.readSession(sessionId, now)),
     };
   }
 
@@ -540,7 +582,7 @@ export class HostTruthTables {
     const answer = this.read();
     if (answer.state !== "valid") return answer;
     const members = this.#sql.exec<{ user_id: string }>(ACTIVE_MEMBERS).toArray();
-    return { state: "valid", user_ids: members.map((row) => row.user_id), bookmark: this.#appliedBookmark() };
+    return { state: "valid", user_ids: members.map((row) => row.user_id), bookmark: this.#answerBookmark() };
   }
 
   readStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
@@ -559,7 +601,28 @@ export class HostTruthTables {
         now,
       )
       .toArray();
-    return { state: "valid", bookmark: this.#appliedBookmark(), membership, sessions };
+    return { state: "valid", bookmark: this.#answerBookmark(), membership, sessions };
+  }
+
+  #answerBookmark(): string | null {
+    return this.#truthSource() === "host" ? null : this.#appliedBookmark();
+  }
+
+  #truthSource(): HostTruthDatabase {
+    if (this.#source === undefined) {
+      const [row] = this.#sourceSchema ? this.#sql.exec<{ database: string }>(TRUTH_SOURCE).toArray() : [];
+      this.#source = row?.database === "host" ? "host" : "main";
+    }
+    return this.#source;
+  }
+
+  #storeSource(database: HostTruthDatabase, bookmark: string): void {
+    if (!this.#sourceSchema) {
+      this.#sql.exec(SOURCE_SCHEMA);
+      this.#sourceSchema = true;
+    }
+    this.#sql.exec(STORE_SOURCE, database);
+    for (const statement of SOURCE_BOOKMARKS) this.#sql.exec(statement, bookmark);
   }
 
   #appliedBookmark(): string | null {
@@ -577,8 +640,11 @@ export class HostTruthTables {
   }
 
   apply(snapshot: HostTruthSnapshot): HostTruthApplied {
+    const database = snapshot.database ?? "main";
+    const switched = database !== this.#truthSource();
     const applied = this.#appliedBookmark();
     if (
+      !switched &&
       applied !== null &&
       newerAccountBookmark(applied, snapshot.bookmark) === applied &&
       applied !== snapshot.bookmark
@@ -599,9 +665,12 @@ export class HostTruthTables {
     }
     const changes = this.#storage.transactionSync(() => {
       this.#clearMark(snapshot.read_at);
-      return this.#write(snapshot, current);
+      const written = this.#write(snapshot, current);
+      if (switched) this.#storeSource(database, snapshot.bookmark);
+      return written;
     });
-    this.#bookmark = newerAccountBookmark(applied, snapshot.bookmark);
+    if (switched) this.#source = database;
+    this.#bookmark = switched ? snapshot.bookmark : newerAccountBookmark(applied, snapshot.bookmark);
     return { applied: true, filled, changes: [...new Set(changes)].sort() };
   }
 

@@ -134,7 +134,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "실행 취소",
   "conversation.sidePanel.pane.settings": "에이전트 설정",
   "conversation.sidePanel.pane.question": "곁다리 질문",
-  "conversation.sidePanel.pane.voice": "음성",
   "conversation.sidePanel.pane.subagent": "하위 에이전트",
   "conversation.sideQuestion.emptyTitle": "이 채팅에 대해 물어보세요",
   "conversation.sideQuestion.emptyBody":
@@ -171,6 +170,7 @@ export const messages = {
   "conversation.voice.end": "음성 대화 종료",
   "conversation.voice.error": "음성 대화를 시작할 수 없어요.",
   "conversation.voice.notSent": "메시지를 보내지 못했어요. 다시 말씀해 주세요.",
+  "conversation.voice.openSettings": "음성 설정",
   "conversation.voice.replyFailed": "에이전트가 답하지 못했어요. 채팅에서 이유를 확인하세요.",
   "conversation.voice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "conversation.speech.label": "{name}이(가) 답변을 소리 내어 읽어요",

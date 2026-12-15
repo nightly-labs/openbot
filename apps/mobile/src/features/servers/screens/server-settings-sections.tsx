@@ -2,28 +2,6 @@ import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { WAKE_RECONNECT_STATES } from "@openbot/team-client/hosted-server-wake";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import AppWindow from "lucide-react-native/icons/app-window";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import Bot from "lucide-react-native/icons/bot";
-import Clock from "lucide-react-native/icons/clock";
-import Download from "lucide-react-native/icons/download";
-import Earth from "lucide-react-native/icons/earth";
-import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import KeyRound from "lucide-react-native/icons/key-round";
-import LayoutGrid from "lucide-react-native/icons/layout-grid";
-import RadioTower from "lucide-react-native/icons/radio-tower";
-import RefreshCcw from "lucide-react-native/icons/refresh-ccw";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
-import RotateCcwKey from "lucide-react-native/icons/rotate-ccw-key";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import UserRound from "lucide-react-native/icons/user-round";
-import UserRoundCog from "lucide-react-native/icons/user-round-cog";
-import UsersRound from "lucide-react-native/icons/users-round";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -48,8 +26,7 @@ import {
 } from "@/features/servers/components/server-turn-limits-rows";
 import { ServerVoiceModelRow } from "@/features/servers/components/server-voice-model-row";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
-import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
-import { canRestartServer, useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
+import { canRestartServer } from "@/features/servers/model/server-settings-access";
 import { timeZoneLabel } from "@/features/servers/model/time-zones";
 import { googleAppsMonthView, useGoogleAppsUsage } from "@/features/servers/model/use-google-apps-usage";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
@@ -71,6 +48,28 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import {
+  AppWindow,
+  ArrowLeftRight,
+  Bot,
+  Clock,
+  Download,
+  Earth,
+  Fingerprint,
+  HardDrive,
+  KeyRound,
+  LayoutGrid,
+  type OpenBotIcon,
+  RadioTower,
+  RefreshCcw,
+  RefreshCw,
+  RotateCcw,
+  RotateCcwClock,
+  RotateCcwKey,
+  ShieldCheck,
+  Sparkles,
+  UsersRound,
+} from "@/shared/ui/icons";
 
 type ServerFlag = {
   [Key in keyof ServerChecks]: ServerChecks[Key] extends (serverId: string) => boolean ? Key : never;
@@ -94,10 +93,9 @@ function LinkRow({ label, icon, pathname, serverId, trailing }: LinkRowProps) {
 
 interface LinkRowProps {
   label: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   pathname:
     | "/server-settings/members"
-    | "/server-settings/owner-transfer"
     | "/server-settings/roles"
     | "/server-settings/audit"
     | "/server-settings/vault"
@@ -111,20 +109,8 @@ interface LinkRowProps {
 export function ServerPeopleSection({ server }: { server: MobileServer }) {
   const { t } = useText();
   const memberCount = useMobileWorkspaceSelector((workspace) => workspace.memberCountByServer[server.id]);
-  const hostedServerIds = useOwnerHostedServerIds(server);
   return (
     <SettingsSection title={t("mobile.server.settings.peopleSection")}>
-      <SettingsRow
-        disclosure={false}
-        leading={<RowIcon icon={UserRound} />}
-        trailing={
-          <Typography.Paragraph className="text-grouped-secondary">
-            {t(SERVER_ROLE_LABEL_KEYS[server.role])}
-          </Typography.Paragraph>
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.yourRole")}</Typography.Paragraph>
-      </SettingsRow>
       <LinkRow
         label={t("mobile.server.settings.members")}
         icon={UsersRound}
@@ -153,14 +139,6 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         pathname="/server-settings/audit"
         serverId={server.id}
       />
-      {server.hosted === true || hostedServerIds?.has(server.id) ? null : (
-        <LinkRow
-          label={t("mobile.server.route.ownerTransfer")}
-          icon={UserRoundCog}
-          pathname="/server-settings/owner-transfer"
-          serverId={server.id}
-        />
-      )}
     </SettingsSection>
   );
 }

@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { type ReactNode, useRef, useState } from "react";
 import { ScrollView, View, type ViewInstance } from "react-native";
 import Animated from "react-native-reanimated";
@@ -15,6 +14,7 @@ import { InlineAction, RetryLine } from "@/shared/components/states/state-views"
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { Plus } from "@/shared/ui/icons";
 import { AgentCard, AppTile, FeaturedAgent, ListingRow } from "../components/marketplace-parts";
 import { MarketplaceSearchBar } from "../components/marketplace-search-bar";
 import {

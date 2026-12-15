@@ -11,13 +11,6 @@ import {
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Calendar from "lucide-react-native/icons/calendar";
-import Coins from "lucide-react-native/icons/coins";
-import Gauge from "lucide-react-native/icons/gauge";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import Mail from "lucide-react-native/icons/mail";
-import Plus from "lucide-react-native/icons/plus";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
@@ -36,8 +29,9 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Calendar, Coins, Gauge, HardDrive, Mail, type OpenBotIcon, Plus } from "@/shared/ui/icons";
 
-const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: LucideIcon }> = {
+const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: OpenBotIcon }> = {
   gmail: { label: "mobile.server.googleApps.app.gmail", icon: Mail },
   calendar: { label: "mobile.server.googleApps.app.calendar", icon: Calendar },
   drive: { label: "mobile.server.googleApps.app.drive", icon: HardDrive },

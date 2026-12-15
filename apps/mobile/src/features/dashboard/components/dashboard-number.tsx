@@ -10,15 +10,13 @@ import {
 } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import Minus from "lucide-react-native/icons/minus";
 import { useId, useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Polygon, Polyline, Stop } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ArrowDown, ArrowUp, Minus } from "@/shared/ui/icons";
 
 const VALUE_STYLE = { ...typeScale.largeTitle, fontVariant: ["tabular-nums" as const] };
 const NUMBER_VALUE_STYLE = { ...typeScale.taskHeading, fontVariant: ["tabular-nums" as const] };

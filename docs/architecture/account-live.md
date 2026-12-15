@@ -192,7 +192,14 @@ Security:
   A browser cookie socket gets tickets only for remote sessions of the same sign-in, as
   `/api/browser/v2/remote/sessions/<id>/ticket` does. A bearer socket gets tickets for each remote
   session of its user, as `/v2/remote/sessions/<id>/ticket` does.
-  D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+  The object uses the same truth dependencies as the HTTP route. With the object source
+  (`HOST_TRUTH_SOURCE` `object`, `TICKET_TRUTH_MODE` `read`), HostState and the AccountLive session
+  copy answer the check, as for the HTTP route, so an ended session or a revoked sign-in is refused at
+  once, also when the D1 replica still has the old row. When HostState does not answer, the request
+  gets a 503 `ticket-error`, not 401, and the client sends the request to the HTTP route. Without the
+  object source, D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+- The object reads its own session copy for its user directly (`localTicketAccount` in
+  `account-live-object.ts`), not through a call to its own stub.
 - A socket opened with an access token gets 401 `sign_in_required` after the token expires. The
   client then opens a new socket with a new token.
 - One object handles at most 8 ticket requests at the same time; more get 429.
@@ -210,9 +217,11 @@ Clients:
 - `scripts/account-live-client-probe.ts` drives the real client in `bun run test:account-live`.
 
 Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and writes no object
-row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
-HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
-That is a separate decision.
+row (E2E write-budget check). With the object source, the session check reads the objects, as the
+HTTP route does. A ticket that the objects answer makes no main D1 read; a miss uses the same
+fallback as the HTTP route. Without the object source, the session check reads D1.
+`bun run test:account-live` checks a valid ticket, an ended session that D1 still shows as open, and a
+HostState outage, with the object source on.
 
 ### Ticket in the session start
 

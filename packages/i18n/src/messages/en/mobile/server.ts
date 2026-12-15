@@ -546,7 +546,6 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.members.removeBody": "They lose access to {server}. They need a new invitation to join again.",
   "mobile.server.members.expires": "Expires",
   "mobile.server.members.revokeInvitation": "Revoke invitation",
-  "mobile.server.settings.yourRole": "Your role",
   "mobile.server.settings.memberCount": { other: "{count} of {limit}" },
   "mobile.server.settings.aiSection": "AI and tools",
   "mobile.server.settings.dataSection": "Data",
@@ -1905,7 +1904,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.path.container":
     "On the Docker host, pull the new OpenBot image and create the container again with the same data volumes. Wait for active work to finish first. Keep the existing volumes to preserve your data.",
   "mobile.server.update.path.manual":
-    "This installation cannot replace itself. Ask the host administrator to install the compatible release from github.com/nightly-labs/openbot/releases. Keep the existing OpenBot data.",
+    "This installation cannot replace itself. Ask the host administrator to install the compatible release from github.com/openbot-hub/openbot/releases. Keep the existing OpenBot data.",
   "mobile.server.update.path.unavailable":
     "This is a development build. Use an installed OpenBot release to check for updates.",
   "mobile.server.update.check": "Check for updates",

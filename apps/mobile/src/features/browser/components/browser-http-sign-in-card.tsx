@@ -4,12 +4,12 @@ import {
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import LogIn from "lucide-react-native/icons/log-in";
 import { useRef, useState } from "react";
 import { TextInput, type TextInputInstance, View } from "react-native";
 import { haptics } from "@/shared/lib/haptics";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
+import { LogIn } from "@/shared/ui/icons";
 
 export function BrowserHttpSignInCard({
   site,

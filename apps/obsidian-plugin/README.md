@@ -21,7 +21,7 @@ If you cannot find OpenBot in the directory, use the package below.
 
 ## Install from a package
 
-1. Download [openbot.zip](https://github.com/nightly-labs/openbot-obsidian/releases/latest/download/openbot.zip)
+1. Download [openbot.zip](https://github.com/openbot-hub/openbot-obsidian/releases/latest/download/openbot.zip)
    or [build it](#build-and-test).
 2. Extract the `openbot` folder into `.obsidian/plugins/` in your vault. If you changed
    the vault configuration folder, use that folder in place of `.obsidian`.

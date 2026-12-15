@@ -559,7 +559,6 @@ export const messages = {
   "mobile.server.members.removeBody": "{server} erişimini kaybeder. Yeniden katılmak için yeni bir davet gerekir.",
   "mobile.server.members.expires": "Sona erer",
   "mobile.server.members.revokeInvitation": "Daveti iptal et",
-  "mobile.server.settings.yourRole": "Rolünüz",
   "mobile.server.settings.memberCount": { one: "{count} / {limit}", other: "{count} / {limit}" },
   "mobile.server.settings.aiSection": "Yapay zekâ ve araçlar",
   "mobile.server.settings.dataSection": "Veriler",
@@ -1610,7 +1609,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker ana makinesinde yeni OpenBot görüntüsünü çekin ve kapsayıcıyı aynı veri birimleriyle yeniden oluşturun. Önce etkin çalışmanın bitmesini bekleyin. Verilerinizi korumak için mevcut birimleri saklayın.",
   "mobile.server.update.path.manual":
-    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/nightly-labs/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
+    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/openbot-hub/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
   "mobile.server.update.path.unavailable":
     "Bu bir geliştirme derlemesidir. Güncellemeleri denetlemek için yüklü bir OpenBot sürümü kullanın.",
   "mobile.server.update.check": "Güncellemeleri denetle",

@@ -95,7 +95,7 @@
 }
 
 .settings-forward-icon:dir(rtl),
-.settings-link-value > svg[class~="lucide-chevron-right"]:dir(rtl) {
+.settings-link-value > svg[class~="openbot-icon-chevron-right"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

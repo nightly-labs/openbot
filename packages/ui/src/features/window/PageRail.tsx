@@ -3,30 +3,17 @@ import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { usageTone } from "@openbot/team-client/plan-limits";
 import {
   AppWindow,
-  Bot,
-  BriefcaseBusiness,
   Button,
   buttonVariants,
-  CalendarClock,
-  ChartArea,
   ContextMenu,
   DropdownMenu,
-  Ellipsis,
   Eye,
   EyeOff,
-  GalleryVerticalEnd,
-  LayoutDashboard,
-  ListChecks,
-  Mail,
   MotionTooltip,
   Pin,
   PinOff,
   Plug,
-  Settings,
-  Sparkles,
-  Store,
   toast,
-  Waypoints,
 } from "@openbot/ui";
 import { AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
 import type { AccountUsagePaceChoice, AccountUsageProviderRow } from "@openbot/ui/features/account/account-usage-view";
@@ -35,13 +22,14 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { CreditIcon } from "../credits/CreditIcon";
 import { CreditsRailChip } from "../credits/CreditsRailChip";
+import { RailIcon } from "./RailIcon";
 import { RailServerResources, type RailServerResourcesData } from "./RailServerResources";
 
 import { RailUsage, usageRingLayout } from "./RailUsage";
 
 interface RailMenuItem {
   label: string;
-  icon: typeof Bot;
+  icon: typeof AppWindow;
   open: (button: HTMLElement) => void;
 }
 
@@ -390,7 +378,6 @@ export interface PageRailProps {
 interface RailPage {
   id: PageRailPinnablePage;
   label: string;
-  icon: typeof Bot;
   open: (button: HTMLElement) => void;
   preload?: (() => void) | undefined;
   menu?: readonly RailMenuItem[] | undefined;
@@ -428,7 +415,7 @@ function RailMoreMenu(props: {
           aria-label={t("app.rail.more")}
           aria-current={currentInMenu() ? "page" : undefined}
         >
-          <Ellipsis aria-hidden="true" />
+          <RailIcon name="more" />
         </DropdownMenu.Trigger>
       </MotionTooltip>
       <DropdownMenu.Portal>
@@ -441,7 +428,7 @@ function RailMoreMenu(props: {
                   onFocus={() => page().preload?.()}
                   onSelectAfterClose={() => trigger && page().open(trigger)}
                 >
-                  <Dynamic component={page().icon} class="agent-context-icon size-4" aria-hidden="true" />
+                  <RailIcon name={page().id} class="agent-context-icon size-4" />
                   <span>{page().label}</span>
                 </DropdownMenu.Item>
                 <DropdownMenu.CheckboxItem
@@ -586,7 +573,6 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "dashboard",
         label: t("app.rail.dashboard"),
-        icon: LayoutDashboard,
         open: onDashboard,
         menu: onDashboardWindow && [
           { label: t("dashboard.page.openWindow"), icon: AppWindow, open: () => onDashboardWindow() },
@@ -597,30 +583,28 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "workflows",
         label: t("app.rail.workflows"),
-        icon: Waypoints,
         open: () => onWorkflows(),
         preload: props.onPreloadWorkflows,
       });
     }
     if (onTasks) {
-      list.push({ id: "tasks", label: t("app.rail.tasks"), icon: ListChecks, open: onTasks });
+      list.push({ id: "tasks", label: t("app.rail.tasks"), open: onTasks });
     }
     if (onSchedule) {
       list.push({
         id: "schedule",
         label: t("app.rail.schedule"),
-        icon: CalendarClock,
         open: onSchedule,
       });
     }
-    list.push({ id: "usage", label: t("app.rail.usage"), icon: ChartArea, open: props.onUsage });
+    list.push({ id: "usage", label: t("app.rail.usage"), open: props.onUsage });
     const onLibrary = props.onLibrary;
     if (onLibrary) {
-      list.push({ id: "library", label: t("app.rail.library"), icon: GalleryVerticalEnd, open: onLibrary });
+      list.push({ id: "library", label: t("app.rail.library"), open: onLibrary });
     }
     const onProviders = props.onProviders;
     if (onProviders) {
-      list.push({ id: "providers", label: t("app.rail.providers"), icon: Sparkles, open: onProviders });
+      list.push({ id: "providers", label: t("app.rail.providers"), open: onProviders });
     }
     const onCrm = props.onCrm;
     if (onCrm) {
@@ -628,7 +612,6 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "crm",
         label: t("app.rail.crm"),
-        icon: BriefcaseBusiness,
         open: onCrm,
         menu: onConnectors && [{ label: t("crm.connectors.title"), icon: Plug, open: onConnectors }],
       });
@@ -639,7 +622,6 @@ export function PageRail(props: PageRailProps) {
       list.push({
         id: "email",
         label: t("app.rail.email"),
-        icon: Mail,
         open: onEmail,
         menu: onEmailWindow && [{ label: t("email.page.openWindow"), icon: AppWindow, open: () => onEmailWindow() }],
       });
@@ -676,7 +658,7 @@ export function PageRail(props: PageRailProps) {
           }}
         >
           <RailButton label={t("app.rail.agents")} current={props.current === "agents"} onClick={props.onAgents}>
-            <Bot aria-hidden="true" />
+            <RailIcon name="agents" />
           </RailButton>
           <For each={pages().filter((page) => props.pinned.includes(page.id))} keyed={(page) => page.id}>
             {(page) => (
@@ -690,7 +672,7 @@ export function PageRail(props: PageRailProps) {
                 onClick={page().open}
                 onPreload={page().preload}
               >
-                <Dynamic component={page().icon} aria-hidden="true" />
+                <RailIcon name={page().id} />
               </RailButton>
             )}
           </For>
@@ -767,7 +749,7 @@ export function PageRail(props: PageRailProps) {
                   current={props.current === "marketplace"}
                   onClick={() => onMarketplace()()}
                 >
-                  <Store aria-hidden="true" />
+                  <RailIcon name="marketplace" />
                 </RailButton>
               )}
             </Show>
@@ -781,7 +763,7 @@ export function PageRail(props: PageRailProps) {
               current={props.current === "settings"}
               onClick={props.onSettings}
             >
-              <Settings aria-hidden="true" />
+              <RailIcon name="settings" />
               <Show when={props.settingsNotice}>
                 <span class="window-rail-notice" aria-hidden="true" />
               </Show>

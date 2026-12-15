@@ -225,7 +225,11 @@ export interface SurfacedUiBlock {
   spec: UiBlockSpec;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
-  confirmed?: { actionId: string; run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }> };
+  confirmed?: {
+    actionId: string;
+    members?: true;
+    run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+  };
   location?: true;
   health?: UiBlockHealthRequest;
 }
@@ -1122,8 +1126,9 @@ export class AttentionRegistry {
   readonly respondToPrompt = Effect.fn("AttentionRegistry.respondToPrompt")(function* (
     this: AttentionRegistry,
     input: RespondToPromptInput,
-    responder?: PromptResponder,
+    person?: PromptResponder,
   ) {
+    const responder = this.#memberConfirmResponder(input.requestId, person);
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
     const done = yield* this.#runConfirmedAction(input, responder);
@@ -1321,6 +1326,11 @@ export class AttentionRegistry {
     };
     return { pending: answer.pending, item, saved };
   });
+
+  #memberConfirmResponder(requestId: RequestId, responder: PromptResponder | undefined): PromptResponder | undefined {
+    if (!responder || responder.privileged || responder.sender === undefined) return responder;
+    return this.#prompts.get(requestId)?.uiBlock?.confirmed?.members ? { ...responder, privileged: true } : responder;
+  }
 
   readonly #runConfirmedAction = Effect.fn("AttentionRegistry.runConfirmedAction")(function* (
     this: AttentionRegistry,

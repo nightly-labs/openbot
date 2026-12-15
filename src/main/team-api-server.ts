@@ -654,6 +654,7 @@ import { routeMcpSignIn } from "./team-api/route-mcp-sign-in";
 import { routeMcpSignInApp } from "./team-api/route-mcp-sign-in-app";
 import { routeMediaApprovalChoice } from "./team-api/route-media-approval-choice";
 import { routeMediaApprovalCredits } from "./team-api/route-media-approval-credits";
+import { routeMemberMessageStats } from "./team-api/route-member-message-stats";
 import { routeMemoryReview } from "./team-api/route-memory-review";
 import { routeMessageDelete } from "./team-api/route-message-delete";
 import { routeMessagePins } from "./team-api/route-message-pins";
@@ -959,7 +960,10 @@ export class TeamApiServer {
       serverAppearance: () => store.getIdentity()?.appearance ?? null,
       agents,
       layout: () => this.#options.sidebarLayout.getSnapshot(),
-      listChannels: (memberId) => this.#options.channels?.store.list(memberId) ?? [],
+      listChannels: (memberId, hiddenAgentIds) =>
+        this.#options.channels?.store.list(memberId, false, hiddenAgentIds) ?? [],
+      latestChannelPreview: (channelId, hiddenAgentIds) =>
+        this.#options.channels?.store.latestPreviewWithoutAgents(channelId, hiddenAgentIds) ?? null,
       pins: (memberId, hidden) => this.#options.sidebarPins?.snapshot(memberId, hidden).items ?? [],
       hiddenAgentIds: (member) =>
         new Set([
@@ -1942,6 +1946,12 @@ export class TeamApiServer {
       if (
         (await routeServerAudit(context, this.#options.serverAudit, this.#options.store.getIdentity()?.serverId)) ===
         "handled"
+      )
+        return;
+      if (
+        (await routeMemberMessageStats(context, this.#options.agents, (id) =>
+          this.#options.store.getMemberAccountId(id),
+        )) === "handled"
       )
         return;
       if (

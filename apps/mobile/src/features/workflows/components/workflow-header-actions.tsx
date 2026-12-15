@@ -1,6 +1,4 @@
 import { Stack } from "expo-router";
-import Check from "lucide-react-native/icons/check";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -12,6 +10,7 @@ import { useChromeGlass } from "@/shared/lib/chrome-glass";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check, EllipsisVertical } from "@/shared/ui/icons";
 
 export function AndroidBarIcon({ children }: { children: ReactNode }) {
   const glass = useChromeGlass({ shadow: false });

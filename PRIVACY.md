@@ -263,6 +263,13 @@ A script can send the data elsewhere under its own configuration.
 
 ## Agent and host usage
 
+For the commercial license reminder, the desktop and web apps ask each server you open for
+the number of messages you sent to agents and the date of the first message. The server
+identifies you from your session. The response contains no message text. The app keeps the
+counts, server IDs and first date in local storage for your account. It uses your email domain
+on the device to select the reminder date and message limit. Once the reminder appears, the app
+replaces these account records with a flag. It sends none of this usage data to the account service.
+
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
 database. Collection starts when this feature is installed. It does not import old provider
@@ -307,7 +314,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. Connector events name only the connector type,
+not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+reminder, how you close it, and whether you open or close the purchase dialog, select checkout
+or contact sales from the reminder. These events contain no message counts, message dates or email
+domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or
@@ -482,9 +492,10 @@ The local host also records how the agents are used:
   database, voice or network); the number of tasks over 200 ms in the app windows, and how long the
   windows waited before they handled a key press or a click (the windows count these and send no
   key, target or position); and the computer's memory and processor class, architecture, and whether
-  it is a server. Memory is rounded to 50 MB. Process IDs, program names, command lines and paths
-  are not sent. A day that ends while analytics is off is sent with the install ID, and is not sent
-when there is no install ID.
+  it is a server. The summary includes the 95th percentile and the largest sample of the used
+  JavaScript heap in the main process. The report excludes heap contents. Memory is rounded to 50 MB.
+  Process IDs, program names, command lines and paths are not sent. A day that ends while analytics
+  is off is sent with the install ID, and is not sent when there is no install ID.
 - **Startup time.** Once per start, the host sends how long the start took, rounded: until the
   window could show, until the services were ready, and until the workspace loaded; the name of the
   slowest startup step from a fixed list, and how long each step of that list took; and whether it was the first start since the computer
@@ -1423,10 +1434,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   cleanly sends one product analytics event: the phase, the previous app version, a coarse uptime
   class, the dump count, whether the computer slept or started again, and whether it is a server.
 - `~/Library/Application Support/OpenBot/logs/resources.ndjson` holds one line a minute: the memory
-  and CPU use of each OpenBot process group and provider id, the heap sizes and DOM node count of
-  the app windows, the main process delay and its phase, the number of
-  agent database statements, active turns and browser tabs. It holds no process IDs, program names,
-  command lines or paths. It is kept to two files of 1 MB each and is never sent.
+  and CPU use of each OpenBot process group and provider id, the used JavaScript heap size
+  of the main process, the heap sizes and DOM node count of the app windows, the main process delay
+  and its phase, the number of agent database statements, active turns and browser tabs. It holds
+  no process IDs, program names, command lines or paths. It is kept to two files of 1 MB each and is never sent.
   `~/Library/Application Support/OpenBot/openbot-resource-summary-v1.json` holds the totals of
   today and of the previous day for the daily analytics summary and the diagnostics export.
 - `~/Library/Application Support/OpenBot/logs/stall-profiles.ndjson` holds one line for a minute in
@@ -1891,7 +1902,7 @@ Network traffic can also occur when:
   [bug reports about the phone app](#bug-reports-about-the-phone-app)); the service refuses such a
   report without them. The service opens it as a public
   issue, or a comment on the issue that the agent chose, in the
-  `nightly-labs/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
+  `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
   the account, and the service stores nothing for it. When the user opens or uses the original
@@ -1942,7 +1953,7 @@ Network traffic can also occur when:
   OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
-  versions from `raw.githubusercontent.com/nightly-labs/openbot`. These requests contain no account, agent,
+  versions from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
   conversation or file data;
 - an agent shows a visual reply, an agent checks its page with `html_preview`, or a user opens an
   HTML attachment, shared file or workspace file in the file preview. The page is HTML that the
@@ -2400,10 +2411,16 @@ as a shared team inbox.
   matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
   a next step is an agent or a model, they go to that step's provider. An email output of a workflow
   sends mail, or saves a draft, through the mail server of the mailbox that it names.
-- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
-  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
-  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
-  the encrypted Team API connection. Agents cannot read or send mail through the Email page.
+- **Agents.** An agent of the server can list, search and read the mail of its mailboxes, change it
+  (read, star, tag, archive, move, trash), change its folders, tags, sorting rules, signatures and templates, and write mail. The mail that the agent reads goes to that agent's model provider, which can keep it in
+  its session history; known secrets are removed first. Attachments are saved in the agent's
+  workspace on the host only when the agent asks for them. An agent sends mail only after a person
+  presses Send on the email in the chat; otherwise it saves a draft on the mail server. The email
+  tools do not work in an external chat (Slack, Telegram, Discord) or for a message from one.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions, the workflow steps that
+  an owner or admin adds and the mail that an agent reads, OpenBot sends no mail content to its
+  account service, to Signal, to a provider or to analytics. On a joined server, the mail goes from
+  the server to the member's app over the encrypted Team API connection.
 
 ## Agent access
 
@@ -2477,7 +2494,7 @@ Review folders before deleting them and keep a backup of anything you need.
 
 ## Questions
 
-Use [GitHub Discussions](https://github.com/nightly-labs/openbot/discussions) for privacy questions.
+Use [GitHub Discussions](https://github.com/openbot-hub/openbot/discussions) for privacy questions.
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), without attaching
 credentials, conversations, or unrelated private files.
 

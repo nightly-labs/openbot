@@ -5,6 +5,7 @@ import { referenceChipClasses } from "@openbot/ui/reference-chip";
 import { usesTouchLayout } from "@openbot/ui/utils";
 import { createStaticAvatarSvg } from "../../bloub-avatar";
 import type { ComposerAgent, ComposerBrowserTab, ComposerMcpServer, ComposerSkill, ComposerThread } from "../../data";
+import { createStaticIcon } from "../../interface-icon";
 import type { TextValue } from "../../text";
 import { appendAttachmentReferenceVisual } from "./AttachmentReference";
 import { tabTitle } from "./composer-picker";
@@ -161,72 +162,11 @@ function updateSkillToken(token: HTMLSpanElement, skill: ComposerSkill, t: AppTr
   const iconWrap = document.createElement("span");
   iconWrap.className = referenceChipClasses.icon;
   iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.append(createChipGlyph("puzzle", PUZZLE_GLYPH));
+  iconWrap.append(createStaticIcon("puzzle"));
   const name = document.createElement("span");
   name.className = referenceChipClasses.name;
   name.textContent = skill.name;
   token.replaceChildren(iconWrap, name);
-}
-
-type GlyphShape = ["path" | "rect", Record<string, string>];
-
-const PUZZLE_GLYPH: GlyphShape[] = [
-  [
-    "path",
-    {
-      d: "M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z",
-    },
-  ],
-];
-
-const BLOCKS_GLYPH: GlyphShape[] = [
-  ["path", { d: "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" }],
-  ["rect", { x: "14", y: "2", width: "8", height: "8", rx: "1" }],
-];
-
-const TEXT_QUOTE_GLYPH: GlyphShape[] = [
-  ["path", { d: "M17 5H3" }],
-  ["path", { d: "M21 12H8" }],
-  ["path", { d: "M21 19H8" }],
-  ["path", { d: "M3 12v7" }],
-];
-
-const APP_WINDOW_GLYPH: GlyphShape[] = [
-  ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "2" }],
-  ["path", { d: "M10 4v4" }],
-  ["path", { d: "M2 8h20" }],
-  ["path", { d: "M6 4v4" }],
-];
-
-const SPLIT_GLYPH: GlyphShape[] = [
-  ["path", { d: "M16 3h5v5" }],
-  ["path", { d: "M8 3H3v5" }],
-  ["path", { d: "M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" }],
-  ["path", { d: "m15 9 6-6" }],
-];
-
-const GLYPH_ATTRIBUTES = {
-  width: "24",
-  height: "24",
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  "stroke-width": "2",
-  "stroke-linecap": "round",
-  "stroke-linejoin": "round",
-  "aria-hidden": "true",
-};
-
-function createChipGlyph(name: string, shapes: GlyphShape[]): SVGSVGElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [attribute, value] of Object.entries(GLYPH_ATTRIBUTES)) svg.setAttribute(attribute, value);
-  svg.setAttribute("class", `lucide lucide-icon lucide-${name} skill-chip-glyph`);
-  for (const [tag, attributes] of shapes) {
-    const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [attribute, value] of Object.entries(attributes)) shape.setAttribute(attribute, value);
-    svg.append(shape);
-  }
-  return svg;
 }
 
 export function createMcpToken(server: ComposerMcpServer, t: AppTranslate): HTMLSpanElement {
@@ -246,7 +186,7 @@ function updateMcpToken(token: HTMLSpanElement, server: ComposerMcpServer, t: Ap
   const iconWrap = document.createElement("span");
   iconWrap.className = referenceChipClasses.icon;
   iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.append(createChipGlyph("blocks", BLOCKS_GLYPH));
+  iconWrap.append(createStaticIcon("blocks"));
   const name = document.createElement("span");
   name.className = referenceChipClasses.name;
   name.textContent = server.name;
@@ -265,7 +205,7 @@ export function createQuoteToken(messageId: string, text: string, t: AppTranslat
   const iconWrap = document.createElement("span");
   iconWrap.className = referenceChipClasses.icon;
   iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.append(createChipGlyph("text-quote", TEXT_QUOTE_GLYPH));
+  iconWrap.append(createStaticIcon("text-quote"));
   const name = document.createElement("span");
   name.className = referenceChipClasses.name;
   name.textContent = text;
@@ -318,9 +258,7 @@ function updateReferenceToken(
   const iconWrap = document.createElement("span");
   iconWrap.className = referenceChipClasses.icon;
   iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.append(
-    kind === "tab" ? createChipGlyph("app-window", APP_WINDOW_GLYPH) : createChipGlyph("split", SPLIT_GLYPH),
-  );
+  iconWrap.append(createStaticIcon(kind === "tab" ? "app-window" : "split"));
   const nameElement = document.createElement("span");
   nameElement.className = referenceChipClasses.name;
   nameElement.textContent = name;

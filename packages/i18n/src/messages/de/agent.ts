@@ -52,6 +52,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} gelöscht",
   "agent.deleteUndo.action": "Rückgängig",
   "agent.screenAsk.title": "Zum Bildschirminhalt fragen",
+  "agent.screenAsk.welcome":
+    "Wähle in einer beliebigen App einen Bereich aus, etwa ein Diagramm oder eine Fehlermeldung. Tippe oder sprich deine Frage. Wenn du sie sendest, erhält dein Agent ein Bild nur von diesem Bereich.",
+  "agent.screenAsk.startSelection": "Bereich auswählen",
   "agent.screenAsk.select": "Klicke auf eine Markierung oder ziehe einen Bereich auf",
   "agent.screenAsk.question": "Frage zu diesem Bereich stellen…",
   "agent.screenAsk.reselect": "Anderen Bereich auswählen",

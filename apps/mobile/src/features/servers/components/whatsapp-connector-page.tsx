@@ -9,8 +9,6 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import UserRound from "lucide-react-native/icons/user-round";
-import UsersRound from "lucide-react-native/icons/users-round";
 import { Fragment } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -34,6 +32,7 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { UserRound, UsersRound } from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;

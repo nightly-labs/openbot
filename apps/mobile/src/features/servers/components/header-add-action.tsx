@@ -1,8 +1,8 @@
 import { Stack } from "expo-router";
-import Plus from "lucide-react-native/icons/plus";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { Plus } from "@/shared/ui/icons";
 
 export function HeaderAddAction({ label, onPress }: { label: string; onPress: () => void }) {
   const press = () => {

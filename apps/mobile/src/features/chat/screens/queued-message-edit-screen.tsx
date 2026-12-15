@@ -4,9 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ImagePlus from "lucide-react-native/icons/image-plus";
-import Paperclip from "lucide-react-native/icons/paperclip";
-import X from "lucide-react-native/icons/x";
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -23,6 +20,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { ImagePlus, Paperclip, X } from "@/shared/ui/icons";
 import {
   AttachmentThumbnail,
   localAttachmentPreview,

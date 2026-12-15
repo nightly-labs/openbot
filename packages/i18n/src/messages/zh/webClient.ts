@@ -50,6 +50,8 @@ export const messages = {
   "webClient.error.desktopOnly": "此操作仅在桌面应用中可用。",
   "webClient.voice.notSetUp":
     "此服务器尚未设置语音识别。服务器所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择模型。",
+  "webClient.voice.notUnderstood":
+    "OpenBot 没能听懂这段录音。请再说一次。如果反复出现，该服务器的所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择其他模型。",
   "webClient.settings.preferences.title": "偏好",
   "webClient.settings.preferences.description": "选择 OpenBot 在此浏览器中的语言和声音。",
   "webClient.error.checkConversation": "请先检查对话，再重新发送。",

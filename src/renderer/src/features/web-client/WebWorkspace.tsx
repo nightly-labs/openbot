@@ -111,6 +111,11 @@ import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-prot
 import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
@@ -281,6 +286,7 @@ import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
 import { actionToast } from "../../action-toast";
+import { useAgentPointer } from "../../agent-pointer";
 import { desktopAnalytics } from "../../analytics";
 import { collectThreadMessageMatches, formatMessageTime, toAgentMessage } from "../../app-message-projection";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
@@ -424,6 +430,7 @@ import {
   serverUpdateBadge,
   showServerUpdate,
 } from "../servers/server-update-flow";
+import { LicenseReminder } from "../settings/LicenseReminder";
 import { licenseContactUs, trackLicenseEvent } from "../settings/license-analytics";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
 import type { HostContextCompactionSizesCalls } from "../settings/provider-context-compaction-sizes";
@@ -1778,6 +1785,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const billingCalls = createWebBillingCalls(props.accountFetch);
   const billing = createBillingStore(() => billingCalls, billingOpen);
   const licenseCalls = createWebLicenseCalls(props.accountFetch);
+  async function readMemberMessageStats(serverId: string) {
+    if (!workspace.state.capabilities.includes(MEMBER_MESSAGE_STATS_CAPABILITY)) return null;
+    return hostRequest(serverId)("POST", MEMBER_MESSAGE_STATS_ROUTE, decodeMemberMessageStats, {});
+  }
   const license = createLicenseStore(() => licenseCalls, billingOpen, trackLicenseEvent);
   const referralCalls = createWebReferralCalls(props.accountFetch);
   const creditsCalls = createWebCreditsCalls(props.accountFetch);
@@ -2653,6 +2664,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const firstAgent = () => workspace.state.agentsLoaded && workspace.profiles().length === 0 && createSupported();
   const agentFormOpen = () => creating() || (firstAgent() && !channelOpen());
   const agentChatOpen = () => !tasksOpen() && !agentFormOpen() && !channelOpen() && !noHost() && !hostOffline();
+  useAgentPointer(() => (agentChatOpen() && !pageCovered() ? workspace.selected() : undefined));
   const [serverSetupChoices, setServerSetupChoices] = createSignal<Record<string, CreationPreference>>({});
   const serverSetupChoice = () => {
     const id = server()?.id;
@@ -4203,6 +4215,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         />
                       </Loading>
                     )}
+                  </Show>
+                  <Show when={!props.start && !props.billingReturn && !phone()}>
+                    <LicenseReminder
+                      accountId={props.accountId}
+                      email={props.accountEmail ?? ""}
+                      serverId={
+                        !loadingCover() && workspace.state.status === "online"
+                          ? (workspace.state.host?.hostId ?? "")
+                          : ""
+                      }
+                      readHistory={readMemberMessageStats}
+                      license={licenseCalls}
+                      billing={billingCalls}
+                      onContactUs={() => window.location.assign(HOSTED_SERVER_CONTACT_URL)}
+                    />
                   </Show>
                   <ServerPlanReminder
                     servers={servers()}

@@ -848,7 +848,7 @@ export const messages = {
   "server.update.path.container":
     "على مضيف Docker، اسحب صورة OpenBot الجديدة وأنشئ الحاوية مرة أخرى بأحجام البيانات نفسها. انتظر انتهاء العمل النشط أولًا. احتفظ بالأحجام الحالية للحفاظ على بياناتك.",
   "server.update.path.manual":
-    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/nightly-labs/openbot/releases. احتفظ ببيانات OpenBot الحالية.",
+    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/openbot-hub/openbot/releases. احتفظ ببيانات OpenBot الحالية.",
   "server.update.path.unavailable": "هذا إصدار تطوير. استخدم إصدارًا مثبّتًا من OpenBot للتحقق من وجود تحديثات.",
   "server.update.check": "التحقق من وجود تحديثات",
   "server.update.start": "التحديث عند الخمول",

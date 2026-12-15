@@ -48,6 +48,9 @@ export const messages = defineMessages("agent", {
   "agent.deleteUndo.title": "{name} deleted",
   "agent.deleteUndo.action": "Undo",
   "agent.screenAsk.title": "Ask about the screen",
+  "agent.screenAsk.welcome":
+    "Select part of any app, such as a chart or an error message. Type or say your question. When you send it, your agent gets an image of just that area.",
+  "agent.screenAsk.startSelection": "Select an area",
   "agent.screenAsk.select": "Click a highlight or drag to select an area",
   "agent.screenAsk.question": "Ask about this selection…",
   "agent.screenAsk.reselect": "Select another area",
