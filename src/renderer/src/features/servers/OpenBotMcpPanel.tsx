@@ -16,12 +16,12 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
+  ItemMedia,
   ItemTitle,
   SettingsSection,
 } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
-import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 
 export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp" | "listAgents">;
@@ -177,21 +177,25 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
     });
   }
-  function option(field: "agentIds" | "actions" | "selected", getId: () => string, title: () => JSX.Element) {
+  function grantCheckbox(field: "agentIds" | "actions" | "selected", id: string) {
     return (
-      <label for={`mcp-${field}-${getId()}`} class="mcp-grant-option">
-        <Checkbox
-          id={`mcp-${field}-${getId()}`}
-          checked={panel.draft[field].includes(getId())}
-          disabled={panel.busy}
-          onChange={(event) => {
-            const checked = event.currentTarget.checked;
-            const id = getId();
-            setPanel((s) => {
-              s.draft[field] = checked ? [...s.draft[field], id] : s.draft[field].filter((value) => value !== id);
-            });
-          }}
-        />
+      <Checkbox
+        id={`mcp-${field}-${id}`}
+        checked={panel.draft[field].includes(id)}
+        disabled={panel.busy}
+        onChange={(event) => {
+          const checked = event.currentTarget.checked;
+          setPanel((s) => {
+            s.draft[field] = checked ? [...s.draft[field], id] : s.draft[field].filter((value) => value !== id);
+          });
+        }}
+      />
+    );
+  }
+  function option(field: "actions" | "selected", id: string, title: () => string) {
+    return (
+      <label for={`mcp-${field}-${id}`} class="mcp-grant-option">
+        {grantCheckbox(field, id)}
         {title()}
       </label>
     );
@@ -395,7 +399,8 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             description={agentHint()}
             actions={
               <Show when={panel.state?.agents.length}>
-                <label class="mcp-grant-option" for="mcp-all-agents">
+                <label class="mcp-grant-option mcp-all-agents" for="mcp-all-agents">
+                  {t("server.mcp.selectAll")}
                   <Checkbox
                     id="mcp-all-agents"
                     checked={panel.draft.agentIds.length === panel.state?.agents.length}
@@ -407,29 +412,31 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                       });
                     }}
                   />
-                  {t("server.mcp.selectAll")}
                 </label>
               </Show>
             }
           >
-            <div class="mcp-grant-fields">
-              <For each={panel.state?.agents}>
-                {(agent) =>
-                  option(
-                    "agentIds",
-                    () => agent.id,
-                    () => (
-                      <>
-                        <span class="integrations-agent-face" data-size="sm" aria-hidden="true">
+            <Show when={panel.state?.agents.length}>
+              <ItemGroup class="settings-modal-card">
+                <For each={panel.state?.agents}>
+                  {(agent) => (
+                    <Item class="settings-modal-row mcp-agent-row">
+                      <ItemMedia>
+                        <span class="integrations-agent-face" data-size="md" aria-hidden="true">
                           <AgentAvatar agent={profiles().get(agent.id)} motion="idle" />
                         </span>
-                        {agent.name}
-                      </>
-                    ),
-                  )
-                }
-              </For>
-            </div>
+                      </ItemMedia>
+                      <ItemContent>
+                        <ItemTitle>
+                          <label for={`mcp-agentIds-${agent.id}`}>{agent.name}</label>
+                        </ItemTitle>
+                      </ItemContent>
+                      <ItemActions>{grantCheckbox("agentIds", agent.id)}</ItemActions>
+                    </Item>
+                  )}
+                </For>
+              </ItemGroup>
+            </Show>
           </SettingsSection>
           <SettingsSection
             title={t("server.mcp.permissions")}
@@ -450,15 +457,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             }
           >
             <div class="mcp-grant-fields">
-              <For each={permissions()}>
-                {(action) =>
-                  option(
-                    "actions",
-                    () => action,
-                    () => label(action),
-                  )
-                }
-              </For>
+              <For each={permissions()}>{(action) => option("actions", action, () => label(action))}</For>
             </div>
           </SettingsSection>
           <For each={panel.draft.actions}>
@@ -468,15 +467,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                 <Show when={choices().length}>
                   <SettingsSection title={label(action)}>
                     <div class="mcp-grant-fields">
-                      <For each={choices()}>
-                        {(item) =>
-                          option(
-                            "selected",
-                            () => item.id,
-                            () => item.name,
-                          )
-                        }
-                      </For>
+                      <For each={choices()}>{(item) => option("selected", item.id, () => item.name)}</For>
                     </div>
                   </SettingsSection>
                 </Show>

@@ -675,6 +675,24 @@
   overflow-wrap: anywhere;
 }
 
+.mcp-all-agents {
+  margin-inline-end: var(--openbot-space-4);
+}
+
+.mcp-agent-row {
+  position: relative;
+}
+
+.mcp-agent-row label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.mcp-agent-row:hover {
+  background: var(--openbot-hover);
+}
+
 .mcp-grant-buttons {
   flex-wrap: wrap;
   margin-top: var(--openbot-space-2);
