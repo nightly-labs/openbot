@@ -68,6 +68,12 @@ function renderStep(item: DynamicRecord): string | null {
 
 const CAPTURED_TURNS = 60;
 
+interface KeptStep {
+  readonly id: string | null;
+  readonly item: DynamicRecord;
+  readonly text: string;
+}
+
 export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(function* (
   client: AgentClient,
   threadId: string,
@@ -75,18 +81,27 @@ export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(
 ) {
   if (!client.readHistory) return yield* providerFailure(new Error("Provider history reader is unavailable."));
   const captured = new Map<string, string>();
-  let kept: string[] = [];
+  let kept: KeptStep[] = [];
   let size = 0;
   let omitted = 0;
   yield* client.readHistory({ threadId, items: "full" }, (fragment) =>
     providerSync(() => {
       for (const item of fragment.items) {
-        const step = renderStep(item);
-        if (!step) continue;
-        kept.push(step);
-        size += step.length + 1;
+        const id = getString(item, "id");
+        const index = id === null ? -1 : kept.findIndex((step) => step.id === id);
+        const earlier = kept[index];
+        const merged = earlier ? { ...earlier.item, ...item } : item;
+        const text = renderStep(merged);
+        if (!text) continue;
+        if (earlier) {
+          size += text.length - earlier.text.length;
+          kept[index] = { id, item: merged, text };
+        } else {
+          kept.push({ id, item: merged, text });
+          size += text.length + 1;
+        }
         while (size > TURN_LIMIT - 100 && kept.length) {
-          size -= (kept.shift()?.length ?? 0) + 1;
+          size -= (kept.shift()?.text.length ?? 0) + 1;
           omitted += 1;
         }
       }
@@ -97,7 +112,7 @@ export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(
             [
               "[work steps]",
               ...(omitted ? [`(${omitted} earlier steps left out)`] : []),
-              ...kept,
+              ...kept.map((step) => step.text),
               "[end work steps]",
             ].join("\n"),
           );
