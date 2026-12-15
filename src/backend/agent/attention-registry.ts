@@ -140,6 +140,7 @@ import {
   mcpElicitationQuestions,
   mcpElicitationResult,
   mcpToolCallConsent,
+  OWNER_DECISION_PROMPT_NOTE,
   promptQuestions,
   promptQuestionsProblem,
   promptResolution,
@@ -189,6 +190,10 @@ function closesForUserMessage(
     !pending.detached &&
     pending.responseKind !== "mcp-elicitation"
   );
+}
+
+function waitsForPrivilegedAnswer(pending: PendingPrompt): boolean {
+  return pending.uiBlock !== undefined && uiBlockHasPrivilegedAction(pending.uiBlock.spec);
 }
 
 function outlivesTurn(pending: PendingPrompt): boolean {
@@ -2959,22 +2964,27 @@ export class AttentionRegistry {
     );
   }
 
-  releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string): void {
+  releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string, privileged = true): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
       this.#routines.markRunningForTurn(turnId);
-      this.#closeForUserMessage(requestId, pending);
+      const keptForOwner =
+        !privileged &&
+        waitsForPrivilegedAnswer(pending) &&
+        this.#detachForLateAnswer(requestId, pending, OWNER_DECISION_PROMPT_NOTE);
+      if (!keptForOwner) this.#closeForUserMessage(requestId, pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
   }
 
-  closeDetachedForUserMessage(agentId: string, publicThreadId: string): void {
+  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
+      if (!privileged && waitsForPrivilegedAnswer(pending)) continue;
       if (!this.#closeForUserMessage(requestId, pending)) continue;
       this.#noteClosedPrompt(pending);
       changed = true;
@@ -3128,14 +3138,14 @@ export class AttentionRegistry {
         this.#detachPrompt(requestId, pending);
   }
 
-  #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
+  #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt, note?: string): boolean {
     const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
     if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
-    return target !== null && this.#detachPrompt(requestId, pending, target);
+    return target !== null && this.#detachPrompt(requestId, pending, target, note);
   }
 
-  #detachPrompt(requestId: RequestId, pending: PendingPrompt, target = pending.detach?.target): boolean {
+  #detachPrompt(requestId: RequestId, pending: PendingPrompt, target = pending.detach?.target, note?: string): boolean {
     if (this.#prompts.get(requestId) !== pending || !target) return false;
     clearTimeout(pending.detach?.timer);
     delete pending.detach;
@@ -3148,7 +3158,7 @@ export class AttentionRegistry {
           pending.id,
           pending.uiBlock?.apiKey
             ? apiKeyWaitingResult(pending.uiBlock.blockId)
-            : detachedPromptResult(pending.responseKind),
+            : detachedPromptResult(pending.responseKind, note),
         );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });

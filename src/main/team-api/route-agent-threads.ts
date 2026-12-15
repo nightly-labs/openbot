@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { agentAccessRank, agentThreadTitle } from "@openbot/contracts/ipc";
+import { agentAccessRank, agentThreadTitle, canAdministerServer } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   AGENT_ARCHIVED_THREADS_CAPABILITY,
@@ -172,6 +172,7 @@ export async function routeAgentThreadFiles(
           memberSender(member),
           undefined,
           context.fromChrome,
+          canAdministerServer(member.role),
         ),
       ),
     ),
@@ -205,7 +206,15 @@ export async function routeAgentThreadReplies(
     countSentMessage(
       context,
       body,
-      await runCauseEffect(tasks.sendMessage(message, memberSender(member), undefined, context.fromChrome)),
+      await runCauseEffect(
+        tasks.sendMessage(
+          message,
+          memberSender(member),
+          undefined,
+          context.fromChrome,
+          canAdministerServer(member.role),
+        ),
+      ),
     ),
   );
 }

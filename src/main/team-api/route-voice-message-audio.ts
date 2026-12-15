@@ -1,5 +1,6 @@
 import { agentHearsAudio } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { canAdministerServer } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import {
   VOICE_MESSAGE_AUDIO_CAPABILITY,
@@ -67,6 +68,7 @@ export async function routeVoiceMessageAudio(
           memberSender(member),
           isString(body.timezone) ? body.timezone : undefined,
           context.fromChrome,
+          canAdministerServer(member.role),
         ),
       ),
     ),

@@ -2315,9 +2315,10 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
-  sendMessage: (input, sender) =>
+  sendMessage: (input, sender, _timezone, _fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendMessage", input, sender);
+      record("sendMessagePrivileged", input.agentId, privileged);
       return {
         messageId: "message-voice",
         deliveries: [{ id: "delivery-voice", recipientAgentId: input.agentId, status: "queued", position: 1 }],
@@ -2726,9 +2727,10 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       closedAt: null,
     });
   },
-  sendMessage: (input, sender, _timezone, fromChrome) =>
+  sendMessage: (input, sender, _timezone, fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendTaskMessage", input, sender);
+      record("sendTaskMessagePrivileged", input.agentId, privileged);
       if (fromChrome) record("taskMessageFromChrome", input.agentId);
       return {
         messageId: "message-reply",
@@ -10175,6 +10177,22 @@ try {
         ]),
       [summary(sent), summary(audioOnly), voiceSends()],
     );
+    const privilegedBefore = callsOf("sendMessagePrivileged").length;
+    const ownerSent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: adaToken,
+      json: { agentId: "agent-ada", text: "", voiceRecordingDraftId: "draft-voice-owner" },
+      ...voiceV10,
+    });
+    check(
+      "a member's message cannot close a card that only the owner or an admin can answer, and the owner's can (#29282)",
+      ownerSent.status === 202 &&
+        isDeepStrictEqual(callsOf("sendMessagePrivileged").slice(privilegedBefore - 2), [
+          ["agent-ada", false],
+          ["agent-ada", false],
+          ["agent-ada", true],
+        ]),
+      [summary(ownerSent), callsOf("sendMessagePrivileged")],
+    );
     const missing = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
       token: bobToken,
       json: { agentId: "agent-none", text: "", voiceRecordingDraftId: "draft-voice" },
@@ -10205,7 +10223,7 @@ try {
         errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(viewOnly, 403, sourceText("error.team.agentViewOnly")) &&
         errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
-        voiceSends().length === 2,
+        voiceSends().length === 3,
       [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
     );
   }
@@ -12177,7 +12195,8 @@ try {
         field(sent.body, "messageId") === "message-reply" &&
         isDeepStrictEqual(sentInput, reply) &&
         isDynamicRecord(sentSender) &&
-        sentSender.id === bobId,
+        sentSender.id === bobId &&
+        isDeepStrictEqual(callsOf("sendTaskMessagePrivileged")[0], ["agent-ada", false]),
       [summary(sent), callsOf("sendTaskMessage")],
     );
     const extra = await call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
