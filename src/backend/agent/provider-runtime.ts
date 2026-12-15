@@ -900,7 +900,6 @@ export class ProviderRuntime implements ProviderPort {
       const skipLaunchers =
         skipUnusedLaunchers &&
         !choice.installedChosen &&
-        !this.#released.has(provider) &&
         !this.#launchersAllowed.has(provider) &&
         !(this.#hooks.isProviderReferenced ?? this.#hooks.isProviderAssigned)(provider);
       const { cli, passedOver } = yield* chooseInstalledFirst(
