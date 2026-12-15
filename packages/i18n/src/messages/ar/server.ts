@@ -1017,7 +1017,7 @@ export const messages = {
   "server.computer.approve.open": "فتح {target}",
   "server.computer.approve.screenshot": "التقاط لقطة شاشة للشاشة الرئيسية",
   "server.computer.approve.rename": "إعادة تسمية هذا الكمبيوتر إلى {name}",
-  "server.computer.approve.computerUse": "استخدام الماوس ولوحة المفاتيح وشاشة هذا الكمبيوتر: {tool}",
+  "server.computer.approve.computerUse": "استخدام الماوس ولوحة المفاتيح وشاشة هذا الكمبيوتر: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "رفض",
   "server.computer.approve.allow": "سماح",
   "server.computer.approve.always": "السماح دائمًا لهذا الوكيل",

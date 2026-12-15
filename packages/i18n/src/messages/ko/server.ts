@@ -893,7 +893,7 @@ export const messages = {
   "server.computer.approve.open": "{target} 열기",
   "server.computer.approve.screenshot": "주 디스플레이 스크린샷 찍기",
   "server.computer.approve.rename": "이 컴퓨터의 이름을 {name}(으)로 바꾸기",
-  "server.computer.approve.computerUse": "이 컴퓨터의 마우스, 키보드, 화면 사용: {tool}",
+  "server.computer.approve.computerUse": "이 컴퓨터의 마우스, 키보드, 화면 사용: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "거부",
   "server.computer.approve.allow": "허용",
   "server.computer.approve.always": "이 에이전트 항상 허용",

@@ -96,10 +96,12 @@ function ioFailure(cause: unknown, subject: string): ClientComputerFailed {
 
 const APPROVAL_TEXT_LIMIT = 1_500;
 const HIDDEN_FROM_APPROVAL = `The person must approve each action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters of a command, target, folder, path or written text, with no invisible control or format characters and no line breaks in a folder or path. Write a long text in parts with write_file and append: true, put a long command in a script file that way, then run the script.`;
+const COMPUTER_USE_HIDDEN_FROM_APPROVAL = `The person must approve each Computer Use action, and the approval request shows at most ${APPROVAL_TEXT_LIMIT} characters of its arguments, with no invisible control or format characters. Type a long text in parts with several type_text calls.`;
 
 function approvalText(command: ClientComputerCommand): string {
   if (command.kind === "run") return command.command;
   if (command.kind === "write_file") return command.text;
+  if (command.kind === "computer_use") return JSON.stringify(command.arguments);
   return command.kind === "open" ? command.target : "";
 }
 
@@ -588,9 +590,10 @@ export class ClientComputerClient {
       if (command.kind === "computer_use") {
         const computerUse = yield* self.#computerUseFor(serverId);
         const agent = self.#computerUseAgent(serverId, event);
+        const refused = computerUse.refusal(agent, command.tool);
+        if (refused !== null) return yield* refused;
         yield* self.#approve(serverId, event, deadline);
         if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
-        computerUse.begin(agent);
         return yield* computerUse.call(agent, command.tool, command.arguments);
       }
       yield* self.#approve(serverId, event, deadline);
@@ -622,11 +625,7 @@ export class ClientComputerClient {
       return this.#servers.access(serverId) === "full" || this.#allowed.get(serverId)?.has(event.agentId) === true;
     const computerUse = this.#computerUse;
     if (computerUse === null || computerUse.stopped(serverId, event.agentId)) return false;
-    return (
-      this.#servers.access(serverId) === "full" ||
-      this.#allowed.get(serverId)?.has(event.agentId) === true ||
-      computerUse.granted(serverId, event.agentId)
-    );
+    return this.#servers.access(serverId) === "full" || this.#allowed.get(serverId)?.has(event.agentId) === true;
   }
 
   #rename(name: string): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
@@ -648,7 +647,13 @@ export class ClientComputerClient {
     if (this.#preapproved(serverId, event)) return Effect.void;
     const decision = Effect.suspend(() => {
       if (this.#preapproved(serverId, event)) return Effect.succeed<ClientComputerApproval>("allow");
-      if (hiddenFromApproval(event.command)) return Effect.fail(failed("failed", HIDDEN_FROM_APPROVAL));
+      if (hiddenFromApproval(event.command))
+        return Effect.fail(
+          failed(
+            "failed",
+            event.command.kind === "computer_use" ? COMPUTER_USE_HIDDEN_FROM_APPROVAL : HIDDEN_FROM_APPROVAL,
+          ),
+        );
       if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
       return this.#askPerson(serverId, event, deadline);
     });

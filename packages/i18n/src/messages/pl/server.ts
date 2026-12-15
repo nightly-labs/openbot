@@ -921,7 +921,7 @@ export const messages = {
   "server.computer.approve.open": "Otwórz {target}",
   "server.computer.approve.screenshot": "Zrób zrzut ekranu głównego wyświetlacza",
   "server.computer.approve.rename": "Zmień nazwę tego komputera na {name}",
-  "server.computer.approve.computerUse": "Używaj myszy, klawiatury i ekranu tego komputera: {tool}",
+  "server.computer.approve.computerUse": "Używaj myszy, klawiatury i ekranu tego komputera: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Odrzuć",
   "server.computer.approve.allow": "Zezwól",
   "server.computer.approve.always": "Zawsze zezwalaj temu agentowi",

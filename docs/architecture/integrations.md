@@ -1227,9 +1227,13 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   the flag, because an older desktop cannot decode them. The desktop (`src/main/client-computer-use.ts`)
   sends the call through the tap socket of the agent session `remote:<serverId>:<agentId>`, so the
   member sees the agent cursor, the rim glow and the agent name and color (`agentColor` in the command
-  event) as for a local agent, and the tray "Stop" item stops it. After a Stop, each next call asks
-  again, also in "Full access" mode. The tools that change the driver, record the screen or start a
-  session are refused. A `get_window_state` picture is at most 1568 px on its long side and comes
+  event) as for a local agent. In "Ask" mode, "Allow" covers one call, and "Always allow this agent"
+  covers the agent until sharing stops. The approval shows the tool name and the arguments as JSON,
+  with the same 1,500-character and hidden-character limits as `run`. One agent's calls run one at a
+  time on its session. The tray "Stop" item stops the agent and ends its session; the next call
+  asks again, also after "Always" and in "Full access" mode. The tools that change the driver, record
+  the screen or start a session are refused with no question. When Computer Use stops on the desktop,
+  all sessions end. A `get_window_state` picture is at most 1568 px on its long side and comes
   back as a JPEG. The host waits 90 s for a `computer_use` command. The session ends after 5 minutes
   with no call, or when sharing stops. After it sends the tool list, the desktop sends one
   `list_windows` call to the driver in the background and discards the answer. The first full

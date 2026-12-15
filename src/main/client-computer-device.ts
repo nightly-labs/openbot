@@ -81,8 +81,12 @@ function approvalDetail(t: AppTranslate, command: ClientComputerCommand): string
     case "rename":
       return t("server.computer.approve.rename", { name: command.name });
     case "computer_use":
+      return t("server.computer.approve.computerUse", {
+        tool: command.tool,
+        arguments: JSON.stringify(command.arguments),
+      });
     case "computer_tools":
-      return t("server.computer.approve.computerUse", { tool: command.tool ?? "" });
+      return t("server.computer.approve.computerUse", { tool: command.tool ?? "", arguments: "" });
   }
 }
 

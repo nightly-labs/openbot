@@ -890,7 +890,8 @@ export const messages = {
   "server.computer.approve.open": "Ouvrir {target}",
   "server.computer.approve.screenshot": "Faire une capture de l’écran principal",
   "server.computer.approve.rename": "Renommer cet ordinateur en {name}",
-  "server.computer.approve.computerUse": "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}",
+  "server.computer.approve.computerUse":
+    "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Refuser",
   "server.computer.approve.allow": "Autoriser",
   "server.computer.approve.always": "Toujours autoriser cet agent",

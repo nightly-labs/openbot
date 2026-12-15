@@ -879,7 +879,7 @@ export const messages = {
   "server.computer.approve.open": "開啟 {target}",
   "server.computer.approve.screenshot": "擷取主顯示器的截圖",
   "server.computer.approve.rename": "將這台電腦重新命名為 {name}",
-  "server.computer.approve.computerUse": "使用這台電腦的滑鼠、鍵盤和螢幕：{tool}",
+  "server.computer.approve.computerUse": "使用這台電腦的滑鼠、鍵盤和螢幕：{tool}\n\n{arguments}",
   "server.computer.approve.deny": "不允許",
   "server.computer.approve.allow": "允許",
   "server.computer.approve.always": "始終允許該助手",

@@ -948,7 +948,7 @@ export const messages = {
   "server.computer.approve.open": "פתיחת {target}",
   "server.computer.approve.screenshot": "צילום מסך של התצוגה הראשית",
   "server.computer.approve.rename": "שינוי שם המחשב הזה ל-{name}",
-  "server.computer.approve.computerUse": "שימוש בעכבר, במקלדת ובמסך של המחשב הזה: {tool}",
+  "server.computer.approve.computerUse": "שימוש בעכבר, במקלדת ובמסך של המחשב הזה: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "דחייה",
   "server.computer.approve.allow": "אישור",
   "server.computer.approve.always": "אישור תמיד לסוכן הזה",

@@ -871,7 +871,7 @@ export const messages = {
   "server.computer.approve.open": "{target} を開く",
   "server.computer.approve.screenshot": "メインディスプレイのスクリーンショットを撮る",
   "server.computer.approve.rename": "このコンピューターの名前を {name} に変更する",
-  "server.computer.approve.computerUse": "このコンピューターのマウス、キーボード、画面を使う: {tool}",
+  "server.computer.approve.computerUse": "このコンピューターのマウス、キーボード、画面を使う: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "拒否",
   "server.computer.approve.allow": "許可",
   "server.computer.approve.always": "このエージェントを常に許可",

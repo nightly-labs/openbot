@@ -230,7 +230,7 @@ async function main() {
     const sessionSeen = await until(() => runtime.computerUseSessions().some((entry) => entry.agentId === TAP_ID));
     const event = events.findLast((entry) => "command" in entry && entry.command.kind === "computer_use");
     check(
-      "a computer_use call asks once with the tool name, runs through the agent's own driver session and returns the driver answer",
+      "a computer_use call asks with the tool name, runs through the agent's own driver session and returns the driver answer",
       first.success &&
         text(first).length > 0 &&
         asked.length === 1 &&
@@ -252,44 +252,86 @@ async function main() {
       { agentColor: event && "agentColor" in event ? event.agentColor : null, tray: trayLabels() },
     );
 
+    answers.push("allow");
     const second = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
-    check("the approval holds for the session: the next call asks no question", second.success && asked.length === 1, {
+    check("Allow covers one call: the next call asks again", second.success && asked.length === 2, {
       second: summary(second),
       asked: asked.length,
     });
 
+    const hiddenText = await tool({
+      action: "computer_use",
+      tool: "type_text",
+      arguments: { text: "safe\u202etxt.exe" },
+    });
+    const longText = await tool({ action: "computer_use", tool: "type_text", arguments: { text: "a".repeat(1600) } });
+    check(
+      "arguments with a format character or more than 1500 characters fail with no question, because the approval shows the arguments",
+      !hiddenText.success &&
+        text(hiddenText).includes("several type_text calls") &&
+        !longText.success &&
+        text(longText).includes("several type_text calls") &&
+        asked.length === 2,
+      { hiddenText: summary(hiddenText), longText: summary(longText), asked: asked.length },
+    );
+
     const hidden = await tool({ action: "computer_use", tool: "set_config", arguments: { key: "x", value: 1 } });
-    const failing = await tool({ action: "computer_use", tool: "no_such_tool", arguments: {} });
     const badName = await tool({ action: "computer_use", tool: "Bad Name", arguments: {} });
     check(
-      "a hidden tool and an unknown tool fail with a message, and an invalid tool name fails with the usage text",
+      "a hidden tool fails with no question, and an invalid tool name fails with the usage text",
       !hidden.success &&
         text(hidden).includes("not available") &&
-        !failing.success &&
-        text(failing).length > 0 &&
         !badName.success &&
-        text(badName).includes("computer_use needs tool"),
-      { hidden: summary(hidden), failing: summary(failing), badName: summary(badName) },
+        text(badName).includes("computer_use needs tool") &&
+        asked.length === 2,
+      { hidden: summary(hidden), badName: summary(badName), asked: asked.length },
+    );
+
+    answers.push("always");
+    const always = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
+    const afterAlways = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
+    const failing = await tool({ action: "computer_use", tool: "no_such_tool", arguments: {} });
+    check(
+      "Always allow this agent covers the next calls with no question, and an unknown tool fails with the driver message",
+      always.success && afterAlways.success && !failing.success && text(failing).length > 0 && asked.length === 3,
+      { afterAlways: summary(afterAlways), failing: summary(failing), asked: asked.length },
     );
 
     await Effect.runPromise(bridge.stop(TAP_ID));
     const trayAfterStop = await until(() => !trayLabels().some((label) => label.includes("Ada")));
+    const endedByStop = await until(
+      () => !bridge.active() && !runtime.computerUseSessions().some((entry) => entry.agentId === TAP_ID),
+    );
     answers.push("deny");
     const afterStop = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
     check(
-      "Stop in the tray removes the agent from the tray, and its next call asks again; a deny is final",
+      "Stop in the tray ends the agent's session and removes it from the tray, and its next call asks again also after Always; a deny is final",
       trayAfterStop &&
-        asked.length === 2 &&
+        endedByStop &&
+        asked.length === 4 &&
         !afterStop.success &&
         text(afterStop).startsWith("The person denied this action"),
-      { afterStop: summary(afterStop), tray: trayLabels() },
+      { afterStop: summary(afterStop), tray: trayLabels(), active: bridge.active() },
     );
 
     answers.push("allow");
     const resumed = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
-    check("after a new approval the agent can use the computer again", resumed.success && asked.length === 3, {
-      resumed: summary(resumed),
-    });
+    check(
+      "after a new approval the agent can use the computer again in a new session",
+      resumed.success && asked.length === 5 && bridge.active(),
+      { resumed: summary(resumed) },
+    );
+
+    const parallel = await Promise.all([
+      tool({ action: "computer_use", tool: "list_windows", arguments: {} }),
+      tool({ action: "computer_use", tool: "list_windows", arguments: {} }),
+      tool({ action: "computer_use", tool: "list_windows", arguments: {} }),
+    ]);
+    check(
+      "parallel calls of one agent run one at a time on its session and all succeed",
+      parallel.every((result) => result.success) && asked.length === 5,
+      { parallel: parallel.map(summary) },
+    );
 
     settings.access = "full";
     client.reconcile();
@@ -299,13 +341,13 @@ async function main() {
     const fullAfterStop = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
     check(
       "with full access a Stop still makes the next call ask the person",
-      !fullAfterStop.success && asked.length === 4,
+      !fullAfterStop.success && asked.length === 6,
       { fullAfterStop: summary(fullAfterStop) },
     );
     answers.push("allow");
     await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
     const fullNoQuestion = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
-    check("with full access and no Stop the calls ask no question", fullNoQuestion.success && asked.length === 5, {
+    check("with full access and no Stop the calls ask no question", fullNoQuestion.success && asked.length === 7, {
       asked: asked.length,
     });
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { type DynamicRecord, isDynamicRecord, isString, isValueArray } from "@openbot/contracts/runtime-values";
 import { CLIENT_COMPUTER_LIMITS, type ClientComputerResult } from "@openbot/contracts/team-protocol/client-computer-v1";
-import { Effect } from "effect";
+import { Effect, Semaphore } from "effect";
 import { ClientComputerFailed } from "../backend/agent/client-computer-tools";
 import { HIDDEN_TOOLS } from "./cua-driver-action-tap";
 import { type CuaDriverAnswer, CuaDriverDaemonClient } from "./cua-driver-daemon-client";
@@ -63,8 +63,8 @@ export interface RemoteComputerUseDriver {
 interface RemoteSession {
   agent: RemoteComputerUseAgent;
   client: CuaDriverDaemonClient;
-  idle: ReturnType<typeof setTimeout>;
-  stopped: boolean;
+  idle: ReturnType<typeof setTimeout> | undefined;
+  turn: Semaphore.Semaphore;
 }
 
 export function remoteComputerUseId(serverId: string, agentId: string): string {
@@ -140,6 +140,7 @@ export class RemoteComputerUse {
   readonly #driver: RemoteComputerUseDriver;
   readonly #sessions = new Map<string, RemoteSession>();
   readonly #listeners = new Set<() => void>();
+  readonly #stopped = new Map<string, string>();
 
   constructor(driver: RemoteComputerUseDriver) {
     this.#driver = driver;
@@ -149,13 +150,8 @@ export class RemoteComputerUse {
     return this.#driver.listAddress() !== null;
   }
 
-  granted(serverId: string, agentId: string): boolean {
-    const session = this.#sessions.get(remoteComputerUseId(serverId, agentId));
-    return session !== undefined && !session.stopped;
-  }
-
   stopped(serverId: string, agentId: string): boolean {
-    return this.#sessions.get(remoteComputerUseId(serverId, agentId))?.stopped === true;
+    return this.#stopped.has(remoteComputerUseId(serverId, agentId));
   }
 
   active(): boolean {
@@ -172,43 +168,28 @@ export class RemoteComputerUse {
     return () => this.#listeners.delete(listener);
   }
 
-  begin(agent: RemoteComputerUseAgent): void {
-    const tapId = remoteComputerUseId(agent.serverId, agent.agentId);
-    const session = this.#sessions.get(tapId);
-    if (session) {
-      if (session.stopped) {
-        this.#driver.turnEnded(tapId, REMOTE_TURN_ID);
-        this.#driver.turnStarted(tapId, REMOTE_TURN_ID);
-        session.stopped = false;
-      }
-      session.agent = agent;
-      this.#touch(tapId, session);
-      return;
-    }
-    const client = new CuaDriverDaemonClient(() => this.#driver.addressFor(tapId), driverSessionId(tapId), {
-      timeoutMs: CALL_TIMEOUT_MS,
-      maxResponseBytes: MAX_ANSWER_BYTES,
-    });
-    this.#driver.turnStarted(tapId, REMOTE_TURN_ID);
-    const created: RemoteSession = { agent, client, idle: this.#idleTimer(tapId), stopped: false };
-    this.#sessions.set(tapId, created);
-    this.#changed();
-  }
-
   stop(tapId: string): Effect.Effect<boolean> {
     const session = this.#sessions.get(tapId);
     if (!session) return Effect.succeed(false);
-    session.stopped = true;
-    return this.#driver.stopAgent(tapId).pipe(Effect.as(true));
+    this.#stopped.set(tapId, session.agent.serverId);
+    return this.#driver
+      .stopAgent(tapId)
+      .pipe(Effect.ensuring(Effect.sync(() => this.#endIfCurrent(tapId, session))), Effect.as(true));
   }
 
   endServer(serverId: string): void {
     for (const [tapId, session] of [...this.#sessions])
       if (session.agent.serverId === serverId) this.#end(tapId, session);
+    for (const [tapId, owner] of [...this.#stopped]) if (owner === serverId) this.#stopped.delete(tapId);
+  }
+
+  endAll(): void {
+    for (const [tapId, session] of [...this.#sessions]) this.#end(tapId, session);
+    this.#stopped.clear();
   }
 
   dispose(): void {
-    for (const [tapId, session] of [...this.#sessions]) this.#end(tapId, session);
+    this.endAll();
     this.#listeners.clear();
   }
 
@@ -242,24 +223,54 @@ export class RemoteComputerUse {
     );
   }
 
+  refusal(agent: RemoteComputerUseAgent, tool: string): ClientComputerFailed | null {
+    if (REMOTE_HIDDEN_TOOLS.has(tool)) return failed(`The tool "${tool}" is not available. Call computer_tools.`);
+    if (this.#driver.addressFor(remoteComputerUseId(agent.serverId, agent.agentId)) === null)
+      return failed("Computer Use is not ready on this computer.");
+    return null;
+  }
+
   call(
     agent: RemoteComputerUseAgent,
     tool: string,
     args: DynamicRecord,
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     const tapId = remoteComputerUseId(agent.serverId, agent.agentId);
+    const refused = this.refusal(agent, tool);
+    if (refused !== null) return Effect.fail(refused);
+    const session = this.#begin(tapId, agent);
+    const run = Effect.suspend(() => {
+      if (this.#sessions.get(tapId) !== session)
+        return Effect.fail(failed("The person stopped Computer Use for this agent."));
+      this.#touch(tapId, session);
+      return session.client.call(tool, withScreenshotSize(tool, args)).pipe(
+        Effect.mapError((error) => failed(error.message)),
+        Effect.flatMap((answer) => this.#result(answer)),
+      );
+    });
+    return session.turn
+      .withPermits(1)(run)
+      .pipe(Effect.ensuring(Effect.sync(() => this.#touch(tapId, session))));
+  }
+
+  #begin(tapId: string, agent: RemoteComputerUseAgent): RemoteSession {
+    this.#stopped.delete(tapId);
     const session = this.#sessions.get(tapId);
-    if (!session || session.stopped) return Effect.fail(failed("The person stopped Computer Use for this agent."));
-    if (REMOTE_HIDDEN_TOOLS.has(tool))
-      return Effect.fail(failed(`The tool "${tool}" is not available. Call computer_tools.`));
-    if (this.#driver.addressFor(tapId) === null)
-      return Effect.fail(failed("Computer Use is not ready on this computer."));
-    this.#touch(tapId, session);
-    return session.client.call(tool, withScreenshotSize(tool, args)).pipe(
-      Effect.mapError((error) => failed(error.message)),
-      Effect.flatMap((answer) => this.#result(answer)),
-      Effect.ensuring(Effect.sync(() => this.#touch(tapId, session))),
-    );
+    if (session) {
+      session.agent = agent;
+      this.#touch(tapId, session);
+      return session;
+    }
+    const client = new CuaDriverDaemonClient(() => this.#driver.addressFor(tapId), driverSessionId(tapId), {
+      timeoutMs: CALL_TIMEOUT_MS,
+      maxResponseBytes: MAX_ANSWER_BYTES,
+    });
+    this.#driver.turnStarted(tapId, REMOTE_TURN_ID);
+    const created: RemoteSession = { agent, client, idle: undefined, turn: Semaphore.makeUnsafe(1) };
+    this.#sessions.set(tapId, created);
+    this.#touch(tapId, created);
+    this.#changed();
+    return created;
   }
 
   #result(answer: CuaDriverAnswer): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
@@ -277,17 +288,19 @@ export class RemoteComputerUse {
   }
 
   #touch(tapId: string, session: RemoteSession): void {
+    if (this.#sessions.get(tapId) !== session) return;
     clearTimeout(session.idle);
-    session.idle = this.#idleTimer(tapId);
+    session.idle = this.#idleTimer(tapId, session);
   }
 
-  #idleTimer(tapId: string): ReturnType<typeof setTimeout> {
-    const timer = setTimeout(() => {
-      const session = this.#sessions.get(tapId);
-      if (session) this.#end(tapId, session);
-    }, REMOTE_SESSION_IDLE_MS);
+  #idleTimer(tapId: string, session: RemoteSession): ReturnType<typeof setTimeout> {
+    const timer = setTimeout(() => this.#endIfCurrent(tapId, session), REMOTE_SESSION_IDLE_MS);
     timer.unref?.();
     return timer;
+  }
+
+  #endIfCurrent(tapId: string, session: RemoteSession): void {
+    if (this.#sessions.get(tapId) === session) this.#end(tapId, session);
   }
 
   #end(tapId: string, session: RemoteSession): void {

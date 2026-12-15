@@ -4915,7 +4915,10 @@ export async function createApplicationServices({
   );
   remoteServers.on("changed", clientComputerClient.reconcile);
   remoteServers.on("clientComputerCommand", clientComputerClient.receive);
-  const stopComputerUseReconcile = cuaDriver.onMcpServerChanged(clientComputerClient.reconcile);
+  const stopComputerUseReconcile = cuaDriver.onMcpServerChanged(() => {
+    if (!remoteComputerUse.available()) remoteComputerUse.endAll();
+    clientComputerClient.reconcile();
+  });
   clientComputerClient.reconcile();
   teardown.push(TEARDOWN_ORDER.computerSharing, "the shared computer of this member", () => {
     remoteServers.off("changed", clientComputerClient.reconcile);
