@@ -162,6 +162,7 @@ export class AgentTasks implements TaskLanes {
   readonly #hooks: AgentTasksHooks;
   readonly #progress = new Map<string, string>();
   readonly #naming = new Set<string>();
+  readonly #removing = new Set<string>();
   readonly #stoppedTurns = new Map<string, string>();
   readonly #userStops = new Map<string, string>();
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
@@ -240,6 +241,7 @@ export class AgentTasks implements TaskLanes {
   requireOpen(agentId: string, taskId: string): AgentThreadRecord {
     const task = this.#store.task(taskId);
     if (!task || task.agentId !== agentId) throw new Error(sourceText("error.backend.threadNotFound"));
+    this.#requireNotRemoving(taskId);
     if (task.closedAt !== null) throw new Error(sourceText("error.backend.threadArchived"));
     this.#conversation.registerTaskThread(agentId, task.threadId);
     return task;
@@ -559,10 +561,24 @@ export class AgentTasks implements TaskLanes {
   }
 
   reopen(task: AgentThreadRecord): void {
+    this.#requireNotRemoving(task.taskId);
     if (task.closedAt !== null) this.#requireRoom(task.agentId);
     this.#store.reopen(task.taskId);
     this.#conversation.registerTaskThread(task.agentId, task.threadId);
     this.changed(task.agentId);
+  }
+
+  reserveRemoval(taskId: string): void {
+    this.#requireNotRemoving(taskId);
+    this.#removing.add(taskId);
+  }
+
+  releaseRemoval(taskId: string): void {
+    this.#removing.delete(taskId);
+  }
+
+  #requireNotRemoving(taskId: string): void {
+    if (this.#removing.has(taskId)) throw new Error(sourceText("error.backend.threadStillRunning"));
   }
 
   turnEnd(taskId: string): Effect.Effect<void> {

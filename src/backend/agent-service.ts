@@ -8170,6 +8170,86 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#drain.scheduleDrain(task.agentId);
   }).bind(this);
 
+  #idleTask(input: AgentTaskInput): AgentThreadRecord {
+    const task = this.#tasks.require(input.agentId, input.taskId);
+    const attention = this.#attention.pendingAttention();
+    const pending = [...attention.prompts, ...attention.approvals, ...attention.takeovers].some(
+      (request) => request.agentId === task.agentId && request.threadId === task.threadId,
+    );
+    const waiting = this.#waits
+      .list(task.agentId)
+      .waits.some((wait) => this.#mailbox.taskIdForDelivery(wait.requestMessageId) === task.taskId);
+    if (
+      pending ||
+      waiting ||
+      this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId ||
+      this.#store.database.readActiveTurnId(task.agentId, task.threadId) ||
+      this.#mailbox.taskStillWorks(task.agentId, task.taskId) ||
+      this.#mailbox.taskBusy(task.agentId, task.taskId) ||
+      this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length > 0
+    )
+      throw new Error(sourceText("error.backend.threadStillRunning"));
+    return task;
+  }
+
+  readonly archiveIdleTask = Effect.fn("AgentService.archiveIdleTask")(function* (
+    this: AgentService,
+    input: AgentTaskInput,
+  ): Effect.fn.Return<void, AgentLifecycleFailed> {
+    const task = yield* lifecycleStep("archive idle task", () => {
+      const found = this.#idleTask(input);
+      this.#tasks.close(found);
+      return found;
+    });
+    yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
+  }).bind(this);
+
+  readonly deleteIdleTask = Effect.fn("AgentService.deleteIdleTask")(function* (
+    this: AgentService,
+    input: AgentTaskInput,
+  ): Effect.fn.Return<void, AgentLifecycleFailed> {
+    const { task, wasOpen } = yield* lifecycleStep("prepare idle task deletion", () => {
+      const found = this.#idleTask(input);
+      this.#tasks.reserveRemoval(found.taskId);
+      const wasOpen = found.closedAt === null;
+      try {
+        if (wasOpen) this.#tasks.close(found);
+      } catch (error) {
+        this.#tasks.releaseRemoval(found.taskId);
+        throw error;
+      }
+      return { task: found, wasOpen };
+    });
+    let deleted = false;
+    yield* Effect.gen(
+      function* (this: AgentService) {
+        yield* this.#memoryReview.forgetThread(task.agentId, task.threadId);
+        yield* lifecycleStep("check idle task", () => this.#idleTask(input));
+        yield* this.#mailbox
+          .deleteTaskMessages(task.agentId, task.taskId)
+          .pipe(Effect.mapError(({ cause }) => new AgentLifecycleFailed({ operation: "delete task messages", cause })));
+        yield* lifecycleStep("check idle task", () => this.#idleTask(input));
+        yield* this.#forgetExecutionThread(task.threadId);
+        yield* lifecycleStep("delete idle task", () => {
+          this.#idleTask(input);
+          this.#tasks.delete(task);
+        });
+        deleted = true;
+        this.#messagePins.messagesDeleted(task.agentId);
+        this.#browser.unshareThread(task.threadId);
+        this.#drain.scheduleDrain(task.agentId);
+      }.bind(this),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#tasks.releaseRemoval(task.taskId);
+          if (!deleted && wasOpen && this.#tasks.has(task.agentId, task.taskId))
+            this.#tasks.reopen(this.#tasks.require(task.agentId, task.taskId));
+        }),
+      ),
+    );
+  }).bind(this);
+
   reopenTask(input: AgentTaskInput): void {
     this.#tasks.reopen(this.#tasks.require(input.agentId, input.taskId));
     this.#drain.scheduleDrain(input.agentId);
