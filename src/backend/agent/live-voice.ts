@@ -41,13 +41,13 @@ const CALL_NOT_FOUND = /\bstatus 404\b[\s\S]*(?:\/realtime\/calls\b|\brealtime w
 const FORBIDDEN = /^(?=[\s\S]*\brealtime\b)[\s\S]*(?:\bstatus 403\b|\b403 Forbidden\b)/;
 const CONNECTION_LOST =
   /^(?![\s\S]*\bcontent_filter\b)(?:[\s\S]*\bstream disconnected before completion\b|transport_closed$)/;
-const VERBATIM_BYTES = 600;
+const VERBATIM_CHARACTERS = 600;
 const SPEECH_LIMIT_BYTES = 4_000;
 const LINK_WITH_URL = /(?<!!)\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/gu;
 const SUMMARY_RULES =
   "Give the key facts and any important limits in two short sentences in the language of the answer. " +
-  "Use plain sentences without links, lists, formatting or code. Never add or change a fact. " +
-  "End by saying that the full answer is in the chat.";
+  "Use plain sentences without links, lists, formatting or code. Never add or change a fact.";
+const CHAT_REMINDER = "End by saying that the full answer is in the chat.";
 const VOICE_ROUTING =
   "You are the voice of an OpenBot agent. The backend agent has the user's chat, memory, files and tools. " +
   "Listen to the complete turn before responding. Never talk over the user. A short pause or an extra instruction about how to answer is part of the same request. Act on it only once. " +
@@ -70,7 +70,7 @@ const QUEUED_NOTICE =
   "You hear the answer when the agent finishes.";
 const LONG_ANSWER_FALLBACK = "The agent gave a long answer. It is in the chat.";
 const summaryPrompt = (answer: string) =>
-  `A voice says your reply aloud. ${SUMMARY_RULES} Reply with the summary only.\n\nAnswer:\n${answer}`;
+  `A voice says your reply aloud. ${SUMMARY_RULES} ${CHAT_REMINDER} Reply with the summary only.\n\nAnswer:\n${answer}`;
 const RELAY_DELEGATION = /<realtime_delegation>\s*(?:<source>[^<]*<\/source>\s*)?<input>([^<]*)<\/input>/g;
 const RELAY_CONTEXT = /^(?:# AGENTS\.md instructions|<[A-Za-z_]+(?: [A-Za-z_]+)?>)/;
 
@@ -81,9 +81,11 @@ function relayRequest(text: string): string {
   return inputs.at(-1) || (RELAY_CONTEXT.test(text) ? "" : text);
 }
 
+const characterCount = (text: string) => Array.from(text).length;
+
 function shortAnswer(text: string): string | null {
-  const short = Buffer.byteLength(text) <= VERBATIM_BYTES;
-  if (!short && (!text.includes("](http") || Buffer.byteLength(text.replace(LINK_WITH_URL, "$1")) > VERBATIM_BYTES))
+  const short = characterCount(text) <= VERBATIM_CHARACTERS;
+  if (!short && (!text.includes("](http") || characterCount(text.replace(LINK_WITH_URL, "$1")) > VERBATIM_CHARACTERS))
     return null;
   const speech = speechTextFromMarkdown(text);
   if (!speech) return short ? text : null;
@@ -178,7 +180,9 @@ interface SpokenLine {
 }
 
 function speechInput({ label, text }: SpokenLine): string {
-  return label ? `${label}: ${JSON.stringify(text)}` : text;
+  if (!label) return text;
+  const quoted = `${label}: ${JSON.stringify(text)}`;
+  return label === "Long answer" ? `${quoted} ${CHAT_REMINDER}` : quoted;
 }
 
 interface DeliveryUpdates {
