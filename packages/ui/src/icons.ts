@@ -7,6 +7,7 @@ export {
   ArrowRightToLine,
   ArrowUp,
   ArrowUpRight,
+  ArrowUpToLine,
   Check,
   CheckCheck,
   ChevronDown,

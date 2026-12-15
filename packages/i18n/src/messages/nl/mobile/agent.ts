@@ -11,6 +11,7 @@ export const messages = {
     "Opgeslagen waarde {value} is niet beschikbaar. Kies een andere waarde of herstel deze.",
   "mobile.agent.session.pending": "Wijzigingen gelden vanaf de volgende beurt.",
   "mobile.agent.pin.pin": "Vastzetten",
+  "mobile.agent.pin.pinToTop": "Bovenaan vastzetten",
   "mobile.agent.pin.unpin": "Losmaken",
   "mobile.agent.pin.pinInFolder": "Vastzetten in map",
   "mobile.agent.pin.unpinFromFolder": "Losmaken uit map",

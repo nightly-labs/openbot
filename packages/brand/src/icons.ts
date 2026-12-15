@@ -63,6 +63,10 @@ export const ArrowUp: readonly IconShape[] = [["path", { "data-icon-motion": "up
 export const ArrowUpRight: readonly IconShape[] = [
   ["path", { "data-icon-motion": "launch", d: "M4.5 15.5l11-11m-10 0h10v10" }],
 ];
+export const ArrowUpToLine: readonly IconShape[] = [
+  ["path", { d: "M3 3h14" }],
+  ["path", { "data-icon-motion": "up", d: "M10 17V7m-5 5 5-5 5 5" }],
+];
 export const AtSign: readonly IconShape[] = [
   ["circle", { cx: "10", cy: "10", r: "3.5" }],
   [

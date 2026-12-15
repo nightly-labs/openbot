@@ -19,6 +19,8 @@ export const ArrowDown = /*#__PURE__*/ interfaceIcon("arrow-down", () => drawIco
 
 export const ArrowUp = /*#__PURE__*/ interfaceIcon("arrow-up", () => drawIcon(shapes.ArrowUp));
 
+export const ArrowUpToLine = /*#__PURE__*/ interfaceIcon("arrow-up-to-line", () => drawIcon(shapes.ArrowUpToLine));
+
 export const ArrowUpRight = /*#__PURE__*/ interfaceIcon("arrow-up-right", () => drawIcon(shapes.ArrowUpRight));
 
 export const ArrowRightToLine = /*#__PURE__*/ interfaceIcon("arrow-right-to-line", () =>
