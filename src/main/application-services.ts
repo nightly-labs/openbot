@@ -374,9 +374,12 @@ import { LicenseDesktopService } from "./license-service";
 import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
+import { LINUX_DESKTOP_APP_ID } from "./linux-desktop-entry";
 import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
+import { takePortalScreenshot } from "./linux-screenshot-portal";
 import {
   aboveAppsWindowKind,
+  inWaylandSession,
   ozonePlatformArguments,
   setAboveAppsXWayland,
   waylandLayerShellAvailable,
@@ -1446,6 +1449,13 @@ export async function createApplicationServices({
     displays: () => screen.getAllDisplays(),
     primaryDisplayId: () => screen.getPrimaryDisplay().id,
     getSources: (options) => desktopCapturer.getSources(options),
+    ...(process.platform === "linux" &&
+      inWaylandSession() && {
+        desktopScreenshot: () =>
+          takePortalScreenshot(LINUX_DESKTOP_APP_ID).pipe(
+            Effect.map((png) => nativeImage.createFromBuffer(Buffer.from(png))),
+          ),
+      }),
   });
   const screenAsk = new ScreenAskWindowController({
     available: windowKind !== null && !hasSeparateAgentDisplay(process.platform),
@@ -1483,7 +1493,7 @@ export async function createApplicationServices({
       showScreenAskFailure(reason);
     },
   });
-  function showScreenAskFailure(reason: "permission" | "capture" | "send"): void {
+  function showScreenAskFailure(reason: "permission" | "denied" | "capture" | "send"): void {
     const t = language.translate;
     const permission = reason === "permission";
     void dialog
@@ -1494,7 +1504,9 @@ export async function createApplicationServices({
             ? "agent.screenAsk.permission"
             : reason === "send"
               ? "chat.errorStatus.send"
-              : "error.agent.screenCaptureFailed",
+              : reason === "denied"
+                ? "error.agent.screenCaptureDenied"
+                : "error.agent.screenCaptureFailed",
         ),
         ...(permission && {
           buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],
