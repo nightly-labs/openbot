@@ -22,6 +22,7 @@
   --chart-dim-duration: 400ms;
   --chart-label: var(--openbot-text-muted);
   --chart-foreground: var(--openbot-text-primary);
+  --chart-inverse-text: oklch(from var(--chart-surface, var(--openbot-bg-canvas)) l c h / 1);
   --chart-popover-background: color-mix(in srgb, var(--openbot-bg-sheet) 85%, transparent);
   --chart-popover-edge: color-mix(in srgb, var(--openbot-text-primary) 11%, transparent);
   --chart-popover-divider: color-mix(in srgb, var(--openbot-text-primary) 8%, transparent);
@@ -109,7 +110,7 @@
   margin-top: calc(var(--openbot-space-1) * -1);
   border-radius: var(--openbot-radius-pill);
   background: var(--chart-foreground);
-  color: var(--chart-surface, var(--openbot-bg-canvas));
+  color: var(--chart-inverse-text);
   font-weight: var(--openbot-weight-medium);
   font-size: var(--openbot-text-sm);
   line-height: var(--chart-ticker-height);
@@ -270,7 +271,7 @@
 }
 
 .openbot-chart-marker-count {
-  fill: var(--chart-surface, var(--openbot-bg-canvas));
+  fill: var(--chart-inverse-text);
   font-weight: var(--openbot-weight-semibold);
   font-size: 9px;
   font-variant-numeric: tabular-nums;

@@ -91,7 +91,7 @@
   border: 1px solid color-mix(in srgb, var(--chart-foreground) 18%, transparent);
   border-radius: var(--openbot-radius-pill);
   background: color-mix(in srgb, var(--chart-foreground) calc(var(--gantt-p) * 100%), var(--gantt-surface));
-  color: color-mix(in srgb, var(--gantt-surface) calc(var(--gantt-p) * 100%), var(--chart-foreground));
+  color: color-mix(in srgb, var(--chart-inverse-text) calc(var(--gantt-p) * 100%), var(--chart-foreground));
   font: inherit;
   font-weight: var(--openbot-weight-medium);
   font-size: var(--openbot-text-xs);
