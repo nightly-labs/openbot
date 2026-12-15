@@ -12,9 +12,20 @@ const USAGE = `Usage:
   openbot-cli agent set-account <agent> <accountId|default> [--json]
   openbot-cli agent set-model <agent> <model> [--effort <effort>] [--provider <provider>] [--json]
   openbot-cli agent new-chat <agent> [--json]
+  openbot-cli agent create <agent> <name> --description <text> --task <text|-> [--title <text>]
+                           [--model <model>] [--provider <provider>] [--effort <effort>] [--id <key>] [--json]
+  openbot-cli agent profile <agent> [--name <name>] [--title <text>] [--description <text>] [--json]
+  openbot-cli agent instructions <agent> [--set <file|->] [--json]
+  openbot-cli routine list <agent> [--json]
+  openbot-cli routine create <agent> <name> --instruction <text|-> --schedule <json> [--timezone <zone>] [--paused] [--json]
+  openbot-cli routine update <agent> <routineId> [--name <name>] [--instruction <text|->] [--schedule <json>]
+                             [--pause | --resume] [--json]
+  openbot-cli routine delete <agent> <routineId> [--json]
 
 <agent> is an agent ID or an agent name. Only agents with Local scripts on are found.
-A task of "-" is read from standard input.
+A task or an instruction of "-" is read from standard input.
+"agent create" makes a teammate of <agent>: it gets the agent's model, account and access limits.
+A schedule is JSON, for example '{"kind":"daily","time":"09:00"}' or '{"kind":"custom","expression":"0 9 * * 1-5"}'.
 
 Exit codes: 0 done, 1 the turn failed or OpenBot refused, 2 wrong command line,
 3 the agent waits for a person, 4 timed out (the work continues), 5 OpenBot cannot be reached
@@ -145,8 +156,22 @@ function duration(value) {
  * @returns {{ positional: string[], flags: Map<string, string | true> }}
  */
 function parse(argv) {
-  const valued = new Set(["--timeout", "--id", "--effort", "--provider"]);
-  const known = new Set([...valued, "--json", "--wait", "--help"]);
+  const valued = new Set([
+    "--timeout",
+    "--id",
+    "--effort",
+    "--provider",
+    "--model",
+    "--name",
+    "--title",
+    "--description",
+    "--task",
+    "--set",
+    "--instruction",
+    "--schedule",
+    "--timezone",
+  ]);
+  const known = new Set([...valued, "--json", "--wait", "--help", "--paused", "--pause", "--resume"]);
   /** @type {string[]} */
   const positional = [];
   /** @type {Map<string, string | true>} */
@@ -273,8 +298,10 @@ async function main(positional, flags) {
     const exitCode = !ENDED.has(delivery.status) || delivery.status === "completed" ? EXIT.done : EXIT.failed;
     return { result: { agent, ...delivery }, exitCode, text: describeDelivery(agent, delivery) };
   }
+  if (command === "routine") return routineCommand(rest, flags);
   if (command === "agent") {
     const [action, reference, value] = rest;
+    if (action === "create" || action === "profile" || action === "instructions") return agentSetupCommand(rest, flags);
     if (action === "new-chat") {
       if (!reference || rest.length > 2) throw new CliError(USAGE, EXIT.usage);
       const target = await connection();
@@ -309,6 +336,173 @@ async function main(positional, flags) {
     };
   }
   throw new CliError(USAGE, EXIT.usage);
+}
+
+/**
+ * @param {Map<string, string | true>} flags
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+function flagText(flags, name) {
+  const value = flags.get(name);
+  return typeof value === "string" ? value : undefined;
+}
+
+/** @param {string} value */
+async function textOrStdin(value) {
+  return value === "-" ? readStdin() : value;
+}
+
+/** @param {string} value */
+function schedule(value) {
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+  } catch {}
+  throw new CliError(`--schedule must be a JSON object such as '{"kind":"daily","time":"09:00"}'.`, EXIT.usage);
+}
+
+/** @param {{ id: string, name: string }} agent */
+const agentPath = (agent) => `/v1/agents/${encodeURIComponent(agent.id)}`;
+
+/**
+ * @param {string[]} rest
+ * @param {Map<string, string | true>} flags
+ * @returns {Promise<{ result: any, exitCode: number, text: string }>}
+ */
+async function agentSetupCommand(rest, flags) {
+  const [action, reference, name] = rest;
+  if (!reference) throw new CliError(USAGE, EXIT.usage);
+  if (action === "create") {
+    const description = flagText(flags, "--description");
+    const task = flagText(flags, "--task");
+    if (!name || rest.length > 3 || !description || task === undefined) throw new CliError(USAGE, EXIT.usage);
+    const initialMessage = await textOrStdin(task);
+    if (!initialMessage.trim()) throw new CliError("The task is empty.", EXIT.usage);
+    const title = flagText(flags, "--title");
+    const model = flagText(flags, "--model");
+    const provider = flagText(flags, "--provider");
+    const effort = flagText(flags, "--effort");
+    const target = await connection();
+    const parent = await findAgent(target, reference);
+    const created = await request(target, "POST", `${agentPath(parent)}/agents`, {
+      name,
+      description,
+      initialMessage,
+      operationId: flagText(flags, "--id") ?? `cli-${randomUUID()}`,
+      ...(title === undefined ? {} : { title }),
+      ...(model === undefined ? {} : { model }),
+      ...(provider === undefined ? {} : { provider }),
+      ...(effort === undefined ? {} : { reasoningEffort: effort }),
+    });
+    const access = created.localScripts
+      ? "Local scripts are on."
+      : "Local scripts are off: turn them on in its settings to use it here.";
+    return {
+      result: { agent: created },
+      exitCode: EXIT.done,
+      text: `Created ${created.name} (${created.id}): ${created.provider} ${created.model}. ${access}`,
+    };
+  }
+  if (rest.length > 2) throw new CliError(USAGE, EXIT.usage);
+  const target = await connection();
+  const agent = await findAgent(target, reference);
+  if (action === "profile") {
+    const body = Object.fromEntries(
+      ["name", "title", "description"].flatMap((key) => {
+        const value = flagText(flags, `--${key}`);
+        return value === undefined ? [] : [[key, value]];
+      }),
+    );
+    if (Object.keys(body).length === 0) throw new CliError(USAGE, EXIT.usage);
+    const updated = await request(target, "POST", `${agentPath(agent)}/profile`, body);
+    return {
+      result: { agent: updated },
+      exitCode: EXIT.done,
+      text: `${updated.name}: ${updated.title || "no title"}. ${updated.description}`,
+    };
+  }
+  const source = flagText(flags, "--set");
+  if (source === undefined) {
+    const file = await request(target, "GET", `${agentPath(agent)}/instructions`);
+    return { result: { agent, instructions: file }, exitCode: EXIT.done, text: file.text };
+  }
+  const text = source === "-" ? await readStdin() : await readFile(source, "utf8").catch(() => null);
+  if (text === null) throw new CliError(`Cannot read ${source}.`, EXIT.usage);
+  const file = await request(target, "POST", `${agentPath(agent)}/instructions`, { text });
+  return {
+    result: { agent, instructions: file },
+    exitCode: EXIT.done,
+    text: `${agent.name}: ${file.fileName} saved (${file.text.length} characters).`,
+  };
+}
+
+/**
+ * @param {string[]} rest
+ * @param {Map<string, string | true>} flags
+ * @returns {Promise<{ result: any, exitCode: number, text: string }>}
+ */
+async function routineCommand(rest, flags) {
+  const [action, reference, second] = rest;
+  if (!reference) throw new CliError(USAGE, EXIT.usage);
+  if (action === "list") {
+    if (rest.length > 2) throw new CliError(USAGE, EXIT.usage);
+    const target = await connection();
+    const agent = await findAgent(target, reference);
+    /** @type {Array<{ id: string, name: string, active: boolean }>} */
+    const routines = await request(target, "GET", `${agentPath(agent)}/routines`);
+    return {
+      result: { agent, routines },
+      exitCode: EXIT.done,
+      text: routines.map((routine) => `${routine.id}\t${routine.active ? "on" : "paused"}\t${routine.name}`).join("\n"),
+    };
+  }
+  if (!second || rest.length > 3) throw new CliError(USAGE, EXIT.usage);
+  if (action === "delete") {
+    const target = await connection();
+    const agent = await findAgent(target, reference);
+    await request(target, "POST", `${agentPath(agent)}/routines/${encodeURIComponent(second)}/delete`);
+    return {
+      result: { agent, deleted: second },
+      exitCode: EXIT.done,
+      text: `${agent.name}: routine ${second} deleted.`,
+    };
+  }
+  const instruction = flagText(flags, "--instruction");
+  const scheduleText = flagText(flags, "--schedule");
+  /** @type {Record<string, unknown>} */
+  const body = {
+    ...(instruction === undefined ? {} : { instruction: await textOrStdin(instruction) }),
+    ...(scheduleText === undefined ? {} : { schedule: schedule(scheduleText) }),
+  };
+  let path;
+  if (action === "create") {
+    if (instruction === undefined || scheduleText === undefined) throw new CliError(USAGE, EXIT.usage);
+    const timezone = flagText(flags, "--timezone");
+    Object.assign(body, {
+      name: second,
+      active: !flags.has("--paused"),
+      ...(timezone === undefined ? {} : { timezone }),
+    });
+    path = "routines";
+  } else if (action === "update") {
+    if (flags.has("--pause") && flags.has("--resume")) throw new CliError(USAGE, EXIT.usage);
+    const name = flagText(flags, "--name");
+    Object.assign(body, {
+      ...(name === undefined ? {} : { name }),
+      ...(flags.has("--pause") ? { active: false } : flags.has("--resume") ? { active: true } : {}),
+    });
+    if (Object.keys(body).length === 0) throw new CliError(USAGE, EXIT.usage);
+    path = `routines/${encodeURIComponent(second)}`;
+  } else throw new CliError(USAGE, EXIT.usage);
+  const target = await connection();
+  const agent = await findAgent(target, reference);
+  const routine = await request(target, "POST", `${agentPath(agent)}/${path}`, body);
+  return {
+    result: { agent, routine },
+    exitCode: EXIT.done,
+    text: `${agent.name}: routine ${routine.name} (${routine.id}) ${routine.active ? "on" : "paused"}.`,
+  };
 }
 
 /**
