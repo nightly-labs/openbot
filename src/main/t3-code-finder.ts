@@ -14,7 +14,7 @@ const ServerRuntime = Schema.Struct({
 });
 const decodeServerRuntime = Schema.decodeUnknownOption(Schema.fromJsonString(ServerRuntime));
 
-export function t3CodeHome(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+function t3CodeHome(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
   return env.T3CODE_HOME?.trim() || join(home, ".t3");
 }
 

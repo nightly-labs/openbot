@@ -2,8 +2,8 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { MarketplacePluginDetail } from "@openbot/ui/features/settings/marketplace-plugins";
 
 export const T3_CODE_SLUG = "t3-code";
-export const T3_CODE_APP_ID = "app-t3-code-mcp";
-export const T3_CODE_SERVER_NAME = "t3-code";
+const T3_CODE_APP_ID = "app-t3-code-mcp";
+const T3_CODE_SERVER_NAME = "t3-code";
 export const T3_CODE_NAME = "T3 Code";
 const T3_CODE_DEFAULT_URL = "http://127.0.0.1:3773/mcp";
 
