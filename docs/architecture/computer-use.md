@@ -331,6 +331,17 @@ mirroir-mcp 50 ms for the same reason. A longer hold also suits an `NSButton` tr
 the driver's own note says can miss a shorter one. When a driver release fixes the window routes,
 the rule can go.
 
+### Agents of a joined server
+
+An agent of a joined server can use Computer Use on the member's desktop through `user_computer`
+(`client-computer-use-v1`, see [Agents on the member's computer](integrations.md#agents-on-the-members-computer)).
+`RemoteComputerUse` (`src/main/client-computer-use.ts`) opens one driver client for each server agent,
+on the tap socket of the session ID `remote:<serverId>:<agentId>`
+(`CuaDriverRuntime.computerUseAddress`). The tap thus lists it with the local sessions, and the rim,
+the cursor, the press rings and the name tag work the same. The name and the color come from the
+command; the highlight and the tray read them with `label`. A remote session also keeps the display
+awake while it is active. Stop in the tray ends the session and the next call asks again.
+
 ### Agent display on a server
 
 A self-hosted server and the container start two Xvfb displays, and name the agent display in

@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Espera antes de solicitar otro código.",
   "webClient.login.accountInvalid": "La respuesta de la cuenta no es válida.",
   "webClient.login.responseInvalid": "La respuesta de inicio de sesión no es válida.",
-  "webClient.pane.navigation": "Navegación del espacio de trabajo",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Espacio de trabajo",
   "webClient.phoneApp.title": "Usa la app de OpenBot",
   "webClient.phoneApp.description":
     "En el teléfono, OpenBot funciona mejor en la app. Inicia sesión con el mismo correo.",

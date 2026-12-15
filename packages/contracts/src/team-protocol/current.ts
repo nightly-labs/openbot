@@ -116,7 +116,7 @@ import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "./claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
-import { CLIENT_COMPUTER_CAPABILITY } from "./client-computer-v1";
+import { CLIENT_COMPUTER_CAPABILITY, CLIENT_COMPUTER_USE_CAPABILITY } from "./client-computer-v1";
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
 import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./conditional-read-v1";
@@ -1095,6 +1095,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [VOICE_MESSAGE_AUDIO_CAPABILITY, V10],
   [ROUTINE_CALENDAR_CAPABILITY, V10],
   [MEMBER_MESSAGE_STATS_CAPABILITY, V10],
+  [CLIENT_COMPUTER_USE_CAPABILITY, V10],
   [T3_CODE_CAPABILITY, V10],
   [CHANNEL_TASK_RETRY_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];

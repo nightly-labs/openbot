@@ -123,7 +123,7 @@ const DRIVER_CURSOR_TOOLS = new Set([
 
 const UNSHIPPED_EXTENSION_TOOLS = ["install_extension", "parse_visual_regions"];
 
-const HIDDEN_TOOLS = new Set([...DRIVER_CURSOR_TOOLS, ...UNSHIPPED_EXTENSION_TOOLS]);
+export const HIDDEN_TOOLS: ReadonlySet<string> = new Set([...DRIVER_CURSOR_TOOLS, ...UNSHIPPED_EXTENSION_TOOLS]);
 
 const FOREGROUND_HIDDEN_TOOLS = new Set([...HIDDEN_TOOLS, "parallel_mouse_drag"]);
 

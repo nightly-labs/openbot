@@ -10,9 +10,11 @@ import { SettingsSection } from "@/features/settings/components/settings-content
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { useText } from "@/shared/lib/text";
+import type { ChannelTaskCommandType } from "./use-channel-task-command";
+import { useStoppedTaskReason } from "./use-stopped-task-reason";
 
-export type TaskAction = "resume" | "reassign" | "cancel" | "retry-now" | "pause-retry";
-type TaskCommand = (ids: string[], type: TaskAction, recipientAgentId?: string | null) => void;
+type TaskCommand = (ids: string[], type: ChannelTaskCommandType, recipientAgentId?: string | null) => void;
+type ActionTask = ChannelTask & { runAgentIds: readonly string[] };
 
 export function ChannelTaskActions({
   tasks,
@@ -23,7 +25,7 @@ export function ChannelTaskActions({
   canCancel,
   onCommand,
 }: {
-  tasks: ChannelTask[];
+  tasks: ActionTask[];
   members: MobileAgent[];
   online: boolean;
   pending: boolean;
@@ -71,13 +73,18 @@ function TaskActionCard({
   canCancel,
   onCommand,
 }: {
-  task: ChannelTask;
+  task: ActionTask;
   members: MobileAgent[];
   disabled: boolean;
   canCancel: boolean;
   onCommand: TaskCommand;
 }) {
-  const { t, sourceText, format } = useText();
+  const { t, format } = useText();
+  const reasonOf = useStoppedTaskReason();
+  const reason = reasonOf(
+    task,
+    task.runAgentIds.flatMap((agentId) => members.find((member) => member.id === agentId)?.name ?? []),
+  );
   const at = task.state === "waiting" ? task.retry?.at : null;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -130,9 +137,9 @@ function TaskActionCard({
             remoteContent={remoteContent}
           />
         ) : null}
-        {task.error ? (
+        {reason ? (
           <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
-            {sourceText(task.error)}
+            {reason}
           </Typography.Paragraph>
         ) : null}
         {at != null ? (

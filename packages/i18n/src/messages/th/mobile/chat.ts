@@ -576,6 +576,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "แสดงความคิดแต่ละขั้นของรอบนี้",
   "mobile.chat.thinking.empty": "ไม่มีความคิดที่จะแสดงสำหรับรอบนี้",
   "mobile.chat.thinking.latest": "ล่าสุด",
+  "mobile.chat.thinking.showError": "แสดงข้อผิดพลาด",
+  "mobile.chat.thinking.hideError": "ซ่อนข้อผิดพลาด",
   "mobile.chat.history.loadingOlder": "กำลังโหลดข้อความเก่า…",
   "mobile.chat.history.connecting": "กำลังเชื่อมต่อกับเซิร์ฟเวอร์",
   "mobile.chat.history.loading": "กำลังโหลดประวัติแชท",

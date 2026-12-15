@@ -2033,7 +2033,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quando il server usa {limit} in un mese, le chiamate alle app Google si fermano fino al {date}.",
   "mobile.server.googleApps.limitOff":
-    "Nessun limite. Le chiamate alle app Google usano i crediti del server finché non finiscono.",
+    "Nessun limite. Le chiamate alle app Google usano i crediti disponibili finché non finiscono.",
   "mobile.server.googleApps.limitInvalid": "Inserisci un numero intero da 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",
