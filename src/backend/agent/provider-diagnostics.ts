@@ -174,7 +174,10 @@ export function isPiWarningDiagnostic(message: string): boolean {
   return PI_WARNING_RECORD.test(message);
 }
 
-const PI_COMPACTION_NO_OP = /^\s*(?:nothing to compact \(session too small\)|already compacted)\s*$/iu;
+// Matched as a substring, not anchored: the Pi RPC layer can wrap or prefix the
+// message (e.g. an error envelope), and a fully anchored pattern would then miss it
+// and re-throw, re-arming the compaction-failure latch. The phrases stay specific.
+const PI_COMPACTION_NO_OP = /(?:nothing to compact \(session too small\)|\balready compacted\b)/iu;
 
 export function isPiCompactionNoOp(message: string): boolean {
   return PI_COMPACTION_NO_OP.test(message);
