@@ -107,6 +107,15 @@ function bounded(image: CaptureImage): CaptureImage {
   });
 }
 
+const LOWER_32_BITS = 0xffffffffn;
+
+function matchesLower32BitDisplayId(displayId: number, sourceDisplayId: string): boolean {
+  if (!/^\d{1,10}$/.test(sourceDisplayId) || !Number.isInteger(displayId) || displayId < 0) return false;
+  const lowerBits = BigInt(sourceDisplayId);
+  if (lowerBits > LOWER_32_BITS) return false;
+  return Number((BigInt(displayId) & ~LOWER_32_BITS) | lowerBits) === displayId;
+}
+
 export class ScreenCapturer implements ScreenCaptureHost {
   readonly #options: ScreenCapturerOptions;
   #askedForPermission = false;
@@ -181,9 +190,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
       );
     }
     const sources = yield* this.#sources(["screen"], nativeSize(display));
-    const source =
-      sources.find(({ display_id }) => display_id === String(display.id)) ??
-      (displays.length === 1 && sources.length === 1 ? sources[0] : undefined);
+    const source = this.#screenSource(display, displays.length, sources);
     if (!source) return yield* this.#noScreenSource(display, sources);
     const image = yield* this.#nonEmpty(source.thumbnail);
     const name = display.label || source.name;
@@ -224,6 +231,16 @@ export class ScreenCapturer implements ScreenCaptureHost {
       try: () => this.#options.getSources({ types, thumbnailSize }),
       catch: captureFailed("sources"),
     });
+  }
+
+  #screenSource(display: CaptureDisplay, displayCount: number, sources: CaptureSource[]) {
+    const exact = sources.find(({ display_id }) => display_id === String(display.id));
+    if (exact) return exact;
+    if (this.#options.platform === "linux") {
+      const truncated = sources.filter(({ display_id }) => matchesLower32BitDisplayId(display.id, display_id));
+      if (truncated.length === 1) return truncated[0];
+    }
+    return displayCount === 1 && sources.length === 1 ? sources[0] : undefined;
   }
 
   #noScreenSource(display: CaptureDisplay, sources: CaptureSource[]): Effect.Effect<never, ScreenCaptureFailed> {
