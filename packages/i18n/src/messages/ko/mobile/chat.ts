@@ -598,6 +598,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "이 턴의 각 생각을 표시합니다",
   "mobile.chat.thinking.empty": "이 턴에 표시할 생각이 없습니다.",
   "mobile.chat.thinking.latest": "최신",
+  "mobile.chat.thinking.showError": "오류 보기",
+  "mobile.chat.thinking.hideError": "오류 숨기기",
   "mobile.chat.history.loadingOlder": "이전 메시지를 불러오는 중…",
   "mobile.chat.history.connecting": "서버에 연결하는 중",
   "mobile.chat.history.loading": "채팅 기록을 불러오는 중",

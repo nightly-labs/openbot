@@ -575,6 +575,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "Toont elke gedachte van deze beurt",
   "mobile.chat.thinking.empty": "Geen gedachten voor deze beurt.",
   "mobile.chat.thinking.latest": "Nieuwste",
+  "mobile.chat.thinking.showError": "Fout tonen",
+  "mobile.chat.thinking.hideError": "Fout verbergen",
   "mobile.chat.history.loadingOlder": "Oudere berichten laden…",
   "mobile.chat.history.connecting": "Verbinden met server",
   "mobile.chat.history.loading": "Chatgeschiedenis laden",
