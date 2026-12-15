@@ -649,7 +649,8 @@ and no capability or client change is needed. `application-services.ts` gives th
   `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and then lets this agent send
   without asking. Only an owner or an admin can press it: the member rule of `members` does not apply
   to the alternative. When the send fails, the consent does not change.
-- `email_send_mode` reads or sets whether the agent sends without asking. `automatic` works only in
+- `email_mailboxes` shows the send mode (`sendMode`), and its `sendMode` argument sets whether the
+  agent sends without asking. `automatic` works only in
   a turn that owners or admins started in their own chat with the agent (`#requestedByAdministrator`:
   each delivery has the sender kind `user`, the thread is not a channel or a linked chat, and each
   sender can administer the server; so not a routine, a workflow, another agent or a member) and

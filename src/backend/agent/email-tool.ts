@@ -142,7 +142,7 @@ const AUTOMATIC_SEND_OFF = "Automatic sending was turned off before the countdow
 const UNKNOWN_ID = "Unknown email id. Find the email again with email_find and use the id that it gives.";
 
 const address = z.string().trim().max(EMAIL_LIMITS.address);
-const mailbox = address.min(1).describe("mailbox address, alias or name; omit for all mailboxes");
+const mailbox = address.min(1).describe("address, alias or name; omit for all");
 const emailId = z.string().trim().min(1).max(32);
 
 const findSchema = z.strictObject({
@@ -153,7 +153,7 @@ const findSchema = z.strictObject({
     .min(1)
     .max(EMAIL_LIMITS.folderPath)
     .optional()
-    .describe("inbox (default), sent, drafts, archive, trash, junk, or a folder name"),
+    .describe("inbox (default), sent, drafts, archive, trash, junk or a folder"),
   query: z.string().trim().min(1).max(EMAIL_LIMITS.query).optional().describe("words in subject, sender or text"),
   unread: z.boolean().optional(),
   starred: z.boolean().optional(),
@@ -177,9 +177,13 @@ const updateSchema = z.strictObject({
   tag: z.string().trim().min(1).max(EMAIL_LIMITS.tagName).optional().describe("for tag and untag"),
 });
 
+const SEND_MODES = ["ask", "automatic"] as const;
+type EmailSendMode = (typeof SEND_MODES)[number];
+
 const mailboxesSchema = z.strictObject({
   mailbox: mailbox.optional(),
-  allFolders: z.boolean().optional().describe("also the empty folders; only when you need them"),
+  allFolders: z.boolean().optional().describe("also the empty folders"),
+  sendMode: z.enum(SEND_MODES).optional().describe("only when the user says"),
 });
 
 const TAG_COLOR_NAMES = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
@@ -231,7 +235,7 @@ const organizeSchema = z.strictObject({
     .min(1)
     .max(EMAIL_LIMITS.folders)
     .optional()
-    .describe("names in the new order; others follow, system folders stay first"),
+    .describe("names in the new order; system folders stay first"),
 });
 
 const TEMPLATE_ACTIONS = [
@@ -272,21 +276,11 @@ const sendSchema = z.strictObject({
   draft: z.boolean().optional().describe("save in Drafts instead of sending"),
 });
 
-const SEND_MODES = ["ask", "automatic"] as const;
-type EmailSendMode = (typeof SEND_MODES)[number];
-
-const sendModeSchema = z.strictObject({
-  mode: z
-    .enum(SEND_MODES)
-    .optional()
-    .describe("automatic only when the user tells you to send without asking; omit to read the mode"),
-});
-
 export const EMAIL_TOOL_DEFINITIONS = [
   {
     name: "email_mailboxes",
     description:
-      "Show the mailboxes on the Email page with their folders (unread and total counts), sorting rules, tags, signatures and templates.",
+      "Show the Email page mailboxes with folders (unread and total counts), sorting rules, tags, signatures, templates and send mode.",
     shape: mailboxesSchema.shape,
   },
   {
@@ -321,14 +315,8 @@ export const EMAIL_TOOL_DEFINITIONS = [
   {
     name: "email_send",
     description:
-      "Write new mail or a reply. The user sees the email and presses Send, or with the automatic send mode it goes after a short countdown; with draft it goes to Drafts. The mailbox signature is added.",
+      "Write new mail or a reply. The user sees the email and presses Send; with draft it goes to Drafts. The mailbox signature is added.",
     shape: sendSchema.shape,
-  },
-  {
-    name: "email_send_mode",
-    description:
-      "Read or set whether email_send asks the user first (ask) or sends without asking (automatic). Set automatic only when the user tells you to; set ask when the user wants to confirm again.",
-    shape: sendModeSchema.shape,
   },
 ] as const;
 
@@ -396,10 +384,6 @@ export class AgentEmailTools {
     const { email, overview } = ready;
     if (MAIL_READING_TOOLS.has(tool)) this.#rememberMailRead(context);
     const work = Effect.gen({ self: this }, function* () {
-      if (tool === "email_send_mode") {
-        const input = sendModeSchema.safeParse(args ?? {});
-        return input.success ? yield* this.#sendMode(email, input.data.mode, context) : wrongArguments(input.error);
-      }
       if (tool === "email_find") {
         const input = findSchema.safeParse(args ?? {});
         return input.success ? yield* this.#find(email, overview, input.data) : wrongArguments(input.error);
@@ -410,7 +394,10 @@ export class AgentEmailTools {
       }
       if (tool === "email_mailboxes") {
         const input = mailboxesSchema.safeParse(args ?? {});
-        return input.success ? yield* mailboxesView(email, overview, input.data) : wrongArguments(input.error);
+        if (!input.success) return wrongArguments(input.error);
+        if (input.data.sendMode) return yield* this.#sendMode(email, input.data.sendMode, context);
+        const automatic = yield* this.sendsWithoutAsking(context.agentId);
+        return yield* mailboxesView(email, overview, input.data, automatic ? "automatic" : "ask");
       }
       if (tool === "email_organize") {
         const input = organizeSchema.safeParse(args);
@@ -503,19 +490,18 @@ export class AgentEmailTools {
     if (!oldest.done) this.#mailReadTurns.delete(oldest.value);
   }
 
-  #sendMode(email: AgentEmail, mode: EmailSendMode | undefined, context: EmailToolContext) {
+  #sendMode(email: AgentEmail, mode: EmailSendMode, context: EmailToolContext) {
     const readTurns = this.#mailReadTurns;
     return Effect.gen(function* () {
       if (mode === "automatic") {
         if (!context.requestedByAdministrator()) return openBotToolFailure(SEND_MODE_ADMINISTRATOR_ONLY);
         if (readTurns.has(turnKey(context))) return openBotToolFailure(SEND_MODE_AFTER_MAIL);
       }
-      if (mode) yield* email.setSendsWithoutAsking(context.agentId, mode === "automatic");
-      const current = mode ?? ((yield* email.sendsWithoutAsking(context.agentId)) ? "automatic" : "ask");
+      yield* email.setSendsWithoutAsking(context.agentId, mode === "automatic");
       return openBotToolResult({
-        mode: current,
+        sendMode: mode,
         next:
-          current === "automatic"
+          mode === "automatic"
             ? "email_send sends without the Send card. Each email shows in the chat with a short countdown, and a person can stop it. When the user wants to confirm again, set ask."
             : "email_send shows each email to the user, and it goes only when a person presses Send. The card also lets the user stop the questions.",
       });
@@ -1258,7 +1244,12 @@ function withSignature(text: string, signature: string): string {
   return trimmed === "" ? text : `${text}\n\n-- \n${trimmed}`;
 }
 
-function mailboxesView(email: AgentEmail, overview: EmailOverview, input: z.infer<typeof mailboxesSchema>) {
+function mailboxesView(
+  email: AgentEmail,
+  overview: EmailOverview,
+  input: z.infer<typeof mailboxesSchema>,
+  sendMode: EmailSendMode,
+) {
   return Effect.gen(function* () {
     const accounts = input.mailbox ? [yield* pickAccount(overview, input.mailbox)] : overview.accounts;
     const defaultId = defaultAccount(overview)?.id;
@@ -1338,6 +1329,7 @@ function mailboxesView(email: AgentEmail, overview: EmailOverview, input: z.infe
         start: oneLine(entry.text, LIBRARY_START),
         design: entry.design,
       })),
+      sendMode,
     });
   });
 }

@@ -669,7 +669,7 @@ function cardState(requestId: number) {
 }
 
 async function sendMode(args: unknown, turnId: string) {
-  const answer = await Effect.runPromise(tools.handle("email_send_mode", args, { ...context, turnId }));
+  const answer = await Effect.runPromise(tools.handle("email_mailboxes", args, { ...context, turnId }));
   return { ok: answer.success, text: textOf(answer) };
 }
 
@@ -718,7 +718,6 @@ try {
       "email_organize",
       "email_templates",
       "email_send",
-      "email_send_mode",
     ]);
     return names;
   });
@@ -1184,28 +1183,31 @@ try {
     },
   );
 
-  await step("email_send_mode refuses automatic in a turn that no person started and after mail was read", async () => {
-    live.requestedByAdministrator = false;
-    const routine = await sendMode({ mode: "automatic" }, "turn-routine");
-    live.requestedByAdministrator = true;
-    assert.equal(routine.ok, false);
-    assert.ok(routine.text.includes("Only an owner or admin"), routine.text);
-    const afterMail = await sendMode({ mode: "automatic" }, context.turnId);
-    assert.equal(afterMail.ok, false);
-    assert.ok(afterMail.text.includes("You read mail"), afterMail.text);
-    assert.equal(sendsWithoutAsking.size, 0);
-    const read = await sendMode({}, "turn-read");
-    assert.ok(read.text.includes('"mode":"ask"'), read.text);
-    return { routine: routine.text, afterMail: afterMail.text };
-  });
+  await step(
+    "email_mailboxes sendMode refuses automatic in a turn that no person started and after mail was read",
+    async () => {
+      live.requestedByAdministrator = false;
+      const routine = await sendMode({ sendMode: "automatic" }, "turn-routine");
+      live.requestedByAdministrator = true;
+      assert.equal(routine.ok, false);
+      assert.ok(routine.text.includes("Only an owner or admin"), routine.text);
+      const afterMail = await sendMode({ sendMode: "automatic" }, context.turnId);
+      assert.equal(afterMail.ok, false);
+      assert.ok(afterMail.text.includes("You read mail"), afterMail.text);
+      assert.equal(sendsWithoutAsking.size, 0);
+      const read = await sendMode({}, "turn-read");
+      assert.ok(read.text.includes('"sendMode":"ask"'), read.text);
+      return { routine: routine.text, afterMail: afterMail.text };
+    },
+  );
 
   await step("the user turns automatic sending on in the chat, and off again", async () => {
-    const on = await sendMode({ mode: "automatic" }, "turn-on");
+    const on = await sendMode({ sendMode: "automatic" }, "turn-on");
     assert.equal(on.ok, true, on.text);
     assert.ok(sendsWithoutAsking.has(AGENT));
-    assert.ok((await sendMode({}, "turn-check")).text.includes('"mode":"automatic"'));
+    assert.ok((await sendMode({}, "turn-check")).text.includes('"sendMode":"automatic"'));
     live.requestedByAdministrator = false;
-    const off = await sendMode({ mode: "ask" }, "turn-off");
+    const off = await sendMode({ sendMode: "ask" }, "turn-off");
     live.requestedByAdministrator = true;
     assert.equal(off.ok, true, off.text);
     assert.equal(sendsWithoutAsking.size, 0);
