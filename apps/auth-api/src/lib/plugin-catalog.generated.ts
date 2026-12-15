@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "25eb0dbdae7d27982d97f32af1246832f0e227276e101357fd3b4cd5c93882e5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -967,6 +967,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "29c5eecbefdd48504df5d709fd23b914334ee3833afae4515c60ded450ac9715",
+    },
+    {
+      slug: "keenable",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "51ce40eab16cfe578bb237108638cc746fe7a02e1aefca669c106025be3df672",
     },
     {
       slug: "kensho",
@@ -7476,6 +7482,49 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.kajabi.com",
     privacyPolicyUrl: "https://www.kajabi.com/policies/privacy",
     termsUrl: "https://www.kajabi.com/policies/terms",
+    skills: [],
+  },
+  keenable: {
+    slug: "keenable",
+    name: "Keenable",
+    tagline: "Web search and page reading",
+    description:
+      "Search the web and read pages as markdown through Keenable. It works without an account or key. Add an X-API-Key header in server settings for higher limits.",
+    category: "research",
+    creatorName: "Keenable",
+    iconUrl: "https://keenable.ai/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-release",
+        text: "Find the latest release of this library and summarize its changes with links to the release notes.",
+      },
+      {
+        id: "prompt-docs",
+        text: "Read this documentation page and list the steps to configure the feature it describes.",
+      },
+      {
+        id: "prompt-compare",
+        text: "Compare the current free plans of these two hosting services and cite the source pages.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-keenable-mcp",
+        name: "Keenable",
+        description:
+          "Search the web and fetch page content using Keenable's hosted MCP server. To raise the limits, add your API key as an X-API-Key header in server settings.",
+        iconUrl: "https://keenable.ai/favicon.ico",
+        server: {
+          name: "keenable",
+          transport: "http",
+          url: "https://api.keenable.ai/mcp-public?keenable_title=openbot",
+        },
+      },
+    ],
+    websiteUrl: "https://keenable.ai",
+    privacyPolicyUrl: "https://keenable.ai/privacy",
+    termsUrl: "https://keenable.ai/terms",
     skills: [],
   },
   kensho: {
