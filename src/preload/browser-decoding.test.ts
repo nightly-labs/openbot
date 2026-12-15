@@ -37,6 +37,7 @@ const fullTab = {
     viewport: { mode: "custom", width: 390, height: 844, deviceScaleFactor: 3, preset: "mobile" },
     colorScheme: "dark",
     reducedMotion: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148",
   },
   recording: true,
   diagnosticErrorCount: 2,
@@ -193,6 +194,14 @@ describe("browser decoders", () => {
     expect(decode(value)).toEqual(value);
   });
 
+  it("reads a tab environment without a userAgent, as an older host sends it, as the default identity", () => {
+    const { userAgent: _userAgent, ...olderEnvironment } = fullTab.environment;
+    expect(decodeBrowserTab({ ...fullTab, environment: olderEnvironment }).environment).toEqual({
+      ...olderEnvironment,
+      userAgent: null,
+    });
+  });
+
   it.each([
     ["browser tab without a loading state", decodeBrowserTab, { ...tab, loading: undefined }],
     [
@@ -202,6 +211,16 @@ describe("browser decoders", () => {
         ...fullTab,
         environment: { ...fullTab.environment, viewport: { ...fullTab.environment.viewport, preset: "tv" } },
       },
+    ],
+    [
+      "browser tab with a userAgent that holds a line break",
+      decodeBrowserTab,
+      { ...fullTab, environment: { ...fullTab.environment, userAgent: "Mozilla/5.0\r\nX-Injected: 1" } },
+    ],
+    [
+      "browser tab with a userAgent that is too long",
+      decodeBrowserTab,
+      { ...fullTab, environment: { ...fullTab.environment, userAgent: "x".repeat(513) } },
     ],
     ["browser tab with a text error count", decodeBrowserTab, { ...tab, diagnosticErrorCount: "2" }],
     ["browser tab with a text canGoBack", decodeBrowserTab, { ...tab, canGoBack: "true" }],

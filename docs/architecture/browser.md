@@ -167,6 +167,14 @@ load after a restart is as a first visit. Windows sends no platform version: the
 contract version that the host cannot compute. The focused check is
 `bun run test:browser --scenario=identity`; add `--google-live` for the Google identifier check.
 The local identity report is `.openbot-build/browser-identity.json`.
+An agent can give one tab its own User-Agent with the `userAgent` option of `set_environment`
+(#22233). The engine sets it on the tab's web contents, so the page reads it, and the request hook
+sends it unchanged, also to `accounts.google.com`. The hook adds no client-hint headers to that tab
+and removes any that a request carries, because desktop hints next to another browser's User-Agent
+contradict it. `navigator.userAgentData` keeps the Chromium values. `userAgent: null` sets the
+session's User-Agent on the tab again. The saved browser state keeps the value, and a saved value
+that is not printable ASCII is dropped. The identity scenario checks a phone User-Agent on one tab,
+the default identity on another tab at the same time, and the reset.
 The tab preload (`src/preload/browser-page.ts`) makes page values agree with Chrome: the outer size,
 the screen position, `window.chrome` and the passkey dialog. It also makes `window.print()` do
 nothing in each window that it installs in: the page, a frame that loads, and a blank frame that the

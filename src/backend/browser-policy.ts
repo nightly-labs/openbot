@@ -24,8 +24,10 @@ export function browserRequestHeaders(
   url: string,
   requestHeaders: Record<string, string>,
   requestedHints?: ReadonlySet<string>,
+  tabUserAgent: string | null = null,
 ): Record<string, string> {
   const headers = { ...requestHeaders };
+  if (tabUserAgent !== null) return headersWithTabUserAgent(headers, tabUserAgent);
   const userAgent = Object.entries(headers).find(([name]) => name.toLowerCase() === "user-agent");
   if (userAgent) {
     setRequestHeader(headers, "User-Agent", browserRequestUserAgent(url, userAgent[1], app.getVersion()));
@@ -88,6 +90,14 @@ function validLanguageTags(values: readonly string[]): string[] {
       return false;
     }
   });
+}
+
+function headersWithTabUserAgent(headers: Record<string, string>, userAgent: string): Record<string, string> {
+  for (const name of Object.keys(headers)) {
+    if (name.toLowerCase().startsWith("sec-ch-ua")) delete headers[name];
+  }
+  setRequestHeader(headers, "User-Agent", userAgent);
+  return headers;
 }
 
 function setRequestHeader(headers: Record<string, string>, name: string, value: string): void {

@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "./input-limits";
 import type { AvatarColor, AvatarHue } from "./ipc-agent-identity";
 import type { BrowserTabProfile } from "./ipc-browser-profiles";
 import { isDynamicRecord, isString } from "./runtime-values";
@@ -172,6 +173,13 @@ export interface BrowserEnvironment {
   viewport: BrowserViewport;
   colorScheme: "light" | "dark" | "system";
   reducedMotion: boolean;
+  userAgent: string | null;
+}
+
+const BROWSER_USER_AGENT_PATTERN = /^[!-~](?:[ -~]*[!-~])?$/u;
+
+export function isBrowserUserAgent(value: unknown): value is string {
+  return isString(value) && value.length <= INPUT_LIMITS.browserUserAgent && BROWSER_USER_AGENT_PATTERN.test(value);
 }
 
 export interface BrowserElement {

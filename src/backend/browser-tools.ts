@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_TAKEOVER_REASONS,
+  isBrowserUserAgent,
   isNearRecipient,
   isNearRuleDomain,
   NEAR_WALLET_LIMITS,
@@ -535,7 +536,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "set_environment",
     description:
-      "Set a memory-bounded viewport, color scheme, and reduced-motion emulation without changing browser identity or user agent.",
+      "Set a memory-bounded viewport, color scheme, reduced-motion emulation, and an optional User-Agent for one tab. Without userAgent the tab keeps OpenBot's browser identity. A new User-Agent applies to the next requests, so reload the page to see it.",
     shape: {
       tabId,
       preset: z.enum(["fill", "desktop", "tablet", "mobile", "custom"]).optional(),
@@ -544,6 +545,15 @@ export const BROWSER_TOOL_DEFINITIONS = [
       deviceScaleFactor: z.number().min(0.5).max(4).optional(),
       colorScheme: z.enum(["light", "dark", "system"]).optional(),
       reducedMotion: z.boolean().optional(),
+      userAgent: z
+        .string()
+        .max(INPUT_LIMITS.browserUserAgent)
+        .refine(isBrowserUserAgent, { message: "userAgent must be printable ASCII with no leading or trailing space." })
+        .nullable()
+        .optional()
+        .describe(
+          "The User-Agent that this tab sends and reports to pages, such as a phone browser's. null returns the tab to the default identity.",
+        ),
     },
   }),
   browserTool({
