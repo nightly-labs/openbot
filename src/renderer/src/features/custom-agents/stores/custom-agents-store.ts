@@ -1,6 +1,7 @@
 import type {
   CheckCustomAgentInput,
   CustomAgentCheckResult,
+  CustomAgentResult,
   CustomAgentSummary,
   CustomAgentUsage,
   CustomProviderRestart,
@@ -25,12 +26,11 @@ export interface CustomAgentUsageRow {
 export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | undefined) {
   const [state, setState] = createStore<CustomAgentsState>({ agents: [], loaded: false, usage: [] });
   let generation = 0;
-  let started = 0;
-  let applied = 0;
+  let changesStarted = 0;
+  let changesRunning = 0;
 
-  function apply(agents: CustomAgentSummary[], from: number, order: number): void {
-    if (from !== generation || order < applied) return;
-    applied = order;
+  function apply(agents: CustomAgentSummary[], from: number): void {
+    if (from !== generation) return;
     setState((current) => {
       current.agents = agents;
       current.loaded = true;
@@ -49,8 +49,24 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
     const group = api();
     if (!group) return;
     const from = generation;
-    const order = ++started;
-    apply(await group.list(), from, order);
+    const changesBefore = changesStarted;
+    const changeRunning = changesRunning > 0;
+    const agents = await group.list();
+    if (changeRunning || changesBefore !== changesStarted) return;
+    apply(agents, from);
+  }
+
+  async function change(run: () => Promise<CustomAgentResult>): Promise<CustomProviderRestart> {
+    const from = generation;
+    changesStarted += 1;
+    changesRunning += 1;
+    try {
+      const result = await run();
+      apply(result.agents, from);
+      return result.restart;
+    } finally {
+      changesRunning -= 1;
+    }
   }
 
   function resetCustomAgents(): void {
@@ -81,21 +97,13 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
   async function saveCustomAgent(input: SaveCustomAgentInput): Promise<CustomProviderRestart> {
     const group = api();
     if (!group) throw new Error(currentText().t("customProvider.saveUnavailable"));
-    const from = generation;
-    const order = ++started;
-    const result = await group.save(input);
-    apply(result.agents, from, order);
-    return result.restart;
+    return change(() => group.save(input));
   }
 
   async function deleteCustomAgent(id: string): Promise<CustomProviderRestart> {
     const group = api();
     if (!group) throw new Error(currentText().t("customProvider.removeUnavailable"));
-    const from = generation;
-    const order = ++started;
-    const result = await group.delete({ id });
-    apply(result.agents, from, order);
-    return result.restart;
+    return change(() => group.delete({ id }));
   }
 
   async function checkCustomAgent(input: CheckCustomAgentInput): Promise<CustomAgentCheckResult> {
