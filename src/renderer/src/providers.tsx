@@ -266,9 +266,11 @@ const Providers = createSimpleContext({
     }
 
     async function recheckMissingProviders(): Promise<void> {
+      const server = activeServer();
+      if (server?.kind !== "local") return;
       if (refreshingProviders() || agentStatus().phase === "starting" || agentStatus().phase === "restarting") return;
       const status = await providersPort().recheckMissingProviders();
-      flush(() => applyAgentStatus(status));
+      if (activeServer()?.id === server.id) flush(() => applyAgentStatus(status));
     }
 
     const providerUseServerId = createMemo(() => remoteAdminServer(activeServer(), PROVIDER_USE_CAPABILITY)?.id);

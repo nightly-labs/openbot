@@ -1840,10 +1840,10 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#missingRecheck) return yield* Deferred.await(this.#missingRecheck);
     const completion = Deferred.makeUnsafe<AgentStatus>();
     this.#missingRecheck = completion;
-    const status = yield* this.#recheckMissingProviders();
-    yield* Deferred.succeed(completion, status);
+    const exit = yield* Effect.exit(this.#recheckMissingProviders());
+    yield* Deferred.done(completion, exit);
     if (this.#missingRecheck === completion) this.#missingRecheck = null;
-    return status;
+    return yield* exit;
   }, Effect.uninterruptible).bind(this);
 
   readonly #recheckMissingProviders = Effect.fn("ProviderRuntime.recheckMissingProviders.run")(function* (
