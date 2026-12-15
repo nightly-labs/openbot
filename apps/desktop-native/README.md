@@ -44,7 +44,7 @@ bunx @tauri-apps/cli@2 build
 - Account proxy: `/api/browser/v1/session` returns the expected `401 sign_in_required` response through the loopback server.
 - Full account sign-in, host connection, and model turn: not verified in this build because it needs an email sign-in code.
 - Windows artifact: see the branch CI workflow and the PR notes.
-- X11: see the E2E report in `.openbot-build/desktop-native-e2e/`.
+- X11 with `GDK_BACKEND=x11` on XWayland: the window maps but the WebKitGTK surface is blank in the capture. Use native Wayland. This matches the WebKitGTK failure in issue #21609.
 
 ## Limits and security notes
 
