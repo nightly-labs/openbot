@@ -2315,17 +2315,18 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
-  sendMessage: (input, sender) =>
+  sendMessage: (input, sender, _timezone, _fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendMessage", input, sender);
+      record("sendMessagePrivileged", input.agentId, privileged);
       return {
         messageId: "message-voice",
         deliveries: [{ id: "delivery-voice", recipientAgentId: input.agentId, status: "queued", position: 1 }],
       };
     }),
-  setMessageReaction: (input, sender) =>
+  setMessageReaction: (input, sender, privileged) =>
     Effect.sync(() => {
-      record("setMessageReaction", input, sender);
+      record("setMessageReaction", input, sender, privileged);
       return undefined;
     }),
   deleteConversationMessage: (input, access) => {
@@ -2726,9 +2727,10 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       closedAt: null,
     });
   },
-  sendMessage: (input, sender, _timezone, fromChrome) =>
+  sendMessage: (input, sender, _timezone, fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendTaskMessage", input, sender);
+      record("sendTaskMessagePrivileged", input.agentId, privileged);
       if (fromChrome) record("taskMessageFromChrome", input.agentId);
       return {
         messageId: "message-reply",
@@ -3358,7 +3360,14 @@ let liveVoiceStopped: (() => void) | null = null;
 const liveVoice: TeamApiLiveVoice = {
   prepareVoiceAgent: (agentId) => Effect.sync(() => record("prepareVoiceAgent", agentId)),
   startLiveVoice: (input, voice, owner) => {
-    record("startLiveVoice", input, voice, owner?.memberId ?? null, owner?.sender?.id ?? null);
+    record(
+      "startLiveVoice",
+      input,
+      voice,
+      owner?.memberId ?? null,
+      owner?.sender?.id ?? null,
+      owner?.privileged ?? null,
+    );
     if (input.sdp === "offer-without-sign-in")
       return Effect.fail(
         new AgentLifecycleFailed({
@@ -3428,7 +3437,7 @@ let geminiKey: string | null = null;
 let geminiStopped: (() => void) | null = null;
 let geminiSendGate: Promise<void> | null = null;
 let geminiSendsStarted = 0;
-const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
+const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null; privileged: boolean }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
 const geminiVoice = new GeminiLiveVoice({
@@ -3438,14 +3447,14 @@ const geminiVoice = new GeminiLiveVoice({
     return found;
   },
   apiKey: () => geminiKey,
-  send: (agentId, relayed, sender) =>
+  send: (agentId, relayed, sender, privileged) =>
     Effect.sync(() => {
       geminiSendsStarted += 1;
     }).pipe(
       Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
       Effect.andThen(
         Effect.sync(() => {
-          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
+          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null, privileged });
           return `gemini-delivery-${geminiSends.length}`;
         }),
       ),
@@ -10175,6 +10184,22 @@ try {
         ]),
       [summary(sent), summary(audioOnly), voiceSends()],
     );
+    const privilegedBefore = callsOf("sendMessagePrivileged").length;
+    const ownerSent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: adaToken,
+      json: { agentId: "agent-ada", text: "", voiceRecordingDraftId: "draft-voice-owner" },
+      ...voiceV10,
+    });
+    check(
+      "a member's message cannot close a card that only the owner or an admin can answer, and the owner's can (#29282)",
+      ownerSent.status === 202 &&
+        isDeepStrictEqual(callsOf("sendMessagePrivileged").slice(privilegedBefore - 2), [
+          ["agent-ada", false],
+          ["agent-ada", false],
+          ["agent-ada", true],
+        ]),
+      [summary(ownerSent), callsOf("sendMessagePrivileged")],
+    );
     const missing = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
       token: bobToken,
       json: { agentId: "agent-none", text: "", voiceRecordingDraftId: "draft-voice" },
@@ -10205,7 +10230,7 @@ try {
         errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(viewOnly, 403, sourceText("error.team.agentViewOnly")) &&
         errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
-        voiceSends().length === 2,
+        voiceSends().length === 3,
       [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
     );
   }
@@ -12177,7 +12202,8 @@ try {
         field(sent.body, "messageId") === "message-reply" &&
         isDeepStrictEqual(sentInput, reply) &&
         isDynamicRecord(sentSender) &&
-        sentSender.id === bobId,
+        sentSender.id === bobId &&
+        isDeepStrictEqual(callsOf("sendTaskMessagePrivileged")[0], ["agent-ada", false]),
       [summary(sent), callsOf("sendTaskMessage")],
     );
     const extra = await call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
@@ -19120,13 +19146,13 @@ try {
       json: { messageId: "message-1", emoji: "nope" },
     });
     check(
-      "a reaction gives 204 and names the caller as sender, a removal too, and an emoji that is not in the list gets 400",
+      "a reaction gives 204 and names the caller as sender with no owner rights (#29282), a removal too, and an emoji that is not in the list gets 400",
       react.status === 204 &&
         unreact.status === 204 &&
         badEmoji.status === 400 &&
         isDeepStrictEqual(callsOf("setMessageReaction"), [
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender],
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender, false],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender, false],
         ]),
       [summary(react), summary(unreact), summary(badEmoji), callsOf("setMessageReaction")],
     );
@@ -19635,13 +19661,13 @@ try {
     const adaSocket = await openVoiceSocket(adaToken);
     const started = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     check(
-      "a member who can chat starts live voice and gets the answer, with the member as owner and sender",
+      "a member who can chat starts live voice and gets the answer, with the member as owner and sender, with no owner rights (#29282)",
       bobSocket.ready &&
         adaSocket.ready &&
         started.status === 200 &&
         isDeepStrictEqual(started.body, { sessionId: "voice-1", sdp: "answer to offer-1" }) &&
         isDeepStrictEqual(callsOf("startLiveVoice"), [
-          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId],
+          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId, false],
         ]),
       [summary(started), callsOf("startLiveVoice")],
     );
@@ -19699,6 +19725,7 @@ try {
           null,
           bobId,
           bobId,
+          false,
         ]),
       [summary(noSignIn), callsOf("startLiveVoice").at(-1)],
     );
@@ -19931,6 +19958,7 @@ try {
               ],
             },
             senderId: bobId,
+            privileged: false,
           },
         ]),
       [summary(asked), geminiSends],

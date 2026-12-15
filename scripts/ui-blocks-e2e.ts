@@ -142,7 +142,13 @@ const snapshot: ConversationSnapshot = {
 };
 const events: AgentEvent[] = [];
 const errors: string[] = [];
+let lateAnswersOn = false;
+const lateAnswers: Array<{ text: string; sender: string | undefined }> = [];
 const registry = new AttentionRegistry({
+  lateAnswerTarget: () => (lateAnswersOn ? {} : null),
+  sendLateAnswer: (_agentId, _target, text, sender) => {
+    lateAnswers.push({ text, sender: sender?.name });
+  },
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? "agent-1" : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -301,6 +307,14 @@ const dangerSpec: UiBlockSpec = {
   title: "Delete the archive?",
   actions: [
     { id: "delete", label: "Delete", style: "danger" },
+    { id: "keep", label: "Keep" },
+  ],
+};
+const ownerOnlySpec: UiBlockSpec = {
+  type: "confirm",
+  title: "Move the booking to Friday?",
+  actions: [
+    { id: "yes", label: "Yes", style: "primary", confirm: true },
     { id: "keep", label: "Keep" },
   ],
 };
@@ -661,6 +675,56 @@ try {
     assert.equal(message.uiBlock?.state.status, "closed");
     assert.equal(message.uiBlock?.state.outcome, "Closed by a new message");
     return message.uiBlock?.state;
+  });
+
+  await step("a member's message keeps an owner-only card open for the owner (#29282)", async () => {
+    lateAnswersOn = true;
+    try {
+      const { id, spec, message } = ask(ownerOnlySpec, "turn-owner-1");
+      const refused = await answer(id, asNewClient(spec, { actionId: "yes" }), MEMBER).then(
+        () => null,
+        (cause: unknown) => cause,
+      );
+      assert.ok(refused instanceof ForbiddenAttentionAnswer, `expected a refusal, got ${String(refused)}`);
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-1", false);
+      const waiting = client.answers.get(id)?.value;
+      assert.equal(waiting?.status, "waiting", "the member's message closed the card");
+      assert.match(waiting?.next ?? "", /server owner or an admin/);
+      assert.equal(message.uiBlock?.state.status, "pending");
+      registry.closeDetachedForUserMessage("agent-1", THREAD, false);
+      assert.equal(message.uiBlock?.state.status, "pending", "a second member message closed the card");
+      const next = ask(repliesSpec, "turn-owner-1b");
+      assert.equal(message.uiBlock?.state.status, "pending", "the agent's next question closed the card");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-1b", true);
+      assert.equal(next.message.uiBlock?.state.status, "closed");
+      await answer(id, asNewClient(spec, { actionId: "yes" }), OWNER);
+      assert.equal(message.uiBlock?.state.status, "answered");
+      assert.deepEqual(message.uiBlock?.state.response, { actionId: "yes" });
+      assert.equal(lateAnswers.length, 1, "the owner's answer did not reach the agent");
+      return { waiting: waiting?.status, card: message.uiBlock?.state, lateAnswer: lateAnswers[0] };
+    } finally {
+      lateAnswersOn = false;
+    }
+  });
+
+  await step("the owner's message, or a card that a member can answer, still closes as before", async () => {
+    lateAnswersOn = true;
+    try {
+      const owner = ask(ownerOnlySpec, "turn-owner-2");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-2", true);
+      assert.equal(client.answers.get(owner.id)?.value?.status, "skipped");
+      assert.equal(owner.message.uiBlock?.state.status, "closed");
+      const plain = ask(repliesSpec, "turn-owner-3");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-3", false);
+      assert.equal(client.answers.get(plain.id)?.value?.status, "skipped");
+      assert.equal(plain.message.uiBlock?.state.status, "closed");
+    } finally {
+      lateAnswersOn = false;
+    }
+    const noTarget = ask(ownerOnlySpec, "turn-owner-4");
+    registry.releaseForUserMessage("agent-1", THREAD, "turn-owner-4", false);
+    assert.equal(client.answers.get(noTarget.id)?.value?.status, "skipped", "a card with no late-answer target");
+    assert.equal(noTarget.message.uiBlock?.state.status, "closed");
   });
 
   await step("nobody answers a plan card: the host presses Start after its delay", async () => {
