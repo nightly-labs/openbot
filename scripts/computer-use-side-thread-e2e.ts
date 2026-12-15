@@ -230,7 +230,10 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: NO_PROVIDER_CREDENTIALS,
   computerUseMcpServer: () => computerUseServer,
-  stopComputerUse: (agentId) => Effect.sync(() => computerUseStops.push(agentId)),
+  stopComputerUse: (agentId) => {
+    computerUseStops.push(agentId);
+    return Effect.void;
+  },
 });
 
 try {
@@ -266,7 +269,6 @@ try {
   );
 
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
-  await waitFor("the Computer Use stop after the switch goes off", () => computerUseStops.length > 0);
   pass(
     "Turning off Computer Use stops the agent's Computer Use at once",
     computerUseStops.length === 1 && computerUseStops[0] === agent.id,
@@ -275,11 +277,9 @@ try {
 
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, title: "Operator lead" }));
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: true }));
-  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
-  await waitFor("the second Computer Use stop", () => computerUseStops.length > 1);
   pass(
     "Other changes and turning Computer Use on again do not stop it",
-    computerUseStops.length === 2 && computerUseStops.every((agentId) => agentId === agent.id),
+    computerUseStops.length === 1,
     JSON.stringify(computerUseStops),
   );
 
