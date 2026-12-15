@@ -274,10 +274,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         channels={visibleChannels()}
         deletedChannels={sidebarChannels().filter((channel) => channel.archived)}
         activeChannelId={channels.state.selectedId}
-        onSelectChannel={(id) => {
-          layout.setNarrowPane("conversation");
-          void channels.open(id);
-        }}
+        onSelectChannel={(id) => void channels.open(id)}
         onEditChannel={(id) => void channels.editChannel(id)}
         onDeleteChannel={channels.deletionSupported() ? channels.remove : undefined}
         onRestoreChannel={channels.deletionSupported() ? channels.restore : undefined}
@@ -363,9 +360,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         onFolderUnpin={folderPinsSupported() ? unpinSidebarItemFromFolder : undefined}
         onReorderPinned={reorderPinnedSidebarItems}
         onReorderPeople={reorderSidebarPeople}
-        onSelectAgent={(agentId) => {
-          layout.setNarrowPane("conversation");
-          return selectAgent(
+        onSelectAgent={(agentId) =>
+          selectAgent(
             agentId,
             agentChatShown(agentId)
               ? MAIN_THREAD_ID
@@ -375,12 +371,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
                   waits(),
                   sidebarAgentStates()[agentId],
                 )?.id,
-          );
-        }}
-        onSelectPerson={(memberId) => {
-          layout.setNarrowPane("conversation");
-          void selectDirectMember(memberId);
-        }}
+          )
+        }
+        onSelectPerson={(memberId) => void selectDirectMember(memberId)}
         onPreloadDirectConversation={props.peopleEnabled ? () => void DirectConversation.preload() : undefined}
         onCreateAgent={() => {
           channels.close();

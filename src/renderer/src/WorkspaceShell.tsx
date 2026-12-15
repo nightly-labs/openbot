@@ -50,7 +50,6 @@ import { WorkspaceSidebar } from "./features/sidebar/WorkspaceSidebar";
 import { TasksPanel } from "./features/tasks/TasksPanel";
 import { createHostRestartToasts, type HostRestartView, noteServerAgents } from "./features/updates/host-restart-toast";
 import { useUsage } from "./features/usage/usage-context";
-import { narrowPaneAfter, type OpenedView } from "./features/window/narrow-window";
 import { finishRestartedStart, startsAfterRestart } from "./features/window/restarted-start";
 import { WindowBackdrop } from "./features/window/WindowBackdrop";
 import { WindowPageView } from "./features/window/WindowPageView";
@@ -112,24 +111,6 @@ export function WorkspaceShell(props: {
     return "agent";
   });
   const agentChatOpen = () => middlePane() === "agent";
-  if (!secondaryWindow) {
-    let shown: OpenedView | undefined;
-    createEffect(
-      (): OpenedView => ({
-        server: activeServer()?.id,
-        page: windowPage.page(),
-        pane: middlePane(),
-        agent: activeAgent()?.id,
-        channel: channels.state.selectedId,
-        member: activeDirectMember()?.id,
-      }),
-      (next) => {
-        const pane = shown && narrowPaneAfter(shown, next);
-        shown = next;
-        if (pane) layout.setNarrowPane(pane);
-      },
-    );
-  }
   if (chatWindow) {
     createEffect(
       () => activeAgent()?.name,
@@ -445,8 +426,7 @@ export function WorkspaceShell(props: {
         return true;
       },
       toggleSidebar: () => {
-        if (layout.narrowWindow())
-          layout.setNarrowPane((pane) => (pane === "workspace" ? "conversation" : "workspace"));
+        if (layout.narrowWindow()) windowPage.toggleAgentList();
         else if (layout.sidebarClosed()) layout.expandSidebar();
         else layout.setSidebarClosed(true);
         return true;
@@ -467,7 +447,10 @@ export function WorkspaceShell(props: {
     if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
   };
-  const frameNarrowPane = () => (secondaryWindow ? undefined : layout.narrowPane());
+  const frameNarrowPane = () => {
+    if (secondaryWindow) return undefined;
+    return windowPage.page() === "agents" ? layout.narrowPane() : "conversation";
+  };
 
   return (
     <ConnectorsProvider>
