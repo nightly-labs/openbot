@@ -181,6 +181,37 @@ function differentFields(copy: BillingWallet, truth: BillingWallet): string[] {
   return WALLET_FIELDS.filter((field) => copy[field] !== truth[field]);
 }
 
+const COPY_AGE_BUCKETS = [
+  [5_000, "under_5s"],
+  [30_000, "under_30s"],
+  [60_000, "under_60s"],
+] as const;
+
+function copyAgeBucket(ageMs: number) {
+  return COPY_AGE_BUCKETS.find(([limit]) => ageMs < limit)?.[1] ?? "over_60s";
+}
+
+function truthExpiry(copy: number | null, truth: number | null) {
+  if (copy === truth) return "equal";
+  if (copy === null) return "appeared";
+  if (truth === null) return "gone";
+  return truth < copy ? "earlier" : "later";
+}
+
+function differenceShape(copy: BillingWallet, truth: BillingWallet, ageMs: number): string[] {
+  const balance =
+    truth.balance_tenths > copy.balance_tenths
+      ? "higher"
+      : truth.balance_tenths < copy.balance_tenths
+        ? "lower"
+        : "equal";
+  return [
+    `billing.diff.truth_balance.${balance}`,
+    `billing.diff.truth_expiry.${truthExpiry(copy.expiring_at, truth.expiring_at)}`,
+    `billing.diff.copy_age.${copyAgeBucket(ageMs)}`,
+  ];
+}
+
 const syncCopy = Effect.fn("BillingCopy.sync")(function* (
   bindings: BillingCopyBindings,
   namespace: DurableObjectNamespace<AccountLive>,
@@ -289,7 +320,11 @@ const compareCopy = Effect.fn("BillingCopy.compare")(function* (
   if (laterWrite(again.value, answer.readAt)) {
     return yield* countLater(bindings, recheckAt, "billing.compare.different.race");
   }
-  yield* countNow(bindings, now, ["billing.compare.different", ...fields.map((field) => `billing.diff.${field}`)]);
+  yield* countNow(bindings, now, [
+    "billing.compare.different",
+    ...fields.map((field) => `billing.diff.${field}`),
+    ...differenceShape(answer.wallet, truth.value.wallet, now - answer.readAt),
+  ]);
   yield* syncCopy(bindings, namespace, userId, truth.value).pipe(Effect.ignore);
 });
 
