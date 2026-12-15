@@ -9,6 +9,7 @@ import {
   AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
   AGENT_IDLE_THREAD_ACTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
+import { idleAgentThreadAction, type TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import { providerSessionsHaveBackgroundWork } from "../src/backend/agent/thread-lifecycle";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -59,7 +60,7 @@ let service: AgentService | undefined;
 
 function routeContext(
   path: string,
-  input: { agentId: string; taskId: string },
+  input: Parameters<TeamApiRequest>[3],
   options: { capability?: boolean; access?: "chat" | "none" } = {},
 ): TeamApiRequestContext {
   const request = new IncomingMessage(new Socket());
@@ -144,6 +145,13 @@ try {
   const create = (title: string, origin: "user" | "agent") =>
     threads.create({ agentId: agent.id, origin, title, titleSource: origin === "user" ? "auto" : "agent" });
   const input = (taskId: string) => ({ agentId: agent.id, taskId });
+  const mainThreadId = store.ensureThreadIdNow(agent.id);
+  for (const id of ["main", mainThreadId]) {
+    await assert.rejects(runCauseEffect(service.archiveIdleTask(input(id))));
+    await assert.rejects(runCauseEffect(service.deleteIdleTask(input(id))));
+  }
+  assert.equal(store.get(agent.id)?.threadId, mainThreadId);
+  report.checks.push("the main chat cannot be changed through either task action");
 
   const user = create("User thread", "user");
   database.persistConversationChanges({
@@ -185,6 +193,11 @@ try {
 
   await runCauseEffect(mailbox.markStarting(delivery.id));
   await runCauseEffect(mailbox.markRunning(delivery.id, "fixture-turn"));
+  await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))));
+  await assert.rejects(runCauseEffect(service.deleteIdleTask(input(task.taskId))));
+  assert.equal(mailbox.getDelivery(delivery.id)?.delivery.status, "running");
+  assert.equal(threads.task(task.taskId)?.closedAt, null);
+  report.checks.push("running work is neither stopped nor deleted");
   await runCauseEffect(mailbox.markTerminal(delivery.id, "completed"));
   const waits = new AgentWaitStore({ database });
   const wait = waits.open({
@@ -227,17 +240,36 @@ try {
       (error) => error instanceof HttpError && error.status === 400,
     );
   }
-  assert.equal(
-    await routeAgentThreads(routeContext(AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive, remoteInput), service, new Set()),
-    "handled",
-  );
+  const joined: TeamApiRequest = async (method, path, decode, body) => {
+    assert.equal(method, "POST");
+    let response: unknown;
+    const context: TeamApiRequestContext = {
+      ...routeContext(path, body),
+      json: (status, data) => {
+        assert.equal(status, 200);
+        response = data;
+        return "handled";
+      },
+    };
+    assert.equal(await routeAgentThreads(context, service, new Set()), "handled");
+    return decode(response);
+  };
+  await runCauseEffect(idleAgentThreadAction(joined, "archive", remoteInput));
   assert.ok(threads.task(remote.taskId)?.closedAt);
-  assert.equal(
-    await routeAgentThreads(routeContext(AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete, remoteInput), service, new Set()),
-    "handled",
-  );
+  await runCauseEffect(idleAgentThreadAction(joined, "delete", remoteInput));
   assert.equal(threads.task(remote.taskId), null);
-  report.checks.push("joined-server routes require capability, access and valid input before archiving or deleting");
+  report.checks.push("the mobile and web client archives and deletes through guarded joined-server routes");
+
+  const completedRoutine = threads.create({
+    agentId: agent.id,
+    origin: "agent",
+    title: "Completed routine",
+    titleSource: "agent",
+    routineId: "completed-fixture-routine",
+  });
+  await runCauseEffect(idleAgentThreadAction(joined, "delete", input(completedRoutine.taskId)));
+  assert.equal(threads.task(completedRoutine.taskId), null);
+  report.checks.push("the joined client deletes an idle routine thread without first archiving it in the UI");
 
   const routine = threads.create({
     agentId: agent.id,
@@ -260,6 +292,8 @@ try {
     assert.ok(restoredThreads.task(user.taskId)?.closedAt);
     assert.ok(restoredThreads.task(routine.taskId)?.closedAt);
     assert.equal(restoredThreads.task(task.taskId), null);
+    assert.equal(restoredThreads.task(remote.taskId), null);
+    assert.equal(restoredThreads.task(completedRoutine.taskId), null);
     assert.deepEqual(reopened.threadMessageIds(user.threadId), ["fixture-message"]);
   } finally {
     reopened.close();
