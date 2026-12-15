@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentSummary, SkillConversationEvent } from "@openbot/contracts/ipc";
@@ -68,6 +68,16 @@ async function writeSkill(workspace: string, folder: string, text: string): Prom
   const path = join(workspace, folder, "SKILL.md");
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, text);
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch (error) {
+    if (isMissingFileError(error)) return false;
+    throw error;
+  }
 }
 
 async function installed(workspace: string): Promise<{ version: number; texts: string[] } | null> {
@@ -197,9 +207,15 @@ async function main(): Promise<void> {
     });
 
     await scenario("a folder path that ends with a slash is accepted", async () => {
+      const runLinux = runner(new LocalSkillLibrary(join(base, "linux-library"), () => agents, "linux"));
       await writeSkill(otherWorkspace, "drafts/trailing", namedSkill("trailing-report", "Write it."));
-      assert.ok(Exit.isSuccess(await run("other", "create_skill", { sourcePath: "drafts/trailing/" })));
-      assert.ok(refusedFolder(await run("other", "create_skill", { sourcePath: "drafts\\trailing" })));
+      assert.ok(Exit.isSuccess(await runLinux("other", "create_skill", { sourcePath: "drafts/trailing/" })));
+      assert.ok(refusedFolder(await runLinux("other", "create_skill", { sourcePath: "drafts\\trailing" })));
+      await writeSkill(otherWorkspace, ".agents/skills/managed-linux", namedSkill("managed-linux", "Write it."));
+      assert.ok(
+        Exit.isSuccess(await runLinux("other", "create_skill", { sourcePath: ".agents/skills/managed-linux/" })),
+      );
+      assert.equal(await pathExists(join(otherWorkspace, ".claude/skills/managed-linux")), false);
     });
 
     await scenario("Windows folder paths with backslashes are accepted on Windows", async () => {
@@ -215,6 +231,13 @@ async function main(): Promise<void> {
       });
       assert.ok(Exit.isSuccess(revised));
       assert.equal(report.events.at(-1)?.revision, 2);
+      await writeSkill(otherWorkspace, ".agents/skills/managed-windows", namedSkill("managed-windows", "Write it."));
+      assert.ok(
+        Exit.isSuccess(
+          await runWindows("other", "create_skill", { sourcePath: ".\\.agents\\skills\\managed-windows\\" }),
+        ),
+      );
+      assert.equal(await pathExists(join(otherWorkspace, ".claude/skills/managed-windows")), false);
       for (const sourcePath of [
         "..\\caller\\drafts\\v1",
         "drafts\\..\\..\\caller\\drafts\\v1",

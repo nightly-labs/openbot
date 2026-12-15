@@ -159,6 +159,10 @@ export class LocalSkillLibrary {
     );
   }
 
+  sourceRelativePath(sourcePath: string): string | null {
+    return skillSourceRelativePath(sourcePath, this.platform);
+  }
+
   createFromBundle(bytes: Uint8Array): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return this.serialize(Effect.suspend(() => this.publishNew(bytes)));
   }
@@ -266,7 +270,7 @@ export class LocalSkillLibrary {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<Uint8Array, LocalSkillFailure> {
       const agent = this.agents().find((item) => item.id === agentId);
       if (!agent) return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.chooseLocalAgent")) });
-      const relativePath = skillSourceRelativePath(sourcePath, this.platform);
+      const relativePath = this.sourceRelativePath(sourcePath);
       if (relativePath === null)
         return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.localRelativeFolder")) });
       const root = yield* localIO(() => realpath(agent.workspacePath));
