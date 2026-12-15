@@ -728,6 +728,12 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
           column === keyColumn
         )
           return yield* mcpFailure("invalid_column");
+        if (
+          [keyValue, expected].some(
+            (value) => typeof value === "string" && /\[redacted(?:-email|-unscanned)?\]/u.test(value),
+          )
+        )
+          return yield* mcpFailure("redacted_value");
         const change = yield* tables.execute(
           agentId,
           `UPDATE ${table} SET "${column}" = ? WHERE "${keyColumn}" IS ? AND "${column}" IS ? AND (SELECT COUNT(*) FROM ${table} WHERE "${keyColumn}" IS ?) = 1 AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ? COLLATE NOCASE)`,

@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 function profile() {
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "OpenBot");
@@ -16,7 +17,6 @@ function profile() {
 }
 
 const root = process.env.OPENBOT_MCP_DIR || join(profile(), "mcp");
-const [action, name, ...agentIds] = process.argv.slice(2);
 const portFile = join(root, "port");
 const privateFile = { mode: 0o600, flag: "wx" };
 
@@ -25,7 +25,7 @@ function grantFile(token) {
   return join(root, "grants", `${digest}.json`);
 }
 
-async function grant(clientFile) {
+async function grant(clientFile, name, agentIds, budgetUsd, maxConcurrent) {
   const port = Number(process.env.OPENBOT_MCP_PORT || 28418);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid port");
   for (const dir of ["clients", "grants"]) await mkdir(join(root, dir), { recursive: true, mode: 0o700 });
@@ -37,7 +37,11 @@ async function grant(clientFile) {
   const token = randomBytes(32).toString("base64url");
   await writeFile(clientFile, token, privateFile);
   try {
-    await writeFile(grantFile(token), JSON.stringify({ name, agentIds, expiresAt: null }), privateFile);
+    await writeFile(
+      grantFile(token),
+      JSON.stringify({ name, agentIds, expiresAt: null, budgetUsd, maxConcurrent }),
+      privateFile,
+    );
   } catch (error) {
     await unlink(clientFile);
     throw error;
@@ -114,19 +118,32 @@ async function serve(token) {
 }
 
 async function main() {
+  const [action, name, ...args] = process.argv.slice(2);
+  const { positionals: agentIds, values } = parseArgs({
+    args,
+    options: { "budget-usd": { type: "string" }, "max-concurrent": { type: "string" } },
+    allowPositionals: true,
+  });
+  const budgetUsd = values["budget-usd"] === undefined ? undefined : Number(values["budget-usd"]);
+  const maxConcurrent = values["max-concurrent"] === undefined ? undefined : Number(values["max-concurrent"]);
   if (
+    (budgetUsd !== undefined && (!Number.isFinite(budgetUsd) || budgetUsd <= 0)) ||
+    (maxConcurrent !== undefined && (!Number.isInteger(maxConcurrent) || maxConcurrent < 1 || maxConcurrent > 1000)) ||
+    (action !== "grant" && (budgetUsd !== undefined || maxConcurrent !== undefined)) ||
     !/^[a-zA-Z0-9-]{1,48}$/.test(name ?? "") ||
     !["grant", "revoke", "serve"].includes(action) ||
     (action === "grant"
       ? !agentIds.length || agentIds.length > 100 || agentIds.some((id) => !id || id.length > 128)
       : agentIds.length)
   ) {
-    process.stderr.write("Usage: openbot-mcp grant <name> <agent-id>... | revoke <name> | serve <name>\n");
+    process.stderr.write(
+      "Usage: openbot-mcp grant <name> <agent-id>... [--budget-usd N] [--max-concurrent N] | revoke <name> | serve <name>\n",
+    );
     process.exitCode = 2;
     return;
   }
   const clientFile = join(root, "clients", name);
-  if (action === "grant") return grant(clientFile);
+  if (action === "grant") return grant(clientFile, name, agentIds, budgetUsd, maxConcurrent);
   const token = (await readFile(clientFile, "utf8")).trim();
   if (action === "serve") return serve(token);
   await unlink(grantFile(token));

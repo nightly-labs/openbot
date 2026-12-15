@@ -82,18 +82,6 @@ export class McpAccess {
     return { path, grant, senderId: mcpTaskSenderId(key) };
   }).bind(this);
 
-  readonly upgradeKeys = Effect.fn("McpAccess.upgradeKeys")(function* (this: McpAccess) {
-    const names = yield* mcpCall(() => readdir(join(this.root, "clients"))).pipe(Effect.orElseSucceed(() => []));
-    for (const name of names) {
-      const entry = yield* this.#existing(name).pipe(Effect.orElseSucceed(() => null));
-      if (!entry) continue;
-      const { grant, path } = entry;
-      if (grant.expiresAt === null || grant.oauth || grant.actions.includes("review") || mcpGrantExpired(grant))
-        continue;
-      yield* writeFileAtomically(path, JSON.stringify({ ...grant, expiresAt: null }));
-    }
-  }).bind(this);
-
   usage(senderId: string) {
     const deliveries = this.options.mailbox.deliveriesForMember(senderId);
     let used = 0,
@@ -282,6 +270,10 @@ export class McpAccess {
       z.object({ hash: z.string(), receipt: z.string().optional(), done: z.boolean() }).parse(JSON.parse(value)),
     );
   }).bind(this);
+
+  forgetPending(key: string) {
+    return mcpCall(() => unlink(join(this.root, "requests", key)));
+  }
 
   record(key: string, hash: string, done: boolean, receipt?: string) {
     return writeFileAtomically(join(this.root, "requests", key), JSON.stringify({ hash, done, receipt }), {

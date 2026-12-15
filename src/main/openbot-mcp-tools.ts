@@ -4,15 +4,24 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AttachmentSummary, QueueDelivery } from "@openbot/contracts/ipc";
 import { containsSecret, redactText, toLogValue } from "@openbot/logging";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { z } from "zod";
 import { type McpTaskGrant, permitsMcpTasks } from "../backend/agent/mcp-task-access";
 import { type AgentService, userSendKey } from "../backend/agent-service";
 import type { MailboxStore } from "../backend/mailbox-store";
-import { mcpCall, mcpSync } from "../backend/mcp-effects";
+import { McpOperationError, mcpCall, mcpSync } from "../backend/mcp-effects";
 import { digest, type McpAccess } from "./openbot-mcp-access";
 import { type McpActionHost, registerMcpActions } from "./openbot-mcp-actions";
 
+const actionError = z.enum([
+  "not_found",
+  "workflow_changed",
+  "unavailable",
+  "invalid_column",
+  "redacted_value",
+  "query_failed",
+  "write_failed",
+]);
 const id = z.string().min(1).max(INPUT_LIMITS.identifier);
 const file = z.strictObject({
   name: z
@@ -182,9 +191,17 @@ export class OpenBotMcpTools {
                       : refused("outcome_unknown");
                 yield* access.record(key, hash, false);
               }
-              const response = yield* handler(args, write ? key : "");
+              const response = yield* Effect.result(handler(args, write ? key : ""));
+              if (Result.isFailure(response)) {
+                const error = response.failure;
+                if (!(error instanceof McpOperationError)) return refused("operation_failed");
+                const code = actionError.safeParse(error.cause);
+                if (!code.success) return refused("operation_failed");
+                if (write && code.data !== "write_failed") yield* access.forgetPending(key);
+                return refused(code.data);
+              }
               if (write) yield* access.record(key, hash, true);
-              const safe = toLogValue(response);
+              const safe = toLogValue(response.success);
               return result(safe && typeof safe === "object" && !Array.isArray(safe) ? safe : { value: safe });
             }),
             write,

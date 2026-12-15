@@ -218,7 +218,10 @@ const hidden: { agentId: string | null } = { agentId: null };
 const pages = new DashboardPagesStore(join(userData, "pages.json"));
 const dashboard = new DashboardPagesService(pages);
 let autoApprove = true;
+const { actionFixture, mcpTables } = await import("./openbot-mcp-actions-e2e");
+const tables = mcpTables(store.sharedRoot);
 const agents = new AgentService({
+  tables,
   dashboardPages: dashboard.forAgents(),
   personCanAdminister: (personId) => personId === PERSON.id,
   store,
@@ -633,7 +636,6 @@ try {
     store.updateAgent({ agentId: reviewer.id, access: "workspace", computerUse: false, taskLimit: 1 }),
   );
   await runCauseEffect(store.updateAgent({ agentId: helper.id, access: "workspace", computerUse: false }));
-  const { actionFixture } = await import("./openbot-mcp-actions-e2e");
   const generated = await runCauseEffect(
     mailbox.storeGeneratedAttachment({
       bytes: Buffer.from(
@@ -653,7 +655,7 @@ try {
     helper.id,
     {
       agents,
-      actions: () => actionFixture(agents),
+      actions: () => actionFixture(agents, tables),
       savePeer: (input) => agents.saveMcpServer(input),
       files: () => [generated],
       cost: () => 0.5,

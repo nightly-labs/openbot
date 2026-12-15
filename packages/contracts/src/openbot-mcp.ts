@@ -1,6 +1,8 @@
 import { integerInRange, isBoundedString, isFiniteNumber, isIdentifier } from "./ipc-bounded-values";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isValueArray } from "./runtime-values";
 
+export const MCP_GRANT_AGENT_LIMIT = 100;
+
 export type McpGrantSettings = {
   name: string;
   agentIds: string[];
@@ -47,8 +49,8 @@ function rows<T>(value: unknown, read: (item: DynamicRecord) => T): T[] {
   return value.map((item) => (isDynamicRecord(item) ? read(item) : invalid()));
 }
 
-function ids(value: unknown): string[] {
-  if (!isValueArray(value) || value.length > 1000 || !value.every(isIdentifier)) invalid();
+function ids(value: unknown, maximum = 1000): string[] {
+  if (!isValueArray(value) || value.length > maximum || !value.every(isIdentifier)) invalid();
   return value;
 }
 
@@ -59,7 +61,7 @@ function settings(value: DynamicRecord): McpGrantSettings {
   if (budgetUsd !== undefined && (!isFiniteNumber(budgetUsd) || budgetUsd <= 0)) invalid();
   return {
     name: text(value.name, 48),
-    agentIds: ids(value.agentIds),
+    agentIds: ids(value.agentIds, MCP_GRANT_AGENT_LIMIT),
     actions: ids(value.actions),
     resourceIds: ids(value.resourceIds),
     runsPerHour,

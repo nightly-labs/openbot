@@ -1,5 +1,9 @@
 import type { ClientAgentSummary, OpenBotDesktopApi } from "@openbot/contracts/ipc";
-import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
+import {
+  MCP_GRANT_AGENT_LIMIT,
+  type McpManagementInput,
+  type McpManagementState,
+} from "@openbot/contracts/openbot-mcp";
 import { type AppTextKey, mcpLabel } from "@openbot/i18n";
 import {
   Alert,
@@ -47,7 +51,6 @@ const ACTION_LABELS = new Map<string, AppTextKey>([
 
 const commonPermissions = new Set(["tasks", "control", "files", "agents"]);
 const manualTargets = new Set(["tables", "crm", "admin", "delegate"]);
-const maxGrantAgents = 100;
 
 function initialGrant() {
   const agentIds: string[] = [];
@@ -89,15 +92,17 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     const key = ACTION_LABELS.get(action);
     return key ? t(key) : action;
   };
+  const canSelectAll = () => (panel.state?.agents.length ?? 0) <= MCP_GRANT_AGENT_LIMIT;
   const allAgentIds = () => panel.state?.agents.map((agent) => agent.id) ?? [];
+  const needsAgent = () => !panel.draft.agentIds.length && panel.draft.actions.includes("tasks");
   const agentHint = () => {
-    if (panel.draft.agentIds.length > maxGrantAgents) return t("server.mcp.agentLimit", { limit: maxGrantAgents });
-    if (!panel.draft.agentIds.length && panel.draft.actions.includes("tasks")) return t("server.mcp.eligible");
+    if (!canSelectAll()) return t("server.mcp.agentLimit", { limit: MCP_GRANT_AGENT_LIMIT });
+    if (needsAgent()) return t("server.mcp.eligible");
     return undefined;
   };
   const valid = () => {
     const { draft } = panel;
-    return /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && draft.actions.length > 0 && agentHint() === undefined;
+    return /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && draft.actions.length > 0 && !needsAgent();
   };
   const needsResourceIds = () => panel.draft.actions.some((action) => manualTargets.has(action));
   const permissions = () =>
@@ -135,7 +140,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     void submit({ action: "list" });
   });
   function newConnection() {
-    const agentIds = allAgentIds();
+    const agentIds = canSelectAll() ? allAgentIds() : [];
     setPanel((s) => {
       s.error = "";
       s.creating = true;
@@ -174,7 +179,12 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       <Checkbox
         id={`mcp-${field}-${id}`}
         checked={panel.draft[field].includes(id)}
-        disabled={panel.busy}
+        disabled={
+          panel.busy ||
+          (field === "agentIds" &&
+            panel.draft.agentIds.length >= MCP_GRANT_AGENT_LIMIT &&
+            !panel.draft.agentIds.includes(id))
+        }
         onChange={(event) => {
           const checked = event.currentTarget.checked;
           setPanel((s) => {
@@ -363,7 +373,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             title={t("server.settings.agents")}
             description={agentHint()}
             actions={
-              <Show when={panel.state?.agents.length}>
+              <Show when={panel.state?.agents.length && canSelectAll()}>
                 <label class="mcp-grant-option mcp-all-agents" for="mcp-all-agents">
                   {t("server.mcp.selectAll")}
                   <Checkbox

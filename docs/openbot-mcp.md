@@ -14,8 +14,8 @@ profile can also read local credentials.
 
 1. On desktop or web, open **Server Settings → MCP access → New connection** as the owner.
    Give each client a different name. All eligible agents start selected. Clear **Select all**
-   to choose individual agents. A key can include up to 100 agents. Agents added later need
-   separate access. Choose permissions. **More options** shows the
+   to choose individual agents. If more than 100 agents qualify, select up to 100 manually.
+   Agents added later need separate access. Choose permissions. **More options** shows the
    other permissions. Selected permissions stay visible when you collapse the list.
 2. Select the workflows, routines, channels, Library folders or dashboard cards to share.
    Select all agents that the resource uses. When the resource ID field appears, enter exact IDs,
@@ -60,7 +60,8 @@ The MCP key cannot answer those requests.
 - **Agent settings.** Read and edit profiles and instructions, select a model from the same
   provider or create a workspace-only agent. Share a new agent separately.
 - **Library and records.** List and rename folders. Read shared tables and update one cell
-  in an agent-owned table with a unique key and an expected value. Read and rename CRM
+  in an agent-owned table with a unique key and an expected value. If either value contains
+  a redaction marker, the tool returns `redacted_value` and leaves the row unchanged. Read and rename CRM
   customers. Read dashboard cards, resize them or change text on a static text card.
 - **Administration.** List shared members, change a non-owner role, check versions and request
   or cancel installation of a staged update when remote updates are allowed. Installation
@@ -88,6 +89,10 @@ delegated task cannot use this route to delegate again.
    ```sh
    node resources/cli/openbot-mcp.mjs grant editor agent-EXAMPLE
    ```
+
+   Add `--max-concurrent 2` to allow up to two active tasks. Use `--budget-usd 5` to stop
+   new tasks once the estimated spend reaches USD 5. A budget limits the key to one active
+   task even if you set a higher concurrency limit.
 
    On an installed Mac, use
    `/Applications/OpenBot.app/Contents/Resources/cli/openbot-mcp.mjs`.

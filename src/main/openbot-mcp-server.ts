@@ -53,10 +53,6 @@ export class OpenBotMcpServer {
       logger.warn("The OpenBot MCP port is invalid.");
       return;
     }
-    yield* this.#access
-      .upgradeKeys()
-      .pipe(Effect.catch(() => Effect.sync(() => logger.warn("Could not update existing MCP key lifetimes."))));
-    if (this.#stopped || this.#server) return;
     const server = createServer((request, response) => {
       Effect.runFork(
         Effect.forkIn(

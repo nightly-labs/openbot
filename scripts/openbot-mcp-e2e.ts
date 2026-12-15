@@ -80,13 +80,15 @@ export async function checkOpenBotMcp(
   };
   const post = (authorization: string, headers = {}) =>
     fetch(url, { method: "POST", headers: { authorization, ...headers }, body: "{}" });
-  const legacyFile = join(root, "grants", `${digest(peer.slice(7))}.json`);
+  await manage("grant", "timed", agentId);
+  const timed = await credential("timed");
+  const deadline = new Date(Date.now() + 3600000).toISOString();
   await writeFile(
-    legacyFile,
+    join(root, "grants", `${digest(timed.slice(7))}.json`),
     JSON.stringify({
-      name: "peer",
-      agentIds: [agentId, otherId],
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      name: "timed",
+      agentIds: [agentId],
+      expiresAt: deadline,
     }),
   );
   await manage("grant", "expired", agentId);
@@ -135,10 +137,15 @@ export async function checkOpenBotMcp(
       decodeMcpManagementState(await Effect.runPromise(server.manage(parseMcpManagementInput(input))));
     const catalog = await manageGrant({ action: "list" });
     pass(
-      "CLI keys and existing active keys have no expiry",
+      "CLI keys have no expiry",
       ["editor", "peer"].every((name) => catalog.grants.find((item) => item.name === name)?.expiresAt === null),
     );
-    pass("An expired legacy key stays blocked after startup", (await post(expired)).status === 401);
+    pass(
+      "Startup preserves an existing authorization deadline",
+      catalog.grants.find((item) => item.name === "timed")?.expiresAt === deadline,
+    );
+    await manageGrant({ action: "revoke", name: "timed" });
+    pass("An expired key stays blocked after startup", (await post(expired)).status === 401);
     await manageGrant({ action: "revoke", name: "expired" });
     const sample = {
       name: "expiry-check",
@@ -147,6 +154,10 @@ export async function checkOpenBotMcp(
       resourceIds: [],
       runsPerHour: 1,
     };
+    await assert.rejects(
+      manageGrant({ action: "create", ...sample, agentIds: Array.from({ length: 101 }, () => agentId) }),
+      /Invalid OpenBot MCP data/,
+    );
     const issued = await manageGrant({ action: "create", ...sample });
     assert.ok(issued.connection);
     const sampleAuth = `Bearer ${issued.connection.apiKey}`;
@@ -407,15 +418,14 @@ export async function checkOpenBotMcp(
     );
     await manageGrant({ action: "revoke", name: "reviewer" });
     pass("Revocation blocks the scoped key", (await post(reviewer)).status === 401);
-    await manageGrant({
-      action: "create",
-      name: "budget",
-      agentIds: [agentId],
-      actions: ["tasks"],
-      resourceIds: [],
-      runsPerHour: 10,
-      budgetUsd: 0.25,
-    });
+    await assert.rejects(manage("grant", "budget", agentId, "--budget-usd", "0"));
+    await assert.rejects(manage("grant", "budget", agentId, "--max-concurrent", "1.5"));
+    await manage("grant", "budget", agentId, "--budget-usd", "0.25", "--max-concurrent", "2");
+    const limits = (await manageGrant({ action: "list" })).grants.find((item) => item.name === "budget");
+    pass(
+      "The CLI sets the grant budget and concurrency limit",
+      limits?.budgetUsd === 0.25 && limits.maxConcurrent === 2,
+    );
     const budget = await credential("budget");
     const paid = await call("start_task", { agentId, text: "A paid turn", requestId: "initial" }, budget);
     const paidRef = z.object({ receipt: z.string() }).parse(paid.structuredContent);

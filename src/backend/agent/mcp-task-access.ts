@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type AgentSummary, isWorkflowBuilderAgentId } from "@openbot/contracts/ipc";
+import { MCP_GRANT_AGENT_LIMIT } from "@openbot/contracts/openbot-mcp";
 import { Effect } from "effect";
 import { z } from "zod";
 import { mcpCall, mcpSync } from "../mcp-effects";
@@ -38,7 +39,7 @@ export const mcpActions = [
 
 export const grantSchema = z.strictObject({
   name: z.string().regex(/^[A-Za-z0-9-]{1,48}$/),
-  agentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(100),
+  agentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(MCP_GRANT_AGENT_LIMIT),
   resourceIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(1000).default([]),
   actions: z
     .array(z.enum([...mcpActions, "review"]))
