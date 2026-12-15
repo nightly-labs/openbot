@@ -259,6 +259,7 @@ export const messages = {
   "workflow.condition.taken": "ทางที่ใช้",
   "workflow.answer.title": "ฟิลด์คำตอบ",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput": "เอเจนต์จะกรอกฟิลด์เหล่านี้เมื่อเรียกใช้เวิร์กโฟลว์นี้แทนคุณ การเรียกใช้จากแคนวาสจะเว้นฟิลด์เหล่านี้ว่างไว้",
   "workflow.answer.type.text": "ข้อความ",
   "workflow.answer.type.number": "ตัวเลข",
   "workflow.answer.type.integer": "จำนวนเต็ม",

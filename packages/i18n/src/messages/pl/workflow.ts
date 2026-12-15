@@ -287,6 +287,8 @@ export const messages = {
   "workflow.condition.taken": "Wybrana",
   "workflow.answer.title": "Pola odpowiedzi",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Agent wypełnia te pola, gdy uruchamia ten przepływ pracy w twoim imieniu. Uruchomienie z kanwy pozostawia je puste.",
   "workflow.answer.type.text": "Tekst",
   "workflow.answer.type.number": "Liczba",
   "workflow.answer.type.integer": "Liczba całkowita",

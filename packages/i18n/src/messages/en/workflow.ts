@@ -259,6 +259,8 @@ export const messages = defineMessages("workflow", {
   "workflow.condition.taken": "Taken",
   "workflow.answer.title": "Answer fields",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "An agent fills these fields when it runs this workflow for you. A run from the canvas leaves them empty.",
   "workflow.answer.type.text": "Text",
   "workflow.answer.type.number": "Number",
   "workflow.answer.type.integer": "Whole number",

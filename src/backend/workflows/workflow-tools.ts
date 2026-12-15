@@ -26,6 +26,7 @@ import {
   type WorkflowStepSettings,
   workflowAnswerProblems,
   workflowAnswerProblemText,
+  workflowAnswerSpecKey,
   workflowCatalogSource,
   workflowGitHubTriggerRepositoryFields,
   workflowGraphProblemAt,
@@ -704,10 +705,11 @@ function newAnswerProblems(
   const found = workflowAnswerProblems(applied.graph).filter((problem) => !known.has(JSON.stringify(problem)));
   const named = (problem: WorkflowAnswerProblem) => {
     const ref = Object.entries(applied.ids).find(([, id]) => id === problem.nodeId)?.[0];
+    const node = applied.graph.nodes.find((candidate) => candidate.id === problem.nodeId);
     const text =
       problem.code === "template" && !hasTypedAnswerSource(applied.graph, problem.nodeId)
         ? workflowLiteralTemplateText(problem)
-        : workflowAnswerProblemText(problem);
+        : workflowAnswerProblemText(problem, (node && workflowAnswerSpecKey(node)) ?? undefined);
     return `Node ${ref ?? problem.nodeId}: ${text}`;
   };
   const refused = found.find((problem) => problem.code !== "template");

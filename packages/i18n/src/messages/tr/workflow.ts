@@ -260,6 +260,8 @@ export const messages = {
   "workflow.condition.taken": "İzlendi",
   "workflow.answer.title": "Yanıt alanları",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Bir ajan bu iş akışını sizin için çalıştırdığında bu alanları doldurur. Tuvalden çalıştırma bunları boş bırakır.",
   "workflow.answer.type.text": "Metin",
   "workflow.answer.type.number": "Sayı",
   "workflow.answer.type.integer": "Tam sayı",

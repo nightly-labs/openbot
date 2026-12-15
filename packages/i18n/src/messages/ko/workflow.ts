@@ -257,6 +257,8 @@ export const messages = {
   "workflow.condition.taken": "선택됨",
   "workflow.answer.title": "답변 필드",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "에이전트가 이 워크플로를 대신 실행할 때 이 필드를 채워요. 캔버스에서 실행하면 필드가 비어 있어요.",
   "workflow.answer.type.text": "텍스트",
   "workflow.answer.type.number": "숫자",
   "workflow.answer.type.integer": "정수",

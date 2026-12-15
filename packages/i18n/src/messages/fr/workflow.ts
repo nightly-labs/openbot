@@ -260,6 +260,8 @@ export const messages = {
   "workflow.condition.taken": "Suivie",
   "workflow.answer.title": "Champs de réponse",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Un agent remplit ces champs quand il lance ce workflow pour vous. Un lancement depuis le canevas les laisse vides.",
   "workflow.answer.type.text": "Texte",
   "workflow.answer.type.number": "Nombre",
   "workflow.answer.type.integer": "Nombre entier",

@@ -18,8 +18,10 @@ import {
   workflowAnswerLines,
   workflowAnswerProblemName,
   workflowAnswerSources,
+  workflowAnswerSpecKey,
   workflowAnswerTemplateText,
   workflowAnswerValueText,
+  workflowFarTriggerSources,
   workflowNodeAnswerNames,
   workflowTriggerFields,
   workflowTriggerRecord,
@@ -64,12 +66,35 @@ function givenAnswers(
     .map(({ source, output }) => ({ source, answer: givenAnswer(source, output) }));
 }
 
+function farTriggerAnswers(
+  graph: WorkflowGraph,
+  nodeId: string,
+  latest: ReadonlyMap<string, StoredWorkflowStep>,
+): GivenAnswer[] {
+  const node = graph.nodes.find((candidate) => candidate.id === nodeId);
+  if (!node) return [];
+  return workflowFarTriggerSources(graph, node).map((source) => {
+    const step = latest.get(source.node.id);
+    const given = step?.status === "done" && step.output ? givenAnswer(source, step.output) : {};
+    const names = new Set(source.fields.map((field) => field.name));
+    return { source, answer: Object.fromEntries(Object.entries(given).filter(([name]) => names.has(name))) };
+  });
+}
+
+function allAnswers(
+  graph: WorkflowGraph,
+  nodeId: string,
+  latest: ReadonlyMap<string, StoredWorkflowStep>,
+): GivenAnswer[] {
+  return [...givenAnswers(graph, nodeId, latest), ...farTriggerAnswers(graph, nodeId, latest)];
+}
+
 export function stepAnswer(
   graph: WorkflowGraph,
   nodeId: string,
   latest: ReadonlyMap<string, StoredWorkflowStep>,
 ): WorkflowAnswer {
-  return Object.fromEntries(givenAnswers(graph, nodeId, latest).flatMap(({ answer }) => Object.entries(answer)));
+  return Object.fromEntries(allAnswers(graph, nodeId, latest).flatMap(({ answer }) => Object.entries(answer)));
 }
 
 export type TemplateReader = "model" | "person" | "lines";
@@ -91,8 +116,10 @@ export function templateValues(
   reader: TemplateReader = "model",
 ): Map<string, string> {
   const values = new Map<string, string>();
-  for (const { fields } of workflowAnswerSources(graph, nodeId)) for (const field of fields) values.set(field.name, "");
-  for (const { source, answer } of givenAnswers(graph, nodeId, latest))
+  const answers = allAnswers(graph, nodeId, latest);
+  const sources = [...workflowAnswerSources(graph, nodeId), ...answers.map(({ source }) => source)];
+  for (const { fields } of sources) for (const field of fields) values.set(field.name, "");
+  for (const { source, answer } of answers)
     for (const field of source.fields) {
       if (!Object.hasOwn(answer, field.name)) continue;
       const value = answer[field.name];
@@ -234,9 +261,11 @@ export function runInputProblems(trigger: WorkflowNode, input: string): Workflow
 
 export function withRunAnswerSpec(node: WorkflowNode, runNode: WorkflowNode | undefined): WorkflowNode {
   if (!runNode || runNode.kind !== node.kind) return node;
-  const spec = runNode.fields[WORKFLOW_ANSWER_FIELD];
-  const fields = Object.fromEntries(Object.entries(node.fields).filter(([name]) => name !== WORKFLOW_ANSWER_FIELD));
-  return { ...node, fields: spec === undefined ? fields : { ...fields, [WORKFLOW_ANSWER_FIELD]: spec } };
+  const key = workflowAnswerSpecKey(runNode) ?? WORKFLOW_ANSWER_FIELD;
+  if (key !== (workflowAnswerSpecKey(node) ?? WORKFLOW_ANSWER_FIELD)) return node;
+  const spec = runNode.fields[key];
+  const fields = Object.fromEntries(Object.entries(node.fields).filter(([name]) => name !== key));
+  return { ...node, fields: spec === undefined ? fields : { ...fields, [key]: spec } };
 }
 
 export function answerProblemNames(problems: readonly WorkflowAnswerValueProblem[]): string {

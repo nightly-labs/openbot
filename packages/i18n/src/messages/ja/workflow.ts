@@ -257,6 +257,8 @@ export const messages = {
   "workflow.condition.taken": "選択済み",
   "workflow.answer.title": "回答フィールド",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "エージェントがこのワークフローを代わりに実行するときに、これらのフィールドを入力します。キャンバスから実行すると、フィールドは空のままです。",
   "workflow.answer.type.text": "テキスト",
   "workflow.answer.type.number": "数値",
   "workflow.answer.type.integer": "整数",

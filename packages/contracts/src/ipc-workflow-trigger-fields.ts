@@ -7,6 +7,7 @@ export interface WorkflowTriggerField extends WorkflowAnswerField {
 }
 
 export const WORKFLOW_TRIGGER_FIELDS_FORMAT = 3;
+export const WORKFLOW_FAR_TRIGGER_FIELDS_FORMAT = 6;
 
 const field = (
   name: string,

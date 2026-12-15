@@ -260,6 +260,8 @@ export const messages = {
   "workflow.condition.taken": "Seguido",
   "workflow.answer.title": "Campos da resposta",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "Um agente preenche estes campos quando executa este fluxo de trabalho para você. Uma execução pela tela os deixa vazios.",
   "workflow.answer.type.text": "Texto",
   "workflow.answer.type.number": "Número",
   "workflow.answer.type.integer": "Número inteiro",

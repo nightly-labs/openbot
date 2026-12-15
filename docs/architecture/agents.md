@@ -496,6 +496,14 @@ changed, on this computer and on a joined host.
   into its answer. An approval question is for a person, so it gets plain text. In a check, a quote
   starts only at the start of a value, so `it's` is a word. A step reads the answers of the connected steps before it, through conditions and
   approvals, in run order (`workflowAnswerSources`); an output shows them as `name: value` lines.
+  From workflow format 6, a trigger field also reaches a step behind an agent or model step
+  (`workflowFarTriggerSources`), but only where the step would fail with `answerSetup` without it: a
+  typed step is before it, the step uses the name, no nearer step gives it, and every trigger before
+  it that gives the name gives the same type. Such a field never makes a step typed and adds no
+  `conflict`, `repeated` or `path` problem, so a workflow that runs today keeps its values and
+  literal `{{...}}` text. A manual trigger declares its fields in `inputFields`, not `answer`: before
+  format 6 an `answer` on a manual trigger was saved and ignored, and it stays ignored. A run from
+  the canvas gives no run input, so these fields are empty; an agent gives them with `run_workflow`.
   In a manual run, the trigger reads its answer from the run input as a JSON object. When the run
   input is given (`run_workflow`), `startRun` checks it against the answer fields of each trigger
   that runs (`runInputProblems`, as strict as a webhook body) and refuses the start with

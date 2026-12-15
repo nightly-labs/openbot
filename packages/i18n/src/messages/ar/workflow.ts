@@ -299,6 +299,8 @@ export const messages = {
   "workflow.condition.taken": "مُتّبع",
   "workflow.answer.title": "حقول الإجابة",
   "workflow.answer.placeholder": "priority: high|normal|low\nsummary: text\ncount?: number",
+  "workflow.answer.runInput":
+    "يملأ الوكيل هذه الحقول عندما يشغّل سير العمل هذا نيابةً عنك. عند التشغيل من اللوحة تبقى فارغة.",
   "workflow.answer.type.text": "نص",
   "workflow.answer.type.number": "رقم",
   "workflow.answer.type.integer": "عدد صحيح",

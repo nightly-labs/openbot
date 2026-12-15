@@ -75,6 +75,7 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
     from: RUNTIME,
     files: { runtime: true, values: WORKFLOW_EMAIL_FILES },
     answer: RUNTIME,
+    inputFields: RUNTIME,
   },
   agent: {
     agentId: { runtime: true, id: "agent" },

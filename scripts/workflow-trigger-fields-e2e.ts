@@ -194,7 +194,7 @@ try {
     report.formats,
   );
 
-  const olderHost = { triggerFields: false };
+  const olderHost = { triggerFields: false, farTriggerFields: false };
   check(
     "the editor offers the built-in fields of a trigger only when the host has format 3",
     workflowAnswerProblems(githubBranches).length === 0 &&
