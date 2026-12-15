@@ -31,16 +31,3 @@
   overflow: hidden;
   outline: none;
 }
-
-.dashboard-file-viewer .browser-panel {
-  width: 100%;
-  border-inline-start: 0;
-}
-
-.dashboard-file-viewer :is(.browser-panel, .file-preview-header)::before {
-  content: none;
-}
-
-.dashboard-file-viewer .right-panel-resizer {
-  display: none;
-}

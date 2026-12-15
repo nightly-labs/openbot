@@ -1,16 +1,11 @@
 import type { FileAction, FilePreview } from "@openbot/contracts/ipc";
 import { useText } from "@openbot/ui/text";
-import { createSignal, flush, Loading, lazy, onCleanup } from "solid-js";
+import { createSignal, flush, onCleanup } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { usePlatform } from "../../platform";
 import { releaseFilePreviewPage } from "../conversation/conversation-port";
 import { filePreviewError } from "../conversation/stores/panels-store";
-import { escapeClosesViewer } from "../files/viewer-escape";
+import { FileViewer } from "../files/FileViewer";
 import type { DashboardSharedFiles } from "./dashboard-port";
-
-const FilePreviewPanel = lazy(() => import("../conversation/FilePreviewPanel"));
-
-const VIEWER_WIDTH = 4000;
 
 export interface DashboardSharedFile {
   path: string;
@@ -71,14 +66,6 @@ export function DashboardSharedFileViewer(props: {
   onClose: () => void;
 }) {
   const { t, errorMessage } = useText();
-  const platform = usePlatform();
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!escapeClosesViewer(event)) return;
-    event.preventDefault();
-    props.onClose();
-  };
-  document.addEventListener("keydown", onKeyDown);
-  onCleanup(() => document.removeEventListener("keydown", onKeyDown));
   const act = (action: FileAction) => {
     const fallback = action === "download" ? t("attachment.error.download") : t("attachment.error.openFile");
     return props.files.calls
@@ -88,29 +75,19 @@ export function DashboardSharedFileViewer(props: {
       });
   };
   return (
-    <section
+    <FileViewer
       class="dashboard-file-viewer"
-      aria-label={props.file.preview.name}
-      tabindex="-1"
-      ref={(element) => requestAnimationFrame(() => element.focus({ preventScroll: true }))}
-    >
-      <Loading>
-        <FilePreviewPanel
-          macWindowControls={platform.appInfo()?.platform === "darwin"}
-          remoteContent={props.remoteContent}
-          preview={props.file.preview}
-          agents={[]}
-          maxWidth={() => VIEWER_WIDTH}
-          onWidthChange={() => undefined}
-          onOpenLink={props.onOpenLink}
-          onOpenSharedFile={props.onOpenSharedFile}
-          allowExternalOpen={props.files.opensFiles}
-          onOpenExternally={() => act("open")}
-          onDownload={() => act("download")}
-          onReveal={props.files.opensFiles ? () => act("reveal") : undefined}
-          onClose={props.onClose}
-        />
-      </Loading>
-    </section>
+      name={props.file.preview.name}
+      remoteContent={props.remoteContent}
+      preview={props.file.preview}
+      agents={[]}
+      onOpenLink={props.onOpenLink}
+      onOpenSharedFile={props.onOpenSharedFile}
+      allowExternalOpen={props.files.opensFiles}
+      onOpenExternally={() => act("open")}
+      onDownload={() => act("download")}
+      onReveal={props.files.opensFiles ? () => act("reveal") : undefined}
+      onClose={props.onClose}
+    />
   );
 }
