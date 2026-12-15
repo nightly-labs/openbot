@@ -608,12 +608,30 @@ export class TurnLifecycle {
     for (const [threadId, { agentId, since }] of this.#waitingThreads) {
       if (!agentIds.has(agentId)) continue;
       const taskId = this.#taskForThread(agentId, threadId);
-      const ownChat =
-        !this.#conversation.isRoutineSession(threadId) &&
-        this.#conversation.publicThreadId(agentId, threadId) === this.#store.get(agentId)?.threadId;
-      if (taskId !== null || ownChat) work.push({ agentId, taskId, since });
+      if (taskId !== null || this.#ownChatThread(agentId, threadId)) work.push({ agentId, taskId, since });
     }
     return work.slice(-INPUT_LIMITS.agents);
+  }
+
+  readonly stopBackgroundWork = Effect.fn("TurnLifecycle.stopBackgroundWork")(function* (
+    this: TurnLifecycle,
+    agentId: string,
+  ) {
+    const chatWork = [...this.#waitingThreads].filter(
+      ([threadId, work]) =>
+        work.agentId === agentId &&
+        this.#taskForThread(agentId, threadId) === null &&
+        this.#ownChatThread(agentId, threadId),
+    );
+    for (const [threadId, { client }] of chatWork)
+      if (client.stopBackgroundWork) yield* client.stopBackgroundWork(threadId);
+  });
+
+  #ownChatThread(agentId: string, threadId: string): boolean {
+    return (
+      !this.#conversation.isRoutineSession(threadId) &&
+      this.#conversation.publicThreadId(agentId, threadId) === this.#store.get(agentId)?.threadId
+    );
   }
 
   holdsRestartForBackgroundWork(now: number): boolean {

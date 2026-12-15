@@ -70,6 +70,7 @@ export function AgentActivityIndicator(props: {
   thinkingAfterStep?: boolean | undefined;
   retry?: TurnRetryWait | undefined;
   providerName?: string | undefined;
+  onStopBackgroundWork?: (() => void) | undefined;
 }) {
   const { t, format } = useText();
   const retryClock = createElapsed(() => (props.phase === "exiting" ? undefined : props.retry?.startedAt));
@@ -172,6 +173,13 @@ export function AgentActivityIndicator(props: {
           </Show>
         </Show>
         <Show when={elapsed()}>{(time) => <span class="agent-activity-elapsed">{time()}</span>}</Show>
+        <Show when={props.onStopBackgroundWork}>
+          {(stop) => (
+            <Button type="button" variant="ghost" size="xs" class="agent-activity-stop" onClick={() => stop()()}>
+              {t("chat.activity.stopBackgroundWork")}
+            </Button>
+          )}
+        </Show>
       </AgentActivityBody>
     </div>
   );

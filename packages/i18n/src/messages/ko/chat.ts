@@ -15,6 +15,7 @@ export const messages = {
   "chat.activity.status": "{name} 작업 중: {label}",
   "chat.activity.waitingFor": "{provider}을(를) 기다리는 중…",
   "chat.activity.backgroundWork": "백그라운드 작업을 기다리는 중…",
+  "chat.activity.stopBackgroundWork": "백그라운드 작업 중지",
   "chat.activity.waitingStatus": "{name}이(가) {provider}을(를) 기다리는 중",
   "chat.activity.retryWait": "{provider}이(가) 혼잡합니다. {time} 후 다시 시도",
   "chat.activity.retryNow": "{provider}에 다시 시도하는 중…",

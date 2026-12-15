@@ -1995,6 +1995,7 @@ export function ConversationTimeline() {
                           detail={t("chat.activity.backgroundWork")}
                           label={backgroundWorkLabel}
                           since={since()}
+                          onStopBackgroundWork={props.onStopBackgroundWork}
                         />
                       )}
                     </Show>

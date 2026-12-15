@@ -98,6 +98,7 @@ export function mockWebRuntimeFor(mock: MockOpenBotControls, events: WebRuntimeE
       return receipt.deliveries[0]?.id ?? receipt.messageId;
     },
     stop: (agentId, turnId) => agent.interrupt({ agentId, turnId }),
+    stopBackgroundWork: (agentId) => agent.stopBackgroundWork(agentId),
     setTyping: () => {},
     setWorkflowSpot: () => {},
     queue: (agentId) => agent.listQueue(agentId),

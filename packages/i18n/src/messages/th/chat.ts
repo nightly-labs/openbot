@@ -15,6 +15,7 @@ export const messages = {
   "chat.activity.status": "{name} กำลังทำงาน: {label}",
   "chat.activity.waitingFor": "กำลังรอ {provider}…",
   "chat.activity.backgroundWork": "กำลังรองานเบื้องหลัง…",
+  "chat.activity.stopBackgroundWork": "หยุดงานเบื้องหลัง",
   "chat.activity.waitingStatus": "{name} กำลังรอ {provider}",
   "chat.activity.retryWait": "{provider} ไม่ว่าง ลองครั้งถัดไปใน {time}",
   "chat.activity.retryNow": "กำลังลอง {provider} อีกครั้ง…",

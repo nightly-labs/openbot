@@ -167,6 +167,7 @@ export interface ConversationProps {
   activityKind?: string | undefined;
   activityRetry?: TurnRetryWait | undefined;
   backgroundWorkSince?: ((taskId: string | null) => number | undefined) | undefined;
+  onStopBackgroundWork?: (() => void) | undefined;
   turnStepLines?: TurnStepLines | undefined;
   skillsMarketplaceOpen?: boolean | undefined;
   mcpSettingsOpen?: boolean | undefined;
