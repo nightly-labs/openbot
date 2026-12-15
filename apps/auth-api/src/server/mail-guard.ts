@@ -24,7 +24,7 @@ type MailAdmission =
       readonly humanCheckToken: string | null;
     };
 
-export type HumanCheckRecord = "recorded" | "limit" | "unavailable";
+type HumanCheckRecord = "recorded" | "limit" | "unavailable";
 
 export interface MailGuard {
   readonly isSuppressed: (email: string, now: number) => Effect.Effect<boolean>;

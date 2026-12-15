@@ -17,7 +17,7 @@ export interface TurnstileCallbacks {
   onError: () => void;
 }
 
-export const HUMAN_CHECK_MESSAGE = "openbot-human-check";
+const HUMAN_CHECK_MESSAGE = "openbot-human-check";
 
 export function reportEmbeddedStep(step: string, root: HTMLElement): void {
   if (window.parent === window) return;
