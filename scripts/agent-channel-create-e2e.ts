@@ -215,6 +215,11 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+if (process.platform === "win32") {
+  await writeFile(`${fakeCodex}.js`, FAKE_CODEX);
+  await writeFile(`${fakeCodex}.cmd`, `@echo off\r\nnode "%~dp0codex.js" %*\r\n`);
+  process.env.OPENBOT_CODEX_PATH = `${fakeCodex}.cmd`;
+}
 const vault = new VaultService({
   store: new VaultStore(join(root, "openbot-vault.json"), {
     encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
@@ -861,7 +866,9 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }).catch((error: unknown) => {
+    process.stdout.write(`cleanup skipped: ${error instanceof Error ? error.message : String(error)}\n`);
+  });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }
