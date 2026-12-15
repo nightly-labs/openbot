@@ -9,6 +9,7 @@ import {
   Alert,
   AlertContent,
   AlertDescription,
+  Badge,
   Button,
   Checkbox,
   ConfirmDialog,
@@ -48,6 +49,16 @@ const ACTION_LABELS = new Map<string, AppTextKey>([
   ["dashboard", "dashboard.page.title"],
   ["crm", "crm.page.title"],
 ]);
+
+const SHORT_ACTION_LABELS = new Map<string, AppTextKey>([
+  ["tasks", "server.mcp.tasksShort"],
+  ["control", "server.mcp.controlShort"],
+  ["publish", "server.mcp.publishShort"],
+  ["delegate", "server.mcp.delegateShort"],
+  ["admin", "server.mcp.adminShort"],
+]);
+
+const SUMMARY_AGENT_NAMES = 3;
 
 const commonPermissions = new Set(["tasks", "control", "files", "agents"]);
 const manualTargets = new Set(["tables", "crm", "admin", "delegate"]);
@@ -92,6 +103,22 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     const key = ACTION_LABELS.get(action);
     return key ? t(key) : action;
   };
+  const shortLabel = (action: string) => {
+    const key = SHORT_ACTION_LABELS.get(action);
+    return key ? t(key) : label(action);
+  };
+  const agentsSummary = (grant: McpManagementState["grants"][number]) => {
+    const total = panel.state?.agents.length ?? 0;
+    if (total > 1 && grant.agentIds.length === total) return t("server.mcp.allAgents", { count: total });
+    const names = grant.agentIds.map((id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id);
+    if (names.length <= SUMMARY_AGENT_NAMES) return names.length ? format.list(names) : "";
+    const shown = names.slice(0, SUMMARY_AGENT_NAMES - 1);
+    return t("server.mcp.agentsMore", { names: format.list(shown), count: names.length - shown.length });
+  };
+  const grantSummary = (grant: McpManagementState["grants"][number]) =>
+    [format.list(grant.actions.map(shortLabel)), agentsSummary(grant), format.list(grant.resourceIds)]
+      .filter(Boolean)
+      .join(" · ");
   const canSelectAll = () => (panel.state?.agents.length ?? 0) <= MCP_GRANT_AGENT_LIMIT;
   const allAgentIds = () => panel.state?.agents.map((agent) => agent.id) ?? [];
   const needsAgent = () => !panel.draft.agentIds.length && panel.draft.actions.includes("tasks");
@@ -219,15 +246,22 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           title={t("server.mcp.access")}
           description={panel.state?.publicOrigin}
           actions={
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={panel.busy}
-              onClick={() => void submit({ action: "list" })}
-            >
-              {t("provider.refresh")}
-            </Button>
+            <div class="mcp-grant-header-actions">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={panel.busy}
+                onClick={() => void submit({ action: "list" })}
+              >
+                {t("provider.refresh")}
+              </Button>
+              <Show when={panel.state}>
+                <Button type="button" size="sm" disabled={panel.busy} onClick={newConnection}>
+                  {t("server.mcp.add")}
+                </Button>
+              </Show>
+            </div>
           }
         >
           <Show when={panel.state?.connection} keyed>
@@ -300,17 +334,16 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                 }
               >
                 {(grant) => (
-                  <Item>
+                  <Item class="mcp-grant-row">
                     <ItemContent>
-                      <ItemTitle>{grant.name}</ItemTitle>
-                      <ItemDescription>{format.list(grant.actions.map(label))}</ItemDescription>
-                      <ItemDescription>
-                        {format.list([
-                          ...grant.agentIds.map(
-                            (id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id,
-                          ),
-                          ...grant.resourceIds,
-                        ])}
+                      <ItemTitle class="mcp-grant-title">
+                        {grant.name}
+                        <Show when={grant.remote}>
+                          <Badge variant="outline">{t("server.mcp.serverBadge")}</Badge>
+                        </Show>
+                      </ItemTitle>
+                      <ItemDescription class="mcp-grant-summary" title={grantSummary(grant)}>
+                        {grantSummary(grant)}
                       </ItemDescription>
                       <Show when={grant.expiresAt}>
                         {(expiresAt) => (
@@ -319,40 +352,37 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                           </ItemDescription>
                         )}
                       </Show>
-                      <ItemActions class="mcp-grant-buttons">
-                        <Show when={panel.state?.publicOrigin && !grant.remote && grant.expiresAt === null}>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={panel.busy}
-                            onClick={() => void submit({ action: "invite", name: grant.name })}
-                          >
-                            {t("server.mcp.invite")}
-                          </Button>
-                        </Show>
+                    </ItemContent>
+                    <ItemActions>
+                      <Show when={panel.state?.publicOrigin && !grant.remote && grant.expiresAt === null}>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={panel.busy}
-                          onClick={() =>
-                            setPanel((s) => {
-                              s.revoke = grant.name;
-                            })
-                          }
+                          onClick={() => void submit({ action: "invite", name: grant.name })}
                         >
-                          {t("server.invite.revoke")}
+                          {t("server.mcp.invite")}
                         </Button>
-                      </ItemActions>
-                    </ItemContent>
+                      </Show>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={panel.busy}
+                        onClick={() =>
+                          setPanel((s) => {
+                            s.revoke = grant.name;
+                          })
+                        }
+                      >
+                        {t("server.invite.revoke")}
+                      </Button>
+                    </ItemActions>
                   </Item>
                 )}
               </For>
             </ItemGroup>
-            <Button type="button" variant="outline" disabled={panel.busy} onClick={newConnection}>
-              {t("server.mcp.add")}
-            </Button>
           </Show>
         </SettingsSection>
       </Show>
