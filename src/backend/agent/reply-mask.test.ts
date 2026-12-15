@@ -115,7 +115,7 @@ describe("ReplyMask", () => {
     const replies = new ReplyMask(() => modelTextMask(["mystore"]));
     const { shown, steps } = stream(replies, chunks("Open https://mystore.sa or mystore now ", 2));
     expect(shown).toBe("Open https://mystore.sa or ••• now ");
-    expect(steps.some((step) => step.endsWith("mystore"))).toBe(false);
+    expect(steps.some((step) => step.includes("or mystore") || step.includes("•••.sa"))).toBe(false);
   });
 
   it("starts again from the provider text after an item update", () => {
