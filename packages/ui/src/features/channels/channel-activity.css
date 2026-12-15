@@ -48,9 +48,8 @@
 
 .channel-paused-tasks {
   position: relative;
-  margin: calc(-1 * var(--openbot-space-6)) var(--openbot-space-3) calc(-1 * var(--openbot-radius-lg));
-  border-radius: var(--openbot-radius-lg) var(--openbot-radius-lg) var(--openbot-radius-md) var(--openbot-radius-md);
-  padding-bottom: var(--openbot-radius-lg);
+  margin: 0 var(--openbot-space-1-5) var(--openbot-space-2);
+  border-radius: var(--openbot-radius-lg);
   display: flex;
   flex-direction: column;
   max-height: 38dvh;
@@ -62,7 +61,6 @@
 }
 .awaiting-replies + .channel-paused-tasks {
   z-index: 10;
-  margin-top: 0;
 }
 .channel-task-bar,
 .channel-task-row,
@@ -83,7 +81,7 @@
 .channel-task-bar {
   flex: none;
   flex-wrap: wrap;
-  padding: var(--openbot-space-1-5) var(--openbot-space-2);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
   gap: var(--openbot-space-2);
   font-variant-numeric: tabular-nums;
 }
