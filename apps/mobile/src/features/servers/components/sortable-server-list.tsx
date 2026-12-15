@@ -1,4 +1,3 @@
-import GripVertical from "lucide-react-native/icons/grip-vertical";
 import { type ReactNode, useEffect } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -12,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
+import { GripVertical } from "@/shared/ui/icons";
 
 export const SERVER_ROW_HEIGHT = 64;
 const SHIFT = { duration: 180, reduceMotion: ReduceMotion.System } as const;

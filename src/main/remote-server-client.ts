@@ -127,6 +127,7 @@ export class RemoteServerClient {
   readonly #onWrite: ((serverId: string, method: string, path: string) => void) | null;
   readonly #hostProtocols = new Map<string, number>();
   readonly #conditionalReads = new Map<string, ConditionalReadCache>();
+  readonly #savedIssueErrors = new WeakSet<RemoteProtocolError>();
 
   constructor(options: RemoteServerClientOptions) {
     this.#appVersion = options.appVersion;
@@ -134,6 +135,11 @@ export class RemoteServerClient {
     this.#connections = options.connections;
     this.#transport = options.transport;
     this.#onWrite = options.onWrite ?? null;
+  }
+
+  #reportConnectionError(serverId: string, error: unknown): void {
+    if (error instanceof RemoteProtocolError && this.#savedIssueErrors.has(error)) return;
+    this.#connections.reportError(serverId, error);
   }
 
   #noteWrite(serverId: string, method: string, path: string): Effect.Effect<void> {
@@ -180,7 +186,7 @@ export class RemoteServerClient {
       );
       return addRemotePreviewUrls(value, server.id);
     }).pipe(
-      Effect.tapError(({ cause }) => Effect.sync(() => this.#connections.reportError(server.id, cause))),
+      Effect.tapError(({ cause }) => Effect.sync(() => this.#reportConnectionError(server.id, cause))),
       Effect.ensuring(this.#noteWrite(server.id, requestMethod(init.method, init.body), path)),
     );
   });
@@ -265,7 +271,7 @@ export class RemoteServerClient {
     }).pipe(
       Effect.tapError(({ cause }) =>
         Effect.sync(() => {
-          if (affectsConnection) this.#connections.reportError(server.id, cause);
+          if (affectsConnection) this.#reportConnectionError(server.id, cause);
         }),
       ),
       Effect.ensuring(
@@ -306,19 +312,19 @@ export class RemoteServerClient {
         issue?.code === "protocol_error" ||
         issue?.code === "server_safe_mode")
     ) {
-      return yield* new RemoteWorkflowError({
-        cause: new RemoteProtocolError(
-          issue.code,
-          issue.message,
-          current?.hostAppVersion && current.hostProtocol
-            ? {
-                appVersion: current.hostAppVersion,
-                protocol: current.hostProtocol,
-                capabilities: current.capabilities,
-              }
-            : null,
-        ),
-      });
+      const savedIssue = new RemoteProtocolError(
+        issue.code,
+        issue.message,
+        current?.hostAppVersion && current.hostProtocol
+          ? {
+              appVersion: current.hostAppVersion,
+              protocol: current.hostProtocol,
+              capabilities: current.capabilities,
+            }
+          : null,
+      );
+      this.#savedIssueErrors.add(savedIssue);
+      return yield* new RemoteWorkflowError({ cause: savedIssue });
     }
     if (!this.#appVersion) {
       const compatibility = assumedCompatibility(this.#appVersion);
@@ -575,7 +581,7 @@ export class RemoteServerClient {
             error instanceof RemoteProtocolError ||
             (error instanceof RemoteRequestError && error.code === "protocol_error")
           ) {
-            this.#connections.reportError(server.id, error);
+            this.#reportConnectionError(server.id, error);
           }
           return yield* new RemoteWorkflowError({ cause: error });
         }),

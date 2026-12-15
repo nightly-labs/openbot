@@ -14,6 +14,7 @@ import { runApiEffect } from "./effect-runtime";
 import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
 import { hostCopySinkName } from "./host-copy-sink-shard";
 import { sameHash } from "./host-credential-cache";
+import { hostD1WriteTruth } from "./host-d1";
 import {
   announceHostPresence,
   HOST_LIVE_CREDENTIAL_HEADER,
@@ -41,6 +42,7 @@ import {
   type HostTruthEnded,
   type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthHostSessionsAnswer,
   type HostTruthMembersAnswer,
   type HostTruthMembershipAnswer,
   type HostTruthOutboxRow,
@@ -362,8 +364,13 @@ export class HostState extends DurableObject<WorkerBindings> {
       Effect.tryPromise(() =>
         database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
       ).pipe(Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)));
-    return read(replicaD1(this.env.DB)).pipe(
-      Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
+    const hostTruth = this.#hostTruth();
+    const checked = hostTruth
+      ? read(primaryD1(hostTruth))
+      : read(replicaD1(this.env.DB)).pipe(
+          Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
+        );
+    return checked.pipe(
       Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
       Effect.catch(() =>
         Effect.sync(() => console.error("Host live credential check failed.")).pipe(
@@ -485,7 +492,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     const flushed =
       !force && cuts.has("batch")
         ? await this.#copyThroughSink(rows, startedAt)
-        : await flushHostTruthOutbox(this.env.DB, rows, startedAt, cuts.has("flush"));
+        : await flushHostTruthOutbox(this.env.DB, rows, startedAt, cuts.has("flush"), this.#hostTruth());
     if (!flushed.copied) {
       if (!force) {
         this.#flushFailures = outboxRetriesSpent(this.#flushFailures) ? 1 : this.#flushFailures + 1;
@@ -496,7 +503,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     }
     this.#flushFailures = 0;
     this.#retryAt = null;
-    this.#truth.flushed(rows, startedAt, flushed.bookmark);
+    this.#truth.flushed(rows, startedAt, flushed.bookmark, flushed.database ?? "main");
     if (flushed.diverged) this.#truth.markStale(Date.now());
     return rows.length;
   }
@@ -511,7 +518,11 @@ export class HostState extends DurableObject<WorkerBindings> {
         console.error("Host copy sink call failed.");
       }
     }
-    return await flushHostTruthOutbox(this.env.DB, rows, startedAt, true);
+    return await flushHostTruthOutbox(this.env.DB, rows, startedAt, true, this.#hostTruth());
+  }
+
+  #hostTruth(): D1Database | undefined {
+    return hostD1WriteTruth(this.env) ?? undefined;
   }
 
   #markOnline(hostId: string): void {
@@ -647,6 +658,11 @@ export class HostState extends DurableObject<WorkerBindings> {
   async readTruthSession(sessionId: string, now: number): Promise<HostTruthSessionAnswer> {
     await this.#drainOnRead();
     return this.#truth.readSession(sessionId, now);
+  }
+
+  async readTruthHostSessions(sessionIds: readonly string[], now: number): Promise<HostTruthHostSessionsAnswer> {
+    await this.#drainOnRead();
+    return this.#truth.readHostSessions(sessionIds, now);
   }
 
   async #drainOnRead(): Promise<void> {

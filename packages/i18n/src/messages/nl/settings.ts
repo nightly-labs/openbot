@@ -30,6 +30,9 @@ export const messages = {
   "settings.movingFaces.title": "Bewegende agentgezichten",
   "settings.movingFaces.description":
     "Agentgezichten knipperen en bewegen. Staan eerst stil op een computer zonder GPU.",
+  "settings.iconAnimations.title": "Pictogramanimaties",
+  "settings.iconAnimations.description":
+    "Pictogrammen springen op als je de aanwijzer over een bedieningselement beweegt.",
   "settings.startupAnimation.title": "Startanimatie",
   "settings.startupAnimation.description": "Toon de agentanimatie terwijl OpenBot opent.",
   "settings.logoColor.title": "Logokleur",

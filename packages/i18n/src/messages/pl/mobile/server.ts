@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Na tym serwerze: {amount}",
   "mobile.server.drawer.credits.label": "Kredyty: twoje {personal}, serwer {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Kredyty: twoje {personal}",
+  "mobile.server.drawer.credits.labelServer": "Kredyty: serwer {name}: {server}",
   "mobile.server.drawer.credits.hint": "Otwiera twoje kredyty i kredyty twoich serwerów",
   "mobile.server.drawer.close": "Zamknij panel serwerów",
   "mobile.server.invite.noExpiry": "{role} · Bez wygasania",
@@ -1517,7 +1518,7 @@ export const messages = {
     "Nie udało się wczytać ustawienia kompaktowania w tle tego serwera.",
   "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
   "mobile.server.providers.promptSuggestionsHint":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "mobile.server.providers.compactWindow": "Kompaktuj czaty przy",
   "mobile.server.providers.compactWindowHint":
@@ -1768,7 +1769,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Na hoście Docker pobierz nowy obraz OpenBot i utwórz kontener ponownie z tymi samymi woluminami danych. Najpierw poczekaj na zakończenie aktywnej pracy. Zachowaj istniejące woluminy, aby nie stracić danych.",
   "mobile.server.update.path.manual":
-    "Ta instalacja nie może sama się zastąpić. Poproś administratora hosta o zainstalowanie zgodnego wydania z github.com/nightly-labs/openbot/releases. Zachowaj istniejące dane OpenBot.",
+    "Ta instalacja nie może sama się zastąpić. Poproś administratora hosta o zainstalowanie zgodnego wydania z github.com/openbot-hub/openbot/releases. Zachowaj istniejące dane OpenBot.",
   "mobile.server.update.path.unavailable":
     "To jest kompilacja deweloperska. Użyj zainstalowanego wydania OpenBot, aby sprawdzać aktualizacje.",
   "mobile.server.update.check": "Sprawdź aktualizacje",
@@ -2245,7 +2246,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Gdy serwer zużyje {limit} w miesiącu, wywołania aplikacji Google zatrzymają się do {date}.",
   "mobile.server.googleApps.limitOff":
-    "Bez limitu. Wywołania aplikacji Google zużywają kredyty serwera, dopóki się nie skończą.",
+    "Bez limitu. Wywołania aplikacji Google zużywają kredyty, dopóki się nie skończą.",
   "mobile.server.googleApps.limitInvalid": "Wpisz liczbę całkowitą od 0 do {max}.",
   "mobile.server.googleApps.appsSection": "Według aplikacji",
   "mobile.server.googleApps.app.gmail": "Gmail",

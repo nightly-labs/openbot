@@ -6,6 +6,7 @@ import { createSignal, onCleanup, onSettled, Show } from "solid-js";
 import "../../styles.css";
 import { syncAppearance } from "../../appearance-choice";
 import { I18nProvider } from "../../i18n-context";
+import { markSoftwareRendering } from "../../software-rendering";
 import { browserPort } from "./browser-port";
 
 const page = new URLSearchParams(window.location.search);
@@ -94,6 +95,7 @@ function BrowserPictureInPicture() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Browser Picture in Picture root element was not found.");
+markSoftwareRendering();
 syncAppearance();
 render(
   () => (

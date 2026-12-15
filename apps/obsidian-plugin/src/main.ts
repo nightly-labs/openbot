@@ -1,12 +1,33 @@
-import { ItemView, Notice, Plugin, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Plugin, PluginSettingTab, Setting, type WorkspaceLeaf } from "obsidian";
 import { protectSession, revokeSession, type Session, savedSession, saveSession } from "./account";
+import { CHAT_ICON, registerIcons } from "./controls";
 import { type NoteContext, noteContext } from "./note";
 import { ServerPanel } from "./server-panel";
 import { showSignIn } from "./sign-in";
 import { direction, t } from "./text";
 
 const VIEW = "openbot-chat";
-const ICON = "messages-square";
+const ICON_ANIMATIONS = "openbot-icon-animations";
+
+class IconSettings extends PluginSettingTab {
+  override icon = CHAT_ICON;
+
+  override display() {
+    this.containerEl.empty();
+    new Setting(this.containerEl)
+      .setName(t("settings.iconAnimations.title"))
+      .setDesc(t("settings.iconAnimations.description"))
+      .addToggle((toggle) =>
+        toggle.setValue(this.app.loadLocalStorage(ICON_ANIMATIONS) !== false).onChange((on) => {
+          this.app.saveLocalStorage(ICON_ANIMATIONS, on);
+          document.body.toggleClass("openbot-still-icons", !on);
+          for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+            if (leaf.view instanceof OpenBotView) leaf.view.setIconAnimations(on);
+          }
+        }),
+      );
+  }
+}
 
 export default class OpenBotPlugin extends Plugin {
   session: Session | null = null;
@@ -15,8 +36,12 @@ export default class OpenBotPlugin extends Plugin {
     this.session = savedSession(this.app);
     protectSession(this.session);
     this.register(() => protectSession(null));
+    registerIcons(this);
+    document.body.toggleClass("openbot-still-icons", this.app.loadLocalStorage(ICON_ANIMATIONS) === false);
+    this.register(() => document.body.removeClass("openbot-still-icons"));
+    this.addSettingTab(new IconSettings(this.app, this));
     this.registerView(VIEW, (leaf) => new OpenBotView(leaf, this));
-    this.addRibbonIcon(ICON, this.manifest.name, () => void this.open());
+    this.addRibbonIcon(CHAT_ICON, this.manifest.name, () => void this.open()).addClass("openbot-ribbon");
     this.addCommand({ id: "open-chat", name: t("extension.obsidian.open"), callback: () => void this.open() });
     this.addCommand({
       id: "ask-about-selection",
@@ -62,7 +87,7 @@ class OpenBotView extends ItemView {
   }
 
   override getIcon(): string {
-    return ICON;
+    return CHAT_ICON;
   }
 
   override getDisplayText(): string {
@@ -71,6 +96,7 @@ class OpenBotView extends ItemView {
 
   protected override async onOpen(): Promise<void> {
     this.contentEl.addClass("openbot-panel");
+    this.setIconAnimations(this.app.loadLocalStorage(ICON_ANIMATIONS) !== false);
     this.contentEl.dir = direction;
     if (typeof RTCPeerConnection === "undefined") {
       this.contentEl.setText(t("extension.obsidian.unsupported"));
@@ -89,6 +115,10 @@ class OpenBotView extends ItemView {
     const panel = this.panel;
     this.panel = null;
     await panel?.close();
+  }
+
+  setIconAnimations(on: boolean): void {
+    this.contentEl.toggleClass("openbot-still-icons", !on);
   }
 
   attach(note: NoteContext | null): void {

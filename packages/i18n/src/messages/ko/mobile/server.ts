@@ -144,6 +144,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "이 서버 {amount}",
   "mobile.server.drawer.credits.label": "크레딧: 내 크레딧 {personal}, {name}에 {server}",
   "mobile.server.drawer.credits.labelPersonal": "크레딧: 내 크레딧 {personal}",
+  "mobile.server.drawer.credits.labelServer": "크레딧: {name}에 {server}",
   "mobile.server.drawer.credits.hint": "내 크레딧과 서버의 크레딧을 열어요",
   "mobile.server.drawer.close": "서버 목록 닫기",
   "mobile.server.invite.noExpiry": "{role} · 만료 없음",
@@ -1338,7 +1339,7 @@ export const messages = {
   "mobile.server.providers.backgroundCompactionLoadFailed": "이 서버의 백그라운드 압축 설정을 불러올 수 없어요.",
   "mobile.server.providers.promptSuggestions": "다음 메시지 제안",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+    "에이전트가 답한 뒤 입력창에 다음 메시지 제안이 표시될 수 있습니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "mobile.server.providers.compactWindow": "채팅 압축 크기",
   "mobile.server.providers.compactWindowHint":
@@ -1564,7 +1565,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker 호스트에서 새 OpenBot 이미지를 가져오고 같은 데이터 볼륨으로 컨테이너를 다시 만드세요. 먼저 진행 중인 작업이 끝나기를 기다리세요. 데이터를 보존하려면 기존 볼륨을 유지하세요.",
   "mobile.server.update.path.manual":
-    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/nightly-labs/openbot/releases에서 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
+    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/openbot-hub/openbot/releases에서 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
   "mobile.server.update.path.unavailable": "개발 빌드예요. 업데이트를 확인하려면 설치된 OpenBot 릴리스를 사용하세요.",
   "mobile.server.update.check": "업데이트 확인",
   "mobile.server.update.start": "대기 상태일 때 업데이트",
@@ -1950,7 +1951,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "한도",
   "mobile.server.googleApps.creditsUnit": "크레딧",
   "mobile.server.googleApps.limitOn": "서버가 한 달에 {limit}을 사용하면 Google 앱 호출이 {date}까지 중지돼요.",
-  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧이 없어질 때까지 서버 크레딧을 사용해요.",
+  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧을 모두 사용하면 중지돼요.",
   "mobile.server.googleApps.limitInvalid": "0부터 {max}까지의 정수를 입력하세요.",
   "mobile.server.googleApps.appsSection": "앱별",
   "mobile.server.googleApps.app.gmail": "Gmail",

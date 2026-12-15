@@ -209,6 +209,8 @@ export const messages = {
     "Signal hat für diese Verbindung keine Relay-Server gesendet. Versuche es später erneut.",
   "error.remote.iceFailed":
     "Es konnte keine direkte Verbindung zum Host hergestellt werden. Eine Firewall, ein VPN oder ein Proxy kann sie blockieren.",
+  "error.remote.hostPrivateNetwork":
+    "Der Host bietet nur Adressen im privaten Netzwerk an (Tailscale oder dasselbe WLAN), und dieses Gerät erreicht sie nicht. Verbinde dieses Gerät mit diesem Netzwerk. Wenn der Host Privates Netzwerk nutzt, stelle auf dem Host Mobilverbindung > Wie Geräte sich verbinden auf Über OpenBot.",
   "error.remote.iceDisconnected": "Die direkte Verbindung zum Host wurde unterbrochen.",
   "error.remote.webrtcBlocked":
     "Dieses Gerät blockiert die Verbindung, die OpenBot braucht. Wenn der Blockierungsmodus aktiv ist, schalte ihn für OpenBot aus unter Einstellungen > Datenschutz & Sicherheit > Blockierungsmodus.",

@@ -743,6 +743,12 @@ export const messages = {
   "error.provider.museSignIn": "続行するには、ホストコンピューターで Muse にサインインしてください。",
   "error.provider.inceptionSignIn": "続行するには、Inception API キーを追加してください。",
   "error.provider.deepseekSignIn": "続けるには DeepSeek API キーを追加してください。",
+  "error.provider.openrouterKeyLimit":
+    "このリクエストは、保存した OpenRouter API キーの利用額上限を超えています。OpenRouter の「Keys」ページで上限を確認してください。",
+  "error.provider.openrouterInFlightBudget":
+    "処理中のリクエストが OpenRouter の一時的な利用額上限に達しました。少し待ってからもう一度お試しください。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter がこのリクエストを拒否しました。OpenRouter の「Keys」で API キーの利用額上限を、「Credits」で残高を確認してください。より安いモデルを試すこともできます。",
   "error.provider.openrouterSignIn": "続けるには OpenRouter API キーを追加してください。",
   "error.provider.terminalLoginFailed":
     "サインイン用のターミナルを開けませんでした。このホストでプロバイダーの CLI を開いてサインインしてから、プロバイダーを更新してください。",

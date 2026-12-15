@@ -11,6 +11,7 @@ export const messages = {
     "Il valore salvato {value} non è disponibile. Seleziona un altro valore o reimpostalo.",
   "mobile.agent.session.pending": "Le modifiche si applicano al turno successivo.",
   "mobile.agent.pin.pin": "Blocca in alto",
+  "mobile.agent.pin.pinToTop": "Fissa in cima",
   "mobile.agent.pin.unpin": "Rimuovi",
   "mobile.agent.pin.pinInFolder": "Fissa nella cartella",
   "mobile.agent.pin.unpinFromFolder": "Non fissare nella cartella",

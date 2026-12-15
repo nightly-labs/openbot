@@ -1,10 +1,6 @@
 import { agentNotificationLevelMap } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import Bell from "lucide-react-native/icons/bell";
-import FoldVertical from "lucide-react-native/icons/fold-vertical";
-import SquarePen from "lucide-react-native/icons/square-pen";
-import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useState } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { NOTIFICATION_LEVEL_KEYS } from "@/features/push-notifications/components/server-notification-settings";
@@ -16,6 +12,7 @@ import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspac
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Bell, FoldVertical, SquarePen, Trash2 } from "@/shared/ui/icons";
 
 export function AgentNotificationLevelRow({ agent }: { agent: MobileAgent }) {
   const { t } = useText();

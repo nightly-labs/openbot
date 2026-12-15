@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "動くエージェントの顔",
   "settings.movingFaces.description":
     "エージェントの顔がまばたきして動きます。GPU のないコンピュータでは最初は止まっています。",
+  "settings.iconAnimations.title": "アイコンのアニメーション",
+  "settings.iconAnimations.description": "ボタンなどにポインターを合わせると、アイコンが弾みます。",
   "settings.startupAnimation.title": "起動アニメーション",
   "settings.startupAnimation.description": "OpenBot の起動中にエージェントのアニメーションを表示します。",
   "settings.logoColor.title": "ロゴの色",

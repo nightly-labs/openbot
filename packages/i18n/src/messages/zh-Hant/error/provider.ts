@@ -634,6 +634,11 @@ export const messages = {
   "error.provider.museSignIn": "請在主機電腦上登入 Muse 後繼續。",
   "error.provider.inceptionSignIn": "請新增 Inception API 金鑰後繼續。",
   "error.provider.deepseekSignIn": "請新增 DeepSeek API 金鑰以繼續。",
+  "error.provider.openrouterKeyLimit":
+    "此請求超出了已儲存的 OpenRouter API 金鑰的消費限額。請在 OpenRouter 的 Keys 頁面檢視限額。",
+  "error.provider.openrouterInFlightBudget": "正在處理的請求已達到 OpenRouter 的臨時消費限額。請稍後重試。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter 拒絕了此請求。請在 OpenRouter 的 Keys 頁面檢視 API 金鑰限額，在 Credits 頁面檢視餘額。你也可以嘗試費用更低的模型。",
   "error.provider.openrouterSignIn": "請新增 OpenRouter API 金鑰以繼續。",
   "error.provider.terminalLoginFailed":
     "無法開啟登入終端。請在此主機上開啟供應商的 CLI 並在那裡登入，然後重新整理供應商。",

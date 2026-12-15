@@ -50,6 +50,7 @@ export const messages = {
   "error.team.routeNotFound": "找不到該路由。",
   "error.team.requestFailed": "請求出錯。",
   "error.team.tooManySignInAttempts": "登入嘗試次數過多。請稍後再試。",
+  "error.team.newAddressSignInLimit": "此電子郵件地址還沒有 OpenBot 帳號，因此只能收到少量登入驗證碼。請稍後重試。",
   "error.team.clientUpdateRequired": "連線此主機之前，請先更新此 OpenBot 用戶端。",
   "error.team.hostUpdateRequired": "連線之前，請先在主機上更新 OpenBot。",
   "error.team.serverSafeMode": "此伺服器處於安全模式，因為 OpenBot 無法在其上啟動。",

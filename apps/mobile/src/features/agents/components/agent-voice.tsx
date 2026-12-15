@@ -3,7 +3,6 @@ import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import AudioLines from "lucide-react-native/icons/audio-lines";
 import { useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
@@ -19,6 +18,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { AudioLines } from "@/shared/ui/icons";
 
 function useAgentLiveVoice(agent: MobileAgent) {
   const { loadAgentVoices } = useMobileWorkspaceActions();

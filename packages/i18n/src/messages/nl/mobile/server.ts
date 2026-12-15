@@ -144,6 +144,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} op deze server",
   "mobile.server.drawer.credits.label": "Credits: {personal} van jou, {server} op {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: {personal} van jou",
+  "mobile.server.drawer.credits.labelServer": "Credits: {server} op {name}",
   "mobile.server.drawer.credits.hint": "Opent je credits en de credits van je servers",
   "mobile.server.drawer.close": "Serverpaneel sluiten",
   "mobile.server.invite.noExpiry": "{role} · Verloopt niet",
@@ -1363,7 +1364,7 @@ export const messages = {
     "De instelling voor comprimeren op de achtergrond van deze server kon niet worden geladen.",
   "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
   "mobile.server.providers.promptSuggestionsHint":
-    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Elke suggestie gebruikt één extra korte modelaanvraag.",
+    "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "mobile.server.providers.compactWindow": "Chats comprimeren bij",
   "mobile.server.providers.compactWindowHint":
@@ -1595,7 +1596,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Haal op de Docker-host de nieuwe OpenBot-image op en maak de container opnieuw met dezelfde datavolumes. Wacht eerst tot actief werk klaar is. Houd de bestaande volumes om je gegevens te bewaren.",
   "mobile.server.update.path.manual":
-    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele release van github.com/nightly-labs/openbot/releases te installeren. Houd de bestaande OpenBot-gegevens.",
+    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele release van github.com/openbot-hub/openbot/releases te installeren. Houd de bestaande OpenBot-gegevens.",
   "mobile.server.update.path.unavailable":
     "Dit is een ontwikkelbuild. Gebruik een geïnstalleerde OpenBot-release om naar updates te zoeken.",
   "mobile.server.update.check": "Zoek naar updates",
@@ -1997,7 +1998,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
   "mobile.server.googleApps.limitOff":
-    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+    "Geen limiet. Aanroepen naar Google-apps gebruiken credits tot er geen meer over zijn.",
   "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

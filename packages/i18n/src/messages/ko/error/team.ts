@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "경로를 찾을 수 없어요.",
   "error.team.requestFailed": "요청에 실패했어요.",
   "error.team.tooManySignInAttempts": "로그인 시도가 너무 많아요. 나중에 다시 시도해 주세요.",
+  "error.team.newAddressSignInLimit":
+    "이 이메일 주소에는 아직 OpenBot 계정이 없어서 로그인 코드를 몇 번만 받을 수 있어요. 나중에 다시 시도하세요.",
   "error.team.clientUpdateRequired": "이 호스트에 연결하기 전에 이 OpenBot 클라이언트를 업데이트해 주세요.",
   "error.team.hostUpdateRequired": "연결하기 전에 호스트의 OpenBot을 업데이트해 주세요.",
   "error.team.serverSafeMode": "이 서버에서 OpenBot이 시작되지 않아 안전 모드로 실행 중입니다.",

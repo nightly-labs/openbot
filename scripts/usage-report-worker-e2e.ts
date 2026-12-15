@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import type { HostAnalyticsInput } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { build } from "esbuild";
-import { readUsageReportInWorker } from "../src/backend/database/usage-report-reader";
+import { memberMessageStats } from "../src/backend/database/usage-report";
+import { readMemberMessageStatsInWorker, readUsageReportInWorker } from "../src/backend/database/usage-report-reader";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 
@@ -138,6 +139,48 @@ async function main(): Promise<void> {
     await runCauseEffect(database.initialize());
     seed(database);
     const source = { databasePath: database.path, workerPath: await buildWorker() };
+    const first = "2026-10-10T10:00:00.000Z";
+    const earlier = "2026-10-01T10:00:00.000Z";
+    database.connection
+      .prepare(`INSERT INTO projection_threads
+      (thread_id, agent_id, title, created_at, updated_at, last_event_sequence)
+      VALUES ('history','agent-1','History',?,?,1)`)
+      .run(earlier, first);
+    const insert = database.connection.prepare(`INSERT INTO projection_thread_messages
+      (thread_id, message_id, author, status, item_type, created_at, ordinal, message_json, last_event_sequence)
+      VALUES ('history',?,?,'completed',?,?,?,?,1)`);
+    const messages = [
+      ["other", earlier, null, "user"],
+      [null, earlier, null, "user"],
+      ["member", earlier, "routine", "user"],
+      ["member", earlier, "agent_welcome", "user"],
+      ["member", earlier, null, "assistant"],
+      ["local-user:account", first, null, "user"],
+      ["member", "2026-11-15T10:00:00.000Z", null, "user"],
+    ] as const;
+    for (const [index, [sender, at, itemType, author]] of messages.entries()) {
+      insert.run(
+        String(index),
+        author,
+        itemType,
+        at,
+        index,
+        JSON.stringify({ senderMember: sender ? { id: sender, name: sender } : undefined }),
+      );
+    }
+    const ids = ["member", "local-user:account"];
+    const expected = { firstSentAt: first, sentCount: 2 };
+    const totals = await Effect.runPromise(readMemberMessageStatsInWorker(source));
+    assert.deepEqual(totals, database.usage.readMemberMessageStats());
+    assert.deepEqual(memberMessageStats(totals, ids), expected);
+    assert.deepEqual(memberMessageStats(totals, ["other"]), { firstSentAt: earlier, sentCount: 1 });
+    assert.deepEqual(memberMessageStats(totals, ["new"]), {
+      firstSentAt: null,
+      sentCount: 0,
+    });
+    report.checks.push(
+      "Only the member's direct messages count, including earlier messages under the same local account",
+    );
     const month: HostAnalyticsInput = { startDate: day(-29), endDate: day(0), timeZone: "Europe/Warsaw" };
     const inputs: Array<[string, HostAnalyticsInput]> = [
       ...TIME_ZONES.map((timeZone): [string, HostAnalyticsInput] => [

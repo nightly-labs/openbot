@@ -184,7 +184,7 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   white-space: nowrap;
 }
 
-.marketplace-skill-group-head .ui-button > svg[class~="lucide-chevron-right"]:dir(rtl) {
+.marketplace-skill-group-head .ui-button > svg[class~="openbot-icon-chevron-right"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

@@ -1,20 +1,6 @@
+import { primaryCreditServer } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
-import Bell from "lucide-react-native/icons/bell";
-import CreditCard from "lucide-react-native/icons/credit-card";
-import Gift from "lucide-react-native/icons/gift";
-import Info from "lucide-react-native/icons/info";
-import Languages from "lucide-react-native/icons/languages";
-import Layers2 from "lucide-react-native/icons/layers-2";
-import Lock from "lucide-react-native/icons/lock";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import Mic from "lucide-react-native/icons/mic";
-import Palette from "lucide-react-native/icons/palette";
-import Shield from "lucide-react-native/icons/shield";
-import SquareMenu from "lucide-react-native/icons/square-menu";
-import Vibrate from "lucide-react-native/icons/vibrate";
-import WandSparkles from "lucide-react-native/icons/wand-sparkles";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -22,17 +8,35 @@ import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useBillingState } from "@/features/settings/model/billing";
-import { useCreditsState } from "@/features/settings/model/credits";
+import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
+import {
+  Bell,
+  CreditCard,
+  Gift,
+  Info,
+  Languages,
+  Layers2,
+  Lock,
+  MessageCircleQuestionMark,
+  MessagesSquare,
+  Mic,
+  Palette,
+  Shield,
+  SquareMenu,
+  Vibrate,
+  WandSparkles,
+} from "@/shared/ui/icons";
 
 const CREDITS_FRESH_MS = 30_000;
 
 export function SettingsScreen() {
   const { session } = useMobileSession();
-  const { t, format } = useText();
+  const text = useText();
+  const { t, format } = text;
   const displayName = session ? mobileUserName(session.user) : t("mobile.settings.home.profile");
   const apiUrl = session?.apiUrl ?? "";
   const cloudServersOn = useRefreshedMobileFeature(apiUrl, "cloudServers");
@@ -40,6 +44,7 @@ export function SettingsScreen() {
   const showsBilling = cloudServersOn && billing.data?.available !== false;
   const planCount = billing.data?.servers.length;
   const credits = useCreditsState();
+  const creditHint = serverCreditHint(credits.data, text);
   const { refetch: refetchCredits, dataUpdatedAt: creditsUpdatedAt } = credits;
   const signedIn = session !== null;
   useFocusEffect(
@@ -86,7 +91,12 @@ export function SettingsScreen() {
             <SettingsRow
               leading={<CreditStar />}
               onPress={() => router.push("/settings/credits")}
-              value={credits.data?.available ? format.number(credits.data.balance) : undefined}
+              supportingText={creditHint}
+              value={
+                credits.data?.available && !creditHint
+                  ? format.number(primaryCreditServer(credits.data)?.balance ?? credits.data.balance)
+                  : undefined
+              }
             >
               <Typography.Paragraph>{t("mobile.settings.credits.title")}</Typography.Paragraph>
             </SettingsRow>

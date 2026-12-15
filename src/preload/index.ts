@@ -113,6 +113,7 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
   decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
@@ -242,6 +243,7 @@ import {
   decodeHostedServerList,
   decodeHostedSite,
   decodeHostedSiteList,
+  decodeHumanCheckPassed,
   decodeInstalledFonts,
   decodeLicenseState,
   decodeLinkAccountStatus,
@@ -717,6 +719,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   getStatus: decodeAgentStatusFromMain,
   getRuntimeSnapshot: decodeAgentRuntimeSnapshot,
   getHostAnalytics: decodeHostAnalyticsFromMain,
+  getMemberMessageStats: (value) => (value === null ? null : decodeSentMessageStats(value)),
   getServerRecap: decodeOptionalServerRecap,
   getAnalytics: decodeAgentAnalyticsFromMain,
   getUsage: decodeAccountUsageFromMain,
@@ -966,6 +969,7 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
     configure: decodeScreenAskStatus,
+    previewShortcut: decodeScreenAskStatus,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,
@@ -1125,6 +1129,7 @@ const openbotApi: OpenBotDesktopApi = {
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    previewPdf: decodeOptionalFilePreviewPageUrl,
     inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
@@ -1199,6 +1204,7 @@ const openbotApi: OpenBotDesktopApi = {
     revokeMobileConnectedDevice: decodeVoid,
     logout: decodeCentralAuthState,
     openCompanySignIn: decodeCentralAuthState,
+    openHumanCheck: decodeHumanCheckPassed,
     getCompanySignIn: decodeCompanySignInSettings,
     testCompanySignIn: decodeTestCompanySignInResult,
     cancelCompanySignInTest: decodeVoid,
@@ -1614,6 +1620,9 @@ const openbotApi: OpenBotDesktopApi = {
     chooseHermes: decodeHermesImportPreview,
     applyHermes: decodeHermesImportResult,
     discardHermes: decodeVoid,
+  }),
+  t3Code: bridgeGroup(IPC_ENDPOINTS.t3Code, {
+    find: decodeT3CodeFoundFromMain,
   }),
   instanceTransfer: bridgeGroup(IPC_ENDPOINTS.instanceTransfer, {
     summary: decodeInstanceTransferSummary,

@@ -1,8 +1,6 @@
 import type { BackgroundProcess } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Typography } from "heroui-native";
-import Server from "lucide-react-native/icons/server";
-import Square from "lucide-react-native/icons/square";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -20,6 +18,7 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { Server, Square } from "@/shared/ui/icons";
 
 const ICON_SIZE = 26;
 const STARTED_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };

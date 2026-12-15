@@ -748,7 +748,7 @@ export const messages = {
   "server.update.path.container":
     "На хосте Docker скачайте новый образ OpenBot и создайте контейнер заново с теми же томами данных. Сначала дождитесь завершения активной работы. Сохраните существующие тома, чтобы не потерять данные.",
   "server.update.path.manual":
-    "Эта установка не может обновить себя сама. Попросите администратора хоста установить совместимый релиз с github.com/nightly-labs/openbot/releases. Сохраните существующие данные OpenBot.",
+    "Эта установка не может обновить себя сама. Попросите администратора хоста установить совместимый релиз с github.com/openbot-hub/openbot/releases. Сохраните существующие данные OpenBot.",
   "server.update.path.unavailable":
     "Это сборка для разработки. Чтобы проверять обновления, используйте установленный выпуск OpenBot.",
   "server.update.check": "Искать обновления",
@@ -902,6 +902,8 @@ export const messages = {
   "server.settings.computerAccess": "Открыть агентам доступ к этому компьютеру",
   "server.settings.computerAccessDescription":
     "Тогда агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы и делать снимки экрана на этом компьютере, когда вы их попросите. Это доступно только вашим собственным сообщениям и только пока OpenBot открыт здесь.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы, делать снимки экрана и управлять вашими приложениями мышью и клавиатурой через Computer Use на этом компьютере, когда вы их попросите. Использовать это могут только ваши собственные сообщения и только пока OpenBot открыт здесь.",
   "server.settings.computerAccessMode": "Подтверждение",
   "server.settings.computerAccessAsk": "Спрашивать каждый раз",
   "server.settings.computerAccessFull": "Полный доступ",
@@ -920,6 +922,8 @@ export const messages = {
   "server.computer.approve.open": "Открыть {target}",
   "server.computer.approve.screenshot": "Сделать снимок основного экрана",
   "server.computer.approve.rename": "Переименовать этот компьютер в {name}",
+  "server.computer.approve.computerUse":
+    "Использовать мышь, клавиатуру и экран этого компьютера: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Запретить",
   "server.computer.approve.allow": "Разрешить",
   "server.computer.approve.always": "Всегда разрешать этому агенту",

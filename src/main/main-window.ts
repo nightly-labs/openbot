@@ -1178,8 +1178,8 @@ export function computerUseCoveringWindowIds(): Set<number> {
   return ids;
 }
 
-export function computerUseDesktopPoint(point: Point): Point {
-  return process.platform === "win32" ? screen.screenToDipPoint(point) : point;
+export function computerUseDesktopPoint<P extends Point>(point: P): P {
+  return process.platform === "win32" ? { ...point, ...screen.screenToDipPoint(point) } : point;
 }
 
 export function sendComputerUseHighlightPlacement(

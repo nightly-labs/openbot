@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { MASKED_VALUE } from "@openbot/contracts/masked-text";
 import {
   isSecretName,
   type LogValue,
@@ -11,7 +12,7 @@ import {
 } from "@openbot/logging";
 import { mcpEnvironment } from "./mcp-provider-shapes";
 
-const MASK = "•••";
+const MASK = MASKED_VALUE;
 
 export function redactMcpSecrets(text: string, config: McpServerConfig): string {
   return redactMcpValues(text, mcpSecretValues([config]));
@@ -82,6 +83,35 @@ export function mcpSecretValues(configs: readonly McpServerConfig[]): string[] {
     for (const value of urlQueryValues(config.url)) values.add(value);
   }
   return [...values].filter((value) => value.length >= 4);
+}
+
+export function mcpModelTextValues(configs: readonly McpServerConfig[]): string[] {
+  const shown = mcpShownServerOrigins(configs);
+  return mcpSecretValues(configs).filter((value) => !shown.has(value));
+}
+
+export function mcpShownServerOrigins(configs: readonly McpServerConfig[]): Set<string> {
+  const origins = new Set<string>();
+  const masked = new Set<string>();
+  for (const config of configs) {
+    const named: [string, string][] = [
+      ...Object.entries(mcpEnvironment(config)),
+      ...config.headers.map((pair): [string, string] => [pair.key, pair.value]),
+    ];
+    for (const [name, value] of named) {
+      if (!isSecretName(name) && isServerOrigin(value)) origins.add(value);
+      else masked.add(value);
+    }
+    for (const value of urlQueryValues(config.url)) masked.add(value);
+  }
+  for (const value of masked) origins.delete(value);
+  return origins;
+}
+
+function isServerOrigin(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { origin, protocol } = new URL(value);
+  return (protocol === "https:" || protocol === "http:") && (value === origin || value === `${origin}/`);
 }
 
 const USER_PROFILE_VARIABLES = new Set([

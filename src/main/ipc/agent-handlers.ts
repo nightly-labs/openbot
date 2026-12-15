@@ -185,6 +185,11 @@ import {
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import {
   decodeMessagePinsResponse,
@@ -538,6 +543,18 @@ export function agentIpcHandlers({
                 remoteServers.request(serverId, `${TEAM_API_ROUTES.analytics}?${hostAnalyticsQuery(input)}`, (value) =>
                   assertHostAnalyticsScope(decodeHostAnalyticsFromHost(value), input),
                 ),
+              )
+            : null,
+      }),
+      getMemberMessageStats: scopedQueryHandler({
+        local: () => runCauseEffect(service.getMemberMessageStats(host.signedInMessageSenderIds())),
+        remote: (serverId) =>
+          remoteServers.supportsCapability(serverId, MEMBER_MESSAGE_STATS_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, MEMBER_MESSAGE_STATS_ROUTE, decodeMemberMessageStats, {
+                  method: "POST",
+                  body: {},
+                }),
               )
             : null,
       }),

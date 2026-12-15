@@ -2,7 +2,7 @@
 
 The OpenBot image is the Linux release, run as a [self-hosted server](self-hosted-server.md) in a
 container. It is a normal Remote host of your account. You use it from the desktop app, the iPhone
-app or `openbot.run/app`. The image is `ghcr.io/nightly-labs/openbot`, for `linux/amd64` and
+app or `openbot.run/app`. The image is `ghcr.io/openbot-hub/openbot`, for `linux/amd64` and
 `linux/arm64`.
 
 ## Run
@@ -10,8 +10,8 @@ app or `openbot.run/app`. The image is `ghcr.io/nightly-labs/openbot`, for `linu
 With Docker Compose:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json
 docker compose up -d
 docker compose exec openbot openbot login
 ```
@@ -19,12 +19,12 @@ docker compose exec openbot openbot login
 With `docker run`:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json
 docker run -d --name openbot --restart unless-stopped \
   --security-opt seccomp=seccomp.json --security-opt no-new-privileges:true \
   --shm-size 1g --stop-timeout 60 \
   -v openbot-data:/data \
-  ghcr.io/nightly-labs/openbot:latest
+  ghcr.io/openbot-hub/openbot:latest
 docker exec -it openbot openbot login
 ```
 
@@ -32,12 +32,12 @@ These commands get the files from `main` and run `latest`. To pin a release (see
 get the files of the same release tag, and use its version in the image. For example, for 0.76.1:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/v0.76.1/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/v0.76.1/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/v0.76.1/docker/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/v0.76.1/docker/seccomp.json
 ```
 
-Then set `image: ghcr.io/nightly-labs/openbot:0.76.1` in `compose.yaml`, or use
-`ghcr.io/nightly-labs/openbot:0.76.1` in `docker run`.
+Then set `image: ghcr.io/openbot-hub/openbot:0.76.1` in `compose.yaml`, or use
+`ghcr.io/openbot-hub/openbot:0.76.1` in `docker run`.
 
 `openbot login` asks for your email and the code that OpenBot sends to it. An operator who sets up
 the container for somebody else can use `openbot login --claim` instead (see
@@ -285,7 +285,7 @@ and that no container uses (`docker image prune` with the label `org.opencontain
 OpenBot). Each release adds about 1.4 GB, so without this the disk of the host fills up. Images of
 other programs, tagged images (`OPENBOT_TAG`) and the images that a container uses stay. A host with
 an older copy of the `docker` folder keeps all old images: copy the new folder to the host, then run
-`docker image prune --filter label=org.opencontainers.image.source=https://github.com/nightly-labs/openbot`
+`docker image prune --filter label=org.opencontainers.image.source=https://github.com/openbot-hub/openbot`
 once.
 
 `setup` installs the units. `create`, `up` and `upgrade` make the folders, add the tmpfs of the
@@ -421,7 +421,7 @@ is the machine-readable source for the newest full release. For example, this re
 prints its tag:
 
 ```sh
-gh api repos/nightly-labs/openbot/releases/latest --jq '.tag_name'
+gh api repos/openbot-hub/openbot/releases/latest --jq '.tag_name'
 ```
 
 Automation can poll that metadata and download an image. Installation needs these checks:
@@ -508,9 +508,9 @@ environment of OpenBot, so they can read these values.
   release:
 
   ```sh
-  gh attestation verify oci://ghcr.io/nightly-labs/openbot:<version> \
-    --repo nightly-labs/openbot \
-    --signer-workflow nightly-labs/openbot/.github/workflows/release.yml \
+  gh attestation verify oci://ghcr.io/openbot-hub/openbot:<version> \
+    --repo openbot-hub/openbot \
+    --signer-workflow openbot-hub/openbot/.github/workflows/release.yml \
     --source-ref refs/tags/v<version>
   ```
 
@@ -534,7 +534,7 @@ user namespace.
 ```sh
 sudo docker version --format '{{.Server.Version}}'
 sysctl user.max_user_namespaces kernel.unprivileged_userns_clone kernel.apparmor_restrict_unprivileged_userns
-sudo docker run --rm --security-opt seccomp=seccomp.json --entrypoint unshare ghcr.io/nightly-labs/openbot:<version> --user --map-root-user true
+sudo docker run --rm --security-opt seccomp=seccomp.json --entrypoint unshare ghcr.io/openbot-hub/openbot:<version> --user --map-root-user true
 sudo journalctl -k | grep 'apparmor="DENIED"' | grep -i userns
 ```
 

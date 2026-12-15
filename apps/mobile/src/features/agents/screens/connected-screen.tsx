@@ -6,12 +6,6 @@ import { GlassView } from "expo-glass-effect";
 import { type Href, router, Stack, useIsFocused } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
-import Layers3 from "lucide-react-native/icons/layers";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import PanelLeft from "lucide-react-native/icons/panel-left";
-import WifiOff from "lucide-react-native/icons/wifi-off";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
@@ -150,6 +144,7 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import { Ellipsis, EllipsisVertical, Layers as Layers3, MessagesSquare, PanelLeft, WifiOff } from "@/shared/ui/icons";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const ONBOARDING_EXIT = FadeOut.duration(220).easing(EASE_OUT);

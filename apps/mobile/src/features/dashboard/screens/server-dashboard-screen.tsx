@@ -2,7 +2,6 @@ import type { DashboardCard } from "@openbot/contracts/ipc";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import { type ReactNode, useCallback, useState } from "react";
 import { View } from "react-native";
 import { DashboardList } from "@/features/dashboard/components/dashboard-list";
@@ -14,6 +13,7 @@ import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles"
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { useText } from "@/shared/lib/text";
+import { LayoutDashboard } from "@/shared/ui/icons";
 
 const EMPTY_ICON_SIZE = 32;
 const NO_CARDS: readonly DashboardCard[] = [];
@@ -100,7 +100,6 @@ export function ServerDashboardScreen() {
   return (
     <LargeTitleScrollView
       title={title}
-      caption={server?.name}
       renderScroll={(scrollProps, largeTitle) => (
         <DashboardList
           scrollProps={scrollProps}

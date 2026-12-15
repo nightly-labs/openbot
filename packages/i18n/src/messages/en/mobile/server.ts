@@ -142,6 +142,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.drawer.credits.server": "{amount} on this server",
   "mobile.server.drawer.credits.label": "Credits: {personal} yours, {server} on {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: {personal} yours",
+  "mobile.server.drawer.credits.labelServer": "Credits: {server} on {name}",
   "mobile.server.drawer.credits.hint": "Opens your credits and the credits of your servers",
   "mobile.server.drawer.close": "Close server drawer",
   "mobile.server.invite.noExpiry": "{role} · No expiry",
@@ -1519,7 +1520,7 @@ export const messages = defineMessages("mobile.server", {
     "Could not load the background compaction setting of this server.",
   "mobile.server.providers.promptSuggestions": "Suggest the next message",
   "mobile.server.providers.promptSuggestionsHint":
-    "After a Claude or Codex reply, the composer shows a suggested next message. Each suggestion uses one more short model request.",
+    "After an agent replies, the composer can show a suggested next message. Each suggestion uses one more short model request.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":
@@ -1909,7 +1910,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.path.container":
     "On the Docker host, pull the new OpenBot image and create the container again with the same data volumes. Wait for active work to finish first. Keep the existing volumes to preserve your data.",
   "mobile.server.update.path.manual":
-    "This installation cannot replace itself. Ask the host administrator to install the compatible release from github.com/nightly-labs/openbot/releases. Keep the existing OpenBot data.",
+    "This installation cannot replace itself. Ask the host administrator to install the compatible release from github.com/openbot-hub/openbot/releases. Keep the existing OpenBot data.",
   "mobile.server.update.path.unavailable":
     "This is a development build. Use an installed OpenBot release to check for updates.",
   "mobile.server.update.check": "Check for updates",
@@ -2296,7 +2297,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.limitAmount": "Limit",
   "mobile.server.googleApps.creditsUnit": "credits",
   "mobile.server.googleApps.limitOn": "When the server uses {limit} in a month, Google app calls stop until {date}.",
-  "mobile.server.googleApps.limitOff": "No limit. Google app calls use server credits until no credits are left.",
+  "mobile.server.googleApps.limitOff": "No limit. Google app calls stop when you run out of credits.",
   "mobile.server.googleApps.limitInvalid": "Type a whole number from 0 to {max}.",
   "mobile.server.googleApps.appsSection": "By app",
   "mobile.server.googleApps.app.gmail": "Gmail",

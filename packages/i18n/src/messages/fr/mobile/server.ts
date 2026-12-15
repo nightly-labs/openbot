@@ -147,6 +147,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} sur ce serveur",
   "mobile.server.drawer.credits.label": "Crédits : {personal} à vous, {server} sur {name}",
   "mobile.server.drawer.credits.labelPersonal": "Crédits : {personal} à vous",
+  "mobile.server.drawer.credits.labelServer": "Crédits : {server} sur {name}",
   "mobile.server.drawer.credits.hint": "Ouvre vos crédits et ceux de vos serveurs",
   "mobile.server.drawer.close": "Fermer le panneau des serveurs",
   "mobile.server.invite.noExpiry": "{role} · Sans expiration",
@@ -1407,7 +1408,7 @@ export const messages = {
     "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "mobile.server.providers.promptSuggestions": "Suggérer le message suivant",
   "mobile.server.providers.promptSuggestionsHint":
-    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
+    "Après la réponse d’un agent, la zone de saisie peut proposer un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Impossible de charger le réglage des suggestions de ce serveur.",
   "mobile.server.providers.compactWindow": "Compacter les chats à",
@@ -1643,7 +1644,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Sur l’hôte Docker, récupérez la nouvelle image OpenBot et recréez le conteneur avec les mêmes volumes de données. Attendez d’abord la fin du travail en cours. Conservez les volumes existants pour préserver vos données.",
   "mobile.server.update.path.manual":
-    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/nightly-labs/openbot/releases. Conservez les données OpenBot existantes.",
+    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/openbot-hub/openbot/releases. Conservez les données OpenBot existantes.",
   "mobile.server.update.path.unavailable":
     "Ceci est un build de développement. Utilisez une version installée d’OpenBot pour rechercher des mises à jour.",
   "mobile.server.update.check": "Rechercher des mises à jour",
@@ -2048,7 +2049,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quand le serveur utilise {limit} dans un mois, les appels aux applications Google s’arrêtent jusqu’au {date}.",
   "mobile.server.googleApps.limitOff":
-    "Aucune limite. Les appels aux applications Google utilisent les crédits du serveur jusqu’à épuisement.",
+    "Aucune limite. Les appels aux applications Google utilisent les crédits disponibles jusqu’à épuisement.",
   "mobile.server.googleApps.limitInvalid": "Saisissez un nombre entier de 0 à {max}.",
   "mobile.server.googleApps.appsSection": "Par application",
   "mobile.server.googleApps.app.gmail": "Gmail",

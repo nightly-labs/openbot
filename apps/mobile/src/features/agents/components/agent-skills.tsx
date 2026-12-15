@@ -4,7 +4,6 @@ import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { Stack, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { useEffect, useRef, useState } from "react";
 import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -19,6 +18,7 @@ import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Plus } from "@/shared/ui/icons";
 
 const CHAT_ROUTE = "chat/[agentId]";
 

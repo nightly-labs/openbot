@@ -525,18 +525,6 @@
   .profile-bar-fill:dir(rtl) {
     transform-origin: right center;
   }
-
-  .profile-hero-actions svg {
-    transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
-  }
-
-  .profile-hero-actions button:hover .profile-icon-share {
-    transform: translateY(calc(var(--openbot-space-0-5) * -1));
-  }
-
-  .profile-hero-actions button:hover .profile-icon-edit {
-    transform: rotate(-14deg);
-  }
 }
 
 @keyframes profile-cell-in {

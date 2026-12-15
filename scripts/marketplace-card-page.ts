@@ -1,6 +1,7 @@
 import { BloubBot } from "@norbert_bodziony/bloub";
 import { APP_LOGO_CORNER, APP_LOGO_EYE_POINTS, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
 import { bloubAvatarProfile } from "@openbot/brand/bloub-avatar";
+import { Blocks, type IconShape, ShieldCheck } from "@openbot/brand/icons";
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
@@ -39,15 +40,6 @@ const NAME_SIZES = [92, 80, 68];
 const NAME_MAX_LINES = 2;
 const ROLE = { size: 40, maxLines: 2 };
 const SOURCE = { size: 30, marginTop: 10 };
-
-const SHIELD_PATHS = [
-  "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-  "m9 12 2 2 4-4",
-];
-const BLOCKS_PATHS = [
-  "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2",
-  "M15 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
-];
 
 window.openBotMarketplaceCard = { render: renderMarketplaceCard };
 
@@ -88,7 +80,7 @@ async function drawMedia(context: CanvasRenderingContext2D, job: MarketplaceCard
     return;
   }
   if (job.kind === "skill" || job.avatarSeed === null) {
-    drawLucide(context, BLOCKS_PATHS, centerX - 76, centerY - 76, 152, PRIMARY);
+    drawIcon(context, Blocks, centerX - 76, centerY - 76, 152, PRIMARY);
     return;
   }
   const svg = staticAvatarSvg(job.avatarSeed, job.avatarHue);
@@ -244,12 +236,12 @@ function drawCopy(context: CanvasRenderingContext2D, job: MarketplaceCardJob): v
 
 function drawShield(context: CanvasRenderingContext2D, x: number, baseline: number, size: number): void {
   const side = size * 0.62;
-  drawLucide(context, SHIELD_PATHS, x + size * 0.16, baseline + size * 0.04 - side, side, SECONDARY);
+  drawIcon(context, ShieldCheck, x + size * 0.16, baseline + size * 0.04 - side, side, SECONDARY);
 }
 
-function drawLucide(
+function drawIcon(
   context: CanvasRenderingContext2D,
-  paths: readonly string[],
+  shapes: readonly IconShape[],
   x: number,
   y: number,
   size: number,
@@ -257,12 +249,19 @@ function drawLucide(
 ): void {
   context.save();
   context.translate(x, y);
-  context.scale(size / 24, size / 24);
+  context.scale(size / 20, size / 20);
   context.strokeStyle = color;
-  context.lineWidth = 2;
+  context.lineWidth = 1.65;
   context.lineCap = "round";
   context.lineJoin = "round";
-  for (const path of paths) context.stroke(new Path2D(path));
+  for (const [tag, shape] of shapes) {
+    if (tag === "path") context.stroke(new Path2D(shape.d));
+    if (tag === "rect") {
+      context.beginPath();
+      context.roundRect(Number(shape.x), Number(shape.y), Number(shape.width), Number(shape.height), Number(shape.rx));
+      context.stroke();
+    }
+  }
   context.restore();
 }
 

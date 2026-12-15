@@ -115,6 +115,7 @@ const SAFE_CONNECTION_ERRORS = new Set(
       "error.remote.signalClosed",
       "error.remote.relayUnavailable",
       "error.remote.iceFailed",
+      "error.remote.hostPrivateNetwork",
       "error.remote.connectionServiceUnreachable",
       "error.remote.deviceConnectionServiceUnreachable",
       "error.remote.serverAnswerTimeout",

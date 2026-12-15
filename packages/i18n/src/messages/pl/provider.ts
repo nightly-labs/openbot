@@ -355,7 +355,7 @@ export const messages = {
   "provider.settings.suggestions": "Sugestie",
   "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
   "provider.settings.promptSuggestionsDescription":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "provider.settings.voice": "Głos",
   "provider.settings.voiceAudio": "Wysyłaj głos jako audio",

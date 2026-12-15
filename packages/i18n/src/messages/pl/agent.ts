@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "Usunięto agenta {name}",
   "agent.deleteUndo.action": "Cofnij",
   "agent.screenAsk.title": "Zapytaj o zawartość ekranu",
+  "agent.screenAsk.welcome":
+    "Zaznacz fragment dowolnej aplikacji, na przykład wykres lub komunikat o błędzie. Wpisz lub podyktuj pytanie. Gdy je wyślesz, agent otrzyma obraz tylko zaznaczonego obszaru.",
+  "agent.screenAsk.startSelection": "Zaznacz obszar",
   "agent.screenAsk.select": "Kliknij wyróżniony obszar lub przeciągnij, aby zaznaczyć fragment ekranu",
   "agent.screenAsk.question": "Zapytaj o zaznaczony obszar…",
   "agent.screenAsk.reselect": "Zaznacz inny obszar",

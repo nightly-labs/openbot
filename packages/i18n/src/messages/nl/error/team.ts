@@ -52,6 +52,8 @@ export const messages = {
   "error.team.routeNotFound": "Route niet gevonden.",
   "error.team.requestFailed": "Verzoek mislukt.",
   "error.team.tooManySignInAttempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
+  "error.team.newAddressSignInLimit":
+    "Dit e-mailadres heeft nog geen OpenBot-account en krijgt daarom maar een paar inlogcodes. Probeer het later opnieuw.",
   "error.team.clientUpdateRequired": "Werk deze OpenBot-client bij voordat je verbinding maakt met deze host.",
   "error.team.hostUpdateRequired": "Werk OpenBot bij op de host voordat je verbinding maakt.",
   "error.team.serverSafeMode": "Deze server staat in de veilige modus, omdat OpenBot er niet start.",

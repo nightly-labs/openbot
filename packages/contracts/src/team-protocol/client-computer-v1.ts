@@ -1,7 +1,8 @@
-import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "../runtime-values";
+import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "../runtime-values";
 import { adminRoute, empty, type OptionalRouteCodec } from "./admin-wire";
 
 export const CLIENT_COMPUTER_CAPABILITY = "client-computer-v1";
+export const CLIENT_COMPUTER_USE_CAPABILITY = "client-computer-use-v1";
 
 export const CLIENT_COMPUTER_ROUTES = {
   presence: "/v1/client-computer/presence",
@@ -30,6 +31,8 @@ export const CLIENT_COMPUTER_LIMITS = {
   resultText: 200_000,
   image: 700_000,
   error: 2_000,
+  toolName: 64,
+  toolArguments: 200_000,
 } as const;
 
 export const CLIENT_COMPUTER_PLATFORMS = ["darwin", "win32", "linux"] as const;
@@ -45,6 +48,7 @@ export type ClientComputerInfo = {
   home: string;
   shell: string;
   access: ClientComputerAccess;
+  computerUse?: true;
 };
 
 export type ClientComputerPresence = { sharing: false } | { sharing: true; computer: ClientComputerInfo };
@@ -56,7 +60,9 @@ export type ClientComputerCommand =
   | { kind: "list_directory"; path: string }
   | { kind: "open"; target: string }
   | { kind: "screenshot" }
-  | { kind: "rename"; name: string };
+  | { kind: "rename"; name: string }
+  | { kind: "computer_use"; tool: string; arguments: DynamicRecord }
+  | { kind: "computer_tools"; tool: string | null };
 
 export type ClientComputerCommandKind = ClientComputerCommand["kind"];
 
@@ -65,6 +71,7 @@ export type ClientComputerCommandEvent = {
   id: string;
   agentId: string;
   agentName: string;
+  agentColor: string | null;
   command: ClientComputerCommand;
 };
 
@@ -89,8 +96,12 @@ export function clientComputerWaitMs(command: ClientComputerCommand): number {
   return (
     CLIENT_COMPUTER_APPROVAL_MS +
     CLIENT_COMPUTER_ANSWER_MARGIN_MS +
-    (command.kind === "run" ? command.timeoutMs : 60_000)
+    (command.kind === "run" ? command.timeoutMs : command.kind === "computer_use" ? 90_000 : 60_000)
   );
+}
+
+export function clientComputerNeedsComputerUse(command: ClientComputerCommand): boolean {
+  return command.kind === "computer_use" || command.kind === "computer_tools";
 }
 
 function invalid(): never {
@@ -142,6 +153,7 @@ export function decodeClientComputerInfo(value: unknown): ClientComputerInfo {
     home: text(value.home, CLIENT_COMPUTER_LIMITS.path),
     shell: text(value.shell, CLIENT_COMPUTER_LIMITS.shell),
     access: value.access,
+    ...(value.computerUse === true ? { computerUse: true as const } : {}),
   };
 }
 
@@ -163,6 +175,21 @@ export function decodeClientComputerAnswer(value: unknown): ClientComputerAnswer
   if (value.ok === true) return { id, ok: true, result: decodeClientComputerResult(value.result) };
   if (value.ok !== false || !isOneOf(CLIENT_COMPUTER_FAILURE_CODES, value.code)) return invalid();
   return { id, ok: false, error: text(value.error, CLIENT_COMPUTER_LIMITS.error), code: value.code };
+}
+
+function toolName(value: unknown): string {
+  return isString(value) && new RegExp(`^[a-z][a-z0-9_]{0,${CLIENT_COMPUTER_LIMITS.toolName - 1}}$`, "u").test(value)
+    ? value
+    : invalid();
+}
+
+function toolArguments(value: unknown): DynamicRecord {
+  if (!isDynamicRecord(value)) return invalid();
+  return JSON.stringify(value).length <= CLIENT_COMPUTER_LIMITS.toolArguments ? value : invalid();
+}
+
+export function clientComputerAgentColor(value: unknown): string | null {
+  return isString(value) && /^#[0-9a-f]{6}$/iu.test(value) ? value.toLowerCase() : null;
 }
 
 export function decodeClientComputerCommand(value: unknown): ClientComputerCommand {
@@ -192,6 +219,10 @@ export function decodeClientComputerCommand(value: unknown): ClientComputerComma
       return { kind: "screenshot" };
     case "rename":
       return { kind: "rename", name: clientComputerName(value.name) };
+    case "computer_use":
+      return { kind: "computer_use", tool: toolName(value.tool), arguments: toolArguments(value.arguments) };
+    case "computer_tools":
+      return { kind: "computer_tools", tool: value.tool === null ? null : toolName(value.tool) };
     default:
       return invalid();
   }
@@ -206,6 +237,7 @@ export function clientComputerEvent(value: unknown): ClientComputerEvent | null 
     id: text(value.id, CLIENT_COMPUTER_LIMITS.commandId, 1),
     agentId: text(value.agentId, 128, 1),
     agentName: text(value.agentName, CLIENT_COMPUTER_LIMITS.agentName),
+    agentColor: clientComputerAgentColor(value.agentColor),
     command: decodeClientComputerCommand(value.command),
   };
 }

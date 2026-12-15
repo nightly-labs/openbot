@@ -1573,6 +1573,7 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   );
 
   const pAccess = await accessToken(worker, users.p.token);
+  await rename(worker, users.p.token, "Truth P");
   await objectState(worker, users.p.userId, { op: "inject", query: "DELETE FROM truth_profile", values: [] });
   const pRepaired = await request(worker, "/v1/me", { token: pAccess });
   const pState = await objectState(worker, users.p.userId);
@@ -1618,6 +1619,7 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   await breakChangeList(outage, true);
   await objectState(outage, d.userId, { op: "down", on: true });
   const cachedAnswer = await request(outage, "/v1/me", { token: d.token });
+  const d3Aged = await ageCachedAnswer(outage, `session:${await sessionIdOf(outage, d3.token)}`, 61_000);
   const uncached = await request(outage, "/v1/me", { token: d3Access });
   const watchDown = await watchTicket(outage, dWatch, dKey);
   const aged = await ageCachedAnswer(outage, `token:${dHash}`, 61_000);
@@ -1629,8 +1631,9 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   );
   check(
     "object down: with no cached answer, or one older than 60 s, the read gets a retryable 503, never a 401",
-    busy(uncached) && busy(watchDown) && aged && busy(agedAnswer),
+    d3Aged && busy(uncached) && busy(watchDown) && aged && busy(agedAnswer),
     {
+      d3Aged,
       uncached: { status: uncached.status, body: uncached.body },
       watch: { status: watchDown.status, body: watchDown.body },
       aged,

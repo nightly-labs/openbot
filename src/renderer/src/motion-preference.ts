@@ -1,18 +1,25 @@
-import { DRAWS_ON_CPU_ATTRIBUTE, NO_BLUR_ATTRIBUTE, STILL_FACES_ATTRIBUTE } from "@openbot/ui/document-rendering";
+import {
+  DRAWS_ON_CPU_ATTRIBUTE,
+  NO_BLUR_ATTRIBUTE,
+  STILL_FACES_ATTRIBUTE,
+  STILL_ICONS_ATTRIBUTE,
+} from "@openbot/ui/document-rendering";
 import { createSignal } from "solid-js";
 
-export type MotionEffect = "backgroundBlur" | "movingFaces";
+const MOTION_EFFECTS = ["backgroundBlur", "movingFaces", "iconAnimations"] as const;
 
-const MOTION_EFFECTS: readonly MotionEffect[] = ["backgroundBlur", "movingFaces"];
+export type MotionEffect = (typeof MOTION_EFFECTS)[number];
 
 const STORAGE_KEYS = {
   backgroundBlur: "openbot:background-blur",
   movingFaces: "openbot:moving-faces",
+  iconAnimations: "openbot:icon-animations",
 } as const satisfies Record<MotionEffect, string>;
 
 const OFF_ATTRIBUTES = {
   backgroundBlur: NO_BLUR_ATTRIBUTE,
   movingFaces: STILL_FACES_ATTRIBUTE,
+  iconAnimations: STILL_ICONS_ATTRIBUTE,
 } as const satisfies Record<MotionEffect, string>;
 
 type MotionChoices = Record<MotionEffect, boolean | undefined>;
@@ -34,7 +41,11 @@ function writeChoice(effect: MotionEffect, choice: boolean | undefined): void {
 }
 
 function readChoices(): MotionChoices {
-  return { backgroundBlur: readChoice("backgroundBlur"), movingFaces: readChoice("movingFaces") };
+  return {
+    backgroundBlur: readChoice("backgroundBlur"),
+    movingFaces: readChoice("movingFaces"),
+    iconAnimations: readChoice("iconAnimations"),
+  };
 }
 
 let drawsOnCpu = false;
@@ -45,7 +56,11 @@ function effectOn(effect: MotionEffect): boolean {
 }
 
 function snapshot(): Record<MotionEffect, boolean> {
-  return { backgroundBlur: effectOn("backgroundBlur"), movingFaces: effectOn("movingFaces") };
+  return {
+    backgroundBlur: effectOn("backgroundBlur"),
+    movingFaces: effectOn("movingFaces"),
+    iconAnimations: effectOn("iconAnimations"),
+  };
 }
 
 const [shown, setShown] = createSignal(snapshot());

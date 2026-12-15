@@ -9,9 +9,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Gauge from "lucide-react-native/icons/gauge";
-import Layers from "lucide-react-native/icons/layers";
-import UsersRound from "lucide-react-native/icons/users-round";
 import { useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { choicesWithSaved, HostChoicePage, HostSettingLinkRow } from "@/features/servers/components/host-setting-pages";
@@ -20,6 +17,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Gauge, Layers, UsersRound } from "@/shared/ui/icons";
 
 type TurnLimitChoice = "default" | HostTurnLimit;
 type AgentTaskLimitChoice = "default" | number;

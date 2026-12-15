@@ -699,7 +699,7 @@ export const messages = {
   "server.update.path.container":
     "Docker ホストで新しい OpenBot イメージを pull し、同じデータボリュームでコンテナーを再作成してください。先に実行中の作業が終わるのを待ってください。データを保持するため、既存のボリュームはそのまま残してください。",
   "server.update.path.manual":
-    "このインストールは自分自身を置き換えられません。github.com/nightly-labs/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
+    "このインストールは自分自身を置き換えられません。github.com/openbot-hub/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
   "server.update.path.unavailable":
     "これは開発ビルドです。アップデートを確認するには、インストール済みの OpenBot リリースを使用してください。",
   "server.update.check": "アップデートを確認",
@@ -855,6 +855,8 @@ export const messages = {
   "server.settings.computerAccess": "このコンピューターをエージェントと共有",
   "server.settings.computerAccessDescription":
     "このサーバーのエージェントが、依頼に応じてこのコンピューターでコマンドの実行、ファイルの読み書き、ページを開く操作、スクリーンショットの撮影を行えるようになります。使えるのはあなた自身のメッセージだけで、このコンピューターで OpenBot が開いている間だけです。",
+  "server.settings.computerAccessComputerUseDescription":
+    "このサーバーのエージェントは、あなたが頼んだときに、このコンピューターでコマンドの実行、ファイルの読み書き、ページを開く、スクリーンショットの撮影、そして Computer Use でマウスとキーボードによるアプリ操作ができます。使えるのはあなた自身のメッセージだけで、OpenBot がここで開いている間だけです。",
   "server.settings.computerAccessMode": "承認",
   "server.settings.computerAccessAsk": "毎回確認",
   "server.settings.computerAccessFull": "フルアクセス",
@@ -873,6 +875,7 @@ export const messages = {
   "server.computer.approve.open": "{target} を開く",
   "server.computer.approve.screenshot": "メインディスプレイのスクリーンショットを撮る",
   "server.computer.approve.rename": "このコンピューターの名前を {name} に変更する",
+  "server.computer.approve.computerUse": "このコンピューターのマウス、キーボード、画面を使う: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "拒否",
   "server.computer.approve.allow": "許可",
   "server.computer.approve.always": "このエージェントを常に許可",

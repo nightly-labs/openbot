@@ -25,9 +25,9 @@ not come.
 
 A pull request from a fork runs the workflow files of the fork, so it can ask for `openbot-ci`
 itself. The Default runner group, which has these runners and the Macs, accepts only
-`nightly-labs/openbot` (organization settings, Actions, Runner groups). Each VM also checks each
+`openbot-hub/openbot` (organization settings, Actions, Runner groups). Each VM also checks each
 job before it starts: the runner calls
-`job-guard.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), which accepts only `nightly-labs/openbot` and
+`job-guard.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), which accepts only `openbot-hub/openbot` and
 only a push, a manual run, or a pull request from a branch of this repository that Dependabot did
 not open. For all other jobs it stops the job before the first step. Keep the repository setting
 "Require approval for all external contributors" for fork pull request workflows too.
@@ -266,8 +266,8 @@ finish. `ci-host.sh check` fails on a host with `needrestart` and without this f
   image that a running VM uses.
 - The images use the Ubuntu mirror in `APT_MIRROR` and `APT_SECURITY_MIRROR` (default `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the Hetzner hosts). A host outside Hetzner sets `http://archive.ubuntu.com/ubuntu` and `http://security.ubuntu.com/ubuntu`.
 
-The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
-`188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
+The hosts get GitHub tokens from the private GitHub App `openbot-hub-ci-runners` (App ID `6211649`, installed
+on `openbot-hub`, ID in `APP_INSTALLATION_ID`). Its only permission is the organization permission "Self-hosted
 runners: Read and write". Its private key is in `/etc/openbot-ci/github-app.pem` (root, mode 0600),
 and `APP_ID` and `APP_INSTALLATION_ID` in `/etc/openbot-ci/config` select it.
 `/opt/openbot-ci/github-token.sh` makes an installation token, keeps it in

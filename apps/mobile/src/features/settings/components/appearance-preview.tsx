@@ -1,9 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Bookmark from "lucide-react-native/icons/bookmark";
-import Brain from "lucide-react-native/icons/brain";
-import Repeat from "lucide-react-native/icons/repeat";
 import type { ComponentType } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -24,6 +21,7 @@ import {
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { useText } from "@/shared/lib/text";
+import { Bookmark, Brain, Repeat } from "@/shared/ui/icons";
 
 const PREVIEW_HEIGHT = 230;
 const SAMPLE_AGENT_COLOR = "#b474f4";

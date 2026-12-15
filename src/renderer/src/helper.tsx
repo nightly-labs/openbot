@@ -12,6 +12,7 @@ import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSur
 import { ScreenAskSurface } from "./features/screen-ask/ScreenAskSurface";
 import { I18nProvider } from "./i18n-context";
 import { syncLogoColor } from "./logo-color";
+import { markSoftwareRendering } from "./software-rendering";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -21,6 +22,7 @@ if (!root) {
 }
 
 installPointerFocusGuard();
+markSoftwareRendering();
 
 const query = new URLSearchParams(window.location.search);
 const surface = query.get("surface");

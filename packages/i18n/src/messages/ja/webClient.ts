@@ -55,6 +55,8 @@ export const messages = {
   "webClient.error.desktopOnly": "この操作はデスクトップアプリで使えます。",
   "webClient.voice.notSetUp":
     "このサーバーでは音声認識が設定されていません。オーナーまたは管理者が、サーバーの設定 → エージェント → 音声認識 でモデルを選べます。",
+  "webClient.voice.notUnderstood":
+    "OpenBot はこの録音を聞き取れませんでした。もう一度話してください。何度も起きる場合は、このサーバーのオーナーまたは管理者が、サーバーの設定 → エージェント → 音声認識 で別のモデルを選べます。",
   "webClient.settings.preferences.title": "環境設定",
   "webClient.settings.preferences.description": "このブラウザーでの OpenBot の言語とサウンドを選びます。",
   "webClient.error.checkConversation": "もう一度送信する前に会話を確認してください。",

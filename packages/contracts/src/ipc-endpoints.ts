@@ -659,6 +659,7 @@ import type {
   ScreenAskChat,
   ScreenAskDraft,
   ScreenAskReplies,
+  ScreenAskShortcut,
   ScreenAskSnapshot,
   ScreenAskStatus,
   ScreenAskTarget,
@@ -843,6 +844,7 @@ import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
+import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -1102,6 +1104,7 @@ export const IPC_ENDPOINTS = {
   },
   screenAsk: {
     configure: request<ScreenAskWorkspace | null, ScreenAskStatus>()("screen-ask:configure"),
+    previewShortcut: request<ScreenAskShortcut | null, ScreenAskStatus>()("screen-ask:preview-shortcut"),
     open: request<ChatWindowTarget, void>()("screen-ask:open"),
     takeSnapshot: request<undefined, ScreenAskSnapshot>()("screen-ask:take-snapshot"),
     ready: request<undefined, void>()("screen-ask:ready"),
@@ -1746,6 +1749,7 @@ export const IPC_ENDPOINTS = {
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
     logout: request<undefined, CentralAuthState>()("auth:logout"),
     openCompanySignIn: request<undefined, CentralAuthState>()("auth:open-company-sign-in"),
+    openHumanCheck: request<undefined, boolean>()("auth:open-human-check"),
     getCompanySignIn: request<string, CompanySignInSettings>()("auth:company-sign-in:get"),
     testCompanySignIn: request<TestCompanySignInInput, TestCompanySignInResult>()("auth:company-sign-in:test"),
     cancelCompanySignInTest: request<undefined, void>()("auth:company-sign-in:cancel-test"),
@@ -1797,6 +1801,7 @@ export const IPC_ENDPOINTS = {
     getRuntimeSnapshot: scopedQuery<AgentRuntimeSnapshot | null>()("agent:get-runtime-snapshot"),
     getAnalytics: scopedRequest<AgentAnalyticsInput, AgentAnalytics | null, "required">()("agent:get-analytics"),
     getHostAnalytics: scopedRequest<HostAnalyticsInput, HostAnalytics | null, "required">()("host:get-analytics"),
+    getMemberMessageStats: scopedQuery<SentMessageStats | null, "required">()("agent:get-member-message-stats"),
     getServerRecap: scopedRequest<ServerRecapRequest, ServerRecap | null, "required">()("host:get-recap"),
     getUsage: scopedRequest<string | undefined, AccountUsage>()("agent:get-usage"),
     listModels: scopedQuery<ClientAgentModelOption[]>()("agent:list-models"),
@@ -2049,6 +2054,7 @@ export const IPC_ENDPOINTS = {
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
     saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
+    previewPdf: scopedRequest<EmailAttachmentInput, string | null>()("email:preview-pdf"),
     inlinePicture: scopedRequest<EmailAttachmentInput, EmailInlinePicture>()("email:inline-picture"),
     saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
     deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
@@ -2350,6 +2356,9 @@ export const IPC_ENDPOINTS = {
     applyHermes: scopedRequest<ApplyHermesImportInput, AgentImportResult, "required">()("agent-import:apply-hermes"),
     discardHermes: scopedRequest<string, void, "required">()("agent-import:discard-hermes"),
   },
+  t3Code: {
+    find: scopedQuery<T3CodeRuntime | null, "required">()("t3-code:find"),
+  },
   instanceTransfer: {
     summary: scopedQuery<InstanceTransferSummary, "required">()("instance-transfer:summary"),
     export: scopedRequest<ExportInstanceInput, InstanceExportResult, "required">()("instance-transfer:export"),
@@ -2489,6 +2498,7 @@ export const IPC_GROUP_PATHS = {
   mcpServers: "agent",
   storage: "storage",
   agentImport: "agentImport",
+  t3Code: "t3Code",
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",

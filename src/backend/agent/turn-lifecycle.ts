@@ -2757,16 +2757,28 @@ export class TurnLifecycle {
           this.#holdCompactionFailure(errorTurnId, context, false, source);
           return;
         }
-        const answerCutOff = notification.method === "error" && classifyUserError(message) === "cut-off";
+        const userErrorKind = notification.method === "error" ? classifyUserError(message) : null;
+        const answerCutOff = userErrorKind === "cut-off";
+        const streamDroppedAfterOutput =
+          userErrorKind === "interrupted" &&
+          source.provider === "codex" &&
+          agentId !== undefined &&
+          errorTurnId !== null &&
+          this.#runningTurns.get(errorTurnId)?.produced === true &&
+          !this.#mayHoldError(agentId, errorTurnId, context.causeCode);
         if (
           notification.method === "error" &&
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          ((source.provider === "claude" && context.causeCode === "provider_exited") || answerCutOff)
+          ((source.provider === "claude" && context.causeCode === "provider_exited") ||
+            answerCutOff ||
+            streamDroppedAfterOutput)
         ) {
           const held = this.#compactionFailures.get(errorTurnId);
-          const reason = held?.message ?? (answerCutOff ? message : sourceText("error.agent.answerCutOff"));
+          const reason =
+            held?.message ??
+            (answerCutOff || streamDroppedAfterOutput ? message : sourceText("error.agent.answerCutOff"));
           if (!held) this.#compactionFailures.set(errorTurnId, { message: reason, context, exited: true });
           this.#turnErrors.set(errorTurnId, reason);
           return;
@@ -4132,7 +4144,7 @@ export class TurnLifecycle {
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
         this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })
       ) {
-        if (running?.client.provider === "codex")
+        if (running && this.#promptSuggestions.samples(running.client))
           Effect.runFork(
             this.#promptSuggestions
               .sample(running.client, threadId, turnId)

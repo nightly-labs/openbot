@@ -23,13 +23,13 @@ export const Route = createFileRoute("/v2/remote/hosts/$hostId/android-live-upda
             const push = readAndroidLiveUpdateRelayPush(body);
             if (!push) return apiError(400, "invalid_live_activity", "The Live Update is invalid.");
             const controlPlane = requestRemoteControlPlane();
-            yield* controlPlane.assertHostCredential(params.hostId, body.machineToken);
+            const sessionOpen = yield* controlPlane.checkHostSession(params.hostId, body.machineToken, push.sessionId);
             const relay = requestFcmRelay();
             if (!relay) return apiError(503, "live_activity_unavailable", "Live Updates are not available.");
             if (!(yield* relay.allowLiveUpdate(params.hostId))) {
               return apiError(429, "rate_limited", "Too many Live Updates.");
             }
-            if (!(yield* controlPlane.sessionOpen(params.hostId, push.sessionId))) {
+            if (!(yield* sessionOpen)) {
               return apiError(410, "live_activity_gone", "The phone no longer receives Live Updates.");
             }
             switch (yield* relay.sender.sendLiveUpdate(push)) {

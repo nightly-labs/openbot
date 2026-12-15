@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "Агент {name} удалён",
   "agent.deleteUndo.action": "Отменить",
   "agent.screenAsk.title": "Спросить о содержимом экрана",
+  "agent.screenAsk.welcome":
+    "Выберите часть экрана в любом приложении, например график или сообщение об ошибке. Введите вопрос или произнесите его. Когда вы отправите вопрос, агент получит снимок только выбранной области.",
+  "agent.screenAsk.startSelection": "Выбрать область",
   "agent.screenAsk.select": "Нажмите на выделенную область или выделите нужную область мышью",
   "agent.screenAsk.question": "Задайте вопрос о выделенной области…",
   "agent.screenAsk.reselect": "Выбрать другую область",

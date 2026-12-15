@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "הערך השמור {value} אינו זמין. יש לבחור ערך אחר או לאפס אותו.",
   "mobile.agent.session.pending": "השינויים חלים בתור הבא.",
   "mobile.agent.pin.pin": "הצמדה",
+  "mobile.agent.pin.pinToTop": "הצמדה למעלה",
   "mobile.agent.pin.unpin": "ביטול הצמדה",
   "mobile.agent.pin.pinInFolder": "הצמדה בתיקייה",
   "mobile.agent.pin.unpinFromFolder": "ביטול הצמדה בתיקייה",

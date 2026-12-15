@@ -263,6 +263,13 @@ A script can send the data elsewhere under its own configuration.
 
 ## Agent and host usage
 
+For the commercial license reminder, the desktop and web apps ask each server you open for
+the number of messages you sent to agents and the date of the first message. The server
+identifies you from your session. The response contains no message text. The app keeps the
+counts, server IDs and first date in local storage for your account. It uses your email domain
+on the device to select the reminder date and message limit. Once the reminder appears, the app
+replaces these account records with a flag. It sends none of this usage data to the account service.
+
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
 database. Collection starts when this feature is installed. It does not import old provider
@@ -307,7 +314,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. Connector events name only the connector type,
+not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+reminder, how you close it, and whether you open or close the purchase dialog, select checkout
+or contact sales from the reminder. These events contain no message counts, message dates or email
+domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or
@@ -421,6 +431,13 @@ off, both send only the anonymous events that "Install ID" describes. Website an
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
 independent of desktop and host collection. With no saved choice, it uses the region default above. It is
 read before collection starts, and remains disabled if the stored preference cannot be read.
+A server (a hosted server or server mode) shows no box and starts with analytics off. To give it the region default of its owner, the desktop app, the
+web client and the phone app send the device time zone to the account service once per start, after
+sign-in. The account service uses it and the country of the request (from Cloudflare) to store one on
+or off value with the account, with the same rule as above. It does not store the country, the time
+zone or the address. A server signed in to the account follows the owner's answer, or, with no
+answer, this value. When the region is not known, nothing is stored and the server stays off. Closing
+the account deletes the value.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
@@ -1111,9 +1128,18 @@ ID, the kind of event and its time for 8 days, to count the bounce and spam rate
 hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
 of the recipient address, the reason and the time. It then does not send a sign-in code or an
 invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
-limit sign-in codes to 10 for each address in each UTC day, it also keeps a keyed hash of the
-address, the day and the number of codes, and deletes them after 2 days. These records do not
-contain the address itself, and they are not linked to an account.
+limit sign-in codes (10 for each address in each UTC day; 2 a day and 3 in 7 days for an address
+that has no account), it also keeps a keyed hash of the address, the day, the number of codes and
+the number of passed person checks, and deletes them after 7 days. These records do not contain the
+address itself, and they are not linked to an account.
+
+When an address is at its limit, the sign-in screen can show the page `openbot.run/human-check`, in
+a window of the desktop app or in the sign-in form of the web client and the browser extension.
+The page loads Cloudflare Turnstile from `challenges.cloudflare.com`, which checks that a person uses
+the browser. The account service sends the Turnstile answer and your IP address to Cloudflare to
+confirm it, and then allows one more code for the address (at most 3 a day). The link to the page
+contains a signed value that expires after 1 hour; it holds the keyed hash of the address, not the
+address.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
@@ -1892,7 +1918,7 @@ Network traffic can also occur when:
   [bug reports about the phone app](#bug-reports-about-the-phone-app)); the service refuses such a
   report without them. The service opens it as a public
   issue, or a comment on the issue that the agent chose, in the
-  `nightly-labs/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
+  `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
   the account, and the service stores nothing for it. When the user opens or uses the original
@@ -1943,7 +1969,7 @@ Network traffic can also occur when:
   OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
-  versions from `raw.githubusercontent.com/nightly-labs/openbot`. These requests contain no account, agent,
+  versions from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
   conversation or file data;
 - an agent shows a visual reply, an agent checks its page with `html_preview`, or a user opens an
   HTML attachment, shared file or workspace file in the file preview. The page is HTML that the
@@ -2401,10 +2427,16 @@ as a shared team inbox.
   matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
   a next step is an agent or a model, they go to that step's provider. An email output of a workflow
   sends mail, or saves a draft, through the mail server of the mailbox that it names.
-- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
-  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
-  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
-  the encrypted Team API connection. Agents cannot read or send mail through the Email page.
+- **Agents.** An agent of the server can list, search and read the mail of its mailboxes, change it
+  (read, star, tag, archive, move, trash), change its folders, tags, sorting rules, signatures and templates, and write mail. The mail that the agent reads goes to that agent's model provider, which can keep it in
+  its session history; known secrets are removed first. Attachments are saved in the agent's
+  workspace on the host only when the agent asks for them. An agent sends mail only after a person
+  presses Send on the email in the chat; otherwise it saves a draft on the mail server. The email
+  tools do not work in an external chat (Slack, Telegram, Discord) or for a message from one.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions, the workflow steps that
+  an owner or admin adds and the mail that an agent reads, OpenBot sends no mail content to its
+  account service, to Signal, to a provider or to analytics. On a joined server, the mail goes from
+  the server to the member's app over the encrypted Team API connection.
 
 ## Agent access
 
@@ -2478,7 +2510,7 @@ Review folders before deleting them and keep a backup of anything you need.
 
 ## Questions
 
-Use [GitHub Discussions](https://github.com/nightly-labs/openbot/discussions) for privacy questions.
+Use [GitHub Discussions](https://github.com/openbot-hub/openbot/discussions) for privacy questions.
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), without attaching
 credentials, conversations, or unrelated private files.
 

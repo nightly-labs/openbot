@@ -28,6 +28,8 @@ export const messages = {
   "settings.backgroundBlur.description": "Размытие за меню и диалогами. На компьютере без GPU сначала выключено.",
   "settings.movingFaces.title": "Подвижные лица агентов",
   "settings.movingFaces.description": "Лица агентов моргают и двигаются. На компьютере без GPU сначала неподвижны.",
+  "settings.iconAnimations.title": "Анимация значков",
+  "settings.iconAnimations.description": "Значки подпрыгивают при наведении указателя на элемент управления.",
   "settings.startupAnimation.title": "Анимация запуска",
   "settings.startupAnimation.description": "Показывать анимацию агентов, пока OpenBot открывается.",
   "settings.logoColor.title": "Цвет лого",

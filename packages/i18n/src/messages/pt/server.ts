@@ -721,7 +721,7 @@ export const messages = {
   "server.update.path.container":
     "No computador anfitrião do Docker, baixe a nova imagem do OpenBot e crie o contêiner de novo com os mesmos volumes de dados. Aguarde o trabalho ativo terminar primeiro. Mantenha os volumes existentes para preservar seus dados.",
   "server.update.path.manual":
-    "Esta instalação não pode se substituir. Peça ao administrador do computador anfitrião para instalar a versão compatível de github.com/nightly-labs/openbot/releases. Mantenha os dados existentes do OpenBot.",
+    "Esta instalação não pode se substituir. Peça ao administrador do computador anfitrião para instalar a versão compatível de github.com/openbot-hub/openbot/releases. Mantenha os dados existentes do OpenBot.",
   "server.update.path.unavailable":
     "Esta é uma compilação de desenvolvimento. Use uma versão instalada do OpenBot para verificar atualizações.",
   "server.update.check": "Procurar atualizações",
@@ -875,6 +875,8 @@ export const messages = {
   "server.settings.computerAccess": "Compartilhar este computador com os agentes",
   "server.settings.computerAccessDescription":
     "Assim, os agentes deste servidor podem executar comandos, ler e gravar arquivos, abrir páginas e tirar capturas de tela neste computador quando você pedir. Só as suas próprias mensagens podem usar isso, e só enquanto o OpenBot estiver aberto aqui.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Os agentes deste servidor poderão executar comandos, ler e gravar arquivos, abrir páginas, fazer capturas de tela e usar seus apps com o mouse e o teclado pelo Computer Use neste computador quando você pedir. Só as suas próprias mensagens podem usar isso, e só enquanto o OpenBot estiver aberto aqui.",
   "server.settings.computerAccessMode": "Aprovação",
   "server.settings.computerAccessAsk": "Perguntar sempre",
   "server.settings.computerAccessFull": "Acesso total",
@@ -894,6 +896,7 @@ export const messages = {
   "server.computer.approve.open": "Abrir {target}",
   "server.computer.approve.screenshot": "Tirar uma captura da tela principal",
   "server.computer.approve.rename": "Mudar o nome deste computador para {name}",
+  "server.computer.approve.computerUse": "Usar o mouse, o teclado e a tela deste computador: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Recusar",
   "server.computer.approve.allow": "Permitir",
   "server.computer.approve.always": "Permitir este agente sempre",

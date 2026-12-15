@@ -368,7 +368,7 @@ export const messages = {
   "provider.settings.suggestions": "建议",
   "provider.settings.promptSuggestions": "建议下一条消息",
   "provider.settings.promptSuggestionsDescription":
-    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。按 Tab 键即可使用。每条建议会多使用一次简短的模型请求。",
+    "助手回复后，输入框可能会显示建议的下一条消息。按 Tab 键即可使用。每条建议会多使用一次简短的模型请求。",
   "provider.settings.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "provider.settings.voice": "语音",
   "provider.settings.voiceAudio": "以音频发送语音",

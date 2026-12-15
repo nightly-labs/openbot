@@ -141,6 +141,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "该服务器 {amount}",
   "mobile.server.drawer.credits.label": "积分：你的 {personal}，{name} 上的 {server}",
   "mobile.server.drawer.credits.labelPersonal": "积分：你的 {personal}",
+  "mobile.server.drawer.credits.labelServer": "积分：{name} 上的 {server}",
   "mobile.server.drawer.credits.hint": "打开你的积分和你的服务器的积分",
   "mobile.server.drawer.close": "收起服务器抽屉",
   "mobile.server.invite.noExpiry": "{role} · 永不过期",
@@ -1293,7 +1294,7 @@ export const messages = {
   "mobile.server.providers.backgroundCompactionLoadFailed": "无法加载该服务器的后台压缩设置。",
   "mobile.server.providers.promptSuggestions": "建议下一条消息",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
+    "助手回复后，输入框可能会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":
@@ -1514,7 +1515,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "在 Docker 主机上，拉取新的 OpenBot 镜像，并使用相同的数据卷重新创建容器。请先等进行中的工作完成。保留现有数据卷以保护你的数据。",
   "mobile.server.update.path.manual":
-    "此安装无法自行替换。请让主机管理员从 github.com/nightly-labs/openbot/releases 安装兼容的版本，并保留现有的 OpenBot 数据。",
+    "此安装无法自行替换。请让主机管理员从 github.com/openbot-hub/openbot/releases 安装兼容的版本，并保留现有的 OpenBot 数据。",
   "mobile.server.update.path.unavailable": "这是开发版本。请使用已安装的 OpenBot 正式版本来检查更新。",
   "mobile.server.update.check": "检查新版本",
   "mobile.server.update.start": "闲时更新",
@@ -1895,7 +1896,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "上限",
   "mobile.server.googleApps.creditsUnit": "积分",
   "mobile.server.googleApps.limitOn": "服务器一个月内用掉 {limit} 后，Google 应用调用会停止，直到 {date}。",
-  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会使用服务器积分，直到积分用完。",
+  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会在积分用完时停止。",
   "mobile.server.googleApps.limitInvalid": "请输入 0 到 {max} 之间的整数。",
   "mobile.server.googleApps.appsSection": "按应用",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -96,10 +96,13 @@ const autoconfigUrls = (domain: string, address: string) => [
 
 const fromMx = Effect.fn("EmailDetect.fromMx")(function* (domain: string, address: string) {
   const records = yield* dnsLookup(() => resolveMx(domain));
-  const first = [...records].sort((left, right) => left.priority - right.priority)[0];
-  if (!first) return null;
-  const host = first.exchange.toLowerCase().replace(/\.$/u, "");
-  const preset = MX_PRESETS.find(([suffix]) => hostMatches(host, suffix))?.[1];
+  const lowest = Math.min(...records.map((record) => record.priority));
+  const hosts = records
+    .filter((record) => record.priority === lowest)
+    .map((record) => record.exchange.toLowerCase().replace(/\.$/u, ""));
+  const host = hosts[0];
+  if (!host) return null;
+  const preset = hosts.flatMap((entry) => MX_PRESETS.find(([suffix]) => hostMatches(entry, suffix))?.[1] ?? [])[0];
   if (preset) return fromPreset(preset, address);
   const base = baseDomain(host);
   if (base === domain) return null;

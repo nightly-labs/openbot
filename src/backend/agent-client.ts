@@ -107,6 +107,11 @@ export interface AgentClient {
     value: AgentSessionSettingValue,
   ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError>;
   readUsageText?(model: string, prompt: string): Effect.Effect<string | null, ProviderClientOperationError>;
+  samplePromptSuggestion?(
+    externalThreadId: string,
+    turnId: string,
+    prompt: string,
+  ): Effect.Effect<string | null, ProviderClientOperationError>;
   request<T>(
     method: string,
     params: unknown,

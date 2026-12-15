@@ -218,8 +218,8 @@ export class CuaDriverRuntime {
     return this.#tap.lastPointer(maxAgeMs);
   }
 
-  onToolCall(listener: () => void): void {
-    this.#tap.onToolCall(listener);
+  onToolCall(listener: () => void): () => void {
+    return this.#tap.onToolCall(listener);
   }
 
   computerUseSessions(): ComputerUseAgentSession[] {
@@ -240,6 +240,10 @@ export class CuaDriverRuntime {
 
   agentTurnEnded(agentId: string, threadId: string): void {
     this.#tap.turnEnded(agentId, threadId);
+  }
+
+  computerUseAddress(agentId: string): string | null {
+    return this.mcpServerForProviders() === null ? null : this.#tap.addressFor(agentId);
   }
 
   #agentTapAddress(agentId: string): string | null {

@@ -1,14 +1,12 @@
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import Copy from "lucide-react-native/icons/copy";
-import Download from "lucide-react-native/icons/download";
-import Share from "lucide-react-native/icons/share";
 import type { ReactNode } from "react";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Copy, Download, Share } from "@/shared/ui/icons";
 import { copiesToClipboard, savesToPhotos, useAttachmentFiles } from "./attachment-preview";
 import { useMediaDownloads } from "./use-media-file";
 

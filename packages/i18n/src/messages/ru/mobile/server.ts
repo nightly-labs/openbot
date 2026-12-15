@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "На этом сервере: {amount}",
   "mobile.server.drawer.credits.label": "Кредиты: ваши {personal}, сервер {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Кредиты: ваши {personal}",
+  "mobile.server.drawer.credits.labelServer": "Кредиты: сервер {name}: {server}",
   "mobile.server.drawer.credits.hint": "Открывает ваши кредиты и кредиты ваших серверов",
   "mobile.server.drawer.close": "Скрыть панель серверов",
   "mobile.server.invite.noExpiry": "{role} · Без срока действия",
@@ -1508,7 +1509,7 @@ export const messages = {
     "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":
@@ -1758,7 +1759,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "На Docker-хосте скачайте новый образ OpenBot и пересоздайте контейнер с теми же томами данных. Сначала дождитесь окончания текущей работы. Сохраните существующие тома, чтобы не потерять данные.",
   "mobile.server.update.path.manual":
-    "Эта установка не может обновить себя сама. Попросите администратора хоста поставить совместимый релиз с github.com/nightly-labs/openbot/releases. Сохраните существующие данные OpenBot.",
+    "Эта установка не может обновить себя сама. Попросите администратора хоста поставить совместимый релиз с github.com/openbot-hub/openbot/releases. Сохраните существующие данные OpenBot.",
   "mobile.server.update.path.unavailable":
     "Это сборка для разработки. Чтобы проверять обновления, используйте установленный релиз OpenBot.",
   "mobile.server.update.check": "Проверить обновления",
@@ -2234,7 +2235,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Когда сервер использует {limit} за месяц, вызовы приложений Google останавливаются до {date}.",
   "mobile.server.googleApps.limitOff":
-    "Без лимита. Вызовы приложений Google используют кредиты сервера, пока они не закончатся.",
+    "Без лимита. Вызовы приложений Google используют кредиты, пока они не закончатся.",
   "mobile.server.googleApps.limitInvalid": "Введите целое число от 0 до {max}.",
   "mobile.server.googleApps.appsSection": "По приложениям",
   "mobile.server.googleApps.app.gmail": "Gmail",

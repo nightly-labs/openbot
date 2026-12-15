@@ -49,6 +49,8 @@ export const messages = defineMessages("error.team", {
   "error.team.routeNotFound": "Route not found.",
   "error.team.requestFailed": "Request failed.",
   "error.team.tooManySignInAttempts": "Too many sign-in attempts. Try again later.",
+  "error.team.newAddressSignInLimit":
+    "This email address has no OpenBot account yet, so it gets only a few sign-in codes. Try again later.",
   "error.team.clientUpdateRequired": "Update this OpenBot client before connecting to this host.",
   "error.team.hostUpdateRequired": "Update OpenBot on the host before connecting.",
   "error.team.serverSafeMode": "This server is in safe mode because OpenBot on it does not start.",

@@ -1,5 +1,5 @@
 import type { AppTranslate } from "@openbot/i18n";
-import { Button, CornerDownLeft, X } from "@openbot/ui";
+import { ArrowDown, Button, CornerDownLeft, X } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -33,9 +33,7 @@ export function ScrollToLatestButton(props: { onClick: () => void; newMessageCou
         data-cuelume-tap="navigate"
         onClick={props.onClick}
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M12 4v14m-6-6 6 6 6-6" />
-        </svg>
+        <ArrowDown />
         <Show when={showCount()}>
           <span class="scroll-to-latest-count">{newMessagesLabel(count(), t)}</span>
         </Show>

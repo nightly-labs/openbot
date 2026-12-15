@@ -144,9 +144,7 @@ function literal(value: string | number, pattern?: RegExp): string {
   return `'${value}'`;
 }
 
-const statementSchema = z.array(
-  z.object({ results: z.array(z.record(z.string(), z.unknown())), meta: z.object({ changes: z.number() }).partial() }),
-);
+const statementSchema = z.array(z.object({ results: z.array(z.record(z.string(), z.unknown())) }));
 
 const wranglerErrorSchema = z.object({
   error: z.object({ text: z.string(), notes: z.array(z.object({ text: z.string() })).default([]) }),
@@ -679,9 +677,7 @@ class Pool {
   }
 
   #write(sql: string): number {
-    const { changes } = d1Statement(sql, this.#database).meta;
-    if (changes === undefined) throw new Error("Wrangler gave no D1 write result.");
-    return changes;
+    return d1Statement(`${sql.trimEnd()}\nRETURNING 1 AS changed`, this.#database).results.length;
   }
 
   #leaseweb(key: string, path: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<Response> {
@@ -2096,14 +2092,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     let body: unknown;
     try {
       body = JSON.parse(
-        execFileSync("gh", ["api", "repos/nightly-labs/openbot/releases/latest"], {
+        execFileSync("gh", ["api", "repos/openbot-hub/openbot/releases/latest"], {
           encoding: "utf8",
           maxBuffer: 16 * 1024 * 1024,
           stdio: ["ignore", "pipe", "ignore"],
         }),
       );
     } catch {
-      const response = await fetch("https://api.github.com/repos/nightly-labs/openbot/releases/latest", {
+      const response = await fetch("https://api.github.com/repos/openbot-hub/openbot/releases/latest", {
         headers: { accept: "application/vnd.github+json" },
         signal: AbortSignal.timeout(30_000),
       });
@@ -2117,7 +2113,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     if (!VERSION_PATTERN.test(version) || !asset || !/^[0-9a-f]{64}$/u.test(sha256)) {
       throw new Error(`Release ${release.tag_name} has no x86_64 AppImage with a SHA-256.`);
     }
-    if (!asset.browser_download_url.startsWith("https://github.com/nightly-labs/openbot/releases/download/")) {
+    if (!asset.browser_download_url.startsWith("https://github.com/openbot-hub/openbot/releases/download/")) {
       throw new Error(`The AppImage of release ${version} is not on the releases of the repository.`);
     }
     return { version, url: asset.browser_download_url, sha256 };

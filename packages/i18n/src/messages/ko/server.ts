@@ -727,7 +727,7 @@ export const messages = {
   "server.update.path.container":
     "Docker 호스트에서 새 OpenBot 이미지를 가져온 후 같은 데이터 볼륨으로 컨테이너를 다시 만드세요. 먼저 진행 중인 작업이 끝나기를 기다려 주세요. 데이터를 보존하려면 기존 볼륨을 유지하세요.",
   "server.update.path.manual":
-    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/nightly-labs/openbot/releases의 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
+    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/openbot-hub/openbot/releases의 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
   "server.update.path.unavailable": "개발 빌드예요. 업데이트를 확인하려면 설치된 OpenBot 릴리스를 사용하세요.",
   "server.update.check": "업데이트 확인",
   "server.update.start": "대기 상태일 때 업데이트",
@@ -877,6 +877,8 @@ export const messages = {
   "server.settings.computerAccess": "이 컴퓨터를 에이전트와 공유",
   "server.settings.computerAccessDescription":
     "요청하면 이 서버의 에이전트가 이 컴퓨터에서 명령을 실행하고, 파일을 읽고 쓰고, 페이지를 열고, 스크린샷을 찍을 수 있어요. 내 메시지만 이 기능을 쓸 수 있고, 이 컴퓨터에서 OpenBot이 열려 있을 때만 쓸 수 있어요.",
+  "server.settings.computerAccessComputerUseDescription":
+    "이 서버의 에이전트는 요청할 때 이 컴퓨터에서 명령 실행, 파일 읽기와 쓰기, 페이지 열기, 스크린샷 촬영, 그리고 Computer Use로 마우스와 키보드를 사용해 앱을 조작할 수 있습니다. 내 메시지만 이 기능을 사용할 수 있으며, OpenBot이 여기에서 열려 있는 동안에만 가능합니다.",
   "server.settings.computerAccessMode": "승인",
   "server.settings.computerAccessAsk": "매번 묻기",
   "server.settings.computerAccessFull": "전체 접근",
@@ -895,6 +897,7 @@ export const messages = {
   "server.computer.approve.open": "{target} 열기",
   "server.computer.approve.screenshot": "주 디스플레이 스크린샷 찍기",
   "server.computer.approve.rename": "이 컴퓨터의 이름을 {name}(으)로 바꾸기",
+  "server.computer.approve.computerUse": "이 컴퓨터의 마우스, 키보드, 화면 사용: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "거부",
   "server.computer.approve.allow": "허용",
   "server.computer.approve.always": "이 에이전트 항상 허용",

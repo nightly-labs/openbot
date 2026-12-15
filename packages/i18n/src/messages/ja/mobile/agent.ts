@@ -11,6 +11,7 @@ export const messages = {
     "保存された値 {value} は利用できません。別の値を選択するか、リセットしてください。",
   "mobile.agent.session.pending": "変更は次のターンから適用されます。",
   "mobile.agent.pin.pin": "ピン留め",
+  "mobile.agent.pin.pinToTop": "一番上にピン留め",
   "mobile.agent.pin.unpin": "ピン留めを解除",
   "mobile.agent.pin.pinInFolder": "フォルダ内でピン留め",
   "mobile.agent.pin.unpinFromFolder": "フォルダ内のピン留めを解除",

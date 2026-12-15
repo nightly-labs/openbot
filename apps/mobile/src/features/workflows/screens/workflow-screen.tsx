@@ -1,8 +1,6 @@
 import { isWorkflowStepKind, type WorkflowNode } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
-import Play from "lucide-react-native/icons/play";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -37,6 +35,7 @@ import { isAndroid } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { EllipsisVertical, Play } from "@/shared/ui/icons";
 
 const NO_IDS: readonly string[] = [];
 const LATEST_RUNS = 3;

@@ -139,6 +139,7 @@ type TeamApiAgentMethods = Pick<
   | "getUsage"
   | "getAnalytics"
   | "getHostAnalytics"
+  | "getMemberMessageStats"
   | "getServerRecap"
   | "listModels"
   | "listAgents"

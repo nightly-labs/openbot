@@ -12,14 +12,6 @@ import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/clau
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import KeyRound from "lucide-react-native/icons/key-round";
-import LogOut from "lucide-react-native/icons/log-out";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import Smartphone from "lucide-react-native/icons/smartphone";
-import Trash2 from "lucide-react-native/icons/trash";
-import UserMinus from "lucide-react-native/icons/user-minus";
-import UserPlus from "lucide-react-native/icons/user-plus";
 import { useEffect, useRef, useState } from "react";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -48,6 +40,7 @@ import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { KeyRound, LogOut, RefreshCw, RotateCcw, Smartphone, Trash2, UserMinus, UserPlus } from "@/shared/ui/icons";
 
 const RESET_OUTCOME_KEYS = {
   reset: "mobile.server.providers.resetUsageDone",

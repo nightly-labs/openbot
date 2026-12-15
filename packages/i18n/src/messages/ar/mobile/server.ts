@@ -149,6 +149,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "على هذا الخادم {amount}",
   "mobile.server.drawer.credits.label": "الأرصدة: لديك {personal}، و{server} على {name}",
   "mobile.server.drawer.credits.labelPersonal": "الأرصدة: لديك {personal}",
+  "mobile.server.drawer.credits.labelServer": "الأرصدة: {server} على {name}",
   "mobile.server.drawer.credits.hint": "يفتح أرصدتك وأرصدة خوادمك",
   "mobile.server.drawer.close": "إغلاق درج الخوادم",
   "mobile.server.invite.noExpiry": "{role} · بلا انتهاء صلاحية",
@@ -1716,7 +1717,7 @@ export const messages = {
   "mobile.server.providers.backgroundCompactionLoadFailed": "تعذّر تحميل إعداد الضغط في الخلفية لهذا الخادم.",
   "mobile.server.providers.promptSuggestions": "اقتراح الرسالة التالية",
   "mobile.server.providers.promptSuggestionsHint":
-    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
@@ -2130,7 +2131,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "على مضيف Docker، اسحب صورة OpenBot الجديدة وأنشئ الحاوية مجددًا بوحدات تخزين البيانات نفسها. انتظر انتهاء العمل النشط أولًا. أبقِ وحدات التخزين الحالية للحفاظ على بياناتك.",
   "mobile.server.update.path.manual":
-    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/nightly-labs/openbot/releases. أبقِ بيانات OpenBot الحالية.",
+    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/openbot-hub/openbot/releases. أبقِ بيانات OpenBot الحالية.",
   "mobile.server.update.path.unavailable": "هذا إصدار تطوير. استخدم إصدار OpenBot مثبّتًا للتحقق من وجود تحديثات.",
   "mobile.server.update.check": "التحقق من وجود تحديثات",
   "mobile.server.update.start": "التحديث عند الخمول",
@@ -2624,7 +2625,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "الحد",
   "mobile.server.googleApps.creditsUnit": "رصيد",
   "mobile.server.googleApps.limitOn": "عندما يستخدم الخادم {limit} في شهر، تتوقف استدعاءات تطبيقات Google حتى {date}.",
-  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google أرصدة الخادم حتى تنفد.",
+  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google الأرصدة المتاحة حتى تنفد.",
   "mobile.server.googleApps.limitInvalid": "اكتب عددًا صحيحًا من 0 إلى {max}.",
   "mobile.server.googleApps.appsSection": "حسب التطبيق",
   "mobile.server.googleApps.app.gmail": "Gmail",

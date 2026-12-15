@@ -37,6 +37,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import demoCardLogoUrl from "../assets/openbot-logo-production.png?inline";
+import { buildPdf } from "./mock-pdf";
 
 export interface MockEmailMessage extends EmailMessage {
   accountId: string;
@@ -1201,6 +1202,12 @@ export function mockEmail(
       return matching(input.accountId, [input.ref]).some((message) =>
         message.attachments.some((attachment) => attachment.part === input.part),
       );
+    },
+    previewPdf: async (input) => {
+      const found = matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((file) => file.part === input.part && file.type === "application/pdf"),
+      );
+      return found ? URL.createObjectURL(new Blob([buildPdf()], { type: "application/pdf" })) : null;
     },
     inlinePicture: async (input) => {
       const found = matching(input.accountId, [input.ref]).some((message) =>

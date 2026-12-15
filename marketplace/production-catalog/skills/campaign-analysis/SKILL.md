@@ -54,6 +54,7 @@ Objective: <goal>. Conversion: <definition>.
 Data checks: currency pass; time zone pass; attribution warn (window changed on <date>); overlap pass.
 
 | Metric | Current | Previous | Change |
+| --- | --- | --- | --- |
 | Conversions | 288 | 412 | -124 (-30.1%) |
 | Conversion rate | 2.1% | 3.0% | -0.9 pp |
 

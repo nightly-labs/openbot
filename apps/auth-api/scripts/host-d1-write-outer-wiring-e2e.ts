@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -28,7 +29,7 @@ const WEBHOOK_URL = "https://signal.test/internal/auth-events";
 const HOST_TABLE_PATTERN =
   /\b(remote_hosts|remote_memberships|remote_sessions|company_sign_in_connections|company_sign_in_domains|company_sign_in_users|hosted_servers|custom_server_offers|host_auth_events|host_account_revoke_sweep)\b/u;
 const DUE_PROBE = /^host session first-unconstrained: SELECT 1 FROM host_auth_events WHERE next_attempt_at <= \? /u;
-const STILL_BLOCKED_ON_MAIN =
+const MAIN_COPY_PRUNE =
   /^main primary: DELETE FROM remote_sessions WHERE rowid IN \(SELECT rowid FROM remote_sessions WHERE /u;
 
 const Part = Schema.Struct({
@@ -269,6 +270,12 @@ const env = {
   REMOTE_AUTH_WEBHOOK_URL: WEBHOOK_URL,
   REMOTE_AUTH_WEBHOOK_SECRET: "outer-wiring-webhook-secret",
   REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal",
+  SLACK_CLIENT_ID: "outer-wiring-slack-client",
+  SLACK_CLIENT_SECRET: "outer-wiring-slack-secret",
+  SLACK_STATE_SECRET: "outer-wiring-slack-state-secret-0123456789",
+  DISCORD_CLIENT_ID: "outer-wiring-discord-client",
+  DISCORD_CLIENT_SECRET: "outer-wiring-discord-secret",
+  DISCORD_STATE_SECRET: "outer-wiring-discord-state-secret-0123456789",
   REMOTE_TICKET_KEY_ID: "ticket-1",
   REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
     ...(await crypto.subtle.exportKey("jwk", ticketKeys.privateKey)),
@@ -330,6 +337,18 @@ interface RequestAuthModule {
   requestAuthService(): {
     logout(sessionToken: string): Effect.Effect<void, unknown>;
   };
+  requestCreditMedia(): {
+    balance(payer: { wallet: "server"; serverId: string }): Effect.Effect<unknown, unknown>;
+  };
+  requestSlackApp(): AppAuthorizer;
+  requestDiscordApp(): AppAuthorizer;
+}
+
+interface AppAuthorizer {
+  authorizeUrl(
+    user: typeof owner,
+    input: { hostId: string; hostNonce: string; hostPublicKey: string; redirectUri: string },
+  ): Effect.Effect<string, unknown>;
 }
 
 interface WorkerHandlerModule {
@@ -338,7 +357,10 @@ interface WorkerHandlerModule {
     prune: unknown,
     log: () => undefined,
   ): {
-    scheduled(controller: { scheduledTime: number; cron?: string }, bindings: typeof env): Promise<void>;
+    scheduled(
+      controller: { scheduledTime: number; cron?: string },
+      bindings: typeof env & { OPENPANEL_CLIENT_ID?: string; OPENPANEL_CLIENT_SECRET?: string },
+    ): Promise<void>;
   };
 }
 
@@ -516,6 +538,84 @@ keepResult(
 );
 keepResult("signal cron webhook", webhooks.length > webhooksBeforeSignalCron);
 
+keepResult(
+  "credit media balance",
+  await flow("credit media balance", () =>
+    requestAuth.requestCreditMedia().balance({ wallet: "server", serverId: HOST }),
+  ),
+);
+
+const appKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const appPublicKey = Buffer.from(await crypto.subtle.exportKey("raw", appKeys.publicKey)).toString("base64url");
+const member = { ...owner, id: "member", email: "member@example.test", name: "Member" };
+const apps: [string, () => AppAuthorizer, string][] = [
+  ["Slack", () => requestAuth.requestSlackApp(), "https://slack.com/"],
+  ["Discord", () => requestAuth.requestDiscordApp(), "https://discord.com/"],
+];
+for (const [app, service, origin] of apps) {
+  for (const user of [owner, member]) {
+    const name = `${app} authorize ${user.id}`;
+    const outcome = await flow(name, () =>
+      service().authorizeUrl(user, {
+        hostId: HOST,
+        hostNonce: "outer-wiring-nonce-0001",
+        hostPublicKey: appPublicKey,
+        redirectUri: "https://account.openbot.test/callback",
+      }),
+    );
+    keepResult(name, outcome.ok ? String(outcome.value).startsWith(origin) : outcome);
+  }
+}
+
+const insertExpiredSession = hostRows.prepare(
+  `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+   VALUES (?, ?, 'member', 'membership-member', 1, 2, ?)`,
+);
+const expiredSessions = (prefix: string) =>
+  scalar(hostRows, `SELECT COUNT(*) FROM remote_sessions WHERE session_id LIKE '${prefix}%'`);
+insertExpiredSession.run("expired-tick-session", HOST, tokenHash("expired-tick"));
+main
+  .prepare(
+    `INSERT INTO credit_holds(job_id, server_id, model_id, credits_tenths, created_at, check_at, expires_at)
+     VALUES ('abandoned-server-hold', ?, 'model-1', 10, 1, 2, 3)`,
+  )
+  .run(HOST);
+main
+  .prepare(
+    `INSERT INTO credit_grants(grant_id, server_id, credits_tenths, remaining_tenths, source, starts_at, expires_at, created_at)
+     VALUES ('expired-server-grant', ?, 10, 10, 'license', 1, 2, 1)`,
+  )
+  .run(HOST);
+main
+  .prepare(
+    `INSERT INTO credit_ledger(entry_id, server_id, amount_tenths, kind, reference, created_at)
+     VALUES ('grant:expired-server-grant', ?, 10, 'grant', 'expired-server-grant', 1)`,
+  )
+  .run(HOST);
+const creditCronStart = log.length;
+await handler.scheduled(
+  { scheduledTime: hour + 10 * 60_000 },
+  { ...env, OPENPANEL_CLIENT_ID: "outer-wiring-analytics", OPENPANEL_CLIENT_SECRET: "outer-wiring-analytics-secret" },
+);
+while (scheduled.length > 0) await Promise.all(scheduled.splice(0));
+flowLogs["credit and session cron"] = log.slice(creditCronStart);
+keepResult("expired tick session left", expiredSessions("expired-tick"));
+keepResult(
+  "abandoned server hold",
+  scalar(main, "SELECT status || ':' || outcome FROM credit_holds WHERE job_id = 'abandoned-server-hold'"),
+);
+keepResult(
+  "expired server grant",
+  scalar(main, "SELECT status FROM credit_grants WHERE grant_id = 'expired-server-grant'"),
+);
+
+insertExpiredSession.run("expired-retention-session", HOST, tokenHash("expired-retention"));
+const retentionCronStart = log.length;
+await handler.scheduled({ scheduledTime: hour + 35 * 60_000 }, env);
+while (scheduled.length > 0) await Promise.all(scheduled.splice(0));
+flowLogs["retention cron"] = log.slice(retentionCronStart);
+keepResult("expired retention session left", expiredSessions("expired-retention"));
+
 if (!GATE_ON) {
   check("no flow sends a statement to HOST_DB", !log.some((entry) => entry.startsWith("host ")), {
     hostStatements: log.filter((entry) => entry.startsWith("host ")),
@@ -560,20 +660,27 @@ if (!GATE_ON) {
     ["logout", /remote_sessions/u],
     ["five-minute cron", /remote_memberships/u],
     ["signal cron", /host_auth_events/u],
+    ["credit media balance", /remote_hosts/u],
+    ["Slack authorize owner", /remote_hosts/u],
+    ["Slack authorize member", /remote_hosts/u],
+    ["Discord authorize owner", /remote_hosts/u],
+    ["Discord authorize member", /remote_hosts/u],
+    ["credit and session cron", /remote_sessions/u],
+    ["retention cron", /remote_sessions/u],
   ];
   for (const [name, table] of hostOnly) {
     const entries = flowLogs[name] ?? [];
     const onHost = hostTableStatements(entries, "host").filter((entry) => table.test(entry));
     const mainEntries = hostTableStatements(entries, "main");
-    const stillBlocked = mainEntries.filter((entry) => STILL_BLOCKED_ON_MAIN.test(entry));
-    const onMain = mainEntries.filter((entry) => !STILL_BLOCKED_ON_MAIN.test(entry));
+    const mainCopyPrune = mainEntries.filter((entry) => MAIN_COPY_PRUNE.test(entry));
+    const onMain = mainEntries.filter((entry) => !MAIN_COPY_PRUNE.test(entry));
     const offPrimary = hostTableStatements(entries, "host").filter(
       (entry) => !entry.startsWith("host primary") && !DUE_PROBE.test(entry),
     );
     check(
       `${name}: the host rows come from the HOST_DB primary, and the main D1 gets no host table statement`,
       onHost.length > 0 && onMain.length === 0 && offPrimary.length === 0,
-      { onHost, onMain, offPrimary, stillBlocked },
+      { onHost, onMain, offPrimary, mainCopyPrune },
     );
   }
   const signalCron = flowLogs["signal cron"] ?? [];
@@ -583,6 +690,29 @@ if (!GATE_ON) {
     "signal cron: only the due probe reads host_auth_events on a new HOST_DB session, and the claim then runs on the HOST_DB primary",
     probe !== -1 && claim > probe,
     { probe, claim },
+  );
+  for (const name of ["credit and session cron", "retention cron"]) {
+    const prunes = hostTableStatements(flowLogs[name] ?? [], "host").filter((entry) =>
+      /^host primary: DELETE FROM remote_sessions WHERE rowid IN \(SELECT rowid FROM remote_sessions WHERE .+ LIMIT \?\) RETURNING 1$/u.test(
+        entry,
+      ),
+    );
+    check(
+      `${name}: the host prune deletes old remote_sessions rows on the HOST_DB primary with a bounded LIMIT`,
+      prunes.length >= 2,
+      {
+        prunes,
+      },
+    );
+  }
+  const creditOwners = hostTableStatements(flowLogs["credit and session cron"] ?? [], "host").filter((entry) =>
+    /remote_hosts/u.test(entry),
+  );
+  check(
+    "credit and session cron: the hold sweep and the grant sweep read the server owner on the HOST_DB primary",
+    creditOwners.some((entry) => entry.includes("json_each")) &&
+      creditOwners.some((entry) => entry.includes("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?1")),
+    { creditOwners },
   );
   const drain = (flowLogs.logout ?? []).filter((entry) => entry.includes("host_auth_events"));
   check(

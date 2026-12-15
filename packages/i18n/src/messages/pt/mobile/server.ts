@@ -145,6 +145,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} neste servidor",
   "mobile.server.drawer.credits.label": "Créditos: {personal} seus, {server} em {name}",
   "mobile.server.drawer.credits.labelPersonal": "Créditos: {personal} seus",
+  "mobile.server.drawer.credits.labelServer": "Créditos: {server} em {name}",
   "mobile.server.drawer.credits.hint": "Abre seus créditos e os dos seus servidores",
   "mobile.server.drawer.close": "Fechar a gaveta de servidores",
   "mobile.server.invite.noExpiry": "{role} · Sem expiração",
@@ -1409,7 +1410,7 @@ export const messages = {
     "Não foi possível carregar a configuração de compactação em segundo plano deste servidor.",
   "mobile.server.providers.promptSuggestions": "Sugerir a próxima mensagem",
   "mobile.server.providers.promptSuggestionsHint":
-    "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
+    "Após a resposta de um agente, a caixa de mensagem pode mostrar uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Não foi possível carregar a configuração de sugestões deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",
@@ -1641,7 +1642,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "No computador anfitrião do Docker, baixe a nova imagem do OpenBot e crie o contêiner de novo com os mesmos volumes de dados. Aguarde o trabalho ativo terminar primeiro. Mantenha os volumes existentes para preservar seus dados.",
   "mobile.server.update.path.manual":
-    "Esta instalação não pode se substituir. Peça ao administrador do computador anfitrião para instalar a versão compatível de github.com/nightly-labs/openbot/releases. Mantenha os dados existentes do OpenBot.",
+    "Esta instalação não pode se substituir. Peça ao administrador do computador anfitrião para instalar a versão compatível de github.com/openbot-hub/openbot/releases. Mantenha os dados existentes do OpenBot.",
   "mobile.server.update.path.unavailable":
     "Esta é uma compilação de desenvolvimento. Use uma versão instalada do OpenBot para verificar atualizações.",
   "mobile.server.update.check": "Buscar atualizações",
@@ -2042,8 +2043,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "créditos",
   "mobile.server.googleApps.limitOn":
     "Quando o servidor usa {limit} em um mês, as chamadas aos apps do Google param até {date}.",
-  "mobile.server.googleApps.limitOff":
-    "Sem limite. As chamadas aos apps do Google usam créditos do servidor até acabarem.",
+  "mobile.server.googleApps.limitOff": "Sem limite. As chamadas aos apps do Google usam créditos até acabarem.",
   "mobile.server.googleApps.limitInvalid": "Digite um número inteiro de 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Por app",
   "mobile.server.googleApps.app.gmail": "Gmail",

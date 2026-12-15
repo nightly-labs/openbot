@@ -1,7 +1,5 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Check from "lucide-react-native/icons/check";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
 import { SettingsContent, SettingsRow } from "@/features/settings/components/settings-content";
@@ -9,6 +7,7 @@ import { SettingsSwitch } from "@/features/settings/components/settings-controls
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Check, type OpenBotIcon } from "@/shared/ui/icons";
 
 export type ServerAgentSetting =
   | "turnLimit"
@@ -43,7 +42,7 @@ export function HostSettingLinkRow({
   serverId,
   setting,
 }: {
-  icon?: LucideIcon;
+  icon?: OpenBotIcon;
   title: string;
   value: string | undefined;
   serverId: string;
@@ -127,7 +126,7 @@ export function HostSwitchPage({
   loadFailed,
   onChange,
 }: {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   title: string;
   value: boolean | undefined;
   enabled: boolean;
