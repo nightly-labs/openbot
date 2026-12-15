@@ -13,4 +13,6 @@ export const messages = defineMessages("error.computerUse", {
   "error.computerUse.socketNotReady": "It did not accept a connection in {seconds} seconds. {reason}",
   "error.computerUse.stoppedByUser":
     "The user stopped Computer Use for this agent. Do not use Computer Use again in this turn.",
+  "error.computerUse.pressUnconfirmed":
+    "{detail}. The app did not confirm this press, so it may already have taken effect. Before you press again, read the window and check the result, for example a print queue.",
 });

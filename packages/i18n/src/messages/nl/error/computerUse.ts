@@ -16,4 +16,6 @@ export const messages = {
   "error.computerUse.socketNotReady": "Er is binnen {seconds} seconden geen verbinding geaccepteerd. {reason}",
   "error.computerUse.stoppedByUser":
     "De gebruiker heeft computerbesturing voor deze agent gestopt. Gebruik computerbesturing niet meer in deze beurt.",
+  "error.computerUse.pressUnconfirmed":
+    "{detail}. De app heeft deze klik niet bevestigd, dus die kan al effect hebben gehad. Lees het venster en controleer het resultaat, bijvoorbeeld de afdrukwachtrij, voordat je opnieuw klikt.",
 } as const satisfies PartialTranslation<typeof source>;

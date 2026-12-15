@@ -302,6 +302,18 @@ exactly `""`, from a direct `get_window_state` call, from each `get_window_state
 `run_steps` call, and from its `observe`. A line without that empty field goes to the driver as it
 is. When a driver release reads an empty path as no path, the rewrite can go.
 
+On macOS, an app can do a pressed button's action and still return an accessibility error. Preview's
+Print button closes the print dialog, sends the job and returns -25205 (#31634). Driver 0.69.1 then
+fails the click with `AX action failed: AXUIElementPerformAction(AXPress) returned -25205`, and an
+agent that reads a failure can print or send again. So the tap changes a `click` answer with exactly
+that text for -25204 or -25205, and a `run_steps` answer whose failed action step has that message.
+The answer stays an error with the driver text, and gets `code: "effect_unconfirmed"`, the
+`ax_error` and the `error.computerUse.pressUnconfirmed` text: the press may have worked, so read the
+window and check the result before you press again. Other errors and tools go to the agent as they
+are. Drivers from 0.73.7 (trycua/cua#8432, #9582) report such a press as done when its own window
+closes or a sheet opens, but not when the agent addressed a sheet's button through its parent
+window. When a pinned driver reports an unconfirmed press itself, the rewrite can go.
+
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that

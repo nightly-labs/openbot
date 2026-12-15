@@ -13,4 +13,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared": "ไดเรกทอรีซ็อกเก็ตของการควบคุมคอมพิวเตอร์ {path} เปิดให้ผู้ใช้อื่นเข้าถึงได้",
   "error.computerUse.socketNotReady": "ไม่ได้รับการเชื่อมต่อภายใน {seconds} วินาที {reason}",
   "error.computerUse.stoppedByUser": "ผู้ใช้หยุดการควบคุมคอมพิวเตอร์ของเอเจนต์นี้แล้ว อย่าใช้การควบคุมคอมพิวเตอร์อีกในรอบนี้",
+  "error.computerUse.pressUnconfirmed":
+    "{detail} แอปไม่ได้ยืนยันการกดนี้ จึงอาจมีผลไปแล้ว ก่อนกดอีกครั้ง ให้อ่านหน้าต่างและตรวจสอบผลลัพธ์ เช่น คิวการพิมพ์",
 } as const satisfies PartialTranslation<typeof source>;
