@@ -246,8 +246,11 @@ import type { DrainScheduler } from "./drain-scheduler";
 import {
   type AgentEmail,
   AgentEmailTools,
+  EMAIL_AUTO_SEND_AFTER_MS,
   EMAIL_SEND_ACTION_ID,
+  EMAIL_SEND_ALWAYS_ACTION_ID,
   EMAIL_TOOL_NAMES,
+  type EmailToolContext,
   emailSendCardSpec,
 } from "./email-tool";
 import { handleExternalMemoryTool } from "./external-memory";
@@ -1548,22 +1551,37 @@ export class OpenBotToolRouter {
       this.#mailbox.turnServesExternalChat(agentId, params.turnId)
     )
       return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-    const plan = yield* this.#email.planSend(params.arguments, {
-      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
-      redact: (text) => this.#hooks.redactMcpForAgent(text),
-    });
+    const plan = yield* this.#email.planSend(params.arguments, this.#emailContext(agentId, params.turnId));
     if (plan.kind === "result") return plan.response;
-    const spec = emailSendCardSpec(plan.card);
+    const automatic = yield* this.#email.sendsWithoutAsking(agentId);
+    const spec = emailSendCardSpec(plan.card, automatic ? "automatic" : "ask");
     if (!spec)
       return openBotToolFailure(
         "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
       );
     const { letter } = plan;
-    this.#attention.surfaceUiBlock(client, request, {
-      blockId: randomUUID(),
-      spec,
-      confirmed: { actionId: EMAIL_SEND_ACTION_ID, members: true, run: () => this.#email.send(letter) },
-    });
+    this.#attention.surfaceUiBlock(
+      client,
+      request,
+      {
+        blockId: randomUUID(),
+        spec,
+        confirmed: {
+          actionId: EMAIL_SEND_ACTION_ID,
+          members: true,
+          run: () => this.#email.send(letter),
+          ...(automatic
+            ? {}
+            : {
+                alternative: {
+                  actionId: EMAIL_SEND_ALWAYS_ACTION_ID,
+                  run: () => this.#email.sendAndStopAsking(agentId, letter),
+                },
+              }),
+        },
+      },
+      automatic ? { actionId: EMAIL_SEND_ACTION_ID, afterMs: EMAIL_AUTO_SEND_AFTER_MS, allowed: true } : undefined,
+    );
     return null;
   });
 
@@ -3050,11 +3068,7 @@ export class OpenBotToolRouter {
         this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-      const workspace = this.#conversation.requireKnownAgent(senderAgentId).workspacePath;
-      return yield* this.#email.handle(params.tool, params.arguments, {
-        workspacePath: () => workspace,
-        redact: (text) => this.#hooks.redactMcpForAgent(text),
-      });
+      return yield* this.#email.handle(params.tool, params.arguments, this.#emailContext(senderAgentId, params.turnId));
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)
@@ -4113,6 +4127,19 @@ export class OpenBotToolRouter {
         ? `In this channel, only ${this.#channels.hooks.agents().find((agent) => agent.id === browserAgent)?.name ?? browserAgent} (agentId ${browserAgent}) can use the browser. Give the browser step to that member with channel_assign, and use its result.`
         : "No member can use the browser in this channel. Do the work without it, or tell the person that the browser is off in this channel.";
     return { success: false, contentItems: [{ type: "inputText", text }] };
+  }
+
+  #emailContext(agentId: string, turnId: string): EmailToolContext {
+    return {
+      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
+      redact: (text) => this.#hooks.redactMcpForAgent(text),
+      agentId,
+      turnId,
+      personTurn: () => {
+        const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+        return deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
+      },
+    };
   }
 
   #remoteMember(messageId: string): boolean {

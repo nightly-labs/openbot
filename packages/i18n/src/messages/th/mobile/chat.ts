@@ -141,6 +141,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} วินาที",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (ไม่มีใครตอบทันเวลา)",
+  "mobile.chat.question.autoAllowed": "{outcome} (ไม่ต้องถาม ตามที่อนุญาตไว้)",
   "mobile.chat.question.formCancelled": "ยกเลิกแบบฟอร์มแล้ว",
   "mobile.chat.question.formExpired": "แบบฟอร์มหมดอายุแล้ว",
   "mobile.chat.question.form": "แบบฟอร์มคำถาม",

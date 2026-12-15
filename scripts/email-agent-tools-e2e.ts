@@ -32,6 +32,7 @@ import {
   type AgentEmailFailure,
   AgentEmailTools,
   EMAIL_SEND_ACTION_ID,
+  EMAIL_SEND_ALWAYS_ACTION_ID,
   EMAIL_TOOL_NAMES,
   type EmailSendCard,
   emailSendCardSpec,
@@ -163,11 +164,13 @@ interface Calls {
 }
 
 const calls: Calls = { list: 0, thread: 0, apply: [], sent: [], drafts: [] };
-const live: { enabled: boolean; sendError: "auth" | null; staleTotals: boolean } = {
+const live: { enabled: boolean; sendError: "auth" | null; staleTotals: boolean; personTurn: boolean } = {
   enabled: true,
   sendError: null,
   staleTotals: false,
+  personTurn: true,
 };
+const sendsWithoutAsking = new Set<string>();
 
 const setup: {
   folders: EmailFolder[];
@@ -435,11 +438,23 @@ const mail: AgentEmail = {
     const file = stored?.message.attachments.find((entry) => entry.part === input.part);
     return bytes && file ? Effect.succeed({ name: file.name, type: file.type, bytes }) : Effect.fail(missing());
   },
+  sendsWithoutAsking: (agentId) => Effect.sync(() => sendsWithoutAsking.has(agentId)),
+  setSendsWithoutAsking: (agentId, allowed) =>
+    Effect.sync(() => {
+      if (allowed) sendsWithoutAsking.add(agentId);
+      else sendsWithoutAsking.delete(agentId);
+    }),
 };
 
 const tools = new AgentEmailTools(() => mail);
 const workspace = await mkdtemp(join(tmpdir(), "email-agent-tools-"));
-const context = { workspacePath: () => workspace, redact: redactPostText };
+const context = {
+  workspacePath: () => workspace,
+  redact: redactPostText,
+  agentId: AGENT,
+  turnId: "turn-chat",
+  personTurn: () => live.personTurn,
+};
 
 interface ToolAnswer {
   success: boolean;
@@ -545,6 +560,29 @@ function found(json: unknown) {
   return foundSchema.parse(json);
 }
 
+const changeWaiters = new Set<() => void>();
+function changed(): void {
+  for (const waiter of changeWaiters) waiter();
+}
+
+function waitFor<T>(what: string, read: () => T | undefined): Promise<T> {
+  return new Promise((done, fail) => {
+    const deadline = setTimeout(() => {
+      changeWaiters.delete(check);
+      fail(new Error(`${what} did not happen`));
+    }, 5_000);
+    function check(): void {
+      const value = read();
+      if (value === undefined) return;
+      clearTimeout(deadline);
+      changeWaiters.delete(check);
+      done(value);
+    }
+    changeWaiters.add(check);
+    check();
+  });
+}
+
 class RecordingClient extends CodexAppServerClient {
   readonly answers = new Map<RequestId, string>();
 
@@ -554,6 +592,7 @@ class RecordingClient extends CodexAppServerClient {
 
   override respond(id: RequestId, result: unknown): void {
     this.answers.set(id, JSON.stringify(result));
+    changed();
   }
 }
 
@@ -572,6 +611,7 @@ const registry = new AttentionRegistry({
     ensureSnapshot: () => snapshot,
     emitConversation: () => {
       snapshot.revision += 1;
+      changed();
     },
   },
   browser: {
@@ -589,8 +629,9 @@ const registry = new AttentionRegistry({
 
 let nextRequest = 1;
 
-function showCard(card: EmailSendCard, letter: EmailSendInput, members: boolean) {
-  const spec = emailSendCardSpec(card);
+function showCard(card: EmailSendCard, letter: EmailSendInput, members: boolean, automaticAfterMs?: number) {
+  const automatic = automaticAfterMs !== undefined;
+  const spec = emailSendCardSpec(card, automatic ? "automatic" : "ask");
   assert.ok(spec, "the contract refused the card");
   const id = nextRequest++;
   registry.surfaceUiBlock(
@@ -603,10 +644,32 @@ function showCard(card: EmailSendCard, letter: EmailSendInput, members: boolean)
         actionId: EMAIL_SEND_ACTION_ID,
         ...(members ? { members: true as const } : {}),
         run: () => tools.send(letter),
+        ...(automatic
+          ? {}
+          : {
+              alternative: {
+                actionId: EMAIL_SEND_ALWAYS_ACTION_ID,
+                run: () => tools.sendAndStopAsking(AGENT, letter),
+              },
+            }),
       },
     },
+    automatic ? { actionId: EMAIL_SEND_ACTION_ID, afterMs: automaticAfterMs, allowed: true } : undefined,
   );
   return { id, spec };
+}
+
+function actionIds(spec: UiBlockSpec): string[] {
+  return spec.type === "confirm" ? spec.actions.map((action) => action.id) : [];
+}
+
+function cardState(requestId: number) {
+  return snapshot.messages.find((message) => message.uiBlock?.blockId === `block-${requestId}`)?.uiBlock?.state;
+}
+
+async function sendMode(args: unknown, turnId: string) {
+  const answer = await Effect.runPromise(tools.handle("email_send_mode", args, { ...context, turnId }));
+  return { ok: answer.success, text: textOf(answer) };
 }
 
 function press(requestId: number, spec: UiBlockSpec, actionId: string, responder?: PromptResponder) {
@@ -644,7 +707,7 @@ await mkdir(OUT, { recursive: true });
 let failure: unknown = null;
 let orderId = "";
 try {
-  await step("the seven email tools are in the OpenBot tool catalog", () => {
+  await step("the eight email tools are in the OpenBot tool catalog", () => {
     const names = OPENBOT_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => EMAIL_TOOL_NAMES.has(name));
     assert.deepEqual(names, [
       "email_mailboxes",
@@ -654,6 +717,7 @@ try {
       "email_organize",
       "email_templates",
       "email_send",
+      "email_send_mode",
     ]);
     return names;
   });
@@ -1118,6 +1182,100 @@ try {
       }
     },
   );
+
+  await step("email_send_mode refuses automatic in a turn that no person started and after mail was read", async () => {
+    live.personTurn = false;
+    const routine = await sendMode({ mode: "automatic" }, "turn-routine");
+    live.personTurn = true;
+    assert.equal(routine.ok, false);
+    assert.ok(routine.text.includes("Only the user"), routine.text);
+    const afterMail = await sendMode({ mode: "automatic" }, context.turnId);
+    assert.equal(afterMail.ok, false);
+    assert.ok(afterMail.text.includes("You read mail"), afterMail.text);
+    assert.equal(sendsWithoutAsking.size, 0);
+    const read = await sendMode({}, "turn-read");
+    assert.ok(read.text.includes('"mode":"ask"'), read.text);
+    return { routine: routine.text, afterMail: afterMail.text };
+  });
+
+  await step("the user turns automatic sending on in the chat, and off again", async () => {
+    const on = await sendMode({ mode: "automatic" }, "turn-on");
+    assert.equal(on.ok, true, on.text);
+    assert.ok(sendsWithoutAsking.has(AGENT));
+    assert.ok((await sendMode({}, "turn-check")).text.includes('"mode":"automatic"'));
+    live.personTurn = false;
+    const off = await sendMode({ mode: "ask" }, "turn-off");
+    live.personTurn = true;
+    assert.equal(off.ok, true, off.text);
+    assert.equal(sendsWithoutAsking.size, 0);
+    return { on: on.text, off: off.text };
+  });
+
+  await step("Send, don't ask again sends the email and lets the agent send without asking", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Hello", text: "Hi Dana." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true);
+    assert.equal(card.spec.title, sourceText("status.agent.gmailSend.title"));
+    assert.ok(actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
+    await press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER);
+    assert.equal(calls.sent.length, before + 1);
+    assert.ok(sendsWithoutAsking.has(AGENT));
+    assert.ok(client.answers.get(card.id)?.includes("automatic"), client.answers.get(card.id));
+    return client.answers.get(card.id);
+  });
+
+  await step("with consent, the card sends by itself after the countdown and stays in the chat", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Update", text: "News." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true, 20);
+    assert.equal(card.spec.title, sourceText("status.agent.gmailSend.automaticTitle"));
+    assert.ok(!actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
+    assert.equal(cardState(card.id)?.autoAnswer?.actionId, EMAIL_SEND_ACTION_ID);
+    const answer = await waitFor("the automatic send", () => client.answers.get(card.id));
+    assert.ok(answer.includes("sent"), answer);
+    assert.equal(calls.sent.length, before + 1);
+    const state = cardState(card.id);
+    assert.equal(state?.status, "answered");
+    assert.equal(state?.autoAnswer?.done, true);
+    assert.equal(state?.autoAnswer?.allowed, true);
+    return state;
+  });
+
+  await step("a person stops the automatic card with Don't send", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Stop", text: "Do not send." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true, 60_000);
+    await press(card.id, card.spec, "cancel", MEMBER);
+    assert.equal(calls.sent.length, before);
+    assert.ok(client.answers.get(card.id)?.includes("cancel"));
+    return cardState(card.id)?.status;
+  });
+
+  await step("a failed automatic send leaves a normal card that a person can press", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Retry", text: "Second try." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    live.sendError = "auth";
+    const card = showCard(result.card, result.letter, true, 20);
+    const state = await waitFor("the end of the countdown", () => {
+      const current = cardState(card.id);
+      return current && !current.autoAnswer ? current : undefined;
+    });
+    live.sendError = null;
+    assert.equal(state.status, "pending");
+    assert.ok(!client.answers.has(card.id), "the agent got an answer");
+    await press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER);
+    assert.equal(calls.sent.length, before + 1);
+    sendsWithoutAsking.clear();
+    return state;
+  });
 
   await step("with Email off, every tool gives the steps to turn it on", async () => {
     live.enabled = false;

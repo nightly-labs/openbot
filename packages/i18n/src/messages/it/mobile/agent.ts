@@ -439,6 +439,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Gli accessi ai siti restano nel profilo precedente. L'agente deve accedere di nuovo a questi siti.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot non è riuscito a modificare il profilo del browser dell'agente.",
+  "mobile.agent.emailSend.label": "Invia email senza chiedere",
+  "mobile.agent.emailSend.footer":
+    "L'agente invia email dai tuoi account senza una scheda di conferma. Vedi ogni email inviata nella chat.",
   "mobile.agent.planCard.label": "Mostra il piano prima delle attività lunghe",
   "mobile.agent.planCard.footer":
     "Prima di un'attività lunga, l'agente mostra il suo piano. Inizia dopo 10 s o quando premi Avvia.",

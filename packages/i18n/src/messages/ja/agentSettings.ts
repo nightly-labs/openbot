@@ -255,6 +255,10 @@ export const messages = {
     "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。",
   "agentSettings.quickAcknowledgement.title": "長いタスクの前に計画を表示",
   "agentSettings.quickAcknowledgement.description": "長いタスクの前に、エージェントが計画を表示します。",
+  "agentSettings.emailSendWithoutAsking.title": "確認せずにメールを送信",
+  "agentSettings.emailSendWithoutAsking.description":
+    "エージェントは確認カードなしでアカウントからメールを送信します。送信した各メールはチャットに表示されます。",
+  "agentSettings.emailSendWithoutAsking.failed": "メール設定を変更できませんでした。もう一度お試しください。",
   "agentSettings.builtinMemory.title": "OpenBot のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",

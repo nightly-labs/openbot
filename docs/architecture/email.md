@@ -597,7 +597,7 @@ client needs `workflows-email-v1`.
 
 ## Agents
 
-Agents read and send the mail of the server's mailboxes with seven `openbot` tools
+Agents read and send the mail of the server's mailboxes with eight `openbot` tools
 (`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
 `tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
 and no capability or client change is needed. `application-services.ts` gives the router the
@@ -645,7 +645,32 @@ and no capability or client change is needed. `application-services.ts` gives th
   Otherwise the agent gets no answer until a person presses Send on the confirm card in the chat.
   The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
   on this card (`SurfacedUiBlock.confirmed.members`); other confirm cards stay for owners and
-  admins.
+  admins. The card also has "Send, don't ask again" (`send-always`,
+  `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and lets this agent send
+  without asking.
+- `email_send_mode` reads or sets whether the agent sends without asking. `automatic` works only in
+  a turn that people started (each delivery of the turn has the sender kind `user`, so not a routine,
+  a workflow or another agent) and only before the agent read mail with `email_find` or `email_read`
+  in that turn, so mail text cannot turn it on. `ask` always works.
+
+The consent is per agent, for all mailboxes, new mail and replies to any address. The host keeps the
+agent ids in `agentsSendWithoutAsking` of `email-preferences.json` (up to 500). An older file has no
+field and reads as empty; an older release drops the field, so its agents ask again. With the
+consent, `email_send` shows the same card with the title "Sending this email" and a 10 second
+countdown (`EMAIL_AUTO_SEND_AFTER_MS`, the UI block `autoAnswer` of plan-start cards). A person can
+press Don't send in that time; then the card presses Send by itself as `AUTOMATIC_RESPONDER`, and
+the sent card stays in the chat. The countdown has `allowed: true`, so the sent card says "without
+asking, as allowed" and not "nobody answered in time". When the automatic send fails, the registry removes the countdown
+and the card waits for a person again. A client that does not read `autoAnswer` (one without
+`ui-block-auto-answer-v1`, and the desktop with a joined server, see [servers](servers.md)) shows a
+normal card, and the host still sends at the end of the countdown.
+
+A person sees and changes the consent in the agent settings: "Send email without asking" in the
+desktop and web agent settings panel, and in Advanced › Behavior of the agent on the phone. The
+switch shows only while email is on. It uses `agent:admin:get-email-send` and
+`agent:admin:update-email-send` on this computer, and `agent-email-send-v1` on a joined server
+(owners and admins). A change sends `email-changed`, so an open panel reads the value again when
+the agent or another client changes it.
 
 An id is a hash of the mailbox and the conversation; the router keeps up to 4000 of them in memory.
 After a restart the agent finds the mail again. The tools refuse a turn in an external chat (Slack,

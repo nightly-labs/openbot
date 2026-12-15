@@ -4073,6 +4073,7 @@ export async function createApplicationServices({
     agentDefaults,
     mcpAccess,
     voiceAudio,
+    email,
   });
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));

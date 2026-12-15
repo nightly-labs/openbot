@@ -145,6 +145,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} s",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (nadie respondió a tiempo)",
+  "mobile.chat.question.autoAllowed": "{outcome} (sin preguntar, como se permitió)",
   "mobile.chat.question.formCancelled": "Formulario cancelado",
   "mobile.chat.question.formExpired": "Formulario caducado",
   "mobile.chat.question.form": "Formulario de preguntas",

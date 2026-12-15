@@ -204,6 +204,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} с",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (никто не ответил вовремя)",
+  "mobile.chat.question.autoAllowed": "{outcome} (без вопроса, как разрешено)",
   "mobile.chat.question.formCancelled": "Заполнение формы отменено",
   "mobile.chat.question.formExpired": "Срок действия формы истёк",
   "mobile.chat.question.form": "Опросная форма",
