@@ -83,7 +83,7 @@ export interface HostTruthStore {
   keepSession(hostId: string, sessionId: string, answer: HostTruthValidSession, cachedAt: number): Effect.Effect<void>;
 }
 
-export type HostTruthValidSession = Extract<HostTruthSessionAnswer, { readonly state: "valid" }>;
+type HostTruthValidSession = Extract<HostTruthSessionAnswer, { readonly state: "valid" }>;
 
 interface HostTruthTarget {
   readonly database: D1Database;

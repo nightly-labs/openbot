@@ -262,7 +262,7 @@ export interface LocalTicketAccount {
 
 type ValidHostSession = Extract<HostTruthSessionAnswer, { readonly state: "valid" }>;
 
-export interface TicketHostSessions {
+interface TicketHostSessions {
   readonly cached: (hostId: string, sessionId: string, now: number) => Effect.Effect<ValidHostSession | null>;
   readonly keep: (hostId: string, sessionId: string, answer: ValidHostSession, cachedAt: number) => Effect.Effect<void>;
 }
