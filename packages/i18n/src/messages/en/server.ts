@@ -36,6 +36,8 @@ export const messages = defineMessages("server", {
     "I trust this client. Its agents can run commands, read files, use the network and incur charges.",
   "server.mcp.nameHint": "Use letters, numbers and hyphens.",
   "server.mcp.eligible": "Select at least one agent for tasks.",
+  "server.mcp.selectAll": "Select all",
+  "server.mcp.agentLimit": "Select up to {limit} agents for this key.",
   "server.mcp.permissions": "Permissions",
   "server.mcp.more": "More options",
   "server.mcp.less": "Fewer options",

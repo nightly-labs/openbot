@@ -13,7 +13,9 @@ profile can also read local credentials.
 ## Use Server Settings
 
 1. On desktop or web, open **Server Settings → MCP access → New connection** as the owner.
-   Give each client a different name. Select agents and permissions. **More options** shows the
+   Give each client a different name. All eligible agents start selected. Clear **Select all**
+   to choose individual agents. A key can include up to 100 agents. Agents added later need
+   separate access. Choose permissions. **More options** shows the
    other permissions. Selected permissions stay visible when you collapse the list.
 2. Select the workflows, routines, channels, Library folders or dashboard cards to share.
    Select all agents that the resource uses. When the resource ID field appears, enter exact IDs,

@@ -4446,6 +4446,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
                         agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
                         openbotMcp={{
+                          listAgents: () => workspace.listShownAgents(),
                           manageOpenBotMcp: (input, serverId) =>
                             runTeamEffect(
                               manageOpenBotMcp(hostRequest(serverId), input).pipe(

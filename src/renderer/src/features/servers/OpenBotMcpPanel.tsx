@@ -1,4 +1,4 @@
-import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { ClientAgentSummary, OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import { type AppTextKey, mcpLabel } from "@openbot/i18n";
 import {
@@ -19,10 +19,12 @@ import {
   ItemTitle,
   SettingsSection,
 } from "@openbot/ui";
+import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
-import { createStore, For, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 
-export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp">;
+export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp" | "listAgents">;
 
 const ACTION_LABELS = new Map<string, AppTextKey>([
   ["tasks", "server.mcp.tasks"],
@@ -45,6 +47,7 @@ const ACTION_LABELS = new Map<string, AppTextKey>([
 
 const commonPermissions = new Set(["tasks", "control", "files", "agents"]);
 const manualTargets = new Set(["tables", "crm", "admin", "delegate"]);
+const maxGrantAgents = 100;
 
 function initialGrant() {
   const agentIds: string[] = [];
@@ -65,6 +68,7 @@ const daysFrom = (days: number, start = Date.now()) => new Date(start + days * 8
 
 export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCalls; onCopyError: () => void }) {
   const { t, format, errorMessage } = useText();
+  const [profiles, setProfiles] = createSignal(new Map<string, ClientAgentSummary>());
   const [panel, setPanel] = createStore<{
     state: McpManagementState | null;
     busy: boolean;
@@ -89,13 +93,16 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     const key = ACTION_LABELS.get(action);
     return key ? t(key) : action;
   };
+  const allAgentIds = () => panel.state?.agents.map((agent) => agent.id) ?? [];
+  const agentHint = () => {
+    if (panel.draft.agentIds.length > maxGrantAgents) return t("server.mcp.agentLimit", { limit: maxGrantAgents });
+    if (!panel.draft.agentIds.length && panel.draft.actions.includes("tasks")) return t("server.mcp.eligible");
+    return undefined;
+  };
   const valid = () => {
     const { draft } = panel;
     return (
-      /^[A-Za-z0-9-]{1,48}$/.test(draft.name) &&
-      panel.accepted &&
-      draft.actions.length > 0 &&
-      (!draft.actions.includes("tasks") || draft.agentIds.length > 0)
+      /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && panel.accepted && draft.actions.length > 0 && agentHint() === undefined
     );
   };
   const needsResourceIds = () => panel.draft.actions.some((action) => manualTargets.has(action));
@@ -133,6 +140,20 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
   onSettled(() => {
     void submit({ action: "list" });
   });
+  function newConnection() {
+    const agentIds = allAgentIds();
+    setPanel((s) => {
+      s.error = "";
+      s.creating = true;
+      s.accepted = false;
+      s.draft.agentIds = agentIds;
+      s.draft.actions = s.draft.actions.filter((action) => s.state?.actions.includes(action));
+    });
+    void props.calls.listAgents(props.serverId).then(
+      (agents) => setProfiles(new Map(agents.map((agent) => [agent.id, agent]))),
+      () => setProfiles(new Map()),
+    );
+  }
   function create() {
     if (!valid()) return;
     const { draft } = panel;
@@ -156,7 +177,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
     });
   }
-  function option(field: "agentIds" | "actions" | "selected", getId: () => string, title: () => string) {
+  function option(field: "agentIds" | "actions" | "selected", getId: () => string, title: () => JSX.Element) {
     return (
       <label for={`mcp-${field}-${getId()}`} class="mcp-grant-option">
         <Checkbox
@@ -350,19 +371,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                 )}
               </For>
             </ItemGroup>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={panel.busy}
-              onClick={() =>
-                setPanel((s) => {
-                  s.error = "";
-                  s.creating = true;
-                  s.accepted = false;
-                  s.draft.actions = s.draft.actions.filter((action) => s.state?.actions.includes(action));
-                })
-              }
-            >
+            <Button type="button" variant="outline" disabled={panel.busy} onClick={newConnection}>
               {t("server.mcp.add")}
             </Button>
           </Show>
@@ -381,14 +390,42 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               }
             />
           </Field>
-          <SettingsSection title={t("server.settings.agents")} description={t("server.mcp.eligible")}>
+          <SettingsSection
+            title={t("server.settings.agents")}
+            description={agentHint()}
+            actions={
+              <Show when={panel.state?.agents.length}>
+                <label class="mcp-grant-option" for="mcp-all-agents">
+                  <Checkbox
+                    id="mcp-all-agents"
+                    checked={panel.draft.agentIds.length === panel.state?.agents.length}
+                    disabled={panel.busy}
+                    onChange={(event) => {
+                      const agentIds = event.currentTarget.checked ? allAgentIds() : [];
+                      setPanel((s) => {
+                        s.draft.agentIds = agentIds;
+                      });
+                    }}
+                  />
+                  {t("server.mcp.selectAll")}
+                </label>
+              </Show>
+            }
+          >
             <div class="mcp-grant-fields">
               <For each={panel.state?.agents}>
                 {(agent) =>
                   option(
                     "agentIds",
                     () => agent.id,
-                    () => agent.name,
+                    () => (
+                      <>
+                        <span class="integrations-agent-face" data-size="sm" aria-hidden="true">
+                          <AgentAvatar agent={profiles().get(agent.id)} motion="idle" />
+                        </span>
+                        {agent.name}
+                      </>
+                    ),
                   )
                 }
               </For>
