@@ -1514,7 +1514,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "mobile.server.providers.promptSuggestions": "Suggest the next message",
   "mobile.server.providers.promptSuggestionsHint":
-    "After a Claude or Codex reply, the composer shows a suggested next message. Each suggestion uses one more short model request.",
+    "After an agent replies, the composer can show a suggested next message. Each suggestion uses one more short model request.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":

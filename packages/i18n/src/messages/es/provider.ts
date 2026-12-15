@@ -336,7 +336,7 @@ export const messages = {
   "provider.settings.suggestions": "Sugerencias",
   "provider.settings.promptSuggestions": "Sugerir el siguiente mensaje",
   "provider.settings.promptSuggestionsDescription":
-    "Tras una respuesta de Claude o Codex, el cuadro de mensaje muestra una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
+    "Tras la respuesta de un agente, el cuadro de mensaje puede mostrar una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
   "provider.settings.promptSuggestionsLoadFailed": "No se pudo cargar el ajuste de sugerencias de este servidor.",
   "provider.settings.voice": "Voz",
   "provider.settings.voiceAudio": "Enviar la voz como audio",

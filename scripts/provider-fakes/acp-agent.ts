@@ -13,7 +13,10 @@ export interface AcpParams {
   text?: string;
   interjectionId?: string;
   content?: { type: string; text?: string; mimeType?: string }[];
-  clientCapabilities?: { _meta?: { "opencode/child-session-updates"?: boolean } };
+  clientCapabilities?: {
+    _meta?: { "opencode/child-session-updates"?: boolean };
+    session?: { promptSuggestions?: unknown };
+  };
 }
 
 export interface AcpRequest {

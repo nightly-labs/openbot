@@ -1417,7 +1417,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.promptSuggestions": "แนะนำข้อความถัดไป",
   "mobile.server.providers.promptSuggestionsHint":
-    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+    "หลังจากเอเจนต์ตอบ ช่องพิมพ์อาจแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
   "mobile.server.providers.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":

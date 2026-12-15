@@ -4129,7 +4129,7 @@ export class TurnLifecycle {
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
         this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })
       ) {
-        if (running?.client.provider === "codex")
+        if (running && this.#promptSuggestions.samples(running.client))
           Effect.runFork(
             this.#promptSuggestions
               .sample(running.client, threadId, turnId)

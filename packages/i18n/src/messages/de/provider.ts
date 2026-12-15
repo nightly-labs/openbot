@@ -340,7 +340,7 @@ export const messages = {
   "provider.settings.suggestions": "Vorschläge",
   "provider.settings.promptSuggestions": "Nächste Nachricht vorschlagen",
   "provider.settings.promptSuggestionsDescription":
-    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+    "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.voice": "Sprache",

@@ -1548,7 +1548,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
   "mobile.server.providers.promptSuggestions": "הצעה להודעה הבאה",
   "mobile.server.providers.promptSuggestionsHint":
-    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+    "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":

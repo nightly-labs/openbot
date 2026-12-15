@@ -1361,7 +1361,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
   "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。提案ごとに短いモデルリクエストが 1 回増えます。",
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。提案ごとに短いモデルリクエストが 1 回増えます。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
