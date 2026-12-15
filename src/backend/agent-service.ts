@@ -2652,6 +2652,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         redactMcp: (text) => this.#mcp.redact(text),
         redactMcpForAgent: (text) => this.#mcp.redactForAgent(text),
         runsTurn: (agentId) => this.#runsTurn(agentId),
+        runsBackgroundWork: (agentId) => this.#turn.backgroundWork(new Set([agentId])).length > 0,
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
           return this.#interruptTurn(agentId, turnId, undefined, mayStop, true).pipe(

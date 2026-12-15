@@ -5,6 +5,7 @@ import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-typ
 import { createMemo } from "solid-js";
 import { useTurns } from "../../turns";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
+import { agentBackgroundWorkKey } from "../conversation/background-work-key";
 import { useConversation } from "../conversation/conversation-context";
 import { useServers } from "../servers/servers-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
@@ -14,8 +15,17 @@ import { useAgents } from "./agents-context";
 export function createAgentActivity() {
   const { agentList, mutedAgentIds } = useAgents();
   const { activeServerSupportsCapability } = useServers();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    backgroundWork,
+    queues,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
@@ -32,12 +42,22 @@ export function createAgentActivity() {
     return keepPrevious(previous, turns);
   });
 
+  const rowTurns = createMemo((previous?: Record<string, string | null>) => {
+    const turns = { ...workingTurns() };
+    const work = backgroundWork();
+    for (const agent of agentList()) {
+      const background = turns[agent.id] ? undefined : agentBackgroundWorkKey(work, agent.id);
+      if (background) turns[agent.id] = background;
+    }
+    return keepPrevious(previous, turns);
+  });
+
   const agentStates = createMemo((previous?: Record<string, SidebarAgentState>) =>
     keepPrevious(
       previous,
       computeSidebarAgentStates({
         agentIds: agentList().map((agent) => agent.id),
-        activeTurns: workingTurns(),
+        activeTurns: rowTurns(),
         queues: queues(),
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
@@ -62,7 +82,7 @@ export function createAgentActivity() {
       previous,
       computeAgentAvatarMoods({
         agentIds: agentList().map((agent) => agent.id),
-        activeTurns: workingTurns(),
+        activeTurns: rowTurns(),
         queues: queues(),
         failedTurns: failedTurns(),
         pendingPrompts: attentionByAgent(pendingPrompts(), agentList()),
