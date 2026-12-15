@@ -56,6 +56,7 @@ Account Brief: <company> (<site address>), read <date>
 Tier: B (7/12). Disqualifiers: none found.
 
 | Criterion | Score | Evidence |
+| --- | --- | --- |
 | Need signal | 2 | Careers page: "Support Lead, reduce response time" [3] |
 | Trigger | 0 | none found (checked press and blog) |
 
