@@ -928,6 +928,8 @@ export const messages = {
   "server.settings.computerAccess": "שיתוף המחשב הזה עם סוכנים",
   "server.settings.computerAccessDescription":
     "כך סוכנים בשרת הזה יוכלו להריץ פקודות, לקרוא ולכתוב קבצים, לפתוח דפים ולצלם את המסך במחשב הזה כשמבקשים מהם. רק ההודעות שלך יכולות להשתמש בזה, ורק כל עוד OpenBot פתוח כאן.",
+  "server.settings.computerAccessComputerUseDescription":
+    "סוכנים בשרת הזה יוכלו אז להריץ פקודות, לקרוא ולכתוב קבצים, לפתוח דפים, לצלם מסך ולהשתמש באפליקציות שלך עם העכבר והמקלדת דרך Computer Use במחשב הזה כשתבקש מהם. רק ההודעות שלך יכולות להשתמש בזה, ורק כל עוד OpenBot פתוח כאן.",
   "server.settings.computerAccessMode": "אישור פעולות",
   "server.settings.computerAccessAsk": "לשאול בכל פעם",
   "server.settings.computerAccessFull": "גישה מלאה",
@@ -946,6 +948,7 @@ export const messages = {
   "server.computer.approve.open": "פתיחת {target}",
   "server.computer.approve.screenshot": "צילום מסך של התצוגה הראשית",
   "server.computer.approve.rename": "שינוי שם המחשב הזה ל-{name}",
+  "server.computer.approve.computerUse": "שימוש בעכבר, במקלדת ובמסך של המחשב הזה: {tool}",
   "server.computer.approve.deny": "דחייה",
   "server.computer.approve.allow": "אישור",
   "server.computer.approve.always": "אישור תמיד לסוכן הזה",

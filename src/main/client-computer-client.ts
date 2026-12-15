@@ -20,6 +20,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect, Fiber, Semaphore } from "effect";
 import { ClientComputerFailed } from "../backend/agent/client-computer-tools";
+import type { RemoteComputerUse, RemoteComputerUseAgent } from "./client-computer-use";
 
 const PRESENCE_REFRESH_MS = 30_000;
 const TEXT_LIMIT_BYTES = 150_000;
@@ -59,6 +60,7 @@ export interface ClientComputerServers {
   renameComputer(name: string): Effect.Effect<void, Error>;
   sharedServerIds(): readonly string[];
   access(serverId: string): ClientComputerAccess | null;
+  computerUseHost(serverId: string): boolean;
   serverName(serverId: string): string;
   post(serverId: string, route: string, body: unknown): Effect.Effect<void, Error>;
 }
@@ -366,7 +368,10 @@ function imageResult(image: ClientComputerImage, text: string): ClientComputerRe
   return { text: `${text} (${image.width}x${image.height})`, image: image.base64 };
 }
 
-type ClientComputerDeviceCommand = Exclude<ClientComputerCommand, { kind: "rename" }>;
+type ClientComputerDeviceCommand = Exclude<
+  ClientComputerCommand,
+  { kind: "rename" } | { kind: "computer_use" } | { kind: "computer_tools" }
+>;
 
 function runKey(serverId: string, id: string): string {
   return `${serverId}\n${id}`;
@@ -433,6 +438,7 @@ export class ClientComputerClient {
   readonly #servers: ClientComputerServers;
   readonly #device: ClientComputerDevice;
   readonly #machine: ClientComputerMachine;
+  readonly #computerUse: RemoteComputerUse | null;
   readonly #sent = new Map<string, string>();
   readonly #allowed = new Map<string, Set<string>>();
   readonly #running = new Map<string, { serverId: string; fiber: Fiber.Fiber<void> }>();
@@ -440,10 +446,16 @@ export class ClientComputerClient {
   readonly #refresh: ReturnType<typeof setInterval>;
   #disposed = false;
 
-  constructor(servers: ClientComputerServers, device: ClientComputerDevice, machine: ClientComputerMachine) {
+  constructor(
+    servers: ClientComputerServers,
+    device: ClientComputerDevice,
+    machine: ClientComputerMachine,
+    computerUse: RemoteComputerUse | null = null,
+  ) {
     this.#servers = servers;
     this.#device = device;
     this.#machine = machine;
+    this.#computerUse = computerUse;
     this.#refresh = setInterval(() => this.#announce(true), PRESENCE_REFRESH_MS);
     this.#refresh.unref?.();
   }
@@ -484,7 +496,7 @@ export class ClientComputerClient {
     Effect.runFork(Fiber.interrupt(running.fiber));
   }
 
-  #info(access: ClientComputerAccess): ClientComputerInfo | null {
+  #info(serverId: string, access: ClientComputerAccess): ClientComputerInfo | null {
     const platform = computerPlatform(this.#machine.platform);
     if (platform === null) return null;
     return {
@@ -494,7 +506,12 @@ export class ClientComputerClient {
       home: this.#machine.home.slice(0, CLIENT_COMPUTER_LIMITS.path),
       shell: shellCommand(this.#machine).name.slice(0, CLIENT_COMPUTER_LIMITS.shell),
       access,
+      ...(this.#computerUseOn(serverId) ? { computerUse: true as const } : {}),
     };
+  }
+
+  #computerUseOn(serverId: string): boolean {
+    return this.#computerUse?.available() === true && this.#servers.computerUseHost(serverId);
   }
 
   #announce(refresh: boolean): void {
@@ -502,7 +519,7 @@ export class ClientComputerClient {
     const shared = new Set(this.#servers.sharedServerIds());
     for (const serverId of shared) {
       const access = this.#servers.access(serverId);
-      const computer = access === null ? null : this.#info(access);
+      const computer = access === null ? null : this.#info(serverId, access);
       if (computer === null) continue;
       const presence: ClientComputerPresence = { sharing: true, computer };
       const body = JSON.stringify(presence);
@@ -534,6 +551,7 @@ export class ClientComputerClient {
 
   #stopSharing(serverId: string): void {
     this.#allowed.delete(serverId);
+    this.#computerUse?.endServer(serverId);
     for (const [key, running] of [...this.#running]) if (running.serverId === serverId) this.#interrupt(key);
   }
 
@@ -563,11 +581,52 @@ export class ClientComputerClient {
     return Effect.gen(function* () {
       if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
       const command = event.command;
+      if (command.kind === "computer_tools") {
+        const computerUse = yield* self.#computerUseFor(serverId);
+        return yield* computerUse.tools(command.tool);
+      }
+      if (command.kind === "computer_use") {
+        const computerUse = yield* self.#computerUseFor(serverId);
+        const agent = self.#computerUseAgent(serverId, event);
+        yield* self.#approve(serverId, event, deadline);
+        if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+        computerUse.begin(agent);
+        return yield* computerUse.call(agent, command.tool, command.arguments);
+      }
       yield* self.#approve(serverId, event, deadline);
       if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
       if (command.kind === "rename") return yield* self.#rename(command.name);
       return yield* runClientComputerCommand(self.#machine, self.#device, command);
     });
+  }
+
+  #computerUseFor(serverId: string): Effect.Effect<RemoteComputerUse, ClientComputerFailed> {
+    const computerUse = this.#computerUse;
+    if (computerUse === null || !this.#computerUseOn(serverId))
+      return Effect.fail(failed("failed", "Computer Use is not ready on this computer."));
+    return Effect.succeed(computerUse);
+  }
+
+  #computerUseAgent(serverId: string, event: ClientComputerCommandEvent): RemoteComputerUseAgent {
+    return {
+      serverId,
+      serverName: this.#servers.serverName(serverId),
+      agentId: event.agentId,
+      agentName: event.agentName,
+      agentColor: event.agentColor,
+    };
+  }
+
+  #preapproved(serverId: string, event: ClientComputerCommandEvent): boolean {
+    if (event.command.kind !== "computer_use")
+      return this.#servers.access(serverId) === "full" || this.#allowed.get(serverId)?.has(event.agentId) === true;
+    const computerUse = this.#computerUse;
+    if (computerUse === null || computerUse.stopped(serverId, event.agentId)) return false;
+    return (
+      this.#servers.access(serverId) === "full" ||
+      this.#allowed.get(serverId)?.has(event.agentId) === true ||
+      computerUse.granted(serverId, event.agentId)
+    );
   }
 
   #rename(name: string): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
@@ -586,11 +645,9 @@ export class ClientComputerClient {
     event: ClientComputerCommandEvent,
     deadline: number,
   ): Effect.Effect<void, ClientComputerFailed> {
-    if (this.#servers.access(serverId) === "full" || this.#allowed.get(serverId)?.has(event.agentId)) {
-      return Effect.void;
-    }
+    if (this.#preapproved(serverId, event)) return Effect.void;
     const decision = Effect.suspend(() => {
-      if (this.#allowed.get(serverId)?.has(event.agentId)) return Effect.succeed<ClientComputerApproval>("allow");
+      if (this.#preapproved(serverId, event)) return Effect.succeed<ClientComputerApproval>("allow");
       if (hiddenFromApproval(event.command)) return Effect.fail(failed("failed", HIDDEN_FROM_APPROVAL));
       if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
       return this.#askPerson(serverId, event, deadline);

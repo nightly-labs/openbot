@@ -864,6 +864,8 @@ export const messages = {
   "server.settings.computerAccess": "Bu bilgisayarı ajanlarla paylaş",
   "server.settings.computerAccessDescription":
     "Böylece bu sunucudaki ajanlar, siz istediğinizde bu bilgisayarda komut çalıştırabilir, dosya okuyup yazabilir, sayfa açabilir ve ekran görüntüsü alabilir. Bunu yalnızca kendi mesajlarınız kullanabilir ve yalnızca OpenBot burada açıkken.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Bu sunucudaki ajanlar, siz istediğinizde bu bilgisayarda komut çalıştırabilir, dosya okuyup yazabilir, sayfa açabilir, ekran görüntüsü alabilir ve Computer Use ile uygulamalarınızı fare ve klavyeyle kullanabilir. Bunu yalnızca kendi mesajlarınız kullanabilir ve yalnızca OpenBot burada açıkken.",
   "server.settings.computerAccessMode": "Onay",
   "server.settings.computerAccessAsk": "Her seferinde sor",
   "server.settings.computerAccessFull": "Tam erişim",
@@ -882,6 +884,7 @@ export const messages = {
   "server.computer.approve.open": "{target} öğesini aç",
   "server.computer.approve.screenshot": "Ana ekranın ekran görüntüsünü al",
   "server.computer.approve.rename": "Bu bilgisayarın adını {name} olarak değiştir",
+  "server.computer.approve.computerUse": "Bu bilgisayarın faresini, klavyesini ve ekranını kullan: {tool}",
   "server.computer.approve.deny": "Geri çevir",
   "server.computer.approve.allow": "Kabul et",
   "server.computer.approve.always": "Bu ajana her zaman izin ver",

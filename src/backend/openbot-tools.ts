@@ -130,6 +130,8 @@ const userComputerToolShape = {
   append: z.boolean().optional().describe("write_file: add at the end."),
   target: z.string().optional().describe("open: a URL or path."),
   name: z.string().optional().describe("rename_machine: the new name."),
+  tool: z.string().optional().describe("computer_use: the Computer Use tool; computer_tools: one tool's schema."),
+  arguments: z.object({}).catchall(z.unknown()).optional().describe("computer_use: the tool's arguments."),
 };
 
 export const htmlRenderToolSchema = z.object({
@@ -456,7 +458,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: USER_COMPUTER_TOOL,
     description:
-      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers. They may approve each action.",
+      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers, and use Computer Use (mouse, keyboard, windows) where it is on. They may approve each action.",
     shape: userComputerToolShape,
   },
   {

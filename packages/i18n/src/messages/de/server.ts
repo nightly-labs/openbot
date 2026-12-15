@@ -880,6 +880,8 @@ export const messages = {
   "server.settings.computerAccess": "Diesen Computer mit Agenten teilen",
   "server.settings.computerAccessDescription":
     "Agenten auf diesem Server können dann auf diesem Computer Befehle ausführen, Dateien lesen und schreiben, Seiten öffnen und Screenshots erstellen, wenn du sie darum bittest. Nur deine eigenen Nachrichten können das nutzen, und nur solange OpenBot hier geöffnet ist.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Agenten auf diesem Server können dann auf diesem Computer Befehle ausführen, Dateien lesen und schreiben, Seiten öffnen, Screenshots erstellen und mit Computer Use deine Apps mit Maus und Tastatur bedienen, wenn du sie darum bittest. Nur deine eigenen Nachrichten können das nutzen, und nur solange OpenBot hier geöffnet ist.",
   "server.settings.computerAccessMode": "Bestätigung",
   "server.settings.computerAccessAsk": "Jedes Mal fragen",
   "server.settings.computerAccessFull": "Voller Zugriff",
@@ -898,6 +900,7 @@ export const messages = {
   "server.computer.approve.open": "{target} öffnen",
   "server.computer.approve.screenshot": "Screenshot des Hauptbildschirms erstellen",
   "server.computer.approve.rename": "Diesen Computer in {name} umbenennen",
+  "server.computer.approve.computerUse": "Maus, Tastatur und Bildschirm dieses Computers verwenden: {tool}",
   "server.computer.approve.deny": "Ablehnen",
   "server.computer.approve.allow": "Erlauben",
   "server.computer.approve.always": "Diesem Agenten immer erlauben",

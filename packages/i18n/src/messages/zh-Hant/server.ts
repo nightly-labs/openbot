@@ -859,6 +859,8 @@ export const messages = {
   "server.settings.computerAccess": "與助手共享這台電腦",
   "server.settings.computerAccessDescription":
     "這樣，該伺服器上的助手就能在你要求時，在這台電腦上執行命令、讀寫檔案、開啟頁面和截圖。只有你自己的訊息可以使用它，並且僅在 OpenBot 在這裡開啟時可用。",
+  "server.settings.computerAccessComputerUseDescription":
+    "當你提出請求時，此伺服器上的代理可以在這台電腦上執行命令、讀寫檔案、開啟頁面、截圖，並透過 Computer Use 用滑鼠和鍵盤操作你的應用。只有你自己的訊息可以使用它，並且僅在 OpenBot 在此處開啟時。",
   "server.settings.computerAccessMode": "審批",
   "server.settings.computerAccessAsk": "每次詢問",
   "server.settings.computerAccessFull": "完全訪問",
@@ -877,6 +879,7 @@ export const messages = {
   "server.computer.approve.open": "開啟 {target}",
   "server.computer.approve.screenshot": "擷取主顯示器的截圖",
   "server.computer.approve.rename": "將這台電腦重新命名為 {name}",
+  "server.computer.approve.computerUse": "使用這台電腦的滑鼠、鍵盤和螢幕：{tool}",
   "server.computer.approve.deny": "不允許",
   "server.computer.approve.allow": "允許",
   "server.computer.approve.always": "始終允許該助手",

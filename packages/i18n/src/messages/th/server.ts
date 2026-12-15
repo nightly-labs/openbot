@@ -887,6 +887,8 @@ export const messages = {
   "server.settings.computerAccess": "แชร์คอมพิวเตอร์เครื่องนี้กับเอเจนต์",
   "server.settings.computerAccessDescription":
     "จากนั้นเอเจนต์บนเซิร์ฟเวอร์นี้จะเรียกใช้คำสั่ง อ่านและเขียนไฟล์ เปิดหน้าเว็บ และจับภาพหน้าจอบนคอมพิวเตอร์เครื่องนี้ได้เมื่อคุณขอ ใช้ได้เฉพาะข้อความของคุณเอง และเฉพาะขณะที่ OpenBot เปิดอยู่ที่นี่",
+  "server.settings.computerAccessComputerUseDescription":
+    "เอเจนต์บนเซิร์ฟเวอร์นี้จะสามารถรันคำสั่ง อ่านและเขียนไฟล์ เปิดหน้าเว็บ ถ่ายภาพหน้าจอ และใช้แอปของคุณด้วยเมาส์และคีย์บอร์ดผ่าน Computer Use บนคอมพิวเตอร์เครื่องนี้เมื่อคุณขอ เฉพาะข้อความของคุณเองเท่านั้นที่ใช้ได้ และเฉพาะตอนที่ OpenBot เปิดอยู่ที่นี่",
   "server.settings.computerAccessMode": "การอนุมัติ",
   "server.settings.computerAccessAsk": "ถามทุกครั้ง",
   "server.settings.computerAccessFull": "เข้าถึงเต็มรูปแบบ",
@@ -905,6 +907,7 @@ export const messages = {
   "server.computer.approve.open": "เปิด {target}",
   "server.computer.approve.screenshot": "จับภาพหน้าจอของจอแสดงผลหลัก",
   "server.computer.approve.rename": "เปลี่ยนชื่อคอมพิวเตอร์เครื่องนี้เป็น {name}",
+  "server.computer.approve.computerUse": "ใช้เมาส์ แป้นพิมพ์ และหน้าจอของคอมพิวเตอร์เครื่องนี้: {tool}",
   "server.computer.approve.deny": "ปฏิเสธ",
   "server.computer.approve.allow": "อนุญาต",
   "server.computer.approve.always": "อนุญาตเอเจนต์นี้เสมอ",
