@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "a33522f4b9cc33d6b6ac47de667740fa9a4b776a9d095f16604cd571d0096ac5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1291,6 +1291,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "5e6b73d243de8808f833a02924b71a053f1eea344232be8ad160d3f60c08660b",
+    },
+    {
+      slug: "resell-pro",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2571a48d08dddc21b314c70e56dfe43ab52770272214b56a3a16e58933adfdb5",
     },
     {
       slug: "restream",
@@ -9371,6 +9377,64 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://refero.design",
     privacyPolicyUrl: "https://doc.refero.design/legal/privacy-policy",
     termsUrl: "https://doc.refero.design/legal/terms-of-use",
+    skills: [],
+  },
+  "resell-pro": {
+    slug: "resell-pro",
+    name: "Resell Pro",
+    tagline: "Vinted market research",
+    description:
+      "Compare asking prices on Vinted with prices on listings that Resell Pro observed as sold. Check similar items by brand and country, estimate resale margins, and draft listings for review. The data covers tracked listings only. Sign in through the browser to use your account. You can also use a Resell Pro Max API key for market research only.",
+    category: "data-analytics",
+    creatorName: "Resell Pro",
+    iconUrl: "https://resellpro.com/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-sales", text: "Show me the last 20 Nike listings observed as sold in France." },
+      {
+        id: "prompt-prices",
+        text: "Compare prices for active and sold Levi’s 501 jeans in France over the last 30 days.",
+      },
+      {
+        id: "prompt-margin",
+        text: "If I pay €25 for a Carhartt Detroit jacket in size M, what margin could I expect in France? Show your assumptions.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-resell-pro-mcp",
+        name: "Resell Pro",
+        description: "Research Vinted listings, compare prices and estimate resale margins.",
+        iconUrl: "https://resellpro.com/favicon.ico",
+        server: {
+          name: "resell-pro",
+          transport: "http",
+          url: "https://resellpro.com/mcp",
+          auth: [
+            { id: "resell-pro-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "resell-pro-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Create a personal API key in Resell Pro Settings. Requires Max. Market data only.",
+                },
+              ],
+              docsUrl: "https://resellpro.com/tools/mcp",
+              docsLabel: "Connection guide",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://resellpro.com",
+    privacyPolicyUrl: "https://resellpro.com/mcp/privacy",
+    termsUrl: "https://resellpro.com/mcp/terms",
     skills: [],
   },
   restream: {

@@ -1275,6 +1275,12 @@
       "detailSha256": "5e6b73d243de8808f833a02924b71a053f1eea344232be8ad160d3f60c08660b"
     },
     {
+      "slug": "resell-pro",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2571a48d08dddc21b314c70e56dfe43ab52770272214b56a3a16e58933adfdb5"
+    },
+    {
       "slug": "restream",
       "version": "1.0.0",
       "featured": false,

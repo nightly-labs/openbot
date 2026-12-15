@@ -8963,6 +8963,70 @@ const REFERO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/refero",
 };
 
+const RESELL_PRO: MarketplacePluginDetail = {
+  id: "plugin-resell-pro",
+  slug: "resell-pro",
+  name: "Resell Pro",
+  tagline: "Vinted market research",
+  description:
+    "Compare asking prices on Vinted with prices on listings that Resell Pro observed as sold. Check similar items by brand and country, estimate resale margins, and draft listings for review. The data covers tracked listings only. Sign in through the browser to use your account. You can also use a Resell Pro Max API key for market research only.",
+  category: "data-analytics",
+  creatorName: "Resell Pro",
+  iconUrl: "https://resellpro.com/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-sales", text: "Show me the last 20 Nike listings observed as sold in France." },
+    {
+      id: "prompt-prices",
+      text: "Compare prices for active and sold Levi’s 501 jeans in France over the last 30 days.",
+    },
+    {
+      id: "prompt-margin",
+      text: "If I pay €25 for a Carhartt Detroit jacket in size M, what margin could I expect in France? Show your assumptions.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-resell-pro-mcp",
+      name: "Resell Pro",
+      description: "Research Vinted listings, compare prices and estimate resale margins.",
+      iconUrl: "https://resellpro.com/favicon.ico",
+      server: {
+        name: "resell-pro",
+        transport: "http",
+        url: "https://resellpro.com/mcp",
+        auth: [
+          { id: "resell-pro-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "resell-pro-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Create a personal API key in Resell Pro Settings. Requires Max. Market data only.",
+              },
+            ],
+            docsUrl: "https://resellpro.com/tools/mcp",
+            docsLabel: "Connection guide",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://resellpro.com",
+  privacyPolicyUrl: "https://resellpro.com/mcp/privacy",
+  termsUrl: "https://resellpro.com/mcp/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/resell-pro",
+};
+
 const RESTREAM: MarketplacePluginDetail = {
   id: "plugin-restream",
   slug: "restream",
@@ -11442,6 +11506,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   READAI,
   READWISE,
   REFERO,
+  RESELL_PRO,
   RESTREAM,
   RIVERSIDE,
   ROAM,

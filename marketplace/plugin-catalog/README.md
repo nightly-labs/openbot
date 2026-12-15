@@ -243,6 +243,17 @@ Troubleshooting:
   instance (`NEXT_PUBLIC_BACKEND_URL`) followed by `/mcp`, and the same
   `Authorization` header, in the MCP servers settings.
 
+## Resell Pro
+
+The [Resell Pro MCP server](https://resellpro.com/tools/mcp) uses
+`https://resellpro.com/mcp`. Use browser sign-in for OAuth. To use only
+the market tools, Resell Pro Max users can create a personal API key in
+Settings. OpenBot sends the key in the `Authorization` header with the
+`Bearer` prefix. A key does not give access to a linked shop.
+
+A sold result shows the listing price when Resell Pro observed the item
+as sold. The final amount paid and the exact sale time can differ.
+
 ## TryPost
 
 The listing connects to TryPost's own MCP server at `https://app.trypost.it/mcp/trypost`
