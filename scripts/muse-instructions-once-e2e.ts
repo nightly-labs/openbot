@@ -7,6 +7,7 @@ import { COMPACTION_LANGUAGE_REMINDER } from "../src/backend/agent/openbot-perso
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MuseAgentClient } from "../src/backend/muse-client";
+import { referenceRequest } from "./provider-fakes/api-reference";
 import { readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/muse-instructions-once-e2e");
@@ -123,6 +124,16 @@ try {
   };
   await turn("one", INSTRUCTIONS);
   await turn("two", null);
+  const request = await referenceRequest(client);
+  const result = await runTurn(client, thread, { ...request, timeoutMs: 15_000 });
+  assert.equal(result.status, "completed");
+  report.steps.push({
+    text: request.text,
+    instructions: null,
+    context: [request.openBotApiReference],
+    status: result.status,
+  });
+  await turn("continue", null);
   await runCauseEffect(client.request("thread/resume", { threadId: thread, ...params(CHANGED) }, (v) => v));
   await turn("three", CHANGED);
   await turn("compact-now", null);

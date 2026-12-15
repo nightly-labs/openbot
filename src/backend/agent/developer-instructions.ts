@@ -463,6 +463,7 @@ export function openBotStopNote(stop: OpenBotStop): string {
 
 export function isTurnContextBlock(text: string): boolean {
   return [
+    "<openbot_api_reference>",
     MEMORY_BLOCK_START,
     MEMORY_UPDATE_START,
     TEAMMATES_BLOCK_START,
@@ -480,7 +481,7 @@ export function isTurnContextBlock(text: string): boolean {
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_api_reference|openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
@@ -520,6 +521,7 @@ export function developerInstructionParts(
       agentContextInTurns ? undefined : agent.name,
       agentContextInTurns ? undefined : agent.title,
     ),
+    "For version-specific API code, confirm exact fields and values in local types, supplied docs or official sources before coding. Respect offline requests.",
     `${
       options.catalogAsMcpTools
         ? "Each OpenBot and browser tool is its own tool named mcp__<server>__<tool>, such as mcp__editor_openbot_<tag>__channel_result for openbot.channel_result. A name such as openbot.<tool> or openbot_browser.<tool> in these instructions or in a tool result means that tool. Call it directly when it is in your tool list. Otherwise find it with your tool_search and run it with your tool_call under the exact name that tool_search lists, never under the dotted name. Reuse known schemas. Use tool_describe for missing schemas and guidance."

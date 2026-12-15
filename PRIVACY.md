@@ -1863,6 +1863,16 @@ Network traffic can also occur when:
   through the server. Each request goes into the chat as the member's message, and the agent's answer
   goes back to the member's device, which gives it to Google to be spoken. The session stops when the
   member ends it, closes the app or loses access;
+- you ask for code for a supported public package or the Telegram Bot API and give the version.
+  In a direct chat with any provider, the host can retrieve reference text before it sends
+  your request to the model. To skip automatic lookup, ask OpenBot to work offline or avoid
+  web search in that message. For Codex, automatic lookup also requires live web search.
+  For other providers, the host does not check the provider's search settings.
+  The host requests the public package and version from `registry.npmjs.org` or the current
+  reference page from `core.telegram.org`. For Octokit, the host also requests public version
+  and dependency metadata from the npm registry to find the matching API declarations.
+  The host selects excerpts and sends them to the agent's model. The registry and Telegram
+  do not receive the chat text, code, attachments or credentials;
 - an agent uses the `openbot.web_search` tool. Only agents on a provider with no web search tool of
   its own get it. OpenBot starts a separate Codex App Server process, which sends the agent's question
   to OpenAI through the default Codex sign-in of this computer. OpenAI searches the web and returns a

@@ -32,6 +32,7 @@ import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, ME
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
+import { type automaticApiReference, referenceBlock } from "./api-reference";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import {
@@ -113,6 +114,7 @@ interface SessionRetry {
 }
 
 export interface DrainHooks {
+  apiReference: typeof automaticApiReference;
   emitError(code: string, error: unknown, agentId?: string): void;
   isStopping(): boolean;
   isDeleting(agentId: string): boolean;
@@ -1222,6 +1224,11 @@ export class DrainScheduler {
         !messagingDelivery &&
         batch.every((item) => item.delivery.sender.kind === "user") &&
         this.#conversation.publicThreadId(agent.id, providerThreadId) === this.#store.get(agent.id)?.threadId;
+      let reference = null;
+      if (batch.length === 1 && inOwnChat(threadId) && !context.resumeAfterUsageLimit && !context.restartedResult) {
+        reference = yield* this.#hooks.apiReference(client, delivery.text).pipe(Effect.interruptible);
+        if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
+      }
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
@@ -1261,6 +1268,7 @@ export class DrainScheduler {
                 promptSuggestions: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
+                ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
                 ...stopNoteFor(providerThreadId),
                 cwd,
                 runtimeWorkspaceRoots,

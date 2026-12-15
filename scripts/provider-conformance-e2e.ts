@@ -15,6 +15,7 @@ import {
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
+import { referenceRequest } from "./provider-fakes/api-reference";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-conformance-e2e");
@@ -135,13 +136,17 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
   assert.ok(models.includes(alpha) && models.includes(beta), `${label}: model/list gives the agent's models.`);
 
   const thread = await startThread(client, { cwd: workspace, model: alpha });
-  const turn = await runTurn(client, thread, { model: alpha });
+  const request = await referenceRequest(client);
+  const turn = await runTurn(client, thread, { model: alpha, ...request });
   assert.equal(turn.error, null, `${label}: the turn succeeds.`);
   assert.equal(turn.status, "completed", `${label}: the turn completes.`);
   assert.match(turn.reply, /ok fake-alpha/, `${label}: the reply reaches the client.`);
 
   const switchedTurn = await runTurn(client, thread, { model: beta });
   const prompts = (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "prompt");
+  const received = prompts.at(-2)?.text;
+  assert.ok(received?.includes(request.openBotApiReference) && received.includes(request.text), label);
+  assert.equal(prompts.at(-1)?.text?.includes("<openbot_api_reference>"), false, label);
   const switched = { model: beta, agentModel: prompts.at(-1)?.model ?? null, status: switchedTurn.status };
   assert.equal(switchedTurn.error, null, `${label}: the turn on the other model succeeds.`);
   assert.equal(switched.status, "completed", `${label}: the turn on the other model completes.`);
