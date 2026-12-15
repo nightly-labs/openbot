@@ -151,6 +151,7 @@ function payment(requestId: string, amount: string): NearPaymentRequest {
   return {
     agentId: AGENT,
     threadId: "bench-thread",
+    turnId: "bench-turn",
     requestId,
     domain: DOMAIN,
     recipient: MERCHANT,

@@ -47,6 +47,9 @@ export const messages = {
     "OpenBot nie wie, czy płatność została wysłana. Nie płać ponownie. Właściciel może sprawdzić historię portfela.",
   "error.connector.nearPaymentFailed": "Płatność nie powiodła się: {detail}",
   "error.connector.nearPaymentUnknown": "Ta płatność nie czeka już na odpowiedź.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} dla {recipient} jest już zapłacone. Nie płać ponownie.",
+  "error.connector.nearRepeatOpen":
+    "Płatność {amount} {symbol} dla {recipient} jeszcze się nie zakończyła. Nie płać ponownie. Właściciel może sprawdzić historię portfela.",
   "error.connector.nearRuleFull": "Reguła płatności może mieć najwyżej {limit} odbiorców.",
   "error.connector.nearRulesFull": "Portfel może mieć najwyżej {limit} reguł płatności.",
   "error.connector.onePasswordCliMissing":

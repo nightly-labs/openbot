@@ -47,6 +47,9 @@ export const messages = {
     "OpenBot non sa se il pagamento è stato inviato. Non pagare di nuovo. Il proprietario può controllare la cronologia del wallet.",
   "error.connector.nearPaymentFailed": "Il pagamento non è riuscito: {detail}",
   "error.connector.nearPaymentUnknown": "Questo pagamento non attende più una risposta.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} a {recipient} è già pagato. Non pagarlo di nuovo.",
+  "error.connector.nearRepeatOpen":
+    "Un pagamento di {amount} {symbol} a {recipient} non è ancora concluso. Non pagarlo di nuovo. Il proprietario può controllare la cronologia del portafoglio.",
   "error.connector.nearRuleFull": "Una regola di pagamento può avere al massimo {limit} destinatari.",
   "error.connector.nearRulesFull": "Il wallet può avere al massimo {limit} regole di pagamento.",
   "error.connector.onePasswordCliMissing":

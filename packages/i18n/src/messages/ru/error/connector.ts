@@ -47,6 +47,9 @@ export const messages = {
     "OpenBot не знает, был ли отправлен платёж. Не платите повторно. Владелец может проверить историю кошелька.",
   "error.connector.nearPaymentFailed": "Платёж не удался: {detail}",
   "error.connector.nearPaymentUnknown": "Этот платёж больше не ждёт ответа.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} для {recipient} уже оплачено. Не платите повторно.",
+  "error.connector.nearRepeatOpen":
+    "Платёж {amount} {symbol} для {recipient} ещё не завершён. Не платите повторно. Владелец может проверить историю кошелька.",
   "error.connector.nearRuleFull": "В правиле платежей может быть не более {limit} получателей.",
   "error.connector.nearRulesFull": "В кошельке может быть не более {limit} правил платежей.",
   "error.connector.onePasswordCliMissing":

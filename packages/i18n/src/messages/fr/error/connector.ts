@@ -50,6 +50,9 @@ export const messages = {
     "OpenBot ne sait pas si le paiement a été envoyé. Ne payez pas une deuxième fois. Le propriétaire peut consulter l’historique du portefeuille.",
   "error.connector.nearPaymentFailed": "Le paiement a échoué : {detail}",
   "error.connector.nearPaymentUnknown": "Ce paiement n’attend plus de réponse.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} à {recipient} est déjà payé. Ne le payez pas à nouveau.",
+  "error.connector.nearRepeatOpen":
+    "Un paiement de {amount} {symbol} à {recipient} n’est pas encore terminé. Ne le payez pas à nouveau. Le propriétaire peut consulter l’historique du portefeuille.",
   "error.connector.nearRuleFull": "Une règle de paiement peut avoir au plus {limit} destinataires.",
   "error.connector.nearRulesFull": "Le portefeuille peut avoir au plus {limit} règles de paiement.",
   "error.connector.onePasswordCliMissing":
