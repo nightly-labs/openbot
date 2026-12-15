@@ -414,6 +414,9 @@
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
 }
+.channel-wait-note + .channel-paused-tasks {
+  margin-top: 0;
+}
 .message-entry-user.message-entry-actions-beside
   .message-shell
   > .message-stack
