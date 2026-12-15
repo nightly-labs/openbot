@@ -28,6 +28,7 @@ import { ChannelContextActions } from "@openbot/ui/features/channels/ChannelCont
 import { type ChannelFolders, ChannelFoldersRow } from "@openbot/ui/features/channels/ChannelFolders";
 import { ChannelMemberRow } from "@openbot/ui/features/channels/ChannelMemberRow";
 import { ChannelPictureEditor } from "@openbot/ui/features/channels/ChannelPictureEditor";
+import { ChannelRetryMenu } from "@openbot/ui/features/channels/ChannelStoppedTasks";
 import { ContentExitMotion } from "@openbot/ui/menu-motion";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, For, onSettled, Show } from "solid-js";
@@ -280,6 +281,10 @@ export function ChannelEditor(props: ChannelEditorProps) {
     });
   }
 
+  const retrySettings = () => {
+    const current = channel();
+    return current && channels.retrySettings(current);
+  };
   const pictureChannel = () => (channels.pictureSupported() ? channel() : undefined);
 
   async function selectIcon(icon: ChannelIcon): Promise<void> {
@@ -372,6 +377,13 @@ export function ChannelEditor(props: ChannelEditorProps) {
         />
         <InstructionsLimit text={fields.instructions} />
       </SettingsField>
+      <Show when={retrySettings()}>
+        {(settings) => (
+          <SettingsField label={t("channel.retry.when")}>
+            <ChannelRetryMenu {...settings()} disabled={channels.state.pending} />
+          </SettingsField>
+        )}
+      </Show>
       <Show when={channels.browserSupported()}>
         <SettingsField label={t("channel.settings.browser")}>
           <Select<string>

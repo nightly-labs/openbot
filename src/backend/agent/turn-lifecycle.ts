@@ -355,7 +355,10 @@ export interface TurnHooks {
   poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
-  keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
+  keepChannelDelivery(
+    deliveryId: string,
+    costUsd: number | null,
+  ): Effect.Effect<"requeue" | "scheduled" | "stop" | false>;
   quietRoutineDelivery(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
@@ -3513,13 +3516,14 @@ export class TurnLifecycle {
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey));
       const [onlyDelivery] = deliveries;
-      const channelRunsAgain =
+      const channelRetry =
         mayRunHere &&
         channelTask &&
         deliveries.length === 1 &&
         onlyDelivery !== undefined &&
         failover.context.causeCode === "empty_answer" &&
-        (yield* this.#hooks.keepChannelDelivery(onlyDelivery.delivery.id));
+        (yield* this.#hooks.keepChannelDelivery(onlyDelivery.delivery.id, trace?.costUsd ?? null));
+      const channelRunsAgain = channelRetry === "requeue";
       const runsAgainHere =
         channelRunsAgain ||
         (mayRunHere &&
@@ -3651,7 +3655,7 @@ export class TurnLifecycle {
         failover &&
         failedKey !== null &&
         ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) ||
-          (channelTask && backupTakes()) ||
+          (channelTask && !channelRetry && backupTakes()) ||
           answeredOnly)
       )
         yield* this.#markFailed(
@@ -3662,7 +3666,8 @@ export class TurnLifecycle {
           yield* this.#spentWindowReset(agentId, model, run, failover),
           running,
         );
-      if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
+      if (failover && channelRetry !== "scheduled")
+        this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)

@@ -1,3 +1,4 @@
+import type { ChannelRetryRule } from "@openbot/contracts/ipc";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ComposerAgent } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
@@ -5,7 +6,7 @@ import { ChannelAvatar } from "@openbot/ui/features/channels/ChannelAvatar";
 import { type ChannelMessageWait, ChannelMessageWaitList } from "@openbot/ui/features/channels/ChannelMessageWaitList";
 import { ChannelStoppedTasks } from "@openbot/ui/features/channels/ChannelStoppedTasks";
 import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/AwaitingReplies";
-import { Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import { fn } from "storybook/test";
 import type { ConversationChannelSource } from "../src/features/conversation/conversation-types";
 import { StoryConversation } from "./conversation-story-support";
@@ -90,6 +91,7 @@ export interface ChannelStoryProps {
   awaiting?: AwaitingReplyItem[];
   stopped?: { id: string; ownerAgentId: string; instruction: string; error: string; runAgentIds?: string[] }[];
   archived?: boolean;
+  scheduled?: boolean;
   activeTurnId?: string | null;
   unreadCount?: number;
   firstUnreadMessageId?: string | null;
@@ -144,15 +146,58 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
         )}
       </Show>
     ),
-    AboveComposer: () => (
-      <ChannelStoppedTasks
-        tasks={props.stopped ?? []}
-        members={members}
-        name={agentName}
-        onResume={fn()}
-        onCancel={fn()}
-      />
-    ),
+    AboveComposer: () => {
+      const [rule, setRule] = createSignal<ChannelRetryRule>(untrack(() => props.scheduled) ? "backup" : "wait");
+      const [resolved, setResolved] = createSignal<string[]>([]);
+      const [paused, setPaused] = createSignal(false);
+      const resolve = async (id: string) => {
+        setResolved((ids) => [...ids, id]);
+        return true;
+      };
+      const pending = {
+        id: "retrying",
+        ownerAgentId: CHANNEL_STORY_RESEARCH.id,
+        instruction: "Check the images for the launch post",
+        revision: 1,
+        error: null,
+        retry: { attempt: 1, limit: 3, at: Date.now() + 60000 },
+      };
+      const scheduled = () => (props.scheduled && !paused() && !resolved().includes(pending.id) ? [pending] : []);
+      const tasks = () =>
+        [
+          ...(props.stopped ?? []),
+          ...(paused() ? [{ ...pending, error: "The channel task stopped.", retry: undefined }] : []),
+        ]
+          .filter((task) => !resolved().includes(task.id))
+          .map((task) => ({ ...task, revision: 1 }));
+      return (
+        <ChannelStoppedTasks
+          tasks={tasks()}
+          agents={STORY_AGENTS}
+          scheduled={scheduled()}
+          activity={[...tasks(), ...scheduled()]}
+          settings={{
+            rule: rule(),
+            hasLead: true,
+            onRule: async (value) => {
+              setRule(value);
+              if (value === "wait" && scheduled().length) setPaused(true);
+              return true;
+            },
+          }}
+          pending={false}
+          members={members}
+          name={agentName}
+          onResume={resolve}
+          onCancel={resolve}
+          onRetry={async (id, _revision, type) => {
+            if (type === "retry-now") return resolve(id);
+            setPaused(true);
+            return true;
+          }}
+        />
+      );
+    },
     EmptyState: () => (
       <div class="channel-empty">
         <ChannelAvatar members={members} agents={STORY_AGENTS} />

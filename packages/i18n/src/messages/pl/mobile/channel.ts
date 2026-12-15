@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Brak odpowiedzi agenta",
+  "mobile.channel.retry.wait": "Czekaj na mnie",
+  "mobile.channel.retry.backup": "Ponów do 3 razy, potem użyj modelu zapasowego",
+  "mobile.channel.retry.lead": "Ponów do 3 razy, potem przekaż liderowi kanału",
+  "mobile.channel.retry.now": "Ponów teraz",
+  "mobile.channel.retry.pause": "Wstrzymaj",
+  "mobile.channel.retry.all": "Kontynuuj wszystkie",
+  "mobile.channel.retry.pauseAll": "Wstrzymaj wszystkie próby",
+  "mobile.channel.retry.settings": "Ustawienia ponawiania",
+  "mobile.channel.retry.cost": "Po turze droższej niż 0,25 USD ponów tylko raz.",
   "mobile.channel.route.info": "Informacje",
   "mobile.channel.route.memories": "Wspomnienia",
   "mobile.channel.route.memory": "Wspomnienie",

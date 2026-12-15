@@ -418,7 +418,7 @@ function ChannelChat({
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}
-      needsAction={channelTasksNeedingAction(page?.tasks ?? []).length > 0}
+      needsAction={channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks).length > 0}
       channelLeadAgentId={channel?.leadAgentId ?? null}
       channelTurnSummaries={turnSummaries}
       onLeave={leaveChat}

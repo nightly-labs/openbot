@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Aracı yanıt vermedi",
+  "mobile.channel.retry.wait": "Beni bekle",
+  "mobile.channel.retry.backup": "En fazla 3 kez dene, sonra yedek modeli kullan",
+  "mobile.channel.retry.lead": "En fazla 3 kez dene, sonra kanal liderine ata",
+  "mobile.channel.retry.now": "Şimdi yeniden dene",
+  "mobile.channel.retry.pause": "Duraklat",
+  "mobile.channel.retry.all": "Tümüne devam et",
+  "mobile.channel.retry.pauseAll": "Tüm denemeleri duraklat",
+  "mobile.channel.retry.settings": "Yeniden deneme ayarları",
+  "mobile.channel.retry.cost": "Tur maliyeti 0,25 ABD dolarını aşarsa yalnızca bir kez daha dene.",
   "mobile.channel.route.info": "Bilgi",
   "mobile.channel.route.memories": "Hafızalar",
   "mobile.channel.route.memory": "Hafıza",

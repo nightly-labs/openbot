@@ -5,6 +5,7 @@ import {
   type AgentAccessLevel,
   agentAccessRank,
   CHANNEL_RESUME_ITEM_TYPE,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   type ConversationMessage,
   type ConversationMessageSender,
   type ConversationPageAnchor,
@@ -329,6 +330,7 @@ export async function readJson(request: IncomingMessage): Promise<DynamicRecord>
         channelIsolation: capabilities.has(CHANNEL_ISOLATION_CAPABILITY),
         channelPicture: capabilities.has(CHANNEL_PICTURE_CAPABILITY),
         channelBrowser: capabilities.has(CHANNEL_BROWSER_CAPABILITY),
+        channelTaskRetry: capabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
         providerManyAccounts: capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
         providerManyAccountsV2: capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
+import { createDecipheriv, createHash, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
   existsSync,
@@ -43,6 +43,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   type Channel,
+  type ChannelCommand,
   type ChannelMessage,
   type ChannelRoutine,
   type ChannelTask,
@@ -372,6 +373,7 @@ import {
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
   TEAM_HISTORY_EXTENT_CAPABILITY,
@@ -15561,11 +15563,16 @@ try {
       assignments: [],
     });
     const historyUse = { ...use, capabilities: [...pictured, CHAT_HISTORY_CAPABILITY] };
-    const workCommand = (token: typeof bobToken, json: Record<string, unknown>) =>
+    type WorkCommand<T = ChannelCommand> = T extends ChannelCommand ? Omit<T, "operationId" | "channelId"> : never;
+    const workCommand = (token: typeof bobToken, json: WorkCommand & { operationId?: string }) =>
       call("POST", CHANNEL_ROUTES.command, {
         ...use,
         token,
-        json: { operationId: `work-${String(json.type)}-${String(json.taskId ?? "")}`, channelId: workChannel.id, ...json },
+        json: {
+          operationId: `work-${json.type}-${"taskId" in json ? json.taskId : ""}`,
+          channelId: workChannel.id,
+          ...json,
+        },
       });
     const workRow = async (token: typeof bobToken) =>
       list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
@@ -16003,6 +16010,70 @@ try {
       assignmentCount: 1,
       error: null,
     });
+    const withRetries = {
+      ...use,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [...pictured, CHANNEL_TASK_RETRY_CAPABILITY],
+    };
+    const retryRule = (rule: string) => ({ type: "set-retry", channelId, rule, operationId: randomUUID() });
+    const unsupported = await call("POST", CHANNEL_ROUTES.command, { ...use, json: retryRule("lead") });
+    const enabled = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: retryRule("lead") });
+    const retryList = await call("GET", CHANNEL_ROUTES.list, withRetries);
+    const legacyList = await call("GET", CHANNEL_ROUTES.list, use);
+    const retryChannel = (result: Reply) => list(result.body).find((row) => field(row, "id") === channelId);
+    const pending = pageTask("task-open", "message-not-in-channel", "waiting");
+    const retryAt = Date.now() + 15000;
+    pictures.store.update(pictures.store.get(channelId), {
+      tasks: [{ ...pending, retry: { attempt: 1, limit: 3, at: retryAt } }],
+    });
+    const retryPage = await call("POST", CHANNEL_ROUTES.read, { ...withRetries, json: { channelId } });
+    const legacyPage = await call("POST", CHANNEL_ROUTES.read, { ...use, json: { channelId } });
+    const retryTask = (result: Reply) =>
+      list(field(result.body, "tasks")).find((task) => field(task, "id") === pending.id);
+    const pauseRetry = {
+      type: "pause-retry",
+      channelId,
+      taskId: pending.id,
+      revision: pending.revision,
+      operationId: randomUUID(),
+    };
+    accessLevels = { revision: 20, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = { ...withRetries, token: bobToken };
+    const viewRule = await call("POST", CHANNEL_ROUTES.command, { ...viewer, json: retryRule("wait") });
+    const viewPause = await call("POST", CHANNEL_ROUTES.command, { ...viewer, json: pauseRetry });
+    const viewNow = await call("POST", CHANNEL_ROUTES.command, {
+      ...viewer,
+      json: { ...pauseRetry, type: "retry-now", operationId: randomUUID() },
+    });
+    accessLevels = { revision: 21, everyone: {}, roles: [] };
+    check(
+      "A member with view access cannot change retries or control an agent's pending retry",
+      viewRule.status === 403 && viewPause.status === 403 && viewNow.status === 403,
+      [summary(viewRule), summary(viewPause), summary(viewNow)],
+    );
+    const refusedPause = await call("POST", CHANNEL_ROUTES.command, { ...use, json: pauseRetry });
+    const paused = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: pauseRetry });
+    check(
+      "Only a client with channel-task-retry-v1 sees the deadline and can pause the retry",
+      field(retryTask(retryPage), "retry", "at") === retryAt &&
+        !objectKeys(retryTask(legacyPage)).includes("retry") &&
+        refusedPause.status === 400 &&
+        paused.status === 200 &&
+        pictures.store.task(channelId, pending.id)?.state === "paused",
+      [summary(retryPage), summary(legacyPage), summary(paused)],
+    );
+    const disabled = await call("POST", CHANNEL_ROUTES.command, { ...withRetries, json: retryRule("wait") });
+    check(
+      "Only a peer with channel-task-retry-v1 can set and read the channel retry rule",
+      unsupported.status === 400 &&
+        enabled.status === 200 &&
+        field(enabled.body, "retryRule") === "lead" &&
+        field(retryChannel(retryList), "retryRule") === "lead" &&
+        !objectKeys(retryChannel(legacyList)).includes("retryRule") &&
+        disabled.status === 200 &&
+        field(disabled.body, "retryRule") === "wait",
+      [summary(unsupported), summary(enabled), summary(disabled)],
+    );
     pictures.store.commit("page-tasks", {
       channel: pictures.store.get(channelId),
       messages: [],

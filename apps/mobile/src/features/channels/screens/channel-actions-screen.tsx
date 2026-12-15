@@ -8,7 +8,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
-import { ChannelTaskActions } from "../components/channel-task-actions";
+import { ChannelTaskActions, type TaskAction } from "../components/channel-task-actions";
 import { useChannels } from "../components/use-channels";
 import { ChannelHistoryRefreshError } from "../model/channel-store";
 import { channelTasksNeedingAction } from "../model/channel-task-actions";
@@ -24,7 +24,7 @@ export function ChannelActionsScreen() {
   const members = agents.filter(
     (agent) => agent.serverId === serverId && channel?.members.some((member) => member.agentId === agent.id),
   );
-  const tasks = channelTasksNeedingAction(page?.tasks ?? []);
+  const tasks = channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const operations = useRef(new Map<string, string>());
@@ -49,38 +49,32 @@ export function ChannelActionsScreen() {
       setPending(false);
     }
   }
-  async function command(
-    taskId: string,
-    type: "resume" | "reassign" | "cancel",
-    recipientAgentId: string | null = null,
-  ) {
-    if (
-      lock.current ||
-      historyPending ||
-      !online ||
-      !channel ||
-      channel.archived ||
-      !tasks.some((task) => task.id === taskId)
-    )
-      return;
+  async function command(ids: string[], type: TaskAction, recipientAgentId: string | null = null) {
+    if (lock.current || historyPending || !online || !channel || channel.archived || !ids.length) return;
     lock.current = true;
     setPending(true);
-    const signature = JSON.stringify([serverId, channelId, taskId, type, recipientAgentId]);
-    const operationId = operations.current.get(signature) ?? Crypto.randomUUID();
-    operations.current.set(signature, operationId);
+    let signature = "";
     try {
-      await state.store.command(
-        serverId,
-        {
-          type,
-          operationId,
-          channelId,
-          taskId,
-          recipientAgentId,
-        },
-        { waitForRefresh: true },
-      );
-      operations.current.delete(signature);
+      for (const taskId of ids) {
+        const task = tasks.find((item) => item.id === taskId);
+        const current = state.store
+          .peek(serverId)
+          ?.pages.get(channelId)
+          ?.tasks.find((item) => item.id === taskId);
+        if (!task || task.revision !== current?.revision || task.state !== current.state) continue;
+        signature = JSON.stringify([serverId, channelId, taskId, task.revision, type, recipientAgentId]);
+        const operationId = operations.current.get(signature) ?? Crypto.randomUUID();
+        operations.current.set(signature, operationId);
+        const common = { operationId, channelId, taskId };
+        await state.store.command(
+          serverId,
+          type === "retry-now" || type === "pause-retry"
+            ? { ...common, type, revision: task.revision }
+            : { ...common, type, recipientAgentId },
+          { waitForRefresh: true },
+        );
+        operations.current.delete(signature);
+      }
       void haptics.notification("success");
     } catch (cause) {
       const historyStale = cause instanceof ChannelHistoryRefreshError;

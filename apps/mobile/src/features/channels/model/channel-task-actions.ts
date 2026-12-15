@@ -2,8 +2,13 @@ import type { ChannelMessage, ChannelTask } from "@openbot/contracts/ipc";
 
 import type { MobileAgentActivity } from "../../workspace/model/agent-activity";
 
-export function channelTasksNeedingAction(tasks: readonly ChannelTask[]) {
-  return tasks.filter((task) => task.state === "failed" || task.state === "paused");
+export function channelTasksNeedingAction(tasks: readonly ChannelTask[], canRetry: boolean) {
+  return tasks.filter(
+    (task) =>
+      task.state === "failed" ||
+      task.state === "paused" ||
+      (canRetry && task.state === "waiting" && task.retry?.at != null),
+  );
 }
 
 export function channelTaskCancelCards(tasks: readonly ChannelTask[]) {

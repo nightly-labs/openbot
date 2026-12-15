@@ -1,6 +1,16 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("mobile.channel", {
+  "mobile.channel.retry.when": "No reply from an agent",
+  "mobile.channel.retry.wait": "Wait for me",
+  "mobile.channel.retry.backup": "Retry up to 3 times, then use a backup model",
+  "mobile.channel.retry.lead": "Retry up to 3 times, then assign to the channel lead",
+  "mobile.channel.retry.now": "Retry now",
+  "mobile.channel.retry.pause": "Pause",
+  "mobile.channel.retry.all": "Continue all",
+  "mobile.channel.retry.pauseAll": "Pause all retries",
+  "mobile.channel.retry.settings": "Retry settings",
+  "mobile.channel.retry.cost": "After a turn over $0.25, retry only once.",
   "mobile.channel.route.info": "Info",
   "mobile.channel.route.memories": "Memories",
   "mobile.channel.route.memory": "Memory",

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Nessuna risposta dall’agente",
+  "mobile.channel.retry.wait": "Aspetta il mio intervento",
+  "mobile.channel.retry.backup": "Riprova fino a 3 volte, poi usa un modello di riserva",
+  "mobile.channel.retry.lead": "Riprova fino a 3 volte, poi assegna al responsabile del canale",
+  "mobile.channel.retry.now": "Riprova ora",
+  "mobile.channel.retry.pause": "Pausa",
+  "mobile.channel.retry.all": "Continua tutte",
+  "mobile.channel.retry.pauseAll": "Sospendi tutti i tentativi",
+  "mobile.channel.retry.settings": "Impostazioni tentativi",
+  "mobile.channel.retry.cost": "Se il turno costa più di 0,25 USD, riprova una sola volta.",
   "mobile.channel.route.info": "Info",
   "mobile.channel.route.memories": "Memorie",
   "mobile.channel.route.memory": "Memoria",
