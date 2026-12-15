@@ -1129,7 +1129,7 @@ function isBrowserScreenMode(mode: RightPanelMode): boolean {
 }
 
 function isBrowsingMode(mode: RightPanelMode): boolean {
-  return mode === "browser" || mode === "browser-expanded";
+  return mode === "browser" || isBrowserScreenMode(mode);
 }
 
 function withoutBrowserScreens(current: Record<string, RightPanelMode>): Record<string, RightPanelMode> {

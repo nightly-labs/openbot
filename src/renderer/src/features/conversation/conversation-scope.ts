@@ -178,6 +178,7 @@ export interface BrowserThreadTarget {
   setText: (text: string) => void;
   fits: (context: string) => boolean;
   send: (context: string) => Promise<boolean>;
+  stop: () => void;
   back: (() => void) | undefined;
 }
 
@@ -2268,13 +2269,20 @@ export function createConversationViewScope(props: ConversationProps) {
         : undefined;
     const draftKey = panelThreadId ? threadComposer.sideDraftKey(panelThreadId) : threadComposer.openDraftKey();
     if (!destination || !draftKey) return undefined;
+    const body = () => threadComposer.draft(draftKey).text.trim();
     return {
       text: () => threadComposer.draft(draftKey).text,
       setText: (text) => threadComposer.setText(draftKey, text),
       fits: (context) =>
-        expandComposerMentions(`${threadComposer.draft(draftKey).text.trimEnd()}\n\n${context}`).length <=
+        expandComposerMentions(body() && context ? `${body()}\n\n${context}` : body() || context).length <=
         INPUT_LIMITS.messageText,
-      send: (context) => threadComposer.send(destination, "", draftKey, context),
+      send: async (context) => {
+        if (!threadQueue.editsDraft(draftKey)) return threadComposer.send(destination, "", draftKey, context);
+        if (context) return false;
+        await threadComposer.importsEnded(draftKey);
+        return threadQueue.save(draftKey);
+      },
+      stop: destination.onStop,
       back: panelThreadId ? () => openPanelThread(panelThreadId) : undefined,
     };
   });
