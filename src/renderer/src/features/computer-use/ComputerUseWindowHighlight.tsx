@@ -8,8 +8,8 @@ export interface ComputerUseWindowHighlightProps {
   covered?: readonly ComputerUseCoveredArea[];
   width?: number;
   height?: number;
-  color?: string;
-  name?: string;
+  color?: string | undefined;
+  name?: string | undefined;
 }
 
 export function ComputerUseWindowHighlight(props: ComputerUseWindowHighlightProps) {

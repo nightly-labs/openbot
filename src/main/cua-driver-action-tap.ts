@@ -372,8 +372,8 @@ export interface ActionTapAddresses {
 interface PendingCall {
   tool: string;
   at: number;
-  settle?: () => void;
-  onAnswer?: (answer: DynamicRecord) => void;
+  settle?: (() => void) | undefined;
+  onAnswer?: ((answer: DynamicRecord) => void) | undefined;
 }
 
 type RequestPiece = { kind: "line" | "tail" | "chunk"; text: string };

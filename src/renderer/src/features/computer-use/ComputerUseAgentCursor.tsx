@@ -12,11 +12,11 @@ import {
 export interface ComputerUseAgentCursorProps {
   x: number;
   y: number;
-  anchor?: CursorPoint;
+  anchor?: CursorPoint | undefined;
   hidden?: boolean;
-  name?: string;
-  color?: string;
-  pressedAt?: number;
+  name?: string | undefined;
+  color?: string | undefined;
+  pressedAt?: number | undefined;
   covered?: readonly CursorArea[];
 }
 

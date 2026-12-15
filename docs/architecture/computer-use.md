@@ -238,9 +238,11 @@ move shows only when the cursor arrives. With reduced motion, the cursor jumps a
 
 The agent works in the background, so the target window is often under a window of the user. The
 cursor uses the same `covered` areas as the rim as holes in its clip path, so it does not draw over a
-window that covers the target. The agent instructions tell the agent to work on the window in the
-background and not to call `bring_to_front` or `set_window_frame` or use `delivery_mode foreground`
-unless the task or a rule needs it. Element actions also reach covered and minimized windows.
+window that covers the target. The agent instructions tell the agent to work in the background and
+to call `bring_to_front` or `set_window_frame` only when the task needs it. The `background_unavailable`
+rule already limits `delivery_mode foreground`. Element actions also reach covered and minimized
+windows. The rule is short because `check:agent-context` holds the instruction bytes at their
+baseline.
 
 The highlight controller sends the placements to an overlay when they change, and again each second
 (`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
