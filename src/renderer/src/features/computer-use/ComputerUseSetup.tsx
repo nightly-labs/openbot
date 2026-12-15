@@ -334,7 +334,7 @@ function PermissionGroup(props: {
                 <ItemTitle>{t(details.title)}</ItemTitle>
                 <ItemDescription>{t(details.description)}</ItemDescription>
                 <Show when={!permission.granted && props.stillMissing.has(permission.id)}>
-                  <ItemDescription>{t(details.stillMissing)}</ItemDescription>
+                  <ItemDescription class="computer-use-still-missing">{t(details.stillMissing)}</ItemDescription>
                 </Show>
               </ItemContent>
               <ItemActions>
