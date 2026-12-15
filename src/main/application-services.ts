@@ -7,6 +7,7 @@ import { homedir, hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
@@ -15,11 +16,13 @@ import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import type {
   AgentEvent,
   AgentStatus,
+  AgentSummary,
   AppVariant,
   BrowserDisplayState,
   CapabilityState,
   CentralAuthState,
   CentralAuthUser,
+  ComputerUseHighlightAgent,
   ComputerUseState,
   EmailErrorCode,
   HostVoiceModelChange,
@@ -38,6 +41,7 @@ import {
   decodeChannel,
   defaultVoiceSettings,
   IPC_ENDPOINTS,
+  isAvatarColor,
   isGroqVoiceModelId,
   isLocalVoiceModelId,
   isManagedToolRuntime,
@@ -2517,6 +2521,7 @@ export async function createApplicationServices({
             id: agentId,
             target,
             cursor: pointer ? computerUseDesktopPoint(pointer) : null,
+            ...computerUseHighlightAgent(store.get(agentId)),
           }));
         }
         const session = liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000);
@@ -3326,6 +3331,11 @@ export async function createApplicationServices({
       logger.warn("Provider tools did not refresh.", toLogValue(error)),
     );
   });
+  if (drawsComputerUseHighlight) {
+    cuaDriver.onToolCall(() => {
+      if (cuaDriver.mcpServerForProviders()) computerUseHighlight.wake();
+    });
+  }
   const startComputerUseHighlight = () => {
     if (drawsComputerUseHighlight && cuaDriver.mcpServerForProviders()) computerUseHighlight.start();
   };
@@ -5653,6 +5663,12 @@ export async function createApplicationServices({
 function newPins(current: readonly SidebarPin[], incoming: readonly SidebarPin[]): SidebarPin[] {
   const known = new Set(current.map(sidebarPinKey));
   return incoming.filter((pin) => !known.has(sidebarPinKey(pin)));
+}
+
+function computerUseHighlightAgent(agent: AgentSummary | undefined): { agent?: ComputerUseHighlightAgent } {
+  if (!agent) return {};
+  const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null);
+  return isAvatarColor(color) ? { agent: { name: agent.name, color } } : {};
 }
 
 function browserAgentChat(store: AgentStore, threads: AgentThreadStore, threadId: string): BrowserAgentChat | null {

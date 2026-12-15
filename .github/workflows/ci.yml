@@ -812,6 +812,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:computer-activity
 
+      - name: Run the Computer Use side thread E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:computer-use-side-thread
+
       - name: Run the Android Live Update E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:live-update-android
@@ -1392,6 +1396,7 @@ jobs:
             .openbot-build/push-notification-away-e2e/
             .openbot-build/user-answer-turn-e2e/
             .openbot-build/computer-activity-e2e/
+            .openbot-build/computer-use-side-thread-e2e/
             .openbot-build/live-update-android-e2e/
             .openbot-build/notification-summary-e2e/
             .openbot-build/thread-notifications-e2e/

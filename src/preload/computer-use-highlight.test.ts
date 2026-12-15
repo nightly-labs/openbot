@@ -51,13 +51,17 @@ const placement = {
 
 const other = { ...placement, id: "agent-b", x: 900, cursor: null, covered: [] };
 
+const named = { ...other, id: "agent-c", agent: { name: "Scout", color: "#3b93f0" } };
+
+const pressed = { ...placement, id: "agent-d", cursor: { x: 40, y: 60, pressedAt: 1_765_000_000_000 } };
+
 it("delivers the placements of each agent and refuses a list that has an invalid placement", () => {
   if (!bridge.api.current) throw new Error("The preload API was not exposed.");
   const drawn = vi.fn();
   const stop = bridge.api.current.computerUse.onHighlightPlacement(drawn);
 
-  send([placement, other]);
-  expect(drawn).toHaveBeenCalledWith([placement, other]);
+  send([placement, other, named, pressed]);
+  expect(drawn).toHaveBeenCalledWith([placement, other, named, pressed]);
 
   expect(() => send(placement)).toThrow("Invalid Computer Use highlight placement.");
   expect(() => send([{ ...placement, id: 7 }])).toThrow("Invalid Computer Use highlight placement.");
@@ -66,10 +70,24 @@ it("delivers the placements of each agent and refuses a list that has an invalid
     "Invalid Computer Use highlight placement.",
   );
   expect(() => send([{ ...placement, cursor: { x: 40 } }])).toThrow("Invalid Computer Use highlight placement.");
+  expect(() => send([{ ...placement, cursor: { x: 40, y: 60, pressedAt: "now" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...placement, cursor: { x: 40, y: 60, pressedAt: Number.NaN } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
   expect(() => send([{ ...placement, covered: {} }])).toThrow("Invalid Computer Use highlight placement.");
   expect(() => send([{ ...placement, covered: [{ x: 100, y: 200, width: 300 }] }])).toThrow(
     "Invalid Computer Use highlight placement.",
   );
+  expect(() => send([{ ...named, agent: { name: "Scout" } }])).toThrow("Invalid Computer Use highlight placement.");
+  expect(() => send([{ ...named, agent: { name: 7, color: "#3b93f0" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...named, agent: { name: "Scout", color: "red; background: url(x)" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...named, agent: null }])).toThrow("Invalid Computer Use highlight placement.");
   expect(drawn).toHaveBeenCalledTimes(1);
 
   send([]);
