@@ -25,10 +25,13 @@ T3 Code.
   session file to a private temporary folder and starts a second Pi on the copy with `--session`.
   It uses the arguments and environment of the live Pi (key and MCP extensions, instructions) and
   the same model and thinking level, so the copy keeps the session ID and the request can use the
-  prompt cache of the turn. A guard extension blocks every tool call, and the copy cancels each
-  extension dialog. The copy answers `PROMPT_SUGGESTION_SAMPLE_PROMPT`. OpenBot stops it after 2
-  minutes and deletes the folder. The copy also connects the MCP servers of the agent, as the live
-  Pi does at its start. The live session file does not change.
+  prompt cache of the turn. A guard extension blocks every tool call and each compaction, and the
+  copy cancels each extension dialog. The copy answers `PROMPT_SUGGESTION_SAMPLE_PROMPT`. OpenBot
+  stops it after 2 minutes and deletes the folder, and deletes folders older than 10 minutes that a
+  stopped process left. A session file larger than 32 MB gets no suggestion. Like the live Pi, the
+  copy connects the MCP servers of the agent and loads the user's Pi extensions, so their start and
+  session hooks run again. This keeps the prompt cache (decided by the developer on 2026-12-15).
+  The live session file does not change.
 - ACP agents: with the switch on when the agent process starts, `initialize` sends
   `clientCapabilities.session.promptSuggestions: {}`. The agent can then send the unstable session
   update `prompt_suggestions_update`. `acp-client.ts` reads it before the ACP SDK (version 1.9.0

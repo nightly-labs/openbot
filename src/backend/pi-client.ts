@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { access, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { agentProviderName, type KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
@@ -110,10 +110,29 @@ const PI_IDLE_THREAD_LIMIT = 1;
 
 const PI_PROMPT_SUGGESTION_TIMEOUT_MS = 120_000;
 
+const PI_PROMPT_SUGGESTION_MAX_SESSION_BYTES = 32 * 1024 * 1024;
+
+const PI_PROMPT_SUGGESTION_FOLDER_PREFIX = "openbot-pi-suggestion-";
+
+const PI_PROMPT_SUGGESTION_STALE_MS = 10 * 60_000;
+
 const PI_PROMPT_SUGGESTION_GUARD = `export default function (pi) {
   pi.on("tool_call", () => ({ block: true, reason: "Tools are not available while OpenBot predicts the next message." }));
+  pi.on("session_before_compact", () => ({ cancel: true }));
 }
 `;
+
+const removeStaleSuggestionFolders = Effect.fn("PiAgentClient.removeStaleSuggestionFolders")(function* () {
+  const root = tmpdir();
+  const names = yield* providerCall(() => readdir(root));
+  for (const name of names) {
+    if (!name.startsWith(PI_PROMPT_SUGGESTION_FOLDER_PREFIX)) continue;
+    const path = join(root, name);
+    const folder = yield* providerCall(() => stat(path));
+    if (Date.now() - folder.mtimeMs > PI_PROMPT_SUGGESTION_STALE_MS)
+      yield* providerCall(() => rm(path, { recursive: true, force: true }));
+  }
+});
 
 const PI_DIALOG_METHODS = ["confirm", "select", "input", "editor"];
 
@@ -858,8 +877,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const modelId = getString(model, "id");
       if (getString(live, "sessionFile") !== threadId || !provider || !modelId) return null;
       const thinkingLevel = getString(live, "thinkingLevel");
+      const session = yield* providerCall(() => stat(threadId));
+      if (session.size > PI_PROMPT_SUGGESTION_MAX_SESSION_BYTES) return null;
+      yield* removeStaleSuggestionFolders().pipe(Effect.ignore);
       const folder = yield* Effect.acquireRelease(
-        providerCall(() => mkdtemp(join(tmpdir(), "openbot-pi-suggestion-"))),
+        providerCall(() => mkdtemp(join(tmpdir(), PI_PROMPT_SUGGESTION_FOLDER_PREFIX))),
         (path) => providerCall(() => rm(path, { recursive: true, force: true })).pipe(Effect.ignore),
       );
       const bytes = yield* providerCall(() => readFile(threadId));

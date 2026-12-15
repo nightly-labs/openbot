@@ -551,8 +551,9 @@ const PROMPT_SUGGESTIONS_UPDATE = "prompt_suggestions_update";
 function promptSuggestionText(update: DynamicRecord | null): string | null {
   for (const suggestion of getArray(update, "suggestions")) {
     const blocks = getArray(suggestion, "prompt");
-    if (blocks.length === 0 || !blocks.every((block) => getString(block, "type") === "text")) continue;
-    return blocks.map((block) => getString(block, "text") ?? "").join("");
+    if (!blocks.every((block) => getString(block, "type") === "text")) continue;
+    const text = blocks.map((block) => getString(block, "text") ?? "").join("");
+    if (text.trim()) return text;
   }
   return null;
 }
