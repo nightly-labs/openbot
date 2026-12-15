@@ -1236,11 +1236,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Añadido",
   "mobile.server.connectors.whatsapp.requestsTitle": "Solicitudes para {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Estas personas escribieron al número y recibieron un código. Aprueba a una persona solo si te dio el mismo código.",
+    "Estas personas escribieron al número y recibieron un código. Aprueba a una persona solo si te dio el mismo código. Si rechazas una solicitud, la persona puede volver a escribir para recibir un código nuevo.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "No hay solicitudes.",
   "mobile.server.connectors.whatsapp.requestDetail": "Código {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Aprobar",
   "mobile.server.connectors.whatsapp.deny": "Rechazar",
+  "mobile.server.connectors.whatsapp.denied": "Solicitud de {name} rechazada",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Si esta persona vuelve a escribir, aquí aparecerá una nueva solicitud.",
   "mobile.server.settings.providers": "Proveedores",
   "mobile.server.settings.providersConnected": { one: "{count} conectado", other: "{count} conectados" },
   "mobile.server.providers.description": "Los proveedores de IA del equipo que ejecuta este servidor.",

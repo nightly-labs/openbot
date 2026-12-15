@@ -438,11 +438,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "已新增",
   "connector.whatsapp.requestsTitle": "{number} 的請求",
   "connector.whatsapp.requestsDescription":
-    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。",
+    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。拒絕請求後，對方可以再次發訊息來取得新程式碼。",
   "connector.whatsapp.requestsEmpty": "沒有請求。",
   "connector.whatsapp.requestDetail": "程式碼 {code} · {number}",
   "connector.whatsapp.approve": "批准",
   "connector.whatsapp.deny": "拒絕",
+  "connector.whatsapp.deniedToast": "已拒絕 {name} 的請求",
+  "connector.whatsapp.deniedToastDetail": "如果對方再次發訊息，這裡會顯示新的請求。",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "透過服務帳戶與 OpenBot 共享一個專用的 1Password 保管庫，讓助手可以在 OpenBot 瀏覽器中登入網站。",

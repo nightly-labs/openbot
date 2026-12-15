@@ -1129,11 +1129,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "已添加",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} 的请求",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。",
+    "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。拒绝请求后，对方可以再次发消息来获取新代码。",
   "mobile.server.connectors.whatsapp.requestsEmpty": "没有请求。",
   "mobile.server.connectors.whatsapp.requestDetail": "代码 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "批准",
   "mobile.server.connectors.whatsapp.deny": "拒绝",
+  "mobile.server.connectors.whatsapp.denied": "已拒绝 {name} 的请求",
+  "mobile.server.connectors.whatsapp.deniedDetail": "如果对方再次发消息，这里会显示新的请求。",
   "mobile.server.settings.providers": "服务商",
   "mobile.server.settings.providersConnected": {
     other: "{count} 个已连接",

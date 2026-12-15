@@ -1231,11 +1231,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Aggiunto",
   "mobile.server.connectors.whatsapp.requestsTitle": "Richieste per {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice.",
+    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice. Se rifiuti una richiesta, la persona può scrivere di nuovo per ricevere un nuovo codice.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Nessuna richiesta.",
   "mobile.server.connectors.whatsapp.requestDetail": "Codice {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Approva",
   "mobile.server.connectors.whatsapp.deny": "Rifiuta",
+  "mobile.server.connectors.whatsapp.denied": "Richiesta di {name} rifiutata",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Se questa persona scrive di nuovo, qui comparirà una nuova richiesta.",
   "mobile.server.settings.providers": "Provider",
   "mobile.server.settings.providersConnected": { one: "{count} connesso", other: "{count} connessi" },
   "mobile.server.providers.description": "I provider di IA del computer su cui gira questo server.",

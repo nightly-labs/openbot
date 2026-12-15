@@ -1131,11 +1131,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "已新增",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} 的請求",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。",
+    "這些人給該號碼發了訊息並收到了程式碼。只有當對方給你的程式碼相同時才批准。拒絕請求後，對方可以再次發訊息來取得新程式碼。",
   "mobile.server.connectors.whatsapp.requestsEmpty": "沒有請求。",
   "mobile.server.connectors.whatsapp.requestDetail": "程式碼 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "批准",
   "mobile.server.connectors.whatsapp.deny": "拒絕",
+  "mobile.server.connectors.whatsapp.denied": "已拒絕 {name} 的請求",
+  "mobile.server.connectors.whatsapp.deniedDetail": "如果對方再次發訊息，這裡會顯示新的請求。",
   "mobile.server.settings.providers": "供應商",
   "mobile.server.settings.providersConnected": {
     other: "{count} 個已連線",

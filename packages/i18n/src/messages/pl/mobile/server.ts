@@ -1338,11 +1338,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Dodano",
   "mobile.server.connectors.whatsapp.requestsTitle": "Prośby do numeru {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod.",
+    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod. Gdy odrzucisz prośbę, ta osoba może napisać ponownie i dostać nowy kod.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Brak próśb.",
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Zatwierdź",
   "mobile.server.connectors.whatsapp.deny": "Odrzuć",
+  "mobile.server.connectors.whatsapp.denied": "Odrzucono prośbę od {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Jeśli ta osoba napisze ponownie, pojawi się tu nowa prośba.",
   "mobile.server.settings.providers": "Dostawcy",
   "mobile.server.settings.providersConnected": {
     one: "{count} połączony",
