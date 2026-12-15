@@ -598,6 +598,11 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "Tarayıcıda işleminiz bekleniyor",
   "mobile.chat.activity.responding": "Yanıtlıyor…",
   "mobile.chat.activity.thinking": "Düşünüyor",
+  "mobile.chat.activity.waitingForProvider": "{provider} bekleniyor…",
+  "mobile.chat.providerSilent": {
+    one: "{provider} {count} dakikadır bir şey göndermedi.",
+    other: "{provider} {count} dakikadır bir şey göndermedi.",
+  },
   "mobile.chat.thinking.titleLive": "Düşünüyor",
   "mobile.chat.thinking.titleDone": "{duration} düşündü",
   "mobile.chat.thinking.summary": "{duration} düşündü · {steps}",

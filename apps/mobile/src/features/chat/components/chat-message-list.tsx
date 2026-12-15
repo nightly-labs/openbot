@@ -130,7 +130,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X, lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
-import { CirclePause, CircleX, CornerUpRight, GitFork, MessageCircleX } from "@/shared/ui/icons";
+import { CirclePause, CircleX, CornerUpRight, GitFork, MessageCircleX, TriangleAlert } from "@/shared/ui/icons";
 import { type BubbleTone, bubbleTone } from "../model/bubble-tone";
 import { preloadChatMarkdown } from "../model/chat-markdown-parser";
 import { mentionDraft } from "../model/chat-mentions";
@@ -173,6 +173,7 @@ import { ChatVideoGeneration } from "./chat-video-generation";
 import { HistoryShownContext } from "./use-history-shown";
 import { KeptOpenContext } from "./use-kept-open";
 import { PreviewListContext } from "./use-list-settled";
+import { turnUpdateKey, useProviderSilentMinutes } from "./use-provider-silence";
 import { useReplyHaptics } from "./use-reply-haptics";
 
 const TAP_SLOP = 10;
@@ -1685,6 +1686,20 @@ function ReplyStoppedNotice({ onKeepWorking }: { onKeepWorking: (() => void) | u
   );
 }
 
+function ProviderSilenceNotice({ provider, minutes }: { provider: string; minutes: number }) {
+  const { t } = useText();
+  return (
+    <View className="pb-3">
+      <ChatAgentNotice
+        icon={TriangleAlert}
+        tone="warning"
+        text={t("mobile.chat.providerSilent", { provider, count: minutes })}
+        alert
+      />
+    </View>
+  );
+}
+
 function NoAnswerNotice({ text }: { text: string }) {
   const { sourceText } = useText();
   return <ChatAgentNotice icon={MessageCircleX} tone="muted" text={sourceText(text)} />;
@@ -2360,6 +2375,24 @@ export const ChatMessageList = memo(function ChatMessageList({
     ],
   );
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
+  const silenceProvider = target.kind === "agent" ? agentsById.get(target.id)?.provider : undefined;
+  const silenceTurnId = activity?.turnId ?? activeTurnId;
+  const watchesProvider =
+    silenceProvider !== undefined &&
+    silenceTurnId !== null &&
+    online &&
+    appActive &&
+    historyState === "ready" &&
+    activity?.phase !== "waiting" &&
+    !activity?.running &&
+    approvals.length === 0 &&
+    browserRequests.length === 0 &&
+    !messages.some((message) => message.kind === "compaction" && message.status === "running");
+  const providerSilentMinutes = useProviderSilentMinutes(
+    watchesProvider ? turnUpdateKey(messages, [silenceTurnId, activity?.phase, activity?.detail]) : null,
+  );
+  const silentProviderName =
+    providerSilentMinutes !== null && silenceProvider ? agentProviderName(silenceProvider) : null;
   const activitySpec = (activity?: MobileAgentActivity): ChatActivitySpec | null => {
     const latestThinking = messages.findLast(
       (message) => message.kind === "thinking" && message.turnId === (activity?.turnId ?? activeTurnId),
@@ -2394,15 +2427,17 @@ export const ChatMessageList = memo(function ChatMessageList({
                   browserRequests.some((request) => request.agentId === (activity.agentId ?? target.id))
                 ? t("mobile.chat.activity.waitingForBrowser")
                 : t("mobile.chat.activity.waitingOnDesktop")
-          : thinkingDetail
-            ? thinkingDetail
-            : activity?.phase === "responding"
-              ? t("mobile.chat.activity.responding")
-              : activity?.detail
-                ? activityLine(sourceText(activity.detail))
-                : replying
-                  ? t("mobile.chat.activity.responding")
-                  : t("mobile.chat.activity.thinking");
+          : silentProviderName
+            ? t("mobile.chat.activity.waitingForProvider", { provider: silentProviderName })
+            : thinkingDetail
+              ? thinkingDetail
+              : activity?.phase === "responding"
+                ? t("mobile.chat.activity.responding")
+                : activity?.detail
+                  ? activityLine(sourceText(activity.detail))
+                  : replying
+                    ? t("mobile.chat.activity.responding")
+                    : t("mobile.chat.activity.thinking");
     const activityAgent = activity?.agentId
       ? agentsById.get(activity.agentId)
       : target.kind === "agent"
@@ -2425,7 +2460,8 @@ export const ChatMessageList = memo(function ChatMessageList({
         motion.historyVisible &&
         motion.responseVisible &&
         !reducedMotion &&
-        activity?.phase !== "waiting",
+        activity?.phase !== "waiting" &&
+        !silentProviderName,
     };
   };
   const openTaggedTab = useTaggedTabOpener(target.serverId);
@@ -2641,6 +2677,9 @@ export const ChatMessageList = memo(function ChatMessageList({
           />
         ))}
       </Animated.View>
+      {silentProviderName && providerSilentMinutes !== null ? (
+        <ProviderSilenceNotice provider={silentProviderName} minutes={providerSilentMinutes} />
+      ) : null}
       {activityAccessory}
       {onRespondApproval && approvals.length ? (
         <View className="gap-3 pb-3">

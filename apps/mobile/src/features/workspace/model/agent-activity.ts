@@ -15,6 +15,7 @@ export interface MobileAgentActivity {
   phase: "working" | "responding" | "waiting";
   detail: string | null;
   reason?: MobileAgentWaitReason;
+  running?: true;
 }
 
 export type MobileAgentActivities = Record<string, MobileAgentActivity>;
@@ -46,7 +47,8 @@ function sameActivity(left: MobileAgentActivity | undefined, right: MobileAgentA
     left.threadId === right.threadId &&
     left.phase === right.phase &&
     left.detail === right.detail &&
-    left.reason === right.reason
+    left.reason === right.reason &&
+    left.running === right.running
   );
 }
 
@@ -128,12 +130,14 @@ export function reduceAgentActivity(
     const responding = event.type === "conversation-delta" && event.itemType !== "commentary";
     if (responding && previous?.turnId === event.turnId && previous.phase === "responding") return current;
     if (event.type === "conversation-delta" && !responding && previous?.turnId === event.turnId) return current;
+    const sameTurn = previous?.turnId === event.turnId;
+    const running = event.type === "turn-progress" ? event.running === true : sameTurn && previous.running === true;
     return withActivity(current, event.agentId, {
       turnId: event.turnId,
       threadId: event.threadId,
       phase: responding ? "responding" : "working",
-      detail:
-        event.type === "turn-progress" ? event.detail : previous?.turnId === event.turnId ? previous.detail : null,
+      detail: event.type === "turn-progress" ? event.detail : sameTurn ? previous.detail : null,
+      ...(running ? { running: true } : {}),
     });
   }
   if (event.type === "conversation") {
@@ -163,6 +167,7 @@ export function reduceAgentActivity(
       phase: responding ? "responding" : (kept?.phase ?? "working"),
       detail: kept?.detail ?? null,
       ...(!responding && kept?.reason ? { reason: kept.reason } : {}),
+      ...(kept?.running ? { running: true } : {}),
     });
   }
   if (event.type === "turn-completed") {

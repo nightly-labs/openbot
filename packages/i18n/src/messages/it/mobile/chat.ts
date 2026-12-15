@@ -611,6 +611,11 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "In attesa di te nel browser",
   "mobile.chat.activity.responding": "Sta rispondendo…",
   "mobile.chat.activity.thinking": "Sta pensando…",
+  "mobile.chat.activity.waitingForProvider": "In attesa di {provider}…",
+  "mobile.chat.providerSilent": {
+    one: "{provider} non invia nulla da {count} minuto.",
+    other: "{provider} non invia nulla da {count} minuti.",
+  },
   "mobile.chat.thinking.titleLive": "Sta pensando",
   "mobile.chat.thinking.titleDone": "Ha pensato per {duration}",
   "mobile.chat.thinking.summary": "Ha pensato per {duration} · {steps}",

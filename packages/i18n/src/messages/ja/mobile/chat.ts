@@ -597,6 +597,10 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "ブラウザーでの操作を待っています",
   "mobile.chat.activity.responding": "応答中…",
   "mobile.chat.activity.thinking": "考え中…",
+  "mobile.chat.activity.waitingForProvider": "{provider} を待っています…",
+  "mobile.chat.providerSilent": {
+    other: "{provider} からの更新が {count} 分間ありません。",
+  },
   "mobile.chat.thinking.titleLive": "思考中",
   "mobile.chat.thinking.titleDone": "{duration}思考",
   "mobile.chat.thinking.summary": "{duration}思考 · {steps}",
