@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { vaultPrimaryWebsite } from "@openbot/contracts/vault-website";
 import { Effect } from "effect";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
@@ -176,6 +177,34 @@ try {
     const after = (await loginsFor("https://single.example.ca")) ?? [];
     assert.equal(after.length, before.length + 1);
     for (const login of before) assert.equal(await passwordFor(login.id, "https://single.example.ca"), SINGLE_PASSWORD);
+  });
+
+  await step("the Vault list names a list login by its first web address", async () => {
+    await Effect.runPromise(
+      vault.save({
+        kind: "login",
+        id: null,
+        website: "https://legacy.example.it,androidapp://it.example.legacy",
+        username: "legacy-user",
+        notes: "",
+        password: LIST_SAVE_PASSWORD,
+      }),
+    );
+    const websites = vault
+      .state()
+      .items.flatMap((item) => (item.kind === "login" ? [item.website] : []))
+      .map(vaultPrimaryWebsite);
+    for (const name of [
+      "https://legacy.example.it",
+      "https://example.com",
+      "https://appfirst.example.se",
+      "https://signin.example.co.uk/login",
+    ])
+      assert.ok(websites.includes(name), `no login is named ${name}`);
+    assert.ok(websites.includes("https://plain.example.io"));
+    assert.ok(websites.includes("https://path.example.org/a,other.example.net"));
+    assert.ok(!websites.some((name) => name.includes("androidapp")), "a login is named by an app address");
+    return { names: websites.length };
   });
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);

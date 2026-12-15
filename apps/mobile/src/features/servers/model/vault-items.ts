@@ -9,11 +9,12 @@ import {
   type VaultLoginSummary,
   type VaultSaveInput,
 } from "@openbot/contracts/ipc";
+import { vaultPrimaryWebsite } from "@openbot/contracts/vault-website";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import type { MobileText } from "@/shared/lib/text";
 
 export function vaultLoginTitle(login: Pick<VaultLoginSummary, "website">): string {
-  const website = login.website.trim();
+  const website = vaultPrimaryWebsite(login.website);
   try {
     return new URL(website.includes("://") ? website : `https://${website}`).hostname || website;
   } catch {

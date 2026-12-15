@@ -26,6 +26,7 @@ import {
   twoStepKeySecret,
   twoStepRemainingMs,
 } from "@openbot/contracts/two-step-code";
+import { vaultWebsiteAddresses as websiteAddresses } from "@openbot/contracts/vault-website";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
@@ -84,31 +85,6 @@ function registerSecrets(record: VaultRecord): void {
 
 function makeCode(key: TwoStepKey, at: number): Effect.Effect<string, PasswordVaultError> {
   return Effect.tryPromise({ try: () => twoStepCode(key, at), catch: (cause) => new PasswordVaultError({ cause }) });
-}
-
-const ADDRESS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
-const NEXT_ADDRESS = /,\s*(?=[a-z][a-z0-9+.-]*:\/\/)/iu;
-
-function addressEnd(tail: string): number {
-  const hostEnd = tail.search(/[/?#,]/u);
-  return hostEnd >= 0 && tail[hostEnd] === "," ? hostEnd : tail.search(NEXT_ADDRESS);
-}
-
-function websiteAddresses(website: string): string[] {
-  const addresses: string[] = [];
-  let rest = website.trim();
-  while (rest) {
-    const start = ADDRESS_SCHEME.exec(rest)?.[0].length ?? 0;
-    const end = addressEnd(rest.slice(start));
-    if (end < 0) {
-      addresses.push(rest);
-      break;
-    }
-    const address = rest.slice(0, start + end).trim();
-    if (address) addresses.push(address);
-    rest = rest.slice(start + end + 1).trim();
-  }
-  return addresses;
 }
 
 function isWebAddress(address: string): boolean {
