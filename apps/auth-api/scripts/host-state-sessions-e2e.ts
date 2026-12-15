@@ -47,6 +47,7 @@ interface ProbeResult {
   hostD1: D1Call[];
   hostDisplay: boolean;
   hostDbRows?: { hosts: number; memberships: number; sessions: number };
+  listingCalls?: { reads: number; fills: number };
 }
 
 function tokenHash(token: string): string {
@@ -130,12 +131,21 @@ function caller(worker: Unstable_DevWorker, clock: { now: number }) {
     failInvalidate = false,
     laggingReplica = false,
     hostReads = false,
+    listings = false,
   ): Promise<ProbeResult> => {
     const response = await worker.fetch("http://probe.test/", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica, hostReads },
+        options: {
+          mode,
+          broken,
+          clock: clock.now,
+          failInvalidate,
+          laggingReplica,
+          hostReads,
+          ...(listings ? { listings: "d1" } : {}),
+        },
         request,
       }),
     });
@@ -840,6 +850,34 @@ try {
       listingReadsBefore: listingReads(listedBeforeEnd),
       listingReadsAfter: listingReads(listedAfterEnd),
       endedOpen: listerOpen.open ?? null,
+    },
+  );
+
+  const listFromD1 = () => call("read", { op: "list-hosts", userId: LISTER }, false, false, false, false, true);
+  const objectListings = (result: ProbeResult) => result.listingCalls ?? { reads: -1, fills: -1 };
+  const copiedList = await listHosts("read");
+  const d1List = await listFromD1();
+  const offList = await listHosts("off");
+  const d1LicenseChange = await call("read", { op: "license-changed", ownerUserId: OWNER.id, users: 5 });
+  const d1ListAfter = await listFromD1();
+  const offListAfter = await listHosts("off");
+  check(
+    "flag read with HOST_LIST_LISTINGS d1: the host list equals flag off, makes no HostState listing read or fill, and shows a license change at once",
+    d1List.ok &&
+      same(offList, d1List) &&
+      objectListings(copiedList).reads > 0 &&
+      objectListings(d1List).reads === 0 &&
+      objectListings(d1List).fills === 0 &&
+      d1LicenseChange.ok &&
+      same(offListAfter, d1ListAfter) &&
+      objectListings(d1ListAfter).reads === 0 &&
+      JSON.stringify(limits(d1List)) !== JSON.stringify(limits(d1ListAfter)),
+    {
+      copiedListing: objectListings(copiedList),
+      d1Listing: objectListings(d1List),
+      d1ListingAfter: objectListings(d1ListAfter),
+      limitsBefore: limits(d1List),
+      limitsAfter: limits(d1ListAfter),
     },
   );
 } finally {

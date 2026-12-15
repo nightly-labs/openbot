@@ -47,7 +47,7 @@ The object also keeps the host presence sockets and the table
 | --- | --- | --- | --- |
 | `v1:credential` | 1 | Host row: token hash, `auth_epoch`, owner, device key, `signal_home`, name, logo | `authenticateHost`, `assertHostCredential`, host claims in validate-batch |
 | `v1:session:<id>` | 2 | Session, membership and host columns, and `auth_live` (the sign-in session was live at `checked_at`) | `validateResumeClaims`, validate-batch, `sessionOpen` |
-| `v1:listing` | 3 | Key handovers, owner licenses, custom member limit, plan entitlements (the 4 JSON parts of `listHosts`) | `GET /v2/remote/hosts/` |
+| `v1:listing` | 3 | Key handovers, owner licenses, custom member limit, plan entitlements (the 4 JSON parts of `listHosts`) | `GET /v2/remote/hosts/`, only when `HOST_LIST_LISTINGS` is not `d1` |
 | `v1:bookmark` | 4 | The newest D1 bookmark of the last fill | Each refill of the other keys |
 
 The session ticket routes (`POST /v2/remote/sessions/<id>/ticket` and the browser ticket route) do not
@@ -62,6 +62,14 @@ pending incoming owner transfers in the same statement (a `json_group_array` col
 the host list and its transfers cost 1 D1 query, not 2. The transfers have the same staleness as the
 host rows: replica lag at the client bookmark. `GET /v2/remote/owner-transfers` keeps its own query
 for older clients.
+
+With `HOST_LIST_LISTINGS` set to `d1` (production from 2026-12-15), the host list in read mode does
+not read or fill `v1:listing`. It reads the listing columns in the same D1 statement as the host
+rows (`LISTED_HOSTS_SQL`), plus 1 payments query, as before the object. Before, each list made 1
+object request for each listed host, and a fill for each host with no fresh copy. The `AccountLive`
+host list copy ([Host list copy](account-live.md#host-list-copy)) keeps these D1 reads rare. The
+ticket, session and credential copies do not change. `bun run test:host-state-sessions` shows that
+the list equals flag off, makes 0 listing reads and fills, and shows a license change at once.
 
 ## Fill and invalidation
 

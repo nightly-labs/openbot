@@ -96,7 +96,10 @@ interface ProbeOptions {
   failInvalidate?: boolean;
   laggingReplica?: boolean;
   hostReads?: boolean;
+  listings?: "d1";
 }
+
+const listingCalls = { reads: 0, fills: 0 };
 
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
 
@@ -246,10 +249,26 @@ function hostStateBinding(env: ProbeEnv, options: ProbeOptions) {
   return env.HOST_STATE;
 }
 
+function countedListings(store: HostStateStore): HostStateStore {
+  return {
+    ...store,
+    read: (hostId, query) => {
+      if (query.listing) listingCalls.reads += 1;
+      return store.read(hostId, query);
+    },
+    fill: (hostId, generation, now, entries) => {
+      if (entries.listing) listingCalls.fills += 1;
+      return store.fill(hostId, generation, now, entries);
+    },
+  };
+}
+
 function probeHostState(env: ProbeEnv, options: ProbeOptions): HostStateStore | null {
   const store = hostStateStore(hostStateBinding(env, options), options.mode);
-  if (!store || !options.failInvalidate) return store;
-  return { ...store, invalidate: () => Effect.succeed(false) };
+  if (!store) return store;
+  const counted = countedListings(store);
+  if (!options.failInvalidate) return counted;
+  return { ...counted, invalidate: () => Effect.succeed(false) };
 }
 
 async function pendingRetries(env: ProbeEnv, hostId?: string): Promise<number> {
@@ -433,6 +452,8 @@ export default {
     const deferred: Promise<void>[] = [];
     if (hostReads) setD1SplitDefer((work) => deferred.push(work));
     hostCalls.length = 0;
+    listingCalls.reads = 0;
+    listingCalls.fills = 0;
     const hostDisplay = hostReads
       ? hostD1DisplayReads({ DB: database, HOST_DB: hostReads, HOST_D1_MODE: "read" }) !== database
       : false;
@@ -446,6 +467,7 @@ export default {
         ...(hostState ? { HOST_STATE: hostState } : {}),
         HOST_STATE_MODE: body.options.mode,
         ...(hostReads ? { HOST_DB: hostReads, HOST_D1_MODE: "read" } : {}),
+        ...(body.options.listings ? { HOST_LIST_LISTINGS: body.options.listings } : {}),
       },
       {
         now: () => body.options.clock,
@@ -457,6 +479,13 @@ export default {
     );
     const result = await run(plane, body.request, env, body.options, database);
     await Promise.all(deferred);
-    return Response.json({ ...result, d1: calls, hostD1: [...hostCalls], hostDisplay, rowsRead: count.rowsRead });
+    return Response.json({
+      ...result,
+      d1: calls,
+      hostD1: [...hostCalls],
+      hostDisplay,
+      rowsRead: count.rowsRead,
+      listingCalls: { ...listingCalls },
+    });
   },
 };

@@ -2194,6 +2194,7 @@ class RemoteDependencies extends Context.Service<
     membershipTruth: MembershipTruth | null;
     authEventPush: boolean;
     hostListCopy: boolean;
+    hostListListings: boolean;
     serverWallets: ServerWalletCache | null;
     tokenOwnerReads: boolean;
     addBackCuts: ReadonlySet<TruthAddBackCut>;
@@ -2265,6 +2266,7 @@ export class RemoteControlPlane {
       | "TRUTH_ADD_BACK_CUTS"
       | "HOST_DB"
       | "HOST_D1_MODE"
+      | "HOST_LIST_LISTINGS"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -2370,6 +2372,7 @@ export class RemoteControlPlane {
       membershipTruth: memberships,
       authEventPush: authEventPushMode(bindings) === "on",
       hostListCopy: hostListCopyOn(bindings),
+      hostListListings: bindings.HOST_LIST_LISTINGS?.trim() === "d1",
       serverWallets: serverWalletCache(bindings),
       tokenOwnerReads: tokenOwnerReadsOn(bindings),
       addBackCuts: truthAddBackCuts(bindings),
@@ -2761,6 +2764,8 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, userId: string) {
       const dependencies = yield* RemoteDependencies;
       if (dependencies.hostState?.mode === "read") {
+        if (dependencies.hostListListings)
+          return listedHosts(yield* memberHostRows(dependencies, userId), dependencies.now());
         return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
       }
       const replica = yield* memberHostRows(listedHostDatabases(dependencies, "replica"), userId);
@@ -2777,6 +2782,18 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser) {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
+      if (dependencies.hostState?.mode === "read" && dependencies.hostListListings) {
+        const listed = yield* hostsWithIncomingTransfers<ListedHostSourceRow>(
+          dependencies,
+          LISTED_HOSTS_SQL,
+          user,
+          now,
+        );
+        return {
+          hosts: listedHosts(yield* withHostListings(dependencies.database, listed.hosts), now),
+          pendingIncomingTransfers: listed.transfers,
+        };
+      }
       if (dependencies.hostState?.mode === "read") {
         const copied = yield* hostsWithIncomingTransfers<CopiedHostRow>(dependencies, COPIED_HOSTS_SQL, user, now);
         return {
