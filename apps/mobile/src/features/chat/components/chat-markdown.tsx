@@ -8,7 +8,11 @@ import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
+import {
+  isWordStarEmphasis,
+  markdownInlinePlainText,
+  markdownInlineTokensText,
+} from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -731,8 +735,10 @@ const TABLE_COLUMN_MIN_WIDTH = 56;
 const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
-const TABLE_WORD_CHARACTER_WIDTH = 0.76;
-const TABLE_WORD_BREAK = /[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+/u;
+const TABLE_WORD_CAPITAL_WIDTH = 0.9;
+const TABLE_WORD_LETTER_WIDTH = 0.7;
+const TABLE_WORD_CAPITAL = /\p{Lu}/u;
+const TABLE_WORD_BREAK = /(?:[^\S  ]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}])+/u;
 const TABLE_INSET = 3;
 const CHAT_CHART_HEIGHT = 240;
 
@@ -740,9 +746,16 @@ function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
 }
 
-function longestTableWord(cellText: string): number {
-  const shown = decodeHtmlEntities(markdownInlinePlainText(cellText));
-  return Math.max(0, ...shown.split(TABLE_WORD_BREAK).map((word) => graphemes(word).length));
+function tableWordEms(word: string): number {
+  return graphemes(word).reduce(
+    (total, letter) => total + (TABLE_WORD_CAPITAL.test(letter) ? TABLE_WORD_CAPITAL_WIDTH : TABLE_WORD_LETTER_WIDTH),
+    0,
+  );
+}
+
+function longestTableWordEms(cell: Tokens.TableCell | undefined): number {
+  const shown = decodeHtmlEntities(markdownInlineTokensText(cell?.tokens ?? []));
+  return Math.max(0, ...shown.split(TABLE_WORD_BREAK).map(tableWordEms));
 }
 
 function useTableCardColor(presentation: TextPresentation): string {
@@ -777,23 +790,22 @@ function MarkdownTable({
   const [headerHeight, setHeaderHeight] = useState(0);
   const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
   const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
-  const wordCharacterWidth = letterSize * TABLE_WORD_CHARACTER_WIDTH;
   const contentWidths = useMemo(
     () =>
       token.header.map((_, column) => {
-        const cellTexts = [token.header, ...token.rows].map((row) => row[column]?.text ?? "");
-        const longest = Math.max(...cellTexts.map((text) => graphemes(decodeHtmlEntities(text)).length));
-        const longestWord = Math.max(...cellTexts.map(longestTableWord));
+        const cells = [token.header, ...token.rows].map((row) => row[column]);
+        const longest = Math.max(...cells.map((cell) => graphemes(decodeHtmlEntities(cell?.text ?? "")).length));
+        const longestWordEms = Math.max(...cells.map(longestTableWordEms));
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
           Math.max(
             TABLE_COLUMN_MIN_WIDTH,
             longest * characterWidth + TABLE_CELL_PADDING,
-            longestWord * wordCharacterWidth + TABLE_CELL_PADDING,
+            longestWordEms * letterSize + TABLE_CELL_PADDING,
           ),
         );
       }),
-    [token, characterWidth, wordCharacterWidth],
+    [token, characterWidth, letterSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
