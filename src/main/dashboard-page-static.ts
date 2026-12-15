@@ -332,22 +332,41 @@ function markdownBody(title: string, markdown: string, meta: string): string {
 
 const SHARE_DESCRIPTION_LENGTH = 200;
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+function decodedEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));/gu, (entity, decimal, hex, name) => {
+    const named = name === undefined ? undefined : NAMED_ENTITIES[name];
+    if (named !== undefined) return named;
+    const code = decimal === undefined ? (hex === undefined ? Number.NaN : Number.parseInt(hex, 16)) : Number(decimal);
+    return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
 function inlinePlainText(tokens: readonly Token[]): string {
   return tokens
     .map((token) => {
+      if (token.type === "image" || token.type === "html" || isActionLink(token)) return "";
       if ("tokens" in token && Array.isArray(token.tokens)) return inlinePlainText(token.tokens);
       if (token.type === "br") return " ";
-      if (token.type === "image" || token.type === "html") return "";
-      return "text" in token && typeof token.text === "string" ? token.text : "";
+      return "text" in token && typeof token.text === "string" ? decodedEntities(token.text) : "";
     })
     .join("");
 }
 
 function shortened(text: string, length: number): string {
-  if (text.length <= length) return text;
-  const cut = text.slice(0, length - 1);
+  const characters = Array.from(text);
+  if (characters.length <= length) return text;
+  const cut = characters.slice(0, length - 1).join("");
   const wordEnd = cut.lastIndexOf(" ");
-  return `${(wordEnd > length / 2 ? cut.slice(0, wordEnd) : cut).trimEnd()}…`;
+  return `${(wordEnd > cut.length / 2 ? cut.slice(0, wordEnd) : cut).trimEnd()}…`;
 }
 
 function shareDescription(title: string, markdown: string): string | null {
