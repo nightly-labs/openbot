@@ -15,6 +15,7 @@ export {
   withHourCycle,
 } from "./locale";
 export { loadLocale, localeLoaded } from "./locale-loading";
+export { mcpApprovalFields, mcpLabel } from "./mcp-approval";
 export {
   createTranslate,
   type Message,

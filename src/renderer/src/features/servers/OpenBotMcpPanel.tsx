@@ -1,6 +1,6 @@
 import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, mcpApprovalFields, mcpLabel } from "@openbot/i18n";
 import {
   Alert,
   AlertContent,
@@ -20,7 +20,7 @@ import {
   SettingsSection,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createStore, For, onSettled, Show } from "solid-js";
+import { createMemo, createStore, For, onSettled, Show } from "solid-js";
 
 export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp">;
 
@@ -192,6 +192,18 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       </Field>
     );
   }
+  const actionLabel = (action: string) => (action === "create_agent" ? t("agent.setup.create") : mcpLabel(action));
+  const reviewFields = (summary: string) =>
+    mcpApprovalFields(summary, {
+      name: t("agentSettings.name"),
+      title: t("agentSettings.agentTitle"),
+      description: t("agentSettings.description"),
+      text: t("workflow.output.message"),
+      fileSize: (bytes) => format.fileSize(bytes),
+      files: t("prompt.approval.files"),
+      on: t("server.companySignIn.badgeOn"),
+      off: t("server.companySignIn.badgeOff"),
+    });
   const transferValue = () => panel.state?.config ?? panel.state?.invite;
   const transferLabel = () => (panel.state?.config ? t("server.mcp.config") : t("server.mcp.link"));
   return (
@@ -231,7 +243,9 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                   <ItemTitle>{transferLabel()}</ItemTitle>
                   <ItemDescription>{t("server.mcp.private")}</ItemDescription>
                   <div class="company-sign-in-copy-row">
-                    <Input aria-label={transferLabel()} value={value} readonly />
+                    <Show when={panel.state?.invite}>
+                      <Input aria-label={transferLabel()} value={value} readonly />
+                    </Show>
                     <CopyButton value={value} size="sm" variant="outline" onCopyError={props.onCopyError} />
                   </div>
                 </ItemContent>
@@ -242,38 +256,57 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
         <Show when={panel.state?.approvals.length}>
           <ItemGroup class="settings-modal-card">
             <For each={panel.state?.approvals}>
-              {(item) => (
-                <Item>
-                  <ItemContent>
-                    <ItemTitle>
-                      {item.name} · {item.action}
-                    </ItemTitle>
-                    <ItemDescription class="mcp-approval-summary">{item.summary}</ItemDescription>
-                    <ItemDescription>
-                      {t("server.join.expires")} {date(item.expiresAt)}
-                    </ItemDescription>
-                    <ItemActions>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={panel.busy}
-                        onClick={() => void submit({ action: "decide", id: item.id, approved: false })}
+              {(item) => {
+                const fields = createMemo(() => reviewFields(item.summary));
+                return (
+                  <Item>
+                    <ItemContent>
+                      <ItemTitle>
+                        {item.name} · {actionLabel(item.action)}
+                      </ItemTitle>
+                      <Show
+                        when={fields()}
+                        fallback={<ItemDescription>{t("error.mcp.managementFailed")}</ItemDescription>}
                       >
-                        {t("server.computer.approve.deny")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={panel.busy}
-                        onClick={() => void submit({ action: "decide", id: item.id, approved: true })}
-                      >
-                        {t("workflow.approval.approve")}
-                      </Button>
-                    </ItemActions>
-                  </ItemContent>
-                </Item>
-              )}
+                        {(details) => (
+                          <dl class="mcp-approval-summary">
+                            <For each={details()}>
+                              {(field) => (
+                                <>
+                                  <dt>{field.label}</dt>
+                                  <dd dir="auto">{field.value}</dd>
+                                </>
+                              )}
+                            </For>
+                          </dl>
+                        )}
+                      </Show>
+                      <ItemDescription>
+                        {t("server.join.expires")} {date(item.expiresAt)}
+                      </ItemDescription>
+                      <ItemActions>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={panel.busy}
+                          onClick={() => void submit({ action: "decide", id: item.id, approved: false })}
+                        >
+                          {t("server.computer.approve.deny")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={panel.busy || !fields()}
+                          onClick={() => void submit({ action: "decide", id: item.id, approved: true })}
+                        >
+                          {t("workflow.approval.approve")}
+                        </Button>
+                      </ItemActions>
+                    </ItemContent>
+                  </Item>
+                );
+              }}
             </For>
           </ItemGroup>
         </Show>
@@ -521,10 +554,10 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                 <Item>
                   <ItemContent>
                     <ItemTitle>
-                      {item.name} · {item.action}
+                      {item.name} · {actionLabel(item.action)}
                     </ItemTitle>
                     <ItemDescription>
-                      {date(item.at)} · {item.outcome}
+                      {date(item.at)} · {mcpLabel(item.outcome)}
                     </ItemDescription>
                   </ItemContent>
                 </Item>

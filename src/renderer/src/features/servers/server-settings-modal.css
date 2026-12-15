@@ -681,6 +681,18 @@
 }
 
 .mcp-approval-summary {
-  white-space: pre-wrap;
+  display: grid;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  gap: var(--openbot-space-1) var(--openbot-space-4);
+  margin: var(--openbot-space-2) 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
   overflow-wrap: anywhere;
+}
+
+.mcp-approval-summary dd {
+  margin: 0;
+  color: var(--openbot-text-primary);
+  white-space: pre-wrap;
 }
