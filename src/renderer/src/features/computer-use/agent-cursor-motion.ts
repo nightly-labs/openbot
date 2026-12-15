@@ -19,8 +19,7 @@ const distance = (a: CursorPoint, b: CursorPoint) => Math.hypot(b.x - a.x, b.y -
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export const agentCursorMoveMs = (d: number) =>
-  Math.min(950, Math.max(160, 60 + 130 * Math.log2(d / TARGET_POINTS + 1)));
+const agentCursorMoveMs = (d: number) => Math.min(950, Math.max(160, 60 + 130 * Math.log2(d / TARGET_POINTS + 1)));
 
 function carriedVelocity(velocity: CursorPoint | undefined, d: number, durationMs: number): CursorPoint {
   if (!velocity) return { x: 0, y: 0 };
