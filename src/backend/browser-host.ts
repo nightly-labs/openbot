@@ -957,6 +957,7 @@ export class BrowserHost {
         (member) =>
           member.openedByPerson ||
           member.engine.dialog ||
+          member.engine.hasUploadDocuments() ||
           this.#teachRecordings.has(member.id) ||
           this.#takeoverSignInTabIds.has(member.id) ||
           this.#tabInUse(member),
@@ -987,14 +988,10 @@ export class BrowserHost {
     reason: Exclude<ClosedTabReason, "page">,
   ) {
     const unsentText = yield* this.#familyHoldsUnsentText(tab);
-    if (
-      unsentText ||
-      this.#tabs.get(tab.id) !== tab ||
-      tab.closing ||
-      this.#tabFamily(tab).some((member) => this.#tabInUse(member))
-    )
+    const family = this.#tabFamily(tab);
+    if (unsentText || this.#tabs.get(tab.id) !== tab || tab.closing || family.some((member) => this.#tabInUse(member)))
       return false;
-    this.#noteClosedTab(tab, reason);
+    for (const member of family) this.#noteClosedTab(member, reason);
     const result = yield* Effect.result(this.close(tab.id));
     if (Result.isSuccess(result)) return true;
     logger.warn("Unable to close an unused browser tab", { error: toLogValue(result.failure) });
@@ -1351,11 +1348,6 @@ export class BrowserHost {
     privateSession?: Session,
     firstLoadEnd: NavigationEnd = "load",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
-    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId))
-      yield* this.#makeRoom(ownerThreadId, ownerAgentId, openedBy);
-    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
-      return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
-    }
     if (this.#memoryLow()) {
       if (this.#ownedTabs(ownerThreadId, ownerAgentId).some((tab) => !tab.pendingRestore)) {
         return yield* browserFailure(new Error(sourceText("error.backend.browserLowMemory")));
@@ -1363,9 +1355,14 @@ export class BrowserHost {
       if (this.#memoryCritical()) return yield* browserFailure(new Error(sourceText("error.backend.browserNoMemory")));
     }
     const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
-    const previouslyFocused = focus ? null : this.#focusedContentsOutsideTabs();
     const tabSession = privateSession || !ownerAgentId ? undefined : yield* this.#agentTabSession(ownerAgentId);
     yield* this.#applyProfileProxy(tabSession);
+    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId))
+      yield* this.#makeRoom(ownerThreadId, ownerAgentId, openedBy);
+    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
+      return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
+    }
+    const previouslyFocused = focus ? null : this.#focusedContentsOutsideTabs();
     const tab = this.#createTab(
       randomUUID(),
       normalizedUrl,

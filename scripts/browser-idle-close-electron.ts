@@ -189,6 +189,10 @@ async function main(): Promise<void> {
     const roomAnswer = await call(limited, ROOM_THREAD_ID, "snapshot", { tabId: first, image: "never" });
     assert.match(text(roomAnswer), /make room for a new tab/u, "The agent got no reason for the tab-limit close.");
     recordCases("agent-learns-tab-limit-close");
+    const badOpen = await call(limited, ROOM_THREAD_ID, "open", { url: "ftp://example.invalid/file" });
+    assert(!badOpen.success, "The fixture opened a tab with a URL that the browser refuses.");
+    assert(isOpen(limited, second) && isOpen(limited, third), "A failed open closed a tab at the tab limit.");
+    recordCases("failed-open-at-limit-keeps-tabs");
     await assert.rejects(
       runCauseEffect(limited.open(`${origin}/person-at-limit`, ROOM_THREAD_ID, AGENT_ID)),
       "A tab that the person opened at the limit closed a tab of a running chat.",
