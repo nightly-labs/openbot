@@ -475,12 +475,19 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       state.devices.revokingSessionId = device.sessionId;
       state.devices.error = null;
     });
-    try {
-      await props.onRevokeMobileConnectedDevice(device.sessionId);
+    const revision = devicesRequestRevision;
+    const removeDevice = () =>
       setPanels((state) => {
         state.devices.devices = state.devices.devices.filter((candidate) => candidate.sessionId !== device.sessionId);
       });
+    try {
+      await props.onRevokeMobileConnectedDevice(device.sessionId);
+      removeDevice();
     } catch (error) {
+      if (await deviceGoneAfterFailedRevoke(device, revision)) {
+        removeDevice();
+        return;
+      }
       setPanels((state) => {
         const text = currentText();
         state.devices.error = text.errorMessage(error, text.t("settings.mobileConnect.error.disconnect"));
@@ -489,6 +496,19 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       setPanels((state) => {
         state.devices.revokingSessionId = null;
       });
+    }
+  }
+
+  async function deviceGoneAfterFailedRevoke(device: MobileConnectedDevice, revision: number): Promise<boolean> {
+    const list = props.onListMobileConnectedDevices;
+    if (!list) return false;
+    try {
+      const devices = await list();
+      return (
+        revision === devicesRequestRevision && !devices.some((candidate) => candidate.sessionId === device.sessionId)
+      );
+    } catch {
+      return false;
     }
   }
 
