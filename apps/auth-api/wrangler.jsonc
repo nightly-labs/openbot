@@ -86,7 +86,6 @@
     "HOST_TRUTH_READ_WAIT_MS": "50",
     "ACCOUNT_LIVE_TICKETS": "on",
     "HOST_LIST_COPY_MODE": "on",
-    "HOST_LIST_LISTINGS": "d1",
     "SESSION_START_TICKET": "off",
     "BILLING_D1_MODE": "write",
     "BILLING_D1_COMPARE_SAMPLE": "4",

@@ -96,7 +96,6 @@ interface ProbeOptions {
   failInvalidate?: boolean;
   laggingReplica?: boolean;
   hostReads?: boolean;
-  listings?: "d1";
 }
 
 const listingCalls = { reads: 0, fills: 0 };
@@ -467,7 +466,6 @@ export default {
         ...(hostState ? { HOST_STATE: hostState } : {}),
         HOST_STATE_MODE: body.options.mode,
         ...(hostReads ? { HOST_DB: hostReads, HOST_D1_MODE: "read" } : {}),
-        ...(body.options.listings ? { HOST_LIST_LISTINGS: body.options.listings } : {}),
       },
       {
         now: () => body.options.clock,

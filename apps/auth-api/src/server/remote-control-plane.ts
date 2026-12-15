@@ -1050,10 +1050,6 @@ const LISTED_HOSTS_SQL = `SELECT ${LISTED_HOST_COLUMNS},
          ${CUSTOM_SERVER_OFFER_COLUMNS}
        ${LISTED_HOST_SOURCE}`;
 
-const COPIED_HOSTS_SQL = `SELECT ${LISTED_HOST_COLUMNS},
-         ${CUSTOM_SERVER_OFFER_COLUMNS}
-       ${LISTED_HOST_SOURCE}`;
-
 type ListedHostRow = CopiedHostRow & HostStateListing;
 
 type ListedHostSourceRow = CopiedHostRow & HostListingSource;
@@ -2194,7 +2190,6 @@ class RemoteDependencies extends Context.Service<
     membershipTruth: MembershipTruth | null;
     authEventPush: boolean;
     hostListCopy: boolean;
-    hostListListings: boolean;
     serverWallets: ServerWalletCache | null;
     tokenOwnerReads: boolean;
     addBackCuts: ReadonlySet<TruthAddBackCut>;
@@ -2266,7 +2261,6 @@ export class RemoteControlPlane {
       | "TRUTH_ADD_BACK_CUTS"
       | "HOST_DB"
       | "HOST_D1_MODE"
-      | "HOST_LIST_LISTINGS"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -2372,7 +2366,6 @@ export class RemoteControlPlane {
       membershipTruth: memberships,
       authEventPush: authEventPushMode(bindings) === "on",
       hostListCopy: hostListCopyOn(bindings),
-      hostListListings: bindings.HOST_LIST_LISTINGS?.trim() === "d1",
       serverWallets: serverWalletCache(bindings),
       tokenOwnerReads: tokenOwnerReadsOn(bindings),
       addBackCuts: truthAddBackCuts(bindings),
@@ -2763,11 +2756,6 @@ export class RemoteControlPlane {
   readonly listHosts = Effect.fn("RemoteControlPlane.listHosts")(
     function* (this: RemoteControlPlane, userId: string) {
       const dependencies = yield* RemoteDependencies;
-      if (dependencies.hostState?.mode === "read") {
-        if (dependencies.hostListListings)
-          return listedHosts(yield* memberHostRows(dependencies, userId), dependencies.now());
-        return listedHosts(yield* this.#copiedHostList(userId), dependencies.now());
-      }
       const replica = yield* memberHostRows(listedHostDatabases(dependencies, "replica"), userId);
       const rows =
         replica.length > 0 || dependencies.hostTruthDatabase || replicaShowsClientWrites(dependencies.database)
@@ -2782,25 +2770,6 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, user: AuthUser) {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      if (dependencies.hostState?.mode === "read" && dependencies.hostListListings) {
-        const listed = yield* hostsWithIncomingTransfers<ListedHostSourceRow>(
-          dependencies,
-          LISTED_HOSTS_SQL,
-          user,
-          now,
-        );
-        return {
-          hosts: listedHosts(yield* withHostListings(dependencies.database, listed.hosts), now),
-          pendingIncomingTransfers: listed.transfers,
-        };
-      }
-      if (dependencies.hostState?.mode === "read") {
-        const copied = yield* hostsWithIncomingTransfers<CopiedHostRow>(dependencies, COPIED_HOSTS_SQL, user, now);
-        return {
-          hosts: listedHosts(yield* this.#withCopiedListings(copied.hosts), now),
-          pendingIncomingTransfers: copied.transfers,
-        };
-      }
       const replica = yield* hostsWithIncomingTransfers<ListedHostSourceRow>(
         listedHostDatabases(dependencies, "replica"),
         LISTED_HOSTS_SQL,
@@ -2843,64 +2812,6 @@ export class RemoteControlPlane {
             ? "same_user"
             : "other_user";
     dependencies.ticketTruth?.count(`register.membership_conflict.${kind}`, now);
-  });
-
-  readonly #copiedHostList = Effect.fn("RemoteControlPlane.copiedHostList")(function* (
-    this: RemoteControlPlane,
-    userId: string,
-  ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    const result = yield* remoteCall(() =>
-      dependencies.hosts.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
-    );
-    return yield* this.#withCopiedListings(result.results ?? []);
-  });
-
-  readonly #withCopiedListings = Effect.fn("RemoteControlPlane.withCopiedListings")(function* (
-    this: RemoteControlPlane,
-    rows: readonly CopiedHostRow[],
-  ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    if (rows.length === 0) return [];
-    const now = dependencies.now();
-    const requests = new Map(
-      rows.map((row) => [row.host_id, { credential: false, sessions: [], listing: true } satisfies HostCopyRequest]),
-    );
-    const copies = yield* this.#hostCopies(requests, now);
-    const listings = copies?.listings ?? new Map<string, HostStateListing>();
-    const missing = rows.filter((row) => !listings.has(row.host_id)).map((row) => row.host_id);
-    const read = missing.length === 0 ? [] : yield* this.#hostListings(missing);
-    for (const listing of read) listings.set(listing.host_id, listing);
-    return rows.flatMap((row) => {
-      const listing = listings.get(row.host_id);
-      return listing
-        ? [
-            {
-              ...row,
-              key_handovers: listing.key_handovers,
-              owner_licenses: listing.owner_licenses,
-              custom_member_limit: listing.custom_member_limit,
-              server_entitlements: listing.server_entitlements,
-            },
-          ]
-        : [];
-    });
-  });
-
-  readonly #hostListings = Effect.fn("RemoteControlPlane.hostListings")(function* (
-    this: RemoteControlPlane,
-    hostIds: readonly string[],
-  ): Effect.fn.Return<HostListingRow[], RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    const result = yield* remoteCall(() =>
-      readsFrom(dependencies.hosts, "primary")
-        .prepare(HOST_COPY_LISTINGS_SQL)
-        .bind(JSON.stringify(hostIds))
-        .all<HostListingSource>(),
-    );
-    const sources = result.results ?? [];
-    const payments = yield* hostPaymentRows(readsFrom(dependencies.database, "primary"), sources);
-    return sources.map((source) => ({ host_id: source.host_id, ...hostStateListing(source, payments) }));
   });
 
   readonly createInvite = Effect.fn("RemoteControlPlane.createInvite")(

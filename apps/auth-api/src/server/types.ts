@@ -115,7 +115,6 @@ export interface WorkerBindings {
   ACCOUNT_LIVE_TICKETS?: string;
   ACCOUNT_LIVE_HOSTS?: string;
   HOST_LIST_COPY_MODE?: string;
-  HOST_LIST_LISTINGS?: string;
   SESSION_START_TICKET?: string;
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   EXTENSION_SIGN_IN_LIST_MODE?: string;
