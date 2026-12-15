@@ -498,7 +498,9 @@ export function CodePane({
         label: resending
           ? t("mobile.auth.email.resending")
           : resendIn > 0
-            ? t("mobile.auth.email.resendIn", { time: formatTimer(resendIn) })
+            ? resendIn > HOUR_SECONDS
+              ? tryAgainLabel(t, resendIn)
+              : t("mobile.auth.email.resendIn", { time: formatTimer(resendIn) })
             : needsNewCode
               ? t("mobile.auth.email.sendNewCode")
               : t("mobile.auth.email.resend"),
