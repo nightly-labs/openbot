@@ -598,6 +598,12 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "ממתין לך בדפדפן",
   "mobile.chat.activity.responding": "משיב…",
   "mobile.chat.activity.thinking": "חושב…",
+  "mobile.chat.activity.waitingForProvider": "ממתין ל-{provider}…",
+  "mobile.chat.providerSilent": {
+    one: "{provider} לא שלח עדכון במשך דקה אחת.",
+    two: "{provider} לא שלח עדכון במשך שתי דקות.",
+    other: "{provider} לא שלח עדכון במשך {count} דקות.",
+  },
   "mobile.chat.thinking.titleLive": "חושב",
   "mobile.chat.thinking.titleDone": "חשב במשך {duration}",
   "mobile.chat.thinking.summary": "חשב במשך {duration} · {steps}",

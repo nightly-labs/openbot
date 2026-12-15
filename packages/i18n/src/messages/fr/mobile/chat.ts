@@ -610,6 +610,11 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "En attente de votre action dans le navigateur",
   "mobile.chat.activity.responding": "Réponse en cours…",
   "mobile.chat.activity.thinking": "Réflexion…",
+  "mobile.chat.activity.waitingForProvider": "En attente de {provider}…",
+  "mobile.chat.providerSilent": {
+    one: "{provider} n’a rien envoyé depuis {count} minute.",
+    other: "{provider} n’a rien envoyé depuis {count} minutes.",
+  },
   "mobile.chat.thinking.titleLive": "Réflexion",
   "mobile.chat.thinking.titleDone": "Réflexion de {duration}",
   "mobile.chat.thinking.summary": "Réflexion de {duration} · {steps}",

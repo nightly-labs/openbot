@@ -700,6 +700,13 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "Czeka na ciebie w przeglądarce",
   "mobile.chat.activity.responding": "Odpowiada…",
   "mobile.chat.activity.thinking": "Myśli…",
+  "mobile.chat.activity.waitingForProvider": "Czeka na {provider}…",
+  "mobile.chat.providerSilent": {
+    one: "Czas bez aktualizacji od {provider}: {count} minuta.",
+    few: "Czas bez aktualizacji od {provider}: {count} minuty.",
+    many: "Czas bez aktualizacji od {provider}: {count} minut.",
+    other: "Czas bez aktualizacji od {provider}: {count} minuty.",
+  },
   "mobile.chat.thinking.titleLive": "Myśli",
   "mobile.chat.thinking.titleDone": "Myślenie: {duration}",
   "mobile.chat.thinking.summary": "Myślenie: {duration} · {steps}",

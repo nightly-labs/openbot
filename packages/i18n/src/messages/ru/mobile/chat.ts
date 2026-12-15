@@ -695,6 +695,13 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "Ждём вашего действия в браузере",
   "mobile.chat.activity.responding": "Печатает ответ…",
   "mobile.chat.activity.thinking": "Размышляет…",
+  "mobile.chat.activity.waitingForProvider": "Ожидание {provider}…",
+  "mobile.chat.providerSilent": {
+    one: "Время без обновлений от {provider}: {count} минута.",
+    few: "Время без обновлений от {provider}: {count} минуты.",
+    many: "Время без обновлений от {provider}: {count} минут.",
+    other: "Время без обновлений от {provider}: {count} минуты.",
+  },
   "mobile.chat.thinking.titleLive": "Думает",
   "mobile.chat.thinking.titleDone": "Размышления: {duration}",
   "mobile.chat.thinking.summary": "Размышления: {duration} · {steps}",
