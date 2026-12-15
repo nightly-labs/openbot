@@ -88,7 +88,7 @@ import type {
 } from "../settings/provider-prompt-suggestions";
 import type { HostVoiceAudioOptions, ProviderVoiceAudioSource } from "../settings/provider-voice-audio";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
-import { type OpenBotMcpCalls, OpenBotMcpPanel } from "./OpenBotMcpPanel";
+import { type LinkServer, type OpenBotMcpCalls, OpenBotMcpPanel } from "./OpenBotMcpPanel";
 import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
@@ -195,6 +195,7 @@ export interface ServerSettingsModalProps {
   hostDefaultProvider?: HostDefaultProviderOptions | undefined;
   agentAccess?: ServerAgentAccessOptions | undefined;
   openbotMcp?: OpenBotMcpCalls | undefined;
+  linkServers?: (() => readonly LinkServer[]) | undefined;
   serverAudit?: ServerAuditOptions | undefined;
   agentDefaults?: ServerAgentDefaultsOptions | undefined;
   routineFeed?: ServerRoutineFeedOptions | undefined;
@@ -963,7 +964,14 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             <Show when={props.open && section() === "openbot-mcp" && props.server.id} keyed>
               {(serverId) => (
                 <Show when={props.openbotMcp}>
-                  {(calls) => <OpenBotMcpPanel serverId={serverId} calls={calls()} onCopyError={host.showCopyError} />}
+                  {(calls) => (
+                    <OpenBotMcpPanel
+                      serverId={serverId}
+                      calls={calls()}
+                      onCopyError={host.showCopyError}
+                      servers={props.linkServers?.()}
+                    />
+                  )}
                 </Show>
               )}
             </Show>

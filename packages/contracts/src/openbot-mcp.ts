@@ -13,11 +13,31 @@ export type McpGrantSettings = {
   budgetUsd?: number;
 };
 
+export type McpServerLink = { hostId: string; name: string };
+
 export type McpManagementInput =
   | { action: "list" }
   | ({ action: "create"; redirectUri?: string; remoteKey?: boolean } & McpGrantSettings)
   | { action: "revoke" | "invite"; name: string }
-  | { action: "redeem"; invite: string };
+  | { action: "redeem"; invite: string }
+  | { action: "link"; peerHostId: string; peerName: string }
+  | { action: "unlink"; peerHostId: string };
+
+const HOST_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
+
+export const MCP_LINK_REQUEST_LIMIT = 512 * 1024;
+export const MCP_LINK_RESPONSE_LIMIT = 1536 * 1024;
+
+export type McpLinkRequest = { body: string };
+export type McpLinkResult = { status: number; body: string };
+
+export function isMcpPeerHostId(value: unknown): value is string {
+  return typeof value === "string" && HOST_ID_PATTERN.test(value);
+}
+
+function hostId(value: unknown): string {
+  return isMcpPeerHostId(value) ? value : invalid();
+}
 
 export type McpManagementState = {
   grants: (McpGrantSettings & { expiresAt: string | null; used: number; costUsd?: number; remote?: boolean })[];
@@ -29,6 +49,8 @@ export type McpManagementState = {
   invite?: string;
   config?: string;
   publicOrigin?: string;
+  hostId?: string;
+  links?: McpServerLink[];
 };
 
 function invalid(): never {
@@ -90,6 +112,10 @@ export function parseMcpManagementInput(value: unknown): McpManagementInput {
       return { action, name: text(value.name, 48) };
     case "redeem":
       return { action, invite: text(value.invite, 16384) };
+    case "link":
+      return { action, peerHostId: hostId(value.peerHostId), peerName: text(value.peerName, 256) };
+    case "unlink":
+      return { action, peerHostId: hostId(value.peerHostId) };
     default:
       return invalid();
   }
@@ -131,5 +157,20 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
     ...(value.invite === undefined ? {} : { invite: text(value.invite, 16384) }),
     ...(value.config === undefined ? {} : { config: text(value.config, 65536) }),
     ...(value.publicOrigin === undefined ? {} : { publicOrigin: text(value.publicOrigin, 2048) }),
+    ...(value.hostId === undefined ? {} : { hostId: hostId(value.hostId) }),
+    ...(value.links === undefined
+      ? {}
+      : { links: rows(value.links, (row) => ({ hostId: hostId(row.hostId), name: text(row.name, 256) })) }),
   };
+}
+
+export function parseMcpLinkRequest(value: unknown): McpLinkRequest {
+  if (!isDynamicRecord(value) || !isBoundedString(value.body, MCP_LINK_REQUEST_LIMIT)) invalid();
+  return { body: value.body };
+}
+
+export function decodeMcpLinkResult(value: unknown): McpLinkResult {
+  if (!isDynamicRecord(value) || !integerInRange(value.status, 100, 599)) invalid();
+  if (!isBoundedString(value.body, MCP_LINK_RESPONSE_LIMIT)) invalid();
+  return { status: value.status, body: value.body };
 }

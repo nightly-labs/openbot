@@ -3,6 +3,7 @@ import { openAsBlob } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { BROWSER_SECRET_RESPONSE_PATH } from "@openbot/contracts/ipc";
+import { type McpLinkResult, parseMcpLinkRequest } from "@openbot/contracts/openbot-mcp";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
@@ -75,6 +76,7 @@ import {
   TEAM_NEAR_PAYMENT_CAPABILITY,
   withNearPayments,
 } from "@openbot/contracts/team-protocol/near-payment-v1";
+import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import {
   addPromptQuestionDetails,
@@ -246,12 +248,20 @@ export interface TeamWebRtcHostPeerOptions {
   transferDirectory: string;
   closeSession?: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
   pathChanged?: (sessionId: string, lost: boolean) => void;
-  memberConnected?: (membershipId: string, role: IncomingConnection["role"]) => void;
+  memberConnected?: (membershipId: string, role: MemberRole) => void;
   peerMemberChanged?: (peerId: string, membershipId: string | null) => void;
   verifyClientTicket?:
     | ((ticket: string) => Effect.Effect<VerifiedRemoteSessionTicket, RemoteWorkflowError>)
     | undefined;
+  link?: TeamHostLink | undefined;
 }
+
+export interface TeamHostLink {
+  allowed: (peerHostId: string) => Effect.Effect<boolean>;
+  handle: (peerHostId: string, body: string) => Effect.Effect<McpLinkResult, unknown>;
+}
+
+type MemberRole = "owner" | "admin" | "member";
 
 export interface IncomingConnection {
   hostId: string;
@@ -259,7 +269,7 @@ export interface IncomingConnection {
   sessionId: string;
   userId: string;
   membershipId: string;
-  role: "owner" | "admin" | "member";
+  role: MemberRole | "peer";
   sessionExpiresAt: number;
 }
 
@@ -282,7 +292,7 @@ export class TeamWebRtcHostPeer {
   readonly #files: TeamWebRtcFileTransfer;
   readonly #closeSession: (sessionId: string) => Effect.Effect<void, RemoteWorkflowError>;
   readonly #pathChanged: (sessionId: string, lost: boolean) => void;
-  readonly #memberConnected: (membershipId: string, role: IncomingConnection["role"]) => void;
+  readonly #memberConnected: (membershipId: string, role: MemberRole) => void;
   readonly #peerMemberChanged: (peerId: string, membershipId: string | null) => void;
   #sessionMembershipId: string | null = null;
   readonly #verifyClientTicket:
@@ -300,6 +310,8 @@ export class TeamWebRtcHostPeer {
   readonly #hostId: string;
   #localApiPort: number | null = null;
   #localSessionToken: string | null = null;
+  #linkHostId: string | null = null;
+  readonly #link: TeamHostLink | null;
   #localSessionId: string | null = null;
   #eventsSocket: Ws.WebSocket | null = null;
   #eventsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -358,6 +370,7 @@ export class TeamWebRtcHostPeer {
     this.#memberConnected = options.memberConnected ?? (() => undefined);
     this.#peerMemberChanged = options.peerMemberChanged ?? (() => undefined);
     this.#verifyClientTicket = options.verifyClientTicket ?? null;
+    this.#link = options.link ?? null;
     this.#bridge.on("connected", this.#onConnected);
     this.#bridge.on("data", this.#onData);
     this.#bridge.on("disconnected", this.#onDisconnected);
@@ -465,7 +478,7 @@ export class TeamWebRtcHostPeer {
   readonly #openIncomingSession = Effect.fn("TeamHostPeer.openIncomingSession")(function* (
     this: TeamWebRtcHostPeer,
     peerId: string,
-    connection: Omit<IncomingConnection, "connectionId">,
+    connection: Omit<IncomingConnection, "connectionId"> & { peerHostId?: string },
   ): Effect.fn.Return<void, RemoteWorkflowError, HostPeerTransport> {
     if (peerId !== this.#peerId) return;
     if (connection.sessionId === this.#localSessionId && this.#localSessionToken) return;
@@ -477,12 +490,20 @@ export class TeamWebRtcHostPeer {
     this.#pendingSyncControls = [];
     const expiresAt = connection.sessionExpiresAt * 1_000;
     if (expiresAt <= Date.now()) return;
-    const session = yield* remoteDecode(() => this.#store.openRemoteSession({ ...connection, expiresAt }));
+    const { role } = connection;
+    if (role === "peer") {
+      if (!connection.peerHostId) return;
+      this.#linkHostId = connection.peerHostId;
+      this.#localSessionId = connection.sessionId;
+      this.#scheduleSessionExpiration(expiresAt);
+      return;
+    }
+    const session = yield* remoteDecode(() => this.#store.openRemoteSession({ ...connection, role, expiresAt }));
     this.#localSessionToken = session.sessionToken;
     this.#localSessionId = connection.sessionId;
     this.#sessionMembershipId = connection.membershipId;
     this.#scheduleSessionExpiration(expiresAt);
-    this.#memberConnected(connection.membershipId, connection.role);
+    this.#memberConnected(connection.membershipId, role);
   });
 
   #scheduleSessionExpiration(expiresAt: number): void {
@@ -522,6 +543,15 @@ export class TeamWebRtcHostPeer {
           ),
         ),
       );
+      return;
+    }
+    if (this.#linkHostId) {
+      if (channel !== "rpc") return;
+      if (!isString(data)) {
+        this.#dispatch(this.#failProtocol(peerId));
+        return;
+      }
+      this.#dispatch(this.#handleRpc(data).pipe(Effect.catchCause((cause) => this.#failFrame(peerId, channel, cause))));
       return;
     }
     if (!this.#localSessionToken) {
@@ -617,6 +647,12 @@ export class TeamWebRtcHostPeer {
         cause: new Error("The client ticket does not match the Signal connection."),
       });
     }
+    if (claims.role === "peer") {
+      const link = this.#link;
+      const peerHostId = claims.peerHostId;
+      if (!link || !peerHostId || peerHostId === this.#hostId || !(yield* link.allowed(peerHostId)))
+        return yield* new RemoteWorkflowError({ cause: new Error("This server is not linked with the other server.") });
+    }
     const transcript = teamProtocolV2AuthenticationTranscript({
       hostId: this.#hostId,
       sessionId: claims.sessionId,
@@ -681,7 +717,7 @@ export class TeamWebRtcHostPeer {
       Effect.onExit((exit) => Effect.sync(() => Deferred.doneUnsafe(preparation, exit))),
     );
     this.#sessionPreparation = null;
-    if (!this.#localSessionToken)
+    if (!this.#localSessionToken && !this.#linkHostId)
       return yield* new RemoteWorkflowError({ cause: new Error("The remote session did not open.") });
     if (!this.#peerBinding)
       return yield* new RemoteWorkflowError({ cause: new Error("The WebRTC fingerprint binding is unavailable.") });
@@ -691,7 +727,10 @@ export class TeamWebRtcHostPeer {
       ? yield* this.#inlineCompatibility(frame.compatibilityRequest)
       : undefined;
     const initialSyncAccepted =
-      compatibility?.status === 200 && frame.sync !== undefined && this.#acceptInitialSync(frame.sync);
+      !this.#linkHostId &&
+      compatibility?.status === 200 &&
+      frame.sync !== undefined &&
+      this.#acceptInitialSync(frame.sync);
     yield* HostPeerTransport.use((transport) =>
       transport.send(
         peerId,
@@ -885,7 +924,10 @@ export class TeamWebRtcHostPeer {
     input: HttpRequestPayload,
     requestId: string,
   ): Effect.fn.Return<TeamProtocolV2Json, RemoteWorkflowError, HostPeerTransport> {
-    if (!this.#localApiPort || !this.#localSessionToken)
+    const linkHostId = this.#linkHostId;
+    const compatibilityRead = input.method === "GET" && input.path === TEAM_API_ROUTES.compatibility;
+    if (linkHostId && !compatibilityRead) return yield* this.#handleLinkRequest(linkHostId, input);
+    if (!this.#localApiPort || (!this.#localSessionToken && !linkHostId))
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(401, "remote_session_missing", sourceText("error.remote.sessionNotReady")),
       });
@@ -947,6 +989,28 @@ export class TeamWebRtcHostPeer {
       );
     }
     return yield* this.#forwardHttpEffect(input, request, null);
+  });
+
+  readonly #handleLinkRequest = Effect.fn("TeamHostPeer.handleLinkRequest")(function* (
+    this: TeamWebRtcHostPeer,
+    peerHostId: string,
+    input: HttpRequestPayload,
+  ): Effect.fn.Return<TeamProtocolV2Json, RemoteWorkflowError> {
+    const link = this.#link;
+    if (!link || input.method !== "POST" || input.path !== OPENBOT_MCP_LINK_ROUTE || input.bodyTransferId)
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(403, "link_route_refused", "A linked server can only call MCP tools."),
+      });
+    if (!(yield* link.allowed(peerHostId)))
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(403, "link_removed", "This server is no longer linked with the other server."),
+      });
+    const request = yield* remoteDecode(() => parseMcpLinkRequest(input.body));
+    const result = yield* link
+      .handle(peerHostId, request.body)
+      .pipe(Effect.mapError((cause) => new RemoteWorkflowError({ cause })));
+    const answer: TeamProtocolV2Json = { status: 200, body: { status: result.status, body: result.body } };
+    return answer;
   });
 
   readonly #forwardHttpEffect = Effect.fn("TeamHostPeer.forwardHttp")(function* (
@@ -1025,7 +1089,7 @@ export class TeamWebRtcHostPeer {
         transport.fetch(url, {
           method: input.method,
           headers: {
-            Authorization: `Bearer ${this.#localSessionToken}`,
+            ...(this.#localSessionToken ? { Authorization: `Bearer ${this.#localSessionToken}` } : {}),
             "Content-Type": uploaded?.mimeType ?? input.contentType ?? "application/json",
             "OpenBot-Protocol-Version": String(protocol),
             "OpenBot-App-Version": this.#appVersion,
@@ -1505,6 +1569,7 @@ export class TeamWebRtcHostPeer {
     }
     this.#localSessionId = null;
     this.#localSessionToken = null;
+    this.#linkHostId = null;
     this.#sessionMembershipId = null;
     this.#sessionBinding = null;
     this.#sessionPreparation = null;

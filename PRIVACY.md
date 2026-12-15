@@ -280,6 +280,21 @@ as the corresponding OpenBot features, including external providers and the acco
 Revocation blocks subsequent calls and queued task starts. It cannot recall data already sent,
 stop active work or undo changes or schedules that the client made.
 
+### Server links
+
+The owner can link two servers of the same account in Server Settings → MCP access. Each linked
+server gets a grant for the other server, for all of its agents that can take MCP tasks, including
+agents added later, and for all MCP actions except delegation. Each server also saves an MCP
+connection to the other server for its own agents. A linked server can read and change what that
+grant allows: tasks, files, chats, memories, channels, records, agent settings and member information.
+
+To call a linked server, the calling server asks the account service for a short-lived ticket. It
+sends its host ID, its host credential and the ID of the other server. The account service checks
+that one account owns both servers and returns the ticket and the other server's public key. It does
+not get or store the calls. The servers connect through Signal with WebRTC, as other Team API
+clients do, and encrypt the calls end to end. Signal sees the same connection metadata as for
+other connections. Unlinking removes the grants and connections on both servers that are online.
+
 ## Local scripts
 
 Local scripts is off by default for each agent. When enabled, scripts that run as the same OS user

@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AttachmentSummary, QueueDelivery } from "@openbot/contracts/ipc";
+import type { AttachmentSummary, McpServerConfig, QueueDelivery } from "@openbot/contracts/ipc";
 import { containsSecret, redactText, toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { z } from "zod";
@@ -76,7 +76,13 @@ export interface OpenBotMcpOptions {
   cli?: string;
   publicOrigin?: string | undefined;
   savePeer?: AgentService["saveMcpServer"];
+  removeServer?: AgentService["removeMcpServer"];
+  listServers?: () => McpServerConfig[];
+  hostId?: () => string | null;
+  linkRequest?: (hostId: string, body: string) => Effect.Effect<McpLinkResponse, unknown>;
 }
+
+export type McpLinkResponse = { status: number; body: string };
 
 export interface McpActionContext {
   grant: McpTaskGrant;

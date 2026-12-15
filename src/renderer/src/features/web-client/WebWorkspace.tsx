@@ -4445,6 +4445,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
                         agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        linkServers={servers}
                         openbotMcp={{
                           listAgents: () => workspace.listShownAgents(),
                           manageOpenBotMcp: (input, serverId) =>

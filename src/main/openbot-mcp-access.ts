@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { createServer as createNetServer } from "node:net";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
@@ -20,7 +21,33 @@ import { OpenBotMcpRemote, redeemOpenBotMcpInvite } from "./openbot-mcp-remote";
 import type { OpenBotMcpOptions } from "./openbot-mcp-tools";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+
+function canListen(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createNetServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+  });
+}
+
+async function freeLoopbackPort(first: number): Promise<number> {
+  for (let port = first; port < first + 100; port++) if (await canListen(port)) return port;
+  return first;
+}
 const eventSchema = z.object({ at: z.string(), name: z.string(), action: z.string(), outcome: z.string() });
+const linkSchema = z.strictObject({
+  hostId: z.string().regex(/^[A-Za-z0-9-]{1,64}$/),
+  name: z.string().min(1).max(256),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+const linkActions = mcpActions.filter((action) => action !== "delegate");
+
+export const mcpLinkGrantName = (hostId: string) => `link-${digest(hostId).slice(0, 24)}`;
+
+function linkServerName(name: string): string {
+  const trimmed = name.trim().slice(0, 80);
+  return trimmed.toLowerCase() === "openbot" || !trimmed ? "OpenBot server" : trimmed;
+}
 const privateFile = { mode: 0o600, flag: "wx" };
 const invalid = () => mcpFailure(new Error("MCP access denied"));
 
@@ -67,6 +94,136 @@ export class McpAccess {
       ),
     );
     return token;
+  }).bind(this);
+
+  readonly #prepare = Effect.fn("McpAccess.prepare")(function* (this: McpAccess) {
+    yield* mcpCall(async () => {
+      for (const dir of [this.root, join(this.root, "clients"), join(this.root, "grants")])
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+      try {
+        await writeFile(join(this.root, "port"), String(await freeLoopbackPort(28418)), privateFile);
+      } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+      }
+    });
+  }).bind(this);
+
+  readonly #writeGrant = Effect.fn("McpAccess.writeGrant")(function* (this: McpAccess, grant: McpTaskGrant) {
+    const token = randomBytes(32).toString("base64url");
+    registerSecretValue(token);
+    const client = join(this.root, "clients", grant.name);
+    const file = join(this.root, "grants", `${digest(token)}.json`);
+    yield* mcpCall(() => writeFile(client, token, privateFile));
+    yield* mcpCall(() => writeFile(file, JSON.stringify(grant), privateFile)).pipe(
+      Effect.onError(() => mcpCall(() => unlink(client)).pipe(Effect.ignore)),
+    );
+    return { token, client, file };
+  }).bind(this);
+
+  readonly #link = Effect.fn("McpAccess.link")(function* (this: McpAccess, hostId: string) {
+    const file = yield* optionalFile(join(this.root, "links", `${hostId}.json`));
+    if (!file) return null;
+    return yield* mcpSync(() => linkSchema.parse(JSON.parse(file)));
+  }).bind(this);
+
+  readonly #links = Effect.fn("McpAccess.links")(function* (this: McpAccess) {
+    const names = yield* mcpCall(async () => {
+      try {
+        return await readdir(join(this.root, "links"));
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+        throw error;
+      }
+    });
+    const links: z.output<typeof linkSchema>[] = [];
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue;
+      const link = yield* this.#link(name.slice(0, -5)).pipe(Effect.orElseSucceed(() => null));
+      if (link) links.push(link);
+    }
+    return links;
+  }).bind(this);
+
+  linkToken(hostId: string) {
+    return this.#link(hostId).pipe(
+      Effect.map((link) => link?.token ?? null),
+      Effect.orElseSucceed(() => null),
+    );
+  }
+
+  linkGrant(hostId: string) {
+    return this.#existing(mcpLinkGrantName(hostId)).pipe(
+      Effect.map((entry) => (entry?.grant.peerHostId === hostId ? entry : null)),
+      Effect.orElseSucceed(() => null),
+    );
+  }
+
+  readonly #setLink = Effect.fn("McpAccess.setLink")(function* (
+    this: McpAccess,
+    input: Extract<McpManagementInput, { action: "link" | "unlink" }>,
+    start: () => Effect.Effect<number, unknown>,
+  ) {
+    const own = this.options.hostId?.();
+    const { savePeer, removeServer, listServers } = this.options;
+    if (!own || own === input.peerHostId || !savePeer || !removeServer || !listServers || !this.options.linkRequest)
+      return yield* invalid();
+    const name = mcpLinkGrantName(input.peerHostId);
+    const path = join(this.root, "links", `${input.peerHostId}.json`);
+    const incoming = yield* this.#existing(name);
+    const outgoing = yield* this.#link(input.peerHostId);
+    if (input.action === "unlink") {
+      if (incoming) {
+        yield* mcpCall(() => unlink(incoming.path));
+        yield* mcpCall(() => unlink(join(this.root, "clients", name)));
+      }
+      if (outgoing) {
+        const marker = `/link/${input.peerHostId}/mcp`;
+        for (const config of listServers().filter((item) => item.url.endsWith(marker)))
+          yield* removeServer({ mcpServerId: config.id });
+        yield* mcpCall(() => unlink(path));
+      }
+      return yield* this.audit(name, "unlink", "ok");
+    }
+    yield* this.#prepare();
+    const port = yield* start();
+    if (!port) return yield* invalid();
+    if (!incoming)
+      yield* this.#writeGrant(
+        grantSchema.parse({
+          name,
+          agentIds: [],
+          allAgents: true,
+          actions: linkActions,
+          resourceIds: [],
+          runsPerHour: 1000,
+          expiresAt: null,
+          peerHostId: input.peerHostId,
+        }),
+      );
+    if (!outgoing) {
+      const token = randomBytes(32).toString("base64url");
+      registerSecretValue(token);
+      yield* mcpCall(() => mkdir(join(this.root, "links"), { recursive: true, mode: 0o700 }));
+      yield* mcpCall(() =>
+        writeFile(path, JSON.stringify({ hostId: input.peerHostId, name: input.peerName, token }), privateFile),
+      );
+      yield* savePeer({
+        config: {
+          id: "",
+          name: linkServerName(input.peerName),
+          transport: "http",
+          enabled: true,
+          command: "",
+          args: [],
+          env: [],
+          envPassthrough: [],
+          workingDirectory: "",
+          url: `http://127.0.0.1:${port}/link/${input.peerHostId}/mcp`,
+          headers: [{ key: "Authorization", value: `Bearer ${token}` }],
+        },
+      }).pipe(Effect.onError(() => mcpCall(() => unlink(path)).pipe(Effect.ignore)));
+    }
+    return yield* this.audit(name, "link", "ok");
   }).bind(this);
 
   readonly #existing = Effect.fn("McpAccess.existing")(function* (this: McpAccess, name: string) {
@@ -163,25 +320,11 @@ export class McpAccess {
         grant.agentIds.some((id) => !state.agents.some((agent) => agent.id === id))
       )
         return yield* invalid();
-      const grants = join(this.root, "grants");
-      yield* mcpCall(async () => {
-        for (const dir of [this.root, clients, grants]) await mkdir(dir, { recursive: true, mode: 0o700 });
-        try {
-          await writeFile(join(this.root, "port"), "28418", privateFile);
-        } catch (error) {
-          if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-        }
-      });
+      if (grant.name.startsWith("link-")) return yield* invalid();
+      yield* this.#prepare();
       const port = yield* start();
       if (!port || (yield* this.#existing(grant.name))) return yield* invalid();
-      const token = randomBytes(32).toString("base64url");
-      registerSecretValue(token);
-      const client = join(clients, grant.name);
-      const file = join(grants, `${digest(token)}.json`);
-      yield* mcpCall(() => writeFile(client, token, privateFile));
-      yield* mcpCall(() => writeFile(file, JSON.stringify(grant), privateFile)).pipe(
-        Effect.onError(() => mcpCall(() => unlink(client)).pipe(Effect.ignore)),
-      );
+      const { token, client, file } = yield* this.#writeGrant(grant);
       if (redirectUri && this.remote) {
         const remote = this.remote;
         const code = yield* mcpSync(() => remote.register(redirectUri, grant)).pipe(
@@ -216,6 +359,8 @@ export class McpAccess {
       if (!this.options.savePeer) return yield* invalid();
       const config = yield* redeemOpenBotMcpInvite(input.invite, `peer-${randomUUID().slice(0, 8)}`);
       yield* this.options.savePeer(config);
+    } else if (input.action === "link" || input.action === "unlink") {
+      yield* this.#setLink(input, start);
     } else if (input.action !== "list") {
       const entry = yield* this.#existing(input.name);
       if (!entry) return yield* invalid();
@@ -242,7 +387,7 @@ export class McpAccess {
     for (const name of names) {
       if (!grantSchema.shape.name.safeParse(name).success) continue;
       const entry = yield* this.#existing(name);
-      if (!entry) continue;
+      if (!entry || entry.grant.peerHostId) continue;
       const { used, costUsd, unknown } = this.usage(entry.senderId);
       const { agentIds, actions, resourceIds, runsPerHour, expiresAt, remote, budgetUsd, maxConcurrent } = entry.grant;
       state.grants.push({
@@ -260,6 +405,14 @@ export class McpAccess {
       });
     }
     state.activity = yield* this.#activity();
+    const own = this.options.hostId?.();
+    if (own && this.options.linkRequest) {
+      state.hostId = own;
+      state.links = (yield* this.#links()).map(({ hostId, name }) => ({
+        hostId,
+        name: redactText(name).slice(0, 256),
+      }));
+    }
     return state;
   }).bind(this);
 

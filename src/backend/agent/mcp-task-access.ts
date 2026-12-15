@@ -52,6 +52,11 @@ export const grantSchema = z.strictObject({
   expiresAt: z.iso.datetime().nullable(),
   oauth: z.literal(true).optional(),
   runsPerHour: z.int().min(1).max(1000).default(30),
+  peerHostId: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{1,64}$/)
+    .optional(),
+  allAgents: z.literal(true).optional(),
 });
 
 export type McpTaskGrant = z.output<typeof grantSchema>;
@@ -61,7 +66,7 @@ export function mcpGrantExpired(grant: McpTaskGrant): boolean {
 }
 
 export function permitsMcpTasks(grant: McpTaskGrant, agent: AgentSummary): boolean {
-  return grant.agentIds.includes(agent.id) && mcpEligible(agent);
+  return (grant.allAgents === true || grant.agentIds.includes(agent.id)) && mcpEligible(agent);
 }
 
 export function mcpEligible(agent: AgentSummary): boolean {

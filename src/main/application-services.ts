@@ -53,10 +53,12 @@ import {
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { decodeMcpLinkResult } from "@openbot/contracts/openbot-mcp";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
@@ -225,6 +227,7 @@ import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
 } from "./cache-expiry-compaction-preference-store";
+import { CentralAuthOperationError } from "./central-auth-effects";
 import {
   authApiRateLimit,
   type CentralAuthManager,
@@ -2958,6 +2961,72 @@ export async function createApplicationServices({
   const turnAnswer = (agentId: string, turnId: string): string | null =>
     latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
   const agentInstructions = createAgentInstructionsFiles(service);
+  const linkHostId = (): string | null => {
+    const hostId = teamStore.getIdentity()?.serverId;
+    return hostId && centralAuth.hostSiteCredential(hostId) ? hostId : null;
+  };
+  const linkBridge = new TeamWebRtcBridge({
+    developmentUrl: process.env.ELECTRON_RENDERER_URL ?? null,
+    iceTransportPolicy: "all",
+  });
+  teardown.push(TEARDOWN_ORDER.teamWebRtcBridge, "the server link WebRTC bridge", () =>
+    runCauseEffect(linkBridge.stop()),
+  );
+  const linkUnavailable = () =>
+    Effect.fail(new CentralAuthOperationError({ cause: new Error(sourceText("error.mcp.linkUnavailable")) }));
+  const startLink = (targetHostId: string, clientPublicKey: string) => {
+    const own = linkHostId();
+    return own ? centralAuth.startLinkSession(own, targetHostId, clientPublicKey) : linkUnavailable();
+  };
+  const linkSessions = new Map<string, string>();
+  const linkTransport = new TeamWebRtcClientTransport({
+    bridge: linkBridge,
+    listHosts: () => Effect.succeed([]),
+    startSession: (targetHostId, clientPublicKey) =>
+      startLink(targetHostId, clientPublicKey).pipe(
+        Effect.tap((session) => Effect.sync(() => linkSessions.set(session.sessionId, targetHostId))),
+      ),
+    issueTicket: (sessionId, clientPublicKey) => {
+      const target = linkSessions.get(sessionId);
+      if (!target) return linkUnavailable();
+      return startLink(target, clientPublicKey).pipe(
+        Effect.flatMap((session) => (session.ticket ? Effect.succeed(session.ticket) : linkUnavailable())),
+      );
+    },
+    endSession: (sessionId) => Effect.sync(() => void linkSessions.delete(sessionId)),
+    createInvite: linkUnavailable,
+    listInvites: linkUnavailable,
+    previewInvite: linkUnavailable,
+    acceptInvite: linkUnavailable,
+    revokeInvite: linkUnavailable,
+    listMembers: linkUnavailable,
+    updateMember: linkUnavailable,
+    removeMember: linkUnavailable,
+    removeOwnedHost: linkUnavailable,
+    setHostHidden: linkUnavailable,
+    getPrincipalId: () => linkHostId() ?? "",
+    controlPlaneUrl: centralAuth.resolveApiUrl("/"),
+    downloadHostLogo: linkUnavailable,
+    transferDirectory: join(app.getPath("userData"), "link-transfers"),
+  });
+  const pinnedLinkHosts = new Set<string>();
+  linkTransport.on("error", (hostId, code, message) => {
+    pinnedLinkHosts.delete(hostId);
+    logger.warn("A server link connection failed.", { code, message: message.slice(0, 500) });
+  });
+  const pinLinkHostKey = (targetHostId: string) => {
+    const own = linkHostId();
+    if (pinnedLinkHosts.has(targetHostId)) return Effect.void;
+    if (!own) return linkUnavailable();
+    return centralAuth.linkHostKey(own, targetHostId).pipe(
+      Effect.flatMap((key) => {
+        if (!key) return linkUnavailable();
+        linkTransport.pinHostKey(targetHostId, key);
+        pinnedLinkHosts.add(targetHostId);
+        return Effect.void;
+      }),
+    );
+  };
   const openbotMcp = new OpenBotMcpServer(store.mcpRoot, {
     agents: service,
     mailbox,
@@ -2965,6 +3034,20 @@ export async function createApplicationServices({
     cli: join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), "resources"), "cli", "openbot-mcp.mjs"),
     publicOrigin: process.env.OPENBOT_MCP_PUBLIC_ORIGIN,
     savePeer: (input) => service.saveMcpServer(input),
+    removeServer: (input) => service.removeMcpServer(input),
+    listServers: () => service.listMcpServers(),
+    hostId: linkHostId,
+    linkRequest: (hostId, body) =>
+      pinLinkHostKey(hostId).pipe(
+        Effect.andThen(
+          linkTransport.request(hostId, OPENBOT_MCP_LINK_ROUTE, {
+            method: "POST",
+            body: { body },
+            timeoutMs: 60_000,
+          }),
+        ),
+        Effect.flatMap((result) => Effect.try(() => decodeMcpLinkResult(result))),
+      ),
     resources: () => [
       ...libraryFoldersService.snapshot().folders.map(({ id, name }) => ({ id, name, action: "library" })),
       ...workflowStore.list().map(({ id, title }) => ({ id, name: title, action: "workflows" })),
@@ -4467,6 +4550,10 @@ export async function createApplicationServices({
       );
     },
     verifyRemoteSessionTicket: (ticket) => centralAuth.verifyRemoteSessionTicket(ticket).pipe(toRemoteWorkflowError),
+    teamHostLink: {
+      allowed: (peerHostId) => openbotMcp.linkAllowed(peerHostId),
+      handle: (peerHostId, body) => openbotMcp.handleLink(peerHostId, body),
+    },
     endRemoteSession: (sessionId) => centralAuth.endRemoteSession(sessionId).pipe(toRemoteWorkflowError),
     remoteControlPlaneUrl: centralAuth.resolveApiUrl("/"),
     createRemoteInvite: (hostId, input) => centralAuth.createRemoteInvite(hostId, input).pipe(toRemoteWorkflowError),

@@ -28,8 +28,10 @@ import {
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, For, onSettled, Show } from "solid-js";
+import { type LinkServer, OpenBotMcpLinks } from "./OpenBotMcpLinks";
 
 export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp" | "listAgents">;
+export type { LinkServer } from "./OpenBotMcpLinks";
 
 const ACTION_LABELS = new Map<string, AppTextKey>([
   ["tasks", "server.mcp.tasks"],
@@ -78,7 +80,12 @@ function initialGrant() {
   };
 }
 
-export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCalls; onCopyError: () => void }) {
+export function OpenBotMcpPanel(props: {
+  serverId: string;
+  calls: OpenBotMcpCalls;
+  onCopyError: () => void;
+  servers?: readonly LinkServer[] | undefined;
+}) {
   const { t, format, errorMessage } = useText();
   const [profiles, setProfiles] = createSignal(new Map<string, ClientAgentSummary>());
   const [panel, setPanel] = createStore<{
@@ -240,6 +247,17 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             <AlertDescription>{panel.error}</AlertDescription>
           </AlertContent>
         </Alert>
+      </Show>
+      <Show when={!panel.creating && props.servers && panel.state?.hostId} keyed>
+        {(hostId) => (
+          <OpenBotMcpLinks
+            serverId={props.serverId}
+            hostId={hostId}
+            links={panel.state?.links?.map((link) => link.hostId) ?? []}
+            servers={props.servers ?? []}
+            calls={props.calls}
+          />
+        )}
       </Show>
       <Show when={!panel.creating}>
         <SettingsSection

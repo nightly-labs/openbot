@@ -79,6 +79,20 @@ option lets the agent list the selected specialist and send one text assignment 
 message. A retry uses the same ID. The router waits up to 20 seconds for the reply. A
 delegated task cannot use this route to delegate again.
 
+## Link your own servers
+
+When one account owns two or more servers, the owner can link them in **Server settings → MCP
+access → Server links**. Turn on the switch for a pair of servers. The app links both servers. With
+6 or more servers, each row is one other server, and **Link all** links this server with all of them.
+
+- A link works both ways. The agents on each server get an MCP server for the other server and can
+  use all of its MCP tools, for all agents that can take MCP tasks, also agents added later.
+  Delegation to a third server is off.
+- No API key, invitation or public address is necessary. The servers connect through Signal, as the
+  apps do. Both servers must have this update, and the server must be published to the account.
+- A sleeping hosted server links when it is online again. Open the panel again to finish the link.
+- Turn off the switch to unlink. Calls stop at once on each server that is online.
+
 ## Use the local command instead
 
 1. Open the agent's workspace. The folder name under `~/OpenBot/Agents/` is the agent ID.
