@@ -131,6 +131,7 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
       action: text(row.action),
       outcome: text(row.outcome, 1024),
     })),
+    ...(value.test === undefined ? {} : { test: value.test }),
     ...(value.connection === undefined ? {} : { connection: connection(value.connection) }),
     ...(value.invite === undefined ? {} : { invite: text(value.invite, 16384) }),
     ...(value.config === undefined ? {} : { config: text(value.config, 65536) }),

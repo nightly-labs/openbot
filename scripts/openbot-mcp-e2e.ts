@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -111,7 +112,8 @@ export async function checkOpenBotMcp(
     });
     const { checkMcpActions } = await import("./openbot-mcp-actions-e2e");
     await checkMcpActions(server, agentId, call, pass, options.actions?.());
-    const manageGrant = (input: Parameters<OpenBotMcpServer["manage"]>[0]) => Effect.runPromise(server.manage(input));
+    const manageGrant = async (input: Parameters<OpenBotMcpServer["manage"]>[0]) =>
+      decodeMcpManagementState(await Effect.runPromise(server.manage(input)));
     const expiresAt = new Date(Date.now() + 3600000).toISOString();
     const catalog = await manageGrant({ action: "list" });
     const sample = {
@@ -128,6 +130,10 @@ export async function checkOpenBotMcp(
     const path = join(root, "grants", `${digest(issued.connection.apiKey)}.json`);
     await writeFile(path, JSON.stringify({ ...sample, expiresAt: new Date(0).toISOString() }));
     pass("An expired key cannot use its scopes", (await post(sampleAuth)).status === 401);
+    pass(
+      "The owner sees a failed test for an expired key",
+      (await manageGrant({ action: "test", name: sample.name })).test === false,
+    );
     await writeFile(path, JSON.stringify({ ...sample, actions: ["tasks", "review"] }));
     pass("A legacy key that required review cannot run unattended", (await post(sampleAuth)).status === 401);
     await manageGrant({ action: "revoke", name: sample.name });
