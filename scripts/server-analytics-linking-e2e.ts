@@ -20,6 +20,7 @@ const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const SERVER = join(ROOT, "apps", "auth-api", "scripts", "server-analytics-linking-server.ts");
 const START_LIMIT_MS = 20_000;
 const WAIT_LIMIT_MS = 10_000;
+const FAST_REGION_RETRY_MS = 200;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -93,6 +94,7 @@ database.exec("PRAGMA foreign_keys = ON");
 for (const name of (await readdir(MIGRATIONS)).sort()) database.exec(await readFile(join(MIGRATIONS, name), "utf8"));
 
 let server: ChildProcess | undefined;
+const services: AnalyticsPreferenceService[] = [];
 const managers: CentralAuthManager[] = [];
 let error: string | undefined;
 try {
@@ -147,7 +149,7 @@ try {
     return state.user;
   };
 
-  const computer = (manager: CentralAuthManager, name: string, isServer: boolean) => {
+  const computer = (manager: CentralAuthManager, name: string, isServer: boolean, regionRetryMs?: number) => {
     const path = join(root, `${name}.analytics.json`);
     const followed: boolean[] = [];
     const tracking: boolean[] = [];
@@ -163,12 +165,14 @@ try {
       path,
       account,
       server: isServer,
+      ...(regionRetryMs === undefined ? {} : { regionRetryMs }),
       setTrackingEnabled: (enabled) => tracking.push(enabled),
       followed: (enabled) => {
         followed.push(enabled);
         wakeAll(followWaiters);
       },
     });
+    services.push(service);
     return {
       service,
       followed,
@@ -307,9 +311,31 @@ try {
     regionColumn(unknownOwner) === null && (await unknownServer.enabled()) === false,
     { column: regionColumn(unknownOwner), followed: unknownServer.followed },
   );
+
+  const lateOwner = "owner-late@example.com";
+  const late = await signIn(lateOwner);
+  await setEdgeCountry("US");
+  const lateServer = computer(late, "late-server", true, FAST_REGION_RETRY_MS);
+  await runCauseEffect(lateServer.service.saveDefault(false));
+  const lateFirstRead = lateServer.nextSetting();
+  lateServer.service.followAccount(userOf(late));
+  await lateFirstRead;
+  const offBeforeRegion = (await lateServer.enabled()) === false && regionColumn(lateOwner) === null;
+  const lateTurnedOn = lateServer.nextFollow();
+  const lateDesktop = computer(late, "late-desktop", false);
+  const lateRecorded = lateDesktop.nextSetting();
+  lateDesktop.service.followAccount(userOf(late));
+  await lateRecorded;
+  await lateTurnedOn;
+  check(
+    "a server that read no region turns on with no new sign-in when the owner's app saves the region later",
+    offBeforeRegion && regionColumn(lateOwner) === 1 && (await lateServer.enabled()) === true,
+    { offBeforeRegion, column: regionColumn(lateOwner), followed: lateServer.followed },
+  );
 } catch (caught) {
   error = caught instanceof Error ? (caught.stack ?? caught.message) : String(caught);
 } finally {
+  for (const service of services) service.dispose();
   for (const manager of managers) await runCauseEffect(manager.dispose()).catch(() => undefined);
   server?.kill("SIGTERM");
   database.close();

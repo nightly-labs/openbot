@@ -4680,6 +4680,7 @@ export async function createApplicationServices({
         sendToRenderer(window, IPC_ENDPOINTS.app.analyticsPreference, { enabled });
     },
   });
+  teardown.push(TEARDOWN_ORDER.analytics, "the analytics region check", () => analyticsPreferences.dispose());
   analytics.flushPending();
   service.on("failure", (failure) => analytics.handleFailure(failure));
   reportWebhookDelivery = (report) => analytics.handleWebhookDelivery(report);

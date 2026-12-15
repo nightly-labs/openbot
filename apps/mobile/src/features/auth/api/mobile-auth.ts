@@ -495,7 +495,7 @@ async function writeMobileAnalytics(session: MobileSession, enabled: boolean, ag
 }
 
 export async function recordMobileAnalyticsRegion(session: MobileSession): Promise<void> {
-  await withMobileAuthRequestTimeout((signal) =>
+  const response = await withMobileAuthRequestTimeout((signal) =>
     fetchMobileAccount(session, "/v1/me/analytics", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -503,6 +503,8 @@ export async function recordMobileAnalyticsRegion(session: MobileSession): Promi
       signal,
     }),
   );
+  await checkMobileAuthorization(response, session);
+  if (!response.ok) throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
 }
 
 async function writeMobileChatColor(session: MobileSession, chatColor: AvatarColor | null): Promise<MobileSession> {

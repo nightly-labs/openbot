@@ -12,6 +12,7 @@ import type { AccountAnalyticsSetting } from "./central-auth-records";
 
 const logger = createOpenBotLogger("analytics-preference");
 const REGION_DEFAULT_REFRESH_MS = 12 * 60 * 60_000;
+const REGION_UNKNOWN_RETRY_MS = 60 * 60_000;
 
 export interface AnalyticsAccount {
   getState(): CentralAuthState;
@@ -23,6 +24,7 @@ export interface AnalyticsPreferenceServiceOptions {
   path: string;
   account: AnalyticsAccount;
   server: boolean;
+  regionRetryMs?: number;
   setTrackingEnabled: (enabled: boolean) => void;
   followed: (enabled: boolean) => void;
 }
@@ -35,6 +37,8 @@ export class AnalyticsPreferenceService {
   readonly #server: boolean;
   readonly #regionRecorded = new Set<string>();
   readonly #regionDefaults = new Map<string, { checkedAt: number; regionDefault: boolean | null }>();
+  readonly #regionRetryMs: number;
+  #serverFollowTimer: ReturnType<typeof setInterval> | null = null;
   readonly #setTrackingEnabled: (enabled: boolean) => void;
   readonly #followed: (enabled: boolean) => void;
 
@@ -42,6 +46,7 @@ export class AnalyticsPreferenceService {
     this.#path = options.path;
     this.#account = options.account;
     this.#server = options.server;
+    this.#regionRetryMs = options.regionRetryMs ?? REGION_UNKNOWN_RETRY_MS;
     this.#setTrackingEnabled = options.setTrackingEnabled;
     this.#followed = options.followed;
   }
@@ -79,7 +84,23 @@ export class AnalyticsPreferenceService {
 
   followAccount(user: CentralAuthUser): void {
     this.#run(this.#follow(user), "The analytics answer did not sync.");
-    if (!this.#server) this.#run(this.#recordRegion(user.id), "The account did not save the analytics region.");
+    if (this.#server) this.#startServerFollowTimer();
+    else this.#run(this.#recordRegion(user.id), "The account did not save the analytics region.");
+  }
+
+  dispose(): void {
+    if (this.#serverFollowTimer !== null) clearInterval(this.#serverFollowTimer);
+    this.#serverFollowTimer = null;
+  }
+
+  #startServerFollowTimer(): void {
+    if (this.#serverFollowTimer !== null) return;
+    this.#serverFollowTimer = setInterval(() => {
+      const state = this.#account.getState();
+      if (state.status === "signed_in" && state.user.analyticsEnabled == null)
+        this.#run(this.#follow(state.user), "The analytics answer did not sync.");
+    }, this.#regionRetryMs);
+    this.#serverFollowTimer.unref();
   }
 
   #latestAnswer(userId: string): boolean | null {
@@ -127,7 +148,8 @@ export class AnalyticsPreferenceService {
   ) {
     const now = Date.now();
     const known = this.#regionDefaults.get(userId);
-    if (known && now - known.checkedAt < REGION_DEFAULT_REFRESH_MS) return known.regionDefault;
+    const maxAgeMs = known?.regionDefault === null ? this.#regionRetryMs : REGION_DEFAULT_REFRESH_MS;
+    if (known && now - known.checkedAt < maxAgeMs) return known.regionDefault;
     this.#regionDefaults.set(userId, { checkedAt: now, regionDefault: known?.regionDefault ?? null });
     const setting = yield* this.#account.readAnalyticsSetting(false).pipe(
       Effect.tapError(() => Effect.sync(() => this.#regionDefaults.delete(userId))),
