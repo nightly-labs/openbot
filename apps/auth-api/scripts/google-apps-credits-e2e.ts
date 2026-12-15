@@ -367,6 +367,42 @@ async function scenario() {
     google,
   );
   check("the activity still shows media holds on their own", media.length === 1 && media[0]?.credits === -0.5, media);
+  billing.exec(`
+    INSERT INTO credit_ledger(entry_id, user_id, amount_tenths, kind, reference, created_at)
+    VALUES ('purchase:personal', '${OWNER_ID}', 40, 'purchase', 'cs_owner', 1)
+  `);
+  const personal = { month: MONTH, requestId: REQUEST_EMPTY, credits: 2 };
+  const secondHost = await buy(route, personal, empty);
+  main.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-studio'");
+  const funded = await buy(route, personal, empty);
+  const retried = await buy(route, personal, empty);
+  const personalActivity = await Effect.runPromise(creditActivity(database, billingD1, OWNER_ID));
+  const personalCharges = personalActivity.entries.filter(
+    (entry) => entry.modelName === "Google apps" && !entry.serverId,
+  );
+  check(
+    "a private server can use personal credits for Google apps and the receipt counts each charge once",
+    errorCode(secondHost) === "credits_spend_not_enough" &&
+      paid(funded) === 2 &&
+      paid(retried) === 2 &&
+      paid(await read(route, MONTH, empty)) === 2 &&
+      personalCharges.length === 1 &&
+      personalCharges[0]?.credits === -2 &&
+      personalCharges[0]?.actor === "you",
+    { secondHost, funded: paid(funded), retried: paid(retried), personalCharges },
+  );
+  main.exec(`
+    INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES ('admin', 'email:admin@example.test', 'admin@example.test', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('m-admin', '${EMPTY_HOST_ID}', 'admin', 'admin', 'active', 1, 1);
+  `);
+  const shared = await buy(route, { month: MONTH, requestId: REQUEST_C }, empty);
+  const memberActivity = await Effect.runPromise(creditActivity(database, billingD1, "admin"));
+  check(
+    "a new admin cannot use personal credits or read the owner's personal charges",
+    errorCode(shared) === "credits_spend_not_enough" && !memberActivity.entries.length,
+    { shared, memberActivity },
+  );
   main.close();
   billing.close();
 }

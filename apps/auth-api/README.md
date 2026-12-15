@@ -86,10 +86,15 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
-When the server wallet does not have enough credits for a model with a welcome route, the hold uses
-the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
-member who asked, so each active member can use them. A user who is not an active member gets
-`credits_spend_member`.
+Each request uses one balance. The service tries the server balance first. If it is too low,
+a model with a welcome route can use the owner's welcome credits. The host does not send the
+member who asked, so each active member can use these credits.
+
+For media and Google Apps, the server can also use the owner's paid credits if the owner has
+only one active membership and is the only active member of that server. The service checks the
+host database before each new hold. It never uses the cached server list to approve a payment.
+An owner charge keeps the server ID in `credit_holds.via_server_id`. Retries use the original
+hold. No transfer occurs.
 
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the

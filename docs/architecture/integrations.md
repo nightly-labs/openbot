@@ -505,9 +505,12 @@ keeps the count of each app, the paid credits and the monthly credit limit
 written when the default was 500 credits (`GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT`); when its limit is
 500, the host reads it as 5,000. When a call does not fit, the host buys a block of credits at
 `/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
-and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is missing). The account service charges the server credits with a hold and a charge of model `google-apps`
-and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
-month and a receipt: an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
+and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`, with 1 as the default).
+The account service charges the server if it can pay for the full block. Otherwise it can use
+paid personal credits if the owner has only one active membership and is the only active member.
+Both use model `google-apps` and job ID `google-apps:<serverId>:<month>:<requestId>`. The receipt
+includes blocks from both sources. The service returns the credits paid this month and the receipt,
+an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
 the audience `GOOGLE_APPS_RECEIPT_AUDIENCE` and an expiry of 62 days. When the signer fails, the
 receipt is `null` and the answer stays valid. The host keeps the paid credits that its receipt covers
 (`receiptPaid`). When the paid credits are more, it reads them again before a count, at most once

@@ -233,7 +233,9 @@ import {
   type CreditsMenu,
   createCreditsStore,
   createCreditsSummary,
-  creditsRailWallet,
+  createRailCreditMove,
+  creditsRailMenu,
+  serverCreditPayment,
 } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
@@ -1810,13 +1812,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (billingOpen() || creditsOpen() !== null) void credits.load();
     }),
   );
-  const creditWallet = () => creditsRailWallet(creditsSummary.state(), server() ?? null, null);
-  const [movingCredits, setMovingCredits] = createSignal(false);
+  const creditWallet = createMemo(() => creditsRailMenu(creditsMenu(), servers(), selectServer));
+  const creditMove = createRailCreditMove(creditWallet);
   function creditsRailAction(): (() => void) | undefined {
-    return creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined;
-  }
-  function creditMoveAction(): (() => void) | undefined {
-    return creditWallet()?.movable ? () => setMovingCredits(true) : undefined;
+    return creditsSummary.available() ? () => openCredits(creditWallet()?.primary.serverId ?? null) : undefined;
   }
   function creditsMenu(): CreditsMenu {
     return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
@@ -2166,10 +2165,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ),
   };
   function googleAppsOptions(): ServerGoogleAppsOptions {
+    const payment = () => serverCreditPayment(creditsSummary.state(), server()?.id ?? null);
     return {
       calls: hostGoogleAppsUsageCalls,
-      balance: () => (creditWallet()?.serverId ? (creditWallet()?.balance ?? null) : null),
-      onBuy: creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined,
+      balance: () => payment()?.balance ?? null,
+      onBuy: creditsSummary.available() ? () => openCredits(payment()?.serverId ?? null) : undefined,
     };
   }
   const creditAgents = createCreditAgentsRail({
@@ -3279,7 +3279,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   createEffect(
     () => workspace.state.host?.hostId,
-    () => {
+    (hostId, previous) => {
+      if (previous && previous !== hostId) setCreditsOpen(null);
       cachedRoutines.clear();
       cachedWaits.clear();
       usageReading.reset();
@@ -3613,10 +3614,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 openMarketplace();
               }}
               onCredits={creditsRailAction()}
-              creditBalance={creditWallet()?.balance}
-              creditWelcome={creditWallet()?.welcome}
-              creditWalletName={creditWallet()?.name}
-              onCreditMove={creditMoveAction()}
+              creditWallet={creditWallet()}
+              onCreditMove={creditMove.open}
               onCreditPrices={() => openCreditPrices(openWebLink)}
               creditAgents={creditAgents.agents()}
               onCreditAgentsChange={creditAgents.change()}
@@ -3642,13 +3641,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     wrapped={wrapped.entry()}
                     {...serverActionCallbacks}
                   />
-                  <Show when={movingCredits() ? creditWallet()?.movable : null}>
-                    {(wallet) => (
+                  <Show when={creditMove.current()}>
+                    {(move) => (
                       <RailMoveCreditsDialog
                         calls={() => creditsCalls}
-                        server={wallet()}
+                        server={move().server}
+                        direction={move().direction}
                         onChange={(state) => creditsSummary.adopt(state)}
-                        onClose={() => setMovingCredits(false)}
+                        onClose={creditMove.close}
                       />
                     )}
                   </Show>

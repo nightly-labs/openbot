@@ -52,7 +52,7 @@ import { PageHeader, type PageHeaderFrame } from "../window/PageHeader";
 import { CreditEmblem, CreditIcon } from "./CreditIcon";
 import { type CreditTarget, CreditTargetSelect, creditTargets } from "./CreditTargetSelect";
 import { creditColorStep } from "./credit-color";
-import { type CreditsStore, creditsServer } from "./credits-store";
+import { type CreditsStore, creditMoveDirection, creditsServer } from "./credits-store";
 import { MoveCreditsDialog } from "./MoveCreditsDialog";
 import { type CreditConsent, PayCreditsDialog } from "./PayCreditsDialog";
 import { RedeemCreditsDialog } from "./RedeemCreditsDialog";
@@ -419,13 +419,14 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
   const estimates = createMemo(() =>
     props.models && props.models.length > 0 ? creditEstimatesLive(props.models) : creditEstimates(),
   );
-  const targets = createMemo(() => creditTargets(credits(), t("billing.credits.you")));
+  const targets = createMemo(() => creditTargets(credits(), t("billing.credits.yours")));
   const target = createMemo(
     (): CreditTarget | undefined => targets().find((item) => item.serverId === serverId()) ?? targets()[0],
   );
-  const ownedServer = () => {
+  const transfer = () => {
     const wallet = creditsServer(credits(), target()?.serverId ?? null);
-    return wallet?.role === "owner" ? wallet : null;
+    const direction = wallet && creditMoveDirection(credits(), wallet);
+    return wallet && direction ? { wallet, direction } : null;
   };
   const [pickedCurrency, setPickedCurrency] = createSignal<BillingCurrency | null>(null);
   const currencyOptions = createMemo((): HostedCurrency[] =>
@@ -505,15 +506,15 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
               {t("billing.credits.redeem")}
             </Button>
           </Show>
-          <Show when={ready() ? ownedServer() : null}>
+          <Show when={ready() && transfer()}>
             <Button
               variant="ghost"
               size="sm"
-              disabled={(credits()?.balance ?? 0) <= 0 || props.store.state.pending !== null}
+              disabled={props.store.state.pending !== null}
               onClick={() => setMoving(true)}
             >
               <ArrowLeftRight class="credit-header-icon" aria-hidden="true" />
-              {t("billing.credits.moveIn")}
+              {t("billing.credits.moveTitle")}
             </Button>
           </Show>
           <Show when={ready()}>
@@ -594,12 +595,12 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
           </Show>
         )}
       </Show>
-      <Show when={moving() && ready() ? ownedServer() : null}>
-        {(server) => (
+      <Show when={moving() && ready() ? transfer() : null}>
+        {(request) => (
           <MoveCreditsDialog
             store={props.store}
-            server={server()}
-            direction="to_server"
+            server={request().wallet}
+            direction={request().direction}
             onClose={() => setMoving(false)}
           />
         )}

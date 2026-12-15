@@ -1,10 +1,11 @@
+import { hasSingleCreditBalance, primaryCreditServer } from "@openbot/contracts/credits";
 import type { Href } from "expo-router";
 import { Typography } from "heroui-native";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { CreditStar } from "@/features/settings/components/credit-star";
-import { useCreditsState } from "@/features/settings/model/credits";
+import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -21,7 +22,8 @@ interface DrawerCreditsProps {
 }
 
 export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps) {
-  const { t, format } = useText();
+  const text = useText();
+  const { t, format } = text;
   const credits = useCreditsState();
   const { refetch, dataUpdatedAt } = credits;
   const fill = String(useCSSVariable("--openbot-credit-star-fill"));
@@ -32,16 +34,20 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
   const state = credits.data;
   const wallet = serverId ? state.servers.find((server) => server.serverId === serverId) : undefined;
   const personal = format.number(state.balance);
-  const serverAmount = wallet ? format.number(wallet.balance) : null;
-  const accessibilityLabel =
-    wallet && serverAmount
+  const single = hasSingleCreditBalance(state);
+  const balance = primaryCreditServer(state)?.balance ?? state.balance;
+  const serverAmount = wallet && !single ? format.number(wallet.balance) : null;
+  const elsewhere = wallet?.balance ? undefined : serverCreditHint(state, text);
+  const accessibilityLabel = single
+    ? t("mobile.settings.credits.amount", { count: balance, amount: format.number(balance) })
+    : wallet && serverAmount
       ? t("mobile.server.drawer.credits.label", { personal, server: serverAmount, name: wallet.name })
       : t("mobile.server.drawer.credits.labelPersonal", { personal });
   return (
     <View className="ml-3">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={elsewhere ? [accessibilityLabel, elsewhere].join(". ") : accessibilityLabel}
         accessibilityHint={t("mobile.server.drawer.credits.hint")}
         className="pt-3 pb-1"
         hitSlop={4}
@@ -73,7 +79,7 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
         <View className="mt-2 flex-row items-center gap-1.5">
           <CreditStar size={14} />
           <Typography.Paragraph className="font-medium" numberOfLines={1} style={typeScale.small}>
-            {t("mobile.server.drawer.credits.yours", { amount: personal })}
+            {single ? accessibilityLabel : t("mobile.server.drawer.credits.yours", { amount: personal })}
           </Typography.Paragraph>
           {wallet && serverAmount ? (
             <Typography.Paragraph
@@ -85,6 +91,11 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
             </Typography.Paragraph>
           ) : null}
         </View>
+        {elsewhere ? (
+          <Typography.Paragraph className="mt-1 text-text-secondary" numberOfLines={2} style={typeScale.small}>
+            {elsewhere}
+          </Typography.Paragraph>
+        ) : null}
       </Pressable>
     </View>
   );
