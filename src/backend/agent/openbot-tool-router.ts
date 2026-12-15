@@ -209,7 +209,6 @@ import { saveBrowserScreenshot } from "./browser-screenshot-file";
 import type { BrowserUploads } from "./browser-uploads";
 import {
   CHANNEL_AGENT_TOOL_NAMES,
-  CHANNEL_AGENT_TOOL_NEEDS_LOCAL_PERSON,
   channelAgentToolErrorMessage,
   handleChannelAgentTool,
   listChannelsToolSchema,
@@ -2597,13 +2596,6 @@ export class OpenBotToolRouter {
       });
     }
     if (CHANNEL_AGENT_TOOL_NAMES.has(params.tool)) {
-      if (channelId) {
-        if (!(yield* this.#channels.requestedByLocalPerson(channelId, senderAgentId, params.turnId)))
-          return openBotToolFailure(CHANNEL_AGENT_TOOL_NEEDS_LOCAL_PERSON);
-      } else if (!this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId))
-        return openBotToolFailure(
-          "Only a person's message, in your OpenBot chat or a thread they opened, can create or change a channel. Ask the user to request it there.",
-        );
       return yield* handleChannelAgentTool(params, senderAgentId, {
         channels: this.#channels,
         listAgents: () => withoutWorkflowBuilder(this.#hooks.listAgents()),

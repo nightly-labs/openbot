@@ -518,23 +518,20 @@ not in the packet. So each packet has `stoppedTasks`: the `paused` and `cancelle
 recent messages that the member owns, or that run under work it owns (`channelWorkOwners`). Without
 it, a lead said that it still waited for a subtask that a person had cancelled.
 
-From its own chats, an agent can make and change channels: `create_channel` and `update_channel`
-(`agent/channel-agent-tools.ts`). They set the name, title, instructions, members, lead, isolated
-memory and picture (an icon on a hue, or an image file that `loadAvatarFile` reads before any
-write), and archive or restore. `list_channels` with `archived: true` lists the archived channels.
-The change is a `save` through the command queue (`ChannelService.agentSave`), with the draft read
-from the stored channel when its turn comes, and the actor id `agent:<agentId>`. A new channel's id
-comes from the tool call id, so a retried call makes no second channel. Members must exist and not
-be hidden, and the lead must be a member; an icon removes an image, as in the channel settings.
-These changes write no `channel-change` note. Outside a channel, they need a turn of only this
-computer's user's messages, in the agent's own chat or in a side thread that the person opened or
-branched (no routine or messaging link): an external chat, a routine run or an agent message can
-carry text from outside, and the Team API checks a team member's agent access. Inside a channel task,
-they need a task whose request this computer's user wrote (`ChannelService.requestedByLocalPerson`):
-the same `channelRequester` check as the channel tools, which refuses a routine run, an agent's
-request and a member reply, and also a team member. There, `update_channel` does not change the
-task's own channel: the channel tools change it, write the note, and keep the caller's work from
-stopping. Webhook routines still need the agent's own chat.
+From its own chats, an agent can make, change and delete channels: `create_channel`,
+`update_channel` and `delete_channel` (`agent/channel-agent-tools.ts`). The first two set the name,
+title, instructions, members, lead, isolated memory and picture (an icon on a hue, or an image file
+that `loadAvatarFile` reads before any write), and archive or restore. `list_channels` with
+`archived: true` lists the archived channels. The change is a `save` through the command queue
+(`ChannelService.agentSave`), with the draft read from the stored channel when its turn comes, and
+the actor id `agent:<agentId>`. A new channel's id comes from the tool call id, so a retried call
+makes no second channel. Members must exist and not be hidden, and the lead must be a member; an
+icon removes an image, as in the channel settings. These changes write no `channel-change` note.
+`delete_channel` removes the channel with its tasks and history (`ChannelService.deleteChannel`).
+It refuses the channel of the agent's current task, an unknown channelId, and a channel with an
+unfinished task (not completed or cancelled). In a channel task, `update_channel` and `delete_channel` do not
+touch the task's own channel: the channel tools change it, write the note, and keep the caller's
+work from stopping.
 
 Channel work holds only the agent that does it. Each channel has its own mailbox lane
 (`channelLane(channelId)`, from `StoredMessage.channelId`), and its execution thread is a side thread

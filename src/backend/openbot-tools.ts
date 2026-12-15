@@ -30,7 +30,12 @@ import { advertisedJsonSchema } from "./agent/advertised-json-schema";
 import { addAgentFoldersToolSchema } from "./agent/agent-folders-tool";
 import { interruptAgentToolSchema } from "./agent/agent-interrupt-tool";
 import { setBrowserProfileToolSchema } from "./agent/browser-profile-tool";
-import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchema } from "./agent/channel-agent-tools";
+import {
+  createChannelToolSchema,
+  deleteChannelToolSchema,
+  listChannelsToolSchema,
+  updateChannelToolSchema,
+} from "./agent/channel-agent-tools";
 import { USER_COMPUTER_ACTIONS, USER_COMPUTER_TOOL } from "./agent/client-computer-tools";
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
@@ -535,6 +540,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "Change or archive a channel from openbot.list_channels, including its picture. Pass only the values to change. Returns the channel.",
     shape: updateChannelToolSchema.shape,
+  },
+  {
+    name: "delete_channel",
+    description:
+      "Delete a channel from openbot.list_channels, with its tasks and history. It fails while the channel has unfinished tasks, and it cannot delete the channel of your current task.",
+    shape: deleteChannelToolSchema.shape,
   },
   {
     name: "list_agents",
