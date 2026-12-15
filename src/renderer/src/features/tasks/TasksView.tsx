@@ -114,6 +114,7 @@ interface TasksViewProps {
   taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  threadActions?: { archive: (task: AgentTask) => void; remove: (task: AgentTask) => void } | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
 }
@@ -797,11 +798,14 @@ export function TasksView(props: TasksViewProps) {
             task={hosted()}
             title={task()?.title ?? ""}
             wait={wait()}
-            onArchive={() => {
-              const target = input();
-              if (target)
-                void runAction(() => props.source.close(target, props.serverId), "conversation.threads.error.archive");
-            }}
+            onArchive={
+              props.threadActions
+                ? () => {
+                    const selected = task();
+                    if (selected) props.threadActions?.archive(selected);
+                  }
+                : undefined
+            }
             onRestore={() => {
               const target = input();
               if (target)
@@ -934,6 +938,14 @@ export function TasksView(props: TasksViewProps) {
       }
       selectedId={state.selectedId}
       waitOf={waitOf}
+      onArchiveThread={props.threadActions?.archive}
+      onDeleteThread={props.threadActions?.remove}
+      onRestoreThread={(task) =>
+        void runAction(
+          () => props.source.reopen({ agentId: task.agentId, taskId: task.id }, props.serverId),
+          "conversation.threads.error.restore",
+        )
+      }
       sendShortcut={props.sendShortcut}
       macWindowControls={appInfo()?.platform === "darwin"}
       onSelect={select}

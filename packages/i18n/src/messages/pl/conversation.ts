@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Zarchiwizowane",
   "conversation.threads.archivedOlder": "Pokaż starsze wątki",
   "conversation.threads.restore": "Przywróć",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot usuwa wątek, jego wiadomości i pliki na zawsze. Główny czat się nie zmienia.",
   "conversation.threads.deleteUndo.title": "Usunięto: {title}",
   "conversation.threads.hold.threadLimit": {
     one: "Czekanie na wolny wątek. Działa {count} wątek.",

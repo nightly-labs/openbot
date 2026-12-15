@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "보관됨",
   "conversation.threads.archivedOlder": "이전 스레드 보기",
   "conversation.threads.restore": "복원",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot이 스레드와 메시지, 파일을 영구히 삭제합니다. 메인 채팅은 바뀌지 않습니다.",
   "conversation.threads.deleteUndo.title": "{title}을(를) 삭제했어요",
   "conversation.threads.hold.threadLimit": {
     other: "빈 자리를 기다리는 중이에요. 지금 스레드 {count}개가 실행 중이에요.",

@@ -23,6 +23,7 @@ import { AGENT_FAST_MODE_CAPABILITY } from "./agent-fast-mode-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "./agent-folders-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "./agent-hidden-v1";
 import { AGENT_HOST_SETTINGS_CAPABILITY } from "./agent-host-settings-v1";
+import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "./agent-idle-thread-actions-v1";
 import { AGENT_IMPORT_CAPABILITY } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "./agent-import-v2";
 import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
@@ -1101,6 +1102,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [CLIENT_COMPUTER_USE_CAPABILITY, V10],
   [T3_CODE_CAPABILITY, V10],
   [CHANNEL_TASK_RETRY_CAPABILITY, V10],
+  [AGENT_IDLE_THREAD_ACTIONS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

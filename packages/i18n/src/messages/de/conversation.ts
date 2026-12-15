@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Archiviert",
   "conversation.threads.archivedOlder": "Ältere Threads zeigen",
   "conversation.threads.restore": "Wiederherstellen",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot löscht den Thread, seine Nachrichten und seine Dateien endgültig. Der Haupt-Chat bleibt, wie er ist.",
   "conversation.threads.deleteUndo.title": "{title} gelöscht",
   "conversation.threads.hold.threadLimit": {
     one: "Warten auf einen freien Thread. {count} Thread läuft gerade.",

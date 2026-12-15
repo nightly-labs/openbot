@@ -97,6 +97,7 @@ export interface AgentTasksOptions {
   queuedMessageMovable: () => boolean;
   available: () => boolean;
   editable: () => boolean;
+  safeActions: () => boolean;
   readable: () => boolean;
   branchable: () => boolean;
   filesAccepted: () => boolean;
@@ -116,6 +117,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     queuedMessageMovable,
     available,
     editable,
+    safeActions,
     readable,
     branchable,
     filesAccepted,
@@ -834,7 +836,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
 
   async function closeTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
     const done = await runAction(
-      () => port().closeTask({ agentId, taskId }, serverId),
+      () => port().archiveIdleTask({ agentId, taskId }, serverId),
       "conversation.threads.error.archive",
     );
     return done !== null;
@@ -862,7 +864,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
 
   async function deleteTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
     const done = await runAction(
-      () => port().deleteTask({ agentId, taskId }, serverId),
+      () => port().deleteIdleTask({ agentId, taskId }, serverId),
       "conversation.threads.error.delete",
     );
     if (done === null || !scopeIsCurrent()) return false;
@@ -1004,6 +1006,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   return {
     available,
     editable,
+    safeActions,
     queuedMessageMovable,
     filesAccepted,
     repliable,

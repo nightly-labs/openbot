@@ -35,7 +35,8 @@ function ThreadRowItem(props: {
   children: JSX.Element;
 }) {
   const { t } = useText();
-  const busy = () => threadBusy(props.thread.status);
+  const busy = () =>
+    threadBusy(props.thread.status) || props.thread.status.kind === "queued" || props.thread.status.kind === "awaiting";
   let menuOpen = false;
   const menuChange = (open: boolean) => {
     menuOpen = open;
@@ -72,8 +73,8 @@ function ThreadRowItem(props: {
               {(remove) => (
                 <ContextMenu.Item
                   class="ui-action-menu-danger"
-                  disabled={busy() || props.thread.status.kind === "queued"}
-                  onSelect={() => remove()(props.agentId, props.thread.id)}
+                  disabled={busy()}
+                  onSelectAfterClose={() => remove()(props.agentId, props.thread.id)}
                 >
                   <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
                   <span>{t("common.delete")}</span>

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import {
+  AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
+  AGENT_IDLE_THREAD_ACTIONS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
@@ -12,6 +18,9 @@ import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { HttpError } from "../src/main/team-api/http-error";
+import type { TeamApiRequestContext } from "../src/main/team-api/request-context";
+import { routeAgentThreads } from "../src/main/team-api/route-agent-threads";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/agent-thread-idle-actions-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-thread-idle-actions-"));
@@ -40,10 +49,53 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 const database = new OpenBotDatabase(userData);
+let databaseOpen = true;
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, database);
 const report: { passed: boolean; checks: string[]; error?: string } = { passed: false, checks: [] };
 let service: AgentService | undefined;
+
+function routeContext(
+  path: string,
+  input: { agentId: string; taskId: string },
+  options: { capability?: boolean; access?: "chat" | "none" } = {},
+): TeamApiRequestContext {
+  const request = new IncomingMessage(new Socket());
+  request.url = path;
+  request.method = "POST";
+  request.headers["openbot-protocol-version"] = "10";
+  request.headers["openbot-capabilities"] = AGENT_IDLE_THREAD_ACTIONS_CAPABILITY;
+  request.push(JSON.stringify(input));
+  request.push(null);
+  return {
+    request,
+    response: new ServerResponse(request),
+    method: "POST",
+    url: new URL(path, "http://localhost"),
+    protocol: 10,
+    capabilities: new Set(options.capability === false ? [] : [AGENT_IDLE_THREAD_ACTIONS_CAPABILITY]),
+    member: {
+      id: "fixture",
+      username: "fixture",
+      email: null,
+      name: null,
+      role: "owner",
+      createdAt: "",
+      disabled: false,
+    },
+    token: "fixture-token",
+    sessionId: "fixture-session",
+    sessionExpiresAt: "",
+    fromChrome: false,
+    sentMessage: () => {},
+    agentLevel: () => options.access ?? "chat",
+    json: (status) => {
+      assert.equal(status, 200);
+      return "handled";
+    },
+    empty: () => "handled",
+  };
+}
 
 try {
   await runCauseEffect(store.initialize());
@@ -58,8 +110,27 @@ try {
   const input = (taskId: string) => ({ agentId: agent.id, taskId });
 
   const user = create("User thread", "user");
+  database.persistConversationChanges({
+    agentId: agent.id,
+    threadId: user.threadId,
+    activeTurnId: null,
+    eventType: "e2e.idle-thread",
+    changedMessages: [
+      {
+        id: "fixture-message",
+        author: "assistant",
+        source: "assistant",
+        text: "Keep this history.",
+        createdAt: new Date().toISOString(),
+        status: "completed",
+        attachments: [],
+      },
+    ],
+  });
   await runCauseEffect(service.archiveIdleTask(input(user.taskId)));
   assert.ok(threads.task(user.taskId)?.closedAt);
+  assert.deepEqual(database.threadMessageIds(user.threadId), ["fixture-message"]);
+  await runCauseEffect(service.archiveIdleTask(input(user.taskId)));
   service.reopenTask(input(user.taskId));
   assert.equal(threads.task(user.taskId)?.closedAt, null);
   report.checks.push("user thread archives and restores");
@@ -70,7 +141,7 @@ try {
   );
   const delivery = receipt.deliveries[0];
   assert.ok(delivery);
-  await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))));
+  await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))), /work or a request waiting/);
   await assert.rejects(runCauseEffect(service.deleteIdleTask(input(task.taskId))));
   assert.equal(mailbox.getDelivery(delivery.id)?.delivery.status, "queued");
   assert.equal(threads.task(task.taskId)?.closedAt, null);
@@ -99,13 +170,72 @@ try {
   await runCauseEffect(service.deleteIdleTask(input(task.taskId)));
   assert.equal(threads.task(task.taskId), null);
   report.checks.push("an idle agent task archives and deletes");
+
+  const remote = create("Joined server thread", "user");
+  const remoteInput = input(remote.taskId);
+  for (const path of Object.values(AGENT_IDLE_THREAD_ACTIONS_ROUTES)) {
+    await assert.rejects(
+      routeAgentThreads(routeContext(path, remoteInput, { capability: false }), service, new Set()),
+      (error) => error instanceof HttpError && error.status === 400,
+    );
+    await assert.rejects(
+      routeAgentThreads(routeContext(path, remoteInput, { access: "none" }), service, new Set()),
+      (error) => error instanceof HttpError && error.status === 403,
+    );
+    await assert.rejects(
+      routeAgentThreads(routeContext(path, remoteInput), service, new Set([agent.id])),
+      (error) => error instanceof HttpError && error.status === 404,
+    );
+    await assert.rejects(
+      routeAgentThreads(routeContext(path, input("")), service, new Set()),
+      (error) => error instanceof HttpError && error.status === 400,
+    );
+  }
+  assert.equal(
+    await routeAgentThreads(routeContext(AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive, remoteInput), service, new Set()),
+    "handled",
+  );
+  assert.ok(threads.task(remote.taskId)?.closedAt);
+  assert.equal(
+    await routeAgentThreads(routeContext(AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete, remoteInput), service, new Set()),
+    "handled",
+  );
+  assert.equal(threads.task(remote.taskId), null);
+  report.checks.push("joined-server routes require capability, access and valid input before archiving or deleting");
+
+  const routine = threads.create({
+    agentId: agent.id,
+    origin: "agent",
+    title: "Routine thread",
+    titleSource: "agent",
+    routineId: "fixture-routine",
+  });
+  await runCauseEffect(service.archiveIdleTask(input(routine.taskId)));
+  assert.ok(threads.task(routine.taskId)?.closedAt);
+  await runCauseEffect(service.archiveIdleTask(input(user.taskId)));
+  await runCauseEffect(service.stop());
+  service = undefined;
+  database.close();
+  databaseOpen = false;
+  const reopened = new OpenBotDatabase(userData);
+  try {
+    await runCauseEffect(reopened.initialize());
+    const restoredThreads = new AgentThreadStore(reopened);
+    assert.ok(restoredThreads.task(user.taskId)?.closedAt);
+    assert.ok(restoredThreads.task(routine.taskId)?.closedAt);
+    assert.equal(restoredThreads.task(task.taskId), null);
+    assert.deepEqual(reopened.threadMessageIds(user.threadId), ["fixture-message"]);
+  } finally {
+    reopened.close();
+  }
+  report.checks.push("user and routine archives, deleted task, and retained history survive reopening the database");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.stack : String(error);
   process.exitCode = 1;
 } finally {
   if (service) await runCauseEffect(service.stop()).catch(() => undefined);
-  database.close();
+  if (databaseOpen) database.close();
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

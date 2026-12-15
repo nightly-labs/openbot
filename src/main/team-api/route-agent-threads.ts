@@ -6,6 +6,10 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
+  AGENT_IDLE_THREAD_ACTIONS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
+import {
   AGENT_THREAD_BRANCHES_CAPABILITY,
   AGENT_THREAD_BRANCHES_LIMIT,
   AGENT_THREAD_BRANCHES_ROUTES,
@@ -57,9 +61,10 @@ export async function routeAgentThreads(
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, request, json } = context;
-  if (method !== "POST" || !Object.values(AGENT_THREADS_ROUTES).some((path) => path === url.pathname))
+  const idleAction = Object.values(AGENT_IDLE_THREAD_ACTIONS_ROUTES).some((path) => path === url.pathname);
+  if (method !== "POST" || (!idleAction && !Object.values(AGENT_THREADS_ROUTES).some((path) => path === url.pathname)))
     return "unmatched";
-  if (!tasks || !capabilities.has(AGENT_THREADS_CAPABILITY))
+  if (!tasks || !capabilities.has(idleAction ? AGENT_IDLE_THREAD_ACTIONS_CAPABILITY : AGENT_THREADS_CAPABILITY))
     throw new HttpError(400, sourceText("error.backend.threadRemoteUnsupported"));
   const body = await readJson(request);
   const agentId = stringField(body, "agentId");
@@ -67,7 +72,11 @@ export async function routeAgentThreads(
   requireListedAgent(tasks, agentId);
   requireAgentLevel(context, agentId, "chat");
   const taskId = stringField(body, "taskId");
-  if (url.pathname === AGENT_THREADS_ROUTES.rename) {
+  if (url.pathname === AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive) {
+    await runCauseEffect(tasks.archiveIdleTask({ agentId, taskId }));
+  } else if (url.pathname === AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete) {
+    await runCauseEffect(tasks.deleteIdleTask({ agentId, taskId }));
+  } else if (url.pathname === AGENT_THREADS_ROUTES.rename) {
     const title = agentThreadTitle(body.title);
     if (title === null) throw new HttpError(400, sourceText("error.backend.threadTitleRequired"));
     tasks.renameTask({ agentId, taskId }, title);

@@ -577,6 +577,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskClosed": "This task is closed. Open it again to send a message.",
   "error.backend.taskStillRunning": "This task still runs. Wait until it stops, then close it.",
   "error.backend.threadNotFound": "This thread is not available.",
+  "error.backend.threadPendingWork": "This thread has work or a request waiting. Finish or resolve it, then try again.",
   "error.backend.threadStillRunning": "This thread still runs. Stop it, then try again.",
   "error.backend.threadArchived": "This thread is archived. Restore it to send a message.",
   "error.backend.threadTitleRequired": "Give the thread a short title.",

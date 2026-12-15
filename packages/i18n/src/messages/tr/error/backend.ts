@@ -558,6 +558,8 @@ export const messages = {
   "error.backend.taskClosed": "Bu görev kapalı. Mesaj göndermek için yeniden açın.",
   "error.backend.taskStillRunning": "Bu görev hâlâ çalışıyor. Durmasını bekleyin, ardından kapatın.",
   "error.backend.threadNotFound": "Bu mesaj dizisi kullanılamıyor.",
+  "error.backend.threadPendingWork":
+    "Bu iş parçacığında bekleyen bir iş veya istek var. Tamamlayın ya da çözün, sonra tekrar deneyin.",
   "error.backend.threadStillRunning": "Bu mesaj dizisi hâlâ çalışıyor. Durdurun, ardından yeniden deneyin.",
   "error.backend.threadArchived": "Bu mesaj dizisi arşivlendi. Mesaj göndermek için geri yükleyin.",
   "error.backend.threadTitleRequired": "Mesaj dizisine kısa bir başlık verin.",

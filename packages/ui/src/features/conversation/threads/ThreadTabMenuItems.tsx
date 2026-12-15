@@ -1,4 +1,4 @@
-import { Archive, ContextMenu, PanelRight, PencilLine, Trash2 } from "@openbot/ui";
+import { Archive, ContextMenu, PanelRight, PencilLine, RotateCcw, Trash2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { TabCloseMenu } from "./TabCloseMenu";
@@ -11,15 +11,19 @@ export function ThreadTabMenuItems(props: {
 }) {
   const { t } = useText();
   const tabs = () => props.header.tabs;
-  const target = () => tabs().find((thread) => thread.id === props.threadId);
+  const target = () =>
+    [...tabs(), ...props.header.threads, ...props.header.archived].find((thread) => thread.id === props.threadId);
   const index = () => tabs().findIndex((thread) => thread.id === props.threadId);
+  const archived = () => props.header.archived.some((thread) => thread.id === props.threadId);
   const isSide = () => target()?.kind === "side";
   const busy = () => {
     const thread = target();
-    return thread ? threadBusy(thread.status) : false;
+    return thread
+      ? threadBusy(thread.status) || thread.status.kind === "queued" || thread.status.kind === "awaiting"
+      : false;
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
-  const canMoveToSide = () => isSide() && props.header.onMoveToSide !== undefined;
+  const canMoveToSide = () => isSide() && index() >= 0 && props.header.onMoveToSide !== undefined;
   const canRemove = () => isSide() && (props.header.onArchive !== undefined || canDelete());
   const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove();
   return (
@@ -42,19 +46,29 @@ export function ThreadTabMenuItems(props: {
         </ContextMenu.Item>
         <ContextMenu.Separator />
       </Show>
-      <TabCloseMenu
-        nested={hasOtherActions()}
-        onClose={() => props.header.onClose(props.threadId)}
-        onCloseOthers={() => props.header.onCloseOthers(props.threadId)}
-        onCloseLeft={() => props.header.onCloseToTheLeft(props.threadId)}
-        onCloseRight={() => props.header.onCloseToTheRight(props.threadId)}
-        hasOthers={tabs().some((thread) => thread.id !== props.threadId)}
-        hasLeft={index() > 0}
-        hasRight={index() < tabs().length - 1}
-      />
+      <Show when={index() >= 0}>
+        <TabCloseMenu
+          nested={hasOtherActions()}
+          onClose={() => props.header.onClose(props.threadId)}
+          onCloseOthers={() => props.header.onCloseOthers(props.threadId)}
+          onCloseLeft={() => props.header.onCloseToTheLeft(props.threadId)}
+          onCloseRight={() => props.header.onCloseToTheRight(props.threadId)}
+          hasOthers={tabs().some((thread) => thread.id !== props.threadId)}
+          hasLeft={index() > 0}
+          hasRight={index() < tabs().length - 1}
+        />
+      </Show>
       <Show when={canRemove()}>
-        <ContextMenu.Separator />
-        <Show when={props.header.onArchive}>
+        <Show when={index() >= 0}>
+          <ContextMenu.Separator />
+        </Show>
+        <Show when={archived()}>
+          <ContextMenu.Item onSelect={() => props.header.onRestore(props.threadId)}>
+            <RotateCcw class="agent-context-icon size-4" aria-hidden="true" />
+            <span>{t("conversation.threads.restore")}</span>
+          </ContextMenu.Item>
+        </Show>
+        <Show when={!archived() && props.header.onArchive}>
           {(archive) => (
             <ContextMenu.Item disabled={busy()} onSelect={() => archive()(props.threadId)}>
               <Archive class="agent-context-icon size-4" aria-hidden="true" />
@@ -65,8 +79,8 @@ export function ThreadTabMenuItems(props: {
         <Show when={canDelete()}>
           <ContextMenu.Item
             class="ui-action-menu-danger"
-            disabled={busy() || target()?.status.kind === "queued"}
-            onSelect={() => props.header.onDelete?.(props.threadId)}
+            disabled={busy()}
+            onSelectAfterClose={() => props.header.onDelete?.(props.threadId)}
           >
             <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
             <span>{t("common.delete")}</span>

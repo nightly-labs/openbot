@@ -8188,7 +8188,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#mailbox.taskBusy(task.agentId, task.taskId) ||
       this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length > 0
     )
-      throw new Error(sourceText("error.backend.threadStillRunning"));
+      throw new Error(sourceText("error.backend.threadPendingWork"));
     return task;
   }
 
@@ -8198,10 +8198,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
     const task = yield* lifecycleStep("archive idle task", () => {
       const found = this.#idleTask(input);
+      if (found.closedAt !== null) return null;
       this.#tasks.close(found);
       return found;
     });
-    yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
+    if (task) yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
   }).bind(this);
 
   readonly deleteIdleTask = Effect.fn("AgentService.deleteIdleTask")(function* (

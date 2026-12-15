@@ -584,6 +584,8 @@ export const messages = {
   "error.backend.taskClosed": "Esta tarea está cerrada. Vuelve a abrirla para enviar un mensaje.",
   "error.backend.taskStillRunning": "Esta tarea sigue en ejecución. Espera a que se detenga y después ciérrala.",
   "error.backend.threadNotFound": "Este hilo no está disponible.",
+  "error.backend.threadPendingWork":
+    "Este hilo tiene trabajo o una solicitud pendiente. Termínalo o resuélvela y vuelve a intentarlo.",
   "error.backend.threadStillRunning": "Este hilo sigue en ejecución. Detenlo y vuelve a intentarlo.",
   "error.backend.threadArchived": "Este hilo está archivado. Restáuralo para enviar un mensaje.",
   "error.backend.threadTitleRequired": "Dale al hilo un título corto.",

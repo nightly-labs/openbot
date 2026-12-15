@@ -2758,6 +2758,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     }),
   stopTask: unused("stopTask"),
   closeTask: unused("closeTask"),
+  archiveIdleTask: (input) => Effect.sync(() => record("archiveIdleTask", input)),
   reopenTask: (input) => {
     if (input.taskId !== "task-archived") return unused("reopenTask")();
     record("reopenTask", input);
@@ -2765,6 +2766,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
   },
   renameTask: unused("renameTask"),
   deleteTask: (input) => Effect.sync(() => record("deleteTask", input)),
+  deleteIdleTask: (input) => Effect.sync(() => record("deleteIdleTask", input)),
   listTaskReads: (agentId, memberId) => {
     record("listTaskReads", agentId, memberId);
     const unread = agentId === "agent-oc" ? 0 : 3;

@@ -328,6 +328,7 @@ import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templa
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { ThreadDeleteConfirmation } from "../agent-threads/ThreadDeleteConfirmation";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -3570,6 +3571,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const workspaceView = () => (
     <ConversationControllerProvider controller={controller}>
       <ChannelsControllerProvider controller={channels}>
+        <Show when={agentThreads()}>{(current) => <ThreadDeleteConfirmation tabs={current().tabs} />}</Show>
         <Show
           when={!workspace.state.otherTab}
           fallback={
@@ -4604,6 +4606,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         return true;
                       }}
                       taskReadHandler={agentThreads()?.tasks.taskReadHandler}
+                      threadActions={
+                        agentThreads()?.tasks.safeActions()
+                          ? {
+                              archive: (task) => void agentThreads()?.tabs.archive(task.agentId, task.id),
+                              remove: (task) => void agentThreads()?.tabs.remove(task.agentId, task.id),
+                            }
+                          : undefined
+                      }
                       waitsForAnswer={(task) =>
                         workspace.state.prompts.some(
                           (prompt) => prompt.agentId === task.agentId && prompt.threadId === task.threadId,

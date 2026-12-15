@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Arşivlenenler",
   "conversation.threads.archivedOlder": "Eski dizileri göster",
   "conversation.threads.restore": "Geri yükle",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot diziyi, mesajlarını ve dosyalarını kalıcı olarak siler. Ana sohbet değişmez.",
   "conversation.threads.deleteUndo.title": "{title} silindi",
   "conversation.threads.hold.threadLimit": {
     one: "Boş bir mesaj dizisi bekleniyor. {count} mesaj dizisi çalışıyor.",

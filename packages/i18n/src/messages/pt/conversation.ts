@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Arquivados",
   "conversation.threads.archivedOlder": "Ver tópicos anteriores",
   "conversation.threads.restore": "Restaurar",
+  "conversation.threads.deleteConfirm.body":
+    "O OpenBot exclui o tópico, as mensagens e os arquivos dele para sempre. O chat principal não muda.",
   "conversation.threads.deleteUndo.title": "{title} excluído",
   "conversation.threads.hold.threadLimit": {
     one: "Aguardando um tópico livre. {count} tópico em execução.",

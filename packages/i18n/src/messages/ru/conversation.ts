@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "В архиве",
   "conversation.threads.archivedOlder": "Показать прежние ветки",
   "conversation.threads.restore": "Восстановить",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot навсегда удалит ветку, её сообщения и файлы. Основной чат не изменится.",
   "conversation.threads.deleteUndo.title": "Удалено: {title}",
   "conversation.threads.hold.threadLimit": {
     one: "Ожидание свободной ветки. Сейчас выполняется {count} ветка.",

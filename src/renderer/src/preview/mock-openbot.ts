@@ -3691,6 +3691,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         });
         emitTasks(input.agentId);
       },
+      archiveIdleTask: async (input) => {
+        const task = findTask(input.agentId, input.taskId);
+        if (task.state === "running" || task.state === "queued" || task.awaitedReplies?.length)
+          throw new Error(sourceText("error.backend.threadPendingWork"));
+        const now = new Date().toISOString();
+        Object.assign(task, { state: "closed", closedAt: now, updatedAt: now });
+        emitTasks(input.agentId);
+      },
       reopenTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
         Object.assign(task, { state: "idle", closedAt: null, updatedAt: new Date().toISOString() });
@@ -3708,6 +3716,17 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         tasks.set(
           input.agentId,
           (tasks.get(input.agentId) ?? []).filter((candidate) => candidate.id !== input.taskId),
+        );
+        taskConversations.delete(input.taskId);
+        emitTasks(input.agentId);
+      },
+      deleteIdleTask: async (input) => {
+        const task = findTask(input.agentId, input.taskId);
+        if (task.state === "running" || task.state === "queued" || task.awaitedReplies?.length)
+          throw new Error(sourceText("error.backend.threadPendingWork"));
+        tasks.set(
+          input.agentId,
+          (tasks.get(input.agentId) ?? []).filter((entry) => entry.id !== input.taskId),
         );
         taskConversations.delete(input.taskId);
         emitTasks(input.agentId);

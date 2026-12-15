@@ -83,6 +83,7 @@ import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decod
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_ARCHIVED_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
+import { AGENT_IDLE_THREAD_ACTIONS_ROUTES } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_IMPORT_ROUTES, AGENT_IMPORT_UPLOAD_BYTES } from "@openbot/contracts/team-protocol/agent-import-v1";
 import {
   AGENT_IMPORT_V2_CHUNK_BYTES,
@@ -552,6 +553,16 @@ export const deleteAgentThread = Effect.fn("TeamClient.deleteAgentThread")(funct
   { agentId, taskId }: AgentTaskInput,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", AGENT_THREADS_ROUTES.delete, ignoreResponse, { agentId, taskId }));
+});
+
+export const idleAgentThreadAction = Effect.fn("TeamClient.idleAgentThreadAction")(function* (
+  request: TeamApiRequest,
+  action: "archive" | "delete",
+  { agentId, taskId }: AgentTaskInput,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", AGENT_IDLE_THREAD_ACTIONS_ROUTES[action], ignoreResponse, { agentId, taskId }),
+  );
 });
 
 const decodeThreadReadState = guardedDecoder(isAgentTaskReadState, "thread read state");

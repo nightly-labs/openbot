@@ -84,6 +84,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import {
+  AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
+  AGENT_IDLE_THREAD_ACTIONS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
+import {
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_MODEL_INPUTS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
@@ -1739,6 +1743,19 @@ export function agentIpcHandlers({
         remote: (parsed, serverId) =>
           remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.close, acceptEmpty, agentTaskBody(parsed)),
       }),
+      archiveIdleTask: scopedHandler(parseAgentTask, {
+        local: (parsed) => runCauseEffect(service.archiveIdleTask(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY))
+            taskRemoteUnsupported();
+          return runCauseEffect(
+            remoteServers.request(serverId, AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive, acceptEmpty, {
+              method: "POST",
+              body: agentTaskBody(parsed),
+            }),
+          );
+        },
+      }),
       reopenTask: scopedHandler(parseAgentTask, {
         local: (parsed) => service.reopenTask(parsed),
         remote: (parsed, serverId) =>
@@ -1756,6 +1773,19 @@ export function agentIpcHandlers({
       deleteTask: scopedHandler(parseAgentTask, {
         local: (parsed) => runCauseEffect(service.deleteTask(parsed)),
         remote: (parsed, serverId) => remoteThreadRequest(serverId, AGENT_THREADS_ROUTES.delete, agentTaskBody(parsed)),
+      }),
+      deleteIdleTask: scopedHandler(parseAgentTask, {
+        local: (parsed) => runCauseEffect(service.deleteIdleTask(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY))
+            taskRemoteUnsupported();
+          return runCauseEffect(
+            remoteServers.request(serverId, AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete, acceptEmpty, {
+              method: "POST",
+              body: agentTaskBody(parsed),
+            }),
+          );
+        },
       }),
       listTaskReads: scopedHandler(parseAgentId, {
         local: (agentId) => host.listAgentTaskReads(agentId),

@@ -14,6 +14,8 @@ import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { appPort } from "./app-port";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
+import { useAgentThreads } from "./features/agent-threads/agent-threads-context";
+import { ThreadDeleteConfirmation } from "./features/agent-threads/ThreadDeleteConfirmation";
 import { useAgents } from "./features/agents/agents-context";
 import { WorkspaceAgentSetup } from "./features/agents/WorkspaceAgentSetup";
 import { useChannels } from "./features/channels/channels-context";
@@ -73,6 +75,7 @@ export function WorkspaceShell(props: {
   const dashboardWindow = platform.dashboardWindow;
   const secondaryWindow = platform.secondaryWindow;
   const { sourceText, t, errorMessage } = useText();
+  const threadTabs = useAgentThreads();
   const scope = useServerScope();
   const settings = useSettings();
   const channels = useChannels();
@@ -506,6 +509,7 @@ export function WorkspaceShell(props: {
           page={<WindowPageView />}
           after={
             <>
+              <ThreadDeleteConfirmation tabs={threadTabs} />
               <WorkspaceOverlays account={props.account} />
               <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />

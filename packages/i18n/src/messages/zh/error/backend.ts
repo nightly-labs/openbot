@@ -494,6 +494,7 @@ export const messages = {
   "error.backend.taskClosed": "该任务已关闭。请重新打开它，再发送消息。",
   "error.backend.taskStillRunning": "此任务仍在运行。请等它停止后再关闭。",
   "error.backend.threadNotFound": "该话题不可用。",
+  "error.backend.threadPendingWork": "该话题有工作或请求待处理。完成或解决后，再试一次。",
   "error.backend.threadStillRunning": "该话题仍在运行。请先停止它，然后重试。",
   "error.backend.threadArchived": "该话题已归档，请恢复后再发送消息。",
   "error.backend.threadTitleRequired": "请给话题起一个简短的标题。",

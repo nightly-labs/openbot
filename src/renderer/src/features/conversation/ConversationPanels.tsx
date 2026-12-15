@@ -818,6 +818,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
         onOpen={openListedThread}
         onToggleBeside={toggleListedThreadBeside}
         onNew={startNewThread}
+        onArchive={props.threads?.header.onArchive}
+        onDelete={props.threads?.header.onDelete}
       />
     </Show>
   );

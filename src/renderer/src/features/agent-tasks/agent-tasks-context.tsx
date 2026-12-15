@@ -1,4 +1,5 @@
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
+import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_QUEUE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
@@ -26,6 +27,7 @@ const AgentTasks = createSimpleContext({
       queuedMessageMovable: () => local() || activeServerSupportsCapability("agent-queue-task-v1"),
       available: () => local() || activeServerSupportsCapability("agent-tasks-v1"),
       editable: () => local() || activeServerSupportsCapability("agent-threads-v1"),
+      safeActions: () => local() || activeServerSupportsCapability(AGENT_IDLE_THREAD_ACTIONS_CAPABILITY),
       readable: () => local() || activeServerSupportsCapability("agent-thread-reads-v1"),
       branchable: () => local() || activeServerSupportsCapability("agent-thread-branches-v1"),
       filesAccepted: () => local() || activeServerSupportsCapability("agent-thread-files-v1"),

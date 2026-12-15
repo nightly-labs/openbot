@@ -99,6 +99,7 @@ export const messages = {
   "conversation.threads.archived": "已歸檔",
   "conversation.threads.archivedOlder": "顯示更早的討論串",
   "conversation.threads.restore": "恢復",
+  "conversation.threads.deleteConfirm.body": "OpenBot 會永久刪除此討論串及其訊息和檔案。主聊天不會改變。",
   "conversation.threads.deleteUndo.title": "{title} 已刪除",
   "conversation.threads.hold.threadLimit": { other: "正在等待空位。目前有 {count} 個討論串在執行。" },
   "conversation.threads.view.label": "討論串 {title}",

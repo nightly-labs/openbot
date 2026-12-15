@@ -496,6 +496,7 @@ export const messages = {
   "error.backend.taskClosed": "該任務已關閉。請重新開啟它，再發送訊息。",
   "error.backend.taskStillRunning": "此任務仍在執行。請等它停止後再關閉。",
   "error.backend.threadNotFound": "該討論串不可用。",
+  "error.backend.threadPendingWork": "該討論串有工作或請求待處理。完成或解決後，再試一次。",
   "error.backend.threadStillRunning": "該討論串仍在執行。請先停止它，然後重試。",
   "error.backend.threadArchived": "該討論串已歸檔，請恢復後再發送訊息。",
   "error.backend.threadTitleRequired": "請給討論串起一個簡短的標題。",

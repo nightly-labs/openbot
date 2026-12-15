@@ -42,9 +42,10 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
   const { t } = useText();
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
-  const { controlAgentTask, deleteAgentThread } = useMobileWorkspaceActions();
+  const { controlAgentTask, archiveIdleThread, deleteIdleThread } = useMobileWorkspaceActions();
   const [acting, setActing] = useState<ReadonlySet<string>>(() => new Set());
   const editable = useMobileWorkspaceSelector((workspace) => workspace.canEditThreads(serverId));
+  const safeActions = useMobileWorkspaceSelector((workspace) => workspace.canManageIdleThreads(serverId));
 
   const pending = useRef(new Set<string>());
   const track = useCallback(async (task: AgentTask, error: MobileTextKey, run: () => Promise<void>) => {
@@ -68,7 +69,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
   const remove = useCallback(
     async (task: AgentTask) => {
       const deleted = await track(task, "mobile.chat.threads.error.delete", () =>
-        deleteAgentThread({ agentId: task.agentId, taskId: task.id }, serverId),
+        deleteIdleThread({ agentId: task.agentId, taskId: task.id }, serverId),
       );
       if (!deleted) return;
       queryClient.setQueryData<AgentTasksSnapshot>(
@@ -78,7 +79,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
       void haptics.notification("success");
       onDeleted?.(task, serverId);
     },
-    [track, deleteAgentThread, serverId, queryClient, queryScope, onDeleted],
+    [track, deleteIdleThread, serverId, queryClient, queryScope, onDeleted],
   );
 
   const menu = useCallback(
@@ -86,12 +87,16 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
       const control = controlAction(task);
       const busy = acting.has(task.id);
       return [
-        {
-          id: control,
-          title: t(CONTROL_TEXT[control].label),
-          image: CONTROL_TEXT[control].icon,
-          attributes: { disabled: busy, destructive: control === "stop" },
-        },
+        ...(control !== "close" || safeActions
+          ? [
+              {
+                id: control,
+                title: t(CONTROL_TEXT[control].label),
+                image: CONTROL_TEXT[control].icon,
+                attributes: { disabled: busy, destructive: control === "stop" },
+              } satisfies MenuAction,
+            ]
+          : []),
         ...(editable
           ? [
               {
@@ -105,19 +110,23 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
                     image: "pencil",
                     attributes: { disabled: busy },
                   },
-                  {
-                    id: "delete",
-                    title: t("mobile.chat.threads.delete.action"),
-                    image: "trash",
-                    attributes: { disabled: busy || threadBusy(task), destructive: true },
-                  },
+                  ...(safeActions
+                    ? [
+                        {
+                          id: "delete",
+                          title: t("mobile.chat.threads.delete.action"),
+                          image: "trash",
+                          attributes: { disabled: busy || threadBusy(task), destructive: true },
+                        } satisfies MenuAction,
+                      ]
+                    : []),
                 ],
               } satisfies MenuAction,
             ]
           : []),
       ];
     },
-    [acting, editable, t],
+    [acting, editable, safeActions, t],
   );
 
   const run = useCallback(
@@ -136,10 +145,12 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
       }
       void haptics.impact("light");
       void track(task, CONTROL_TEXT[id].error, () =>
-        controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
+        id === "close"
+          ? archiveIdleThread({ agentId: task.agentId, taskId: task.id }, serverId)
+          : controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
       );
     },
-    [track, remove, controlAgentTask, serverId, t],
+    [track, remove, controlAgentTask, archiveIdleThread, serverId, t],
   );
 
   return useMemo(() => ({ menu, run, acting: (task: AgentTask) => acting.has(task.id) }), [menu, run, acting]);
