@@ -16,7 +16,7 @@ export function isOpenRouterServiceTier(value: unknown): value is OpenRouterServ
   return OPENROUTER_SERVICE_TIERS.some((tier) => tier === value);
 }
 
-export interface ModelServiceTier {
+interface ModelServiceTier {
   readonly id: OpenRouterServiceTier;
   readonly name: OpenRouterServiceTier;
 }
