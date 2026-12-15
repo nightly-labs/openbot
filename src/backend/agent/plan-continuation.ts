@@ -288,12 +288,15 @@ export function continuationPlan(
 
 export function usedToolsInRecentRequests(messages: readonly ConversationMessage[]): boolean {
   let userRequests = 0;
+  let newerIsUser = false;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message?.author === "user") {
+    const fromUser = message?.author === "user";
+    if (fromUser && !newerIsUser) {
       userRequests += 1;
       if (userRequests === 2) return false;
     }
+    newerIsUser = fromUser;
     if (message?.trace?.steps.some((step) => step.kind === "tool")) return true;
   }
   return false;

@@ -2708,6 +2708,7 @@ try {
           { steps: [], commands: ["edit header.css"], answer: "The header is green now." },
         )}`,
       ),
+      await ask(`Thanks. ${verdicts({ verdict: "done" })} ${plan({ steps: [], answer: "Glad it works now." })}`),
       await ask(
         `Make it brighter. ${verdicts({ verdict: "continue", missing: "Do more." })} ${plan({ steps: [], answer: "Which green do you want: lime or mint?" })}`,
       ),
@@ -2720,10 +2721,11 @@ try {
       [
         [1, 1],
         [2, 2],
+        [1, 1],
         [1, 0],
         [1, 0],
       ],
-      "A text-only correction after tool work continues; a question and a reply two requests after the tool work get no check.",
+      "A text-only correction after tool work continues; a closing after tool work gets one check; a question and a reply two requests after the tool work get no check.",
     );
     return { results };
   });
