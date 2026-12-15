@@ -747,7 +747,19 @@ try {
       registry.closeDetachedForUserMessage("agent-1", THREAD, true);
       assert.equal(typed.message.uiBlock?.state.status, "closed", "a typed message must still close the card");
       assert.equal(typed.message.uiBlock?.state.outcome, "Closed by a new message");
-      return { waiting: waiting?.status, card: message.uiBlock?.state, typed: typed.message.uiBlock?.state };
+      const timed = ask(planSpec, "turn-spoken-3", { actionId: "start", afterMs: 60_000 });
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-spoken-3", true, true);
+      assert.equal(
+        timed.message.uiBlock?.state.status,
+        "closed",
+        "a card that answers itself stayed open after speech",
+      );
+      return {
+        waiting: waiting?.status,
+        card: message.uiBlock?.state,
+        typed: typed.message.uiBlock?.state,
+        timed: timed.message.uiBlock?.state,
+      };
     } finally {
       lateAnswersOn = false;
     }

@@ -194,6 +194,10 @@ function closesForUserMessage(
   );
 }
 
+function staysOpenForSpeech(pending: PendingPrompt): boolean {
+  return pending.uiBlock !== undefined && pending.autoAnswer === undefined;
+}
+
 function waitsForPrivilegedAnswer(pending: PendingPrompt): boolean {
   return pending.uiBlock !== undefined && uiBlockHasPrivilegedAction(pending.uiBlock.spec);
 }
@@ -2984,7 +2988,7 @@ export class AttentionRegistry {
       const keptForSpeech =
         !keptForOwner &&
         spoken &&
-        pending.uiBlock !== undefined &&
+        staysOpenForSpeech(pending) &&
         this.#detachForLateAnswer(requestId, pending, SPOKEN_TURN_PROMPT_NOTE);
       if (keptForOwner) pending.heldForOwner = true;
       else if (!keptForSpeech) this.#closeForUserMessage(requestId, pending);
@@ -2999,7 +3003,7 @@ export class AttentionRegistry {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (!privileged && waitsForPrivilegedAnswer(pending)) continue;
-      if (spoken && pending.uiBlock !== undefined) continue;
+      if (spoken && staysOpenForSpeech(pending)) continue;
       if (!this.#closeForUserMessage(requestId, pending)) continue;
       this.#noteClosedPrompt(pending);
       changed = true;
