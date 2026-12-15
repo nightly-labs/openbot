@@ -63,9 +63,11 @@ import {
 import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
   createMainWindowBoundsRecorder,
+  fitMainWindowMinimumSizeWhileMoving,
+  fitMainWindowToDisplay,
+  mainWindowPlacement,
   presentMainWindow,
   readMainWindowBounds,
-  resolveMainWindowBounds,
   writeMainWindowBounds,
 } from "./main-window-state";
 import { createQuitShortcut, isQuitGuarded, type QuitShortcut } from "./quit-shortcut";
@@ -317,15 +319,8 @@ export function createMainWindowController({
   }
 
   function createWindow(): BrowserWindow {
-    const cursor = screen.getCursorScreenPoint();
-    const minimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
-    const bounds = resolveMainWindowBounds(
-      currentMainWindowBounds(),
-      screen.getAllDisplays().map((display) => display.workArea),
-      screen.getDisplayNearestPoint(cursor).workArea,
-      { width: 1200, height: 820 },
-      { width: minimumSize.minWidth, height: minimumSize.minHeight },
-    );
+    const preferredMinimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
+    const { bounds, minimumSize } = mainWindowPlacement(currentMainWindowBounds(), screen, preferredMinimumSize);
     const window = new BrowserWindow({
       ...bounds,
       ...minimumSize,
@@ -386,7 +381,24 @@ export function createMainWindowController({
       for (const email of emailWindows.values()) email.close();
       for (const dashboard of dashboardWindows.values()) dashboard.close();
     });
-    window.on("move", () => rememberMainWindowBounds(window.getNormalBounds()));
+    window.on("move", () => {
+      rememberMainWindowBounds(window.getNormalBounds());
+      if (!onTilingLinuxDesktop) fitMainWindowMinimumSizeWhileMoving(window, screen, preferredMinimumSize);
+    });
+    if (!onTilingLinuxDesktop) {
+      const fitToDisplay = () => fitMainWindowToDisplay(window, screen, preferredMinimumSize);
+      screen.on("display-added", fitToDisplay);
+      screen.on("display-removed", fitToDisplay);
+      screen.on("display-metrics-changed", fitToDisplay);
+      window.on("unmaximize", fitToDisplay);
+      window.on("restore", fitToDisplay);
+      window.on("leave-full-screen", fitToDisplay);
+      window.once("closed", () => {
+        screen.off("display-added", fitToDisplay);
+        screen.off("display-removed", fitToDisplay);
+        screen.off("display-metrics-changed", fitToDisplay);
+      });
+    }
     window.on("resize", () => {
       rememberMainWindowBounds(window.getNormalBounds());
       applyMainWindowZoom(window);
