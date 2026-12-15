@@ -35,7 +35,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { sourceText } from "@openbot/i18n/source";
-import type { ChannelService } from "../../backend/channel-service";
+import { type ChannelService, descendants } from "../../backend/channel-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import {
   parseCreateChannelMemory,
@@ -139,8 +139,11 @@ export async function routeChannels(
   if (input.type === "save") requireVisibleNewLeadAndBrowser(input, channels, channelHiddenAgentIds);
   else requireChatForTaskAgents(context, input, channels, channelHiddenAgentIds);
   const channel = await runCauseEffect(
-    channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
-      keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
+    channels.command(
+      input,
+      { id: member.id, name: member.name ?? "Team member", hiddenAgentIds: channelHiddenAgentIds },
+      (queued) =>
+        keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds, channelHiddenAgentIds), channels),
     ),
   );
   if (input.type === "send") context.sentMessage(input.operationId);
@@ -253,11 +256,17 @@ function visibleTasks(
   const listed = new Map(tasks.map((task) => [task.id, task]));
   const parentOwner = (parentTaskId: string) =>
     (listed.get(parentTaskId) ?? channels.store.task(channelId, parentTaskId))?.ownerAgentId;
-  const writtenByHiddenAgent = (task: ChannelTask) => {
-    if (task.parentTaskId !== null && hidden(parentOwner(task.parentTaskId))) return true;
-    const request = channels.store.message(channelId, task.requestMessageId);
-    return request !== null && hiddenAuthor(request, hiddenAgentIds);
-  };
+  const hiddenRequests = new Set(
+    channels.store
+      .messagesById(
+        channelId,
+        tasks.map((task) => task.requestMessageId),
+      )
+      .filter((message) => hiddenAuthor(message, hiddenAgentIds))
+      .map((message) => message.id),
+  );
+  const writtenByHiddenAgent = (task: ChannelTask) =>
+    (task.parentTaskId !== null && hidden(parentOwner(task.parentTaskId))) || hiddenRequests.has(task.requestMessageId);
   return tasks.flatMap((task) => {
     if (hidden(task.ownerAgentId)) return [];
     if (!writtenByHiddenAgent(task)) return [task];
@@ -381,17 +390,20 @@ function keepHiddenMembers(
   input: ChannelCommand,
   channels: ChannelService,
   hiddenAgentIds: ReadonlySet<string>,
+  channelHiddenAgentIds: ReadonlySet<string>,
 ): ChannelCommand {
   if (input.type !== "save" || hiddenAgentIds.size === 0 || !channels.store.exists(input.channelId)) return input;
   const stored = channels.store.get(input.channelId);
   const named = new Set(input.draft.members.map((item) => item.agentId));
   const kept = stored.members.filter((item) => hiddenAgentIds.has(item.agentId) && !named.has(item.agentId));
-  const leadAgentId =
-    stored.leadAgentId !== null && hiddenAgentIds.has(stored.leadAgentId)
-      ? stored.leadAgentId
-      : input.draft.leadAgentId;
+  const keepsLead =
+    stored.leadAgentId !== null &&
+    (channelHiddenAgentIds.has(stored.leadAgentId) ||
+      (input.draft.leadAgentId === null && hiddenAgentIds.has(stored.leadAgentId)));
+  const leadAgentId = keepsLead ? stored.leadAgentId : input.draft.leadAgentId;
   const storedBrowser = browserAgentId(stored);
-  const browser = storedBrowser !== null && hiddenAgentIds.has(storedBrowser) ? stored.browser : input.draft.browser;
+  const browser =
+    storedBrowser !== null && channelHiddenAgentIds.has(storedBrowser) ? stored.browser : input.draft.browser;
   if (kept.length === 0 && leadAgentId === input.draft.leadAgentId && browser === input.draft.browser) return input;
   return {
     ...input,
@@ -445,8 +457,14 @@ function requireChatForTaskAgents(
   const agentIds: (string | null)[] = [];
   if (input.type === "send" || input.type === "request" || input.type === "reassign")
     agentIds.push(input.recipientAgentId);
-  if (input.type === "stop" || input.type === "resume" || input.type === "reassign" || input.type === "cancel")
-    agentIds.push(channels.store.task(input.channelId, input.taskId)?.ownerAgentId ?? null);
+  if (input.type === "stop" || input.type === "resume" || input.type === "reassign" || input.type === "cancel") {
+    const tasks = channels.store.tasks(input.channelId);
+    const selected = tasks.find((task) => task.id === input.taskId);
+    if (selected) {
+      const branch = descendants(tasks, input.type === "cancel" ? selected.rootTaskId : selected.id);
+      agentIds.push(selected.ownerAgentId, ...branch.map((task) => task.ownerAgentId));
+    }
+  }
   for (const agentId of agentIds) if (agentId !== null) requireChatAgent(context, agentId, hiddenAgentIds);
 }
 

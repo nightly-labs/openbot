@@ -182,6 +182,8 @@ interface ChannelHandoffCommand {
 
 type ChannelServiceCommand = ChannelCommand | ChannelHandoffCommand;
 
+export type ChannelActor = { id: string; name: string; hiddenAgentIds?: ReadonlySet<string> };
+
 const CHANNEL_HANDOFF_AUTHOR_PREFIX = "agent:";
 
 function withoutFolders({ folders: _folders, ...channel }: Channel): Channel {
@@ -254,7 +256,7 @@ export class ChannelService {
   readonly command = Effect.fn("ChannelService.command")(
     (
       command: ChannelCommand,
-      actor: { id: string; name: string },
+      actor: ChannelActor,
       beforeApply: (command: ChannelCommand) => ChannelCommand | null = (queued) => queued,
     ) => {
       const operation = Effect.suspend(() => {
@@ -678,7 +680,7 @@ export class ChannelService {
   private readonly apply = Effect.fn("ChannelService.apply")(function* (
     this: ChannelService,
     command: ChannelServiceCommand,
-    actor: { id: string; name: string },
+    actor: ChannelActor,
     notes: ChannelMessage[] = [],
   ): Effect.fn.Return<Channel, ChannelOperationError> {
     const operationId = `${actor.id}:${command.operationId}`;
@@ -817,9 +819,11 @@ export class ChannelService {
           : undefined;
         if (command.replyToMessageId && !referenced)
           return yield* channelFailure(new Error(sourceText("error.backend.channelReferenceUnavailable")));
-        const allTasks = yield* channelSync(() => this.store.tasks(current.id));
+        const allTasks = (yield* channelSync(() => this.store.tasks(current.id))).filter(
+          (task) => !hiddenFrom(actor, task.ownerAgentId),
+        );
         const open = allTasks.filter((task) => !terminal(task));
-        const eligible = this.eligibleMembers(current);
+        const eligible = this.eligibleMembers(current).filter((agentId) => !hiddenFrom(actor, agentId));
         const recipients = this.#recipients(eligible, text, command.recipientAgentId);
         const runningRequest = open.length === 1 && open[0]?.state === "running" ? open[0].requestMessageId : null;
         const runningRequestMessage = runningRequest
@@ -1014,7 +1018,11 @@ export class ChannelService {
     if (command.type === "request") {
       const recipientAgentId = command.recipientAgentId;
       if (recipientAgentId) yield* channelSync(() => this.requireMember(channel, recipientAgentId));
-      const recipients = this.#recipients(this.eligibleMembers(channel), command.text, recipientAgentId);
+      const recipients = this.#recipients(
+        this.eligibleMembers(channel).filter((agentId) => !hiddenFrom(actor, agentId)),
+        command.text,
+        recipientAgentId,
+      );
       const [owner = null, ...rest] = recipients;
       const task = this.newTask(channel.id, command.requestMessageId, command.text, owner);
       const others = rest.map((agentId) => this.newTask(channel.id, command.requestMessageId, command.text, agentId));
@@ -4351,7 +4359,11 @@ function channelCandidate(message: ConversationMessage): boolean {
 function activeAssignment(assignment: ChannelAssignment): boolean {
   return ACTIVE_ASSIGNMENT_STATES.includes(assignment.state);
 }
-function descendants(tasks: ChannelTask[], id: string): ChannelTask[] {
+function hiddenFrom(actor: ChannelActor, agentId: string | null): boolean {
+  return agentId !== null && actor.hiddenAgentIds?.has(agentId) === true;
+}
+
+export function descendants(tasks: readonly ChannelTask[], id: string): ChannelTask[] {
   const selected = new Set([id]);
   for (let changed = true; changed; ) {
     changed = false;

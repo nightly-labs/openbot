@@ -40,6 +40,7 @@ import {
   type BitwardenConnectorStatus,
   type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
+  CHANNEL_TASK_CANCEL_CAPABILITY,
   type Channel,
   type ChannelMessage,
   type ChannelRoutine,
@@ -15613,7 +15614,35 @@ try {
         token: bobToken,
         json: { channelId: workChannel.id },
       }),
+      await call("POST", CHANNEL_ROUTES.command, {
+        ...use,
+        capabilities: [...pictured, CHANNEL_TASK_CANCEL_CAPABILITY],
+        token: bobToken,
+        json: {
+          type: "cancel",
+          operationId: "work-cancel-visible-branch",
+          channelId: workChannel.id,
+          taskId: "hidden-brief",
+          recipientAgentId: null,
+        },
+      }),
     ];
+    const workMentionSend = await workCommand(bobToken, {
+      type: "send",
+      text: "@Ada TEST-mention-hidden",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    const workContinueSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-continue",
+      text: "continue",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    const workTasksAfterSends = pictures.store.tasks(workChannel.id);
     const workSave = await workCommand(bobToken, {
       type: "save",
       draft: {
@@ -15633,8 +15662,15 @@ try {
     });
     accessLevels = { revision: 17, everyone: {}, roles: [] };
     const workReopenedRow = await workRow(bobToken);
+    accessLevels = { revision: 18, everyone: { "agent-ada": "none" }, roles: [] };
+    const workVisibleStop = await workCommand(bobToken, {
+      type: "stop",
+      taskId: "visible-running",
+      recipientAgentId: null,
+    });
+    accessLevels = { revision: 19, everyone: {}, roles: [] };
     check(
-      "a member who cannot see an agent of a channel gets none of its tasks or the text it wrote, cannot start, stop, move or reach its work, keeps it as the lead and browser agent on a save, and gets its tasks and counts back with the access, while an admin keeps all",
+      "a member who cannot see an agent of a channel gets none of its tasks or the text it wrote, cannot start, stop, cancel, move or reach its work, also not by a typed mention or a continue, keeps it as the lead and browser agent on a save, still stops visible work, and gets its tasks and counts back with the access, while an admin keeps all",
       workPage.status === 200 &&
         shownTask("hidden-paused") === undefined &&
         shownTask("hidden-running") === undefined &&
@@ -15652,8 +15688,15 @@ try {
         savedWork.browser?.kind === "member" &&
         savedWork.browser.agentId === "agent-ada" &&
         savedWork.members.some((item) => item.agentId === "agent-ada") &&
+        workMentionSend.status === 200 &&
+        workContinueSend.status === 200 &&
+        workTasksAfterSends.every(
+          (task) => task.ownerAgentId !== "agent-ada" || !task.instruction.includes("TEST-mention-hidden"),
+        ) &&
+        workTasksAfterSends.find((task) => task.id === "hidden-paused")?.state === "paused" &&
         workAdminResume.status === 200 &&
-        field(workReopenedRow, "activeTasks") === 2,
+        field(workReopenedRow, "activeTasks") === 2 &&
+        workVisibleStop.status === 200,
       {
         workTasks,
         workMemberRow,
@@ -15661,8 +15704,12 @@ try {
         workRefusals: workRefusals.map(summary),
         workSave: summary(workSave),
         savedWork,
+        workMentionSend: summary(workMentionSend),
+        workContinueSend: summary(workContinueSend),
+        workTasksAfterSends: workTasksAfterSends.map((task) => [task.id, task.ownerAgentId, task.state]),
         workAdminResume: summary(workAdminResume),
         workReopenedRow,
+        workVisibleStop: summary(workVisibleStop),
       },
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
