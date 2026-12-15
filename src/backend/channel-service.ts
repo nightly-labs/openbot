@@ -1639,13 +1639,26 @@ export class ChannelService {
               decision = { agentId: lead.id };
             }
           }
+          const members = this.eligibleMembers(channel);
+          const person = channelResult(
+            yield* Effect.result(channelSync(() => this.#requester(channelId, task, [task]))),
+          );
+          const usable = (agentId: string | null) =>
+            person === null ||
+            agentId === null ||
+            agentAccessRank(this.hooks.personAgentLevel?.(person.id, agentId) ?? "manage") >= agentAccessRank("chat");
           const continuedTaskId = "taskId" in decision && inScope === null ? decision.taskId : null;
-          const existing =
+          const openTasks =
             continuedTaskId === null
-              ? undefined
-              : channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))).find(
-                  (item) => item.id === continuedTaskId && item.id !== task?.id && !terminal(item),
-                );
+              ? []
+              : channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
+          const existing = openTasks.find(
+            (item) =>
+              item.id === continuedTaskId &&
+              item.id !== task?.id &&
+              !terminal(item) &&
+              [item, ...descendants(openTasks, item.id)].every((entry) => usable(entry.ownerAgentId)),
+          );
           const ownerAgentId = existing?.ownerAgentId;
           if (existing && ownerAgentId) {
             channelResult(yield* Effect.result(channelSync(() => this.requireMember(channel, ownerAgentId))));
@@ -1706,15 +1719,7 @@ export class ChannelService {
             });
             decision = { agentId: lead.id };
           }
-          const members = this.eligibleMembers(channel);
-          const person = channelResult(
-            yield* Effect.result(channelSync(() => this.#requester(channelId, task, [task]))),
-          );
-          const eligible = members.filter(
-            (agentId) =>
-              person === null ||
-              agentAccessRank(this.hooks.personAgentLevel?.(person.id, agentId) ?? "manage") >= agentAccessRank("chat"),
-          );
+          const eligible = members.filter(usable);
           const tags = chatTagReferences(task.instruction);
           const named = [
             ...new Set([

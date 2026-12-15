@@ -15748,7 +15748,7 @@ try {
         workVisibleStop: summary(workVisibleStop),
       },
     );
-    const routedOwner = async (adaLevel: AgentAccessLevel) => {
+    const routedOwner = async (adaLevel: AgentAccessLevel, answer: Record<string, string> = { agentId: "m1" }) => {
       const routingRoot = mkdtempSync(join(tmpdir(), "openbot-hidden-routing-"));
       const routingDatabase = new OpenBotDatabase(routingRoot);
       await Effect.runPromise(routingDatabase.initialize());
@@ -15759,7 +15759,7 @@ try {
         new ChannelImages(join(routingRoot, "images")),
         {
           agents: () => agents,
-          generate: () => Effect.succeed(JSON.stringify({ agentId: "m1" })),
+          generate: () => Effect.succeed(JSON.stringify(answer)),
           schedule: () => {},
           interrupt: () => Effect.void,
           busy: () => false,
@@ -15790,6 +15790,13 @@ try {
             routingPerson,
           ),
         );
+        if ("taskId" in answer)
+          routing.store.commit("hidden-routing-open-task", {
+            channel: routing.store.get(routedChannelId),
+            messages: [],
+            tasks: [{ ...workTask(answer.taskId, "agent-ada", "waiting"), channelId: routedChannelId }],
+            assignments: [],
+          });
         await runCauseEffect(
           routing.command(
             {
@@ -15806,8 +15813,12 @@ try {
         );
         const deadline = Date.now() + 5_000;
         for (;;) {
-          const owner = routing.store.tasks(routedChannelId).find((task) => task.ownerAgentId !== null)?.ownerAgentId;
-          if (owner) return owner;
+          const tasks = routing.store.tasks(routedChannelId);
+          const request = tasks.find(
+            (task) => task.id !== answer.taskId && (task.ownerAgentId !== null || task.state === "cancelled"),
+          );
+          const openTask = tasks.find((task) => task.id === answer.taskId);
+          if (request) return `${request.ownerAgentId ?? request.state}:${openTask?.requestMessageId ?? ""}`;
           if (Date.now() > deadline) return null;
           await new Promise((done) => setImmediate(done));
         }
@@ -15820,10 +15831,17 @@ try {
     const routedHidden = await routedOwner("none");
     const routedViewOnly = await routedOwner("view");
     const routedVisible = await routedOwner("chat");
+    const continuedHidden = await routedOwner("none", { taskId: "ada-open" });
+    const continuedVisible = await routedOwner("chat", { taskId: "ada-open" });
     check(
-      "the lead's routing does not give a person's request to an agent that the person cannot chat with, also when the request names it in the middle of the text, and gives it when the person can chat with the agent",
-      routedHidden === "agent-oc" && routedViewOnly === "agent-oc" && routedVisible === "agent-ada",
-      { routedHidden, routedViewOnly, routedVisible },
+      "the lead's routing does not give a person's request to an agent that the person cannot chat with, also when the request names it in the middle of the text or the lead continues that agent's open task, and gives it when the person can chat with the agent",
+      routedHidden === "agent-oc:" &&
+        routedViewOnly === "agent-oc:" &&
+        routedVisible === "agent-ada:" &&
+        continuedHidden === "agent-oc:request-ada-open" &&
+        continuedVisible?.startsWith("cancelled:") === true &&
+        continuedVisible !== "cancelled:request-ada-open",
+      { routedHidden, routedViewOnly, routedVisible, continuedHidden, continuedVisible },
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
