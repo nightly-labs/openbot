@@ -21,7 +21,8 @@ import { useText } from "@openbot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { CreditIcon } from "../credits/CreditIcon";
-import { CreditsRailChip } from "../credits/CreditsRailChip";
+import { CreditsRailChip, type CreditsRailChipProps } from "../credits/CreditsRailChip";
+import type { CreditsRailMenu } from "../credits/credits-store";
 import { RailIcon } from "./RailIcon";
 import { RailServerResources, type RailServerResourcesData } from "./RailServerResources";
 
@@ -184,50 +185,6 @@ function mediaCreditsTone(row: MediaCreditsRailRow) {
   return row.available > 0 ? "neutral" : "critical";
 }
 
-function CreditsRailButton(props: {
-  balance: number | undefined;
-  welcome: number | null | undefined;
-  current: boolean;
-  agents: boolean | undefined;
-  onAgentsChange: ((agents: boolean) => void) | undefined;
-  ask: boolean | undefined;
-  onAskChange: ((ask: boolean) => void) | undefined;
-  walletName: string | null | undefined;
-  onMove: (() => void) | undefined;
-  onOpenPrices: (() => void) | undefined;
-  creditModels: readonly CreditMediaModel[] | undefined;
-  onOpen: () => void;
-}) {
-  const { t } = useText();
-  return (
-    <Show
-      when={props.balance === undefined}
-      fallback={
-        <CreditsRailChip
-          balance={props.balance ?? 0}
-          welcome={props.welcome}
-          current={props.current}
-          agents={props.agents}
-          onAgentsChange={props.onAgentsChange}
-          ask={props.ask}
-          onAskChange={props.onAskChange}
-          walletName={props.walletName}
-          onMove={props.onMove}
-          onOpenPrices={props.onOpenPrices}
-          creditModels={props.creditModels}
-          onBuy={props.onOpen}
-        />
-      }
-    >
-      <RailButton label={t("app.rail.credits")} class="credit-rail-icon" current={props.current} onClick={props.onOpen}>
-        <span class="credit-rail-tile">
-          <CreditIcon />
-        </span>
-      </RailButton>
-    </Show>
-  );
-}
-
 function MediaCreditsButton(props: { row: MediaCreditsRailRow; onOpen: (button: HTMLElement) => void }) {
   const { t, format } = useText();
   const percent = () => mediaCreditsPercent(props.row);
@@ -355,14 +312,12 @@ export interface PageRailProps {
   onEmailWindow?: (() => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
-  creditBalance?: number | undefined;
-  creditWelcome?: number | null | undefined;
+  creditWallet?: CreditsRailMenu | null | undefined;
   creditAgents?: boolean | undefined;
   onCreditAgentsChange?: ((agents: boolean) => void) | undefined;
   creditAsk?: boolean | undefined;
   onCreditAskChange?: ((ask: boolean) => void) | undefined;
-  creditWalletName?: string | null | undefined;
-  onCreditMove?: (() => void) | undefined;
+  onCreditMove?: CreditsRailChipProps["onMove"];
   onCreditPrices?: (() => void) | undefined;
   creditModels?: readonly CreditMediaModel[] | undefined;
   hiddenItems?: readonly PageRailHideableItem[] | undefined;
@@ -726,20 +681,36 @@ export function PageRail(props: PageRailProps) {
             </For>
             <Show when={shown("credits") && props.onCredits}>
               {(onCredits) => (
-                <CreditsRailButton
-                  balance={props.creditBalance}
-                  welcome={props.creditWelcome}
-                  current={props.current === "credits"}
-                  agents={props.creditAgents}
-                  onAgentsChange={props.onCreditAgentsChange}
-                  ask={props.creditAsk}
-                  onAskChange={props.onCreditAskChange}
-                  walletName={props.creditWalletName}
-                  onMove={props.onCreditMove}
-                  onOpenPrices={props.onCreditPrices}
-                  creditModels={props.creditModels}
-                  onOpen={() => onCredits()()}
-                />
+                <Show
+                  when={props.creditWallet}
+                  fallback={
+                    <RailButton
+                      label={t("app.rail.credits")}
+                      class="credit-rail-icon"
+                      current={props.current === "credits"}
+                      onClick={() => onCredits()()}
+                    >
+                      <span class="credit-rail-tile">
+                        <CreditIcon />
+                      </span>
+                    </RailButton>
+                  }
+                >
+                  {(wallet) => (
+                    <CreditsRailChip
+                      wallet={wallet()}
+                      current={props.current === "credits"}
+                      agents={props.creditAgents}
+                      onAgentsChange={props.onCreditAgentsChange}
+                      ask={props.creditAsk}
+                      onAskChange={props.onCreditAskChange}
+                      onMove={props.onCreditMove}
+                      onOpenPrices={props.onCreditPrices}
+                      creditModels={props.creditModels}
+                      onBuy={() => onCredits()()}
+                    />
+                  )}
+                </Show>
               )}
             </Show>
             <Show when={shown("marketplace") && props.onMarketplace}>

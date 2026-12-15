@@ -1,3 +1,4 @@
+import { primaryCreditServer } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
 import { useCallback } from "react";
@@ -7,7 +8,7 @@ import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useBillingState } from "@/features/settings/model/billing";
-import { useCreditsState } from "@/features/settings/model/credits";
+import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
@@ -34,7 +35,8 @@ const CREDITS_FRESH_MS = 30_000;
 
 export function SettingsScreen() {
   const { session } = useMobileSession();
-  const { t, format } = useText();
+  const text = useText();
+  const { t, format } = text;
   const displayName = session ? mobileUserName(session.user) : t("mobile.settings.home.profile");
   const apiUrl = session?.apiUrl ?? "";
   const cloudServersOn = useRefreshedMobileFeature(apiUrl, "cloudServers");
@@ -42,6 +44,7 @@ export function SettingsScreen() {
   const showsBilling = cloudServersOn && billing.data?.available !== false;
   const planCount = billing.data?.servers.length;
   const credits = useCreditsState();
+  const creditHint = serverCreditHint(credits.data, text);
   const { refetch: refetchCredits, dataUpdatedAt: creditsUpdatedAt } = credits;
   const signedIn = session !== null;
   useFocusEffect(
@@ -88,7 +91,12 @@ export function SettingsScreen() {
             <SettingsRow
               leading={<CreditStar />}
               onPress={() => router.push("/settings/credits")}
-              value={credits.data?.available ? format.number(credits.data.balance) : undefined}
+              supportingText={creditHint}
+              value={
+                credits.data?.available && !creditHint
+                  ? format.number(primaryCreditServer(credits.data)?.balance ?? credits.data.balance)
+                  : undefined
+              }
             >
               <Typography.Paragraph>{t("mobile.settings.credits.title")}</Typography.Paragraph>
             </SettingsRow>

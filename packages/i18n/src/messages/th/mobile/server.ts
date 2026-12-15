@@ -2158,7 +2158,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "ขีดจำกัด",
   "mobile.server.googleApps.creditsUnit": "เครดิต",
   "mobile.server.googleApps.limitOn": "เมื่อเซิร์ฟเวอร์ใช้ {limit} ในหนึ่งเดือน การเรียกใช้แอป Google จะหยุดจนถึง {date}",
-  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตของเซิร์ฟเวอร์จนกว่าเครดิตจะหมด",
+  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตจนกว่าเครดิตจะหมด",
   "mobile.server.googleApps.limitInvalid": "พิมพ์จำนวนเต็มตั้งแต่ 0 ถึง {max}",
   "mobile.server.googleApps.appsSection": "ตามแอป",
   "mobile.server.googleApps.app.gmail": "Gmail",

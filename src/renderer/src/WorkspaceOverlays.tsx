@@ -18,7 +18,7 @@ import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
-import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
+import { serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
 import { providerDiagnosticsText } from "@openbot/ui/features/provider-diagnostics/provider-diagnostics";
@@ -950,23 +950,23 @@ function ServerSettings() {
 
   function serverCreditWallet(server: ServerSummary) {
     const menu = windowPage.creditsMenu();
-    const wallet = creditsRailWallet(menu.state, server, menu.localServerId);
-    return wallet?.serverId ? wallet : null;
+    return serverCreditPayment(menu.state, server.kind === "remote" ? server.id : (menu.localServerId ?? null));
   }
   function googleAppsOptions(server: ServerSummary): ServerGoogleAppsOptions {
     return {
-      balance: () => serverCreditWallet(server)?.balance ?? null,
+      balances: () => serverCreditWallet(server).balances,
       onBuy: windowPage.creditsAvailable()
-        ? () => windowPage.openCredits(serverCreditWallet(server)?.serverId ?? null)
+        ? () => windowPage.openCredits(serverCreditWallet(server).serverId)
         : undefined,
     };
   }
 
+  const serverSettingsVisible = () => serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined;
   return (
     <Show when={serverSettingsTarget()}>
       {(server) => (
         <ServerSettingsOverlay
-          open={serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined}
+          open={serverSettingsVisible()}
           page={windowPage.settingsPlacement("server")}
           sectionQuery={windowPage.serverSettingsQuery()}
           openFirstSectionRequest={windowPage.openFirstServerSectionRequest()}
@@ -1189,10 +1189,11 @@ function AppSettings(props: AccountProps) {
     preferencesLoadFailed,
     reloadPreferences,
   } = useSettings();
+  const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
     <Loading>
       <SettingsModal
-        open={appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined}
+        open={appSettingsVisible()}
         page={windowPage.settingsPlacement("personal")}
         value={generalSettings()}
         onValueChange={updateGeneralSettings}
