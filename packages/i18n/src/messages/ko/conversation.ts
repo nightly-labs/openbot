@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "스레드 이름",
   "conversation.threads.closeTab": "탭 닫기",
   "conversation.threads.closeOthers": "다른 탭 닫기",
+  "conversation.threads.closeLeft": "왼쪽 탭 닫기",
   "conversation.threads.closeRight": "오른쪽 탭 닫기",
   "conversation.threads.toSide": "채팅 옆에 열기",
   "conversation.threads.toChat": "채팅에서 열기",
