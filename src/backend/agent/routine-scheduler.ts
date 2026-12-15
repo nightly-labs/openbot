@@ -11,6 +11,7 @@ import type {
   DeleteRoutineInput,
   ListRoutineRunsInput,
   QueueDelivery,
+  QueueDeliveryStatus,
   Routine,
   RoutineConversationEventAction,
   RoutineMissedRuns,
@@ -116,6 +117,12 @@ const logger = createOpenBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
 const LONG_PROMPT_CACHE_MS = 60 * 60_000;
+const FINISHED_DELIVERY_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set([
+  "completed",
+  "failed",
+  "interrupted",
+  "cancelled",
+]);
 const SKIPPED_WITHOUT_KNOWN_CAUSE =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
@@ -956,8 +963,19 @@ export class RoutineScheduler implements RoutineDueSource {
     for (const run of pending) yield* this.#dispatchRun(run, "routine_delivery_recovery_failed", forkRun);
   });
 
-  reconcileDelivery(delivery: QueueDelivery): boolean {
-    if (delivery.sender.kind !== "routine") return false;
+  reconcileDeliveries(agentId: string, deliveries: readonly QueueDelivery[]): boolean {
+    const routineDeliveries = deliveries.filter((delivery) => delivery.sender.kind === "routine");
+    if (routineDeliveries.length === 0) return false;
+    const openRunDeliveryIds = this.#routines.openRunDeliveryIds(agentId);
+    let changed = false;
+    for (const delivery of routineDeliveries) {
+      if (FINISHED_DELIVERY_STATUSES.has(delivery.status) && !openRunDeliveryIds.has(delivery.id)) continue;
+      if (this.#reconcileDelivery(delivery)) changed = true;
+    }
+    return changed;
+  }
+
+  #reconcileDelivery(delivery: QueueDelivery): boolean {
     const run = this.#routines.runForDelivery(delivery.id);
     if (!run || run.status === "cancelled") return false;
     const status = routineStatusForDelivery(delivery);
