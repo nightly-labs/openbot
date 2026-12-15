@@ -806,7 +806,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signIn: { kind: "external" },
     cliProvider: "pi",
     resolveCli: resolvePiCli,
-    catalog: { modelFields: serviceTierFields },
+    catalog: { modelFields: serviceTierFields, relistWhileRunning: true },
     createClient: (cli, timeout, context, confinement) => piClient("openrouter", cli, timeout, context, confinement),
     createProfileClient: (cli, timeout, context) => piProfileClient("openrouter", cli, timeout, context),
     authState: (account) => ({ kind: "openrouter", email: account?.email ?? null }),

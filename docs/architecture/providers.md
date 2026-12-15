@@ -2268,7 +2268,7 @@ no bulk filter. `openrouter-service-tiers.ts` reads the public ZDR endpoint list
 (`https://openrouter.ai/api/v1/endpoints/zdr`) in one request, with no key and no user data. It keeps
 the result for one hour, waits at most 5 s, and keeps the last result when the read fails; it reads
 again after 5 minutes. Only one read runs at a time, and it skips an entry that it cannot decode. It reads
-the list while Pi lists the models. A model gets `serviceTiers` `fast`, and also `ultrafast` when it
+the list while Pi lists the models, also when the runtime lists the models again while it runs (`relistWhileRunning`), so a failed read does not stay until the next start. A model gets `serviceTiers` `fast`, and also `ultrafast` when it
 has one, only when it has a `priority` endpoint in that list. A model whose fast endpoint is not in
 that list shows no speed. The catalog maps them with `serviceTierFields`, so the desktop, web and mobile
 pickers and `agent-speed-v1` show Speed as for Codex and Claude, with no protocol change.
