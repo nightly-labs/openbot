@@ -530,7 +530,7 @@ export function WhatsAppConnectorPage({
                     </Typography.Paragraph>
                   </SettingsRow>
                 ) : null}
-                {settings.pendingRequests.length === 0 ? (
+                {settings.pendingRequests.length === 0 && !deniedRequest ? (
                   <SettingsRow disclosure={false}>
                     <Typography.Paragraph className="text-grouped-secondary">
                       {t("mobile.server.connectors.whatsapp.requestsEmpty")}
