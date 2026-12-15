@@ -16,4 +16,6 @@ export const messages = {
   "error.computerUse.socketNotReady": "Nie przyjął połączenia w ciągu {seconds} s. {reason}",
   "error.computerUse.stoppedByUser":
     "Użytkownik zatrzymał Sterowanie komputerem dla tego agenta. Nie używaj Sterowania komputerem ponownie w tej turze.",
+  "error.computerUse.pressUnconfirmed":
+    "{detail}. Aplikacja nie potwierdziła tego naciśnięcia, więc mogło już zadziałać. Zanim naciśniesz ponownie, odczytaj okno i sprawdź wynik, na przykład kolejkę drukowania.",
 } as const satisfies PartialTranslation<typeof source>;

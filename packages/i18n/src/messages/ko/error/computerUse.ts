@@ -14,4 +14,6 @@ export const messages = {
   "error.computerUse.socketNotReady": "{seconds}초 안에 연결을 받지 못했어요. {reason}",
   "error.computerUse.stoppedByUser":
     "사용자가 이 에이전트의 컴퓨터 제어를 중지했어요. 이번 턴에서는 컴퓨터 제어를 다시 사용하지 마세요.",
+  "error.computerUse.pressUnconfirmed":
+    "{detail}. 앱이 이 누름을 확인하지 않아서 이미 실행되었을 수 있어요. 다시 누르기 전에 창을 읽고 인쇄 대기열 같은 결과를 확인하세요.",
 } as const satisfies PartialTranslation<typeof source>;
