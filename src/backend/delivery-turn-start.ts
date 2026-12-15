@@ -1,11 +1,10 @@
-export interface DeliveryTurnStart {
-  turnId: string;
-  at: string;
-}
+export type DeliveryTurnStarts = Record<string, string>;
 
 export function turnStartedAt(
-  start: DeliveryTurnStart | undefined,
+  starts: DeliveryTurnStarts | undefined,
   turnId: string | null | undefined,
 ): { turnStartedAt?: string } {
-  return start !== undefined && start.turnId === turnId ? { turnStartedAt: start.at } : {};
+  if (starts === undefined || !turnId || !Object.hasOwn(starts, turnId)) return {};
+  const at = starts[turnId];
+  return at === undefined ? {} : { turnStartedAt: at };
 }

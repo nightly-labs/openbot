@@ -56,7 +56,7 @@ import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
 import { withTransaction } from "./database/sqlite-transaction";
-import { type DeliveryTurnStart, turnStartedAt } from "./delivery-turn-start";
+import { type DeliveryTurnStarts, turnStartedAt } from "./delivery-turn-start";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -159,7 +159,7 @@ interface StoredDelivery {
   steerFallback?: QueueSteerFallback;
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
-  turnStart?: DeliveryTurnStart;
+  turnStarts?: DeliveryTurnStarts;
 }
 
 export interface FailedTurnEvidence {
@@ -330,7 +330,7 @@ export interface DeliveryContext {
   senderChannelId?: string;
   restartedResult?: true;
   restartedTurnId?: string;
-  turnStart?: DeliveryTurnStart;
+  turnStarts?: DeliveryTurnStarts;
 }
 
 const EMPTY_STATE: StoredState = {
@@ -2095,7 +2095,7 @@ export class MailboxStore {
         messages.push({
           id: delivery.id,
           turnId,
-          ...turnStartedAt(storedDelivery.turnStart, turnId),
+          ...turnStartedAt(storedDelivery.turnStarts, turnId),
           author: message.sender.kind === "agent" ? "agent" : "user",
           source: message.sender.kind === "agent" ? "agent" : message.sender.kind === "routine" ? "routine" : "user",
           text: message.text,
@@ -3294,16 +3294,20 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     turnId: string,
+    startedAt?: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const stored = this.#deliveryById(deliveryId);
       const continuation = stored?.resumeAfterUsageLimit;
+      const knownStart = turnStartedAt(stored?.turnStarts, turnId).turnStartedAt;
       const planContinuation = stored?.planContinuation;
       yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
         status: "running",
         turnId,
         error: null,
-        ...(stored?.turnStart ? {} : { turnStart: { turnId, at: new Date().toISOString() } }),
+        ...(startedAt === undefined || knownStart !== undefined
+          ? {}
+          : { turnStarts: { ...stored?.turnStarts, [turnId]: startedAt } }),
         ...(continuation
           ? {
               resumeAfterUsageLimit: {
@@ -4530,7 +4534,7 @@ export class MailboxStore {
       ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
-      ...(delivery.turnStart ? { turnStart: delivery.turnStart } : {}),
+      ...(delivery.turnStarts ? { turnStarts: delivery.turnStarts } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
         ...toAttachmentSummary(attachment),
         path: attachment.path,
@@ -4557,7 +4561,7 @@ export class MailboxStore {
       steerFallback,
       resumeAfterUsageLimit: _resumeAfterUsageLimit,
       planContinuation: _planContinuation,
-      turnStart: _turnStart,
+      turnStarts: _turnStarts,
       ...publicDelivery
     } = delivery;
     if (waitsForPlanContinuation(delivery)) {
@@ -5246,11 +5250,9 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
     isString(value.createdAt) &&
     (value.steeredAt === undefined || (isString(value.steeredAt) && Number.isFinite(Date.parse(value.steeredAt)))) &&
     (value.steerFallback === undefined || isOneOf(QUEUE_STEER_FALLBACKS, value.steerFallback)) &&
-    (value.turnStart === undefined ||
-      (isRecord(value.turnStart) &&
-        isString(value.turnStart.turnId) &&
-        isString(value.turnStart.at) &&
-        Number.isFinite(Date.parse(value.turnStart.at)))) &&
+    (value.turnStarts === undefined ||
+      (isRecord(value.turnStarts) &&
+        Object.values(value.turnStarts).every((at) => isString(at) && Number.isFinite(Date.parse(at))))) &&
     (value.resumeAfterUsageLimit === undefined ||
       (isRecord(value.resumeAfterUsageLimit) &&
         isString(value.resumeAfterUsageLimit.turnId) &&

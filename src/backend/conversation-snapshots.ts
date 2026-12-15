@@ -178,7 +178,7 @@ export function promptMessage(
   return {
     id: delivery?.id ?? row.id,
     turnId: row.turnId,
-    ...turnStartedAt(context?.turnStart, row.turnId),
+    ...turnStartedAt(context?.turnStarts, row.turnId),
     author: delivery?.sender.kind === "agent" ? "agent" : "user",
     source: delivery?.sender.kind === "agent" ? "agent" : "user",
     senderAgentId: delivery?.sender.kind === "agent" ? delivery.sender.agentId : undefined,

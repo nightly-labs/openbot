@@ -43,34 +43,29 @@ export function turnStartLoaded(messages: readonly ConversationMessage[], turnId
 
 interface TurnClock {
   startedAt?: number;
-  ownStartedAt?: number;
   measuredStartedAt?: number;
+  firstOutputAt?: number;
   endedAt?: number;
-}
-
-function isIncomingMessage(message: ConversationMessage): boolean {
-  return message.author === "user" || message.author === "agent";
 }
 
 function tick(clock: TurnClock, message: ConversationMessage, at: number, output: boolean): void {
   clock.startedAt = Math.min(clock.startedAt ?? at, at);
-  if (!isIncomingMessage(message)) clock.ownStartedAt = Math.min(clock.ownStartedAt ?? at, at);
-  if (output) clock.endedAt = Math.max(clock.endedAt ?? at, at);
+  if (output) {
+    clock.firstOutputAt = Math.min(clock.firstOutputAt ?? at, at);
+    clock.endedAt = Math.max(clock.endedAt ?? at, at);
+  }
   const measured = message.turnStartedAt === undefined ? Number.NaN : messageTime(message.turnStartedAt);
   if (Number.isFinite(measured)) clock.measuredStartedAt = Math.min(clock.measuredStartedAt ?? measured, measured);
 }
 
-function clockStart(clock: TurnClock, live: boolean): number | undefined {
-  if (clock.measuredStartedAt !== undefined) return clock.measuredStartedAt;
-  const ownOutputFirst =
-    clock.ownStartedAt !== undefined && clock.endedAt !== undefined && clock.ownStartedAt < clock.endedAt;
-  return !live && ownOutputFirst ? clock.ownStartedAt : clock.startedAt;
+function clockStart(clock: TurnClock): number | undefined {
+  if (clock.measuredStartedAt === undefined) return clock.startedAt;
+  return Math.min(clock.measuredStartedAt, clock.firstOutputAt ?? clock.measuredStartedAt);
 }
 
 export function turnTimes(
   messages: readonly ConversationMessage[],
   turnId: string,
-  live = false,
 ): { startedAt: number; endedAt: number } | null {
   const clock: TurnClock = {};
   for (const message of messages) {
@@ -79,7 +74,7 @@ export function turnTimes(
     if (!Number.isFinite(at)) continue;
     tick(clock, message, at, isAgentAnswer(message) || isTurnThought(message));
   }
-  const startedAt = clockStart(clock, live);
+  const startedAt = clockStart(clock);
   return startedAt === undefined ? null : { startedAt, endedAt: Math.max(startedAt, clock.endedAt ?? startedAt) };
 }
 
@@ -143,7 +138,7 @@ function tallyTurns<T>(
 }
 
 function turnSeconds(turn: TurnTally): number | null {
-  const start = clockStart(turn, false);
+  const start = clockStart(turn);
   return start === undefined ? null : Math.round((Math.max(start, turn.endedAt ?? 0) - start) / 1000);
 }
 
