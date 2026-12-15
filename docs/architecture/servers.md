@@ -377,7 +377,7 @@ answers 409 with `error.voice.live.startFailed`: the next step and at most 160 c
 redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
 
-The host starts a temporary voice thread with `clientManagedHandoffs`. OpenBot supplies the voice
+The host starts a temporary voice thread with Codex-managed handoffs. OpenBot supplies the voice
 instructions without the chat history. The voice can answer simple questions and follow-ups about
 the call directly. These exchanges do not start an agent turn or create chat messages. The voice
 must ask the agent for tasks, chat history, files, tools, private or current information, and any
@@ -386,8 +386,12 @@ call as context. It masks secrets in the request and the context before it sends
 Only the new request appears as the member's message.
 
 The host sends each new `handoff_request` directly to the selected agent through the usual chat
-queue. If Codex starts an automatic text turn on the temporary voice thread, the host interrupts
-that turn. The agent keeps its own thread, tools and permissions.
+queue. Codex also starts a short relay turn on the temporary voice thread for each handoff. The
+relay only replies "Sent to the agent.", and Codex adds that reply to the handoff, so the voice
+sees each delegation as answered. With client-managed handoffs (0.89.0), no delegation got a
+reply, and after some minutes the voice stopped passing requests on (#31291). The spoken answer
+still comes from the host through `appendSpeech`. The agent keeps its own thread, tools and
+permissions.
 
 At the first words, the host can load an idle Codex chat on its existing connection. This step
 does not start an agent turn. The host waits for a handoff before it sends a request. It can use
