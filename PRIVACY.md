@@ -263,6 +263,13 @@ A script can send the data elsewhere under its own configuration.
 
 ## Agent and host usage
 
+For the commercial license reminder, the desktop and web apps ask each server you open for
+the number of messages you sent to agents and the date of the first message. The server
+identifies you from your session. The response contains no message text. The app keeps the
+counts, server IDs and first date in local storage for your account. It uses your email domain
+on the device to select the reminder date and message limit. Once the reminder appears, the app
+replaces these account records with a flag. It sends none of this usage data to the account service.
+
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
 database. Collection starts when this feature is installed. It does not import old provider
@@ -307,7 +314,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. Connector events name only the connector type,
+not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+reminder, how you close it, and whether you open or close the purchase dialog, select checkout
+or contact sales from the reminder. These events contain no message counts, message dates or email
+domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or
@@ -1892,7 +1902,7 @@ Network traffic can also occur when:
   [bug reports about the phone app](#bug-reports-about-the-phone-app)); the service refuses such a
   report without them. The service opens it as a public
   issue, or a comment on the issue that the agent chose, in the
-  `nightly-labs/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
+  `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
   the account, and the service stores nothing for it. When the user opens or uses the original
@@ -1943,7 +1953,7 @@ Network traffic can also occur when:
   OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
-  versions from `raw.githubusercontent.com/nightly-labs/openbot`. These requests contain no account, agent,
+  versions from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
   conversation or file data;
 - an agent shows a visual reply, an agent checks its page with `html_preview`, or a user opens an
   HTML attachment, shared file or workspace file in the file preview. The page is HTML that the
@@ -2484,7 +2494,7 @@ Review folders before deleting them and keep a backup of anything you need.
 
 ## Questions
 
-Use [GitHub Discussions](https://github.com/nightly-labs/openbot/discussions) for privacy questions.
+Use [GitHub Discussions](https://github.com/openbot-hub/openbot/discussions) for privacy questions.
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), without attaching
 credentials, conversations, or unrelated private files.
 

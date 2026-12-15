@@ -2197,6 +2197,13 @@ export class HostService extends EventEmitter<HostEvents> {
     return store && channelId ? { id: channelId, name: store.get(channelId).name } : null;
   }
 
+  signedInMessageSenderIds(): string[] {
+    const accountId = this.#signedInAccountId();
+    if (!accountId) return [];
+    const memberId = this.#findCurrentMemberId();
+    return memberId ? [memberId, `local-user:${accountId}`] : [`local-user:${accountId}`];
+  }
+
   conversationSender(): ConversationMessageSender | undefined {
     let user: CentralAuthUser;
     try {

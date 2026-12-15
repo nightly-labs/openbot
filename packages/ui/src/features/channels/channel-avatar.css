@@ -135,11 +135,7 @@
     filter: url("#sidebar-plush-ring-hover");
   }
 }
-:root[data-openbot-color-scheme="light"]
-  .sidebar
-  .agent-row-active
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image) {
+.sidebar .agent-row.agent-row-active .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
   filter: url("#sidebar-plush-ring-selected");
 }
 .sidebar

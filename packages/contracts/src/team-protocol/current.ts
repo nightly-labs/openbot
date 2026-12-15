@@ -192,6 +192,7 @@ import { MCP_SIGN_IN_APP_CAPABILITY } from "./mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "./mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_CAPABILITY } from "./media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "./media-approval-credits-v1";
+import { MEMBER_MESSAGE_STATS_CAPABILITY } from "./member-message-stats-v1";
 import { TEAM_MEMORY_CHANGES_CAPABILITY } from "./memory-changes-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "./memory-review-v1";
 import { TEAM_MESSAGE_CLIENT_ID_CAPABILITY } from "./message-client-id-v1";
@@ -528,6 +529,7 @@ export {
   MCP_SIGN_IN_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CREDITS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
   MEMORY_REVIEW_CAPABILITY,
   MESSAGE_DELETE_CAPABILITY,
   MESSAGE_PINS_CAPABILITY,
@@ -1085,6 +1087,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [WORKFLOWS_EMAIL_CAPABILITY, V10],
   [VOICE_MESSAGE_AUDIO_CAPABILITY, V10],
   [ROUTINE_CALENDAR_CAPABILITY, V10],
+  [MEMBER_MESSAGE_STATS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

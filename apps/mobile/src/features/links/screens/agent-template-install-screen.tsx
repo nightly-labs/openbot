@@ -5,9 +5,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -30,6 +27,7 @@ import { backOrConnected } from "@/shared/lib/back-or-connected";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, ChevronDown, ChevronRight } from "@/shared/ui/icons";
 import { AgentTemplateNotFoundError, loadAgentTemplate } from "../api/agent-templates";
 import { forgetIncomingLink, readIncomingLink } from "../model/incoming-links";
 

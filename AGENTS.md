@@ -42,7 +42,10 @@ and state which default you set aside. Do not argue by citing this file.
   OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26. The reply
   and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26. The
   reply and thinking text of every other agent in the chat also uses it. Decided by the developer on
-  2026-12-05.
+  2026-12-05. The reply and thinking text of an agent in the chat does not mask a saved app server
+  address: an `http` or `https` origin with no path, query, user name or password, saved under a
+  setting or header name that is not a secret name (`mcpShownServerOrigins`). Logs, exports and the
+  other send paths still mask it. Decided by the developer on 2026-12-14.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
@@ -108,7 +111,7 @@ adding a module or moving ownership between workspaces.
   the same way. Both pass them through in transit only: they do not store or log them, and the
   account service keeps only the credit hold record. The processor adapters, routes, upstream model
   IDs and keys are in the private repository
-  [`nightly-labs/openbot-media-gateway`](https://github.com/nightly-labs/openbot-media-gateway) and
+  [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway) and
   its Worker secrets, never in this repository. To change a processor, a route, a welcome route or
   the active upstream, work in that repository and deploy its Worker as its README says.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service

@@ -5,7 +5,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Plus from "lucide-react-native/icons/plus";
 import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -34,6 +33,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, useText } from "@/shared/lib/text";
+import { Plus } from "@/shared/ui/icons";
 import { NotificationLevelSegments, SELECTION_RADIUS } from "./notification-level-segments";
 import { ServerMuteRow } from "./server-notification-settings";
 

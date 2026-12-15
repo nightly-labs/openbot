@@ -14,11 +14,6 @@ import {
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
-import CirclePause from "lucide-react-native/icons/circle-pause";
-import CircleX from "lucide-react-native/icons/circle-x";
-import CornerUpRight from "lucide-react-native/icons/corner-up-right";
-import GitFork from "lucide-react-native/icons/git-fork";
-import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import {
   type ComponentProps,
   createContext,
@@ -135,6 +130,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X, lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { CirclePause, CircleX, CornerUpRight, GitFork, MessageCircleX } from "@/shared/ui/icons";
 import { type BubbleTone, bubbleTone } from "../model/bubble-tone";
 import { preloadChatMarkdown } from "../model/chat-markdown-parser";
 import { mentionDraft } from "../model/chat-mentions";

@@ -4,19 +4,6 @@ import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, type VideoPlayer, type VideoSize, type VideoThumbnail, VideoView } from "expo-video";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import Download from "lucide-react-native/icons/download";
-import Pause from "lucide-react-native/icons/pause";
-import Play from "lucide-react-native/icons/play";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import Share from "lucide-react-native/icons/share";
-import VideoOff from "lucide-react-native/icons/video-off";
-import Volume1 from "lucide-react-native/icons/volume-1";
-import Volume2 from "lucide-react-native/icons/volume-2";
-import VolumeX from "lucide-react-native/icons/volume-x";
-import X from "lucide-react-native/icons/x";
-import ZoomOut from "lucide-react-native/icons/zoom-out";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -51,6 +38,21 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 import { clamp } from "@/shared/lib/worklet-math";
+import {
+  Check,
+  Download,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+  Share,
+  VideoOff,
+  Volume1,
+  Volume2,
+  VolumeX,
+  X,
+  ZoomOut,
+} from "@/shared/ui/icons";
 import type { ImageDimensions } from "../model/image-dimensions";
 import {
   dragFade,

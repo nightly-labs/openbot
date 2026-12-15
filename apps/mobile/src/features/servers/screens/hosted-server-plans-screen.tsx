@@ -5,9 +5,6 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Cloud from "lucide-react-native/icons/cloud";
-import Ticket from "lucide-react-native/icons/ticket";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -35,6 +32,7 @@ import { devFeatureOverride } from "@/shared/lib/dev-feature-overrides";
 import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight, Cloud, Ticket } from "@/shared/ui/icons";
 
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;
 

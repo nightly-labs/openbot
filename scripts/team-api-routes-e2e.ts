@@ -532,6 +532,11 @@ import {
   MEDIA_APPROVAL_CREDITS_CODECS,
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -933,6 +938,7 @@ import type {
 } from "../src/main/team-api/dependencies";
 import { isPeerHiddenProvider } from "../src/main/team-api/provider-visibility";
 import { WEBRTC_FRAME_BODY_BUDGET } from "../src/main/team-api/request-helpers";
+import { visiblePeerChannelsByIds } from "../src/main/team-api/route-channels";
 import type { TeamApiGeminiLiveVoice } from "../src/main/team-api/route-gemini-live-voice";
 import { peerSidebarPins } from "../src/main/team-api/route-sidebar-pins";
 import { TeamApiServer } from "../src/main/team-api-server";
@@ -2024,6 +2030,10 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
+  getMemberMessageStats: (senderIds) => {
+    record("getMemberMessageStats", senderIds);
+    return Effect.succeed({ firstSentAt: "2026-10-01T10:00:00.000Z", sentCount: 24 });
+  },
   getServerRecap: (timeZone, person, hiddenAgentIds = [], people = []) => {
     record("getServerRecap", timeZone, person, hiddenAgentIds, people);
     return Effect.succeed({
@@ -8067,6 +8077,28 @@ try {
       list(field(compatibility.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY),
       [summary(compatibility), summary(older)],
+    );
+    const unsupportedStats = await call("POST", MEMBER_MESSAGE_STATS_ROUTE, { token: bobToken, json: {} });
+    const stats = await call("POST", MEMBER_MESSAGE_STATS_ROUTE, {
+      token: bobToken,
+      json: { memberId: adaId },
+      capabilities: [MEMBER_MESSAGE_STATS_CAPABILITY],
+    });
+    const accountId = store.getMemberAccountId(bobId);
+    check(
+      "Only the signed-in member can read their message count and first send date with member-message-stats-v1",
+      list(field(compatibility.body, "capabilities")).includes(MEMBER_MESSAGE_STATS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(MEMBER_MESSAGE_STATS_CAPABILITY) &&
+        unsupportedStats.status === 404 &&
+        stats.status === 200 &&
+        isDeepStrictEqual(callsOf("getMemberMessageStats"), [
+          [accountId ? [bobId, `local-user:${accountId}`] : [bobId]],
+        ]) &&
+        isDeepStrictEqual(decodeMemberMessageStats(stats.body), {
+          firstSentAt: "2026-10-01T10:00:00.000Z",
+          sentCount: 24,
+        }),
+      [summary(unsupportedStats), summary(stats), callsOf("getMemberMessageStats")],
     );
     const request = { year: SERVER_RECAP_EDITION.year };
     hostReaderId = adaId;
@@ -15341,7 +15373,7 @@ try {
     const adminPreview = await mixedPreview(adaToken);
     const watchPreview = visibleWatchChannels(
       {
-        listChannels: (memberId) => pictures.store.list(memberId),
+        listChannels: (memberId, hidden) => pictures.store.list(memberId, false, hidden),
         channelHiddenAgentIds: () => new Set(["agent-ada"]),
         latestChannelPreview: (id, hidden) => pictures.store.latestPreviewWithoutAgents(id, hidden),
       },
@@ -15355,6 +15387,107 @@ try {
         watchPreview.author?.id === alertMember.id &&
         field(adminPreview, "text") === "mixed-hidden-question",
       [memberPreview, watchPreview, adminPreview],
+    );
+    const mixedUnread = async (token: typeof bobToken) =>
+      field(
+        list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
+          (row) => field(row, "id") === mixedChannel.id,
+        ),
+        "unreadCount",
+      );
+    if (typeof bobId !== "string") throw new Error("The member Bob has no member id.");
+    const bobMember = { id: bobId, role: "member" as const };
+    const adaAgentHidden: ReadonlySet<string> = new Set(["agent-ada"]);
+    const syncUnread = (hidden: ReadonlySet<string>) =>
+      visiblePeerChannelsByIds(pictures, bobMember, hidden, [mixedChannel.id])[0]?.unreadCount;
+    const watchUnread = (role: "member" | "admin") =>
+      visibleWatchChannels(
+        {
+          listChannels: (memberId, hidden) => pictures.store.list(memberId, false, hidden),
+          channelHiddenAgentIds: () => adaAgentHidden,
+          latestChannelPreview: (id, hidden) => pictures.store.latestPreviewWithoutAgents(id, hidden),
+        },
+        { id: bobMember.id, role },
+      ).find((channel) => channel.id === mixedChannel.id)?.unreadCount;
+    const unreadOpen = await mixedUnread(bobToken);
+    accessLevels = { revision: 12, everyone: { "agent-ada": "none" }, roles: [] };
+    const unreadClosed = await mixedUnread(bobToken);
+    const unreadAdmin = await mixedUnread(adaToken);
+    const bobPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      token: bobToken,
+      json: { channelId: mixedChannel.id },
+    });
+    const bobShown = list(field(bobPage.body, "messages")).length;
+    const unreadSync = syncUnread(adaAgentHidden);
+    const unreadSyncOpen = syncUnread(new Set());
+    const unreadWatch = watchUnread("member");
+    const unreadWatchAdmin = watchUnread("admin");
+    check(
+      "a member's unread count skips the messages of an agent that their role hides, on the list, the sync and the watch, also with a count kept from before the access change, and an admin's count does not change",
+      unreadOpen === 2 &&
+        unreadClosed === 1 &&
+        bobShown === 1 &&
+        unreadAdmin === 2 &&
+        unreadSync === 1 &&
+        unreadSyncOpen === 2 &&
+        unreadWatch === 1 &&
+        unreadWatchAdmin === 2,
+      { unreadOpen, unreadClosed, bobShown, unreadAdmin, unreadSync, unreadSyncOpen, unreadWatch, unreadWatchAdmin },
+    );
+    const bobRead = await call("POST", CHANNEL_ROUTES.command, {
+      ...use,
+      token: bobToken,
+      json: {
+        type: "read",
+        operationId: "mixed-read-hidden",
+        channelId: mixedChannel.id,
+        throughSequence: field(bobPage.body, "throughSequence"),
+      },
+    });
+    const unreadAfterRead = await mixedUnread(bobToken);
+    postMixed("mixed-hidden-later", { kind: "agent", id: "agent-ada", name: "Ada" });
+    const unreadHiddenLater = await mixedUnread(bobToken);
+    const unreadHiddenLaterAdmin = await mixedUnread(adaToken);
+    accessLevels = { revision: 13, everyone: {}, roles: [] };
+    const unreadReopened = await mixedUnread(bobToken);
+    check(
+      "a member who reads a channel while an agent is hidden reads its earlier messages too, a later message of the hidden agent stays out of the count, and it counts once the access comes back",
+      bobRead.status === 200 &&
+        unreadAfterRead === 0 &&
+        unreadHiddenLater === 0 &&
+        unreadHiddenLaterAdmin === 3 &&
+        unreadReopened === 1,
+      { bobRead: summary(bobRead), unreadAfterRead, unreadHiddenLater, unreadHiddenLaterAdmin, unreadReopened },
+    );
+    accessLevels = {
+      revision: 14,
+      everyone: { "agent-ada": "none" },
+      roles: [{ id: "role-staff", name: "Staff", agents: { "agent-ada": "chat" }, memberIds: [bobMember.id] }],
+    };
+    const unreadByRole = await mixedUnread(bobToken);
+    const previewByRole = await mixedPreview(bobToken);
+    accessLevels = { revision: 15, everyone: {}, roles: [] };
+    const carolMember = { id: "member-carol", role: "member" as const };
+    const twoMembers = [0, 1].flatMap(() => [
+      visiblePeerChannelsByIds(pictures, bobMember, adaAgentHidden, [mixedChannel.id])[0],
+      visiblePeerChannelsByIds(pictures, carolMember, new Set(), [mixedChannel.id])[0],
+    ]);
+    check(
+      "a role that grants a hidden agent brings its messages back for that member, and two members with different access read the same channel in turn and each get only their own count and preview",
+      unreadByRole === 1 &&
+        field(previewByRole, "text") === "mixed-hidden-later" &&
+        twoMembers.length === 4 &&
+        twoMembers.every((channel, index) =>
+          index % 2 === 0
+            ? channel?.unreadCount === 0 && channel.lastMessage?.text === "mixed-member-ask"
+            : channel?.unreadCount === 3 && channel.lastMessage?.text === "mixed-hidden-later",
+        ),
+      {
+        unreadByRole,
+        previewByRole,
+        twoMembers: twoMembers.map((channel) => [channel?.unreadCount, channel?.lastMessage?.text]),
+      },
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",

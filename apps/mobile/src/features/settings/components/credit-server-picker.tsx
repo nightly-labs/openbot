@@ -1,8 +1,6 @@
 import type { CreditServerWallet } from "@openbot/contracts/credits";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Server from "lucide-react-native/icons/server";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
@@ -14,6 +12,7 @@ import { useCreditMoveHighlight } from "@/features/settings/model/credit-move-hi
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight, Server } from "@/shared/ui/icons";
 
 const ROW_AVATAR_SIZE = 20;
 const HIGHLIGHT_MAX_AGE_MS = 5000;

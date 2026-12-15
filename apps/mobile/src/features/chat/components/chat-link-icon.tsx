@@ -1,8 +1,7 @@
 import { Image } from "expo-image";
-import LinkIcon from "lucide-react-native/icons/link";
-import PhoneIcon from "lucide-react-native/icons/phone";
 import { memo, useState } from "react";
 import { type ColorValue, View } from "react-native";
+import { Link as LinkIcon, Phone as PhoneIcon } from "@/shared/ui/icons";
 
 const missingFavicons = new Set<string>();
 

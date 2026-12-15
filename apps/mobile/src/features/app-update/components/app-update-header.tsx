@@ -1,6 +1,5 @@
 import { StatusBar } from "expo-status-bar";
 import { Button, Typography } from "heroui-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -14,10 +13,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AppUpdateNotes } from "@/features/app-update/components/app-update-notes";
 import { type AppUpdate, dismissAppUpdate, installAppUpdate } from "@/features/app-update/model/app-update";
+import { ChevronDown } from "@/shared/ui/icons";
 
 export type StoreAppUpdate = Extract<AppUpdate, { kind: "store" }>;
 

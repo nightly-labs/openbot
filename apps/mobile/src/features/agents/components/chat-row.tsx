@@ -1,10 +1,10 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Pin from "lucide-react-native/icons/pin";
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useTextScale } from "@/features/settings/model/text-size-store";
 import { typeScale } from "@/shared/lib/type-scale";
+import { Pin } from "@/shared/ui/icons";
 
 export const CHAT_ROW_AVATAR_SIZE = 60;
 export const PINNED_AVATAR_SIZE = 70;

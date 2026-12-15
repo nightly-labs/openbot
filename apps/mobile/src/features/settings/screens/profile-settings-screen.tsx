@@ -3,7 +3,6 @@ import { useFonts } from "@shopify/react-native-skia";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { Typography } from "heroui-native";
-import MonitorSmartphone from "lucide-react-native/icons/monitor-smartphone";
 import { useRef, useState } from "react";
 import { Alert, Keyboard } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -27,6 +26,7 @@ import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { MonitorSmartphone } from "@/shared/ui/icons";
 
 type ProfileAction = "name" | "photo" | "share" | "sign-out";
 

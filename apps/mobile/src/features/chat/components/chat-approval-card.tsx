@@ -1,8 +1,6 @@
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Folder from "lucide-react-native/icons/folder";
-import ShieldAlert from "lucide-react-native/icons/shield-alert";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ScrollView, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -22,6 +20,7 @@ import {
 } from "@/features/workspace/model/pending-approvals";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Folder, ShieldAlert } from "@/shared/ui/icons";
 
 export type ApprovalDecision = "accept" | "decline";
 

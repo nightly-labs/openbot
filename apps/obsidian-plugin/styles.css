@@ -204,3 +204,68 @@ body:not(.is-mobile) .openbot-panel.view-content {
 .openbot-panel .openbot-empty .openbot-mark {
   margin-bottom: var(--size-4-3);
 }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  body:not(.openbot-still-icons) .openbot-ribbon:hover > svg,
+  .openbot-panel:not(.openbot-still-icons) button:enabled:hover > svg {
+    overflow: visible;
+    animation: openbot-icon-pop 540ms ease-in-out 40ms;
+  }
+
+  body:not(.openbot-still-icons) .openbot-ribbon:hover > svg [data-icon-motion],
+  .openbot-panel:not(.openbot-still-icons) button:enabled:hover > svg [data-icon-motion] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: openbot-icon-action 540ms ease-in-out 40ms;
+  }
+
+  .openbot-panel [data-icon-motion="turn"] {
+    --openbot-icon-action: rotate(188deg);
+    --openbot-icon-rest: rotate(180deg);
+  }
+
+  .openbot-panel [data-icon-motion="up"] {
+    --openbot-icon-action: translateY(-3.75px);
+  }
+
+  .openbot-panel [data-icon-motion="right"] {
+    --openbot-icon-action: translateX(3.25px);
+  }
+
+  :is(.openbot-panel, .openbot-ribbon) [data-icon-motion="fan"] {
+    --openbot-icon-action: translate(-1px, -1px) rotate(-8deg);
+  }
+
+  :is(.openbot-panel, .openbot-ribbon) [data-icon-motion="copy"] {
+    --openbot-icon-action: translate(1px, 1px) rotate(8deg);
+  }
+
+  .openbot-panel [data-icon-motion="shrink"] {
+    --openbot-icon-action: rotate(20deg) scale(0.75);
+  }
+
+  .openbot-panel [data-icon-motion="shrink"] + [data-icon-motion="shrink"] {
+    --openbot-icon-action: rotate(-20deg) scale(0.75);
+  }
+}
+
+@keyframes openbot-icon-action {
+  55% {
+    transform: var(--openbot-icon-action, none);
+  }
+  100% {
+    transform: var(--openbot-icon-rest, none);
+  }
+}
+
+@keyframes openbot-icon-pop {
+  15% {
+    transform: scale(0.96);
+  }
+  42% {
+    transform: scale(1.16);
+  }
+  72% {
+    transform: scale(0.98);
+  }
+}

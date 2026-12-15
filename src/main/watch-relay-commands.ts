@@ -63,7 +63,7 @@ export interface WatchRelayTeamApi {
     | "resolveAvatar"
   >;
   layout(): SidebarLayoutSnapshot | null;
-  listChannels(memberId: string): ChannelSummary[];
+  listChannels(memberId: string, hiddenAgentIds: ReadonlySet<string>): ChannelSummary[];
   latestChannelPreview(channelId: string, hiddenAgentIds: ReadonlySet<string>): ChannelPreview | null;
   pins(memberId: string, hidden: ReadonlySet<string>): readonly SidebarPin[];
   hiddenAgentIds(member: Pick<TeamMemberSummary, "id" | "role">): ReadonlySet<string>;
@@ -122,7 +122,7 @@ export function visibleWatchChannels(
     ? new Set<string>()
     : api.channelHiddenAgentIds({ id: member.id, role: member.role });
   return api
-    .listChannels(member.id)
+    .listChannels(member.id, hidden)
     .filter((channel) => !channel.archived && seesChannel(channel.members, hidden))
     .map((channel) =>
       withVisiblePreview(channel, hidden, (channelId, agentIds) => api.latestChannelPreview(channelId, agentIds)),

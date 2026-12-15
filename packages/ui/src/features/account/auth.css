@@ -1629,6 +1629,6 @@ body,
   color: var(--openbot-warning);
 }
 
-.account-login-code-action-change > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.account-login-code-action-change > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }

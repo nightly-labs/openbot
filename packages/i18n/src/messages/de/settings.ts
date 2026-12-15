@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Bewegte Agentengesichter",
   "settings.movingFaces.description":
     "Agentengesichter blinzeln und bewegen sich. Auf einem Computer ohne GPU sind sie anfangs still.",
+  "settings.iconAnimations.title": "Symbolanimationen",
+  "settings.iconAnimations.description": "Symbole hüpfen, wenn du den Mauszeiger über ein Bedienelement bewegst.",
   "settings.startupAnimation.title": "Startanimation",
   "settings.startupAnimation.description": "Zeigt die Agentenanimation, während OpenBot startet.",
   "settings.logoColor.title": "Logofarbe",

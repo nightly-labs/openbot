@@ -1,9 +1,9 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { haptics } from "@/shared/lib/haptics";
+import { Check } from "@/shared/ui/icons";
 
 export interface SettingsPictureOption<T> {
   value: T;

@@ -1,10 +1,10 @@
 import { type AgentProviderId, providerDisplayName } from "@openbot/contracts/agent-providers";
 import { router } from "expo-router";
-import LogIn from "lucide-react-native/icons/log-in";
 import { View } from "react-native";
 import { useServerProviderStatus } from "@/features/servers/model/use-server-providers";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
+import { LogIn } from "@/shared/ui/icons";
 import { ChatAgentNotice } from "./chat-agent-notice";
 
 export function useProviderSignInNeeded(serverId: string, provider: AgentProviderId | undefined): boolean {

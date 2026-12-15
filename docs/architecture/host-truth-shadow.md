@@ -153,7 +153,7 @@ background (`read.verified`) and compares them with the copy (place `host-read`)
 makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
-With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink instead (see
+With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink after 300 s instead (see
 [Counter sink](#counter-sink)).
 
 | Kind | Meaning |
@@ -162,6 +162,7 @@ With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink instead (see
 | `read.fallback`, `read.fallback.<state>` | The copy answered `unsynced`, `stale` or `deleted`, and the check used D1. |
 | `read.slow`, `read.failed` | The object did not answer in time, or failed. The check used D1. |
 | `cache.hit`, `cache.miss` | With `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object. See [Local answer cache](#local-answer-cache). |
+| `credential.hit`, `credential.miss` | With `TRUTH_LOCAL_CACHE` `on` and `HOST_TRUTH_SOURCE` `object`: a route credential check found an accepted credential in the local answer cache, or asked the object. See [Host credential entries](#host-credential-entries). |
 | `read.verified`, `read.verify.failed` | A sampled primary read of a `valid` answer. |
 | `mark.set`, `mark.failed` | A stale mark after a failed sync was set, or could not be set. |
 
@@ -199,7 +200,8 @@ the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permi
 at most 60 s.
 
 - The cache keeps only a `valid` answer. It never keeps a refusal, a fallback or a failure.
-- The key is a SHA-256 hash of `session:<id>`, `user:<id>` or `host:<id>`. A key holds no token.
+- The key is a SHA-256 hash of `session:<id>`, `user:<id>`, `host:<id>` or
+  `credential:<host ID>:<token hash>`. A key holds no token.
 - A session entry is used only for the same user, before `expiresAt`, inside the idle timeout, and
   when the change guard of [Session truth read](session-truth.md#read) is false. So a D1 change of
   the session or the user, from each path and in each location, stops the entry when the change
@@ -223,6 +225,33 @@ call) and `cache.miss` (no usable entry, the read asked the object). `off` write
 
 The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
 first. The host read had no shared cache before. Before the switch (2026-12-08), 58% of the session reads were `read.slow`: about 30% of the requests come from Brazil, and their objects run in US East locations, about 110 ms away.
+
+### Host credential entries
+
+With `HOST_TRUTH_SOURCE` `object`, each host credential check asks the `HostState` object. The
+route credential check (`assertHostCredential`: the Slack, Discord, Telegram, GitHub and webhook
+routes, the Signal homes, the host live socket, and the push, notification, widget and live activity
+routes) also uses the local answer cache:
+
+- The key is `credential:<host ID>:<SHA-256 of the machine token>`, and the cache hashes it again.
+  It holds no token. The value is only the time of the object answer.
+- The check stores an entry only after the object accepted the token. It never stores a refusal,
+  an outage, or an answer that the object source recalled from its outage cache.
+- The lookup also reads the purge mark of `host:<host ID>`. A credential revoke, a key rotation and
+  a host delete go through `#hostChanged`, which purges that key before the object sync and again
+  after it. So the next check in that location asks the object and gets the refusal.
+- The entry time is the time before the object call. An object read that started before a purge
+  cannot store an answer that the purge mark does not stop.
+- A hit also fills the 30 s memo of the isolate with the entry time, so the memo does not make the
+  answer older than one TTL.
+- The host ticket check (`authenticateHost`, used by `issueHostTicket` and the other host
+  operations) never uses these entries. It always asks the object.
+- Other locations keep an accepted credential until the TTL ends (at most 60 s), inside the
+  2026-11-28 rule.
+
+Measured in `bun run test:host-truth-source` (one location, a new isolate for each request, after
+one fill of the object): 10 checks of one credential make 10 object calls with the cache `off` and 1
+with `on`. Each host ticket makes 1 object call, also when the credential is in the cache.
 
 ## Backfill
 
@@ -377,7 +406,7 @@ The counters stay in the isolate and go to `host_truth_differences` through `sen
 same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
 upsert after 5 min, or with the `*/1` cron. The 1-minute upsert of the host truth read counters cost
 more than it saved (see [Read mode result](#read-mode-result-2026-12-05)). With `object`, the isolate
-sends them to the counter sink after 60 s, and goes to D1 directly when the sink fails.
+sends them to the counter sink after 300 s, and goes to D1 directly when the sink fails.
 
 Object rows written: 0 for each ticket and start read. The E2E measures this.
 
@@ -478,6 +507,34 @@ That cache is on only with `TRUTH_LOCAL_CACHE` `on`, so the outage fallback woul
 off. It has no isolate copy, so each object answer would add a Cache API write. Its `host:` key
 already holds another value in `read` mode.
 
+### Joined host and session read
+
+When one request needs the host credential and one or more sessions of the same host, the Worker
+asks HostState once: `readTruthHostSessions(sessionIds, now)` gives the `readTruth` answer and the
+`readTruthSession` answer of each session, in the order of the IDs. `hostSessions` in
+`host-truth-source.ts` applies the same rules to each answer as the two old calls: the 2 s limit,
+one inline sync for `unsynced` and `stale`, and the cached answer when the object does not answer.
+
+| Request | Old object calls | Object calls now |
+| --- | --- | --- |
+| Push to a phone (`notification`, `android-notification`, `android-live-update`) when the isolate does not know the credential | 2 (`readTruth`, `readTruthSession`) | 1 |
+| Push to a phone when the isolate knows the credential | 1 (`readTruthSession`) | 1 (`readTruthSession`) |
+| `validate-batch`, for each host with more than one claim (host claim and session claims) | 1 + N | 1 |
+| `validate-batch`, a host with one claim | 1 | 1 (the old call) |
+
+The push routes keep their order of answers: 401 for a bad credential, then 503 when the relay is
+off, 429 for the rate limit, and 410 when the session is not open. The joined read happens before
+the rate limit check. The sign-in check (`#objectSessionsLive`) still happens after the rate limit
+check, so a sign-in revoke between the read and the send still refuses. A push keeps the session
+answers in the answer cache only when the host answer is valid and the credential matches. A bad
+credential thus cannot fill the cache with session IDs that the caller selects.
+
+The objects Worker is deployed before the account Worker. An account Worker can still call an
+objects Worker that does not have the method, for example during a rollback of the objects Worker.
+The runtime then throws a `TypeError` ("The RPC receiver does not implement the method"). The
+Worker then uses the two old calls, and does not try the joined read from this isolate for 60 s.
+Other errors and a slow answer follow the usual rules above.
+
 ### Session lookup for a ticket
 
 The session ticket request has no host ID. The Worker first reads the session directory of its
@@ -512,7 +569,8 @@ ignores them, and `on` does not select them:
   main D1 read: the account read on a replica and on the primary, the session host read and the
   sign-in owner read do not run. The usual answer rules apply: a revoke in the change feed, an ended
   session, an inactive membership or another user refuses. When the objects do not answer, the
-  ticket uses the old object path (`#signedInFromObject`).
+  ticket uses the old object path (`#signedInFromObject`). The `/v1/live` ticket in AccountLive uses
+  the same path; AccountLive reads its own session copy for its user without a call to its stub.
 - **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
   a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
   such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no

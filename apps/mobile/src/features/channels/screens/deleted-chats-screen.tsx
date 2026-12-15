@@ -4,7 +4,6 @@ import * as Crypto from "expo-crypto";
 import { Link, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -14,6 +13,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { RotateCcw } from "@/shared/ui/icons";
 import { ChannelAvatar } from "../components/channel-avatar";
 import { useChannels } from "../components/use-channels";
 

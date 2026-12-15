@@ -1,8 +1,5 @@
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import Mic from "lucide-react-native/icons/mic";
-import Square from "lucide-react-native/icons/square";
-import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -13,6 +10,7 @@ import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { SaveError } from "@/shared/components/save-error";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Mic, Square, Trash2 } from "@/shared/ui/icons";
 import {
   deleteCarVoiceProfile,
   loadCarVoiceProfile,

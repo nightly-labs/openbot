@@ -2,8 +2,6 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -12,6 +10,7 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { Pin, PinOff } from "@/shared/ui/icons";
 import { reportTeamResult } from "../components/chat-message-actions";
 import { type PinnedMessageRow, useMessagePins, usePinnedMessageRows } from "../components/use-message-pins";
 

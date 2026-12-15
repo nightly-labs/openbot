@@ -6,7 +6,7 @@ Dark is the default. The light palette in `packages/brand/src/tokens-light.css` 
 
 ## Public API
 
-Features — the `src/renderer/src/features/<domain>/` directories — import primitives from `@openbot/ui` only, and shared feature components from explicit subpaths such as `@openbot/ui/features/sidebar/Sidebar`. Direct imports from Kobalte and Lucide are forbidden. Kobalte is a behaviour engine, not the application's public API; that is what lets it be upgraded without touching a feature.
+Features — the `src/renderer/src/features/<domain>/` directories — import primitives from `@openbot/ui` only, and shared feature components from explicit subpaths such as `@openbot/ui/features/sidebar/Sidebar`. Use the shared icons from `@openbot/ui` or `@openbot/ui/icons`. Do not import Kobalte or an external icon library in a feature. The shared adapters isolate features from changes to Kobalte.
 
 - `Text` and `Heading` — interface text; pick the semantic `as`, and the look through `variant` or `size`.
 - `Button` — an action with a label. `default` serves the single most important action in a context, `secondary` standard actions, `ghost` toolbars, `destructive` destructive operations, and `link` actions embedded in text.
@@ -19,9 +19,9 @@ Features — the `src/renderer/src/features/<domain>/` directories — import pr
 
 ## Implementation rules
 
-Colours must come from the semantic `--openbot-*` variables. Text sizes, radii and animation durations use tokens. Hover applies only inside `@media (hover: hover) and (pointer: fine)`, pressable controls use `scale(0.97)`, and animations stay below 300 ms and respect `prefers-reduced-motion`.
+Colours must come from the semantic `--openbot-*` variables. Text sizes, radii and animation durations use tokens. Hover applies only inside `@media (hover: hover) and (pointer: fine)`, pressable controls use `scale(0.97)`, and animations respect `prefers-reduced-motion`. Keep animations below 300 ms, except for the shared icon animations that need more time to return to rest.
 
-`bun run check:ui` blocks native buttons and switches, hand-rolled dialogs/menus/tabs/listboxes, direct Kobalte/Lucide imports outside the UI layer, and colour literals along with untokenized text sizes, radii and transition durations. The check covers every renderer stylesheet as well as inline declarations in TSX; the only place a colour literal is allowed is the shared palette `packages/brand/src/tokens.css`. It also checks that the complex namespaces have not gone back to direct Kobalte aliases. Every migration budget is zero, including the `data-testid` budget.
+`bun run check:ui` blocks native buttons and switches, custom dialogs, menus, tabs and listboxes, and imports from the blocked icon libraries. It permits direct Kobalte imports only in the UI primitives. It checks renderer stylesheets and inline declarations in TSX for colour literals and for text sizes, radii and transition durations that do not use tokens. Put colour literals in `packages/brand/src/tokens.css`. It also checks that the complex namespaces have not gone back to direct Kobalte aliases. Every migration budget is zero, including the `data-testid` budget.
 
 ## Verification
 
@@ -37,4 +37,4 @@ Isolated components are checked in Storybook under `Foundations`. Full flows, di
 
 ## Dependency boundaries
 
-`@kobalte/core@2.0.0-alpha.0` is pinned exactly and reachable only through `@openbot/ui`. The curated adapters in `packages/ui/src/complex.tsx` keep their public names regardless of the upstream structure and compensate for the alpha's lost focus after dialogs, menus and popovers close. A local Solid 2 RC compatibility fix is maintained by Bun in `patches/`; once Kobalte moves to a stable API, remove the patch first and confirm the wrappers behave without changing feature imports. Lucide icons also go through the shared `packages/ui/src/icons.ts` export; the logo, avatars and product artwork remain OpenBot's own assets.
+`@kobalte/core@2.0.0-alpha.0` is pinned exactly and reachable only through `@openbot/ui`. The curated adapters in `packages/ui/src/complex.tsx` keep their public names regardless of the upstream structure and compensate for the alpha's lost focus after dialogs, menus and popovers close. A local Solid 2 RC compatibility fix is maintained by Bun in `patches/`; once Kobalte moves to a stable API, remove the patch first and confirm the wrappers behave without changing feature imports. Use the shared OpenBot icon set in `packages/ui/src/icons.ts`. The logo, avatars and product artwork are separate assets.

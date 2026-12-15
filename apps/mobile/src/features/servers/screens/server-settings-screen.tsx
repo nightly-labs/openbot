@@ -2,11 +2,6 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { canAdministerServer } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
-import LogOut from "lucide-react-native/icons/log-out";
-import Palette from "lucide-react-native/icons/palette";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -43,6 +38,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { Eye, EyeOff, LogOut, Palette, Trash2 } from "@/shared/ui/icons";
 
 export function ServerSettingsScreen() {
   const { t } = useText();

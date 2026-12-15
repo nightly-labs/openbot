@@ -1,13 +1,12 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Clock from "lucide-react-native/icons/clock";
 import type { PropsWithChildren } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { InlineAction } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
+import { CircleX, Clock } from "@/shared/ui/icons";
 import { type OutboxMessage, outboxRetrySafe } from "../model/outbox";
 
 export interface OutboxRowStatus {

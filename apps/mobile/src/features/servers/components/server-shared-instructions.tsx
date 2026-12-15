@@ -1,6 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { HostSharedInstructions } from "@openbot/contracts/ipc";
-import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -16,6 +15,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { SlidersHorizontal } from "@/shared/ui/icons";
 
 type SharedInstructionsField = "aboutUser" | "rules";
 
