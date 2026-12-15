@@ -52,6 +52,10 @@ describe("redactMcpModelText", () => {
       text: "https://•••.sa",
     });
   });
+
+  it("masks a whole app value when a longer app value starts at the same place", () => {
+    expect(redactMcpModelText("abcd efghi and xabcd efgh", ["abcd", "abcd efgh"])).toBe("••• efghi and xabcd efgh");
+  });
 });
 
 describe("redactMcpRecord", () => {

@@ -529,6 +529,12 @@ describe("replaceSecretValueGroup", () => {
     expect(redactText("token shared-secret-5566")).toBe("token [redacted]");
   });
 
+  it("masks a whole saved value in a post when a longer saved value starts at the same place", () => {
+    replaceSecretValueGroup("test-prefix", [{ values: ["s3cretKEY-41", "s3cretKEY-41 extra"] }]);
+    expect(redactPostText("s3cretKEY-41 extras and s3cretKEY-41 extra.")).toBe("[redacted] extras and [redacted].");
+    replaceSecretValueGroup("test-prefix", []);
+  });
+
   it("skips a short value unless the set allows it", () => {
     replaceSecretValueGroup("test-short", [{ values: ["shrt"] }]);
     expect(redactText("shrt")).toBe("shrt");
