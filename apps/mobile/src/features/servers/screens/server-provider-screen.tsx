@@ -1,4 +1,8 @@
-import { poolsProviderAccounts, suggestsNextMessage } from "@openbot/contracts/agent-providers";
+import {
+  agentProviderDescriptor,
+  poolsProviderAccounts,
+  suggestsNextMessage,
+} from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
@@ -875,6 +879,19 @@ function ProviderAccountsSection({
   const poolOffered =
     onPoolChange !== null && (Boolean(pool) || (poolsProviderAccounts(provider) && planAccounts.length > 1));
   const poolStrategy = pool?.strategy ?? "fillFirst";
+  const codeFirst = agentProviderDescriptor(provider).accountCodeSignIn === "device";
+  const addWithCodeRow = canAddWithCode ? (
+    <SettingsRow
+      disclosure={false}
+      disabled={busy}
+      leading={<RowIcon icon={Smartphone} tone="accent" />}
+      onPress={onAddWithCode}
+    >
+      <Typography.Paragraph className="text-accent">
+        {t("mobile.server.providers.addAccountWithCode")}
+      </Typography.Paragraph>
+    </SettingsRow>
+  ) : null;
   return (
     <SettingsSection
       title={t("mobile.server.providers.accounts")}
@@ -965,6 +982,7 @@ function ProviderAccountsSection({
           </SettingsRow>
         );
       })}
+      {codeFirst ? addWithCodeRow : null}
       {canAdd ? (
         <SettingsRow
           disclosure={false}
@@ -975,18 +993,7 @@ function ProviderAccountsSection({
           <Typography.Paragraph className="text-accent">{t("mobile.server.providers.addAccount")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
-      {canAddWithCode ? (
-        <SettingsRow
-          disclosure={false}
-          disabled={busy}
-          leading={<RowIcon icon={Smartphone} tone="accent" />}
-          onPress={onAddWithCode}
-        >
-          <Typography.Paragraph className="text-accent">
-            {t("mobile.server.providers.addAccountWithCode")}
-          </Typography.Paragraph>
-        </SettingsRow>
-      ) : null}
+      {codeFirst ? null : addWithCodeRow}
       {canAddWithKey ? (
         <SettingsRow
           disclosure={false}
