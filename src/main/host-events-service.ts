@@ -414,8 +414,8 @@ export class HostEventsService implements HostEventsApi {
     const keep = keys !== undefined && (give || (yield* toHostEventsFailure(keys.has(input.owner.id, name))));
     const secretCiphertext = yield* this.#encrypt(secret);
     yield* eventStep(() => routes.rotateSecret(input.owner, input.id, secretCiphertext));
-    this.#options.routines.changed(input.owner);
-    if (!keys || !keep) return;
+    const routinesChanged = Effect.sync(() => this.#options.routines.changed(input.owner));
+    if (!keys || !keep) return yield* routinesChanged;
     yield* toHostEventsFailure(keys.save(input.owner.id, name, secret)).pipe(
       Effect.tapError(() =>
         eventStep(() => routes.rotateSecret(input.owner, input.id, old.secretCiphertext)).pipe(
@@ -424,6 +424,7 @@ export class HostEventsService implements HostEventsApi {
           ),
         ),
       ),
+      Effect.ensuring(routinesChanged),
     );
   });
 
