@@ -208,8 +208,6 @@ export function ConversationComposer() {
       openSideQuestion(text);
     };
   };
-  const openVoiceConversation = () =>
-    voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
   const callVoice = (): ComposerSendVoice | undefined => {
     if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
     return voiceConversationOpen() ? "end" : "start";
@@ -222,6 +220,7 @@ export function ConversationComposer() {
       upload.files.map((file, index) => ({
         key: `${upload.requestId}:${index}`,
         uploadId: upload.requestId,
+        preview: file.preview,
         name: file.name,
         size: file.size,
         sent: upload.files.length === 1 ? upload.sent : null,
@@ -1084,7 +1083,6 @@ export function ConversationComposer() {
               onPickSkill={pickSkill()}
               onTeach={teachTask()}
               onSideQuestion={askSideQuestion()}
-              onVoice={openVoiceConversation()}
               newChat={newChatMenuItem()}
             />
             <div class="composer-primary-actions">

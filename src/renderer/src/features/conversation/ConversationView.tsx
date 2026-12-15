@@ -32,7 +32,7 @@ export function ConversationView(props: ConversationProps) {
     dropActive,
     filePreviewOpen,
     activeRightPanel,
-    sidePanel,
+    sidePanelMaximized,
     sidePanelOpen,
     sideSplits,
     handleChatSearchShortcut,
@@ -74,7 +74,8 @@ export function ConversationView(props: ConversationProps) {
     observer.observe(element);
     return () => observer.disconnect();
   });
-  const sidePanelOverlays = () => sidePanelOpen() && !sidePanel().maximized && sidePanelCoversChat(conversationWidth());
+  const narrowSidePanel = () => sidePanelOpen() && sidePanelCoversChat(conversationWidth());
+  const sidePanelOverlays = () => narrowSidePanel() && !sidePanelMaximized();
   const closeOverlaidSidePanel = () => {
     toggleSidePanel();
     focusComposer();
@@ -119,7 +120,8 @@ export function ConversationView(props: ConversationProps) {
             "conversation-drop-active": dropActive(),
             "browser-panel-active": sidePanelUsesBrowserWidth(),
             "side-panel-docked": sidePanelOpen(),
-            "side-panel-maximized": sidePanelOpen() && sidePanel().maximized,
+            "side-panel-maximized": sidePanelMaximized(),
+            "side-panel-narrow": narrowSidePanel(),
             "side-panel-overlay": sidePanelOverlays(),
             "side-panel-split": sideSplitsShown(),
           },
