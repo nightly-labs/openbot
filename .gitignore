@@ -59,3 +59,6 @@ keys
 /TASKS.md
 
 .openbot/
+
+apps/desktop-native/src-tauri/target/
+apps/desktop-native/src-tauri/gen/
