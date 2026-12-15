@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Actualiza a 0.90.0 el servidor al que te has unido para usar las nuevas funciones del servidor.",
+      "Si antes conectaste Meta Ads, vuelve a conectar Meta Ads."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Los agentes pueden trabajar con tu correo en la página Correo. Buscan, leen, ordenan y responden correos, y tú pulsas Enviar antes de que salga cualquier correo.",
+          "Los flujos de trabajo pueden empezar con un correo nuevo y responderlo. La plantilla «Responder correos nuevos» guarda cada respuesta como borrador para que la revises.",
+          "Los agentes de un servidor al que te has unido pueden usar tu propio equipo. Activa «Compartir este equipo con los agentes» en Ajustes del servidor › General.",
+          "Los agentes de un servidor al que te has unido también pueden usar Uso del equipo en tu equipo compartido. Piden tu aprobación antes, y «Detener todo el uso del equipo» en la barra de menús los detiene.",
+          "Activa «Revisa por su cuenta» en los ajustes de un agente. El agente revisa cuatro veces al día lo que necesita tu atención y escribe solo cuando encuentra algo.",
+          "En una conversación de voz, OpenBot puede enviar tu grabación a un modelo que puede oír audio. Activa «Enviar la voz como audio» para el proveedor en Ajustes del servidor › Proveedores."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes hacen el trabajo en segundo plano en sus propios hilos. La respuesta de un hilo aparece de inmediato en el chat principal.",
+          "Un chat y cada pestaña de hilo guardan tu punto de lectura cuando vas a otro chat y vuelves.",
+          "Un agente de Codex con inicio de sesión de OpenAI prepara el resumen de un chat largo mientras trabaja, así que ya no esperas a «Compactando el contexto».",
+          "Un agente puede usar Uso del equipo en un hilo de tarea y en una ramificación, como en su propio chat.",
+          "Puedes hacer la ventana principal tan estrecha como 380 px. Por debajo de 721 px muestra la lista de agentes o el chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uso del equipo deja tus ventanas donde están, y el cursor del agente se mueve de forma más natural.",
+          "En un chat largo, una respuesta se transmite con fluidez en el cliente web.",
+          "En Windows, la aplicación ya no se congela unos segundos cada pocos minutos cuando tienes muchas cuentas de Gemini."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Actualiza a 0.89.0 el servidor al que te has unido para usar las nuevas funciones del servidor."],
