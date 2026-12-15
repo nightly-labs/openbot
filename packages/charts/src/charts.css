@@ -22,7 +22,7 @@
   --chart-dim-duration: 400ms;
   --chart-label: var(--openbot-text-muted);
   --chart-foreground: var(--openbot-text-primary);
-  --chart-inverse-text: oklch(from var(--chart-surface, var(--openbot-bg-canvas)) l c h / 1);
+  --chart-inverse-text: var(--chart-surface, var(--openbot-bg-canvas));
   --chart-popover-background: color-mix(in srgb, var(--openbot-bg-sheet) 85%, transparent);
   --chart-popover-edge: color-mix(in srgb, var(--openbot-text-primary) 11%, transparent);
   --chart-popover-divider: color-mix(in srgb, var(--openbot-text-primary) 8%, transparent);
@@ -46,6 +46,12 @@
   margin: 0;
   color: var(--chart-foreground);
   font-family: var(--openbot-font-sans);
+}
+
+@supports (color: oklch(from red l c h / 1)) {
+  .openbot-chart {
+    --chart-inverse-text: oklch(from var(--chart-surface, var(--openbot-bg-canvas)) l c h / 1);
+  }
 }
 
 .openbot-chart-plot {
