@@ -28,6 +28,7 @@ import { withQueueEventHold } from "./queue-hold-v1";
 import { withQueueEventWelcome } from "./queue-welcome-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { withConversationSubagents } from "./subagents-v1";
+import { withConversationTurnStarts } from "./turn-started-at-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
 import { withUsageEventReadFailedReason } from "./usage-read-failed-reason-v1";
@@ -108,6 +109,7 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
         value,
         value,
         value,
+        value,
       ),
       value,
     );
@@ -139,6 +141,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     usageReadFailedReason?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
+    turnStartedAt?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
     queueWelcome?: boolean;
@@ -203,6 +206,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     options.subagents ? currentValue : null,
     options.videoGeneration ? currentValue : null,
     options.memoryChanges ? currentValue : null,
+    options.turnStartedAt ? currentValue : null,
   );
   const withMultiSelect = promptMultiSelect ? withEventPromptMultiSelect(withPlans, currentValue) : withPlans;
   const withContext = contextUsage
@@ -239,6 +243,7 @@ function withEventConversationPlans(
   subagentSource: unknown,
   videoSource: unknown,
   memorySource: unknown,
+  turnStartSource: unknown,
 ): TeamProtocolV8BaseJsonValue {
   if (projected === null || Array.isArray(projected) || typeof projected !== "object") return projected;
   if (!isDynamicRecord(source)) return projected;
@@ -255,9 +260,12 @@ function withEventConversationPlans(
   const withVideo = isDynamicRecord(videoSource)
     ? withConversationVideoGeneration(withSubagents, videoSource[key])
     : withSubagents;
+  const withMemory = isDynamicRecord(memorySource)
+    ? withConversationMemoryChanges(withVideo, memorySource[key])
+    : withVideo;
   return {
     ...projected,
-    [key]: isDynamicRecord(memorySource) ? withConversationMemoryChanges(withVideo, memorySource[key]) : withVideo,
+    [key]: isDynamicRecord(turnStartSource) ? withConversationTurnStarts(withMemory, turnStartSource[key]) : withMemory,
   };
 }
 

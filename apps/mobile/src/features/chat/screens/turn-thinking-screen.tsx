@@ -321,8 +321,8 @@ export function TurnThinkingScreen() {
   const shownTurnIds = useMemo(() => [turnId], [turnId]);
   const lines = useTurnStepLinesOf(serverId, shownTurnIds)[turnId];
   const steps = useMemo(() => turnThinkingSteps(messages, turnId, lines), [messages, turnId, lines]);
-  const times = useMemo(() => turnTimes(messages, turnId), [messages, turnId]);
   const running = activeTurnId === turnId;
+  const times = useMemo(() => turnTimes(messages, turnId, running), [messages, turnId, running]);
   const elapsed = useElapsedSeconds(times?.startedAt ?? null, running);
   const seconds = running ? elapsed : times ? Math.round((times.endedAt - times.startedAt) / 1000) : null;
   const reducedMotion = useReducedMotion();

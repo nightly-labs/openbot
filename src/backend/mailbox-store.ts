@@ -56,6 +56,7 @@ import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
 import { withTransaction } from "./database/sqlite-transaction";
+import { type DeliveryTurnStart, turnStartedAt } from "./delivery-turn-start";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -158,6 +159,7 @@ interface StoredDelivery {
   steerFallback?: QueueSteerFallback;
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
+  turnStart?: DeliveryTurnStart;
 }
 
 export interface FailedTurnEvidence {
@@ -328,6 +330,7 @@ export interface DeliveryContext {
   senderChannelId?: string;
   restartedResult?: true;
   restartedTurnId?: string;
+  turnStart?: DeliveryTurnStart;
 }
 
 const EMPTY_STATE: StoredState = {
@@ -2083,14 +2086,16 @@ export class MailboxStore {
       for (const storedDelivery of deliveries) {
         if (storedDelivery.recipientAgentId !== agentId) continue;
         const delivery = this.#publicDelivery(storedDelivery, positions, message);
+        const turnId =
+          storedDelivery.planContinuation?.turnIds[0] ??
+          storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
+          (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
+          storedDelivery.turnId ??
+          undefined;
         messages.push({
           id: delivery.id,
-          turnId:
-            storedDelivery.planContinuation?.turnIds[0] ??
-            storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
-            (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
-            storedDelivery.turnId ??
-            undefined,
+          turnId,
+          ...turnStartedAt(storedDelivery.turnStart, turnId),
           author: message.sender.kind === "agent" ? "agent" : "user",
           source: message.sender.kind === "agent" ? "agent" : message.sender.kind === "routine" ? "routine" : "user",
           text: message.text,
@@ -3298,6 +3303,7 @@ export class MailboxStore {
         status: "running",
         turnId,
         error: null,
+        ...(stored?.turnStart ? {} : { turnStart: { turnId, at: new Date().toISOString() } }),
         ...(continuation
           ? {
               resumeAfterUsageLimit: {
@@ -4524,6 +4530,7 @@ export class MailboxStore {
       ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
+      ...(delivery.turnStart ? { turnStart: delivery.turnStart } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
         ...toAttachmentSummary(attachment),
         path: attachment.path,
@@ -4550,6 +4557,7 @@ export class MailboxStore {
       steerFallback,
       resumeAfterUsageLimit: _resumeAfterUsageLimit,
       planContinuation: _planContinuation,
+      turnStart: _turnStart,
       ...publicDelivery
     } = delivery;
     if (waitsForPlanContinuation(delivery)) {
@@ -5238,6 +5246,11 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
     isString(value.createdAt) &&
     (value.steeredAt === undefined || (isString(value.steeredAt) && Number.isFinite(Date.parse(value.steeredAt)))) &&
     (value.steerFallback === undefined || isOneOf(QUEUE_STEER_FALLBACKS, value.steerFallback)) &&
+    (value.turnStart === undefined ||
+      (isRecord(value.turnStart) &&
+        isString(value.turnStart.turnId) &&
+        isString(value.turnStart.at) &&
+        Number.isFinite(Date.parse(value.turnStart.at)))) &&
     (value.resumeAfterUsageLimit === undefined ||
       (isRecord(value.resumeAfterUsageLimit) &&
         isString(value.resumeAfterUsageLimit.turnId) &&
