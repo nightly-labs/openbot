@@ -132,7 +132,12 @@ class FakeAgentPlatform {
   #pollId = 0;
   readonly extraTokens = new Set<string>();
   #media = 0;
-  readonly server = Bun.serve({ port: 0, idleTimeout: 60, fetch: (request) => this.#fetch(request) });
+  readonly server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    idleTimeout: 60,
+    fetch: (request) => this.#fetch(request),
+  });
 
   get origin(): string {
     return `http://127.0.0.1:${this.server.port}`;

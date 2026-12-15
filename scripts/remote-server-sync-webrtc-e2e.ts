@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   type AgentEvent,
@@ -35,6 +37,7 @@ import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import type Ws from "ws";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -668,6 +671,27 @@ let agents: AgentService | undefined;
 let server: InstanceType<typeof TeamApiServer> | undefined;
 let hostAgentCount = 1;
 
+const requireModule = createRequire(import.meta.url);
+const sockets: { WebSocket: typeof Ws } = requireModule(
+  join(dirname(requireModule.resolve("ws/package.json")), "index.js"),
+);
+const originalSocket = sockets.WebSocket;
+let eventsSocket: Ws | undefined;
+sockets.WebSocket = new Proxy(originalSocket, {
+  construct(target, args) {
+    const socket: Ws = Reflect.construct(target, args);
+    if (new URL(socket.url).pathname === TEAM_API_ROUTES.events) eventsSocket = socket;
+    return socket;
+  },
+});
+
+async function waitForQueuedEvents(): Promise<void> {
+  assert.ok(eventsSocket && eventsSocket.readyState === originalSocket.OPEN);
+  const pong = once(eventsSocket, "pong", { signal: AbortSignal.timeout(STEP_DEADLINE_MS) });
+  eventsSocket.ping();
+  await pong;
+}
+
 try {
   const setup = await step(
     "Start a host with one channel, and join it over the webrtc-v2 transport",
@@ -1215,6 +1239,7 @@ try {
         hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
         hostService.emit("event", { type: "agents-changed", agents: agentList("Newest list") });
         emitSnapshots(5);
+        await waitForQueuedEvents();
         const answer = await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
         assert.equal(answer.status, 200, "An rpc read did not answer while the events channel was held.");
       } finally {
@@ -1302,7 +1327,7 @@ try {
         },
       });
       hostService.emit("event", { type: "runtime-snapshot", snapshot: { ...snapshot, attentionComplete: false } });
-      await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+      await waitForQueuedEvents();
     } finally {
       loopback.eventGate = null;
       gate.resolve();
@@ -1357,6 +1382,7 @@ try {
 
   report.passed = true;
 } finally {
+  sockets.WebSocket = originalSocket;
   for (const stop of [...openWaits]) stop();
   globalThis.fetch = realFetch;
   if (manager) await runCauseEffect(manager.stop()).catch(() => undefined);

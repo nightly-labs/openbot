@@ -43,13 +43,15 @@ const report: Report = {
   replies: [],
 };
 
+let bridgeReady: Promise<void> | undefined;
 const connect = Server.prototype.connect;
 Server.prototype.connect = async function (this: Server, ...args: Parameters<typeof connect>) {
   report.bridgeConnects += 1;
-  if (report.bridgeConnects === 1) {
+  if (!bridgeReady) {
     report.delayedConnects += 1;
-    await new Promise((wait) => setTimeout(wait, SLOW_CONNECT_MS));
+    bridgeReady = new Promise((wait) => setTimeout(wait, SLOW_CONNECT_MS));
   }
+  await bridgeReady;
   return connect.apply(this, args);
 };
 

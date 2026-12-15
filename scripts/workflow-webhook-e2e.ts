@@ -370,6 +370,7 @@ try {
 } finally {
   try {
     if (closeWorkflows) await closeWorkflows();
+    await runCauseEffect(agents.stop());
     database.close();
   } finally {
     await rm(root, { recursive: true, force: true });

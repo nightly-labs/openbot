@@ -351,7 +351,7 @@ function lastSeen(root: string): { revision: number; bytes: number } {
 
 async function crashDuringStream() {
   const root = await mkdtemp(join(tmpdir(), "openbot-streaming-crash-"));
-  const child = spawn(process.execPath, [resolve(process.argv[1] ?? ""), CRASH_CHILD_FLAG, root], {
+  const child = spawn(process.execPath, [...process.execArgv, resolve(process.argv[1] ?? ""), CRASH_CHILD_FLAG, root], {
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = new Promise<NodeJS.Signals | null>((done) => child.once("exit", (_code, signal) => done(signal)));
