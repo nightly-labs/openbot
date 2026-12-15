@@ -16,6 +16,7 @@ import { useText } from "../../text";
 import { mediaCrossOrigin } from "./media-origin";
 
 const SEEK_STEP_SECONDS = 0.5;
+const PLAYBACK_SPEEDS: readonly number[] = [1, 1.5, 2, 0.5];
 
 export interface VideoPlayerProps {
   src: string | undefined;
@@ -42,10 +43,11 @@ interface VideoPlayerState {
   muted: boolean;
   fullScreen: boolean;
   buffering: boolean;
+  speed: number;
 }
 
 export function VideoPlayer(props: VideoPlayerProps) {
-  const { t } = useText();
+  const { t, format } = useText();
   const [player, setPlayer] = createStore<VideoPlayerState>({
     playing: false,
     time: 0,
@@ -54,6 +56,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
     muted: false,
     fullScreen: false,
     buffering: false,
+    speed: 1,
   });
   let video: HTMLVideoElement | undefined;
   let frame: HTMLDivElement | undefined;
@@ -84,6 +87,20 @@ export function VideoPlayer(props: VideoPlayerProps) {
     if (video.paused) void video.play().catch(() => undefined);
     else video.pause();
   };
+
+  const applySpeed = (element: HTMLVideoElement, speed: number) => {
+    element.defaultPlaybackRate = speed;
+    element.playbackRate = speed;
+  };
+  const cycleSpeed = () => {
+    const index = PLAYBACK_SPEEDS.indexOf(player.speed);
+    const next = PLAYBACK_SPEEDS[(index + 1) % PLAYBACK_SPEEDS.length] ?? 1;
+    setPlayer((state) => {
+      state.speed = next;
+    });
+    if (video) applySpeed(video, next);
+  };
+  const speedValue = () => format.number(player.speed);
 
   const toggleSound = () => {
     if (video) video.muted = !video.muted;
@@ -121,6 +138,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
           <video
             ref={(element) => {
               video = element;
+              applySpeed(element, player.speed);
               props.ref?.(element);
             }}
             crossorigin={mediaCrossOrigin(url())}
@@ -151,6 +169,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
               });
             }}
             onLoadedMetadata={(event) => {
+              applySpeed(event.currentTarget, player.speed);
               const { duration } = event.currentTarget;
               setPlayer((state) => {
                 if (Number.isFinite(duration)) state.duration = duration;
@@ -229,6 +248,18 @@ export function VideoPlayer(props: VideoPlayerProps) {
         <span class="media-generation-time" aria-hidden="true">
           {t("chat.video.time", { elapsed: clock(elapsed()), duration: clock(length()) })}
         </span>
+        <Button
+          variant="ghost"
+          size="xs"
+          type="button"
+          class="media-generation-speed"
+          aria-label={t("chat.voice.speedLabel", { speed: speedValue() })}
+          title={t("chat.voice.speed")}
+          disabled={!props.src}
+          onClick={cycleSpeed}
+        >
+          {t("chat.voice.speedValue", { speed: speedValue() })}
+        </Button>
         <Show when={props.fullControls}>
           <Button
             variant="ghost"

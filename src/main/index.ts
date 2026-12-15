@@ -344,6 +344,7 @@ if (configureLinuxPasswordStore())
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (!app.isPackaged) {
+  app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
     "userData",
     join(
@@ -875,6 +876,7 @@ function registerIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  backgroundCompaction,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -1208,6 +1210,7 @@ function registerIpcHandlers({
       promptCacheTtl,
       claudeUserSetup,
       cacheExpiryCompaction,
+      backgroundCompaction,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -2049,7 +2052,12 @@ if (!hasSingleInstanceLock) {
             logger.warn("Unable to stop remote control:", toLogValue(error)),
           );
         },
-        stopComputerUse: (agentId) => Effect.runFork(built.cuaDriver.stopAgentComputerUse(agentId)),
+        stopComputerUse: (agentId) =>
+          Effect.runFork(
+            built.remoteComputerUse.label(agentId)
+              ? built.remoteComputerUse.stop(agentId)
+              : built.cuaDriver.stopAgentComputerUse(agentId),
+          ),
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
@@ -2064,7 +2072,7 @@ if (!hasSingleInstanceLock) {
         const names = new Map(service.listAgents().map((agent) => [agent.id, agent.name]));
         tray.setComputerUse(
           sessions.flatMap(({ agentId }) => {
-            const name = names.get(agentId);
+            const name = names.get(agentId) ?? built.remoteComputerUse.label(agentId)?.name;
             return name === undefined ? [] : [{ agentId, name }];
           }),
         );

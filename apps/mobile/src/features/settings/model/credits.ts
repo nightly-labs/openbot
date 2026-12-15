@@ -1,9 +1,25 @@
-import type { CreditTransferRequest } from "@openbot/contracts/credits";
+import { type CreditsState, type CreditTransferRequest, primaryCreditServer } from "@openbot/contracts/credits";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MobileSessionExpiredError } from "@/features/auth/api/mobile-auth";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { moveCredits, readCreditActivity, readCreditsState } from "@/features/settings/api/credits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import type { MobileText } from "@/shared/lib/text";
+
+export function serverCreditHint(state: CreditsState | undefined, { t, format }: MobileText) {
+  if (!state?.available || state.balance > 0 || primaryCreditServer(state)) return undefined;
+  const funded = state.servers.filter((wallet) => wallet.balance > 0);
+  const first = funded[0];
+  if (!first) return undefined;
+  if (funded.length === 1) {
+    return t("mobile.settings.credits.move.serverHas", {
+      name: first.name,
+      count: first.balance,
+      amount: format.number(first.balance),
+    });
+  }
+  return t("mobile.settings.credits.onServers", { count: funded.length, amount: format.number(funded.length) });
+}
 
 function retryUnlessSignedOut(count: number, error: Error) {
   return !(error instanceof MobileSessionExpiredError) && count < 2;

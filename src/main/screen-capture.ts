@@ -10,6 +10,7 @@ import {
   type ScreenCaptureRequest,
   type ScreenCaptureSources,
 } from "../backend/agent/screen-capture";
+import type { PortalScreenshotRefused, PortalScreenshotUnavailable } from "./linux-screenshot-portal";
 
 const logger = createOpenBotLogger("screen-capture");
 
@@ -17,6 +18,7 @@ const MAX_CAPTURE_PIXELS = 4_194_304;
 const MAX_SELECTION_PIXELS = 4096 * 2160;
 const MAX_LISTED_WINDOWS = 100;
 const WINDOW_THUMBNAIL_SIZE = { width: 1920, height: 1920 };
+const PORTAL_SCALE_TOLERANCE = 0.01;
 
 export interface CaptureImage {
   isEmpty(): boolean;
@@ -49,6 +51,7 @@ export interface ScreenCapturerOptions {
     types: Array<"screen" | "window">;
     thumbnailSize: { width: number; height: number };
   }) => Promise<CaptureSource[]>;
+  desktopScreenshot?: () => Effect.Effect<CaptureImage, PortalScreenshotUnavailable | PortalScreenshotRefused>;
 }
 
 function failure(reason: string) {
@@ -93,6 +96,29 @@ function regionPixels(
     width: Math.max(1, Math.min(image.width - x, Math.round(region.width * scaleX))),
     height: Math.max(1, Math.min(image.height - y, Math.round(region.height * scaleY))),
   };
+}
+
+function desktopCrop(
+  display: CaptureDisplay,
+  displays: CaptureDisplay[],
+  image: { width: number; height: number },
+): ScreenCaptureRectangle | undefined {
+  if (displays.some(({ scaleFactor }) => scaleFactor !== display.scaleFactor)) return undefined;
+  const left = Math.min(...displays.map(({ bounds }) => bounds.x));
+  const top = Math.min(...displays.map(({ bounds }) => bounds.y));
+  const right = Math.max(...displays.map(({ bounds }) => bounds.x + bounds.width));
+  const bottom = Math.max(...displays.map(({ bounds }) => bounds.y + bounds.height));
+  const scaleX = image.width / (right - left);
+  const scaleY = image.height / (bottom - top);
+  if (Math.abs(scaleX - scaleY) > PORTAL_SCALE_TOLERANCE * Math.max(scaleX, scaleY)) return undefined;
+  if (displays.length > 1 && Math.abs(scaleX - display.scaleFactor) > PORTAL_SCALE_TOLERANCE * display.scaleFactor) {
+    return undefined;
+  }
+  const x = Math.round((display.bounds.x - left) * scaleX);
+  const y = Math.round((display.bounds.y - top) * scaleY);
+  const width = Math.min(image.width - x, Math.round(display.bounds.width * scaleX));
+  const height = Math.min(image.height - y, Math.round(display.bounds.height * scaleY));
+  return width > 0 && height > 0 ? { x, y, width, height } : undefined;
 }
 
 function bounded(image: CaptureImage): CaptureImage {
@@ -189,11 +215,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
         ),
       );
     }
-    const sources = yield* this.#sources(["screen"], nativeSize(display));
-    const source = this.#screenSource(display, displays.length, sources);
-    if (!source) return yield* this.#noScreenSource(display, sources);
-    const image = yield* this.#nonEmpty(source.thumbnail);
-    const name = display.label || source.name;
+    const { image, name } = yield* this.#displayImage(display, displays);
     if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name, output);
     const pixels = regionPixels(display, image.getSize(), request.region);
     return yield* this.#encode(
@@ -203,6 +225,54 @@ export class ScreenCapturer implements ScreenCaptureHost {
       }),
       name,
     );
+  });
+
+  readonly #displayImage = Effect.fn("ScreenCapturer.displayImage")(function* (
+    this: ScreenCapturer,
+    display: CaptureDisplay,
+    displays: CaptureDisplay[],
+  ) {
+    const desktop = yield* this.#desktopImage(display, displays);
+    if (desktop && desktop !== "refused") return { image: desktop, name: display.label || String(display.id) };
+    const sourceImage = this.#sourceImage(display, displays.length);
+    if (desktop !== "refused") return yield* sourceImage;
+    return yield* sourceImage.pipe(Effect.mapError(() => failure(sourceText("error.agent.screenCaptureDenied"))));
+  });
+
+  readonly #sourceImage = Effect.fn("ScreenCapturer.sourceImage")(function* (
+    this: ScreenCapturer,
+    display: CaptureDisplay,
+    displayCount: number,
+  ) {
+    const sources = yield* this.#sources(["screen"], nativeSize(display));
+    const source = this.#screenSource(display, displayCount, sources);
+    if (!source) return yield* this.#noScreenSource(display, sources);
+    return { image: yield* this.#nonEmpty(source.thumbnail), name: display.label || source.name };
+  });
+
+  readonly #desktopImage = Effect.fn("ScreenCapturer.desktopImage")(function* (
+    this: ScreenCapturer,
+    display: CaptureDisplay,
+    displays: CaptureDisplay[],
+  ) {
+    const { desktopScreenshot } = this.#options;
+    if (!desktopScreenshot) return undefined;
+    const desktop = yield* desktopScreenshot().pipe(
+      Effect.catchTag("PortalScreenshotUnavailable", () => Effect.succeed(undefined)),
+      Effect.catchTag("PortalScreenshotRefused", ({ cancelled }) =>
+        cancelled
+          ? Effect.fail(failure(sourceText("error.agent.screenCaptureFailed")))
+          : Effect.succeed<"refused">("refused"),
+      ),
+    );
+    if (desktop === "refused") return desktop;
+    if (!desktop || desktop.isEmpty()) return undefined;
+    const crop = desktopCrop(display, displays, desktop.getSize());
+    if (!crop) {
+      logger.warn("The desktop screenshot did not match the display layout.", { size: desktop.getSize() });
+      return undefined;
+    }
+    return yield* Effect.try({ try: () => desktop.crop(crop), catch: captureFailed("crop") });
   });
 
   readonly #requirePermission = Effect.fn("ScreenCapturer.requirePermission")(function* (

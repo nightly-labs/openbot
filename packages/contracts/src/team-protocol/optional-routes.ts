@@ -44,6 +44,7 @@ import { AGENT_USAGE_LIMIT_CODECS } from "./agent-usage-limit-v1";
 import { AGENT_VOICES_CODECS } from "./agent-voices-v1";
 import { AGENT_WAITS_CODECS } from "./agent-waits-v1";
 import { ATTENTION_QUEUE_CODECS } from "./attention-queue-v1";
+import { BACKGROUND_COMPACTION_CODECS } from "./background-compaction-v1";
 import { BACKGROUND_PROCESSES_CODECS } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CODECS } from "./bitwarden-connector-v1";
 import { BROWSER_ELEMENT_NOTES_CODECS } from "./browser-element-notes-v1";
@@ -333,6 +334,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CLAUDE_COMPACT_WINDOW_CODECS,
   ...CONTEXT_COMPACTION_SIZES_CODECS,
   ...CACHE_EXPIRY_COMPACTION_CODECS,
+  ...BACKGROUND_COMPACTION_CODECS,
   ...PROMPT_SUGGESTION_CODECS,
   ...MEDIA_APPROVAL_CREDITS_CODECS,
   ...GOOGLE_APPS_USAGE_CODECS,

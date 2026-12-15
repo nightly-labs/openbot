@@ -69,12 +69,9 @@ export class TurnContext {
     else this.#teammates.set(threadId, { current: section, delivered: resume ? undefined : null });
   }
 
-  noteStop(threadId: string, params: unknown): void {
+  take(threadId: string, params: unknown, command = false): string[] {
     if (isDynamicRecord(params) && isString(params.openBotStopNote))
       this.#stopNotes.set(threadId, params.openBotStopNote);
-  }
-
-  take(threadId: string, command = false): string[] {
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
     this.#restored.delete(threadId);
@@ -95,6 +92,7 @@ export class TurnContext {
           logins ? savedLoginsUpdate(logins.delivered, logins.current) : null,
           this.#styleReminders.has(threadId) ? NATURAL_TURN_REMINDER : null,
           this.#compacted.has(threadId) ? COMPACTION_LANGUAGE_REMINDER : null,
+          isDynamicRecord(params) && isString(params.openBotApiReference) ? params.openBotApiReference : null,
         ].filter((block): block is string => block !== null);
     if (memory) memory.delivered = command ? null : memory.current;
     if (!command) {

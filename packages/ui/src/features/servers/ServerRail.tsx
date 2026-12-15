@@ -14,6 +14,7 @@ import {
   Tooltip,
 } from "@openbot/ui";
 import { createEffect, createSignal, createStore, For, onCleanup, Show } from "solid-js";
+import { createVerticalDragScroll } from "../../components/createDragScroll";
 import { createScrollFades } from "../../components/createScrollFades";
 import { createVerticalDragPreview } from "../../components/createVerticalDragPreview";
 import { useText } from "../../text";
@@ -194,15 +195,19 @@ export function ServerRail(props: ServerRailProps) {
   let remoteList: HTMLUListElement | undefined;
   let dragSlots: DragSlot[] = [];
   let dragStartScrollTop = 0;
-  let lastDragClientY = 0;
-  let autoScrollVelocity = 0;
-  let autoScrollFrame: number | null = null;
+  const dragScroll = createVerticalDragScroll(
+    () => (draggedId() ? railList : undefined),
+    (y) => {
+      updateDragTarget(y);
+      scrollFades.measure();
+    },
+  );
   const dragPreview = createVerticalDragPreview();
   const localServers = () => props.servers.filter((server) => server.kind === "local");
   const remoteServers = () => props.servers.filter((server) => server.kind === "remote");
 
   onCleanup(() => {
-    stopAutoScroll();
+    dragScroll.stop();
     dragPreview.stop();
     scrollFades.stop();
   });
@@ -261,60 +266,6 @@ export function ServerRail(props: ServerRailProps) {
     return closest.id;
   }
 
-  function scrollRailOnce(): boolean {
-    if (!railList) return false;
-    const previousScrollTop = railList.scrollTop;
-    railList.scrollTop += autoScrollVelocity;
-    if (railList.scrollTop !== previousScrollTop) {
-      updateDragTarget(lastDragClientY);
-      scrollFades.measure();
-    }
-    return railList.scrollTop !== previousScrollTop;
-  }
-
-  function runAutoScroll(): void {
-    autoScrollFrame = null;
-    if (!railList || !draggedId() || autoScrollVelocity === 0) return;
-    if (!scrollRailOnce()) {
-      autoScrollVelocity = 0;
-      return;
-    }
-    autoScrollFrame = window.requestAnimationFrame(runAutoScroll);
-  }
-
-  function updateAutoScroll(clientY: number): void {
-    if (!railList) return;
-    lastDragClientY = clientY;
-    const bounds = railList.getBoundingClientRect();
-    const edgeSize = Math.min(36, bounds.height / 3);
-    const topDistance = clientY - bounds.top;
-    const bottomDistance = bounds.bottom - clientY;
-    const maxSpeed = 8;
-
-    if (topDistance < edgeSize) {
-      autoScrollVelocity = -Math.min(maxSpeed, Math.max(2, Math.ceil((1 - topDistance / edgeSize) * maxSpeed)));
-    } else if (bottomDistance < edgeSize) {
-      autoScrollVelocity = Math.min(maxSpeed, Math.max(2, Math.ceil((1 - bottomDistance / edgeSize) * maxSpeed)));
-    } else {
-      autoScrollVelocity = 0;
-    }
-
-    if (autoScrollVelocity !== 0 && autoScrollFrame === null && scrollRailOnce()) {
-      autoScrollFrame = window.requestAnimationFrame(runAutoScroll);
-    }
-    if (autoScrollVelocity === 0 && autoScrollFrame !== null) {
-      window.cancelAnimationFrame(autoScrollFrame);
-      autoScrollFrame = null;
-    }
-  }
-
-  function stopAutoScroll(): void {
-    autoScrollVelocity = 0;
-    if (autoScrollFrame === null) return;
-    window.cancelAnimationFrame(autoScrollFrame);
-    autoScrollFrame = null;
-  }
-
   function moveServer(serverId: string, direction: -1 | 1): void {
     const ids = remoteServerIds();
     const index = ids.indexOf(serverId);
@@ -344,7 +295,7 @@ export function ServerRail(props: ServerRailProps) {
   function stopDragging(): void {
     setDraggedId(null);
     setDragOverId(null);
-    stopAutoScroll();
+    dragScroll.stop();
     dragPreview.stop();
   }
 
@@ -358,7 +309,7 @@ export function ServerRail(props: ServerRailProps) {
         if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
         dragPreview.move(event.clientY);
         updateDragTarget(event.clientY);
-        updateAutoScroll(event.clientY);
+        dragScroll.update(event.clientY);
       }}
       onDrop={(event) => {
         event.preventDefault();

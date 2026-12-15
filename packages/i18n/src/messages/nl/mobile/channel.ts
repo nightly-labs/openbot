@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Geen antwoord van de agent",
+  "mobile.channel.retry.wait": "Op mij wachten",
+  "mobile.channel.retry.backup": "Maximaal 3 keer opnieuw proberen, dan een reservemodel gebruiken",
+  "mobile.channel.retry.lead": "Maximaal 3 keer opnieuw proberen, dan aan de kanaalleider toewijzen",
+  "mobile.channel.retry.now": "Nu opnieuw proberen",
+  "mobile.channel.retry.pause": "Pauzeren",
+  "mobile.channel.retry.all": "Alles hervatten",
+  "mobile.channel.retry.pauseAll": "Alle pogingen pauzeren",
+  "mobile.channel.retry.settings": "Opnieuw proberen",
+  "mobile.channel.retry.cost": "Na een beurt van meer dan USD 0,25 slechts één keer opnieuw proberen.",
   "mobile.channel.route.info": "Info",
   "mobile.channel.route.memories": "Herinneringen",
   "mobile.channel.route.memory": "Herinnering",
@@ -23,6 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Hervatten",
   "mobile.channel.task.reassign": "Opnieuw toewijzen",
   "mobile.channel.task.cancel": "Taak annuleren",
+  "mobile.channel.task.assignmentLoop":
+    "{names} gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "De leden gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
   "mobile.channel.actions.historyStale": "De taak is gewijzigd, maar de chatgeschiedenis kan niet worden vernieuwd.",
   "mobile.channel.actions.refreshFailed": "Kan de taakgeschiedenis niet vernieuwen. Probeer opnieuw.",
   "mobile.channel.actions.changeFailed": "Kan deze taak niet wijzigen. Probeer opnieuw.",

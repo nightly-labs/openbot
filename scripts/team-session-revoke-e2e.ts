@@ -13,6 +13,7 @@ import {
   TEAM_PROTOCOL_V7_CAPABILITIES,
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol";
+import { sourceText } from "@openbot/i18n/source";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -243,8 +244,9 @@ function text(value: unknown, label: string): string {
   return String(value);
 }
 
-function assertRefused(status: number, label: string): void {
-  assert.ok(status >= 400 && status < 500, `${label} returned ${status}, not a refusal.`);
+function assertRefused(response: Awaited<ReturnType<typeof call>>, reason: string, label: string): void {
+  assert.equal(response.status, 400, label);
+  assert.equal(record(response.body, label).error, reason, label);
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-team-revoke-"));
@@ -467,11 +469,11 @@ try {
       const afterPreview = await call("POST", TEAM_API_ROUTES.join.invitationPreview, {
         body: { inviteToken: invite.token },
       });
-      assertRefused(afterPreview.status, "Preview of a revoked invitation");
+      assertRefused(afterPreview, sourceText("error.team.inviteInvalid"), "Preview of a revoked invitation");
       const join = await call("POST", TEAM_API_ROUTES.join.server, {
         body: { inviteToken: invite.token, username: "late-user", password: MEMBER.password },
       });
-      assertRefused(join.status, "Join with a revoked invitation");
+      assertRefused(join, sourceText("error.team.inviteInvalid"), "Join with a revoked invitation");
       return {
         inviteId: invite.id,
         inviteToken: invite.token,
@@ -493,7 +495,7 @@ try {
     assert.equal(await meStatus(relogin.token), 401);
     assert.equal(await meStatus(member.phone.token), 401);
     const attempt = await call("POST", TEAM_API_ROUTES.auth.login, { body: MEMBER });
-    assertRefused(attempt.status, "Sign-in of a disabled member");
+    assertRefused(attempt, sourceText("error.team.loginIncorrect"), "Sign-in of a disabled member");
     const members = await call("GET", TEAM_API_ROUTES.team.members, { token: ownerToken });
     assert.ok(Array.isArray(members.body));
     const owner = members.body.map((value) => record(value, "member")).find((value) => value.role === "owner");
@@ -501,7 +503,7 @@ try {
       token: ownerToken,
       body: { disabled: true },
     });
-    assertRefused(ownerAttempt.status, "Disabling the owner");
+    assertRefused(ownerAttempt, sourceText("error.team.ownerCannotChange"), "Disabling the owner");
     return { signInStatus: attempt.status, disableOwnerStatus: ownerAttempt.status };
   });
 
@@ -513,11 +515,11 @@ try {
     assert.equal(await meStatus(member.laptop.token), 401, "A revoked session came back after restart.");
     assert.equal(await meStatus(member.phone.token), 401, "A session of a disabled member came back after restart.");
     const attempt = await call("POST", TEAM_API_ROUTES.auth.login, { body: MEMBER });
-    assertRefused(attempt.status, "Sign-in of a disabled member after restart");
+    assertRefused(attempt, sourceText("error.team.loginIncorrect"), "Sign-in of a disabled member after restart");
     const preview = await call("POST", TEAM_API_ROUTES.join.invitationPreview, {
       body: { inviteToken: revokedInvite.inviteToken },
     });
-    assertRefused(preview.status, "A revoked invitation after restart");
+    assertRefused(preview, sourceText("error.team.inviteInvalid"), "A revoked invitation after restart");
     const listed = await call("GET", TEAM_API_ROUTES.team.members, { token: ownerToken });
     assert.ok(Array.isArray(listed.body));
     const stored = listed.body.map((value) => record(value, "member")).find((value) => value.id === memberId);
@@ -551,7 +553,7 @@ try {
     assert.equal(await events, 1008, "A removed member kept the event socket.");
     assert.equal(await meStatus(token), 401);
     const attempt = await call("POST", TEAM_API_ROUTES.auth.login, { body: MEMBER });
-    assertRefused(attempt.status, "Sign-in of a removed member");
+    assertRefused(attempt, sourceText("error.team.loginIncorrect"), "Sign-in of a removed member");
     const invite = await inviteMember(ownerToken);
     const joined = await call("POST", TEAM_API_ROUTES.join.server, { body: { inviteToken: invite.token, ...MEMBER } });
     assert.equal(joined.status, 201, "A removed member cannot join again with a new invitation.");

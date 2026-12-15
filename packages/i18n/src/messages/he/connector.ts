@@ -468,11 +468,14 @@ export const messages = {
   "connector.whatsapp.groupsNoMatch": "אין קבוצה בשם הזה.",
   "connector.whatsapp.groupAdded": "נוספה",
   "connector.whatsapp.requestsTitle": "בקשות עבור {number}",
-  "connector.whatsapp.requestsDescription": "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד.",
+  "connector.whatsapp.requestsDescription":
+    "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד. אחרי דחיית בקשה, האדם יכול לכתוב שוב ולקבל קוד חדש.",
   "connector.whatsapp.requestsEmpty": "אין בקשות.",
   "connector.whatsapp.requestDetail": "קוד {code} · {number}",
   "connector.whatsapp.approve": "אישור",
   "connector.whatsapp.deny": "דחייה",
+  "connector.whatsapp.deniedToast": "הבקשה של {name} נדחתה",
+  "connector.whatsapp.deniedToastDetail": "אם האדם הזה יכתוב שוב, תופיע כאן בקשה חדשה.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "אפשר לשתף עם OpenBot כספת ייעודית של 1Password דרך חשבון שירות, כדי שסוכנים יוכלו להתחבר לאתרים בדפדפן של OpenBot.",

@@ -524,6 +524,19 @@
   stroke-linejoin: round;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .message-action-button[data-copied] svg {
+    animation: message-copy-check var(--openbot-duration-fast) var(--openbot-ease-out);
+  }
+}
+
+@keyframes message-copy-check {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
 .message-action-popover-anchor {
   position: relative;
   display: grid;
@@ -1841,6 +1854,7 @@ button.chat-action-target:active,
 }
 
 .media-generation-bar {
+  container: media-generation-bar / inline-size;
   display: flex;
   position: absolute;
   right: 0;
@@ -1910,6 +1924,20 @@ button.chat-action-target:active,
 
 .media-generation-seek .ui-seek-slider-track:hover .media-generation-seek-fill {
   height: 5px;
+}
+
+.media-generation-speed.ui-button {
+  flex: none;
+  min-width: calc(var(--openbot-space-6) * 2);
+  padding-inline: var(--openbot-space-1);
+  border-radius: var(--openbot-radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
+@container media-generation-bar (width < 360px) {
+  .media-generation-speed.ui-button {
+    display: none;
+  }
 }
 
 .media-generation-time {

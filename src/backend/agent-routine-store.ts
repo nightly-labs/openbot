@@ -120,6 +120,10 @@ export class AgentRoutineStore extends RoutineStore {
     return this.activeRunRows(agentId, routineId).map(toRun);
   }
 
+  openRunDeliveryIds(agentId: string): ReadonlySet<string> {
+    return new Set(this.openRunRows(agentId).flatMap((run) => (run.handleId ? [run.handleId] : [])));
+  }
+
   due(now = new Date(), excludedAgentIds: ReadonlySet<string> = new Set()): DueRoutineTrigger[] {
     return this.dueRoutines(now, excludedAgentIds).map((entry) => ({
       routine: toRoutine(entry.routine),

@@ -65,6 +65,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import { prefersReducedMotion } from "../../utils";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
@@ -1229,7 +1230,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const showPart = (partId: string) => {
     for (const [element, part] of frames) {
       if (part().id !== partId) continue;
-      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
       setHighlightId(partId);
       return;
     }

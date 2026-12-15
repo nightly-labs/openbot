@@ -1235,11 +1235,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Adicionado",
   "mobile.server.connectors.whatsapp.requestsTitle": "Solicitações para {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código.",
+    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código. Se você recusar uma solicitação, a pessoa pode escrever de novo para receber um novo código.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Nenhuma solicitação.",
   "mobile.server.connectors.whatsapp.requestDetail": "Código {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Aprovar",
   "mobile.server.connectors.whatsapp.deny": "Recusar",
+  "mobile.server.connectors.whatsapp.denied": "Solicitação de {name} recusada",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Se esta pessoa escrever de novo, uma nova solicitação aparece aqui.",
   "mobile.server.settings.providers": "Provedores",
   "mobile.server.settings.providersConnected": { one: "{count} conectado", other: "{count} conectados" },
   "mobile.server.providers.description": "Os provedores de IA do computador que executa este servidor.",
@@ -1403,6 +1406,11 @@ export const messages = {
     "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
+  "mobile.server.providers.backgroundCompaction": "Compactação em segundo plano",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Os agentes Claude e Pi preparam uma compactação enquanto trabalham, para que um chat longo não precise esperar por ela. Cada compactação preparada é uma chamada a mais ao modelo.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Não foi possível carregar a configuração de compactação em segundo plano deste servidor.",
   "mobile.server.providers.promptSuggestions": "Sugerir a próxima mensagem",
   "mobile.server.providers.promptSuggestionsHint":
     "Após a resposta de um agente, a caixa de mensagem pode mostrar uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
@@ -2038,8 +2046,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "créditos",
   "mobile.server.googleApps.limitOn":
     "Quando o servidor usa {limit} em um mês, as chamadas aos apps do Google param até {date}.",
-  "mobile.server.googleApps.limitOff":
-    "Sem limite. As chamadas aos apps do Google usam créditos do servidor até acabarem.",
+  "mobile.server.googleApps.limitOff": "Sem limite. As chamadas aos apps do Google usam créditos até acabarem.",
   "mobile.server.googleApps.limitInvalid": "Digite um número inteiro de 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Por app",
   "mobile.server.googleApps.app.gmail": "Gmail",

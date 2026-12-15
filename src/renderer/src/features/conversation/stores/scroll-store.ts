@@ -432,6 +432,19 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return messages.findLastIndex((message) => message.id === lastId) !== -1;
   }
 
+  function oldestMessageNearView(element = deps.elements.scrollElement()): string | undefined {
+    if (!element) return undefined;
+    const keepFrom = element.getBoundingClientRect().top - element.clientHeight;
+    const rows = untrack(timelineMessages);
+    const storedIds = new Set(deps.props.messages.map((message) => message.id));
+    let first = rows.length;
+    for (const row of element.querySelectorAll<HTMLElement>(".virtual-chat-row[data-index]")) {
+      const index = Number(row.dataset.index);
+      if (Number.isInteger(index) && index < first && row.getBoundingClientRect().bottom > keepFrom) first = index;
+    }
+    return rows.slice(first).find((message) => storedIds.has(message.id))?.id;
+  }
+
   function updateScrollFade(element = deps.elements.scrollElement()) {
     if (!element) return;
     scrollFades.measure();
@@ -454,7 +467,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        if (deps.sticky.getStickToLatest()) {
+          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest, oldestMessageNearView());
+        }
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);
     },

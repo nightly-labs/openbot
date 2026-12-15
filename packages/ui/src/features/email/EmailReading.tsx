@@ -67,6 +67,8 @@ import {
   newestDraft,
   paragraphsOf,
   replyTarget,
+  restoredDraftList,
+  restoredDraftText,
   senderName,
   sentMessages,
   snippetOf,
@@ -824,6 +826,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       fromField={<ReplyFrom account={account()} value={from()} onChange={changeFrom} />}
       onDiscard={() => {
         lastText = "";
+        lastCc = [];
         view.model.discardDraft(key);
       }}
       onSend={(draft, restore) => {
@@ -843,12 +846,20 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => {
+            const newerText = untrack(() => view.state.replies[key] ?? "");
+            const newerFiles = untrack(() => view.state.replyFiles[key] ?? []);
+            const newerCc = untrack(() => view.state.replyCc[key] ?? []);
             restore();
-            lastText = draft.text;
-            lastCc = draft.cc;
-            view.setReply(key, draft.text);
-            view.setReplyFiles(key, draft.attachments);
-            view.setReplyCc(key, draft.cc);
+            const text = restoredDraftText(draft.text, newerText);
+            const cc = restoredDraftList(draft.cc, newerCc, (address) => address.toLowerCase());
+            lastText = text;
+            lastCc = cc;
+            view.setReply(key, text);
+            view.setReplyFiles(
+              key,
+              restoredDraftList(draft.attachments, newerFiles, (file) => file.id),
+            );
+            view.setReplyCc(key, cc);
             if (view.data.selectedKey !== key) view.select(key);
           },
           key,

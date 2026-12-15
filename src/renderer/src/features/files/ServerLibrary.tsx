@@ -140,14 +140,27 @@ export function ServerLibrary(props: ServerLibraryProps) {
     return storage.fileAction(file, action, { onShowInChat: showInChat });
   }
 
+  let openRequest = 0;
+  const cancelOpen = () => {
+    openRequest += 1;
+  };
+  createEffect(
+    () => props.serverId,
+    () => cancelOpen(),
+  );
+  onCleanup(cancelOpen);
+
   async function open(file: StoredFileRow, origin: HTMLElement | undefined): Promise<void> {
     if (!canPreviewAttachment(file) || !file.previewUrl) return act(file, "open");
+    const request = ++openRequest;
     try {
       const preview = await attachmentFilePreview(file);
+      if (request !== openRequest) return;
       if (preview.previewKind === "none") return act(file, "open");
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       setViewing({ file, preview, origin: origin ?? focused });
     } catch (error) {
+      if (request !== openRequest) return;
       actionToast.error(t("files.storage.openFailed", { name: file.name }), {
         description: errorMessage(error, t("files.storage.tryAgain")),
         report: { operation: "other", source: "action", cause_code: classifyFailure(error) },
@@ -156,6 +169,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
   }
 
   function closeViewer(): void {
+    cancelOpen();
     const origin = viewing()?.origin;
     setViewing(null);
     flush();

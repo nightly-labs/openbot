@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.90.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Si vous avez déjà connecté Meta Ads, reconnectez Meta Ads."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Les agents peuvent travailler avec vos e-mails sur la page E-mail. Ils trouvent, lisent, trient et répondent aux e-mails, et vous appuyez sur Envoyer avant qu’un e-mail parte.",
+          "Les workflows peuvent démarrer sur un nouvel e-mail et y répondre. Le modèle « Répondre aux nouveaux e-mails » enregistre chaque réponse comme brouillon que vous pouvez vérifier.",
+          "Les agents d’un serveur rejoint peuvent utiliser votre propre ordinateur. Activez « Partager cet ordinateur avec les agents » dans Réglages du serveur › Général.",
+          "Les agents d’un serveur rejoint peuvent aussi utiliser Computer Use sur votre ordinateur partagé. Ils vous demandent d’abord votre accord, et « Arrêter tout Computer Use » dans la barre des menus les arrête.",
+          "Activez « Fait le point seul » dans les réglages d’un agent. L’agent fait le point quatre fois par jour sur ce qui demande votre attention, et n’écrit que lorsqu’il trouve quelque chose.",
+          "Dans une conversation vocale, OpenBot peut envoyer votre enregistrement à un modèle capable d’entendre l’audio. Activez « Envoyer la voix en audio » pour le fournisseur dans Réglages du serveur › Fournisseurs."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents font le travail en arrière-plan dans leurs propres fils. La réponse d’un fil s’affiche tout de suite dans la discussion principale.",
+          "Une discussion et chaque onglet de fil gardent votre point de lecture lorsque vous passez à une autre discussion puis revenez.",
+          "Un agent Codex avec une connexion OpenAI prépare le résumé d’une longue discussion pendant qu’il travaille, si bien que vous n’attendez plus « Compactage du contexte ».",
+          "Un agent peut utiliser Computer Use dans un fil de tâche et dans un chat dérivé, comme dans sa propre discussion.",
+          "Vous pouvez réduire la fenêtre principale jusqu’à 380 px. En dessous de 721 px, elle affiche la liste des agents ou la discussion."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Computer Use garde vos fenêtres à leur place, et le curseur de l’agent bouge plus naturellement.",
+          "Dans une longue discussion du client web, une réponse s’affiche sans à-coups.",
+          "Sous Windows, l’application ne se bloque plus pendant quelques secondes toutes les quelques minutes lorsque vous avez de nombreux comptes Gemini."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": [

@@ -25,6 +25,7 @@ import {
 } from "@openbot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
+import { configuredServerDescription } from "../billing/custom-server";
 import type { SettingsHostedServersStore } from "./stores/hosted-servers-store";
 
 interface SettingsHostedServersTabProps {
@@ -81,6 +82,9 @@ export function SettingsHostedServersTab(props: SettingsHostedServersTabProps) {
           })
         : t("settings.hostedServers.planEndedDescription");
     if (server.state === "error") return t("settings.hostedServers.errorDescription");
+    if (server.deliveryPending) return t("billing.custom.delivery");
+    const configured = configuredServerDescription(server.configuration, t);
+    if (configured) return configured;
     const size = HOSTED_SERVER_SIZES[server.size];
     return t("settings.hostedServers.planSpec", {
       plan: t(PLAN_NAMES[server.plan]),
