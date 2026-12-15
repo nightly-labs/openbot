@@ -31,12 +31,14 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
   if (!credits.data?.available) return null;
   const state = credits.data;
   const wallet = serverId ? state.servers.find((server) => server.serverId === serverId) : undefined;
+  const showsPersonal = !wallet || wallet.role === "owner";
   const personal = format.number(state.balance);
-  const serverAmount = wallet ? format.number(wallet.balance) : null;
-  const accessibilityLabel =
-    wallet && serverAmount
+  const serverAmount = wallet ? format.number(wallet.balance) : "";
+  const accessibilityLabel = !wallet
+    ? t("mobile.server.drawer.credits.labelPersonal", { personal })
+    : showsPersonal
       ? t("mobile.server.drawer.credits.label", { personal, server: serverAmount, name: wallet.name })
-      : t("mobile.server.drawer.credits.labelPersonal", { personal });
+      : t("mobile.server.drawer.credits.labelServer", { server: serverAmount, name: wallet.name });
   return (
     <View className="ml-3">
       <Pressable
@@ -52,7 +54,7 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
         }}
       >
         <View className="h-1.5 flex-row gap-0.5 overflow-hidden rounded-full bg-control-active">
-          {state.balance > 0 ? (
+          {showsPersonal && state.balance > 0 ? (
             <View
               className="rounded-full"
               style={{ flex: state.balance, minWidth: MIN_SHARE_WIDTH, backgroundColor: fill }}
@@ -65,19 +67,21 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
                 flex: wallet.balance,
                 minWidth: MIN_SHARE_WIDTH,
                 backgroundColor: fill,
-                opacity: SERVER_SHARE_OPACITY,
+                opacity: showsPersonal ? SERVER_SHARE_OPACITY : 1,
               }}
             />
           ) : null}
         </View>
         <View className="mt-2 flex-row items-center gap-1.5">
           <CreditStar size={14} />
-          <Typography.Paragraph className="font-medium" numberOfLines={1} style={typeScale.small}>
-            {t("mobile.server.drawer.credits.yours", { amount: personal })}
-          </Typography.Paragraph>
-          {wallet && serverAmount ? (
+          {showsPersonal ? (
+            <Typography.Paragraph className="font-medium" numberOfLines={1} style={typeScale.small}>
+              {t("mobile.server.drawer.credits.yours", { amount: personal })}
+            </Typography.Paragraph>
+          ) : null}
+          {wallet ? (
             <Typography.Paragraph
-              className="ml-auto min-w-0 shrink text-text-secondary"
+              className={showsPersonal ? "ml-auto min-w-0 shrink text-text-secondary" : "min-w-0 shrink font-medium"}
               numberOfLines={1}
               style={typeScale.small}
             >
