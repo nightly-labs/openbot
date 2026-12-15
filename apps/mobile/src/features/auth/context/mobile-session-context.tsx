@@ -31,6 +31,7 @@ import {
   type MobileSession,
   MobileSessionExpiredError,
   readMobileSession,
+  recordMobileAnalyticsRegion,
   retryMobileSessionRevocations,
   sameCredential,
   updateMobileProfile,
@@ -332,6 +333,17 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (!signedIn) return;
     void followAccountAnalytics(accountAnalytics, sendAnalytics).catch(() => undefined);
   }, [signedIn, accountAnalytics, sendAnalytics]);
+
+  const analyticsRegionUserId = useRef<string | null>(null);
+  const userId = sessionState?.user.id;
+  useEffect(() => {
+    const current = sessionRef.current;
+    if (!userId || !current || analyticsRegionUserId.current === userId) return;
+    analyticsRegionUserId.current = userId;
+    void recordMobileAnalyticsRegion(current).catch(() => {
+      if (analyticsRegionUserId.current === userId) analyticsRegionUserId.current = null;
+    });
+  }, [userId]);
 
   const value = useMemo<MobileSessionContextValue>(
     () => ({

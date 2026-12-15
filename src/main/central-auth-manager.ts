@@ -92,7 +92,9 @@ import { isMissingFileError } from "../backend/file-errors";
 import { CERTIFICATE_NAME_MISMATCH_CODES, UNTRUSTED_CERTIFICATE_CODES } from "../backend/tls-certificate-errors";
 import { authCall, authDecode, CentralAuthOperationError, CentralAuthTransport } from "./central-auth-effects";
 import {
+  type AccountAnalyticsSetting,
   decodeAcceptedRemoteInvite,
+  decodeAccountAnalyticsSetting,
   decodeCentralAuthUser,
   decodeCreatedRemoteInvite,
   decodeEmailChallenge,
@@ -2679,6 +2681,26 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         status: "signed_in",
         user: { ...this.#state.user, analyticsEnabled: user.analyticsEnabled ?? null },
       });
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly readAnalyticsSetting = Effect.fn("CentralAuth.readAnalyticsSetting")(
+    function* (
+      this: CentralAuthManager,
+      recordRegion: boolean,
+    ): Effect.fn.Return<AccountAnalyticsSetting, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect(
+        "/v1/me/analytics",
+        recordRegion
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+            }
+          : { method: "GET" },
+        decodeAccountAnalyticsSetting,
+      );
     },
     (operation) => this.#owned(operation),
   ).bind(this);

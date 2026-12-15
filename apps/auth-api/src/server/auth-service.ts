@@ -12,6 +12,7 @@ import {
   validateProfileName,
 } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
+import { analyticsOnByDefault } from "@openbot/telemetry/analytics-region";
 import { Context, Effect, Layer, Result, Schema } from "effect";
 import {
   type AccessTokenCheck,
@@ -29,6 +30,7 @@ import { allowEveryRecipient, type MailGuard } from "./mail-guard";
 import { mailDomainTypo } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
+import { requestCountry } from "./request-country";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import {
   AMBIGUOUS_DELIVERY_ERRORS,
@@ -42,6 +44,7 @@ import {
   type SourceIpAllowances,
 } from "./source-ip-rate-limit";
 import type {
+  AnalyticsSetting,
   AuthRepository,
   AuthUser,
   EmailChallengeRecord,
@@ -133,6 +136,16 @@ export function readAnalyticsAnswer(body: DynamicRecord): AnalyticsAnswer | null
   return isNumber(body.ageMs) && Number.isSafeInteger(body.ageMs) && body.ageMs >= 0
     ? { enabled: body.enabled, ageMs: body.ageMs }
     : null;
+}
+
+const UNKNOWN_REQUEST_COUNTRIES = new Set(["XX", "T1"]);
+
+export function analyticsRegionDefault(request: Request, body: DynamicRecord): boolean | null {
+  const country = requestCountry(request)?.toUpperCase();
+  const knownCountry = country !== undefined && /^[A-Z]{2}$/.test(country) && !UNKNOWN_REQUEST_COUNTRIES.has(country);
+  const timeZone = isString(body.timeZone) && body.timeZone.length <= 64 ? body.timeZone : undefined;
+  const onByDefault = analyticsOnByDefault(knownCountry ? country : undefined, timeZone);
+  return knownCountry || !onByDefault ? onByDefault : null;
 }
 
 export function readChatColor(body: DynamicRecord): AvatarColor | null | undefined {
@@ -568,6 +581,38 @@ export class AuthService {
         yield* dependencies.profileChanged(user.id).pipe(Effect.catch(() => Effect.void));
       }
       return updated;
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly readAnalytics = Effect.fn("AuthService.readAnalytics")(
+    function* (
+      this: AuthService,
+      sessionToken: string,
+    ): Effect.fn.Return<AnalyticsSetting, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const user = yield* this.authenticate(sessionToken);
+      if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
+      const analytics = yield* dependencies.repository.readUserAnalytics(user.id);
+      if (!analytics) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
+      return analytics;
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly recordAnalyticsRegion = Effect.fn("AuthService.recordAnalyticsRegion")(
+    function* (
+      this: AuthService,
+      sessionToken: string,
+      onByDefault: boolean | null,
+    ): Effect.fn.Return<AnalyticsSetting, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const user = yield* this.authenticate(sessionToken);
+      if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
+      if (onByDefault !== null) yield* dependencies.repository.recordUserAnalyticsRegion(user.id, onByDefault);
+      const analytics = yield* dependencies.repository.readUserAnalytics(user.id);
+      if (!analytics) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
+      return analytics;
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
