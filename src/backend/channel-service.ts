@@ -3127,6 +3127,7 @@ export class ChannelService {
           ...task,
           state: nextState,
           revision: nextState === "queued" ? task.revision + 1 : task.revision,
+          retry: nextState === "waiting" || nextState === "queued" ? undefined : task.retry,
           error:
             state === "failed"
               ? (deliveryError ?? "The agent could not complete this task.")

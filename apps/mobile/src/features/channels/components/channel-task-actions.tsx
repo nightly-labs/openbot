@@ -37,13 +37,17 @@ export function ChannelTaskActions({
   const stopped = tasks.filter((task) => task.state !== "waiting");
   const cancelCards = channelTaskCancelCards(stopped);
   const scheduled = tasks.filter((task) => task.state === "waiting").map((task) => task.id);
+  const continuable = [...cancelCards].filter((id) => {
+    const owner = tasks.find((task) => task.id === id)?.ownerAgentId;
+    return !owner || members.some((member) => member.id === owner);
+  });
   const disabled = !online || pending || archived;
   return (
     <>
-      {cancelCards.size > 1 ? (
-        <Button isDisabled={disabled} onPress={() => onCommand([...cancelCards], "resume")}>
+      {continuable.length > 1 ? (
+        <Button isDisabled={disabled} onPress={() => onCommand(continuable, "resume")}>
           <Button.Label>
-            {t("mobile.channel.retry.all")} ({format.number(cancelCards.size)})
+            {t("mobile.channel.retry.all")} ({format.number(continuable.length)})
           </Button.Label>
         </Button>
       ) : null}
