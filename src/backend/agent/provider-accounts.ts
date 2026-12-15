@@ -425,14 +425,12 @@ export class ProviderAccounts {
               const failure = Cause.squash(cause);
               const message = this.#signInMessage(provider, failure);
               const reason = signInProcessReason(failure);
-              failureCause = reason === null ? undefined : signInProcessCause(reason);
-              logger.warn("A provider account did not sign in.", {
-                provider,
-                message,
-                ...(reason === null
-                  ? {}
-                  : { reason: shortenDiagnostic(this.#host.redact(reason)), causeCode: failureCause ?? null }),
-              });
+              const processFailure =
+                reason === null
+                  ? null
+                  : { reason: shortenDiagnostic(this.#host.redact(reason)), causeCode: signInProcessCause(reason) };
+              failureCause = processFailure?.causeCode;
+              logger.warn("A provider account did not sign in.", { provider, message, ...processFailure });
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
                 yield* this.#store.remove(account).pipe(Effect.ignore);

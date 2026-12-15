@@ -328,9 +328,14 @@ try {
   seen = (await starts()).length;
   const accountLog: string[] = [];
   const stopAccountLog = teeLogLines(["provider-accounts"], (line) => accountLog.push(line));
-  const failedSignIn = await runCauseEffect(accounts.connect("claude", null, async () => undefined, false));
-  const failedMessage = await Effect.runPromise(failedSignIn.ended);
-  stopAccountLog();
+  const { failedSignIn, failedMessage } = await (async () => {
+    try {
+      const signIn = await runCauseEffect(accounts.connect("claude", null, async () => undefined, false));
+      return { failedSignIn: signIn, failedMessage: await Effect.runPromise(signIn.ended) };
+    } finally {
+      stopAccountLog();
+    }
+  })();
   const failureLine = accountLog.find((line) => line.includes("A provider account did not sign in."));
   report.failedSignIn = {
     error: failedMessage,
