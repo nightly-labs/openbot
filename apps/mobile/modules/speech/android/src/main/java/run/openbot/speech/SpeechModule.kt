@@ -30,8 +30,10 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -103,6 +105,7 @@ class SpeechModule : Module() {
   private var loadedDirectory: String? = null
   private var ttsThreads = 1
   @Volatile private var track: AudioTrack? = null
+  @Volatile private var playingParts = false
   /** The speed of every part. 1 is normal speed; the pitch stays the same. */
   @Volatile private var speed = 1f
   @Volatile private var paused = false
@@ -116,6 +119,7 @@ class SpeechModule : Module() {
   private var recognizer: OfflineSpeechRecognizer? = null
   private var recognizerSource: RecognizerSource? = null
   private var memoryCallbacks: ComponentCallbacks2? = null
+  private var memoryContext: Context? = null
   private var speakerModel: SpeakerModel? = null
   private val recognition = Executors.newSingleThreadExecutor()
   private val captureExecutor = Executors.newSingleThreadExecutor()
@@ -178,6 +182,7 @@ class SpeechModule : Module() {
       appContext.reactContext?.applicationContext?.let {
         it.registerComponentCallbacks(callbacks)
         memoryCallbacks = callbacks
+        memoryContext = it
       }
     }
 
@@ -433,8 +438,9 @@ class SpeechModule : Module() {
     }
 
     OnDestroy {
-      memoryCallbacks?.let { appContext.reactContext?.applicationContext?.unregisterComponentCallbacks(it) }
+      memoryCallbacks?.let { memoryContext?.unregisterComponentCallbacks(it) }
       memoryCallbacks = null
+      memoryContext = null
       if (conversationCall) {
         conversationCall = false
         callAudio(false)
@@ -512,6 +518,7 @@ class SpeechModule : Module() {
       }
       recognizer?.release()
       recognizer = null
+      recognizerSource = null
       try {
         recognizer = OfflineSpeechRecognizer(directory, model, threads)
         recognizerSource = RecognizerSource(directory, model, threads)
@@ -523,16 +530,24 @@ class SpeechModule : Module() {
   }
 
   private fun freeIdleModels() {
-    captureExecutor.execute {
-      if (capture.mode != null) return@execute
-      synthesis.execute {
+    captureExecutor.offer {
+      if (capture.inUse || CarMicrophone.active) return@offer
+      synthesis.offer {
+        if (parts.isNotEmpty() || playingParts) return@offer
         tts?.release()
         tts = null
       }
-      recognition.execute {
+      recognition.offer {
         recognizer?.release()
         recognizer = null
       }
+    }
+  }
+
+  private fun ExecutorService.offer(task: () -> Unit) {
+    try {
+      execute(task)
+    } catch (error: RejectedExecutionException) {
     }
   }
 
@@ -596,6 +611,7 @@ class SpeechModule : Module() {
         }
       }
       advance()
+      playingParts = written.isNotEmpty()
     }
     track?.release()
     track = null
