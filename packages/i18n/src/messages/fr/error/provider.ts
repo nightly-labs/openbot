@@ -673,7 +673,7 @@ export const messages = {
     "Pi {version} est trop ancien. Installez Pi 1.1.0 ou une version ultérieure pour la prise en charge native de RPC et MCP.",
   "error.provider.nativeMissing": "La CLI {provider} n’est pas installée. Téléchargez-la dans les Réglages.",
   "error.provider.launcherNotStarted":
-    "OpenBot n’a pas démarré votre {provider} de lui-même, car il peut télécharger ou mettre à jour des programmes au démarrage. Téléchargez {provider} dans OpenBot, ou désactivez puis réactivez {provider} pour démarrer votre copie.",
+    "OpenBot n’a pas démarré votre {provider} de lui-même, car il peut télécharger ou mettre à jour des programmes au démarrage. Pour le démarrer, désactivez puis réactivez {provider}.",
   "error.provider.nativeNotStarted":
     "OpenBot a trouvé le {provider} que vous avez installé, mais il n’a pas démarré. Mettez à jour ou réinstallez {provider}, puis réessayez.",
   "error.provider.nativeManagedNotStarted":

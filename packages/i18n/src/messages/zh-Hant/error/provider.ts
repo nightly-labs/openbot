@@ -576,7 +576,7 @@ export const messages = {
   "error.provider.piOutdated": "Pi {version} 太舊。請安裝 Pi 1.1.0 或更新的版本，以支援原生 RPC 和 MCP。",
   "error.provider.nativeMissing": "尚未安裝 {provider} CLI。請在「設定」中下載。",
   "error.provider.launcherNotStarted":
-    "OpenBot 沒有自動啟動你的 {provider}，因為它在啟動時可能會下載或更新程式。請在 OpenBot 中下載 {provider}，或關閉再開啟 {provider} 以啟動你的副本。",
+    "OpenBot 沒有自動啟動你的 {provider}，因為它在啟動時可能會下載或更新程式。如需啟動，請關閉再開啟 {provider}。",
   "error.provider.nativeNotStarted":
     "OpenBot 找到了你安裝的 {provider}，但它沒有啟動。請更新或重新安裝 {provider}，然後重試。",
   "error.provider.nativeManagedNotStarted":
