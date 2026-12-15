@@ -1,6 +1,6 @@
 import { type Accessor, createSignal, onSettled } from "solid-js";
 
-export const NARROW_WINDOW_QUERY = "(max-width: 720px)";
+const NARROW_WINDOW_QUERY = "(max-width: 720px)";
 
 export type NarrowPane = "conversation" | "workspace";
 
