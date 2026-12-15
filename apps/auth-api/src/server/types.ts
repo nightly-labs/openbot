@@ -265,6 +265,11 @@ export interface AuthUser {
   chatColor: AvatarColor | null;
 }
 
+export interface AnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
 export interface MobileAuthDevice {
   sessionId: string;
   name: string;
@@ -397,6 +402,8 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
     chatColor: AvatarColor | null,

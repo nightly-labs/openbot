@@ -400,6 +400,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       chatColor: isAvatarColor(value.user.chatColor) ? value.user.chatColor : null,
     };
   }
+  let analyticsRegionUserId: string | null = null;
+  function recordAnalyticsRegion(userId: string) {
+    if (analyticsRegionUserId === userId) return;
+    analyticsRegionUserId = userId;
+    void accountCalls.recordAnalyticsRegion().catch(() => {
+      if (analyticsRegionUserId === userId) analyticsRegionUserId = null;
+    });
+  }
   async function followAccountAnalytics(answer: boolean | null | undefined) {
     const module = await import("./web-analytics");
     if (webAccountPending()) return module.sendWebAnalyticsChoice(accountCalls);
@@ -431,6 +439,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
           draft.account = account;
         });
         void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+        recordAnalyticsRegion(account.id);
       }
     } catch (error) {
       if (!disposed && generation === sessionGeneration) {
@@ -579,6 +588,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       draft.account = account;
     });
     void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+    recordAnalyticsRegion(account.id);
   }
   async function logout() {
     await request("logout", {});

@@ -4669,6 +4669,7 @@ export async function createApplicationServices({
   const analyticsPreferences = new AnalyticsPreferenceService({
     path: analyticsPreferenceFile,
     account: centralAuth,
+    server: runsAsServer,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
       serverUsage?.setAnalyticsOn(enabled);
