@@ -452,8 +452,19 @@ function catalogEntry(catalog: typeof BUILTIN_TOOL_CATALOG, name: string) {
   return catalog.find((tool) => tool.name === qualified);
 }
 
-function calledName(call: { name?: string | undefined; tool?: string | undefined }): string {
-  return qualifiedToolName(call.name ?? call.tool ?? "");
+function chosenName(
+  call: { name?: string | undefined; tool?: string | undefined },
+  catalog: typeof BUILTIN_TOOL_CATALOG,
+): string | undefined {
+  const given = [call.name, call.tool].filter((name) => name !== undefined);
+  return given.find((name) => catalogEntry(catalog, name)) ?? given[0];
+}
+
+function calledName(
+  call: { name?: string | undefined; tool?: string | undefined },
+  catalog: typeof BUILTIN_TOOL_CATALOG,
+): string {
+  return qualifiedToolName(chosenName(call, catalog) ?? "");
 }
 
 function callsDiscoveryTool(envelope: unknown): boolean {
@@ -485,7 +496,7 @@ function refusedCallError(params: DynamicToolCallParams, provider: AgentProvider
       : null;
   }
   const catalog = catalogFor(provider);
-  const name = calledName(parsed.data);
+  const name = calledName(parsed.data, catalog);
   const dot = name.lastIndexOf(".");
   const namespace = dot < 0 ? null : name.slice(0, dot);
   const short = namespace === null || catalog.some((tool) => tool.namespace === namespace) ? name.slice(dot + 1) : "";
@@ -501,7 +512,8 @@ export function resolveDeferredTool(
 ): DynamicToolCallParams | null {
   const parsed = parseCall(params);
   if (!parsed.success) return null;
-  const entry = catalogEntry(catalogFor(provider), calledName(parsed.data));
+  const catalog = catalogFor(provider);
+  const entry = catalogEntry(catalog, calledName(parsed.data, catalog));
   if (!entry) return null;
   const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
@@ -519,7 +531,7 @@ export function deferredCall(
   params: DynamicToolCallParams,
 ): { name: string; arguments: z.infer<typeof callShape.arguments> } | null {
   const parsed = parseCall(params);
-  const name = parsed.success ? (parsed.data.name ?? parsed.data.tool)?.trim() : undefined;
+  const name = parsed.success ? chosenName(parsed.data, BUILTIN_TOOL_CATALOG)?.trim() : undefined;
   return parsed.success && name ? { name, arguments: parsed.data.arguments } : null;
 }
 

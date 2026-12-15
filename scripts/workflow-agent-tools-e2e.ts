@@ -249,6 +249,15 @@ try {
   );
   const alias = resolveDeferredTool(params("tool_call", { tool: "openbot.list_workflows", arguments: {} }), "codex");
   check("tool_call accepts the qualified name as tool", alias?.tool === "list_workflows", alias);
+  const bareNameQualifiedTool = resolveDeferredTool(
+    params("tool_call", { name: "list_workflows", tool: "openbot.list_workflows", arguments: {} }),
+    "pi",
+  );
+  check(
+    "tool_call runs the qualified tool when name is a bare name",
+    bareNameQualifiedTool?.tool === "list_workflows",
+    bareNameQualifiedTool,
+  );
   const mcpName = resolveDeferredTool(params("tool_call", { name: "mcp__openbot__list_workflows" }), "acp");
   check(
     "tool_call accepts an MCP tool name and no arguments",
