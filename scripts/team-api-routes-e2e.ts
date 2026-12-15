@@ -559,6 +559,7 @@ import {
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
+import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
   PASSWORD_MANAGERS_CAPABILITY,
@@ -3920,6 +3921,13 @@ try {
     dashboardPages,
     store,
     agents: fakeAgents,
+    openbotMcp: {
+      manage: (input) =>
+        Effect.sync(() => {
+          record("manageOpenBotMcp", input.action);
+          return { agents: [], actions: ["tasks"], grants: [], activity: [], approvals: [] };
+        }),
+    },
     agentTasks: fakeAgentTasks,
     agentAccess,
     mailbox,
@@ -6810,6 +6818,34 @@ try {
       "with 100 agents an older client still works, and an admin returns the agent limit to the default",
       olderAtLimit.status === 200 && adminReset.status === 200 && isDeepStrictEqual(adminReset.body, defaults),
       [summary(olderAtLimit), summary(adminReset)],
+    );
+  }
+
+  {
+    const options = { capabilities: [OPENBOT_MCP_CAPABILITY], protocol: TEAM_PROTOCOL_V10, json: { action: "list" } };
+    const unsupported = await call("POST", OPENBOT_MCP_ROUTE, {
+      ...options,
+      token: owner.sessionToken,
+      capabilities: [],
+    });
+    const member = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: bobToken });
+    const admin = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: adaToken });
+    const malformed = await call("POST", OPENBOT_MCP_ROUTE, {
+      ...options,
+      token: owner.sessionToken,
+      json: { action: "decide" },
+    });
+    const result = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: owner.sessionToken });
+    check(
+      "only the owner can manage incoming MCP access with a supported request",
+      unsupported.status === 400 &&
+        member.status === 403 &&
+        admin.status === 403 &&
+        malformed.status === 400 &&
+        result.status === 200 &&
+        isDeepStrictEqual(field(result.body, "actions"), ["tasks"]) &&
+        isDeepStrictEqual(callsOf("manageOpenBotMcp"), [["list"]]),
+      [summary(unsupported), summary(member), summary(admin), summary(malformed), summary(result)],
     );
   }
 

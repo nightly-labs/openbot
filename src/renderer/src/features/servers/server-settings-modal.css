@@ -661,3 +661,26 @@
   margin-inline: 0;
   font-size: var(--openbot-text-sm);
 }
+
+.mcp-grant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--openbot-space-3);
+}
+
+.mcp-grant-option {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  overflow-wrap: anywhere;
+}
+
+.mcp-grant-buttons {
+  flex-wrap: wrap;
+  margin-top: var(--openbot-space-2);
+}
+
+.mcp-approval-summary {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -837,6 +837,7 @@ import type {
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
@@ -2284,6 +2285,7 @@ export const IPC_ENDPOINTS = {
     ),
   },
   mcpServers: {
+    manageOpenBotMcp: scopedRequest<McpManagementInput, McpManagementState, "required">()("servers:openbot-mcp:manage"),
     listMcpServers: scopedQuery<McpServerConfig[], "required">()("servers:mcp:list"),
     saveMcpServer: scopedRequest<SaveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:save"),
     removeMcpServer: scopedRequest<RemoveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:remove"),

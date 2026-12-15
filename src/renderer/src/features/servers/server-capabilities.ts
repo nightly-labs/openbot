@@ -43,6 +43,7 @@ export function serverSupportsCapability(
       capability === "mcp-accounts-v1" ||
       capability === "mcp-member-access-v1" ||
       capability === "mcp-access-v1" ||
+      capability === "openbot-mcp-v1" ||
       capability === "live-voice-v1" ||
       capability === "sign-in-relay-v1" ||
       capability === "provider-sign-in-relay-v2" ||

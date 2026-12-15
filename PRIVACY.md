@@ -252,6 +252,32 @@ Channel history keeps its existing membership and task checks. Messaging history
 current link. The full conversation stays in local SQLite storage. No history text is sent to the
 account service or analytics by these tools.
 
+## Incoming MCP connections
+
+The [OpenBot MCP server](docs/openbot-mcp.md) is off by default. The owner selects the agents,
+actions and resources that each app or peer can use. The listener runs on loopback. If you
+configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
+credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
+the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
+
+The receiving host saves private token and grant files in your OpenBot profile. Apps running as
+your OS user can read them. It keeps up to 200 activity entries with time, client name, action
+and outcome. It keeps request hashes and task receipts to prevent duplicate work. Pending
+approvals stay in memory for up to ten minutes. Owners who open MCP access can see a masked
+summary of the requested action, including destinations and attachment names.
+
+The host stores messages and attachments as it does for other agent tasks. The agent's provider
+processes the input. Depending on the grant, an app can get replies, files, chat messages,
+memories, channel history, records, agent settings and member information. It can keep or forward
+what it gets. A grant with delegation can also send work to another host. OpenBot masks known
+secrets in text responses. Only share files that you have checked. A file can contain private
+information that text filters cannot detect.
+
+The MCP listener does not send task content to the account service. Actions use the same services
+as the corresponding OpenBot features, including external providers and the account directory.
+Revocation blocks subsequent calls and queued task starts. It cannot recall data already sent,
+stop active work or undo changes and schedules that you approved.
+
 ## Local scripts
 
 Local scripts is off by default for each agent. When enabled, scripts that run as the same OS user

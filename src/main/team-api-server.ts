@@ -348,6 +348,7 @@ import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY, withNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plugin-catalog-v1";
@@ -663,6 +664,7 @@ import { routeModelVisibility } from "./team-api/route-model-visibility";
 import { routeNearWallet } from "./team-api/route-near-wallet";
 import { routeNotificationRules, visibleNotificationRules } from "./team-api/route-notification-rules";
 import { routeOnePasswordConnector } from "./team-api/route-onepassword-connector";
+import { routeOpenBotMcp } from "./team-api/route-openbot-mcp";
 import { routePasswordManagers } from "./team-api/route-password-managers";
 import { routePendingApproval } from "./team-api/route-pending-approval";
 import { routePendingPrompts } from "./team-api/route-pending-prompts";
@@ -1701,6 +1703,7 @@ export class TeamApiServer {
       if ((await this.#routeBrowser(context)) === "handled") return;
       if ((await this.#routeFiles(context)) === "handled") return;
       if ((await routeChannels(context, this.#options.channels, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeOpenBotMcp(context, this.#options.openbotMcp)) === "handled") return;
       const { mcpServers } = this.#options;
       const mcpServerOwners = this.#mcpServerOwners();
       if (
@@ -3905,6 +3908,7 @@ export class TeamApiServer {
           return this.#options.mcpServers !== undefined && this.#options.mcpSignIns !== undefined;
         if (capability === MCP_MEMBER_ACCESS_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpServerOwners !== undefined;
+        if (capability === OPENBOT_MCP_CAPABILITY) return this.#options.openbotMcp !== undefined;
         if (capability === MCP_ACCESS_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpAccess !== undefined;
         if (capability === MCP_SIGN_IN_APP_CAPABILITY)

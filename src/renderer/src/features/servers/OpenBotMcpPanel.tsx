@@ -1,0 +1,550 @@
+import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
+import type { AppTextKey } from "@openbot/i18n";
+import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  CopyButton,
+  Field,
+  Input,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+  SettingsSection,
+} from "@openbot/ui";
+import { useText } from "@openbot/ui/text";
+import { createStore, For, onSettled, Show } from "solid-js";
+
+export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp">;
+
+const ACTION_LABELS = new Map<string, AppTextKey>([
+  ["tasks", "server.mcp.tasks"],
+  ["control", "server.mcp.control"],
+  ["review", "server.mcp.review"],
+  ["files", "server.mcp.files"],
+  ["publish", "server.mcp.publish"],
+  ["delegate", "server.mcp.delegate"],
+  ["routines", "server.mcp.routines"],
+  ["workflows", "server.mcp.workflows"],
+  ["chats", "server.mcp.chats"],
+  ["memory", "server.mcp.memory"],
+  ["channels", "server.mcp.channels"],
+  ["agents", "server.mcp.agents"],
+  ["library", "server.mcp.library"],
+  ["tables", "server.mcp.tables"],
+  ["admin", "server.mcp.admin"],
+  ["dashboard", "dashboard.page.title"],
+  ["crm", "crm.page.title"],
+]);
+
+function initialGrant() {
+  const agentIds: string[] = [];
+  const selected: string[] = [];
+  return {
+    name: "",
+    agentIds,
+    actions: ["tasks", "control"],
+    selected,
+    resourceIds: "",
+    days: "30",
+    runs: "30",
+    concurrent: "",
+    budget: "",
+    redirectUri: "",
+  };
+}
+
+const daysFrom = (days: number, start = Date.now()) => new Date(start + days * 86_400_000).toISOString();
+
+export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCalls; onCopyError: () => void }) {
+  const { t, format, errorMessage } = useText();
+  const [panel, setPanel] = createStore<{
+    state: McpManagementState | null;
+    busy: boolean;
+    error: string;
+    revoke: string;
+    invite: string;
+    creating: boolean;
+    accepted: boolean;
+    draft: ReturnType<typeof initialGrant>;
+  }>({
+    state: null,
+    accepted: false,
+    busy: false,
+    error: "",
+    revoke: "",
+    invite: "",
+    creating: false,
+    draft: initialGrant(),
+  });
+  const date = (value: string) => format.date(new Date(value), { dateStyle: "medium", timeStyle: "short" });
+  const label = (action: string) => {
+    const key = ACTION_LABELS.get(action);
+    return key ? t(key) : action;
+  };
+  const draft = panel.draft;
+  const valid = () =>
+    /^[A-Za-z0-9-]{1,48}$/.test(draft.name) &&
+    panel.accepted &&
+    draft.actions.length > 0 &&
+    (!draft.actions.includes("tasks") || draft.agentIds.length > 0) &&
+    Number.isInteger(Number(draft.days)) &&
+    Number(draft.days) > 0 &&
+    Number(draft.days) <= 365 &&
+    Number.isInteger(Number(draft.runs)) &&
+    Number(draft.runs) > 0 &&
+    Number(draft.runs) <= 1000 &&
+    (!draft.concurrent ||
+      (Number.isInteger(Number(draft.concurrent)) &&
+        Number(draft.concurrent) > 0 &&
+        Number(draft.concurrent) <= 1000)) &&
+    (!draft.budget || Number(draft.budget) > 0);
+  async function submit(input: McpManagementInput) {
+    if (panel.busy) return;
+    setPanel((s) => {
+      s.busy = true;
+      s.error = "";
+      s.revoke = "";
+    });
+    try {
+      const state = await props.calls.manageOpenBotMcp(input, props.serverId);
+      setPanel((s) => {
+        s.state = state;
+        if (input.action === "redeem") s.invite = "";
+        if (input.action === "create") {
+          s.creating = false;
+          Object.assign(s.draft, initialGrant());
+        }
+      });
+    } catch (error) {
+      setPanel((s) => {
+        s.error = errorMessage(error, t("error.mcp.managementFailed"));
+      });
+    } finally {
+      setPanel((s) => {
+        s.busy = false;
+      });
+    }
+  }
+  onSettled(() => {
+    void submit({ action: "list" });
+  });
+  function create() {
+    if (!valid()) return;
+    void submit({
+      action: "create",
+      name: draft.name,
+      agentIds: [...draft.agentIds],
+      actions: [...draft.actions],
+      resourceIds: [
+        ...draft.selected.filter((id) =>
+          panel.state?.resources?.some((item) => item.id === id && draft.actions.includes(item.action)),
+        ),
+        ...draft.resourceIds
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ],
+      expiresAt: daysFrom(Number(draft.days)),
+      runsPerHour: Number(draft.runs),
+      ...(draft.concurrent ? { maxConcurrent: Number(draft.concurrent) } : {}),
+      ...(draft.budget ? { budgetUsd: Number(draft.budget) } : {}),
+      ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
+    });
+  }
+  function option(field: "agentIds" | "actions" | "selected", id: string, title: string) {
+    return (
+      <label for={`mcp-${field}-${id}`} class="mcp-grant-option">
+        <Checkbox
+          id={`mcp-${field}-${id}`}
+          checked={draft[field].includes(id)}
+          disabled={panel.busy}
+          onChange={(event) => {
+            const checked = event.currentTarget.checked;
+            setPanel((s) => {
+              s.draft[field] = checked ? [...s.draft[field], id] : s.draft[field].filter((value) => value !== id);
+            });
+          }}
+        />
+        {title}
+      </label>
+    );
+  }
+  function numberField(field: "days" | "runs" | "concurrent" | "budget", title: string) {
+    return (
+      <Field label={title}>
+        <Input
+          type="number"
+          value={draft[field]}
+          onValueChange={(value) =>
+            setPanel((s) => {
+              s.draft[field] = value;
+            })
+          }
+        />
+      </Field>
+    );
+  }
+  const transferValue = () => panel.state?.config ?? panel.state?.invite;
+  const transferLabel = () => (panel.state?.config ? t("server.mcp.config") : t("server.mcp.link"));
+  return (
+    <>
+      <SettingsSection
+        title={t("server.mcp.access")}
+        description={panel.state?.publicOrigin}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={panel.busy}
+            onClick={() => void submit({ action: "list" })}
+          >
+            {t("provider.refresh")}
+          </Button>
+        }
+      >
+        <Show when={panel.error}>
+          <Alert role="alert" tone="danger">
+            <AlertContent>
+              <AlertDescription>{panel.error}</AlertDescription>
+            </AlertContent>
+          </Alert>
+        </Show>
+        <Show when={panel.state?.test !== undefined}>
+          <ItemDescription role="status">
+            {panel.state?.test ? t("server.mcp.passed") : t("server.mcp.failed")}
+          </ItemDescription>
+        </Show>
+        <Show when={transferValue()} keyed>
+          {(value) => (
+            <ItemGroup class="settings-modal-card">
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{transferLabel()}</ItemTitle>
+                  <ItemDescription>{t("server.mcp.private")}</ItemDescription>
+                  <div class="company-sign-in-copy-row">
+                    <Input aria-label={transferLabel()} value={value} readonly />
+                    <CopyButton value={value} size="sm" variant="outline" onCopyError={props.onCopyError} />
+                  </div>
+                </ItemContent>
+              </Item>
+            </ItemGroup>
+          )}
+        </Show>
+        <Show when={panel.state?.approvals.length}>
+          <ItemGroup class="settings-modal-card">
+            <For each={panel.state?.approvals}>
+              {(item) => (
+                <Item>
+                  <ItemContent>
+                    <ItemTitle>
+                      {item.name} · {item.action}
+                    </ItemTitle>
+                    <ItemDescription class="mcp-approval-summary">{item.summary}</ItemDescription>
+                    <ItemDescription>
+                      {t("server.join.expires")} {date(item.expiresAt)}
+                    </ItemDescription>
+                    <ItemActions>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={panel.busy}
+                        onClick={() => void submit({ action: "decide", id: item.id, approved: false })}
+                      >
+                        {t("server.computer.approve.deny")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={panel.busy}
+                        onClick={() => void submit({ action: "decide", id: item.id, approved: true })}
+                      >
+                        {t("workflow.approval.approve")}
+                      </Button>
+                    </ItemActions>
+                  </ItemContent>
+                </Item>
+              )}
+            </For>
+          </ItemGroup>
+        </Show>
+        <Show when={panel.state}>
+          <ItemGroup class="settings-modal-card">
+            <For
+              each={panel.state?.grants}
+              fallback={
+                <Item>
+                  <ItemContent>
+                    <ItemDescription>{t("server.mcp.empty")}</ItemDescription>
+                  </ItemContent>
+                </Item>
+              }
+            >
+              {(grant) => (
+                <Item>
+                  <ItemContent>
+                    <ItemTitle>{grant.name}</ItemTitle>
+                    <ItemDescription>{format.list(grant.actions.map(label))}</ItemDescription>
+                    <ItemDescription>
+                      {format.list([
+                        ...grant.agentIds.map((id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id),
+                        ...grant.resourceIds,
+                      ])}
+                    </ItemDescription>
+                    <ItemDescription>
+                      {t("server.mcp.usage", {
+                        used: format.number(grant.used),
+                        limit: format.number(grant.runsPerHour),
+                        date: date(grant.expiresAt),
+                      })}
+                      {grant.costUsd !== undefined ? ` · ${format.currencyUsd(grant.costUsd)}` : ""}
+                      {grant.budgetUsd !== undefined ? ` / ${format.currencyUsd(grant.budgetUsd)}` : ""}
+                      {grant.maxConcurrent !== undefined
+                        ? ` · ${t("server.mcp.parallel", { limit: format.number(grant.maxConcurrent) })}`
+                        : ""}
+                    </ItemDescription>
+                    <ItemActions class="mcp-grant-buttons">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={panel.busy}
+                        onClick={() => void submit({ action: "test", name: grant.name })}
+                      >
+                        {t("mcp.panel.testTitle")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={panel.busy}
+                        onClick={() =>
+                          void submit({
+                            action: "renew",
+                            name: grant.name,
+                            expiresAt: daysFrom(30, Math.max(Date.now(), Date.parse(grant.expiresAt))),
+                          })
+                        }
+                      >
+                        {t("server.mcp.renew")}
+                      </Button>
+                      <Show
+                        when={panel.state?.publicOrigin && !grant.remote && Date.parse(grant.expiresAt) > Date.now()}
+                      >
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={panel.busy}
+                          onClick={() => void submit({ action: "invite", name: grant.name })}
+                        >
+                          {t("server.mcp.invite")}
+                        </Button>
+                      </Show>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={panel.busy}
+                        onClick={() =>
+                          setPanel((s) => {
+                            s.revoke = grant.name;
+                          })
+                        }
+                      >
+                        {t("server.invite.revoke")}
+                      </Button>
+                    </ItemActions>
+                  </ItemContent>
+                </Item>
+              )}
+            </For>
+          </ItemGroup>
+          <Show when={!panel.creating}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={panel.busy}
+              onClick={() =>
+                setPanel((s) => {
+                  s.creating = true;
+                  s.accepted = false;
+                  s.draft.actions = s.draft.actions.filter((action) => s.state?.actions.includes(action));
+                })
+              }
+            >
+              {t("server.mcp.add")}
+            </Button>
+          </Show>
+        </Show>
+      </SettingsSection>
+      <Show when={panel.creating}>
+        <SettingsSection title={t("server.mcp.add")}>
+          <Field label={t("mcp.panel.name")} description={t("server.mcp.nameHint")}>
+            <Input
+              value={draft.name}
+              maxlength={48}
+              onValueChange={(value) =>
+                setPanel((s) => {
+                  s.draft.name = value;
+                })
+              }
+            />
+          </Field>
+          <SettingsSection title={t("server.settings.agents")} description={t("server.mcp.eligible")}>
+            <div class="mcp-grant-fields">
+              <For each={panel.state?.agents}>{(agent) => option("agentIds", agent.id, agent.name)}</For>
+            </div>
+          </SettingsSection>
+          <SettingsSection title={t("server.mcp.permissions")}>
+            <div class="mcp-grant-fields">
+              <For each={panel.state?.actions}>{(action) => option("actions", action, label(action))}</For>
+            </div>
+          </SettingsSection>
+          <For each={draft.actions}>
+            {(action) => {
+              const choices = () => panel.state?.resources?.filter((item) => item.action === action) ?? [];
+              return (
+                <Show when={choices().length}>
+                  <SettingsSection title={label(action)}>
+                    <div class="mcp-grant-fields">
+                      <For each={choices()}>{(item) => option("selected", item.id, item.name)}</For>
+                    </div>
+                  </SettingsSection>
+                </Show>
+              );
+            }}
+          </For>
+          <Field label={t("server.mcp.resources")}>
+            <Input
+              value={draft.resourceIds}
+              onValueChange={(value) =>
+                setPanel((s) => {
+                  s.draft.resourceIds = value;
+                })
+              }
+            />
+          </Field>
+          <div class="mcp-grant-fields">
+            {numberField("days", t("server.mcp.days"))}
+            {numberField("runs", t("server.mcp.runs"))}
+            {numberField("concurrent", t("server.mcp.concurrent"))}
+            {numberField("budget", t("server.mcp.budget"))}
+          </div>
+          <Show when={panel.state?.publicOrigin}>
+            <Field label={t("server.mcp.redirect")}>
+              <Input
+                type="url"
+                autocomplete="off"
+                value={draft.redirectUri}
+                onValueChange={(value) =>
+                  setPanel((s) => {
+                    s.draft.redirectUri = value;
+                  })
+                }
+              />
+            </Field>
+          </Show>
+          <label class="mcp-grant-option" for="mcp-trust">
+            <Checkbox
+              id="mcp-trust"
+              checked={panel.accepted}
+              disabled={panel.busy}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setPanel((s) => {
+                  s.accepted = checked;
+                });
+              }}
+            />
+            {t("server.mcp.warning")}
+          </label>
+          <ItemActions>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={panel.busy}
+              onClick={() =>
+                setPanel((s) => {
+                  s.creating = false;
+                  Object.assign(s.draft, initialGrant());
+                })
+              }
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="button" disabled={panel.busy || !valid()} onClick={create}>
+              {t("common.create")}
+            </Button>
+          </ItemActions>
+        </SettingsSection>
+      </Show>
+      <Show when={panel.state}>
+        <SettingsSection title={t("server.mcp.redeem")} description={t("server.mcp.redeemHint")}>
+          <div class="company-sign-in-copy-row">
+            <Input
+              type="password"
+              aria-label={t("server.mcp.link")}
+              autocomplete="off"
+              value={panel.invite}
+              onValueChange={(value) =>
+                setPanel((s) => {
+                  s.invite = value;
+                })
+              }
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={panel.busy || !panel.invite.trim()}
+              onClick={() => void submit({ action: "redeem", invite: panel.invite.trim() })}
+            >
+              {t("server.join.connect")}
+            </Button>
+          </div>
+        </SettingsSection>
+      </Show>
+      <Show when={panel.state?.activity.length}>
+        <SettingsSection title={t("server.mcp.activity")}>
+          <ItemGroup class="settings-modal-card">
+            <For each={panel.state?.activity}>
+              {(item) => (
+                <Item>
+                  <ItemContent>
+                    <ItemTitle>
+                      {item.name} · {item.action}
+                    </ItemTitle>
+                    <ItemDescription>
+                      {date(item.at)} · {item.outcome}
+                    </ItemDescription>
+                  </ItemContent>
+                </Item>
+              )}
+            </For>
+          </ItemGroup>
+        </SettingsSection>
+      </Show>
+      <ConfirmDialog
+        open={Boolean(panel.revoke)}
+        title={t("server.mcp.revoke", { name: panel.revoke })}
+        description={t("server.mcp.revocation")}
+        confirmLabel={t("server.invite.revoke")}
+        onCancel={() =>
+          setPanel((s) => {
+            s.revoke = "";
+          })
+        }
+        onConfirm={() => submit({ action: "revoke", name: panel.revoke })}
+      />
+    </>
+  );
+}

@@ -464,6 +464,7 @@ import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { routeOnePasswordFetchThroughSession } from "./onepassword-fetch";
+import { OpenBotMcpServer } from "./openbot-mcp-server";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
@@ -769,6 +770,7 @@ const TEARDOWN_ORDER = {
   githubConnector: 107,
   linkAccount: 107.5,
   nearWallet: 107.6,
+  openbotMcp: 107.75,
   automation: 108,
   storageUsage: 109,
   service: 110,
@@ -892,6 +894,7 @@ export interface ApplicationServices {
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
   mcpAccess: McpAccessControl;
+  openbotMcp: OpenBotMcpServer;
   serverAudit: ServerAuditStore;
   serverTimezone: ServerTimezonePreferenceStore;
   hostSignalHome: HostSignalHomeService;
@@ -2955,6 +2958,57 @@ export async function createApplicationServices({
   const turnAnswer = (agentId: string, turnId: string): string | null =>
     latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
   const agentInstructions = createAgentInstructionsFiles(service);
+  const openbotMcp = new OpenBotMcpServer(store.mcpRoot, {
+    agents: service,
+    mailbox,
+    turnAnswer,
+    cli: join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), "resources"), "cli", "openbot-mcp.mjs"),
+    publicOrigin: process.env.OPENBOT_MCP_PUBLIC_ORIGIN,
+    savePeer: (input) => service.saveMcpServer(input),
+    resources: () => [
+      ...libraryFoldersService.snapshot().folders.map(({ id, name }) => ({ id, name, action: "library" })),
+      ...workflowStore.list().map(({ id, title }) => ({ id, name: title, action: "workflows" })),
+      ...service
+        .listAgents()
+        .flatMap((agent) =>
+          service
+            .listRoutines(agent.id)
+            .map(({ id, name }) => ({ id, name: `${agent.name} · ${name}`, action: "routines" })),
+        ),
+      ...service.channels.store
+        .list("")
+        .filter((item) => !item.archived)
+        .map(({ id, name }) => ({ id, name, action: "channels" })),
+      ...dashboardService.snapshot().cards.map(({ id, title }) => ({ id, name: title, action: "dashboard" })),
+      ...service
+        .listMcpServers()
+        .filter((config) => config.enabled && config.name.startsWith("peer-"))
+        .map(({ id, name }) => ({ id, name, action: "delegate" })),
+    ],
+    cost: (agentId, turnId, since) => store.database.usage.readTurnTotals(agentId, turnId, since)?.costUsd ?? null,
+    files: (agentId, turnId) =>
+      store.database.readTurnAssistantMessages(agentId, turnId).flatMap((message) => message.attachments ?? []),
+    actions: () => ({
+      agents: service,
+      workflows: workflowRuntime,
+      workflowStore,
+      library: libraryFoldersService,
+      dashboard: dashboardService,
+      crm,
+      team: host,
+      tables,
+      release: hostRelease,
+      update: scheduledUpdate,
+      routineAnswer: (run) => {
+        const delivery = run.deliveryId && mailbox.getDelivery(run.deliveryId)?.delivery;
+        return delivery && delivery.recipientAgentId === run.agentId && delivery.turnId
+          ? turnAnswer(run.agentId, delivery.turnId)
+          : null;
+      },
+      instructions: agentInstructions,
+    }),
+  });
+  teardown.push(TEARDOWN_ORDER.openbotMcp, "the OpenBot MCP server", () => Effect.runPromise(openbotMcp.stop()));
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
@@ -4117,6 +4171,7 @@ export async function createApplicationServices({
     mcpServers: service,
     mcpServerOwners,
     mcpAccess,
+    openbotMcp,
     mcpSignIns: mcpHostSignIns,
     signInRelay: signInRelayHost,
     connectors: { github: githubConnector, messaging },
@@ -5292,6 +5347,7 @@ export async function createApplicationServices({
       if (quitting()) return;
       yield* eventsRuntime.start();
       yield* automation.sync();
+      yield* openbotMcp.start();
       yield* routineFlowRuntime.sweep();
       yield* workflowRuntime.sweep();
       yield* routineResultRuntime.recover();
@@ -5586,6 +5642,7 @@ export async function createApplicationServices({
     sidebarPins,
     agentAccess,
     mcpAccess,
+    openbotMcp,
     serverAudit,
     serverTimezone,
     hostSignalHome,

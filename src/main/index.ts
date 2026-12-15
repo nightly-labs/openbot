@@ -864,6 +864,7 @@ function registerIpcHandlers({
   remoteChatContent,
   agentAccess,
   mcpAccess,
+  openbotMcp,
   serverAudit,
   teamStore,
   serverTimezone,
@@ -1243,6 +1244,7 @@ function registerIpcHandlers({
     ...mcpServerIpcHandlers({
       service,
       mcpAccess,
+      openbotMcp,
       remoteServers,
       startToolRuntimes: () => {
         Effect.runFork(providerRuntimes.ensureToolRuntimes());

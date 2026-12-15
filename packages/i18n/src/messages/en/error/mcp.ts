@@ -1,6 +1,8 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.mcp", {
+  "error.mcp.managementFailed":
+    "OpenBot could not update MCP access. Check the connection name, permissions and limits, then try again.",
   "error.mcp.redirectByName": "This address is not reachable by name.",
   "error.mcp.redirectNotSignIn": "This address is not part of a sign-in.",
   "error.mcp.redirectRefused": "The sign-in was refused. Go back to OpenBot and try again.",
