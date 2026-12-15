@@ -203,6 +203,7 @@ import { AppearanceService } from "./appearance-service";
 import { ApprovalAutomation, readApprovalAutomation } from "./approval-automation-store";
 import { AttachmentPreviews } from "./attachment-previews";
 import { AutomationServer } from "./automation-server";
+import { automationTeammateCreator } from "./automation-teammate";
 import { listBackgroundProcesses, stopBackgroundProcess } from "./background-processes";
 import { BillingDesktopService } from "./billing-service";
 import { managedBitwardenCli } from "./bitwarden-cli-installer";
@@ -356,6 +357,7 @@ import {
   HOSTED_UPDATE_TRIGGER,
   HostedUpdateAdapter,
 } from "./hosted-update-adapter";
+import { HumanCheckWindow } from "./human-check-window";
 import { IdleRestart } from "./idle-restart";
 import { loadIngressQueueKey } from "./ingress-queue-key";
 import { InstanceTransferService } from "./instance-transfer-service";
@@ -853,6 +855,7 @@ export interface ApplicationServices {
   browserPictureInPicture: BrowserPictureInPicture;
   detachedBrowserWindow: DetachedBrowserWindow;
   localSignIn: LocalSignInWindows;
+  humanCheck: HumanCheckWindow;
   browserDock: BrowserDockOverlay;
   browserView: BrowserViewClient;
   updater: UpdateService;
@@ -1503,6 +1506,7 @@ export async function createApplicationServices({
   });
   teardown.push(TEARDOWN_ORDER.centralAuth, "the account runtime", () => Effect.runPromise(centralAuth.dispose()));
   centralAuth.on("changed", forwardCentralAuth);
+  const humanCheck = new HumanCheckWindow({ parent: () => windows.getMainWindow(), locale: () => language.locale });
   const centralAuthInitialization = Effect.runSync(Effect.cached(centralAuth.initialize().pipe(toRemoteWorkflowError)));
   void Effect.runPromise(centralAuthInitialization).catch((error) =>
     logger.warn("The account did not initialize.", toLogValue(error)),
@@ -2971,6 +2975,7 @@ export async function createApplicationServices({
   await runCauseEffect(modelVisibility.load());
   const turnAnswer = (agentId: string, turnId: string): string | null =>
     latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
+  const agentInstructions = createAgentInstructionsFiles(service);
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
@@ -2979,6 +2984,12 @@ export async function createApplicationServices({
     poolModel: (provider, model) => service.poolModel(provider, model),
     providerStatuses: () => service.getStatus().providers ?? [],
     listRoutines: (agentId) => service.listRoutines(agentId),
+    createRoutine: (input) => service.createRoutine(input),
+    updateRoutine: (input) => service.updateRoutine(input),
+    deleteRoutine: (input) => service.deleteRoutine(input),
+    readInstructions: (agentId) => agentInstructions.read(agentId),
+    saveInstructions: (input) => agentInstructions.save(input),
+    createTeammate: automationTeammateCreator({ service, sidebarLayout, approvalAutomation }),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
     sendMessage: (input) => service.sendQueuedMessage(input),
     getLocalAttention: (agentId) => service.getLocalAttention(agentId),
@@ -3642,7 +3653,6 @@ export async function createApplicationServices({
     userDataPath: app.getPath("userData"),
     browse: agentFolders.browse,
   });
-  const agentInstructions = createAgentInstructionsFiles(service);
   browserMemberName = (memberId) => {
     const member = teamStore.getMember(memberId);
     return member?.name || member?.username || null;
@@ -5576,6 +5586,7 @@ export async function createApplicationServices({
     browserPictureInPicture,
     detachedBrowserWindow,
     localSignIn,
+    humanCheck,
     browserDock,
     browserView,
     updater,

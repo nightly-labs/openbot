@@ -330,6 +330,69 @@ function markdownBody(title: string, markdown: string, meta: string): string {
   return `${head}${stats.trim().length === 0 ? "" : render(stats)}${grid}`;
 }
 
+const SHARE_DESCRIPTION_LENGTH = 200;
+
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+function decodedEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([a-zA-Z]+));/gu, (entity, decimal, hex, name) => {
+    const named = name === undefined ? undefined : NAMED_ENTITIES[name];
+    if (named !== undefined) return named;
+    const code = decimal === undefined ? (hex === undefined ? Number.NaN : Number.parseInt(hex, 16)) : Number(decimal);
+    return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
+function inlinePlainText(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === "image" || token.type === "html" || isActionLink(token)) return "";
+      if ("tokens" in token && Array.isArray(token.tokens)) return inlinePlainText(token.tokens);
+      if (token.type === "br") return " ";
+      return "text" in token && typeof token.text === "string" ? decodedEntities(token.text) : "";
+    })
+    .join("");
+}
+
+function shortened(text: string, length: number): string {
+  const characters = Array.from(text);
+  if (characters.length <= length) return text;
+  const cut = characters.slice(0, length - 1).join("");
+  const wordEnd = cut.lastIndexOf(" ");
+  return `${(wordEnd > cut.length / 2 ? cut.slice(0, wordEnd) : cut).trimEnd()}…`;
+}
+
+function shareDescription(title: string, markdown: string): string | null {
+  const intro = markdownSections(title, markdown)[0];
+  if (intro?.heading !== null) return null;
+  const paragraph = new Marked().lexer(introParts(intro.body).text).find((token) => token.type === "paragraph");
+  if (paragraph === undefined || !("tokens" in paragraph) || !Array.isArray(paragraph.tokens)) return null;
+  const text = inlinePlainText(paragraph.tokens).replace(/\s+/gu, " ").trim();
+  return text.length === 0 ? null : shortened(text, SHARE_DESCRIPTION_LENGTH);
+}
+
+function shareMetaTags(title: string, description: string | null): string[] {
+  const tags = [
+    '<meta property="og:type" content="website">',
+    `<meta property="og:title" content="${escapeHtml(title)}">`,
+    '<meta name="twitter:card" content="summary">',
+  ];
+  if (description === null) return tags;
+  const content = escapeHtml(description);
+  return [
+    `<meta name="description" content="${content}">`,
+    ...tags,
+    `<meta property="og:description" content="${content}">`,
+  ];
+}
+
 function markdownDocument(title: string, markdown: string, meta: string, locale: TranslatedLocale): string {
   return [
     "<!doctype html>",
@@ -338,6 +401,7 @@ function markdownDocument(title: string, markdown: string, meta: string, locale:
     `<meta http-equiv="Content-Security-Policy" content="${STATIC_PAGE_POLICY}">`,
     '<meta name="referrer" content="no-referrer">',
     `<title>${escapeHtml(title)}</title>`,
+    ...shareMetaTags(title, shareDescription(title, markdown)),
     `<style>${PAGE_THEME_STYLE}${STATIC_PAGE_STYLE}${STATIC_CHART_STYLE}</style>`,
     "</head><body><main>",
     markdownBody(title, markdown, meta),

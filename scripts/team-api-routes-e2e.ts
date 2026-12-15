@@ -705,6 +705,11 @@ import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skil
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
 import {
+  decodeT3CodeFindResponse,
+  T3_CODE_CAPABILITY,
+  T3_CODE_ROUTES,
+} from "@openbot/contracts/team-protocol/t3-code-v1";
+import {
   STORAGE_USER_FILES_CAPABILITY,
   STORAGE_USER_FILES_ROUTES,
 } from "@openbot/contracts/team-protocol/storage-user-files-v1";
@@ -22245,6 +22250,51 @@ try {
         isDeepStrictEqual(callsOf("discardHermes"), [[HERMES_PREVIEW.token]]),
       [summary(folder), summary(read), summary(applied), summary(discarded)],
     );
+  }
+
+  {
+    const v10 = { capabilities: [T3_CODE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const home = mkdtempSync(join(tmpdir(), "openbot-t3-code-"));
+    mkdirSync(join(home, "userdata"));
+    const writeRuntime = (pid: number, origin: string) =>
+      writeFileSync(
+        join(home, "userdata", "server-runtime.json"),
+        JSON.stringify({ version: 1, pid, host: "0.0.0.0", port: 3999, origin, serverVersion: "0.1.16" }),
+      );
+    const previousHome = process.env.T3CODE_HOME;
+    process.env.T3CODE_HOME = home;
+    try {
+      const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+      const missing = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(process.pid, "http://127.0.0.1:3999");
+      const unsupported = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, json: {} });
+      const member = await call("POST", T3_CODE_ROUTES.find, { token: bobToken, ...v10, json: {} });
+      const running = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(process.pid, "http://192.168.1.20:3999");
+      const remoteOrigin = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(2_147_483_646, "http://127.0.0.1:3999");
+      const stopped = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      check(
+        "an admin finds the T3 Code that runs on the host, and gets no runtime for a missing file, a stopped process or a non-loopback origin; a member and a client without t3-code-v1 are refused",
+        list(field(compatibility.body, "capabilities")).includes(T3_CODE_CAPABILITY) &&
+          isDeepStrictEqual(missing.body, { runtime: null }) &&
+          unsupported.status === 404 &&
+          errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+          running.status === 200 &&
+          isDeepStrictEqual(running.body, { runtime: { mcpUrl: "http://127.0.0.1:3999/mcp", version: "0.1.16" } }) &&
+          isDeepStrictEqual(decodeT3CodeFindResponse(running.body), {
+            mcpUrl: "http://127.0.0.1:3999/mcp",
+            version: "0.1.16",
+          }) &&
+          isDeepStrictEqual(remoteOrigin.body, { runtime: null }) &&
+          isDeepStrictEqual(stopped.body, { runtime: null }),
+        [summary(missing), summary(unsupported), summary(member), summary(running), summary(remoteOrigin), summary(stopped)],
+      );
+    } finally {
+      if (previousHome === undefined) delete process.env.T3CODE_HOME;
+      else process.env.T3CODE_HOME = previousHome;
+      rmSync(home, { recursive: true, force: true });
+    }
   }
 
   {
