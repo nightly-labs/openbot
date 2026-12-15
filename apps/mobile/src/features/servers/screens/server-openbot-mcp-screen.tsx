@@ -75,9 +75,11 @@ function IncomingAccess({ serverId }: { serverId: string }) {
         <SettingsSection key={grant.name} title={grant.name}>
           <SettingsRow disclosure={false}>
             <Typography.Paragraph>{format.list(grant.actions.map(mcpLabel))}</Typography.Paragraph>
-            <Typography.Paragraph className="text-grouped-secondary">
-              {t("mobile.server.members.expires")} {date(grant.expiresAt)}
-            </Typography.Paragraph>
+            {grant.expiresAt ? (
+              <Typography.Paragraph className="text-grouped-secondary">
+                {t("mobile.server.members.expires")} {date(grant.expiresAt)}
+              </Typography.Paragraph>
+            ) : null}
           </SettingsRow>
           <SettingsRow
             disclosure={false}

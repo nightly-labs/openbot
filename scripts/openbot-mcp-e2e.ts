@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
-import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
+import { decodeMcpManagementState, parseMcpManagementInput } from "@openbot/contracts/openbot-mcp";
 import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -80,6 +80,25 @@ export async function checkOpenBotMcp(
   };
   const post = (authorization: string, headers = {}) =>
     fetch(url, { method: "POST", headers: { authorization, ...headers }, body: "{}" });
+  const legacyFile = join(root, "grants", `${digest(peer.slice(7))}.json`);
+  await writeFile(
+    legacyFile,
+    JSON.stringify({
+      name: "peer",
+      agentIds: [agentId, otherId],
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    }),
+  );
+  await manage("grant", "expired", agentId);
+  const expired = await credential("expired");
+  await writeFile(
+    join(root, "grants", `${digest(expired.slice(7))}.json`),
+    JSON.stringify({
+      name: "expired",
+      agentIds: [agentId],
+      expiresAt: new Date(0).toISOString(),
+    }),
+  );
   await Effect.runPromise(server.start());
   try {
     pass(
@@ -113,30 +132,37 @@ export async function checkOpenBotMcp(
     const { checkMcpActions } = await import("./openbot-mcp-actions-e2e");
     await checkMcpActions(server, agentId, call, pass, options.actions?.());
     const manageGrant = async (input: Parameters<OpenBotMcpServer["manage"]>[0]) =>
-      decodeMcpManagementState(await Effect.runPromise(server.manage(input)));
-    const expiresAt = new Date(Date.now() + 3600000).toISOString();
+      decodeMcpManagementState(await Effect.runPromise(server.manage(parseMcpManagementInput(input))));
     const catalog = await manageGrant({ action: "list" });
+    pass(
+      "CLI keys and existing active keys have no expiry",
+      ["editor", "peer"].every((name) => catalog.grants.find((item) => item.name === name)?.expiresAt === null),
+    );
+    pass("An expired legacy key stays blocked after startup", (await post(expired)).status === 401);
+    await manageGrant({ action: "revoke", name: "expired" });
     const sample = {
       name: "expiry-check",
       agentIds: [agentId],
       actions: ["tasks"],
       resourceIds: [],
       runsPerHour: 1,
-      expiresAt,
     };
     const issued = await manageGrant({ action: "create", ...sample });
     assert.ok(issued.connection);
     const sampleAuth = `Bearer ${issued.connection.apiKey}`;
     const path = join(root, "grants", `${digest(issued.connection.apiKey)}.json`);
-    await writeFile(path, JSON.stringify({ ...sample, expiresAt: new Date(0).toISOString() }));
-    pass("An expired key cannot use its scopes", (await post(sampleAuth)).status === 401);
     pass(
-      "The owner sees a failed test for an expired key",
-      (await manageGrant({ action: "test", name: sample.name })).test === false,
+      "A new API key has no expiry on the host or in the owner view",
+      JSON.parse(await readFile(path, "utf8")).expiresAt === null &&
+        issued.grants.find((item) => item.name === sample.name)?.expiresAt === null,
     );
-    await writeFile(path, JSON.stringify({ ...sample, actions: ["tasks", "review"] }));
+    await writeFile(path, JSON.stringify(sample));
+    pass("A malformed grant with no lifetime cannot use its scopes", (await post(sampleAuth)).status === 401);
+    await writeFile(path, JSON.stringify({ ...sample, expiresAt: null, actions: ["tasks", "review"] }));
     pass("A legacy key that required review cannot run unattended", (await post(sampleAuth)).status === 401);
     await manageGrant({ action: "revoke", name: sample.name });
+    await writeFile(path, JSON.stringify({ ...sample, expiresAt: null }));
+    pass("An orphaned grant file cannot restore a revoked key", (await post(sampleAuth)).status === 401);
     await manageGrant({
       action: "create",
       name: "catalog",
@@ -144,7 +170,6 @@ export async function checkOpenBotMcp(
       actions: catalog.actions,
       resourceIds: [],
       runsPerHour: 10,
-      expiresAt,
     });
     const discovery = await runCauseEffect(
       inspectMcpServer({ ...config, headers: [{ key: "Authorization", value: await credential("catalog") }] }),
@@ -219,7 +244,6 @@ export async function checkOpenBotMcp(
       actions: ["tasks"],
       resourceIds: [],
       runsPerHour: 10,
-      expiresAt,
     });
     const original = await credential("paired");
     const link = (await manageGrant({ action: "invite", name: "paired" })).invite;
@@ -239,8 +263,9 @@ export async function checkOpenBotMcp(
         (await proxied("/mcp", listTools, bearer)).body.includes("start_task"),
     );
     pass(
-      "The owner can test a remote grant at the host",
-      (await manageGrant({ action: "test", name: "paired" })).test === true,
+      "A peer key lasts until revocation",
+      !("expires_in" in JSON.parse(exchanged.body)) &&
+        (await manageGrant({ action: "list" })).grants.find((item) => item.name === "paired")?.expiresAt === null,
     );
     await manageGrant({ action: "revoke", name: "paired" });
     pass("Revoking a peer disables the exchanged token", (await proxied("/mcp", listTools, bearer)).status === 401);
@@ -251,7 +276,6 @@ export async function checkOpenBotMcp(
       agentIds: [agentId],
       resourceIds: [],
       runsPerHour: 10,
-      expiresAt,
       remoteKey: true,
     });
     assert.ok(remoteKey.connection);
@@ -272,6 +296,7 @@ export async function checkOpenBotMcp(
     pass(
       "An HTTPS key works only on its origin and cannot call tools outside its scope",
       remoteKey.connection.url === "https://openbot.invalid/mcp" &&
+        remoteKey.grants.find((item) => item.name === "external")?.expiresAt === null &&
         !remoteKey.config &&
         (await post(external)).status === 401 &&
         (await proxied("/mcp", listTools, external)).body.includes("start_task") &&
@@ -289,7 +314,6 @@ export async function checkOpenBotMcp(
       actions: ["tasks", "files", "publish"],
       agentIds: [agentId],
       resourceIds: [],
-      expiresAt,
       runsPerHour: 1,
       maxConcurrent: 1,
     });
@@ -303,9 +327,7 @@ export async function checkOpenBotMcp(
     const configured = settings.config ?? "";
     pass(
       "Connected apps creates a working token-free config without restarting",
-      configured.includes("openbot-reviewer") &&
-        !configured.includes(reviewer.slice(7)) &&
-        (await manageGrant({ action: "test", name: "reviewer" })).test === true,
+      configured.includes("openbot-reviewer") && !configured.includes(reviewer.slice(7)),
     );
     const discovered = await runCauseEffect(
       inspectMcpServer({ ...config, headers: [{ key: "Authorization", value: reviewer }] }),
@@ -377,15 +399,11 @@ export async function checkOpenBotMcp(
         z.object({ receipt: z.string() }).parse((await call(published, request, reviewer)).structuredContent)
           .receipt === attachmentReceipt,
     );
-    const renewed = await manageGrant({
-      action: "renew",
-      name: "reviewer",
-      expiresAt: new Date(Date.now() + 7200000).toISOString(),
-    });
+    const usage = await manageGrant({ action: "list" });
     pass(
-      "Usage and activity survive renewal",
-      renewed.grants.find((item) => item.name === "reviewer")?.used === 1 &&
-        renewed.activity.some((entry) => entry.name === "reviewer" && entry.outcome === "rate_limited"),
+      "The owner sees usage and activity for the active key",
+      usage.grants.find((item) => item.name === "reviewer")?.used === 1 &&
+        usage.activity.some((entry) => entry.name === "reviewer" && entry.outcome === "rate_limited"),
     );
     await manageGrant({ action: "revoke", name: "reviewer" });
     pass("Revocation blocks the scoped key", (await post(reviewer)).status === 401);
@@ -397,7 +415,6 @@ export async function checkOpenBotMcp(
       resourceIds: [],
       runsPerHour: 10,
       budgetUsd: 0.25,
-      expiresAt,
     });
     const budget = await credential("budget");
     const paid = await call("start_task", { agentId, text: "A paid turn", requestId: "initial" }, budget);
@@ -426,7 +443,6 @@ export async function checkOpenBotMcp(
       actions: ["tasks", "delegate"],
       resourceIds: [specialistServer.id, agentId],
       runsPerHour: 10,
-      expiresAt,
     });
     const downstream = await credential("specialist");
     await runCauseEffect(
@@ -441,7 +457,6 @@ export async function checkOpenBotMcp(
       actions: ["tasks", "delegate"],
       resourceIds: [specialistServer.id, specialist],
       runsPerHour: 10,
-      expiresAt,
     });
     const outbound = await credential("outbound");
     const delegated = await call("start_task", { agentId, text: "STEP:mcp-approved", requestId: "one-hop" }, outbound);
@@ -490,9 +505,25 @@ export async function checkOpenBotMcp(
       throw new Error("MCP task did not finish");
     };
     pass("MCP returns the final answer", (await answer(receipt)) === "Done.");
+    const oauth = await manageGrant({
+      ...sample,
+      action: "create",
+      name: "oauth-only",
+      redirectUri: "https://client.invalid/callback",
+    });
+    const oauthDeadline = oauth.grants.find((item) => item.name === "oauth-only")?.expiresAt;
     await Effect.runPromise(server.stop());
     server = new OpenBotMcpServer(root, options);
     await Effect.runPromise(server.start());
+    const restarted = await manageGrant({ action: "list" });
+    pass(
+      "Restart keeps OAuth time limited and API keys valid until revoked",
+      !!oauthDeadline &&
+        Date.parse(oauthDeadline) > Date.now() &&
+        restarted.grants.find((item) => item.name === "oauth-only")?.expiresAt === oauthDeadline &&
+        restarted.grants.find((item) => item.name === "peer")?.expiresAt === null,
+    );
+    await manageGrant({ action: "revoke", name: "oauth-only" });
     pass(
       "MCP receipts survive a server restart",
       receiptSchema.parse((await call("start_task", input)).structuredContent).receipt === receipt &&

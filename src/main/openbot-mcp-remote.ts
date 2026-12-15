@@ -109,7 +109,8 @@ export class OpenBotMcpRemote {
   #prepare(grant: McpTaskGrant, exchange: Exchange): string {
     const secret = randomBytes(32).toString("base64url");
     registerSecretValue(secret);
-    const until = Math.min(Date.parse(grant.expiresAt), Date.now() + (exchange.kind === "code" ? 60_000 : 300_000));
+    const deadline = Date.now() + (exchange.kind === "code" ? 60_000 : 300_000);
+    const until = grant.expiresAt === null ? deadline : Math.min(Date.parse(grant.expiresAt), deadline);
     this.#pending.set(grant.name, { ...exchange, grant, until, digest: digest(secret) });
     return secret;
   }
@@ -214,6 +215,7 @@ export class OpenBotMcpRemote {
       )
         return denied();
     }
+    if (pending.kind === "code" && pending.grant.expiresAt === null) return denied();
     const issuing: Pending = { ...pending, kind: "issuing" };
     const name = issuing.grant.name;
     this.#pending.set(name, issuing);
@@ -226,10 +228,16 @@ export class OpenBotMcpRemote {
         }),
       ),
     );
-    const expires = Math.floor((Date.parse(pending.grant.expiresAt) - Date.now()) / 1000);
-    if (!token || expires <= 0) return denied();
+    const { expiresAt } = pending.grant;
+    const expires = expiresAt === null ? null : Math.floor((Date.parse(expiresAt) - Date.now()) / 1000);
+    if (!token || (expires !== null && expires <= 0)) return denied();
     registerSecretValue(token);
-    return json(response, { access_token: token, token_type: "Bearer", expires_in: expires, scope: "openbot" });
+    return json(response, {
+      access_token: token,
+      token_type: "Bearer",
+      ...(expires === null ? {} : { expires_in: expires }),
+      scope: "openbot",
+    });
   }).bind(this);
 }
 

@@ -2,8 +2,8 @@
 
 Use this option when a client cannot run the [local MCP command](openbot-mcp.md).
 The host that does the work owns the grant. It checks each tool call. Give each client
-a separate grant with the fewest actions, agents and resources it needs. Keys expire after 30 days
-by default. A client with a valid token can start paid work if its grant permits it.
+a separate grant with the fewest actions, agents and resources it needs. API keys and peer
+credentials stay valid until you revoke them. A client can start paid work if its grant permits it.
 
 ## Set up the receiving host
 
@@ -79,7 +79,8 @@ and revoke the grant before creating a replacement.
 4. The app exchanges its authorization code within 60 seconds. Both requests must set
    `resource` to the full MCP URL, such as `https://mcp.example.org/mcp`.
    The `openbot` scope gives the app only the permissions in its grant.
-   The app must keep its bearer token private. It expires with the grant.
+   The app must keep its bearer token private. OAuth access ends 30 days after registration
+   or when the owner revokes the grant, whichever comes first.
 
 The server uses [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 with pre-registration. It does not issue refresh tokens or support dynamic registration.
@@ -88,7 +89,7 @@ Use a new grant when the app needs a new sign-in.
 ## End access
 
 Revoke the grant on B to stop future requests. Stop active work separately. On A, disable
-or remove the outgoing connection. Changing the expiry or revoking a grant cancels a
+or remove the outgoing connection. Revoking a grant cancels a
 pending invitation or approval. A new invitation replaces any pending exchange on the
 same grant. Restarting B cancels unredeemed invitations, approval codes and authorization
 codes. To stop serving all remote clients, remove the public origin and restart B.

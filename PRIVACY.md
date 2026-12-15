@@ -265,7 +265,8 @@ your OS user can read them. It keeps up to 200 activity entries with time, clien
 and outcome. It keeps request hashes and task receipts to prevent duplicate work. The host sends the API
 key to the owner when the owner creates a connection. Settings can copy the key to
 the clipboard. Anyone who has the key can use its permissions immediately, including
-changes to data. Later requests for the connection list do not return the key.
+changes to data. API keys and peer credentials stay valid until the owner revokes them.
+Later requests for the connection list do not return the key.
 
 The host stores messages and attachments as it does for other agent tasks. The agent's provider
 processes the input. Depending on the grant, an app can get replies, files, chat messages,

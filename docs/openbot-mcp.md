@@ -29,9 +29,9 @@ profile can also read local credentials.
    when you create the connection. If you lose it, revoke the connection and create another.
    For a local stdio client, use **Copy stdio configuration** instead. Node reads the private
    token file on the host. A local URL or path refers to the host, even on a joined client.
-5. Use **Test** to check the listener, local grant and agent eligibility. Test the proxy and
-   the connection from the client separately. Check the activity list, extend the expiry or
-   revoke access here. Revoke and create a new grant to change permissions.
+5. Connect from the client and check the available tools. API keys stay valid until you
+   revoke them. Use **MCP access** to check activity or revoke access. To change permissions,
+   revoke the key and create a new connection.
 
 ### How scopes work
 
@@ -169,7 +169,7 @@ node resources/cli/openbot-mcp.mjs revoke editor
 ```
 
 Revocation blocks subsequent calls and queued starts. Stop active work in OpenBot.
-Keys created in Settings or with the CLI expire after 30 days. Revoke before reusing a name.
+Keys created in Settings or with the CLI do not expire. Revoke before reusing a name.
 The default limit is 30 new task messages per rolling hour. The host counts retained deliveries
 after a restart.
 A USD limit checks estimated task cost before the next submission. With this limit only one

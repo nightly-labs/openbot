@@ -35,10 +35,9 @@ async function grant(clientFile) {
     if (error.code !== "EEXIST") throw error;
   }
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
   await writeFile(clientFile, token, privateFile);
   try {
-    await writeFile(grantFile(token), JSON.stringify({ name, agentIds, expiresAt }), privateFile);
+    await writeFile(grantFile(token), JSON.stringify({ name, agentIds, expiresAt: null }), privateFile);
   } catch (error) {
     await unlink(clientFile);
     throw error;
@@ -48,7 +47,7 @@ async function grant(clientFile) {
     args: [fileURLToPath(import.meta.url), "serve", name],
     ...(process.env.OPENBOT_MCP_DIR ? { env: { OPENBOT_MCP_DIR: root } } : {}),
   };
-  process.stdout.write(`Grant for ${name} expires ${expiresAt}. Keep the token file private (${clientFile}).\n`);
+  process.stdout.write(`Grant for ${name} stays active until revoked. Keep the token file private (${clientFile}).\n`);
   process.stdout.write("Restart OpenBot after the first grant. Use this stdio configuration on this computer.\n");
   process.stdout.write(`${JSON.stringify({ mcpServers: { [`openbot-${name}`]: client } }, null, 2)}\n`);
 }

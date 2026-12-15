@@ -49,7 +49,7 @@ async function check(directory: string) {
   };
   try {
     assert.equal(OpenBotMcpRemote.configure("http://example.org", issue), undefined);
-    const invite = remote.invite(grant);
+    const invite = remote.invite({ ...grant, expiresAt: null });
     const redeem = (link: string) => Effect.runPromise(Effect.option(redeemOpenBotMcpInvite(link, "review")));
     const attempts = await Promise.all([redeem(invite), redeem(invite)]);
     const accepted = attempts.find((attempt) => attempt._tag === "Some");

@@ -74,7 +74,6 @@ export async function checkMcpActions(
       actions: ["agents", "memory", "routines", "channels"],
       agentIds: [agentId],
       resourceIds: [routine.id, channelId],
-      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
       runsPerHour: 10,
     }),
   );

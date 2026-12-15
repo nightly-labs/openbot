@@ -7,8 +7,10 @@ The design below also covers future work.
 The main process owns the listener, OAuth exchange, grant management, task tools and scoped
 actions in `src/main/openbot-mcp-*.ts`. The owner manages grants through the optional
 `openbot-mcp-v1` Team API capability on protocol 10. Clients send jobs directly to the host.
-The owner selects the scopes once. The server checks the key, expiry, allowed transport,
-tools and targets on each call. A permitted write runs on its first submission.
+The owner selects the scopes once. The server checks the key, allowed transport,
+tools and targets on each call. API keys and peer credentials stay valid until revoked.
+OAuth access, invitations and authorization codes have separate time limits.
+A permitted write runs on its first submission.
 The grant digest identifies the sender in the existing mailbox. Queued work checks the grant
 again before the turn starts. Incoming task sessions omit the host's configured MCP servers.
 The tool router can send a request to one selected specialist through the outgoing gateway.
@@ -64,7 +66,7 @@ outgoing connections. Let an owner or admin enable incoming access and choose el
 A member can grant an app only the subset the host permits and the member can use.
 
 1. Show the app or verified server, destination host, selected agents or workflows, permitted
-   actions, data returned, expiry and usage limit. Start with one target. Show who pays for runs.
+   actions, data returned and usage limit. Start with one target. Show who pays for runs.
 2. Offer presets for reading selected data, requesting work and managing selected objects.
    Show the exact permissions before the user connects. New tools require a new grant.
 3. Label each incoming task with the source app or server and the authorizing person. Show

@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
@@ -12,6 +11,7 @@ import {
   type McpTaskGrant,
   mcpActions,
   mcpEligible,
+  mcpGrantExpired,
   mcpTaskSenderId,
 } from "../backend/agent/mcp-task-access";
 import { writeFileAtomically } from "../backend/atomic-json-file";
@@ -35,44 +35,6 @@ function optionalFile(path: string) {
   });
 }
 
-function probe(port: number, token: string, origin?: string) {
-  return Effect.callback<boolean>((resume) => {
-    const finish = (ok: boolean) => resume(Effect.succeed(ok));
-    const req = request(
-      {
-        host: "127.0.0.1",
-        port,
-        path: "/mcp",
-        method: "POST",
-        headers: {
-          host: origin ? new URL(origin).host : `127.0.0.1:${port}`,
-          authorization: `Bearer ${token}`,
-          accept: "application/json, text/event-stream",
-          "content-type": "application/json",
-        },
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on("error", () => finish(false));
-        response.on("data", (chunk) => chunks.push(chunk));
-        response.on("end", () => {
-          try {
-            const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-            finish(response.statusCode === 200 && Array.isArray(body.result?.tools) && body.result.tools.length > 0);
-          } catch {
-            finish(false);
-          }
-        });
-      },
-    );
-    req.on("error", () => finish(false));
-    req.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }));
-    return Effect.sync(() => {
-      req.destroy();
-    });
-  }).pipe(Effect.timeoutOrElse({ duration: 5000, orElse: () => Effect.succeed(false) }));
-}
-
 export class McpAccess {
   readonly writes = Semaphore.makeUnsafe(1);
   readonly #logWrites = Semaphore.makeUnsafe(1);
@@ -92,8 +54,7 @@ export class McpAccess {
 
   readonly #exchange = Effect.fn("McpAccess.exchange")(function* (this: McpAccess, grant: McpTaskGrant) {
     const previous = yield* this.#existing(grant.name);
-    if (!previous || !isDeepStrictEqual(grant, previous.grant) || Date.parse(grant.expiresAt) <= Date.now())
-      return yield* invalid();
+    if (!previous || !isDeepStrictEqual(grant, previous.grant) || mcpGrantExpired(grant)) return yield* invalid();
     const token = randomBytes(32).toString("base64url");
     registerSecretValue(token);
     yield* mcpCall(() => unlink(previous.path));
@@ -118,7 +79,19 @@ export class McpAccess {
     if (!file) return null;
     const grant = yield* mcpSync(() => grantSchema.parse(JSON.parse(file)));
     if (grant.name !== name) return yield* invalid();
-    return { path, grant, senderId: mcpTaskSenderId(key), token };
+    return { path, grant, senderId: mcpTaskSenderId(key) };
+  }).bind(this);
+
+  readonly upgradeKeys = Effect.fn("McpAccess.upgradeKeys")(function* (this: McpAccess) {
+    const names = yield* mcpCall(() => readdir(join(this.root, "clients"))).pipe(Effect.orElseSucceed(() => []));
+    for (const name of names) {
+      const entry = yield* this.#existing(name).pipe(Effect.orElseSucceed(() => null));
+      if (!entry) continue;
+      const { grant, path } = entry;
+      if (grant.expiresAt === null || grant.oauth || grant.actions.includes("review") || mcpGrantExpired(grant))
+        continue;
+      yield* writeFileAtomically(path, JSON.stringify({ ...grant, expiresAt: null }));
+    }
   }).bind(this);
 
   usage(senderId: string) {
@@ -191,12 +164,14 @@ export class McpAccess {
       const grant = yield* mcpSync(() =>
         grantSchema.parse({
           ...settings,
+          ...(redirectUri
+            ? { oauth: true, expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }
+            : { expiresAt: null }),
           ...(remoteKey ? { remote: true, remoteOrigin: this.remote?.origin } : {}),
         }),
       );
       if (
         grant.actions.includes("review") ||
-        Date.parse(grant.expiresAt) <= Date.now() ||
         grant.agentIds.some((id) => !state.agents.some((agent) => agent.id === id))
       )
         return yield* invalid();
@@ -257,28 +232,15 @@ export class McpAccess {
       const entry = yield* this.#existing(input.name);
       if (!entry) return yield* invalid();
       const { path, grant } = entry;
-      if (input.action === "test") {
-        const port = yield* start();
-        state.test =
-          !!port &&
-          (!grant.remote || (!!this.remote && grant.remoteOrigin === this.remote.origin)) &&
-          grant.agentIds.every((id) => state.agents.some((agent) => agent.id === id)) &&
-          (yield* probe(port, entry.token, grant.remoteOrigin));
-      } else if (input.action === "invite") {
+      if (input.action === "invite") {
         const remote = this.remote;
-        if (!remote || grant.remote || Date.parse(grant.expiresAt) <= Date.now()) return yield* invalid();
+        if (!remote || grant.remote || grant.expiresAt !== null) return yield* invalid();
         state.invite = yield* mcpSync(() => remote.invite(grant));
-      } else {
+      } else if (input.action === "revoke") {
         this.remote?.invalidate(input.name);
-        if (input.action === "renew") {
-          if (Date.parse(input.expiresAt) <= Date.now()) return yield* invalid();
-          const renewed = yield* mcpSync(() => grantSchema.parse({ ...grant, expiresAt: input.expiresAt }));
-          yield* writeFileAtomically(path, JSON.stringify(renewed));
-        } else {
-          yield* mcpCall(() => unlink(path));
-          yield* mcpCall(() => unlink(join(clients, input.name)));
-        }
-      }
+        yield* mcpCall(() => unlink(path));
+        yield* mcpCall(() => unlink(join(clients, input.name)));
+      } else return yield* invalid();
     }
     if ("name" in input) yield* this.audit(input.name, input.action, "ok");
     const names = yield* mcpCall(async () => {

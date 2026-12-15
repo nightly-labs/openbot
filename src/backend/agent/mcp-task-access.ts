@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -47,11 +48,16 @@ export const grantSchema = z.strictObject({
   budgetUsd: z.number().positive().optional(),
   remote: z.boolean().optional(),
   remoteOrigin: z.string().max(INPUT_LIMITS.mcpUrl).optional(),
-  expiresAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime().nullable(),
+  oauth: z.literal(true).optional(),
   runsPerHour: z.int().min(1).max(1000).default(30),
 });
 
 export type McpTaskGrant = z.output<typeof grantSchema>;
+
+export function mcpGrantExpired(grant: McpTaskGrant): boolean {
+  return grant.expiresAt !== null && Date.parse(grant.expiresAt) <= Date.now();
+}
 
 export function permitsMcpTasks(grant: McpTaskGrant, agent: AgentSummary): boolean {
   return grant.agentIds.includes(agent.id) && mcpEligible(agent);
@@ -72,9 +78,13 @@ export function readMcpTaskGrant(root: string, senderId: string) {
   if (!isMcpTaskSender(senderId) || !/^[a-f0-9]{64}$/.test(grantId)) return Effect.succeed(null);
   return mcpCall(() => readFile(join(root, "grants", `${grantId}.json`), "utf8")).pipe(
     Effect.flatMap((raw) => mcpSync(() => grantSchema.parse(JSON.parse(raw)))),
-    Effect.map((grant) =>
-      !grant.actions.includes("review") && Date.parse(grant.expiresAt) > Date.now() ? grant : null,
-    ),
+    Effect.flatMap((grant) => {
+      if (grant.actions.includes("review") || mcpGrantExpired(grant)) return Effect.succeed(null);
+      return mcpCall(async () => {
+        const token = await readFile(join(root, "clients", grant.name), "utf8");
+        return createHash("sha256").update(token.trim()).digest("hex") === grantId ? grant : null;
+      });
+    }),
     Effect.orElseSucceed(() => null),
   );
 }

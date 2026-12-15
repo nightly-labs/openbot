@@ -64,8 +64,6 @@ function initialGrant() {
   };
 }
 
-const daysFrom = (days: number, start = Date.now()) => new Date(start + days * 86_400_000).toISOString();
-
 export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCalls; onCopyError: () => void }) {
   const { t, format, errorMessage } = useText();
   const [profiles, setProfiles] = createSignal(new Map<string, ClientAgentSummary>());
@@ -166,7 +164,6 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           .map((value) => value.trim())
           .filter(Boolean),
       ],
-      expiresAt: daysFrom(30),
       runsPerHour: 30,
       ...(draft.remoteKey ? { remoteKey: true } : {}),
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
@@ -223,11 +220,6 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             </Button>
           }
         >
-          <Show when={panel.state?.test !== undefined}>
-            <ItemDescription role="status">
-              {panel.state?.test ? t("server.mcp.passed") : t("server.mcp.failed")}
-            </ItemDescription>
-          </Show>
           <Show when={panel.state?.connection} keyed>
             {(connection) => (
               <ItemGroup class="settings-modal-card">
@@ -310,37 +302,15 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
                           ...grant.resourceIds,
                         ])}
                       </ItemDescription>
-                      <ItemDescription>
-                        {t("server.join.expires")} {date(grant.expiresAt)}
-                      </ItemDescription>
+                      <Show when={grant.expiresAt}>
+                        {(expiresAt) => (
+                          <ItemDescription>
+                            {t("server.join.expires")} {date(expiresAt())}
+                          </ItemDescription>
+                        )}
+                      </Show>
                       <ItemActions class="mcp-grant-buttons">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={panel.busy}
-                          onClick={() => void submit({ action: "test", name: grant.name })}
-                        >
-                          {t("mcp.panel.testTitle")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={panel.busy}
-                          onClick={() =>
-                            void submit({
-                              action: "renew",
-                              name: grant.name,
-                              expiresAt: daysFrom(30, Math.max(Date.now(), Date.parse(grant.expiresAt))),
-                            })
-                          }
-                        >
-                          {t("server.mcp.renew")}
-                        </Button>
-                        <Show
-                          when={panel.state?.publicOrigin && !grant.remote && Date.parse(grant.expiresAt) > Date.now()}
-                        >
+                        <Show when={panel.state?.publicOrigin && !grant.remote && grant.expiresAt === null}>
                           <Button
                             type="button"
                             size="sm"
