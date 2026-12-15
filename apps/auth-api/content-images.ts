@@ -17,6 +17,13 @@ import {
   type ContentCollection,
   type ContentImageHeadline,
 } from "./src/lib/content-collection";
+import {
+  PLUGIN_INDEX_SHARE_IMAGE_PATH,
+  PLUGIN_SHARE_IMAGES,
+  type PluginShareImage,
+  type PluginShareTile,
+  pluginShareImagePath,
+} from "./src/lib/plugin-share-images";
 
 const require = createRequire(import.meta.url);
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -48,10 +55,24 @@ export interface ContentImageJob {
   withTitle: boolean;
   lockup?: ContentImageLockup | undefined;
   markRow?: readonly ContentImageMark[] | undefined;
+  appBadge?: ContentImageAppBadge | undefined;
+  labelBadge?: ContentImageLabelBadge | undefined;
+}
+
+export interface ContentImageLabelBadge {
+  icon: string;
+  label: string;
+}
+
+export interface ContentImageAppBadge {
+  icon: string;
+  tile: PluginShareTile;
+  hue: number;
 }
 
 export interface ContentImageRenderJob extends ContentImageJob {
   backgroundUrl?: string | undefined;
+  iconUrl?: string | undefined;
 }
 
 export type ContentImageMark = RivalMarkName | "openbot";
@@ -87,7 +108,68 @@ export function contentImages(): Plugin {
 }
 
 export function contentImageJobs(): ContentImageJob[] {
-  return CONTENT_COLLECTIONS.flatMap(collectionJobs);
+  return [
+    ...CONTENT_COLLECTIONS.flatMap(collectionJobs),
+    ...PLUGIN_SHARE_IMAGES.map(pluginShareJob),
+    pluginIndexShareJob(),
+  ];
+}
+
+function pluginIndexShareJob(): ContentImageJob {
+  return {
+    fileName: PLUGIN_INDEX_SHARE_IMAGE_PATH.slice(1),
+    slug: "plugins",
+    title: "Plugins",
+    eyebrow: "",
+    background: "compare/best-ai-agent-apps.jpg",
+    layout: "centered",
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    withTitle: false,
+    labelBadge: { icon: "brand/openbot-felt-icon.png", label: "Plugins" },
+  };
+}
+
+const PLUGIN_SHARE_CLOTHS: readonly { cloth: string; hue: number }[] = [
+  { cloth: "best-ai-agent-apps", hue: 0 },
+  { cloth: "chatgpt-dots", hue: 0 },
+  { cloth: "claude-code-vs-antigravity", hue: 0 },
+  { cloth: "claude-cowork", hue: 0 },
+  { cloth: "codex-vs-claude-code", hue: 0 },
+  { cloth: "cursor-vs-claude-code", hue: 0 },
+  { cloth: "devin", hue: 0 },
+  { cloth: "grok-bot", hue: 0 },
+  { cloth: "hermes-agent", hue: 0 },
+  { cloth: "instinct", hue: 0 },
+  { cloth: "instinct", hue: 60 },
+  { cloth: "manus", hue: 0 },
+  { cloth: "muse", hue: 0 },
+  { cloth: "openclaw", hue: 0 },
+  { cloth: "openclaw", hue: 320 },
+  { cloth: "paperclip", hue: 0 },
+  { cloth: "paperclip", hue: 60 },
+  { cloth: "viktor", hue: 0 },
+  { cloth: "viktor", hue: 310 },
+];
+
+function pluginShareJob(image: PluginShareImage): ContentImageJob {
+  const path = pluginShareImagePath(image.slug);
+  if (!path) throw new Error(`${image.slug} has no share image path.`);
+  const digest = createHash("sha256").update(image.slug).digest();
+  const felt = PLUGIN_SHARE_CLOTHS[digest.readUInt32BE(0) % PLUGIN_SHARE_CLOTHS.length] ?? PLUGIN_SHARE_CLOTHS[0];
+  if (!felt) throw new Error("No felt cloth for plugin share images.");
+  return {
+    fileName: path.slice(1),
+    slug: image.slug,
+    title: image.slug,
+    eyebrow: "",
+    background: `compare/${felt.cloth}.jpg`,
+    layout: "centered",
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    withTitle: false,
+    appBadge: { icon: `plugins/${image.icon}`, tile: image.tile, hue: felt.hue },
+  };
 }
 
 function collectionJobs(collection: ContentCollection): ContentImageJob[] {
@@ -157,10 +239,20 @@ export function contentImageKey(job: ContentImageJob): string {
         job,
         gradient,
         background: job.background && backgroundDigest(job.background),
+        icon: badgeIconDigest(job),
       }),
     )
     .digest("hex");
   return digest.slice(0, 32);
+}
+
+export function badgeIcon(job: ContentImageJob): string | undefined {
+  return job.appBadge?.icon ?? job.labelBadge?.icon;
+}
+
+function badgeIconDigest(job: ContentImageJob): string | undefined {
+  const icon = badgeIcon(job);
+  return icon && backgroundDigest(icon);
 }
 
 function backgroundDigest(background: string): string {
@@ -186,7 +278,7 @@ export async function contentArtProblems(): Promise<string[]> {
     else if (manifest[job.fileName] !== contentImageKey(job)) problems.push(`${job.fileName} is out of date.`);
   }
   for (const fileName of present) {
-    if (!expected.has(fileName)) problems.push(`${fileName} belongs to no article.`);
+    if (!expected.has(fileName)) problems.push(`${fileName} belongs to no article or app.`);
   }
   return problems;
 }
@@ -207,7 +299,7 @@ export async function readContentArtManifest(): Promise<ContentArtManifest> {
   return manifest;
 }
 
-const CONTENT_ART_FILE = /\.(png|webp)$/;
+const CONTENT_ART_FILE = /\.(png|webp|jpg)$/;
 
 export async function listContentArt(): Promise<string[]> {
   let entries: string[];
