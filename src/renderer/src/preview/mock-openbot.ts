@@ -3236,7 +3236,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           if (index >= 0) end = index;
         } else if (anchor?.type === "around") {
           const index = snapshot.messages.findIndex((message) => message.id === anchor.messageId);
-          end = index < 0 ? 0 : Math.max(0, index - Math.floor(limit / 2)) + limit;
+          end = index < 0 ? 0 : Math.min(snapshot.messages.length, Math.max(0, index - Math.floor(limit / 2)) + limit);
         }
         const start = Math.max(0, end - limit);
         const messages = snapshot.messages.slice(start, end);
