@@ -148,8 +148,8 @@ export class AnalyticsPreferenceService {
   ) {
     const now = Date.now();
     const known = this.#regionDefaults.get(userId);
-    const maxAgeMs = known?.regionDefault === null ? this.#regionRetryMs : REGION_DEFAULT_REFRESH_MS;
-    if (known && now - known.checkedAt < maxAgeMs) return known.regionDefault;
+    if (known && known.regionDefault !== null && now - known.checkedAt < REGION_DEFAULT_REFRESH_MS)
+      return known.regionDefault;
     this.#regionDefaults.set(userId, { checkedAt: now, regionDefault: known?.regionDefault ?? null });
     const setting = yield* this.#account.readAnalyticsSetting(false).pipe(
       Effect.tapError(() => Effect.sync(() => this.#regionDefaults.delete(userId))),
