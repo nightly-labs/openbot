@@ -80,6 +80,9 @@ const TASK_COUNTS_SQL = `SELECT
     COALESCE(SUM(json_extract(task_json, '$.state') IN ('queued', 'waiting', 'running')), 0) AS open
   FROM projection_channel_tasks WHERE channel_id = ?`;
 
+const TASK_COUNTS_WITHOUT_AGENTS_SQL = `${TASK_COUNTS_SQL}
+    AND COALESCE(json_extract(task_json, '$.ownerAgentId'), '') NOT IN (SELECT value FROM json_each(?))`;
+
 interface TaskCounts {
   running: number;
   open: number;
@@ -246,7 +249,7 @@ interface ChannelChange {
 export class ChannelStore {
   readonly #completedMessageChanges = new Map<string, number>();
   readonly #unreadCounts = new Map<string, Map<string, number>>();
-  readonly #taskCounts = new Map<string, TaskCounts>();
+  readonly #taskCounts = new Map<string, Map<string, TaskCounts>>();
   #countsConnection: DatabaseSync | null = null;
   #countsDataVersion: unknown = null;
 
@@ -356,12 +359,18 @@ export class ChannelStore {
     return count;
   }
 
-  #taskCountsOf(channelId: string, keep: boolean): TaskCounts {
-    const kept = keep ? this.#taskCounts.get(channelId) : undefined;
+  #taskCountsOf(channelId: string, hiddenAgentIdsJson: string | null, keep: boolean): TaskCounts {
+    const key = hiddenAgentIdsJson ?? "";
+    const kept = keep ? this.#taskCounts.get(channelId)?.get(key) : undefined;
     if (kept) return kept;
-    const row = databaseRow(cachedStatement(this.database.connection, TASK_COUNTS_SQL).get(channelId));
+    const connection = this.database.connection;
+    const row = databaseRow(
+      hiddenAgentIdsJson === null
+        ? cachedStatement(connection, TASK_COUNTS_SQL).get(channelId)
+        : cachedStatement(connection, TASK_COUNTS_WITHOUT_AGENTS_SQL).get(channelId, hiddenAgentIdsJson),
+    );
     const counts = { running: Number(row?.running ?? 0), open: Number(row?.open ?? 0) };
-    if (keep) this.#taskCounts.set(channelId, counts);
+    if (keep) this.#taskCounts.set(channelId, (this.#taskCounts.get(channelId) ?? new Map()).set(key, counts));
     return counts;
   }
 
@@ -449,7 +458,7 @@ export class ChannelStore {
     return rows.map((row) => {
       const channel = decodeChannel(JSON.parse(requiredStringColumn(row, "channel_json")));
       const latest = listedChannelMessage(row.latest_json);
-      const tasks = this.#taskCountsOf(channel.id, keepsCounts);
+      const tasks = this.#taskCountsOf(channel.id, hiddenAgentIdsJson, keepsCounts);
       return {
         ...channel,
         unreadCount: this.#unreadCount(channel.id, memberId, excludedId, hiddenAgentIdsJson, keepsCounts),

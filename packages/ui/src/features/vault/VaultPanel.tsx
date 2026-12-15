@@ -23,6 +23,7 @@ import {
   vaultExpiryText,
 } from "@openbot/contracts/ipc";
 import { normalizeTwoStepKey } from "@openbot/contracts/two-step-code";
+import { vaultPrimaryWebsite } from "@openbot/contracts/vault-website";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
@@ -395,7 +396,7 @@ export function VaultPanel(props: VaultPanelProps) {
     t("vault.maskedCard", { brand: card.brand ? BRAND_NAME[card.brand] : t("vault.kind.card"), last4: card.last4 });
 
   const itemTitle = (item: VaultItemSummary) => {
-    if (item.kind === "login") return item.website || t("vault.untitledLogin");
+    if (item.kind === "login") return vaultPrimaryWebsite(item.website) || t("vault.untitledLogin");
     if (item.kind === "card") return item.label || maskedCard(item);
     if (item.kind === "apiKey") return item.name;
     return item.label || item.fullName || t("vault.untitledContact");
@@ -823,8 +824,7 @@ function ApiKeyLogo() {
 }
 
 const siteLetter = (website: string) =>
-  website
-    .trim()
+  vaultPrimaryWebsite(website)
     .replace(/^[a-z]+:\/\//iu, "")
     .replace(/^www\./iu, "")
     .charAt(0)
@@ -1145,8 +1145,7 @@ function ItemDialog(props: {
   const twoStepOn = (login: LoginDraft) => typedKey.valid() || (savedTwoStep() && !login.twoStepRemoved);
   const twoStepCode = () => (typedKey.valid() ? typedKey.code() : props.savedCode);
   const siteName = (login: LoginDraft) =>
-    login.website
-      .trim()
+    vaultPrimaryWebsite(login.website)
       .replace(/^https?:\/\//u, "")
       .split("/")[0] || t("vault.twoStep.theSite");
   const keyInvalid = (login: LoginDraft) => login.twoStepKey.trim() !== "" && !typedKey.valid();

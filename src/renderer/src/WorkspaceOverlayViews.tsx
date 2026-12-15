@@ -193,6 +193,7 @@ export function MarketplaceOverlay(props: {
           pluginHostView={pluginHostView()}
           pluginAccounts={serverSupportsCapability(props.server, "mcp-accounts-v1")}
           pluginAccess={serverCanAdminister(props.server, "mcp-access-v1")}
+          t3CodeFind={serverCanAdminister(props.server, "t3-code-v1")}
           onRunPluginPrompt={
             composerFree()
               ? (agentId, prompt) =>

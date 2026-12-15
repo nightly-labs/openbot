@@ -266,7 +266,11 @@ export class AuthService {
       }
 
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
-      if (!storeReviewCode) yield* admitSignInCode(dependencies, email, now);
+      if (!storeReviewCode && (yield* admitRecipient(dependencies, email, now))) {
+        yield* this.#enforceRateLimit(`start:new-address:ip:${normalizeSourceIp(sourceIp)}`, 5, now).pipe(
+          Effect.tapError(() => dependencies.mailGuard.releaseRecipient(email, now)),
+        );
+      }
       const code =
         storeReviewCode ??
         (dependencies.exposeDevelopmentCode ? yield* developmentOneTimeCode(challengeId) : generateOneTimeCode());
@@ -309,7 +313,7 @@ export class AuthService {
           );
         }
         yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "failed", dependencies.now());
-        yield* dependencies.mailGuard.releaseSignInCode(email, now);
+        yield* dependencies.mailGuard.releaseRecipient(email, now);
         return yield* emailDeliveryFailure(deliveryError, "OpenBot could not send the sign-in code.");
       }
       yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "sent", dependencies.now());
@@ -681,12 +685,20 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
-  readonly ensureReceivesMail = Effect.fn("AuthService.ensureReceivesMail")(
+  readonly admitInviteRecipient = Effect.fn("AuthService.admitInviteRecipient")(
     function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       const email = yield* authValidate(() => normalizeEmail(recipientEmail));
-      yield* ensureMailDomain(dependencies, email);
-      if (yield* dependencies.mailGuard.isSuppressed(email, dependencies.now())) return yield* undeliverableEmail();
+      yield* admitRecipient(dependencies, email, dependencies.now());
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  );
+
+  readonly releaseInviteRecipient = Effect.fn("AuthService.releaseInviteRecipient")(
+    function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const email = yield* authValidate(() => normalizeEmail(recipientEmail));
+      yield* dependencies.mailGuard.releaseRecipient(email, dependencies.now());
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   );
@@ -1124,22 +1136,27 @@ const ensureMailDomain = Effect.fn("AuthService.ensureMailDomain")(function* (
   if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail(typo?.suggestion);
 });
 
-const admitSignInCode = Effect.fn("AuthService.admitSignInCode")(function* (
+const admitRecipient = Effect.fn("AuthService.admitRecipient")(function* (
   dependencies: Pick<AuthDependencies["Service"], "receivesMail" | "mailGuard">,
   email: string,
   now: number,
 ) {
   yield* ensureMailDomain(dependencies, email);
-  const admission = yield* dependencies.mailGuard.admitSignInCode(email, now);
+  const admission = yield* dependencies.mailGuard.admitRecipient(email, now);
   if (admission.kind === "suppressed") return yield* undeliverableEmail();
   if (admission.kind === "daily_limit") {
     return yield* new AuthServiceError(
       429,
       "rate_limited",
-      "Too many sign-in attempts. Try again later.",
+      admission.newAddress
+        ? sourceText("error.team.newAddressSignInLimit")
+        : sourceText("error.team.tooManySignInAttempts"),
       admission.retryAfterSeconds,
+      undefined,
+      admission.humanCheckToken ?? undefined,
     );
   }
+  return admission.newAddress;
 });
 
 const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
@@ -1181,9 +1198,17 @@ export class AuthServiceError extends Schema.TaggedError<AuthServiceError>()("Au
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
   suggestion: Schema.optional(Schema.String),
+  humanCheckToken: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, suggestion?: string) {
-    super({ status, code, message, retryAfterSeconds, suggestion });
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number,
+    suggestion?: string,
+    humanCheckToken?: string,
+  ) {
+    super({ status, code, message, retryAfterSeconds, suggestion, humanCheckToken });
   }
 }
 

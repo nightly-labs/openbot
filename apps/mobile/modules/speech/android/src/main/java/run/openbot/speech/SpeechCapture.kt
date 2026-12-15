@@ -242,6 +242,9 @@ internal class SpeechCapture(
   var mode: String? = null
     private set
 
+  val inUse: Boolean
+    get() = mode != null || conversation
+
   class PermissionException : Exception()
 
   fun converse(active: Boolean, echoCancelling: Boolean) {

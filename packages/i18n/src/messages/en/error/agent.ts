@@ -48,6 +48,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.instructionsReadFailed": "Could not read the instructions file.",
   "error.agent.instructionsSaveFailed": "Could not save the instructions file.",
   "error.agent.profileGenerationBusy": "Profile generation is busy. Try again shortly.",
+  "error.agent.instructionsHiddenSecrets":
+    "The instructions contain secrets that scripts cannot see. Change them in the agent's settings in OpenBot.",
   "error.agent.instructionsChanged":
     "The agent changed the instructions file. Your last change was not saved. Make it again.",
   "error.agent.initialMessageRequired": "Initial message is required.",
