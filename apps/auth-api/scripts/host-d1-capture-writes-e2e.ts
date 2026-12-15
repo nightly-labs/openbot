@@ -149,8 +149,14 @@ const scripts = [
   ...HOST_TABLE_SCRIPTS.map((name) => ({ name, runtime: process.execPath })),
   ...NODE_HOST_TABLE_SCRIPTS.map((name) => ({ name, runtime: "node" })),
 ].filter(({ name }) => selected.size === 0 || selected.has(name));
-for (const { name, runtime } of scripts) {
-  const { code, output } = await runScript(name, runtime);
+const SCRIPT_CONCURRENCY = 4;
+const queue = scripts.entries();
+const finished: { index: number; name: string; code: number | null; output: string }[] = [];
+async function runQueued(): Promise<void> {
+  for (const [index, { name, runtime }] of queue) finished.push({ index, name, ...(await runScript(name, runtime)) });
+}
+await Promise.all(Array.from({ length: SCRIPT_CONCURRENCY }, runQueued));
+for (const { name, code, output } of finished.sort((left, right) => left.index - right.index)) {
   checks.push({
     name: `${name}-e2e passes with host D1 capture on`,
     passed: code === 0,
