@@ -56,6 +56,10 @@ describe("redactMcpModelText", () => {
   it("masks a whole app value when a longer app value starts at the same place", () => {
     expect(redactMcpModelText("abcd efghi and xabcd efgh", ["abcd", "abcd efgh"])).toBe("••• efghi and xabcd efgh");
   });
+
+  it("ends the reply mask when an app value that starts with an emoji is inside a word", () => {
+    expect(redactMcpModelText("x🔑abcd and 🔑abcd", ["🔑abcd"])).toBe("x🔑abcd and •••");
+  });
 });
 
 describe("redactMcpRecord", () => {

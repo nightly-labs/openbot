@@ -197,7 +197,7 @@ function maskWholeMatches(
     const start = match.index;
     const length = wholeValueLengthAt(value, start, longestFirstValues);
     if (length === 0) {
-      pattern.lastIndex = start + 1;
+      pattern.lastIndex = nextCodePointIndex(value, start);
       continue;
     }
     masked += value.slice(copied, start) + replacement;
@@ -205,6 +205,10 @@ function maskWholeMatches(
     pattern.lastIndex = copied;
   }
   return copied === 0 ? value : masked + value.slice(copied);
+}
+
+function nextCodePointIndex(value: string, index: number): number {
+  return index + ((value.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
 }
 
 function wholeValueLengthAt(value: string, start: number, longestFirstValues: readonly string[]): number {

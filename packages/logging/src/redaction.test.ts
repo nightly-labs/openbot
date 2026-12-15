@@ -535,6 +535,12 @@ describe("replaceSecretValueGroup", () => {
     replaceSecretValueGroup("test-prefix", []);
   });
 
+  it("ends the post mask when a saved value that starts with an emoji is inside a word", () => {
+    replaceSecretValueGroup("test-astral", [{ values: ["🔑abcd-77"] }]);
+    expect(redactPostText("x🔑abcd-77 and 🔑abcd-77")).toBe("x🔑abcd-77 and [redacted]");
+    replaceSecretValueGroup("test-astral", []);
+  });
+
   it("skips a short value unless the set allows it", () => {
     replaceSecretValueGroup("test-short", [{ values: ["shrt"] }]);
     expect(redactText("shrt")).toBe("shrt");
