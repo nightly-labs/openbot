@@ -282,6 +282,11 @@ agent's next tool call, the tap first sends `start_session` with the old session
 connection, which revives the session, and drops that answer. A `session_begin` from another
 connection does not revive it.
 
+When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
+(`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without
+the Computer Use server. Turning Computer Use on again during that turn does not end the stop.
+`bun run test:computer-use-side-thread` checks that only a change from on to off sends the stop.
+
 A stop stays on the host. A joined server's agent uses the server's display, which the client user
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
 tray item would need a new Team API capability for a display that the client does not show.

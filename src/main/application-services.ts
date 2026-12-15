@@ -2859,6 +2859,7 @@ export async function createApplicationServices({
       }),
     },
     computerUseMcpServer: (agentId) => cuaDriver.mcpServerForProviders(agentId),
+    stopComputerUse: (agentId) => cuaDriver.stopAgentComputerUse(agentId),
     githubConnector: {
       mcpServer: () => githubConnector.mcpServer(),
       mcpAuthorization: () => githubConnector.mcpAuthorization().pipe(toMcpGatewayFailed),

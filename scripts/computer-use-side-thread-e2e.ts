@@ -190,6 +190,8 @@ const computerUseServer: McpServerConfig = {
   headers: [],
 };
 
+const computerUseStops: string[] = [];
+
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -243,6 +245,10 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: NO_PROVIDER_CREDENTIALS,
   computerUseMcpServer: () => computerUseServer,
+  stopComputerUse: (agentId) => {
+    computerUseStops.push(agentId);
+    return Effect.void;
+  },
 });
 
 try {
@@ -289,6 +295,21 @@ try {
     "The side thread session starts with the Computer Use server, as the agent's own chat does",
     task.servers?.includes(COMPUTER_USE_MCP_SERVER_NAME) === true,
     JSON.stringify(task.servers),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
+  pass(
+    "Turning off Computer Use stops the agent's Computer Use at once",
+    computerUseStops.length === 1 && computerUseStops[0] === agent.id,
+    JSON.stringify(computerUseStops),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, title: "Operator lead" }));
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: true }));
+  pass(
+    "Other changes and turning Computer Use on again do not stop it",
+    computerUseStops.length === 1,
+    JSON.stringify(computerUseStops),
   );
 
   report.passed = true;
