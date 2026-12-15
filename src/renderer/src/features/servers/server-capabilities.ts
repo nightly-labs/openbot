@@ -80,6 +80,7 @@ export function serverSupportsCapability(
       capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
+      capability === "agent-email-send-v1" ||
       capability === "agent-builtin-memory-v1" ||
       capability === "agent-defaults-v1" ||
       capability === "browser-profiles-v1" ||

@@ -327,6 +327,7 @@
     "./team-protocol/sidebar-pins-v1": "./src/team-protocol/sidebar-pins-v1.ts",
     "./team-protocol/agent-pending-runtime-v1": "./src/team-protocol/agent-pending-runtime-v1.ts",
     "./team-protocol/agent-plan-card-v1": "./src/team-protocol/agent-plan-card-v1.ts",
+    "./team-protocol/agent-email-send-v1": "./src/team-protocol/agent-email-send-v1.ts",
     "./team-protocol/agent-plan-steps-v1": "./src/team-protocol/agent-plan-steps-v1.ts",
     "./team-protocol/agent-builtin-memory-v1": "./src/team-protocol/agent-builtin-memory-v1.ts",
     "./team-protocol/agent-memory-source-v1": "./src/team-protocol/agent-memory-source-v1.ts",

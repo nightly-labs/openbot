@@ -576,6 +576,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let approvalAutomation = clone<ApprovalAutomationPreference>(DEFAULT_APPROVAL_AUTOMATION_PREFERENCE);
   let busyMessageMode: BusyMessageModePreference = { mode: DEFAULT_BUSY_MESSAGE_MODE };
   let agentDefaults: AgentDefaults = { ...DEFAULT_AGENT_DEFAULTS };
+  const emailSendersWithoutAsking = new Set<string>();
   const hostTurnLimits = createMockHostTurnLimits(() => emitAgentEvent({ type: "host-turn-limits-changed" }));
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
@@ -2576,6 +2577,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateAgentPlanCard: async (input) => {
         await api.agent.updateAgent(input);
         return api.agent.getAgentPlanCard(input.agentId);
+      },
+      getAgentEmailSend: async (agentId) => {
+        if (!agents.some((candidate) => candidate.id === agentId)) throw new Error("Agent not found");
+        const { enabled } = await api.email.settings();
+        return { emailEnabled: enabled, sendWithoutAsking: enabled && emailSendersWithoutAsking.has(agentId) };
+      },
+      updateAgentEmailSend: async ({ agentId, sendWithoutAsking }) => {
+        if (sendWithoutAsking) emailSendersWithoutAsking.add(agentId);
+        else emailSendersWithoutAsking.delete(agentId);
+        return api.agent.getAgentEmailSend(agentId);
       },
       getAgentBuiltinMemory: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);

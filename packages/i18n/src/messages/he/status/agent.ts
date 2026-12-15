@@ -209,4 +209,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
   "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",
+  "status.agent.gmailSend.sendAlways": "לשלוח ולא לשאול שוב",
+  "status.agent.gmailSend.automaticTitle": "האימייל הזה נשלח",
 } as const satisfies PartialTranslation<typeof source>;

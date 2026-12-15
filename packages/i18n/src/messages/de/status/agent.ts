@@ -192,4 +192,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-Apps, die nur reinen Text zeigen, zeigen diese Version:",
   "status.agent.gmailSend.send": "E-Mail senden",
   "status.agent.gmailSend.cancel": "Nicht senden",
+  "status.agent.gmailSend.sendAlways": "Senden, nicht mehr fragen",
+  "status.agent.gmailSend.automaticTitle": "Diese E-Mail wird gesendet",
 } as const satisfies PartialTranslation<typeof source>;

@@ -143,6 +143,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.question.autoAction": "{action} · {seconds} s",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (nobody answered in time)",
+  "mobile.chat.question.autoAllowed": "{outcome} (without asking, as allowed)",
   "mobile.chat.question.formCancelled": "Form cancelled",
   "mobile.chat.question.formExpired": "Form expired",
   "mobile.chat.question.form": "Question form",

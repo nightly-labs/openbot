@@ -187,4 +187,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "プレーンテキストだけを表示するメールアプリでは、この版が表示されます:",
   "status.agent.gmailSend.send": "メールを送信",
   "status.agent.gmailSend.cancel": "送信しない",
+  "status.agent.gmailSend.sendAlways": "送信して今後は確認しない",
+  "status.agent.gmailSend.automaticTitle": "このメールを送信します",
 } as const satisfies PartialTranslation<typeof source>;

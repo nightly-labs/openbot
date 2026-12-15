@@ -204,4 +204,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只显示纯文本的邮件应用会显示这个版本：",
   "status.agent.gmailSend.send": "发送邮件",
   "status.agent.gmailSend.cancel": "不发送",
+  "status.agent.gmailSend.sendAlways": "发送，不再询问",
+  "status.agent.gmailSend.automaticTitle": "正在发送此邮件",
 } as const satisfies PartialTranslation<typeof source>;

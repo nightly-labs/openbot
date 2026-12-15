@@ -143,6 +143,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds}초",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (제시간에 답변한 사람이 없었어요)",
+  "mobile.chat.question.autoAllowed": "{outcome} (허용된 대로 묻지 않음)",
   "mobile.chat.question.formCancelled": "양식이 취소됐어요",
   "mobile.chat.question.formExpired": "양식이 만료됐어요",
   "mobile.chat.question.form": "질문 양식",
