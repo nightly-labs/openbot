@@ -47,6 +47,7 @@ async function waitForApp() {
 
 type HyprWindow = {
   pid: number;
+  address?: string;
   title?: string;
   at?: [number, number];
   size?: [number, number];
@@ -64,6 +65,7 @@ function readNumberPair(value: unknown): [number, number] | undefined {
 function decodeHyprWindow(value: unknown): HyprWindow | null {
   if (!isDynamicRecord(value) || !isNumber(value.pid)) return null;
   const window: HyprWindow = { pid: value.pid };
+  if (isString(value.address)) window.address = value.address;
   if (isString(value.title)) window.title = value.title;
   if (isBoolean(value.mapped)) window.mapped = value.mapped;
   const at = readNumberPair(value.at);
@@ -162,6 +164,10 @@ try {
     );
     if (ok && hyprWindow?.at && hyprWindow.size) {
       try {
+        if (hyprWindow.address) {
+          execFileSync("hyprctl", ["dispatch", "focuswindow", `address:${hyprWindow.address}`], { timeout: 5_000 });
+          await wait(2_000);
+        }
         execFileSync(
           "grim",
           ["-g", `${hyprWindow.at[0]},${hyprWindow.at[1]} ${hyprWindow.size[0]}x${hyprWindow.size[1]}`, screenshotPath],
