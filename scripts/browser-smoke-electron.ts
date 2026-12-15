@@ -544,6 +544,7 @@ const SCENARIOS = [
   "focus",
   "controls",
   "typing-focus",
+  "rich-text-replace",
   "tool-boundary",
   "evaluation",
   "wait-deadlines",
@@ -652,6 +653,8 @@ async function main(): Promise<void> {
           await runStalledOpenScenario(browser, origin);
         } else if (scenario === "typing-focus") {
           await runTypingFocusScenario(browser, origin);
+        } else if (scenario === "rich-text-replace") {
+          await runRichTextReplaceScenario(browser, origin);
         } else if (scenario === "takeover-stuck-page") {
           await runStuckPageTakeoverScenario(browser, origin);
         } else if (scenario === "slow-script-page") {
@@ -686,6 +689,7 @@ async function main(): Promise<void> {
       return;
     }
     await runTypingFocusScenario(browser, origin);
+    await runRichTextReplaceScenario(browser, origin);
     await runStuckPageTakeoverScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
@@ -2577,10 +2581,16 @@ async function runTypingFocusScenario(browser: BrowserHost, origin: string): Pro
                 : replace
                   ? "X"
                   : "alphaX";
+        const selectAllKeys =
+          surface === "contenteditable" && replace && !changedBeforeInput ? [SELECT_ALL_MODIFIER, "a"] : [];
         const expectedKeys =
           name === "End redirected focus"
             ? ["End"]
-            : [...(changedBeforeInput || empty ? [] : ["X"]), ...(expectedSuccess && submit ? ["Enter"] : [])];
+            : [
+                ...selectAllKeys,
+                ...(changedBeforeInput || empty ? [] : ["X"]),
+                ...(expectedSuccess && submit ? ["Enter"] : []),
+              ];
         const expectedInputs = changedBeforeInput || name === "readonly" ? 0 : 1;
         const expectedError = expectedSuccess
           ? ""
@@ -2628,6 +2638,150 @@ async function runTypingFocusScenario(browser: BrowserHost, origin: string): Pro
   } finally {
     await runCauseEffect(browser.close(tab.id));
   }
+}
+
+const SELECT_ALL_MODIFIER = process.platform === "darwin" ? "Meta" : "Control";
+
+const MODEL_EDITOR_SCRIPT = `(() => {
+  const params = new URL(location.href).searchParams;
+  const select = params.get('select');
+  const outer = document.createElement('div');
+  outer.innerHTML = '<p>Page text outside the editor</p><div id="model" contenteditable="true" role="textbox" aria-label="Model editor"></div><div contenteditable="true"><div id="inner" role="textbox" aria-label="Inner part" tabindex="0">inner old</div></div>';
+  document.body.append(outer);
+  const host = document.querySelector('#model');
+  let text = 'old item';
+  let caret = [text.length, text.length];
+  globalThis.pageKeys = [];
+  document.addEventListener('keydown', (event) => globalThis.pageKeys.push(event.key), true);
+  globalThis.modelSubmitted = false;
+  globalThis.modelText = () => text;
+  const render = () => {
+    host.innerHTML = '<ol><li></li></ol>';
+    host.querySelector('li').textContent = text;
+  };
+  const insert = (value) => {
+    text = text.slice(0, caret[0]) + value + text.slice(caret[1]);
+    caret = [caret[0] + value.length, caret[0] + value.length];
+    render();
+  };
+  render();
+  host.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      if (select === 'model') caret = [0, text.length];
+      if (select === 'page') {
+        const range = document.createRange();
+        range.selectNodeContents(document.body);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        caret = [0, text.length];
+      }
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      globalThis.modelSubmitted = true;
+      return;
+    }
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      insert(event.key);
+    }
+  });
+  host.addEventListener('beforeinput', (event) => {
+    event.preventDefault();
+    insert(event.data ?? event.dataTransfer?.getData('text/plain') ?? '');
+  });
+  return true;
+})()`;
+
+async function runRichTextReplaceScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const cases: Array<{ name: string; passed: boolean; detail: unknown }> = [];
+  for (const { name, select, target, submit, expectSuccess, expectError, expectText } of [
+    {
+      name: "editor that takes its own select-all replaces the list item and submits",
+      select: "model",
+      target: "Model editor",
+      submit: true,
+      expectSuccess: true,
+      expectError: "",
+      expectText: "new item",
+    },
+    {
+      name: "editor that ignores select-all keeps old text: error, no Enter",
+      select: "none",
+      target: "Model editor",
+      submit: true,
+      expectSuccess: false,
+      expectError: "kept its old text",
+      expectText: "old itemnew item",
+    },
+    {
+      name: "select-all that leaves the editor: nothing typed",
+      select: "page",
+      target: "Model editor",
+      submit: true,
+      expectSuccess: false,
+      expectError: "Nothing was typed",
+      expectText: "old item",
+    },
+    {
+      name: "nested target sends no select-all and keeps the earlier steps",
+      select: "model",
+      target: "Inner part",
+      submit: false,
+      expectSuccess: false,
+      expectError: "Nothing was typed",
+      expectText: "inner old",
+    },
+  ]) {
+    const { tab, contents } = await openTabWithContents(
+      browser,
+      `${origin}/blocking-frame?typing-focus&select=${select}`,
+      "smoke-thread",
+      "smoke-bot",
+    );
+    try {
+      await waitForKeyInput(browser, tab.id, contents);
+      await contents.executeJavaScript(MODEL_EDITOR_SCRIPT, true);
+      const result = await callBrowserTool(browser, "type", {
+        tabId: tab.id,
+        target: { kind: "role", role: "textbox", name: target, exact: true },
+        text: "new item",
+        mode: "replace",
+        submit,
+      });
+      const observed = await contents.executeJavaScript(
+        `({
+          text: ${target === "Inner part" ? "document.querySelector('#inner').textContent" : "globalThis.modelText()"},
+          keys: globalThis.pageKeys,
+          submitted: globalThis.modelSubmitted,
+          page: document.querySelector('p').textContent,
+        })`,
+        true,
+      );
+      const error = result.success ? "" : toolError(result);
+      const passed =
+        result.success === expectSuccess &&
+        error.includes(expectError) &&
+        observed.text === expectText &&
+        observed.submitted === (expectSuccess && submit) &&
+        observed.page === "Page text outside the editor" &&
+        observed.keys.includes(SELECT_ALL_MODIFIER) === (target === "Model editor");
+      cases.push({ name, passed, detail: { success: result.success, error, observed } });
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(
+    ".openbot-build/browser-rich-text-replace.json",
+    JSON.stringify({ status: cases.every((item) => item.passed) ? "passed" : "issues_found", cases }, null, 2),
+  );
+  assert(
+    cases.every((item) => item.passed),
+    JSON.stringify(cases.filter((item) => !item.passed)),
+  );
 }
 
 async function runFocusScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {

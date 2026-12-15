@@ -108,6 +108,7 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
   send: SendCommand,
   shortcut: string,
   sessionId?: string,
+  commands: readonly string[] = [],
 ) {
   const parts = shortcut
     .split("+")
@@ -144,7 +145,11 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
       );
       pressedModifiers.push(modifier);
     }
-    yield* send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...keyInfo, modifiers }, sessionId);
+    yield* send(
+      "Input.dispatchKeyEvent",
+      { type: "rawKeyDown", ...keyInfo, modifiers, ...(commands.length === 0 ? {} : { commands: [...commands] }) },
+      sessionId,
+    );
     keyPressed = true;
     if (character !== undefined && (modifiers === 0 || shiftOnly))
       yield* send("Input.dispatchKeyEvent", { type: "char", ...keyInfo, modifiers, text: character }, sessionId);
