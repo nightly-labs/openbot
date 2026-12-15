@@ -1686,6 +1686,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     connectProviderInMainlandChina: async () => clone(agentStatus),
     updateProviderCli: async () => clone(agentStatus),
     refreshAgentProviders: async () => clone(agentStatus),
+    recheckMissingProviders: async () => clone(agentStatus),
     setProviderOn: async ({ provider, on }) => {
       if (!on && agents.some((agent) => agent.provider === provider))
         throw new Error(sourceText("error.provider.inUse", { provider }));

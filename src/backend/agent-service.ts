@@ -6509,6 +6509,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  recheckMissingProviders(): Effect.Effect<AgentStatus> {
+    return this.#providers.recheckMissingProviders();
+  }
+
   providerSpawnSettingsChanged(provider: AgentProvider): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
       .spawnSettingsChanged(provider)
