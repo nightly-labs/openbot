@@ -142,6 +142,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.drawer.credits.server": "{amount} on this server",
   "mobile.server.drawer.credits.label": "Credits: {personal} yours, {server} on {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: {personal} yours",
+  "mobile.server.drawer.credits.labelServer": "Credits: {server} on {name}",
   "mobile.server.drawer.credits.hint": "Opens your credits and the credits of your servers",
   "mobile.server.drawer.close": "Close server drawer",
   "mobile.server.invite.noExpiry": "{role} · No expiry",

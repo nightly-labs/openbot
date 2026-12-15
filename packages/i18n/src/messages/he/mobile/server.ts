@@ -143,6 +143,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} בשרת הזה",
   "mobile.server.drawer.credits.label": "קרדיטים: {personal} שלך, {server} ב-{name}",
   "mobile.server.drawer.credits.labelPersonal": "קרדיטים: {personal} שלך",
+  "mobile.server.drawer.credits.labelServer": "קרדיטים: {server} ב-{name}",
   "mobile.server.drawer.credits.hint": "פתיחת הקרדיטים שלך והקרדיטים של השרתים שלך",
   "mobile.server.drawer.close": "סגירת מגירת השרתים",
   "mobile.server.invite.noExpiry": "{role} · ללא תפוגה",

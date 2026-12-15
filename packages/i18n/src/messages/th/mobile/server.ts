@@ -138,6 +138,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} บนเซิร์ฟเวอร์นี้",
   "mobile.server.drawer.credits.label": "เครดิต: {personal} ของคุณ, {server} บน {name}",
   "mobile.server.drawer.credits.labelPersonal": "เครดิต: {personal} ของคุณ",
+  "mobile.server.drawer.credits.labelServer": "เครดิต: {server} บน {name}",
   "mobile.server.drawer.credits.hint": "เปิดเครดิตของคุณและเครดิตของเซิร์ฟเวอร์ของคุณ",
   "mobile.server.drawer.close": "ปิดลิ้นชักเซิร์ฟเวอร์",
   "mobile.server.invite.noExpiry": "{role} · ไม่มีวันหมดอายุ",

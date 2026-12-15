@@ -147,6 +147,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} sur ce serveur",
   "mobile.server.drawer.credits.label": "Crédits : {personal} à vous, {server} sur {name}",
   "mobile.server.drawer.credits.labelPersonal": "Crédits : {personal} à vous",
+  "mobile.server.drawer.credits.labelServer": "Crédits : {server} sur {name}",
   "mobile.server.drawer.credits.hint": "Ouvre vos crédits et ceux de vos serveurs",
   "mobile.server.drawer.close": "Fermer le panneau des serveurs",
   "mobile.server.invite.noExpiry": "{role} · Sans expiration",
