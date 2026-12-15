@@ -442,6 +442,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Войдите в OpenBot, чтобы опубликовать страницу.",
   "error.backend.dashboardPageContent":
     "Заголовок или текст страницы пустые или слишком длинные, или её источники или рутина недопустимы.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть этого текста, например значение поля с именем key. Переименуйте поле или удалите секрет, затем запишите страницу снова.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Каждое название раздела должно быть уникальным.",

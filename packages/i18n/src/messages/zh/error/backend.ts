@@ -380,6 +380,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "页面不存在或已被移除。",
   "error.backend.dashboardPagePublishUnavailable": "请登录 OpenBot 以发布页面。",
   "error.backend.dashboardPageContent": "页面标题或正文为空或过长，或者其来源或例行任务无效。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot 显示页面时会隐藏密钥，该文本的一部分（例如名为 key 的字段的值）会被隐藏。请重命名该字段或删除密钥，然后重新写入页面。",
   "error.backend.workflowFolderLimit": "一台服务器最多可有 {limit} 个工作流文件夹。",
   "error.backend.workflowFolderPlacementLimit": "文件夹中的工作流过多。",
   "error.backend.sectionNameDuplicate": "分区名称不能重复。",

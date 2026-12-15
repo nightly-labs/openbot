@@ -383,6 +383,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "頁面不存在或已被移除。",
   "error.backend.dashboardPagePublishUnavailable": "請登入 OpenBot 以發布頁面。",
   "error.backend.dashboardPageContent": "頁面標題或正文為空或過長，或者其來源或例行任務無效。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot 顯示頁面時會隱藏金鑰，該文字的一部分（例如名為 key 的欄位的值）會被隱藏。請重新命名該欄位或刪除金鑰，然後重新寫入頁面。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱不能重複。",

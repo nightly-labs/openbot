@@ -459,6 +459,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
   "error.backend.dashboardPageContent":
     "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van deze tekst verbergen, zoals de waarde van een veld met de naam key. Hernoem het veld of verwijder het geheim en schrijf de pagina daarna opnieuw.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",

@@ -464,6 +464,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Entre no OpenBot para publicar uma página.",
   "error.backend.dashboardPageContent":
     "O título ou o texto da página está vazio ou é longo demais, ou suas fontes ou sua rotina não são válidas.",
+  "error.backend.dashboardPageMasked":
+    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte deste texto, como o valor de um campo chamado key. Renomeie o campo ou remova o segredo e depois escreva a página de novo.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser únicos.",
