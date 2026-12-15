@@ -6,6 +6,15 @@ export function channelTasksNeedingAction(tasks: readonly ChannelTask[]) {
   return tasks.filter((task) => task.state === "failed" || task.state === "paused");
 }
 
+export function channelStoppedRuns(tasks: readonly ChannelTask[]) {
+  const roots = new Map<string, ChannelTask>();
+  for (const task of tasks) {
+    if (!((task.state === "paused" || task.state === "failed") && task.error)) continue;
+    if (!roots.has(task.rootTaskId) || task.id === task.rootTaskId) roots.set(task.rootTaskId, task);
+  }
+  return [...roots.values()];
+}
+
 export function channelTaskCancelCards(tasks: readonly ChannelTask[]) {
   const byRun = new Map<string, string>();
   for (const task of tasks) {
