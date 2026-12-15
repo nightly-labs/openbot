@@ -9,6 +9,7 @@ import { UsageReadFailed } from "./agent/account-usage";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
 import { antigravityHasUsageCommand, antigravityReportsUsage, cliSpawnTarget } from "./cli";
 import { isCrossDeviceError } from "./file-errors";
+import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -106,6 +107,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   readonly appDataDir: string;
   readonly model: string | null;
   readonly providerVariables: Readonly<Record<string, string>>;
+  readonly launchProcess?: ProcessLaunch | undefined;
 }) {
   if (!antigravityReportsUsage(options.version) || executablesThatPrompt.has(options.executable)) return NO_USAGE;
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
@@ -116,7 +118,13 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   if (kept && Date.now() - kept.at < KEPT_READING_MS && !windowResetSince(kept.groups, kept.at))
     return antigravityRateLimits(kept.groups, options.model);
   const requestedAt = Date.now();
-  const run = yield* runUsageCommand(options.executable, options.version, tokenFile, options.providerVariables);
+  const run = yield* runUsageCommand(
+    options.executable,
+    options.version,
+    tokenFile,
+    options.providerVariables,
+    options.launchProcess,
+  );
   const output = run.stdout;
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
@@ -166,10 +174,11 @@ const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (
   version: string,
   tokenFile: string,
   providerVariables: Readonly<Record<string, string>>,
+  launchProcess: ProcessLaunch | undefined,
 ) {
   return yield* Effect.acquireUseRelease(
     privateHome(tokenFile),
-    (home) => collectUsageOutput(executable, usageArgs(version, home), home, providerVariables),
+    (home) => collectUsageOutput(executable, usageArgs(version, home), home, providerVariables, launchProcess),
     (home) => Effect.promise(() => rm(home, { recursive: true, force: true })),
   );
 });
@@ -242,19 +251,33 @@ function collectUsageOutput(
   args: readonly string[],
   home: string,
   providerVariables: Readonly<Record<string, string>>,
+  launchProcess: ProcessLaunch | undefined,
 ): Effect.Effect<UsageRun, AntigravityUsageFailed> {
   const target = cliSpawnTarget(executable, args);
+  const env = usageEnvironment(home, providerVariables);
   return Effect.acquireUseRelease(
     Effect.try({
-      try: () =>
-        spawn(target.command, target.args, {
-          cwd: home,
-          env: usageEnvironment(home, providerVariables),
-          stdio: ["ignore", "pipe", "pipe"],
-          shell: false,
-          windowsHide: process.platform === "win32",
-          windowsVerbatimArguments: target.windowsVerbatimArguments,
-        }),
+      try: () => {
+        const child: StreamedProcess = launchProcess
+          ? launchProcess({
+              command: target.command,
+              args: target.args,
+              cwd: home,
+              env,
+              windowsVerbatimArguments: target.windowsVerbatimArguments,
+            })
+          : spawn(target.command, target.args, {
+              cwd: home,
+              env,
+              stdio: ["pipe", "pipe", "pipe"],
+              shell: false,
+              windowsHide: process.platform === "win32",
+              windowsVerbatimArguments: target.windowsVerbatimArguments,
+            });
+        child.stdin.on("error", () => undefined);
+        child.stdin.end();
+        return child;
+      },
       catch: (cause) => new AntigravityUsageFailed({ cause }),
     }),
     (child) =>
@@ -287,7 +310,7 @@ function collectUsageOutput(
           orElse: () => Effect.fail(new AntigravityUsageFailed({ cause: new Error("The usage command timed out.") })),
         }),
       ),
-    (child) => stopProcessTree(child).pipe(Effect.ignore),
+    (child) => (stopUnspawned(child) ? Effect.void : stopProcessTree(child).pipe(Effect.ignore)),
   );
 }
 
