@@ -572,7 +572,7 @@ function RouteRow({
         ) : null}
       </Animated.View>
       <View className="min-w-0 flex-1">
-        <Typography.Paragraph numberOfLines={1}>{name}</Typography.Paragraph>
+        <Typography.Paragraph numberOfLines={2}>{name}</Typography.Paragraph>
         <Typography.Paragraph type="body-xs" numberOfLines={1} className="text-grouped-secondary">
           {balance}
         </Typography.Paragraph>

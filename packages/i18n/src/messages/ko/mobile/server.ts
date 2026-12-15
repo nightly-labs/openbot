@@ -1947,7 +1947,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "한도",
   "mobile.server.googleApps.creditsUnit": "크레딧",
   "mobile.server.googleApps.limitOn": "서버가 한 달에 {limit}을 사용하면 Google 앱 호출이 {date}까지 중지돼요.",
-  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧이 없어질 때까지 서버 크레딧을 사용해요.",
+  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧을 모두 사용하면 중지돼요.",
   "mobile.server.googleApps.limitInvalid": "0부터 {max}까지의 정수를 입력하세요.",
   "mobile.server.googleApps.appsSection": "앱별",
   "mobile.server.googleApps.app.gmail": "Gmail",

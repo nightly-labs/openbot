@@ -608,6 +608,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "מציג כל מחשבה בפעולה הזו",
   "mobile.chat.thinking.empty": "אין מחשבות להצגה בפעולה הזו.",
   "mobile.chat.thinking.latest": "אחרונה",
+  "mobile.chat.thinking.showError": "הצגת השגיאה",
+  "mobile.chat.thinking.hideError": "הסתרת השגיאה",
   "mobile.chat.history.loadingOlder": "טוען הודעות ישנות יותר…",
   "mobile.chat.history.connecting": "מתחבר לשרת",
   "mobile.chat.history.loading": "טוען את היסטוריית הצ'אט",

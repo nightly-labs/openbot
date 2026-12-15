@@ -4215,6 +4215,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       discardHermes: async () => undefined,
     },
+    t3Code: {
+      find: async () => ({ mcpUrl: "http://127.0.0.1:3773/mcp", version: "0.1.16" }),
+    },
     instanceTransfer: {
       summary: async () =>
         clone({

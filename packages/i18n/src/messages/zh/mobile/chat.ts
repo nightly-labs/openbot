@@ -589,6 +589,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "显示此轮的每个想法",
   "mobile.chat.thinking.empty": "此轮没有可显示的想法。",
   "mobile.chat.thinking.latest": "最新",
+  "mobile.chat.thinking.showError": "显示错误",
+  "mobile.chat.thinking.hideError": "隐藏错误",
   "mobile.chat.history.loadingOlder": "更早的消息加载中…",
   "mobile.chat.history.connecting": "服务器连接中",
   "mobile.chat.history.loading": "正在加载聊天历史",

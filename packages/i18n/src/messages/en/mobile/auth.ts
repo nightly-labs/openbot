@@ -39,6 +39,12 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.email.send": "Send code",
   "mobile.auth.email.sending": "Sending code…",
   "mobile.auth.email.tryAgainIn": "Try again in {time}",
+  "mobile.auth.email.tryAgainInHours": { one: "Try again in {count} hour", other: "Try again in {count} hours" },
+  "mobile.auth.email.tryAgainInDays": { one: "Try again in {count} day", other: "Try again in {count} days" },
+  "mobile.auth.email.humanCheck": "Confirm that you are a person",
+  "mobile.auth.email.humanCheckHint":
+    "Codes did not arrive? Look in your spam folder. Or complete a short check to get one more code.",
+  "mobile.auth.email.spamHint": "Did not get the code? Look in your spam or junk folder.",
   "mobile.auth.email.checkDelivery": "Check delivery",
   "mobile.auth.email.checkAgainIn": "Check again in {time}",
   "mobile.auth.email.codeTitle": "Check your inbox",

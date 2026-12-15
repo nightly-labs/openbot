@@ -233,7 +233,9 @@ import {
   type CreditsMenu,
   createCreditsStore,
   createCreditsSummary,
-  creditsRailWallet,
+  createRailCreditMove,
+  creditsRailMenu,
+  serverCreditPayment,
 } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
@@ -445,6 +447,7 @@ import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
+import type { NarrowPane } from "../window/narrow-window";
 import { RailHelpMenu } from "../window/RailHelpMenu";
 import { createRailServerResources } from "../window/rail-server-resources";
 import {
@@ -463,7 +466,6 @@ import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits"
 import { createWrappedController } from "../wrapped/wrapped-controller";
 import { WebAgentSettings } from "./WebAgentSettings";
 import { WebConnectComputer } from "./WebConnectComputer";
-import { WebMobileNavigation, type WebMobilePane } from "./WebMobileNavigation";
 import { WebServerOtherTab } from "./WebServerOtherTab";
 import { createWebAccountCalls } from "./web-account";
 import type { WebAccountLiveFactory } from "./web-account-live";
@@ -522,7 +524,6 @@ const CONNECTING_STATUS: AgentStatus = {
   fullAccess: true,
 };
 const WEB_APP_INFO: AppInfo = { name: "OpenBot", version: "web", platform: "darwin", variant: "production" };
-const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
@@ -738,7 +739,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const [creating, setCreating] = createSignal(false);
   const [agentAvatar, setAgentAvatar] = createSignal(newAgentAvatar());
-  const [mobilePane, setMobilePane] = createSignal<WebMobilePane>("conversation");
+  const [mobilePane, setMobilePane] = createSignal<NarrowPane>("conversation");
   const [settingsRequest, setSettingsRequest] = createSignal<AgentSettingsRequest | null>(null);
   const account = createMemo(() => ({
     id: props.accountId,
@@ -914,14 +915,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (show) setLoadingCover(true);
     },
   );
-  const phoneQuery = window.matchMedia?.(PHONE_QUERY);
-  const [phone, setPhone] = createSignal(phoneQuery?.matches ?? false);
-  onSettled(() => {
-    const update = (event: MediaQueryListEvent) => setPhone(event.matches);
-    phoneQuery?.addEventListener("change", update);
-    return () => phoneQuery?.removeEventListener("change", update);
-  });
-  const compact = () => !phone() && layout.leftPanelCompact();
+  const phone = layout.narrowWindow;
+  const compact = layout.leftPanelCompact;
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
@@ -930,7 +925,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return {
       history: false,
       toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && id !== undefined && serverUpdateBadge(id) !== null,
+      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -1444,6 +1439,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const pageCovered = () => page() !== "agents";
+  const narrowPane = (): NarrowPane => (pageCovered() ? "conversation" : mobilePane());
+  const conversationHidden = () => pageCovered() || (phone() && mobilePane() === "workspace");
   const tasksOpen = () => page() === "tasks";
   function showAgents() {
     setAccountSettingsOpen(false);
@@ -1491,6 +1488,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (!mounts || page() !== (kind === "personal" ? "settings" : "server-settings")) return undefined;
     return mounts;
   }
+  const accountSettingsVisible = () => accountSettingsOpen() && settingsPlacement("personal") !== undefined;
+  const serverSettingsVisible = () => serverSettings.state.open && settingsPlacement("server") !== undefined;
   const scheduleSource = webScheduleSource(workspace, hostRequest);
   const tasksSource = webTasksSource(workspace, hostRequest);
   const tasksSupported = () => workspace.state.capabilities.includes(AGENT_TASKS_CAPABILITY);
@@ -1809,13 +1808,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (billingOpen() || creditsOpen() !== null) void credits.load();
     }),
   );
-  const creditWallet = () => creditsRailWallet(creditsSummary.state(), server() ?? null, null);
-  const [movingCredits, setMovingCredits] = createSignal(false);
+  const creditWallet = createMemo(() => creditsRailMenu(creditsMenu(), shownServers(), selectServer));
+  const creditMove = createRailCreditMove(creditWallet);
   function creditsRailAction(): (() => void) | undefined {
-    return creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined;
-  }
-  function creditMoveAction(): (() => void) | undefined {
-    return creditWallet()?.movable ? () => setMovingCredits(true) : undefined;
+    if (!creditsSummary.available()) return undefined;
+    return () => openCredits(serverCreditPayment(creditsSummary.state(), server()?.id ?? null).serverId);
   }
   function creditsMenu(): CreditsMenu {
     return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
@@ -2165,10 +2162,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ),
   };
   function googleAppsOptions(): ServerGoogleAppsOptions {
+    const payment = () => serverCreditPayment(creditsSummary.state(), server()?.id ?? null);
     return {
       calls: hostGoogleAppsUsageCalls,
-      balance: () => (creditWallet()?.serverId ? (creditWallet()?.balance ?? null) : null),
-      onBuy: creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined,
+      balances: () => payment().balances,
+      onBuy: creditsSummary.available() ? () => openCredits(payment().serverId) : undefined,
     };
   }
   const creditAgents = createCreditAgentsRail({
@@ -3277,7 +3275,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   createEffect(
     () => workspace.state.host?.hostId,
-    () => {
+    (hostId, previous) => {
+      if (previous && previous !== hostId) setCreditsOpen(null);
       cachedRoutines.clear();
       cachedWaits.clear();
       usageReading.reset();
@@ -3382,8 +3381,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return others.find((item) => item.hostId === previousHostId())?.hostId ?? others[0]?.hostId;
   };
   function showAgentsPage() {
+    const listShown = page() === "agents" && mobilePane() === "workspace";
     showAgents();
-    setMobilePane("workspace");
+    setMobilePane(phone() && listShown ? "conversation" : "workspace");
     if (!phone() && layout.sidebarClosed()) layout.setSidebarClosed(false);
   }
   function setAgentHidden(agentId: string, hidden: boolean): void {
@@ -3444,7 +3444,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       return true;
     },
     toggleSidebar: () => {
-      if (phone()) return false;
+      if (phone()) {
+        showAgentsPage();
+        return true;
+      }
       if (layout.sidebarClosed()) layout.expandSidebar();
       else closeSidebar();
       return true;
@@ -3611,10 +3614,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 openMarketplace();
               }}
               onCredits={creditsRailAction()}
-              creditBalance={creditWallet()?.balance}
-              creditWelcome={creditWallet()?.welcome}
-              creditWalletName={creditWallet()?.name}
-              onCreditMove={creditMoveAction()}
+              creditWallet={creditWallet()}
+              onCreditMove={creditMove.open}
               onCreditPrices={() => openCreditPrices(openWebLink)}
               creditAgents={creditAgents.agents()}
               onCreditAgentsChange={creditAgents.change()}
@@ -3640,13 +3641,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     wrapped={wrapped.entry()}
                     {...serverActionCallbacks}
                   />
-                  <Show when={movingCredits() ? creditWallet()?.movable : null}>
-                    {(wallet) => (
+                  <Show when={creditMove.current()}>
+                    {(move) => (
                       <RailMoveCreditsDialog
                         calls={() => creditsCalls}
-                        server={wallet()}
+                        credits={move().credits}
+                        server={move().server}
+                        direction={move().direction}
                         onChange={(state) => creditsSummary.adopt(state)}
-                        onClose={() => setMovingCredits(false)}
+                        onClose={creditMove.close}
                       />
                     )}
                   </Show>
@@ -3663,7 +3666,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
             />
             <WorkspaceFrame
               class="web-app-frame"
-              data-web-mobile-pane={mobilePane()}
+              narrowPane={narrowPane()}
+              narrowEdge
               compact={compact()}
               blockedServer={blockedServer()}
               paywall={paywall}
@@ -4187,7 +4191,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                     />
                   </Show>
-                  <WebMobileNavigation activePane={mobilePane()} onChange={setMobilePane} />
                 </>
               }
               after={
@@ -4319,7 +4322,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={accountSettingsLoaded()}>
                     <Loading>
                       <WebAccountSettings
-                        open={accountSettingsOpen() && settingsPlacement("personal") !== undefined}
+                        open={accountSettingsVisible()}
                         page={settingsPlacement("personal")}
                         onOpenChange={setAccountSettingsOpen}
                         account={account()}
@@ -4352,7 +4355,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={serverSettingsLoaded() && server()}>
                     {(target) => (
                       <ServerSettingsOverlay
-                        open={serverSettings.state.open && settingsPlacement("server") !== undefined}
+                        open={serverSettingsVisible()}
                         page={settingsPlacement("server")}
                         sectionQuery={serverSettingsQuery()}
                         openFirstSectionRequest={openFirstServerSectionRequest()}
@@ -4704,7 +4707,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserRuntime={workspace.runtime.browser}
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
-                        browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                        browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                         workspaceCovered={pageCovered() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
@@ -4886,7 +4889,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   noticedBrowserTabIds={noticedBrowserTabIds()}
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
-                  browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                  browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                   workspaceCovered={pageCovered() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}

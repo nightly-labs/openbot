@@ -1996,8 +1996,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "クレジット",
   "mobile.server.googleApps.limitOn":
     "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
-  "mobile.server.googleApps.limitOff":
-    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitOff": "上限なし。Google アプリの呼び出しは、クレジットがなくなると停止します。",
   "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
   "mobile.server.googleApps.appsSection": "アプリ別",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -416,8 +416,11 @@ function optionalAnalyticsEnabled(user: DynamicRecord): Pick<CentralAuthUser, "a
 
 function decodeCentralAuthIssue(value: unknown): CentralAuthIssue {
   const issue = decodeRecord(value, "account issue");
-  const { suggestion, retryAfterSeconds, reference } = issue;
+  const { suggestion, retryAfterSeconds, reference, humanCheckUrl } = issue;
   if (suggestion !== undefined && !isString(suggestion)) throw new Error("Invalid suggestion.");
+  if (humanCheckUrl !== undefined && !(isString(humanCheckUrl) && isWebAddress(humanCheckUrl))) {
+    throw new Error("Invalid humanCheckUrl.");
+  }
   if (retryAfterSeconds !== undefined && !isNumber(retryAfterSeconds)) throw new Error("Invalid retryAfterSeconds.");
   if (reference !== undefined && !isString(reference)) throw new Error("Invalid reference.");
   return {
@@ -426,7 +429,14 @@ function decodeCentralAuthIssue(value: unknown): CentralAuthIssue {
     ...(suggestion === undefined ? {} : { suggestion }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(reference === undefined ? {} : { reference }),
+    ...(humanCheckUrl === undefined ? {} : { humanCheckUrl }),
   };
+}
+
+function isWebAddress(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === "https:" || protocol === "http:";
 }
 
 export function decodeMobileConnectTicket(value: unknown): MobileConnectTicket {
@@ -785,6 +795,11 @@ export function decodeAgentImportSkill(value: unknown): string {
 }
 
 export const decodeVoid = emptyDecoder("IPC returned unexpected data.");
+
+export function decodeHumanCheckPassed(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  throw new Error("Invalid human check response.");
+}
 
 export function decodeHostedSite(value: unknown): HostedSiteSummary {
   const site = parseHostedSiteSummary(value);

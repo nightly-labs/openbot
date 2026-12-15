@@ -16,9 +16,6 @@
 
 ### Fixed
 
-- An agent in a side thread no longer reports that Computer Use is broken. Computer Use works only
-  in the agent's own chat, and the agent now says so. Before, it told you to check the Computer Use
-  settings.
 - When two agents type into the same app at the same time, the second one now waits for the first.
   Before, Computer Use refused it as busy, and the agent had to try again.
 - When a Claude agent loads more tools, its step no longer says "Searching for current information…".

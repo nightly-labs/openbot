@@ -84,6 +84,20 @@ export const messages = {
   "account.login.checkAgainIn": "{time} sonra yeniden kontrol edin",
   "account.login.sendCode": "Giriş kodu gönder",
   "account.login.tryAgainIn": "{time} sonra yeniden deneyin",
+  "account.login.tryAgainInHours": {
+    one: "{count} saat sonra yeniden deneyin",
+    other: "{count} saat sonra yeniden deneyin",
+  },
+  "account.login.tryAgainInDays": {
+    one: "{count} gün sonra yeniden deneyin",
+    other: "{count} gün sonra yeniden deneyin",
+  },
+  "account.login.humanCheck": "İnsan olduğumu onayla",
+  "account.login.humanCheckOpen": "Doğrulamayı yeni pencerede tamamlayın",
+  "account.login.humanCheckFailed": "Doğrulama açılmadı. Tekrar deneyin.",
+  "account.login.humanCheckHint":
+    "Kodlar gelmedi mi? Spam klasörünüze bakın. Ya da bir kod daha almak için kısa bir doğrulamayı tamamlayın.",
+  "account.login.spamHint": "Kodu almadınız mı? Spam veya gereksiz klasörünüze bakın.",
   "account.login.checkingDelivery": "Teslimat sorgulanıyor…",
   "account.login.sendingCode": "Kod iletiliyor…",
   "account.login.localData": "Sohbetleriniz ve dosyalarınız OpenBot'u çalıştıran bilgisayarda kalır.",

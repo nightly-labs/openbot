@@ -16,6 +16,7 @@ import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
+import { cachedStatement } from "./statement-cache";
 import {
   readMemberMessageStats,
   readUsageReport,
@@ -368,8 +369,11 @@ export function recordUsageMessage(
       (message.itemType && message.itemType !== "agentMessage" && message.itemType !== "final_answer"))
   )
     return;
-  db.prepare(`INSERT OR IGNORE INTO agent_usage_activity
-    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`).run(
+  cachedStatement(
+    db,
+    `INSERT OR IGNORE INTO agent_usage_activity
+    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`,
+  ).run(
     agentId,
     `message:${message.id}`,
     message.turnId ?? "",
