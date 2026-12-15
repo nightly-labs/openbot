@@ -112,6 +112,7 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
   decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
@@ -1614,6 +1615,9 @@ const openbotApi: OpenBotDesktopApi = {
     chooseHermes: decodeHermesImportPreview,
     applyHermes: decodeHermesImportResult,
     discardHermes: decodeVoid,
+  }),
+  t3Code: bridgeGroup(IPC_ENDPOINTS.t3Code, {
+    find: decodeT3CodeFoundFromMain,
   }),
   instanceTransfer: bridgeGroup(IPC_ENDPOINTS.instanceTransfer, {
     summary: decodeInstanceTransferSummary,

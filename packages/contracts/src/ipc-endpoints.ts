@@ -843,6 +843,7 @@ import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
+import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -2347,6 +2348,9 @@ export const IPC_ENDPOINTS = {
     applyHermes: scopedRequest<ApplyHermesImportInput, AgentImportResult, "required">()("agent-import:apply-hermes"),
     discardHermes: scopedRequest<string, void, "required">()("agent-import:discard-hermes"),
   },
+  t3Code: {
+    find: scopedQuery<T3CodeRuntime | null, "required">()("t3-code:find"),
+  },
   instanceTransfer: {
     summary: scopedQuery<InstanceTransferSummary, "required">()("instance-transfer:summary"),
     export: scopedRequest<ExportInstanceInput, InstanceExportResult, "required">()("instance-transfer:export"),
@@ -2486,6 +2490,7 @@ export const IPC_GROUP_PATHS = {
   mcpServers: "agent",
   storage: "storage",
   agentImport: "agentImport",
+  t3Code: "t3Code",
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",

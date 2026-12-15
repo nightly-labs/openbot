@@ -202,6 +202,7 @@ import { AppearanceService } from "./appearance-service";
 import { ApprovalAutomation, readApprovalAutomation } from "./approval-automation-store";
 import { AttachmentPreviews } from "./attachment-previews";
 import { AutomationServer } from "./automation-server";
+import { automationTeammateCreator } from "./automation-teammate";
 import { listBackgroundProcesses, stopBackgroundProcess } from "./background-processes";
 import { BillingDesktopService } from "./billing-service";
 import { managedBitwardenCli } from "./bitwarden-cli-installer";
@@ -2950,6 +2951,7 @@ export async function createApplicationServices({
   await runCauseEffect(modelVisibility.load());
   const turnAnswer = (agentId: string, turnId: string): string | null =>
     latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
+  const agentInstructions = createAgentInstructionsFiles(service);
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
@@ -2958,6 +2960,12 @@ export async function createApplicationServices({
     poolModel: (provider, model) => service.poolModel(provider, model),
     providerStatuses: () => service.getStatus().providers ?? [],
     listRoutines: (agentId) => service.listRoutines(agentId),
+    createRoutine: (input) => service.createRoutine(input),
+    updateRoutine: (input) => service.updateRoutine(input),
+    deleteRoutine: (input) => service.deleteRoutine(input),
+    readInstructions: (agentId) => agentInstructions.read(agentId),
+    saveInstructions: (input) => agentInstructions.save(input),
+    createTeammate: automationTeammateCreator({ service, sidebarLayout, approvalAutomation }),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
     sendMessage: (input) => service.sendQueuedMessage(input),
     getLocalAttention: (agentId) => service.getLocalAttention(agentId),
@@ -3617,7 +3625,6 @@ export async function createApplicationServices({
     userDataPath: app.getPath("userData"),
     browse: agentFolders.browse,
   });
-  const agentInstructions = createAgentInstructionsFiles(service);
   browserMemberName = (memberId) => {
     const member = teamStore.getMember(memberId);
     return member?.name || member?.username || null;

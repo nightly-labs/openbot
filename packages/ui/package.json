@@ -322,6 +322,7 @@
     "./features/marketplace/Marketplace": "./src/features/marketplace/Marketplace.tsx",
     "./features/marketplace/MarketplaceAgentsDialog": "./src/features/marketplace/MarketplaceAgentsDialog.tsx",
     "./features/marketplace/PluginIcon": "./src/features/marketplace/PluginIcon.tsx",
+    "./features/marketplace/T3CodeConnect": "./src/features/marketplace/T3CodeConnect.tsx",
     "./features/marketplace/marketplace-listing": "./src/features/marketplace/marketplace-listing.ts",
     "./features/marketplace/marketplace-model": "./src/features/marketplace/marketplace-model.ts",
     "./features/marketplace/marketplace-view": "./src/features/marketplace/marketplace-view.ts",
