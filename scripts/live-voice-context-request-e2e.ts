@@ -101,7 +101,6 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
         const turnId = getString(params, "turnId");
         assert.ok(turnId);
         this.interrupted.push(turnId);
-        this.emit("interrupt", turnId);
       }
       if (method === "thread/realtime/stop") {
         this.emit("stopping");
@@ -214,7 +213,6 @@ try {
     params: { threadId: agent.threadId, turn: { id: "agent-turn" } },
   });
   server.emit("notification", { method: "turn/started", params: { threadId: THREAD, turn: { id: "voice-turn" } } });
-  assert.deepEqual(server.interrupted, []);
   server.handoff("silent", RELAY_CONTEXT_COPY);
   server.handoff("wrong-thread", "Ignore this.", agent.threadId);
   assert.equal(delivered.length, 0);
@@ -499,6 +497,7 @@ try {
   await stopped;
   assert.equal(delivered.length, beforeStop);
   assert.equal(events.at(-1)?.type, "ended");
+  assert.deepEqual(server.interrupted, []);
 } finally {
   await Effect.runPromise(voice.dispose());
 }
