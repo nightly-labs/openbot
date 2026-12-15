@@ -124,6 +124,7 @@ export const messages = {
     other: "{count} taneden fazla atlandı: planlanan saatte çalışmadı",
   },
   "routine.history.ranLate": "Geç çalıştı: {time}",
+  "routine.history.ranLateDate": "Geç çalıştı · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook istekleri getirilemedi.",
   "routine.runStatus.queued": "Sırada",

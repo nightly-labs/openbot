@@ -117,6 +117,7 @@ export const messages = {
     other: "已跳过超过 {count} 次：未在计划时间运行",
   },
   "routine.history.ranLate": "晚于计划，{time} 才运行",
+  "routine.history.ranLateDate": "延迟运行 · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "无法加载 Webhook 请求。",
   "routine.runStatus.queued": "排队等待",

@@ -123,6 +123,7 @@ export const messages = defineMessages("routine", {
     other: "More than {count} skipped: did not run at the scheduled time",
   },
   "routine.history.ranLate": "Ran late at {time}",
+  "routine.history.ranLateDate": "Ran late · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Could not load the webhook requests.",
 

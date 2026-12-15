@@ -137,6 +137,7 @@ export const messages = {
     other: "Пропущено более {count}: не запущено в запланированное время",
   },
   "routine.history.ranLate": "Запущено с опозданием в {time}",
+  "routine.history.ranLateDate": "Запущено с опозданием · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Запросы вебхука загрузить не удалось.",
   "routine.runStatus.queued": "Ожидает",

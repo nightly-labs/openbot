@@ -124,6 +124,7 @@ export const messages = {
     other: "Più di {count} saltate: non eseguite all’ora prevista",
   },
   "routine.history.ranLate": "Eseguita in ritardo alle {time}",
+  "routine.history.ranLateDate": "Eseguita in ritardo · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Non è stato possibile caricare le richieste del webhook.",
   "routine.runStatus.queued": "Accodata",

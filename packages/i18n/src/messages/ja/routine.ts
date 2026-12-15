@@ -118,6 +118,7 @@ export const messages = {
   "routine.history.skipped": { other: "{count} 件スキップ: 予定時刻に実行されませんでした" },
   "routine.history.skippedMore": { other: "{count} 件を超えてスキップ: 予定時刻に実行されませんでした" },
   "routine.history.ranLate": "{time} に遅れて実行",
+  "routine.history.ranLateDate": "遅れて実行 · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook のリクエストを読み込めませんでした。",
 
