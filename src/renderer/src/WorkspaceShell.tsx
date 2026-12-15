@@ -224,10 +224,11 @@ export function WorkspaceShell(props: {
   const sidebarShown = () => !secondaryWindow && !fullScreenServer();
   const topRowControls = () => {
     const server = activeServer();
+    const topRowShown = sidebarShown() && !layout.narrowWindow();
     return {
-      history: sidebarShown(),
-      toggle: sidebarShown() && !layout.narrowWindow(),
-      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+      history: topRowShown,
+      toggle: topRowShown,
+      update: topRowShown && server !== undefined && serverUpdateBadge(server.id) !== null,
     };
   };
   const blockedRemoteServer = createMemo(() => {
