@@ -158,6 +158,7 @@ import {
   type AgentModelChoice,
   agentAutomationAllowed,
   agentBrowserProfile,
+  agentComputerUseEnabled,
   agentMemoryAppServerId,
   agentNewChatAllowed,
   agentTaskLimit,
@@ -641,6 +642,7 @@ export interface AgentServiceOptions {
   tables?: AgentTables | null;
   developmentDefaults?: boolean;
   computerUseMcpServer?: (agentId?: string) => McpServerConfig | null;
+  stopComputerUse?: (agentId: string) => Effect.Effect<void>;
   githubConnector?: GitHubConnectorSource | null;
   passwordVault?: PasswordVault | null;
   vaultItems?: VaultItems | null;
@@ -769,6 +771,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #mcpAgentAccess: AgentServiceOptions["mcpAgentAccess"];
   readonly #sharedInstructions: AgentServiceOptions["sharedInstructions"];
   readonly #computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
+  readonly #stopComputerUse: (agentId: string) => Effect.Effect<void>;
   readonly #usageReportWorkerPath: string | null;
   readonly #conversationSearch: ConversationSearchHandle;
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
@@ -864,6 +867,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       workflowTools,
       developmentDefaults = false,
       computerUseMcpServer = () => null,
+      stopComputerUse = () => Effect.void,
       githubConnector = null,
       hostMemory = null,
       hostTurnLimits,
@@ -872,6 +876,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     } = options;
     this.#developmentDefaults = developmentDefaults;
     this.#computerUseMcpServer = computerUseMcpServer;
+    this.#stopComputerUse = stopComputerUse;
     this.#busyMessageMode = busyMessageMode;
     this.#defaultTaskLimit = () => hostTurnLimits?.agentTaskLimit() ?? AGENT_TASK_LIMIT_DEFAULT;
     this.#localSkillTools = localSkillTools;
@@ -5080,6 +5085,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }
     if (previous?.pendingRuntime && !agent.pendingRuntime) this.#drain.scheduleDrain(agent.id);
     if (profileChanged) this.#conversation.unloadAgentThreads(agent.id);
+    if (previous && agentComputerUseEnabled(previous) && !agentComputerUseEnabled(agent))
+      yield* this.#stopComputerUse(agent.id).pipe(Effect.forkIn(this.#scope));
     if (previous && workspaceAccessEnforced(previous) && !workspaceAccessEnforced(agent))
       this.#attention.answerGrantedRequests();
     this.#emit({ type: "agents-changed", agents: this.listAgents() });

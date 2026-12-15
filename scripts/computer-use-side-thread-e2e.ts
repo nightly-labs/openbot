@@ -179,6 +179,8 @@ const computerUseServer: McpServerConfig = {
   headers: [],
 };
 
+const computerUseStops: string[] = [];
+
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -228,6 +230,7 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: NO_PROVIDER_CREDENTIALS,
   computerUseMcpServer: () => computerUseServer,
+  stopComputerUse: (agentId) => Effect.sync(() => computerUseStops.push(agentId)),
 });
 
 try {
@@ -260,6 +263,24 @@ try {
     "In a side thread, read_agent says that Computer Use is ready but not in this thread",
     task?.computerUse === true && task.computerUseReady === true && task.computerUseInThisThread === false,
     JSON.stringify(task),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
+  await waitFor("the Computer Use stop after the switch goes off", () => computerUseStops.length > 0);
+  pass(
+    "Turning off Computer Use stops the agent's Computer Use at once",
+    computerUseStops.length === 1 && computerUseStops[0] === agent.id,
+    JSON.stringify(computerUseStops),
+  );
+
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, title: "Operator lead" }));
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: true }));
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
+  await waitFor("the second Computer Use stop", () => computerUseStops.length > 1);
+  pass(
+    "Other changes and turning Computer Use on again do not stop it",
+    computerUseStops.length === 2 && computerUseStops.every((agentId) => agentId === agent.id),
+    JSON.stringify(computerUseStops),
   );
 
   report.passed = true;
