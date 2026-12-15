@@ -923,14 +923,14 @@ export class CuaDriverActionTap {
       typingWait = null;
     };
     const end = () => {
-      for (const call of answers.takeUnanswered()) {
-        this.#logUnanswered(call.tool, this.#now() - call.at);
-        call.settle?.();
-      }
       if (waitingToType) this.#stopWaitingToType(waitingToType);
       waitingToType = null;
       stopTypingWait();
       queue.length = 0;
+      for (const call of answers.takeUnanswered()) {
+        this.#logUnanswered(call.tool, this.#now() - call.at);
+        call.settle?.();
+      }
       this.#sockets.delete(client);
       this.#sockets.delete(daemon);
       agent?.sockets.delete(client);
