@@ -95,7 +95,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   let firstRenderedIndex = 0;
   let newMessages: NewMessageTally = { count: 0, anchorId: undefined };
   let talliedConversationIdentity: string | undefined;
-  let olderPagesFillLatestView = false;
 
   const [openRoutineRuns, setOpenRoutineRuns] = createSignal<RoutineRunOpenState>(new Map());
   const answeredTurns = createMemo(
@@ -356,7 +355,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     ({ identity, rows }) => {
       if (identity !== talliedConversationIdentity) {
         talliedConversationIdentity = identity;
-        olderPagesFillLatestView = false;
         newMessages = anchorNewMessages(rows);
         setNewMessageCount(0);
         setUsedPageIds(new Set<string>());
@@ -377,7 +375,6 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (needsOlderPage) => {
       if (!needsOlderPage) return;
       if (untrack(() => timelineMessages().length) > 0 && !updateHistoryBoundary()) return;
-      olderPagesFillLatestView = deps.sticky.getStickToLatest();
       deps.props.onLoadOlder?.();
     },
   );
@@ -435,6 +432,19 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return messages.findLastIndex((message) => message.id === lastId) !== -1;
   }
 
+  function oldestMessageNearView(element = deps.elements.scrollElement()): string | undefined {
+    if (!element) return undefined;
+    const keepFrom = element.getBoundingClientRect().top - element.clientHeight;
+    const rows = untrack(timelineMessages);
+    const storedIds = new Set(deps.props.messages.map((message) => message.id));
+    let first = rows.length;
+    for (const row of element.querySelectorAll<HTMLElement>(".virtual-chat-row[data-index]")) {
+      const index = Number(row.dataset.index);
+      if (Number.isInteger(index) && index < first && row.getBoundingClientRect().bottom > keepFrom) first = index;
+    }
+    return rows.slice(first).find((message) => storedIds.has(message.id))?.id;
+  }
+
   function updateScrollFade(element = deps.elements.scrollElement()) {
     if (!element) return;
     scrollFades.measure();
@@ -457,8 +467,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest() && !olderPagesFillLatestView) {
-          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        if (deps.sticky.getStickToLatest()) {
+          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest, oldestMessageNearView());
         }
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);

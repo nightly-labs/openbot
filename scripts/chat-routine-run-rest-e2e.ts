@@ -32,6 +32,8 @@ interface Frame {
   clientHeight: number;
   rows: number;
   loadingOlder: boolean;
+  olderError: boolean;
+  phase: string;
 }
 
 interface Check {
@@ -134,6 +136,7 @@ async function seed(): Promise<void> {
 const RECORDER = `(() => {
   const frames = [];
   window.__restFrames = frames;
+  window.__restPhase = "opened";
   const start = performance.now();
   let last = "";
   const sample = () => {
@@ -145,7 +148,9 @@ const RECORDER = `(() => {
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
       rows: element.querySelectorAll(".virtual-chat-row").length,
-      loadingOlder: document.querySelector(".conversation-history-status") !== null,
+      loadingOlder: document.querySelector('.conversation-history-status:not([role="alert"])') !== null,
+      olderError: document.querySelector('.conversation-history-status[role="alert"]') !== null,
+      phase: window.__restPhase,
     };
     const key = JSON.stringify({ ...frame, t: 0 });
     if (key !== last) frames.push(frame);
@@ -194,14 +199,66 @@ function olderLoads(frames: readonly Frame[]): number {
   return frames.filter((frame, index) => frame.loadingOlder && !frames[index - 1]?.loadingOlder).length;
 }
 
+function settledRest(frames: readonly Frame[]): Frame[] {
+  const settledAt = frames.findIndex(
+    (frame) => !frame.loadingOlder && frame.scrollHeight >= frame.clientHeight * 2 && atBottom(frame),
+  );
+  return settledAt === -1 ? [] : frames.slice(settledAt);
+}
+
+async function recordedFrames(page: Page): Promise<Frame[]> {
+  return page.evaluate<Frame[]>("window.__restFrames");
+}
+
+async function setPhase(page: Page, phase: string): Promise<void> {
+  await page.evaluate((value) => {
+    Reflect.set(window, "__restPhase", value);
+  }, phase);
+}
+
+async function scrollChat(page: Page, to: "top" | "bottom"): Promise<void> {
+  await page.waitForFunction(
+    (target) => {
+      const element = document.querySelector(".conversation-scroll");
+      if (!(element instanceof HTMLElement)) return false;
+      const top = target === "top" ? 0 : element.scrollHeight;
+      if (Math.abs(element.scrollTop - Math.min(top, element.scrollHeight - element.clientHeight)) <= 2) return true;
+      element.scrollTop = top;
+      element.dispatchEvent(new WheelEvent("wheel", { deltaY: target === "top" ? -120 : 120, bubbles: true }));
+      return false;
+    },
+    to,
+    { polling: 100, timeout: WAIT_MS },
+  );
+}
+
+function checkRest(check: (name: string, passed: boolean, detail: unknown) => void, label: string, frames: Frame[]) {
+  const rest = settledRest(frames);
+  check(`${label}: the chat fills the view and settles at the newest message`, rest.length > 0, frames.at(-1));
+  const dropped = shrinks(rest);
+  check(
+    `${label}: while the reader rests at the newest message, the chat does not drop its rows and jump to the top`,
+    dropped.length === 0,
+    dropped,
+  );
+  const loads = olderLoads(rest);
+  check(`${label}: after the chat settles, no older page loads again`, loads === 0, { loads });
+  const lastFrame = frames.at(-1);
+  check(`${label}: the chat stays at the newest message`, lastFrame !== undefined && atBottom(lastFrame), lastFrame);
+}
+
 async function run(): Promise<void> {
   assert.ok(existsSync(SEED_FILE), `Seed first: bun scripts/${NAME}.ts --seed`);
   const seedData = decodeSeed(readFileSync(SEED_FILE, "utf8"));
   const service = argument("service") === "app" ? "app" : "test-client";
   const seconds = Number(argument("seconds") ?? "12");
   assert.ok(Number.isFinite(seconds) && seconds > 0, "--seconds takes a number of seconds.");
+  const named = argument("instance");
   const instances = readDevInstanceRecords().filter(
-    (record) => record.service === service && resolve(record.projectRoot) === ROOT,
+    (record) =>
+      record.service === service &&
+      resolve(record.projectRoot) === ROOT &&
+      (named === undefined || record.instanceId === named),
   );
   assert.equal(instances.length, 1, `Start one dev ${service} for this worktree first.`);
   const instance = instances[0];
@@ -209,7 +266,7 @@ async function run(): Promise<void> {
   assertMutationAllowed({
     command: `${NAME} reloads the ${service} window and opens a chat`,
     allowMutations: process.argv.includes("--allow-mutations"),
-    instanceNamed: true,
+    instanceNamed: named !== undefined,
     target: instance.instanceId,
   });
   const session = await connectToDevApp(instance.remoteDebuggingPort, createOpenBotLogger(NAME), {
@@ -252,25 +309,45 @@ async function run(): Promise<void> {
     );
     await page.evaluate(RECORDER);
     await page.waitForTimeout(seconds * 1000);
-    await page.evaluate("window.__restStop()");
-    frames = await page.evaluate<Frame[]>("window.__restFrames");
     mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: join(OUT, `${service}.png`) });
-    const settledAt = frames.findIndex(
-      (frame) => !frame.loadingOlder && frame.scrollHeight >= frame.clientHeight * 2 && atBottom(frame),
+    checkRest(check, "opened", await recordedFrames(page));
+    await setPhase(page, "scrolled-up");
+    await scrollChat(page, "top");
+    await page.waitForFunction(
+      () => {
+        const element = document.querySelector(".conversation-scroll");
+        return (
+          element !== null &&
+          element.scrollTop <= 2 &&
+          document.querySelector('.conversation-history-status:not([role="alert"])') === null
+        );
+      },
+      undefined,
+      { polling: 100, timeout: WAIT_MS },
     );
-    check("the chat fills the view and settles at the newest message", settledAt !== -1, frames.at(-1));
-    const rest = settledAt === -1 ? [] : frames.slice(settledAt);
-    const dropped = shrinks(rest);
+    const upFrames = (await recordedFrames(page)).filter((frame) => frame.phase === "scrolled-up");
     check(
-      "while the reader rests at the newest message, the chat does not drop its rows and jump to the top",
-      dropped.length === 0,
-      dropped,
+      "the reader scrolls up to the oldest loaded message",
+      upFrames.some((frame) => frame.scrollTop <= 2),
+      { frames: upFrames.length, loads: olderLoads(upFrames) },
     );
-    const loads = olderLoads(rest);
-    check("after the chat settles, no older page loads again", loads === 0, { loads });
-    const lastFrame = frames.at(-1);
-    check("the chat stays at the newest message", lastFrame !== undefined && atBottom(lastFrame), lastFrame);
+    await setPhase(page, "returned");
+    await scrollChat(page, "bottom");
+    await page.waitForTimeout(seconds * 1000);
+    await page.screenshot({ path: join(OUT, `${service}-returned.png`) });
+    frames = await recordedFrames(page);
+    checkRest(
+      check,
+      "returned",
+      frames.filter((frame) => frame.phase === "returned"),
+    );
+    check(
+      "no older page fails to load",
+      !frames.some((frame) => frame.olderError),
+      frames.find((f) => f.olderError),
+    );
+    await page.evaluate("window.__restStop()");
   } catch (error) {
     check("the run finished", false, error instanceof Error ? error.message : String(error));
   } finally {
