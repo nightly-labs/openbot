@@ -106,11 +106,11 @@ async function run(alertUrl: string | undefined) {
       ...(alertUrl ? { HOSTED_POOL_ALERT_WEBHOOK_URL: alertUrl } : {}),
     },
     {
-      now: () => clock.now,
       removeHost: () => Effect.void,
       planChanged: () => Effect.void,
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
+      now: () => clock.now,
       fetch: async (input, init) => {
         if (input === ALERT_URL) {
           const message = JSON.parse(String(init.body));
