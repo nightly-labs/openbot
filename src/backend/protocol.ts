@@ -274,12 +274,14 @@ export function decodeAccountReadResult(value: unknown): AccountReadResult {
   const email = optionalString(accountRecord, "email");
   const planType = optionalString(accountRecord, "planType");
   const organization = optionalString(accountRecord, "organization") ?? optionalString(accountRecord, "workspaceName");
+  const apiHost = optionalString(accountRecord, "apiHost");
   return {
     account: {
       type: requiredString(accountRecord, "type"),
       ...(email === undefined ? {} : { email }),
       ...(planType === undefined ? {} : { planType }),
       ...(organization === undefined ? {} : { organization }),
+      ...(apiHost ? { apiHost } : {}),
     },
     requiresOpenaiAuth: requiresOpenaiAuth === undefined ? false : recordBoolean(record, "requiresOpenaiAuth"),
   };

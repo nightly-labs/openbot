@@ -5173,7 +5173,8 @@ function accountChanged(
     previous.type !== next.type ||
     previous.email !== next.email ||
     previous.organization !== next.organization ||
-    previous.planType !== next.planType
+    previous.planType !== next.planType ||
+    previous.apiHost !== next.apiHost
   );
 }
 

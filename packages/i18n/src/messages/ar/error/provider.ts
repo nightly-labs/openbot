@@ -452,7 +452,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "يرسل Claude Code الطلبات إلى {host}، لا إلى Anthropic: إعدادات Claude Code أو متغيرات البيئة تحدد عنوان API هذا. رفض {host} الطلب بسبب رصيد الحساب، لا بسبب خطة Claude. أضف رصيدًا إلى حسابك على {host}، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "يرسل حساب Claude لهذا الوكيل الطلبات إلى {host}، لا إلى Anthropic: إعدادات Claude Code أو متغيرات البيئة تحدد عنوان API هذا. رفض {host} الطلب بسبب رصيد الحساب، لا بسبب خطة Claude. أضف رصيدًا إلى حسابك على {host}، أو اختر حساب Claude آخر في قائمة نموذج الوكيل. لإضافة حساب، افتح المزوّدون > Claude.\n{detail}",
+    "يستخدم حساب Claude لهذا الوكيل {host}، الذي رفض الطلب بسبب رصيده. أضف رصيدًا هناك، أو اختر حساب Claude آخر في قائمة النموذج. أضف الحسابات في المزوّدون > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "حظرت خدمة Claude هذا الطلب. عادةً تكون هذه مشكلة قصيرة من جهة Claude، وليست مشكلة في حسابك. أرسل الرسالة مرة أخرى بعد بضع دقائق.",
   "error.provider.foreignReasoning":

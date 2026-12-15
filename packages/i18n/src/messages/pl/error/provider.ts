@@ -474,7 +474,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code wysyła zapytania do {host}, nie do Anthropic: ten adres API ustawiają ustawienia Claude Code lub zmienne środowiskowe. {host} odrzucił zapytanie z powodu salda konta, nie z powodu planu Claude. Doładuj konto {host} albo wybierz inny model w menu modeli agenta.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "Konto Claude tego agenta wysyła zapytania do {host}, nie do Anthropic: ten adres API ustawiają ustawienia Claude Code lub zmienne środowiskowe. {host} odrzucił zapytanie z powodu salda konta, nie z powodu planu Claude. Doładuj konto {host} albo wybierz inne konto Claude w menu modeli agenta. Aby dodać konto, otwórz Dostawcy > Claude.\n{detail}",
+    "Konto Claude tego agenta używa {host}, który odrzucił zapytanie z powodu salda. Doładuj tam konto albo wybierz inne konto Claude w menu modeli. Konta dodasz w Dostawcy > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Usługa Claude zablokowała to zapytanie. Zwykle to krótki problem po stronie Claude, a nie problem z Twoim kontem. Wyślij wiadomość ponownie za kilka minut.",
   "error.provider.foreignReasoning":

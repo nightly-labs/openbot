@@ -496,7 +496,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code は Anthropic ではなく {host} にリクエストを送っています。Claude Code の設定または環境変数でこの API アドレスが指定されています。{host} はアカウント残高のためにリクエストを拒否しました。Claude のプランの問題ではありません。{host} のアカウントに残高を追加するか、エージェントのモデルメニューで別のモデルを選択してください。\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "このエージェントの Claude アカウントは、Anthropic ではなく {host} にリクエストを送っています。Claude Code の設定または環境変数でこの API アドレスが指定されています。{host} はアカウント残高のためにリクエストを拒否しました。Claude のプランの問題ではありません。{host} のアカウントに残高を追加するか、エージェントのモデルメニューで別の Claude アカウントを選択してください。アカウントを追加するには、プロバイダー > Claude を開いてください。\n{detail}",
+    "このエージェントの Claude アカウントは {host} を使っており、{host} が残高のためにリクエストを拒否しました。そちらに残高を追加するか、モデルメニューで別の Claude アカウントを選択してください。アカウントはプロバイダー > Claude で追加できます。\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude のサービスがこのリクエストをブロックしました。通常は Claude 側の一時的な問題で、アカウントの問題ではありません。数分後にもう一度メッセージを送信してください。",
   "error.provider.foreignReasoning":

@@ -426,7 +426,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 将请求发送到 {host}，而不是 Anthropic：Claude Code 设置或环境变量中指定了这个 API 地址。{host} 因账户余额拒绝了请求，不是你的 Claude 套餐的问题。请为你的 {host} 账户充值，或在智能体的模型菜单中选择其他模型。\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "这个智能体的 Claude 账户将请求发送到 {host}，而不是 Anthropic：Claude Code 设置或环境变量中指定了这个 API 地址。{host} 因账户余额拒绝了请求，不是你的 Claude 套餐的问题。请为你的 {host} 账户充值，或在智能体的模型菜单中选择其他 Claude 账户。要添加账户，请打开 服务商 > Claude。\n{detail}",
+    "这个智能体的 Claude 账户使用 {host}，{host} 因余额拒绝了请求。请在那里充值，或在模型菜单中选择其他 Claude 账户。可在 服务商 > Claude 中添加账户。\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude 服务拦截了这个请求。这通常是 Claude 方面的短暂问题，不是你的账号问题。请过几分钟再发送一次消息。",
   "error.provider.foreignReasoning":

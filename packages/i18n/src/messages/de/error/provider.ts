@@ -497,7 +497,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code sendet Anfragen an {host}, nicht an Anthropic: Die Claude-Code-Einstellungen oder die Umgebungsvariablen legen diese API-Adresse fest. {host} hat die Anfrage wegen des Kontoguthabens abgelehnt, nicht wegen deines Claude-Abos. Lade Guthaben in deinem {host}-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "Das Claude-Konto dieses Agenten sendet Anfragen an {host}, nicht an Anthropic: Die Claude-Code-Einstellungen oder die Umgebungsvariablen legen diese API-Adresse fest. {host} hat die Anfrage wegen des Kontoguthabens abgelehnt, nicht wegen deines Claude-Abos. Lade Guthaben in deinem {host}-Konto auf, oder wähle ein anderes Claude-Konto im Modellmenü des Agenten. Um ein Konto hinzuzufügen, öffne Anbieter > Claude.\n{detail}",
+    "Das Claude-Konto dieses Agenten nutzt {host}, und {host} hat die Anfrage wegen des Guthabens abgelehnt. Lade dort Guthaben auf, oder wähle im Modellmenü ein anderes Claude-Konto. Konten fügst du unter Anbieter > Claude hinzu.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Der Claude-Dienst hat diese Anfrage blockiert. Das ist meist ein kurzes Problem bei Claude, kein Problem mit deinem Konto. Sende die Nachricht in ein paar Minuten noch einmal.",
   "error.provider.foreignReasoning":

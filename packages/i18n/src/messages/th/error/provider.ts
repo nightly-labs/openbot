@@ -430,7 +430,7 @@ export const messages = {
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code ส่งคำขอไปยัง {host} ไม่ใช่ Anthropic: การตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อมกำหนดที่อยู่ API นี้ {host} ปฏิเสธคำขอเพราะยอดเงินในบัญชี ไม่ใช่เพราะแพ็กเกจ Claude ของคุณ เติมเงินในบัญชี {host} หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
-    "บัญชี Claude ของเอเจนต์นี้ส่งคำขอไปยัง {host} ไม่ใช่ Anthropic: การตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อมกำหนดที่อยู่ API นี้ {host} ปฏิเสธคำขอเพราะยอดเงินในบัญชี ไม่ใช่เพราะแพ็กเกจ Claude ของคุณ เติมเงินในบัญชี {host} หรือเลือกบัญชี Claude อื่นในเมนูโมเดลของเอเจนต์ หากต้องการเพิ่มบัญชี ให้เปิด ผู้ให้บริการ > Claude\n{detail}",
+    "บัญชี Claude ของเอเจนต์นี้ใช้ {host} ซึ่งปฏิเสธคำขอเพราะยอดเงินคงเหลือ เติมเงินที่นั่น หรือเลือกบัญชี Claude อื่นในเมนูโมเดล เพิ่มบัญชีได้ที่ ผู้ให้บริการ > Claude\n{detail}",
   "error.provider.claudeServiceBlocked":
     "บริการของ Claude บล็อกคำขอนี้ โดยปกติเป็นปัญหาชั่วคราวฝั่ง Claude ไม่ใช่ปัญหาของบัญชีคุณ ส่งข้อความอีกครั้งในอีกสักครู่",
   "error.provider.foreignReasoning":
