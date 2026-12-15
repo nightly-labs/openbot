@@ -226,7 +226,7 @@ export interface ConversationProps {
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
-  onRestAtLatest?: ((stillAtLatest: () => boolean) => void) | undefined;
+  onRestAtLatest?: ((stillAtLatest: () => boolean, oldestMessageInView: string | undefined) => void) | undefined;
   onSentMessageMissing?:
     | ((agentId: string, messageIds: readonly string[], sentSince: number) => Promise<readonly string[]>)
     | undefined;
