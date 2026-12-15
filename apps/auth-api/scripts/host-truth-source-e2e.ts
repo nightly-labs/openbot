@@ -81,6 +81,7 @@ const HOSTS = [
   "h-colo-off",
   "h-colo-delete",
   "h-colo-ticket",
+  "h-colo-session",
 ] as const;
 
 function seedSql(usedAt: number): string {
@@ -802,6 +803,112 @@ try {
     "colo cache: a cached credential older than the TTL calls the object again",
     expired.results.every((result) => result.ok) && expired.objectCalls === 1,
     { objectCalls: expired.objectCalls },
+  );
+
+  const TICKET_HOST_OFF: ProbeOptions = { ...COLO, cuts: "ticket" };
+  const TICKET_HOST_ON: ProbeOptions = { ...COLO, cuts: "ticket,ticket-host" };
+  const sessionReads = (result: ProbeResult) => result.objectCalls.filter((name) => name === "readTruthSession").length;
+  const readsOf = (results: readonly ProbeResult[]) => results.map(sessionReads);
+  const total = (counts: readonly number[]) => counts.reduce((sum, value) => sum + value, 0);
+  const sessionHost = "h-colo-session";
+  const ticketsFor = (options: ProbeOptions, userId: string, sessionId: string, times = COLO_CHECKS) =>
+    repeat(times, () => ticket(options, userId, sessionId));
+
+  const offStart = await start(TICKET_HOST_OFF, "owner", sessionHost);
+  const onStart = await start(TICKET_HOST_ON, "a", sessionHost);
+  const offTickets = await ticketsFor(TICKET_HOST_OFF, "owner", offStart.sessionId ?? "");
+  const onTickets = await ticketsFor(TICKET_HOST_ON, "a", onStart.sessionId ?? "");
+  check(
+    "ticket host cache: repeated tickets for the same session make one readTruthSession call when the cut is on",
+    offStart.ok &&
+      onStart.ok &&
+      [...offTickets, ...onTickets].every((result) => result.ok) &&
+      readsOf(offTickets).every((count) => count >= 1) &&
+      (readsOf(onTickets)[0] ?? 0) >= 1 &&
+      total(readsOf(onTickets).slice(1)) === 0,
+    {
+      tickets: COLO_CHECKS,
+      readTruthSession: { cutOff: readsOf(offTickets), cutOn: readsOf(onTickets) },
+      cutOn: onTickets.map(summary),
+    },
+  );
+
+  const endedSession = onStart.sessionId ?? "";
+  const endWarm = await ticket(TICKET_HOST_ON, "a", endedSession);
+  const ended = await end(TICKET_HOST_ON, "a", endedSession);
+  const afterSessionEnd = await ticketsFor(TICKET_HOST_ON, "a", endedSession, TICKETS);
+  const afterEndReads = readsOf(afterSessionEnd);
+  check(
+    "ticket host cache: a session end purges the cached answer, and a refused answer is never kept, so each later ticket reads the object and is refused",
+    endWarm.ok &&
+      sessionReads(endWarm) === 0 &&
+      ended.ok &&
+      afterSessionEnd.every((result) => !result.ok) &&
+      afterEndReads.every((count) => count >= 1 && count === afterEndReads[0]),
+    { warm: counted(endWarm), end: summary(ended), afterEnd: afterSessionEnd.map(counted) },
+  );
+
+  const outageStart = await start(TICKET_HOST_ON, "a", sessionHost);
+  const outageSession = outageStart.sessionId ?? "";
+  const duringOutage = await ticket({ ...TICKET_HOST_ON, object: "down" }, "a", outageSession);
+  const afterOutageTickets = await ticketsFor(TICKET_HOST_ON, "a", outageSession, TICKETS);
+  check(
+    "ticket host cache: a ticket during an object outage keeps no answer, so the next ticket reads the object",
+    outageStart.ok &&
+      !duringOutage.ok &&
+      afterOutageTickets.every((result) => result.ok) &&
+      JSON.stringify(readsOf(afterOutageTickets)) === JSON.stringify([1, 0, 0]),
+    { outage: counted(duringOutage), afterOutage: afterOutageTickets.map(counted) },
+  );
+
+  const revokeWarmTicket = await ticket(TICKET_HOST_ON, "a", outageSession);
+  const revokedSessionHost = await call(TICKET_HOST_ON, {
+    op: "revoke-host",
+    hostId: sessionHost,
+    token: `token-${sessionHost}`,
+  });
+  const afterHostRevoke = await ticketsFor(TICKET_HOST_ON, "a", outageSession, 2);
+  check(
+    "ticket host cache: a host credential revoke purges the cached answer, so the next ticket reads the object again",
+    revokeWarmTicket.ok &&
+      sessionReads(revokeWarmTicket) === 0 &&
+      revokedSessionHost.ok &&
+      afterHostRevoke.every((result) => result.ok) &&
+      JSON.stringify(readsOf(afterHostRevoke)) === JSON.stringify([1, 0]),
+    {
+      warm: counted(revokeWarmTicket),
+      revoke: summary(revokedSessionHost),
+      afterRevoke: afterHostRevoke.map(counted),
+    },
+  );
+
+  const SESSION_LATER: ProbeOptions = { ...TICKET_HOST_ON, clockOffsetMs: COLO_TTL_MS + 1_000 };
+  const expiredAnswer = await ticketsFor(SESSION_LATER, "a", outageSession, 2);
+  check(
+    "ticket host cache: a cached session answer older than the TTL reads the object again",
+    expiredAnswer.every((result) => result.ok) && JSON.stringify(readsOf(expiredAnswer)) === JSON.stringify([1, 0]),
+    { afterTtl: expiredAnswer.map(counted) },
+  );
+  const memberWarm = await ticketsFor(TICKET_HOST_ON, "a", outageSession, 2);
+  const memberRemoved = await call(TICKET_HOST_ON, {
+    op: "remove-member",
+    hostId: sessionHost,
+    membershipId: membershipId(sessionHost, "a"),
+  });
+  const afterRemove = await ticketsFor(TICKET_HOST_ON, "a", outageSession, TICKETS);
+  const afterRemoveReads = readsOf(afterRemove);
+  check(
+    "ticket host cache: a membership removal purges the cached answer, so each later ticket reads the object and is refused",
+    memberWarm.every((result) => result.ok) &&
+      JSON.stringify(readsOf(memberWarm)) === JSON.stringify([1, 0]) &&
+      memberRemoved.ok &&
+      afterRemove.every((result) => !result.ok) &&
+      afterRemoveReads.every((count) => count >= 1 && count === afterRemoveReads[0]),
+    {
+      warm: memberWarm.map(counted),
+      remove: summary(memberRemoved),
+      afterRemove: afterRemove.map(counted),
+    },
   );
 } finally {
   await worker.stop();

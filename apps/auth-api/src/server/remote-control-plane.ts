@@ -2315,6 +2315,7 @@ export class RemoteControlPlane {
     const hostTruthDatabase =
       options.hostTruthDatabase === undefined ? hostD1WriteTruth(bindings) : options.hostTruthDatabase;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
+    const addBackCuts = truthAddBackCuts(bindings);
     const tickets =
       options.ticketTruth !== undefined
         ? options.ticketTruth
@@ -2324,6 +2325,13 @@ export class RemoteControlPlane {
               repairHost: (hostId) => schedule(Effect.suspend(() => hostTruth.sync([hostId], now(), false))),
               repairUser: (userId) => schedule(sessions.changedNow([userId], now())),
               localAccount: options.localTicketAccount,
+              hostSessions: addBackCuts.has("ticket-host")
+                ? {
+                    cached: (hostId, sessionId, at) => hostTruth.cachedSession(hostId, sessionId, at),
+                    keep: (hostId, sessionId, answer, cachedAt) =>
+                      hostTruth.keepSession(hostId, sessionId, answer, cachedAt),
+                  }
+                : undefined,
             })
           : null;
     const truthSource =
@@ -2372,7 +2380,7 @@ export class RemoteControlPlane {
       hostListCopy: hostListCopyOn(bindings),
       serverWallets: serverWalletCache(bindings),
       tokenOwnerReads: tokenOwnerReadsOn(bindings),
-      addBackCuts: truthAddBackCuts(bindings),
+      addBackCuts,
     });
   }
 
@@ -6978,6 +6986,7 @@ export class RemoteControlPlane {
           "The owner membership cannot be changed.",
         );
     }
+    if (dependencies.hostTruth) yield* dependencies.hostTruth.forget([hostId], dependencies.now());
     const event = { type: "remote-session-ended" as const, hostId, sessionId };
     if (dependencies.authEventPush || ended.pushed) {
       yield* this.#hostChanged(hostId, false, "access");
