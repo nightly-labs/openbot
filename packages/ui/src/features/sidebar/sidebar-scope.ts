@@ -1,7 +1,10 @@
-import { createContext, createEffect, createSignal, onCleanup, useContext } from "solid-js";
+import { createContext, createEffect, createSignal, onCleanup, onSettled, useContext } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
+import { prefersReducedMotion } from "../../utils";
 import { createSidebarDragEngine } from "./createSidebarDragEngine";
+import { SIDEBAR_DRAG_SELECTORS } from "./sidebar-drag-dom";
 import { SIDEBAR_NO_LIST_FILTER } from "./sidebar-list-filter";
+import { type SidebarPinnedItem, sidebarPinnedItemKey } from "./sidebar-pins";
 import { type SidebarProps, sidebarChatOrderSortsSections } from "./sidebar-types";
 import { createSidebarAnnouncementStore } from "./stores/announcement-store";
 import { createSidebarDataStore } from "./stores/data-store";
@@ -206,6 +209,38 @@ export function createSidebarScope(props: SidebarProps) {
     scrollFades.bind(element);
   };
 
+  function setMenuPin(item: SidebarPinnedItem, pinned: boolean, placement: "top" | "folder" = "top") {
+    const pin = placement === "folder" ? props.onFolderPin : props.onPin;
+    const unpin = placement === "folder" ? props.onFolderUnpin : props.onUnpin;
+    const change = pinned ? pin : unpin;
+    if (!change) return;
+    change(item);
+    const selector =
+      placement === "top" && pinned
+        ? `[data-pinned-key="${CSS.escape(sidebarPinnedItemKey(item))}"]`
+        : `[data-chat-id="${CSS.escape(item.id)}"]`;
+    onSettled(() => {
+      let target = agentList?.querySelector<HTMLElement>(`${selector} .agent-row`);
+      if (!target?.isConnected) return;
+      let collapsed = target.closest(SIDEBAR_DRAG_SELECTORS.closedBody);
+      while (collapsed) {
+        target = collapsed.parentElement?.querySelector<HTMLElement>(":scope > header .sidebar-section-toggle");
+        if (!target) return;
+        collapsed = target.closest(SIDEBAR_DRAG_SELECTORS.closedBody);
+      }
+      target.scrollIntoView({ block: "nearest", behavior: "instant" });
+      if (prefersReducedMotion()) return;
+      target.animate([{ backgroundColor: "var(--openbot-accent-soft)" }, {}], { duration: 300, easing: "ease-out" });
+      target.querySelector(".agent-row-avatar")?.animate(
+        [
+          { translate: pinned ? "0 8px" : "0 -8px", scale: "0.92" },
+          { translate: "0 0", scale: "1" },
+        ],
+        { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+      );
+    });
+  }
+
   return {
     agentThreadsOpen,
     assignChatSection,
@@ -270,6 +305,7 @@ export function createSidebarScope(props: SidebarProps) {
     sectionUnreadCount,
     setAgentListElement,
     setListFilter,
+    setMenuPin,
     setSectionNameInput,
     shownPeople,
     sidebarClickIsSuppressed,

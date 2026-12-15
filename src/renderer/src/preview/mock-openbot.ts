@@ -3233,9 +3233,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const snapshot = clone(getSnapshot(input.agentId));
         const limit = Math.min(input.limit ?? 50, 100);
         const anchor = input.anchor;
-        const cursorIndex =
-          anchor?.type === "before" ? snapshot.messages.findIndex((message) => message.id === anchor.cursor) : -1;
-        const end = cursorIndex >= 0 ? cursorIndex : snapshot.messages.length;
+        let end = snapshot.messages.length;
+        if (anchor?.type === "before") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.cursor);
+          if (index >= 0) end = index;
+        } else if (anchor?.type === "around") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.messageId);
+          end = index < 0 ? 0 : Math.min(snapshot.messages.length, Math.max(0, index - Math.floor(limit / 2)) + limit);
+        }
         const start = Math.max(0, end - limit);
         const messages = snapshot.messages.slice(start, end);
         return {

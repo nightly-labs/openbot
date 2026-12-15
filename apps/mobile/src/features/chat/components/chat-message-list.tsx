@@ -1109,6 +1109,7 @@ const MessageRow = memo(function MessageRow({
         <ChatMessageReactions
           align={message.author === "user" ? "end" : "start"}
           reactions={messageActions.shown}
+          addingReaction={messageActions.addingReaction}
           agentsById={agentsById}
           onReact={messageActions.react}
         />

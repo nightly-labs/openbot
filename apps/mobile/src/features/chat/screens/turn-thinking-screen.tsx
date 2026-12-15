@@ -499,8 +499,8 @@ export function TurnThinkingScreen() {
   const toLatest = useCallback(() => {
     following.current = true;
     setBehind(false);
-    scroll.current?.scrollToEnd({ animated: true });
-  }, []);
+    scroll.current?.scrollToEnd({ animated: !reducedMotion });
+  }, [reducedMotion]);
 
   const stepCount = t("mobile.chat.thinking.steps", { count: steps.length });
   const title = running

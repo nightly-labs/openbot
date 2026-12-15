@@ -720,6 +720,13 @@
   background-color: var(--openbot-paper);
 }
 
+:root[data-openbot-ambient-motion-paused] .credits-rail-spin,
+:root[data-openbot-ambient-motion-paused]
+  .credits-rail-buy
+  :is(.credits-rail-glow-haze, .credits-rail-glow-ring)::before {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .credits-rail-star,
   .credits-rail-glow-haze,

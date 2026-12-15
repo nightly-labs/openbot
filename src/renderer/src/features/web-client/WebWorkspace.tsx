@@ -282,6 +282,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import { createGlobalSearchVisibility } from "../../global-search-visibility";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
@@ -319,6 +320,7 @@ import {
   ServerSettingsOverlay,
   SharedAgentInstallOverlay,
 } from "../../WorkspaceOverlayViews";
+import { WindowAmbientMotion } from "../../window-ambient-motion";
 import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
 import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
@@ -590,7 +592,9 @@ export function WebWorkspace(props: WebWorkspaceProps) {
     <PlatformProvider appInfo={WEB_APP_INFO}>
       <LayoutProvider>
         <CreditModelsProvider models={creditModels}>
-          <WebWorkspaceFrame {...props} />
+          <WindowAmbientMotion>
+            <WebWorkspaceFrame {...props} />
+          </WindowAmbientMotion>
         </CreditModelsProvider>
       </LayoutProvider>
     </PlatformProvider>
@@ -1055,7 +1059,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
     openAccountSettings();
   }
-  const [searchOpen, setSearchOpen] = createSignal(false);
+  const searchVisibility = createGlobalSearchVisibility();
+  const searchOpen = searchVisibility.open;
   const pausedAgentIds = createMemo(() => (hiddenAgentsWork() ? noAgentIds : hiddenAgentIds()));
   const searchAgents = createMemo(() =>
     sidebarAgentOrder(workspace.profiles(), {
@@ -1076,7 +1081,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (!matchesShortcut(event, "globalSearch")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      setSearchOpen((open) => !open);
+      if (!event.repeat) searchVisibility.setOpen(!searchOpen());
     };
     window.addEventListener("keydown", toggleSearch);
     return () => window.removeEventListener("keydown", toggleSearch);
@@ -4151,7 +4156,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       compact={compact()}
                       onExpand={layout.expandSidebar}
                       onCollapse={collapseSidebar()}
-                      onOpenSearch={() => setSearchOpen(true)}
+                      onOpenSearch={searchVisibility.openFromSidebar}
                       onOpenMarketplace={openMarketplace}
                       footer={
                         <>
@@ -4546,6 +4551,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <ChannelCreateOverlay />
                   <GlobalSearchOverlay
                     open={searchOpen()}
+                    openedByKeyboard={searchVisibility.openedByKeyboard()}
                     agents={searchAgents()}
                     channels={
                       channels.supported() ? globalSearchChannels(channels.state.channels, text.sourceText) : undefined
@@ -4555,7 +4561,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     routines={searchRoutines()}
                     routinesLoading={searchRoutinesLoading()}
                     onSelectRoutine={selectSearchRoutine}
-                    onOpenChange={setSearchOpen}
+                    onOpenChange={searchVisibility.setOpen}
                     onSelectAgent={(id) => {
                       setMobilePane("conversation");
                       void select(id);

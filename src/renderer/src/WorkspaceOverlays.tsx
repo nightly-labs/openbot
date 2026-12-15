@@ -1291,13 +1291,20 @@ function GlobalMessageSearch() {
       hiddenAgentIds: userHiddenAgentIds(),
     }),
   );
-  const { globalSearchOpen, searchGlobalMessages, setGlobalSearchVisibility, selectAgent, selectGlobalSearchMessage } =
-    useNavigation();
+  const {
+    globalSearchOpen,
+    globalSearchOpenedByKeyboard,
+    searchGlobalMessages,
+    setGlobalSearchVisibility,
+    selectAgent,
+    selectGlobalSearchMessage,
+  } = useNavigation();
   const sources = useGlobalSearchSources(globalSearchOpen);
 
   return (
     <GlobalSearchOverlay
       open={globalSearchOpen()}
+      openedByKeyboard={globalSearchOpenedByKeyboard()}
       agents={agents()}
       channels={sources.channels()}
       routines={sources.routines()}

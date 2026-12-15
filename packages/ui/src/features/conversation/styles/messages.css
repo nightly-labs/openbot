@@ -524,6 +524,19 @@
   stroke-linejoin: round;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .message-action-button[data-copied] svg {
+    animation: message-copy-check var(--openbot-duration-fast) var(--openbot-ease-out);
+  }
+}
+
+@keyframes message-copy-check {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
 .message-action-popover-anchor {
   position: relative;
   display: grid;

@@ -254,7 +254,7 @@ export function AddServerDialog(props: AddServerDialogProps) {
   }
 
   async function create(plan: HostedServerPlanId, configuration?: string): Promise<void> {
-    if (creating()) return;
+    if (creating() || closing()) return;
     setPendingPlan(plan);
     setCreateError(null);
     try {
@@ -270,7 +270,7 @@ export function AddServerDialog(props: AddServerDialogProps) {
   }
 
   async function openPayment(): Promise<void> {
-    if (paymentPending()) return;
+    if (paymentPending() || closing()) return;
     setPaymentPending(true);
     setPaymentError(null);
     try {
@@ -308,6 +308,10 @@ export function AddServerDialog(props: AddServerDialogProps) {
             as="section"
             class={`join-server-dialog add-server-dialog t-modal${closing() ? " is-closing" : opened() ? " is-open" : ""}`}
             data-step={step()}
+            inert={closing()}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (closing()) event.preventDefault();
+            }}
             style={{ "--add-server-extra-price-chars": extraPriceChars() }}
             aria-busy={creating() ? "true" : undefined}
             onOpenAutoFocus={(event) => {

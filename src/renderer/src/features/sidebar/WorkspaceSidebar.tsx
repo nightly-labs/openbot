@@ -119,7 +119,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { agentUnreadReplies, markAgentChatRead, markAgentChatUnread, markAllAgentMessagesRead } = useConversation();
   const { directPeople, teamPresence } = usePresence();
   const { activeDirectMember, activeDirectMemberId, directThreads } = useDirectMessages();
-  const { selectAgent, selectDirectMember, setGlobalSearchVisibility, chatHistory } = useNavigation();
+  const { selectAgent, selectDirectMember, openSearchFromSidebar, chatHistory } = useNavigation();
   const agentTasks = useAgentTasks();
   const agentThreads = useAgentThreads();
   const unreadAgentIds = createMemo(
@@ -409,7 +409,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         compact={layout.leftPanelCompact()}
         onExpand={layout.expandSidebar}
         onCollapse={() => layout.setSidebarClosed(true)}
-        onOpenSearch={() => setGlobalSearchVisibility(true)}
+        onOpenSearch={openSearchFromSidebar}
         footer={
           <>
             <SidebarAlertCards

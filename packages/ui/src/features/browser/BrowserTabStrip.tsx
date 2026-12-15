@@ -191,10 +191,10 @@ export function BrowserTabStrip(props: {
     });
   };
 
-  const edgeScroll = () => {
+  const edgeScroll = (time: number) => {
     const current = drag;
     if (!current?.active) return;
-    if (tabRow.scrollAtEdge(current.x)) layout(current);
+    if (tabRow.scrollAtEdge(current.x, time)) layout(current);
     current.frame = requestAnimationFrame(edgeScroll);
   };
 
