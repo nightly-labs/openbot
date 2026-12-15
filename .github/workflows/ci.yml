@@ -81,7 +81,7 @@ jobs:
           docs='^((docs|plans|changelog\.d)/.+\.md|(.+/)?AGENTS\.md|(ANALYTICS|CODE_OF_CONDUCT|CONTRIBUTING|PRIVACY|README|SECURITY|SUPPORT)\.md)$'
           all="$changed"
           changed="$(grep -Ev "$docs" <<<"$changed" || true)"
-          shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
+          shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome(\.full)?\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
           key_commit=HEAD
           if [[ "$EVENT_NAME" == "pull_request" ]]; then key_commit=HEAD^2; fi
           entries="$(git ls-tree -r --full-tree "$key_commit" | awk -F'\t' -v OFS='\t' '{ split($1, a, " "); print $2, a[3] }' | DOCS="$docs" awk -F'\t' '$1 !~ ENVIRON["DOCS"]')"
