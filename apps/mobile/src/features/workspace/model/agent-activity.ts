@@ -67,6 +67,10 @@ function sameActivities(left: MobileAgentActivities, right: MobileAgentActivitie
   );
 }
 
+function runningOn(previous: MobileAgentActivity | undefined, turnId: string | null): { running?: true } {
+  return previous?.running && previous.turnId === turnId ? { running: true } : {};
+}
+
 export function reduceAgentActivity(
   current: MobileAgentActivities,
   event: AgentEvent | TeamRealtimeEvent,
@@ -78,7 +82,13 @@ export function reduceAgentActivity(
       next[turn.agentId] =
         previous?.turnId === turn.turnId && previous.phase !== "waiting"
           ? previous
-          : { turnId: turn.turnId, threadId: turn.threadId, phase: "working", detail: null };
+          : {
+              turnId: turn.turnId,
+              threadId: turn.threadId,
+              phase: "working",
+              detail: null,
+              ...runningOn(previous, turn.turnId),
+            };
     }
     for (const work of event.snapshot.work) {
       if (work.status === "failed") continue;
@@ -108,6 +118,7 @@ export function reduceAgentActivity(
         phase: "waiting",
         detail,
         reason,
+        ...runningOn(current[request.agentId], request.turnId),
       };
     }
     return sameActivities(current, next) ? current : next;
@@ -199,6 +210,7 @@ export function reduceAgentActivity(
       phase: "waiting",
       detail: kept.detail,
       reason: kept.reason,
+      ...runningOn(previous, request.turnId),
     });
   }
   if (event.type === "agent-input-resolved") {
@@ -210,6 +222,7 @@ export function reduceAgentActivity(
         ...(activity.threadId ? { threadId: activity.threadId } : {}),
         phase: "working",
         detail: null,
+        ...(activity.running ? { running: true } : {}),
       });
     }
   }
