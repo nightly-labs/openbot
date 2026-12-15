@@ -800,6 +800,8 @@ function truthOfHost(database: DatabaseSync): HostTruthStore {
     forget: () => Effect.void,
     acceptedCredential: () => Effect.succeed(null),
     keepCredential: () => Effect.void,
+    cachedSession: () => Effect.succeed(null),
+    keepSession: () => Effect.void,
   };
 }
 
