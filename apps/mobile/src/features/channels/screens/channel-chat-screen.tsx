@@ -107,11 +107,14 @@ function ChannelChat({
     tasks: stoppedRuns,
   });
   const canCancelTasks = state.canCancelTasks;
+  const memberAgentIds = useMemo(() => channel?.members.map((member) => member.agentId) ?? [], [channel?.members]);
   const stoppedTaskCards = useMemo(
     () => (
       <ChannelStoppedTaskCards
         tasks={stoppedRuns}
+        agents={serverAgents}
         members={members}
+        memberAgentIds={memberAgentIds}
         disabled={!online || taskPending}
         canCancel={canCancelTasks}
         historyPending={historyPending}
@@ -123,7 +126,18 @@ function ChannelChat({
         }}
       />
     ),
-    [stoppedRuns, members, online, taskPending, canCancelTasks, historyPending, commandTask, refreshHistory],
+    [
+      stoppedRuns,
+      serverAgents,
+      members,
+      memberAgentIds,
+      online,
+      taskPending,
+      canCancelTasks,
+      historyPending,
+      commandTask,
+      refreshHistory,
+    ],
   );
   const progressUpdates = useProgressUpdates(serverId, serverAgents);
   const messages = useMemo(

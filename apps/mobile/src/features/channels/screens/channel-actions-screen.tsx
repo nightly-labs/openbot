@@ -7,7 +7,7 @@ import { useText } from "@/shared/lib/text";
 import { ChannelTaskActions } from "../components/channel-task-actions";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannels } from "../components/use-channels";
-import { channelTasksNeedingAction } from "../model/channel-task-actions";
+import { channelRunAgentIds, channelTasksNeedingAction } from "../model/channel-task-actions";
 
 export function ChannelActionsScreen() {
   const { t } = useText();
@@ -20,7 +20,10 @@ export function ChannelActionsScreen() {
   const members = agents.filter(
     (agent) => agent.serverId === serverId && channel?.members.some((member) => member.agentId === agent.id),
   );
-  const tasks = channelTasksNeedingAction(page?.tasks ?? []);
+  const tasks = channelTasksNeedingAction(page?.tasks ?? []).map((task) => ({
+    ...task,
+    runAgentIds: channelRunAgentIds(page?.tasks ?? [], task.rootTaskId),
+  }));
   const { pending, historyPending, refreshHistory, command } = useChannelTaskCommand({
     store: state.store,
     serverId,

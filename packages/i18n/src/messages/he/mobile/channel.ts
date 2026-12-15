@@ -27,6 +27,9 @@ export const messages = {
   "mobile.channel.task.resume": "המשך",
   "mobile.channel.task.reassign": "שיוך מחדש",
   "mobile.channel.task.cancel": "ביטול משימה",
+  "mobile.channel.task.assignmentLoop": "{names} העבירו את המשימה ביניהם יותר מדי פעמים. היא נעצרה כדי למנוע לולאה.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "החברים העבירו את המשימה ביניהם יותר מדי פעמים. היא נעצרה כדי למנוע לולאה.",
   "mobile.channel.actions.historyStale": "המשימה שונתה, אך לא ניתן היה לרענן את היסטוריית הצ'אט.",
   "mobile.channel.actions.refreshFailed": "לא ניתן לרענן את היסטוריית המשימה. יש לנסות שוב.",
   "mobile.channel.actions.changeFailed": "לא ניתן לשנות את המשימה הזו. יש לנסות שוב.",

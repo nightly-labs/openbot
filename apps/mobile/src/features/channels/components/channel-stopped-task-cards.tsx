@@ -8,20 +8,26 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { useText } from "@/shared/lib/text";
 import type { ChannelTaskCommandType } from "./use-channel-task-command";
+import { useStoppedTaskReason } from "./use-stopped-task-reason";
 
 type TaskCommand = (taskId: string, type: ChannelTaskCommandType, recipientAgentId?: string | null) => void;
+type StoppedRun = ChannelTask & { runAgentIds: readonly string[] };
 
 export function ChannelStoppedTaskCards({
   tasks,
+  agents,
   members,
+  memberAgentIds,
   disabled,
   canCancel,
   historyPending,
   onCommand,
   onRefreshHistory,
 }: {
-  tasks: readonly ChannelTask[];
+  tasks: readonly StoppedRun[];
+  agents: readonly MobileAgent[];
   members: readonly MobileAgent[];
+  memberAgentIds: readonly string[];
   disabled: boolean;
   canCancel: boolean;
   historyPending: boolean;
@@ -36,7 +42,9 @@ export function ChannelStoppedTaskCards({
         <StoppedTaskCard
           key={task.id}
           task={task}
+          agents={agents}
           members={members}
+          memberAgentIds={memberAgentIds}
           disabled={disabled || historyPending}
           canCancel={canCancel}
           onCommand={onCommand}
@@ -63,24 +71,33 @@ export function ChannelStoppedTaskCards({
 
 function StoppedTaskCard({
   task,
+  agents,
   members,
+  memberAgentIds,
   disabled,
   canCancel,
   onCommand,
 }: {
-  task: ChannelTask;
+  task: StoppedRun;
+  agents: readonly MobileAgent[];
   members: readonly MobileAgent[];
+  memberAgentIds: readonly string[];
   disabled: boolean;
   canCancel: boolean;
   onCommand: TaskCommand;
 }) {
-  const { t, sourceText } = useText();
+  const { t } = useText();
+  const reasonOf = useStoppedTaskReason();
   const card = useChatCardSurface();
-  const agent = members.find((member) => member.id === task.ownerAgentId);
+  const agent = agents.find((candidate) => candidate.id === task.ownerAgentId);
   const name = agent?.name ?? t("mobile.channel.task.task");
   const subject = task.instruction ? markdownPreviewText(task.instruction) : "";
+  const reason = reasonOf(
+    task,
+    task.runAgentIds.flatMap((agentId) => agents.find((candidate) => candidate.id === agentId)?.name ?? []),
+  );
   const others = members.filter((member) => member.id !== task.ownerAgentId);
-  const resumable = !task.ownerAgentId || members.some((member) => member.id === task.ownerAgentId);
+  const resumable = !task.ownerAgentId || memberAgentIds.includes(task.ownerAgentId);
   return (
     <View className="w-full gap-2.5">
       <View className={`max-w-[92%] self-start gap-1.5 rounded-[20px] ${card.fillClass} px-4 py-3`} style={card.style}>
@@ -107,7 +124,7 @@ function StoppedTaskCard({
             {subject}
           </Typography.Paragraph>
         ) : null}
-        {task.error ? <Typography.Paragraph type="body-sm">{sourceText(task.error)}</Typography.Paragraph> : null}
+        {reason ? <Typography.Paragraph type="body-sm">{reason}</Typography.Paragraph> : null}
       </View>
       <View className="flex-row flex-wrap gap-2">
         {resumable ? (

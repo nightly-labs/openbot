@@ -23,6 +23,10 @@ export const messages = {
   "mobile.channel.task.resume": "Retomar",
   "mobile.channel.task.reassign": "Reatribuir",
   "mobile.channel.task.cancel": "Cancelar tarefa",
+  "mobile.channel.task.assignmentLoop":
+    "{names} passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Os membros passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
   "mobile.channel.actions.historyStale": "A tarefa foi alterada, mas não foi possível atualizar o histórico do chat.",
   "mobile.channel.actions.refreshFailed": "Não foi possível atualizar o histórico da tarefa. Tente novamente.",
   "mobile.channel.actions.changeFailed": "Não foi possível alterar esta tarefa. Tente novamente.",
