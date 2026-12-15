@@ -5,11 +5,17 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
+  AGENT_IDLE_THREAD_ACTIONS_CODECS,
   AGENT_IDLE_THREAD_ACTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
-import { idleAgentThreadAction, type TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import {
+  archiveIdleAgentThread,
+  deleteIdleAgentThread,
+  type TeamApiRequest,
+} from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import { providerSessionsHaveBackgroundWork } from "../src/backend/agent/thread-lifecycle";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -61,7 +67,7 @@ let service: AgentService | undefined;
 function routeContext(
   path: string,
   input: Parameters<TeamApiRequest>[3],
-  options: { capability?: boolean; access?: "chat" | "none" } = {},
+  options: { capability?: boolean; access?: "chat" | "view" | "none" } = {},
 ): TeamApiRequestContext {
   const request = new IncomingMessage(new Socket());
   request.url = path;
@@ -148,7 +154,7 @@ try {
   const mainThreadId = store.ensureThreadIdNow(agent.id);
   for (const id of ["main", mainThreadId]) {
     await assert.rejects(runCauseEffect(service.archiveIdleTask(input(id))));
-    await assert.rejects(runCauseEffect(service.deleteIdleTask(input(id))));
+    await assert.rejects(runCauseEffect(service.deleteIdleTask({ ...input(id), closedAt: null })));
   }
   assert.equal(store.get(agent.id)?.threadId, mainThreadId);
   report.checks.push("the main chat cannot be changed through either task action");
@@ -186,7 +192,10 @@ try {
   const delivery = receipt.deliveries[0];
   assert.ok(delivery);
   await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))), /work or a request waiting/);
-  await assert.rejects(runCauseEffect(service.deleteIdleTask(input(task.taskId))));
+  await assert.rejects(
+    runCauseEffect(service.deleteIdleTask({ ...input(task.taskId), closedAt: null })),
+    /work or a request waiting/,
+  );
   assert.equal(mailbox.getDelivery(delivery.id)?.delivery.status, "queued");
   assert.equal(threads.task(task.taskId)?.closedAt, null);
   report.checks.push("queued work is neither stopped nor archived");
@@ -194,7 +203,10 @@ try {
   await runCauseEffect(mailbox.markStarting(delivery.id));
   await runCauseEffect(mailbox.markRunning(delivery.id, "fixture-turn"));
   await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))));
-  await assert.rejects(runCauseEffect(service.deleteIdleTask(input(task.taskId))));
+  await assert.rejects(
+    runCauseEffect(service.deleteIdleTask({ ...input(task.taskId), closedAt: null })),
+    /work or a request waiting/,
+  );
   assert.equal(mailbox.getDelivery(delivery.id)?.delivery.status, "running");
   assert.equal(threads.task(task.taskId)?.closedAt, null);
   report.checks.push("running work is neither stopped nor deleted");
@@ -208,40 +220,51 @@ try {
     routineId: null,
   });
   await assert.rejects(runCauseEffect(service.archiveIdleTask(input(task.taskId))));
-  await assert.rejects(runCauseEffect(service.deleteIdleTask(input(task.taskId))));
+  await assert.rejects(
+    runCauseEffect(service.deleteIdleTask({ ...input(task.taskId), closedAt: null })),
+    /work or a request waiting/,
+  );
   assert.ok(waits.get(agent.id, wait.id));
   assert.equal(threads.task(task.taskId)?.closedAt, null);
   report.checks.push("an open wait remains intact");
 
   waits.delete(agent.id, wait.id);
-  await runCauseEffect(service.archiveIdleTask(input(task.taskId)));
-  assert.ok(threads.task(task.taskId)?.closedAt);
-  await runCauseEffect(service.deleteIdleTask(input(task.taskId)));
+  const receiptOfArchive = await runCauseEffect(service.archiveIdleTask(input(task.taskId)));
+  assert.equal(threads.task(task.taskId)?.closedAt, receiptOfArchive.closedAt);
+  await runCauseEffect(service.deleteIdleTask({ ...input(task.taskId), ...receiptOfArchive }));
   assert.equal(threads.task(task.taskId), null);
   report.checks.push("an idle agent task archives and deletes");
 
   const remote = create("Joined server thread", "user");
   const remoteInput = input(remote.taskId);
   for (const path of Object.values(AGENT_IDLE_THREAD_ACTIONS_ROUTES)) {
+    const body = path === AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete ? { ...remoteInput, closedAt: null } : remoteInput;
     await assert.rejects(
-      routeAgentThreads(routeContext(path, remoteInput, { capability: false }), service, new Set()),
+      routeAgentThreads(routeContext(path, body, { capability: false }), service, new Set()),
       (error) => error instanceof HttpError && error.status === 400,
     );
     await assert.rejects(
-      routeAgentThreads(routeContext(path, remoteInput, { access: "none" }), service, new Set()),
+      routeAgentThreads(routeContext(path, body, { access: "none" }), service, new Set()),
       (error) => error instanceof HttpError && error.status === 403,
     );
     await assert.rejects(
-      routeAgentThreads(routeContext(path, remoteInput), service, new Set([agent.id])),
+      routeAgentThreads(routeContext(path, body, { access: "view" }), service, new Set()),
+      (error) => error instanceof HttpError && error.status === 403,
+    );
+    await assert.rejects(
+      routeAgentThreads(routeContext(path, body), service, new Set([agent.id])),
       (error) => error instanceof HttpError && error.status === 404,
     );
     await assert.rejects(
-      routeAgentThreads(routeContext(path, input("")), service, new Set()),
+      routeAgentThreads(routeContext(path, { ...body, taskId: "" }), service, new Set()),
       (error) => error instanceof HttpError && error.status === 400,
     );
   }
   const joined: TeamApiRequest = async (method, path, decode, body) => {
     assert.equal(method, "POST");
+    const codec = AGENT_IDLE_THREAD_ACTIONS_CODECS.get(path);
+    assert.ok(codec);
+    assert.deepEqual(codec.request(body), body);
     let response: unknown;
     const context: TeamApiRequestContext = {
       ...routeContext(path, body),
@@ -252,11 +275,24 @@ try {
       },
     };
     assert.equal(await routeAgentThreads(context, service, new Set()), "handled");
-    return decode(response);
+    return decode(codec.response(200, response));
   };
-  await runCauseEffect(idleAgentThreadAction(joined, "archive", remoteInput));
-  assert.ok(threads.task(remote.taskId)?.closedAt);
-  await runCauseEffect(idleAgentThreadAction(joined, "delete", remoteInput));
+  const first = await runCauseEffect(archiveIdleAgentThread(joined, remoteInput));
+  assert.equal(threads.task(remote.taskId)?.closedAt, first.closedAt);
+  const oldDelete = { ...remoteInput, ...first };
+  service.reopenTask(remoteInput);
+  await assert.rejects(runCauseEffect(deleteIdleAgentThread(joined, oldDelete)));
+  assert.equal(threads.task(remote.taskId)?.closedAt, null);
+  const second = await runCauseEffect(archiveIdleAgentThread(joined, remoteInput));
+  assert.notEqual(first.closedAt, second.closedAt);
+  await assert.rejects(runCauseEffect(deleteIdleAgentThread(joined, oldDelete)));
+  assert.equal(threads.task(remote.taskId)?.closedAt, second.closedAt);
+  await assert.rejects(
+    routeAgentThreads(routeContext(AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete, remoteInput), service, new Set()),
+    (e) => e instanceof HttpError && e.status === 400,
+  );
+  report.checks.push("a delayed or incomplete deletion cannot remove a restored or re-archived thread");
+  await runCauseEffect(deleteIdleAgentThread(joined, { ...remoteInput, ...second }));
   assert.equal(threads.task(remote.taskId), null);
   report.checks.push("the mobile and web client archives and deletes through guarded joined-server routes");
 
@@ -267,7 +303,7 @@ try {
     titleSource: "agent",
     routineId: "completed-fixture-routine",
   });
-  await runCauseEffect(idleAgentThreadAction(joined, "delete", input(completedRoutine.taskId)));
+  await runCauseEffect(deleteIdleAgentThread(joined, { ...input(completedRoutine.taskId), closedAt: null }));
   assert.equal(threads.task(completedRoutine.taskId), null);
   report.checks.push("the joined client deletes an idle routine thread without first archiving it in the UI");
 
@@ -281,6 +317,19 @@ try {
   await runCauseEffect(service.archiveIdleTask(input(routine.taskId)));
   assert.ok(threads.task(routine.taskId)?.closedAt);
   await runCauseEffect(service.archiveIdleTask(input(user.taskId)));
+  const full = Array.from({ length: INPUT_LIMITS.agentTasks }, (_, index) => create(`Slot ${index}`, "user"));
+  const oldest = full[0];
+  assert.ok(oldest);
+  const next = { ...input(user.taskId), messageId: "fixture-message", requestId: "fixture-branch" };
+  assert.equal(threads.openTaskIds(agent.id).length, INPUT_LIMITS.agentTasks);
+  await assert.rejects(runCauseEffect(service.branchTask(next, "fixture")), /open threads/);
+  await runCauseEffect(service.archiveIdleTask(input(oldest.taskId)));
+  assert.equal(threads.openTaskIds(agent.id).length, INPUT_LIMITS.agentTasks - 1);
+  const created = await runCauseEffect(service.branchTask(next, "fixture"));
+  assert.ok(threads.openTaskIds(agent.id).includes(created.id));
+  assert.equal(threads.openTaskIds(agent.id).length, INPUT_LIMITS.agentTasks);
+  assert.ok(threads.task(oldest.taskId)?.closedAt);
+  report.checks.push("at the open-thread limit one archive frees a slot for a new thread");
   await runCauseEffect(service.stop());
   service = undefined;
   database.close();

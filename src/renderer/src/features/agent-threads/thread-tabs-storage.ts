@@ -117,6 +117,7 @@ export interface PendingThreadDelete {
   threadId: string;
   deadline: number;
   restore: boolean;
+  closedAt: string;
 }
 
 const THREAD_DELETES_STORAGE_KEY = "openbot:thread-deletes:v1";
@@ -127,6 +128,7 @@ const pendingDeleteSchema = z.object({
   agentId: id,
   threadId: id,
   deadline: z.number().finite(),
+  closedAt: id,
   restore: z.boolean(),
 });
 const pendingDeletesSchema = z.array(pendingDeleteSchema.nullable().catch(null)).catch([]);
@@ -160,11 +162,14 @@ export function addPendingThreadDelete(
 }
 
 export function takePendingThreadDelete(
-  entry: Pick<PendingThreadDelete, "serverId" | "threadId">,
+  entry: PendingThreadDelete,
   storage: ThreadTabsStorage = window.localStorage,
 ): boolean {
   const stored = readPendingThreadDeletes(storage);
-  const kept = stored.filter((candidate) => !sameDelete(candidate, entry));
+  const kept = stored.filter(
+    (candidate) =>
+      !sameDelete(candidate, entry) || candidate.closedAt !== entry.closedAt || candidate.deadline !== entry.deadline,
+  );
   if (kept.length === stored.length) return false;
   writePendingThreadDeletes(kept, storage);
   return true;

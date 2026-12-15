@@ -91,6 +91,7 @@ interface TasksPageProps {
   onSideResize: (width: number) => void;
   onSideResizeEnd: (width: number) => void;
   waitOf?: ((task: AgentTask) => AgentTaskWait) | undefined;
+  canChangeThread?: ((agentId: string) => boolean) | undefined;
   onArchiveThread?: ((task: AgentTask) => void) | undefined;
   onDeleteThread?: ((task: AgentTask) => void) | undefined;
   onRestoreThread?: ((task: AgentTask) => void) | undefined;
@@ -273,6 +274,7 @@ function TaskRow(props: {
   selected: boolean;
   wait: AgentTaskWait;
   onOpen: () => void;
+  canChange: boolean;
   onArchive?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
   onRestore?: (() => void) | undefined;
@@ -309,7 +311,10 @@ function TaskRow(props: {
     </Button>
   );
   return (
-    <Show when={props.onArchive || props.onDelete} fallback={row()}>
+    <Show
+      when={props.canChange && (props.onDelete || (props.task.state === "closed" ? props.onRestore : props.onArchive))}
+      fallback={row()}
+    >
       <ContextMenu.Root>
         <ContextMenu.Trigger as="div">{row()}</ContextMenu.Trigger>
         <ContextMenu.Portal>
@@ -363,6 +368,7 @@ function TasksList(props: TasksPageProps) {
                       task={task()}
                       agent={agentOf(props.agents, task().agentId)}
                       selected={props.selectedId === task().id}
+                      canChange={props.canChangeThread?.(task().agentId) !== false && !task().id.startsWith("pending:")}
                       wait={waitOf(task())}
                       onOpen={() => props.onSelect(props.selectedId === task().id ? null : task().id)}
                       onArchive={props.onArchiveThread ? () => props.onArchiveThread?.(task()) : undefined}

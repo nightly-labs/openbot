@@ -42,6 +42,7 @@ export function sidebarAgentThreads(input: SidebarAgentThreadsInput): SidebarAge
     },
     onOpen: input.openThread,
     onNew: input.onNew,
+    canManage: tasks.canChat,
     onArchive: safeActions ? (agentId, threadId) => void tabs.archive(agentId, threadId) : undefined,
     onDelete: editable && safeActions ? (agentId, threadId) => void tabs.remove(agentId, threadId) : undefined,
   };

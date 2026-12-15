@@ -73,9 +73,10 @@ export async function routeAgentThreads(
   requireAgentLevel(context, agentId, "chat");
   const taskId = stringField(body, "taskId");
   if (url.pathname === AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive) {
-    await runCauseEffect(tasks.archiveIdleTask({ agentId, taskId }));
+    return json(200, await runCauseEffect(tasks.archiveIdleTask({ agentId, taskId })));
   } else if (url.pathname === AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete) {
-    await runCauseEffect(tasks.deleteIdleTask({ agentId, taskId }));
+    const closedAt = body.closedAt === null ? null : stringField(body, "closedAt");
+    await runCauseEffect(tasks.deleteIdleTask({ agentId, taskId, closedAt }));
   } else if (url.pathname === AGENT_THREADS_ROUTES.rename) {
     const title = agentThreadTitle(body.title);
     if (title === null) throw new HttpError(400, sourceText("error.backend.threadTitleRequired"));

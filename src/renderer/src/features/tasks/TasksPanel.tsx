@@ -94,6 +94,8 @@ export function TasksPanel(props: TasksPanelProps) {
       }}
       approvals={approvals()}
       waitsForAnswer={(task) => pendingPrompts()[attentionKey(task.agentId, task.threadId)] !== undefined}
+      canChangeThread={threads.canChat}
+      hiddenThreads={tabs.hidden()}
       threadActions={
         threads.safeActions() && props.serverId === activeServerId()
           ? {

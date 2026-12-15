@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AgentTask, AgentTasksSnapshot, ConversationSnapshot } from "@openbot/contracts/ipc";
+import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -83,9 +84,15 @@ async function shot(page: Page, label: string): Promise<void> {
 try {
   const servers = await client.page.evaluate(() => window.openbot.servers.list());
   const server = servers.find(
-    (item) => item.kind === "remote" && item.compatibility?.capabilities.includes(AGENT_THREADS_CAPABILITY) === true,
+    (item) =>
+      item.kind === "remote" &&
+      item.compatibility?.capabilities.includes(AGENT_THREADS_CAPABILITY) &&
+      item.compatibility.capabilities.includes(AGENT_IDLE_THREAD_ACTIONS_CAPABILITY),
   );
-  assert.ok(server, `No joined server advertises ${AGENT_THREADS_CAPABILITY}. Start the host from this worktree.`);
+  assert.ok(
+    server,
+    `No joined server advertises ${AGENT_IDLE_THREAD_ACTIONS_CAPABILITY}. Start the host from this worktree.`,
+  );
   const serverId = server.id;
   report.serverId = serverId;
 
@@ -103,7 +110,7 @@ try {
     server: serverId,
   });
   await waitFor(host.page, "the host has the new title", hostTask, (current) => current?.title === title);
-  await client.page.evaluate(({ value, server }) => window.openbot.agent.closeTask(value, server), {
+  await client.page.evaluate(({ value, server }) => window.openbot.agent.archiveIdleTask(value, server), {
     value: input,
     server: serverId,
   });
@@ -164,6 +171,10 @@ try {
   const menu = web.getByRole("menu", { name: english("conversation.threads.actions") });
   await menu.waitFor({ timeout: UI_WAIT_MS });
   await menu.getByRole("menuitem", { name: english("common.delete"), exact: true }).click();
+  await web
+    .getByRole("alertdialog", { name: english("sidebar.delete.title", { name: title }), exact: true })
+    .getByRole("button", { name: english("common.delete"), exact: true })
+    .click({ timeout: UI_WAIT_MS });
   await web
     .getByText(english("conversation.threads.deleteUndo.title", { title }), { exact: true })
     .waitFor({ timeout: UI_WAIT_MS });

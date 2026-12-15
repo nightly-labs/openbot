@@ -60,8 +60,9 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
         ? null
         : list.find((task) => task.id === activeId);
   const approval = open ? taskApproval(open, approvals) : undefined;
-  const editable = tasks.editable();
-  const safeActions = tasks.safeActions();
+  const canChat = tasks.canChat(agentId);
+  const editable = canChat && tasks.editable();
+  const safeActions = canChat && tasks.safeActions();
   const olderMessages = (taskId: string): AgentThreadOlderMessages | undefined => {
     const older = tasks.olderMessages(taskId);
     return older ? { loading: older.loading, onLoad: () => void tasks.loadOlderMessages(agentId, taskId) } : undefined;
@@ -129,7 +130,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       onCloseToTheRight: (id) => tabs.closeToTheRight(agentId, id),
       onMove: (id, index) => tabs.move(agentId, id, index),
       onArchive: safeActions ? (id) => void tabs.archive(agentId, id) : undefined,
-      onRestore: (id) => void tabs.restore(agentId, id),
+      onRestore: canChat ? (id) => void tabs.restore(agentId, id) : undefined,
       olderArchived: tasks.olderArchived(agentId),
       onShowOlderArchived: () => tasks.loadArchivedPage(agentId),
       onRename: editable ? (id, title) => void tabs.rename(agentId, id, title) : undefined,

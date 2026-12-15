@@ -86,6 +86,7 @@ import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts
 import {
   AGENT_IDLE_THREAD_ACTIONS_CAPABILITY,
   AGENT_IDLE_THREAD_ACTIONS_ROUTES,
+  decodeThreadArchive,
 } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import {
   AGENT_MODEL_INPUTS_CAPABILITY,
@@ -315,6 +316,7 @@ import {
   parseCreateAgent,
   parseDeleteChannelMessage,
   parseDeleteConversationMessage,
+  parseDeleteIdleThread,
   parseInterrupt,
   parseListArchivedAgentTasks,
   parseMarkAgentTaskRead,
@@ -1749,7 +1751,7 @@ export function agentIpcHandlers({
           if (!remoteServers.supportsCapability(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY))
             taskRemoteUnsupported();
           return runCauseEffect(
-            remoteServers.request(serverId, AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive, acceptEmpty, {
+            remoteServers.request(serverId, AGENT_IDLE_THREAD_ACTIONS_ROUTES.archive, decodeThreadArchive, {
               method: "POST",
               body: agentTaskBody(parsed),
             }),
@@ -1774,7 +1776,7 @@ export function agentIpcHandlers({
         local: (parsed) => runCauseEffect(service.deleteTask(parsed)),
         remote: (parsed, serverId) => remoteThreadRequest(serverId, AGENT_THREADS_ROUTES.delete, agentTaskBody(parsed)),
       }),
-      deleteIdleTask: scopedHandler(parseAgentTask, {
+      deleteIdleTask: scopedHandler(parseDeleteIdleThread, {
         local: (parsed) => runCauseEffect(service.deleteIdleTask(parsed)),
         remote: (parsed, serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY))
@@ -1782,7 +1784,7 @@ export function agentIpcHandlers({
           return runCauseEffect(
             remoteServers.request(serverId, AGENT_IDLE_THREAD_ACTIONS_ROUTES.delete, acceptEmpty, {
               method: "POST",
-              body: agentTaskBody(parsed),
+              body: parsed,
             }),
           );
         },

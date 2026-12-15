@@ -91,6 +91,13 @@ async function openTabMenu(title: string): Promise<Locator> {
   return tabMenu();
 }
 
+async function chooseDelete(title: string, answer: "common.cancel" | "common.delete"): Promise<void> {
+  await menuItem(await openTabMenu(title), english("common.delete")).click();
+  const dialog = page.getByRole("alertdialog", { name: english("sidebar.delete.title", { name: title }), exact: true });
+  await dialog.getByRole("button", { name: english(answer), exact: true }).click({ timeout: UI_WAIT_MS });
+  await dialog.waitFor({ state: "hidden", timeout: UI_WAIT_MS });
+}
+
 async function openAgent(name: string): Promise<void> {
   await page
     .getByRole("navigation", { name: english("sidebar.nav.label") })
@@ -249,7 +256,10 @@ try {
   await tab(title).waitFor({ timeout: UI_WAIT_MS * 2 });
   report.reload = { tabKept: true, tabSelected: await selected(title) };
 
-  await menuItem(await openTabMenu(title), english("common.delete")).click();
+  await chooseDelete(title, "common.cancel");
+  assert.equal((await readTask())?.state, "idle", "Cancel keeps the thread open.");
+  assert.ok(await selected(title), "Cancel keeps the selected tab.");
+  await chooseDelete(title, "common.delete");
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   const toastText = page.getByText(english("conversation.threads.deleteUndo.title", { title }), { exact: true });
   await toastText.waitFor({ timeout: UI_WAIT_MS });
@@ -262,7 +272,7 @@ try {
   report.undo = { toast: true, archivedDuringUndo, tabBack: true, state: afterUndo?.state ?? "missing" };
   assert.ok(archivedDuringUndo, "The delete archives the thread during its Undo time.");
 
-  await menuItem(await openTabMenu(title), english("common.delete")).click();
+  await chooseDelete(title, "common.delete");
   await toastText.waitFor({ timeout: UI_WAIT_MS });
   await waitForTask("the delete", (current) => current === undefined);
   deleted = true;
@@ -313,7 +323,7 @@ try {
     .first()
     .click();
   await tab(second.title).waitFor({ timeout: UI_WAIT_MS });
-  await menuItem(await openTabMenu(second.title), english("common.delete")).click();
+  await chooseDelete(second.title, "common.delete");
   await page
     .getByText(english("conversation.threads.deleteUndo.title", { title: second.title }), { exact: true })
     .waitFor({ timeout: UI_WAIT_MS });

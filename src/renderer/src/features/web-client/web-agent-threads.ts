@@ -31,10 +31,10 @@ import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/messag
 import { runTeamEffect } from "@openbot/team-client";
 import {
   agentTaskControl,
+  archiveIdleAgentThread,
   branchAgentThread,
   cancelQueuedMessage,
-  deleteAgentThread,
-  idleAgentThreadAction,
+  deleteIdleAgentThread,
   listAgentTasks,
   listAgentThreadBranches,
   listArchivedAgentTasks,
@@ -137,12 +137,10 @@ function webAgentTasksPort(
     startTask: (input) => run((host) => startAgentTask(host, input)),
     sendToTask: (input) => run((host) => sendAgentTaskMessage(host, input)),
     stopTask: (input) => run((host) => agentTaskControl(host, "stop", input)),
-    closeTask: (input) => run((host) => agentTaskControl(host, "close", input)),
-    archiveIdleTask: (input) => run((host) => idleAgentThreadAction(host, "archive", input)),
+    archiveIdleTask: (input) => run((host) => archiveIdleAgentThread(host, input)),
     reopenTask: (input) => run((host) => agentTaskControl(host, "reopen", input)),
     renameTask: (input) => run((host) => renameAgentThread(host, input)),
-    deleteTask: (input) => run((host) => deleteAgentThread(host, input)),
-    deleteIdleTask: (input) => run((host) => idleAgentThreadAction(host, "delete", input)),
+    deleteIdleTask: (input) => run((host) => deleteIdleAgentThread(host, input)),
     markTaskRead: (input) => run((host) => markAgentThreadRead(host, input)),
     branchTask: (input) => run((host) => branchAgentThread(host, input)),
     runQueuedMessageAsTask: (input) => run((host) => runQueuedMessageAsAgentTask(host, input)),
@@ -153,6 +151,7 @@ function webAgentTasksPort(
 }
 
 export function createWebAgentThreads(options: {
+  canChat: (agentId: string) => boolean;
   workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostResync">;
   hostId: string;
   request: () => TeamApiRequest;
@@ -165,6 +164,7 @@ export function createWebAgentThreads(options: {
     workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
   );
   const tasks = createAgentTasks({
+    canChat: options.canChat,
     port: () => port,
     activeAgentId: () => workspace.state.selectedId ?? undefined,
     queuedMessageMovable: () => workspace.state.capabilities.includes(AGENT_QUEUE_TASK_CAPABILITY),

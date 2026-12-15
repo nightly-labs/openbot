@@ -3,10 +3,11 @@ import type { SidebarWaitReason } from "@openbot/ui/features/sidebar/sidebar-typ
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID, type ThreadItem, type ThreadStatus } from "./thread-types";
 
 export function agentTaskThreadStatus(task: AgentTask, waitsFor: SidebarWaitReason | undefined): ThreadStatus {
-  if (task.state === "running") return waitsFor ? { kind: "waiting", reason: waitsFor } : { kind: "working" };
+  if (waitsFor) return { kind: "waiting", reason: waitsFor };
+  if (task.state === "running") return { kind: "working" };
   if (task.state === "queued") return { kind: "queued" };
-  if (task.outcome === "failed") return { kind: "failed" };
-  return task.awaitedReplies?.length ? { kind: "awaiting" } : { kind: "idle" };
+  if (task.awaitedReplies?.length) return { kind: "awaiting" };
+  return task.outcome === "failed" ? { kind: "failed" } : { kind: "idle" };
 }
 
 export function sideThreadItem(

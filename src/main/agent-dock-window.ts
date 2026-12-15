@@ -354,8 +354,6 @@ export class AgentDockWindowController {
         const window = yield* this.#ensureMainWindow();
         if (
           action.type === "open-agent" ||
-          action.type === "archive-thread" ||
-          action.type === "request-delete-thread" ||
           action.type === "open-browser-takeover" ||
           action.type === "open-channel" ||
           action.type === "open-settings"
@@ -366,6 +364,9 @@ export class AgentDockWindowController {
           return yield* new AgentDockFailed({
             cause: new Error(sourceText("error.backend.windowTemporarilyUnavailable")),
           });
+        }
+        if (action.type === "archive-thread" || action.type === "request-delete-thread") {
+          this.#options.presentMainWindow(window);
         }
       });
     });

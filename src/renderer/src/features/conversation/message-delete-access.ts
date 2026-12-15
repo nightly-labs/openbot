@@ -1,4 +1,10 @@
-import type { AgentAccessLevel, AgentAccessLevels, AgentAccessSnapshot, ServerSummary } from "@openbot/contracts/ipc";
+import {
+  type AgentAccessLevel,
+  type AgentAccessLevels,
+  type AgentAccessSnapshot,
+  agentAccessRank,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import type { AgentMessage } from "@openbot/ui/data";
@@ -55,6 +61,12 @@ export function createAgentLevels(source: AgentLevelsSource) {
     const known = levels();
     return known !== null && known.serverId === source.levelsServerId() ? known.mine[agentId] : undefined;
   };
+}
+
+export function createAgentChatAccess(source: AgentLevelsSource) {
+  const level = createAgentLevels(source);
+  return (agentId: string): boolean =>
+    source.levelsServerId() === null || agentAccessRank(level(agentId) ?? "none") >= agentAccessRank("chat");
 }
 
 export function createAgentMessageDeleteAccess(source: AgentMessageDeleteAccessSource) {

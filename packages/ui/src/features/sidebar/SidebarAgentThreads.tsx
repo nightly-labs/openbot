@@ -48,7 +48,7 @@ function ThreadRowItem(props: {
   const style = () => (props.index === undefined ? undefined : { "--sidebar-thread-index": props.index });
   return (
     <Show
-      when={props.model.onArchive || props.model.onDelete}
+      when={props.model.canManage?.(props.agentId) !== false && (props.model.onArchive || props.model.onDelete)}
       fallback={
         <li class={props.class} style={style()}>
           {props.children}

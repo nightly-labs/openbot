@@ -11,6 +11,7 @@ interface TaskPanelProps {
   task: AgentTask | null;
   title: string;
   wait?: AgentTaskWait;
+  canChange?: boolean;
   onArchive?: (() => void) | undefined;
   onRestore: () => void;
   onOpenInChat?: (() => void) | undefined;
@@ -32,7 +33,7 @@ export function TaskPanel(props: TaskPanelProps) {
               <Show
                 when={task().state === "closed"}
                 fallback={
-                  <Show when={props.onArchive}>
+                  <Show when={props.canChange !== false && props.onArchive}>
                     <Button
                       type="button"
                       variant="ghost"
@@ -57,6 +58,7 @@ export function TaskPanel(props: TaskPanelProps) {
                   class="browser-toolbar-button"
                   aria-label={t("conversation.threads.restore")}
                   title={t("conversation.threads.restore")}
+                  disabled={props.canChange === false}
                   onClick={() => props.onRestore()}
                 >
                   <ArchiveRestore class="browser-toolbar-icon" aria-hidden="true" />

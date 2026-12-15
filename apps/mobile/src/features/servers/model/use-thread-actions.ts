@@ -1,10 +1,11 @@
-import type { AgentTask, AgentTasksSnapshot } from "@openbot/contracts/ipc";
+import { type AgentTask, type AgentTasksSnapshot, agentAccessRank } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -46,12 +47,21 @@ export function confirmThreadDeletion(remove: () => void) {
   ]);
 }
 
+export function useThreadChatAccess(serverId: string) {
+  const { limited, level } = useAgentAccessLevels(serverId);
+  return useCallback(
+    (agentId: string) => !limited || agentAccessRank(level(agentId) ?? "none") >= agentAccessRank("chat"),
+    [limited, level],
+  );
+}
+
 export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask, serverId: string) => void) {
   const { t } = useText();
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { controlAgentTask, archiveIdleThread, deleteIdleThread } = useMobileWorkspaceActions();
   const [acting, setActing] = useState<ReadonlySet<string>>(() => new Set());
+  const canChat = useThreadChatAccess(serverId);
   const editable = useMobileWorkspaceSelector((workspace) => workspace.canEditThreads(serverId));
   const safeActions = useMobileWorkspaceSelector((workspace) => workspace.canManageIdleThreads(serverId));
 
@@ -77,7 +87,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
   const remove = useCallback(
     async (task: AgentTask) => {
       const deleted = await track(task, "mobile.chat.threads.error.delete", () =>
-        deleteIdleThread({ agentId: task.agentId, taskId: task.id }, serverId),
+        deleteIdleThread({ agentId: task.agentId, taskId: task.id, closedAt: task.closedAt }, serverId),
       );
       if (!deleted) return;
       queryClient.setQueryData<AgentTasksSnapshot>(
@@ -92,6 +102,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
 
   const menu = useCallback(
     (task: AgentTask): MenuAction[] => {
+      if (!canChat(task.agentId)) return [];
       const control = controlAction(task);
       const busy = acting.has(task.id);
       const awaiting = Boolean(task.awaitedReplies?.length);
@@ -135,12 +146,12 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
           : []),
       ];
     },
-    [acting, editable, safeActions, t],
+    [acting, editable, safeActions, t, canChat],
   );
 
   const run = useCallback(
     (task: AgentTask, id: string) => {
-      if (!isThreadAction(id)) return;
+      if (!isThreadAction(id) || !canChat(task.agentId)) return;
       if (id === "rename") {
         router.push({ pathname: "/thread-rename", params: { serverId, agentId: task.agentId, taskId: task.id } });
         return;
@@ -156,7 +167,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
           : controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
       );
     },
-    [track, remove, controlAgentTask, archiveIdleThread, serverId],
+    [track, remove, controlAgentTask, archiveIdleThread, serverId, canChat],
   );
 
   return useMemo(() => ({ menu, run, acting: (task: AgentTask) => acting.has(task.id) }), [menu, run, acting]);

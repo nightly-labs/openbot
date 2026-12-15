@@ -485,7 +485,8 @@ export class AgentThreadStore {
   }
 
   close(taskId: string): void {
-    const now = new Date().toISOString();
+    const last = Date.parse(this.task(taskId)?.updatedAt ?? "");
+    const now = new Date(last >= Date.now() ? last + 1 : Date.now()).toISOString();
     this.#database.connection
       .prepare(
         `UPDATE projection_agent_threads SET archived_at = ?, updated_at = ? WHERE ${BY_TASK_ID} AND archived_at IS NULL`,
@@ -495,7 +496,9 @@ export class AgentThreadStore {
 
   reopen(taskId: string): void {
     this.#database.connection
-      .prepare(`UPDATE projection_agent_threads SET archived_at = NULL, updated_at = ? WHERE ${BY_TASK_ID}`)
+      .prepare(
+        `UPDATE projection_agent_threads SET archived_at = NULL, updated_at = MAX(updated_at, ?) WHERE ${BY_TASK_ID}`,
+      )
       .run(new Date().toISOString(), taskId, taskId);
   }
 

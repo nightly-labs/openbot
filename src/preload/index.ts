@@ -142,6 +142,7 @@ import {
   decodeWebhookTestResult,
 } from "@openbot/contracts/ipc-events";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
+import { decodeThreadArchive } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
@@ -793,7 +794,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   branchTask: decodeAgentTask,
   stopTask: decodeVoid,
   closeTask: decodeVoid,
-  archiveIdleTask: decodeVoid,
+  archiveIdleTask: decodeThreadArchive,
   reopenTask: decodeVoid,
   renameTask: decodeVoid,
   deleteTask: decodeVoid,

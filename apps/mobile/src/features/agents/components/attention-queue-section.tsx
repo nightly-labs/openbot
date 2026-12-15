@@ -47,7 +47,7 @@ import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
-import { confirmThreadDeletion } from "@/features/servers/model/use-thread-actions";
+import { confirmThreadDeletion, useThreadChatAccess } from "@/features/servers/model/use-thread-actions";
 import {
   agentListWaitReason,
   useAgentListActivity,
@@ -160,12 +160,13 @@ interface QueueActions {
   serverId: string;
   offline: boolean;
   pendingId: string | null;
+  canChat: (agentId: string) => boolean;
   manage: ((entry: QueueEntry, action: "archive" | "delete") => void) | null;
   markRead: ((entry: QueueEntry) => void) | null;
 }
 
 const managedThread = (entry: QueueEntry, actions: QueueActions) =>
-  entry.item.taskId !== null && actions.manage !== null;
+  entry.item.taskId !== null && actions.manage !== null && actions.canChat(entry.item.agentId);
 
 const readable = (entry: QueueEntry) =>
   entry.item.taskId !== null && entry.item.messageId !== null && (entry.kind === "failed" || entry.kind === "reply");
@@ -247,6 +248,7 @@ function useQueueActions(serverId: string, offline: boolean) {
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { controlAgentTask, archiveIdleThread, deleteIdleThread } = useMobileWorkspaceActions();
+  const canChat = useThreadChatAccess(serverId);
   const supported = useMobileWorkspaceSelector((workspace) => workspace.canManageIdleThreads(serverId));
   const markRead = useQueueMarkRead(serverId);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -263,12 +265,15 @@ function useQueueActions(serverId: string, offline: boolean) {
   const changeThread = useCallback(
     (entry: QueueEntry, action: "archive" | "delete") => {
       const { taskId, agentId, id } = entry.item;
-      if (!taskId || busy.current || offline || !supported || WAIT_KINDS.has(entry.kind)) return;
+      if (!taskId || busy.current || offline || !supported || !canChat(agentId) || WAIT_KINDS.has(entry.kind)) return;
       busy.current = true;
       void haptics.impact("light");
       setPendingId(id);
-      const request = action === "archive" ? archiveIdleThread : deleteIdleThread;
-      request({ agentId, taskId }, serverId)
+      const request =
+        action === "archive"
+          ? archiveIdleThread({ agentId, taskId }, serverId)
+          : deleteIdleThread({ agentId, taskId, closedAt: null }, serverId);
+      request
         .then(() => {
           queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
           if (action === "archive") setArchived(entry);
@@ -286,7 +291,7 @@ function useQueueActions(serverId: string, offline: boolean) {
           setPendingId(null);
         });
     },
-    [archiveIdleThread, deleteIdleThread, offline, supported, queryClient, queryKey, queryScope, serverId],
+    [archiveIdleThread, deleteIdleThread, offline, supported, queryClient, queryKey, queryScope, serverId, canChat],
   );
 
   const restore = useCallback(
@@ -310,7 +315,7 @@ function useQueueActions(serverId: string, offline: boolean) {
     if (action === "delete") confirmThreadDeletion(() => changeThread(entry, action));
     else changeThread(entry, action);
   };
-  const actions: QueueActions = { serverId, offline, pendingId, manage: supported ? manage : null, markRead };
+  const actions: QueueActions = { serverId, offline, pendingId, canChat, manage: supported ? manage : null, markRead };
   return { actions, archived, restore };
 }
 

@@ -2758,7 +2758,11 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     }),
   stopTask: unused("stopTask"),
   closeTask: unused("closeTask"),
-  archiveIdleTask: (input) => Effect.sync(() => record("archiveIdleTask", input)),
+  archiveIdleTask: (input) =>
+    Effect.sync(() => {
+      record("archiveIdleTask", input);
+      return { closedAt: "2026-01-02T03:04:05.000Z" };
+    }),
   reopenTask: (input) => {
     if (input.taskId !== "task-archived") return unused("reopenTask")();
     record("reopenTask", input);

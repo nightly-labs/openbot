@@ -462,9 +462,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     const id = event.target.closest<HTMLElement>(".agent-threads-tab")?.dataset.threadId;
     if (id) setMenuTarget(id);
   };
-  const target = () => threadOf(menuTarget()) ?? threadOf(props.activeId);
-  const targetId = () => target()?.id ?? props.activeId;
-  const canRename = () => renamable(props, target());
+  const target = () => threadOf(menuTarget());
   const isMenuTarget = (id: string) => menuOpen() && menuTarget() === id;
   const openChosen = (id: string) => {
     if (choosing) props.onOpen(id);
@@ -521,18 +519,22 @@ export function ThreadTabs(props: ThreadHeaderProps) {
             </SlidingTabs.List>
           </SlidingTabs.Root>
         </ContextMenu.Trigger>
-        <ContextMenu.Portal>
-          <ContextMenu.Content
-            class="agent-threads-tab-menu"
-            aria-label={props.tabText?.actions ?? t("conversation.threads.actions")}
-          >
-            <ThreadTabMenuItems
-              header={props}
-              threadId={targetId()}
-              onRename={canRename() ? () => startRename(targetId()) : undefined}
-            />
-          </ContextMenu.Content>
-        </ContextMenu.Portal>
+        <Show when={target()?.id} keyed>
+          {(id) => (
+            <ContextMenu.Portal>
+              <ContextMenu.Content
+                class="agent-threads-tab-menu"
+                aria-label={props.tabText?.actions ?? t("conversation.threads.actions")}
+              >
+                <ThreadTabMenuItems
+                  header={props}
+                  threadId={id}
+                  onRename={renamable(props, threadOf(id)) ? () => startRename(id) : undefined}
+                />
+              </ContextMenu.Content>
+            </ContextMenu.Portal>
+          )}
+        </Show>
       </ContextMenu.Root>
       <ThreadTabGhost from="chat" />
       <Show when={renaming()}>

@@ -55,7 +55,7 @@ export interface ThreadHeaderProps {
   onCloseToTheRight: (id: string) => void;
   onMove: (id: string, index: number) => void;
   onArchive?: ((id: string) => void) | undefined;
-  onRestore: (id: string) => void;
+  onRestore?: ((id: string) => void) | undefined;
   olderArchived?: { loading: boolean } | undefined;
   onShowOlderArchived?: (() => void) | undefined;
   onRename?: ((id: string, title: string) => void) | undefined;

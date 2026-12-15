@@ -458,13 +458,14 @@ import {
   agentTaskControl,
   applyAgentImport,
   applyInstanceTransfer,
+  archiveIdleAgentThread,
   branchAgentThread,
   clearAgentContext,
   deleteAgentThread,
+  deleteIdleAgentThread,
   discardAgentImport,
   discardInstanceTransfer,
   downloadInstanceTransfer,
-  idleAgentThreadAction,
   instanceTransferSizeRefusal,
   listAgentTasks,
   listAgentThreadBranches,
@@ -1721,17 +1722,15 @@ export function createHostRequestActions({
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
     archiveIdleThread: async (input, serverId) =>
       runTeamRequest(
-        idleAgentThreadAction(
+        archiveIdleAgentThread(
           capabilityApi(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY, "mobile.chat.threads.unsupported"),
-          "archive",
           input,
-        ),
+        ).pipe(Effect.asVoid),
       ),
     deleteIdleThread: async (input, serverId) =>
       runTeamRequest(
-        idleAgentThreadAction(
+        deleteIdleAgentThread(
           capabilityApi(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY, "mobile.chat.threads.unsupported"),
-          "delete",
           input,
         ),
       ),

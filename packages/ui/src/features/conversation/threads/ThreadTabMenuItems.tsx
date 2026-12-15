@@ -23,7 +23,8 @@ export function ThreadTabMenuItems(props: {
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
   const canMoveToSide = () => isSide() && index() >= 0 && props.header.onMoveToSide !== undefined;
-  const canRemove = () => isSide() && (props.header.onArchive !== undefined || canDelete());
+  const canRemove = () =>
+    isSide() && (canDelete() || (archived() ? !!props.header.onRestore : !!props.header.onArchive));
   const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove();
   return (
     <>
@@ -63,7 +64,7 @@ export function ThreadTabMenuItems(props: {
         </Show>
         <ThreadActionMenuItems
           busy={busy()}
-          onRestore={archived() ? () => props.header.onRestore(props.threadId) : undefined}
+          onRestore={archived() && props.header.onRestore ? () => props.header.onRestore?.(props.threadId) : undefined}
           onArchive={!archived() && props.header.onArchive ? () => props.header.onArchive?.(props.threadId) : undefined}
           onDelete={canDelete() ? () => props.header.onDelete?.(props.threadId) : undefined}
         />

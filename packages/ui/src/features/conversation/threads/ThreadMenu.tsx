@@ -141,6 +141,13 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
   const [listOpen, setListOpen] = createSignal(false);
   const [actionsId, setActionsId] = createSignal("");
   const openActions = (id: string, clientX: number, clientY: number) => {
+    const archived = props.archived.some((thread) => thread.id === id);
+    if (
+      !props.tabs.some((thread) => thread.id === id) &&
+      !props.onDelete &&
+      !(archived ? props.onRestore : props.onArchive)
+    )
+      return;
     setListOpen(false);
     setActionsId(id);
     actionsAnchor?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
@@ -178,7 +185,8 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
                       {(thread) => (
                         <DropdownMenu.Item
                           class="agent-threads-menu-item"
-                          onSelectAfterClose={() => props.onRestore(thread.id)}
+                          disabled={!props.onRestore && !props.onDelete}
+                          onSelectAfterClose={() => props.onRestore?.(thread.id)}
                           onContextMenu={(event: MouseEvent) => {
                             event.preventDefault();
                             openActions(thread.id, event.clientX, event.clientY);

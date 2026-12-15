@@ -1,3 +1,4 @@
+import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
@@ -7,6 +8,8 @@ import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/messag
 import { untrack } from "solid-js";
 import { createSimpleContext } from "../../simple-context";
 import { useAgents } from "../agents/agents-context";
+import { createAgentChatAccess, desktopAgentLevels } from "../conversation/message-delete-access";
+import { serverRoleCanAdminister } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { agentTasksPort } from "./agent-tasks-port";
 import { createAgentTasks } from "./agent-tasks-state";
@@ -23,6 +26,17 @@ const AgentTasks = createSimpleContext({
     };
     return createAgentTasks({
       port: () => agentTasksPort(scopeServerId),
+      canChat: createAgentChatAccess({
+        ...desktopAgentLevels,
+        levelsServerId: () => {
+          const server = activeServer();
+          return server?.kind === "remote" &&
+            !serverRoleCanAdminister(server) &&
+            activeServerSupportsCapability(AGENT_ACCESS_CAPABILITY)
+            ? server.id
+            : null;
+        },
+      }),
       activeAgentId,
       queuedMessageMovable: () => local() || activeServerSupportsCapability("agent-queue-task-v1"),
       available: () => local() || activeServerSupportsCapability("agent-tasks-v1"),

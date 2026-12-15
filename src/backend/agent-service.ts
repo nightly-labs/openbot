@@ -69,6 +69,7 @@ import type {
   DeleteChannelMemoryInput,
   DeleteChannelRoutineInput,
   DeleteConversationMessageInput,
+  DeleteIdleThreadInput,
   DeleteRoutineInput,
   DeleteSharedTableInput,
   DraftAttachment,
@@ -8172,16 +8173,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #idleTask(input: AgentTaskInput): AgentThreadRecord {
     const task = this.#tasks.require(input.agentId, input.taskId);
-    const attention = this.#attention.pendingAttention();
-    const pending = [...attention.prompts, ...attention.approvals, ...attention.takeovers].some(
-      (request) => request.agentId === task.agentId && request.threadId === task.threadId,
-    );
     const waiting = this.#waits
       .list(task.agentId)
       .waits.some((wait) => this.#mailbox.taskIdForDelivery(wait.requestMessageId) === task.taskId);
     if (
-      pending ||
+      this.#attention.hasAttentionFor(task.agentId, task.threadId) ||
       waiting ||
+      this.#tasks.reporting(task.taskId) ||
       this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId ||
       this.#store.database.readActiveTurnId(task.agentId, task.threadId) ||
       this.#mailbox.taskStillWorks(task.agentId, task.taskId) ||
@@ -8192,7 +8190,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return task;
   }
 
-  readonly archiveIdleTask = Effect.fn("AgentService.archiveIdleTask")(function* (
+  readonly #checkIdleTask = Effect.fn("AgentService.checkIdleTask")(function* (
     this: AgentService,
     input: AgentTaskInput,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
@@ -8201,21 +8199,33 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       yield* lifecycleStep("check background work", () => {
         throw new Error(sourceText("error.backend.threadPendingWork"));
       });
-    const task = yield* lifecycleStep("archive idle task", () => {
+  });
+
+  readonly archiveIdleTask = Effect.fn("AgentService.archiveIdleTask")(function* (
+    this: AgentService,
+    input: AgentTaskInput,
+  ): Effect.fn.Return<{ closedAt: string }, AgentLifecycleFailed> {
+    yield* this.#checkIdleTask(input);
+    const { task, closedAt } = yield* lifecycleStep("archive idle task", () => {
       const found = this.#idleTask(input);
-      if (found.closedAt !== null) return null;
+      if (found.closedAt !== null) return { task: null, closedAt: found.closedAt };
       this.#tasks.close(found);
-      return found;
+      const closedAt = this.#tasks.require(found.agentId, found.taskId).closedAt;
+      if (closedAt === null) throw new Error(sourceText("error.backend.threadNotFound"));
+      return { task: found, closedAt };
     });
     if (task) yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
+    return { closedAt };
   }).bind(this);
 
   readonly deleteIdleTask = Effect.fn("AgentService.deleteIdleTask")(function* (
     this: AgentService,
-    input: AgentTaskInput,
+    input: DeleteIdleThreadInput,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
+    yield* this.#checkIdleTask(input);
     const { task, wasOpen } = yield* lifecycleStep("prepare idle task deletion", () => {
       const found = this.#idleTask(input);
+      if (found.closedAt !== input.closedAt) throw new Error(sourceText("error.backend.threadNotFound"));
       this.#tasks.reserveRemoval(found.taskId);
       const wasOpen = found.closedAt === null;
       try {
@@ -8229,10 +8239,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let deleted = false;
     yield* Effect.gen(
       function* (this: AgentService) {
-        if (yield* this.#threads.runsAnyBackgroundWorkIn([task.threadId]))
-          yield* lifecycleStep("check background work", () => {
-            throw new Error(sourceText("error.backend.threadPendingWork"));
-          });
         yield* this.#memoryReview.forgetThread(task.agentId, task.threadId);
         yield* lifecycleStep("check idle task", () => this.#idleTask(input));
         yield* this.#mailbox
@@ -8258,7 +8264,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }),
       ),
     );
-  }).bind(this);
+  }, Effect.uninterruptible).bind(this);
 
   reopenTask(input: AgentTaskInput): void {
     this.#tasks.reopen(this.#tasks.require(input.agentId, input.taskId));

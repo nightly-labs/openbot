@@ -150,10 +150,35 @@ try {
     });
   });
 
-  await step("Escape closes the panel, and the row opens it again", async () => {
+  await step("Escape closes the panel", async () => {
     await panel.getByRole("heading").first().click();
     await page.keyboard.press("Escape");
     await panel.waitFor({ state: "detached", timeout: UI_WAIT_MS });
+  });
+
+  await step("Use the row menu without opening the task", async () => {
+    const menu = page.getByRole("menu", { name: english("conversation.threads.actions") });
+    await row(section("needsYou")).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: english("conversation.threads.archive"), exact: true }).click();
+    await row(section("archived")).waitFor({ timeout: UI_WAIT_MS });
+    assert.equal((await readTask())?.state, "closed");
+    assert.equal(await panel.isVisible(), false);
+    await row(section("archived")).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: english("common.delete"), exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: english("common.cancel"), exact: true }).click();
+    assert.equal((await readTask())?.state, "closed");
+    await row(section("archived")).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: english("common.delete"), exact: true }).click();
+    await dialog.getByRole("button", { name: english("common.delete"), exact: true }).click();
+    const undo = button(english("conversation.threads.deleteUndo.action"));
+    await undo.waitFor({ timeout: UI_WAIT_MS });
+    assert.equal(await row(section("archived")).isVisible(), false, "No Restore action during Undo.");
+    await undo.click();
+    await row(section("archived")).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: english("conversation.threads.restore"), exact: true }).click();
+    await row(section("needsYou")).waitFor({ timeout: UI_WAIT_MS });
+    assert.equal(await panel.isVisible(), false);
     await row(section("needsYou")).click();
     await panel.waitFor({ timeout: UI_WAIT_MS });
   });

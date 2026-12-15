@@ -3695,9 +3695,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const task = findTask(input.agentId, input.taskId);
         if (task.state === "running" || task.state === "queued" || task.awaitedReplies?.length)
           throw new Error(sourceText("error.backend.threadPendingWork"));
+        if (task.closedAt !== null) return { closedAt: task.closedAt };
         const now = new Date().toISOString();
         Object.assign(task, { state: "closed", closedAt: now, updatedAt: now });
         emitTasks(input.agentId);
+        return { closedAt: now };
       },
       reopenTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
@@ -3722,6 +3724,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       deleteIdleTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        if (task.closedAt !== input.closedAt) throw new Error(sourceText("error.backend.threadNotFound"));
         if (task.state === "running" || task.state === "queued" || task.awaitedReplies?.length)
           throw new Error(sourceText("error.backend.threadPendingWork"));
         tasks.set(

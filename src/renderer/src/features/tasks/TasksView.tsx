@@ -114,6 +114,8 @@ interface TasksViewProps {
   taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  canChangeThread?: ((agentId: string) => boolean) | undefined;
+  hiddenThreads?: ReadonlySet<string> | undefined;
   threadActions?: { archive: (task: AgentTask) => void; remove: (task: AgentTask) => void } | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
@@ -287,7 +289,9 @@ export function TasksView(props: TasksViewProps) {
   const agentOf = (id: string) => props.agents.find((agent) => agent.id === id);
 
   const tasks = createMemo<AgentTask[]>(() => {
-    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks ?? []);
+    const listed = props.agents
+      .flatMap((agent) => state.snapshots[agent.id]?.tasks ?? [])
+      .filter((entry) => !props.hiddenThreads?.has(entry.id));
     return state.pending ? [state.pending, ...listed] : listed;
   });
   const taskOf = (taskId: string) => tasks().find((task) => task.id === taskId);
@@ -707,7 +711,6 @@ export function TasksView(props: TasksViewProps) {
   });
 
   function waitOf(task: AgentTask): AgentTaskWait {
-    if (task.state !== "running") return undefined;
     if (taskApproval(task, props.approvals)) return "approval";
     return props.waitsForAnswer?.(task) ? "answer" : undefined;
   }
@@ -798,6 +801,7 @@ export function TasksView(props: TasksViewProps) {
             task={hosted()}
             title={task()?.title ?? ""}
             wait={wait()}
+            canChange={props.canChangeThread?.(task()?.agentId ?? "") !== false}
             onArchive={
               props.threadActions
                 ? () => {
@@ -936,8 +940,9 @@ export function TasksView(props: TasksViewProps) {
           draft.took = null;
         })
       }
-      selectedId={state.selectedId}
+      selectedId={state.selectedId && props.hiddenThreads?.has(state.selectedId) ? null : state.selectedId}
       waitOf={waitOf}
+      canChangeThread={props.canChangeThread}
       onArchiveThread={props.threadActions?.archive}
       onDeleteThread={props.threadActions?.remove}
       onRestoreThread={(task) =>

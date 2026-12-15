@@ -595,7 +595,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       waitsFor: (task) => taskWaitsFor(task, waits),
       unread: (task) => agentTasks.unreadCount(task),
     });
-    const safe = agentTasks.safeActions();
+    const safe = agentTasks.canChat(agentId) && agentTasks.safeActions();
     return {
       activeId: agentThreads.activeId(agentId),
       threads: lists.threads.slice(0, AGENT_DOCK_LIMITS.threads),
