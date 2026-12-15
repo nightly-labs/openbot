@@ -226,8 +226,8 @@ HostState outage, with the object source on.
 ### Ticket in the session start
 
 A client that starts a new remote session can get its first ticket in the same request. The Worker
-setting `SESSION_START_TICKET` turns it on (`on`). It is `off` in the production `vars` of
-`apps/auth-api/wrangler.jsonc` and `on` in `env.test`.
+setting `SESSION_START_TICKET` turns it on (`on`). It is not set in the production `vars` of
+`apps/auth-api/wrangler.jsonc` (off) and is `on` in `env.test`.
 
 - `POST /v2/remote/sessions/` and `POST /api/browser/v2/remote/sessions/` take an optional
   `clientPublicKey`. When the setting is `on` and the key is text, the response adds
@@ -331,7 +331,7 @@ With `HOST_LIST_COPY_MODE` set to `on`, the route asks the `AccountLive` object 
 object keeps the last list of its user in memory. It reads D1 again only when:
 
 - it has no copy (a new or evicted object),
-- the copy is 45 s old or older (`HOST_LIST_COPY_MAX_AGE_MS`),
+- the copy is 120 s old or older (`HOST_LIST_COPY_MAX_AGE_MS`; 45 s until 2026-12-15),
 - the request bookmark is newer than the bookmark of the copy, so a list after a change that the
   client made shows that change,
 - the user ID or the email is different (the email selects the incoming owner transfers).
@@ -355,8 +355,8 @@ Changes that delete the copy:
   accept, a join by company sign-in and a membership change notify only the member whose list
   changes, so they do not notify each member of the host.
 
-Revoke rule: a removed member must lose the host in 60 s or less. A removal sends a notice, so the
-next list does not show the host. When the notice does not arrive, the copy is too old after 45 s
+Revoke rule: a removed member must lose the host in 130 s or less. A removal sends a notice, so the
+next list does not show the host. When the notice does not arrive, the copy is too old after 120 s
 and the next list reads D1.
 
 Failures: when the call to the object fails (for example, the binding is not there), the route reads
@@ -377,7 +377,7 @@ E2E: `apps/auth-api/scripts/host-list-copy-e2e.ts` (`bun run test:host-list-copy
 off, each list reads D1. With the mode on, the body is the same, and 5 repeated lists make 0 D1
 queries in the Worker and in the object. A new host, a key handover, an owner transfer (new,
 cancelled and accepted) and a member removal each show in the next list. A removal with no notice
-shows in 60 s or less (46 s in the run). The report is in `.openbot-build/host-list-copy-e2e/`.
+stays more than 100 s and shows in 130 s or less. The report is in `.openbot-build/host-list-copy-e2e/`.
 
 ## Host presence
 

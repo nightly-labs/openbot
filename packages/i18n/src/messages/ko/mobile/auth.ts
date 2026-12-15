@@ -39,6 +39,12 @@ export const messages = {
   "mobile.auth.email.send": "코드 보내기",
   "mobile.auth.email.sending": "코드를 보내는 중…",
   "mobile.auth.email.tryAgainIn": "{time} 후 다시 시도",
+  "mobile.auth.email.tryAgainInHours": { other: "{count}시간 후 다시 시도" },
+  "mobile.auth.email.tryAgainInDays": { other: "{count}일 후 다시 시도" },
+  "mobile.auth.email.humanCheck": "사람인지 확인",
+  "mobile.auth.email.humanCheckHint":
+    "코드가 오지 않았나요? 스팸 폴더를 확인하세요. 또는 간단한 확인을 완료하고 코드를 하나 더 받으세요.",
+  "mobile.auth.email.spamHint": "코드를 받지 못했나요? 스팸 또는 정크 폴더를 확인하세요.",
   "mobile.auth.email.checkDelivery": "전송 확인",
   "mobile.auth.email.checkAgainIn": "{time} 후 다시 확인",
   "mobile.auth.email.codeTitle": "받은 편지함을 확인하세요",

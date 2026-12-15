@@ -1731,7 +1731,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       channelThread: (threadId) => this.channels.store.channelForThread(threadId) !== null,
       branchThread: (threadId) => this.#tasks.isBranchThread(threadId),
       importedHistory: (threadId) => store.database.threadHasEvent(threadId, HISTORY_IMPORTED_EVENT),
-      routineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
       ...(approvalAutomation === undefined
         ? {}
         : { asksFirst: (agentId: string) => !approvalAutomation.autoApproves(agentId) }),

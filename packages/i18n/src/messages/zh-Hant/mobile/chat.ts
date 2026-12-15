@@ -591,6 +591,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "顯示此輪的每個想法",
   "mobile.chat.thinking.empty": "此輪沒有可顯示的想法。",
   "mobile.chat.thinking.latest": "最新",
+  "mobile.chat.thinking.showError": "顯示錯誤",
+  "mobile.chat.thinking.hideError": "隱藏錯誤",
   "mobile.chat.history.loadingOlder": "更早的訊息載入中…",
   "mobile.chat.history.connecting": "伺服器連線中",
   "mobile.chat.history.loading": "正在載入聊天曆史",

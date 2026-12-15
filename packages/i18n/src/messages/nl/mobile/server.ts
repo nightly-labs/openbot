@@ -1993,7 +1993,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
   "mobile.server.googleApps.limitOff":
-    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+    "Geen limiet. Aanroepen naar Google-apps gebruiken credits tot er geen meer over zijn.",
   "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

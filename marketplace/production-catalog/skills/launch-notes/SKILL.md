@@ -57,7 +57,9 @@ description: "Write release notes from merged work, with a launch checklist that
 - <change> — affects: <who> — action: <step or "to confirm">
 
 ## Launch checklist
+
 | Item | Owner | Due | Acceptance check | Status |
+| --- | --- | --- | --- | --- |
 | Pricing page updated | unassigned | to agree | New price shows on the pricing page | Planned |
 
 ## Not in this release

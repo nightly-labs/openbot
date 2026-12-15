@@ -607,6 +607,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "このターンの各思考を表示します",
   "mobile.chat.thinking.empty": "このターンに表示できる思考はありません。",
   "mobile.chat.thinking.latest": "最新",
+  "mobile.chat.thinking.showError": "エラーを表示",
+  "mobile.chat.thinking.hideError": "エラーを隠す",
   "mobile.chat.history.loadingOlder": "以前のメッセージを読み込み中…",
   "mobile.chat.history.connecting": "サーバーに接続中",
   "mobile.chat.history.loading": "チャット履歴を読み込み中",

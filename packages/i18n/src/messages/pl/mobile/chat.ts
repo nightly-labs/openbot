@@ -715,6 +715,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "Pokazuje każdą myśl tej tury",
   "mobile.chat.thinking.empty": "Brak myśli do pokazania dla tej tury.",
   "mobile.chat.thinking.latest": "Najnowsze",
+  "mobile.chat.thinking.showError": "Pokaż błąd",
+  "mobile.chat.thinking.hideError": "Ukryj błąd",
   "mobile.chat.history.loadingOlder": "Wczytywanie starszych wiadomości…",
   "mobile.chat.history.connecting": "Łączenie z serwerem",
   "mobile.chat.history.loading": "Wczytywanie historii czatu",

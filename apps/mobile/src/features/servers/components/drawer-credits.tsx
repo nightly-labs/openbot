@@ -1,10 +1,11 @@
+import { hasSingleCreditBalance, primaryCreditServer } from "@openbot/contracts/credits";
 import type { Href } from "expo-router";
 import { Typography } from "heroui-native";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { CreditStar } from "@/features/settings/components/credit-star";
-import { useCreditsState } from "@/features/settings/model/credits";
+import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -22,7 +23,8 @@ interface DrawerCreditsProps {
 }
 
 export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) {
-  const { t, format } = useText();
+  const text = useText();
+  const { t, format } = text;
   const credits = useCreditsState();
   const { refetch, dataUpdatedAt } = credits;
   const fill = String(useCSSVariable("--openbot-credit-star-fill"));
@@ -36,16 +38,21 @@ export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) 
   if (!showsPersonal && !wallet) return null;
   const personal = format.number(state.balance);
   const serverAmount = wallet ? format.number(wallet.balance) : "";
-  const accessibilityLabel = !wallet
-    ? t("mobile.server.drawer.credits.labelPersonal", { personal })
-    : showsPersonal
-      ? t("mobile.server.drawer.credits.label", { personal, server: serverAmount, name: wallet.name })
-      : t("mobile.server.drawer.credits.labelServer", { server: serverAmount, name: wallet.name });
+  const single = showsPersonal && hasSingleCreditBalance(state) && (!server || Boolean(wallet));
+  const balance = primaryCreditServer(state)?.balance ?? state.balance;
+  const elsewhere = showsPersonal && !wallet?.balance ? serverCreditHint(state, text) : undefined;
+  const accessibilityLabel = single
+    ? t("mobile.settings.credits.amount", { count: balance, amount: format.number(balance) })
+    : !wallet
+      ? t("mobile.server.drawer.credits.labelPersonal", { personal })
+      : showsPersonal
+        ? t("mobile.server.drawer.credits.label", { personal, server: serverAmount, name: wallet.name })
+        : t("mobile.server.drawer.credits.labelServer", { server: serverAmount, name: wallet.name });
   return (
     <View className="ml-3">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={elsewhere ? [accessibilityLabel, elsewhere].join(". ") : accessibilityLabel}
         accessibilityHint={t("mobile.server.drawer.credits.hint")}
         className="pt-3 pb-1"
         hitSlop={4}
@@ -69,7 +76,7 @@ export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) 
                 flex: wallet.balance,
                 minWidth: MIN_SHARE_WIDTH,
                 backgroundColor: fill,
-                opacity: showsPersonal ? SERVER_SHARE_OPACITY : 1,
+                opacity: showsPersonal && !single ? SERVER_SHARE_OPACITY : 1,
               }}
             />
           ) : null}
@@ -78,10 +85,10 @@ export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) 
           <CreditStar size={14} />
           {showsPersonal ? (
             <Typography.Paragraph className="font-medium" numberOfLines={1} style={typeScale.small}>
-              {t("mobile.server.drawer.credits.yours", { amount: personal })}
+              {single ? accessibilityLabel : t("mobile.server.drawer.credits.yours", { amount: personal })}
             </Typography.Paragraph>
           ) : null}
-          {wallet ? (
+          {wallet && !single ? (
             <Typography.Paragraph
               className={showsPersonal ? "ml-auto min-w-0 shrink text-text-secondary" : "min-w-0 shrink font-medium"}
               numberOfLines={1}
@@ -91,6 +98,11 @@ export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) 
             </Typography.Paragraph>
           ) : null}
         </View>
+        {elsewhere ? (
+          <Typography.Paragraph className="mt-1 text-text-secondary" numberOfLines={2} style={typeScale.small}>
+            {elsewhere}
+          </Typography.Paragraph>
+        ) : null}
       </Pressable>
     </View>
   );
