@@ -75,10 +75,10 @@ async function readAndroidSystemFix(): Promise<LocationFix | null> {
   const next = await import("expo-location/next").catch(() => null);
   if (!next) return null;
   next.Location.setLocationProvider(next.LocationProvider.Android());
-  const position = await next.Location.getPosition({
-    maxCachedAge: LAST_KNOWN_MAX_AGE / 1000,
-    timeout: FIX_TIMEOUT / 1000,
-  });
+  const position = await withTimeout(
+    next.Location.getPosition({ maxCachedAge: LAST_KNOWN_MAX_AGE / 1000, timeout: FIX_TIMEOUT / 1000 }),
+    FIX_TIMEOUT,
+  );
   if (!position || Date.now() - position.timestamp > LAST_KNOWN_MAX_AGE) return null;
   return {
     latitude: position.coordinates.latitude,
