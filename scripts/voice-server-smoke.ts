@@ -174,16 +174,27 @@ async function checkReadRepliesTurnedOn(page: Page) {
     "the Reply voice card says that the server reads replies aloud",
     (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 1,
   );
-  if (readRepliesBefore !== false) return;
+  if (readRepliesBefore !== false) {
+    skipped.push(
+      "Read replies aloud turn-on, turn-off and Edit: Read replies aloud was already on before the server was saved.",
+    );
+    return;
+  }
   await page.getByRole("tabpanel").getByText(t("settings.voice.speech.readReplies.title"), { exact: true }).click();
   const turnedOff = await waitFor(
     () => readReplies(page),
     (value) => !value,
   );
-  await voiceNote(page, "settings.voice.speech.serverVoice").waitFor();
+  const serverVoiceShown = await voiceNote(page, "settings.voice.speech.serverVoice")
+    .waitFor()
+    .then(
+      () => true,
+      () => false,
+    );
   check(
     "with Read replies aloud off, the Reply voice card no longer says that replies are read aloud",
-    !turnedOff && (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 0,
+    !turnedOff && serverVoiceShown && (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 0,
+    { turnedOff, serverVoiceShown },
   );
 }
 
