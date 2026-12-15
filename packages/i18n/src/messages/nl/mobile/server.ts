@@ -1190,11 +1190,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Toegevoegd",
   "mobile.server.connectors.whatsapp.requestsTitle": "Verzoeken voor {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf.",
+    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf. Als je een verzoek weigert, kan de persoon opnieuw schrijven en een nieuwe code krijgen.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Geen verzoeken.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Goedkeuren",
   "mobile.server.connectors.whatsapp.deny": "Weigeren",
+  "mobile.server.connectors.whatsapp.denied": "Verzoek van {name} geweigerd",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Als deze persoon opnieuw schrijft, verschijnt hier een nieuw verzoek.",
   "mobile.server.settings.providers": "Aanbieders",
   "mobile.server.settings.providersConnected": { one: "{count} verbonden", other: "{count} verbonden" },
   "mobile.server.providers.description": "De AI-aanbieders van de computer waarop deze server draait.",

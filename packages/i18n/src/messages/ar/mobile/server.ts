@@ -1527,11 +1527,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "تمت الإضافة",
   "mobile.server.connectors.whatsapp.requestsTitle": "طلبات {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه.",
+    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه. إذا رفضت طلبًا، يمكن للشخص أن يكتب مرة أخرى ليحصل على رمز جديد.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "لا توجد طلبات.",
   "mobile.server.connectors.whatsapp.requestDetail": "الرمز {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "موافقة",
   "mobile.server.connectors.whatsapp.deny": "رفض",
+  "mobile.server.connectors.whatsapp.denied": "تم رفض طلب {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "إذا كتب هذا الشخص مرة أخرى، فسيظهر هنا طلب جديد.",
   "mobile.server.settings.providers": "المزوّدون",
   "mobile.server.settings.providersConnected": {
     zero: "لا مزوّدين متصلين",

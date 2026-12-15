@@ -1331,11 +1331,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Добавлена",
   "mobile.server.connectors.whatsapp.requestsTitle": "Запросы на {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код.",
+    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код. Если вы отклоните запрос, человек может написать снова и получить новый код.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Запросов нет.",
   "mobile.server.connectors.whatsapp.requestDetail": "Код {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Одобрить",
   "mobile.server.connectors.whatsapp.deny": "Отклонить",
+  "mobile.server.connectors.whatsapp.denied": "Запрос от {name} отклонён",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Если этот человек напишет снова, здесь появится новый запрос.",
   "mobile.server.settings.providers": "Провайдеры",
   "mobile.server.settings.providersConnected": {
     one: "{count} подключён",
