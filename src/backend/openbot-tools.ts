@@ -121,17 +121,17 @@ const VISUAL_PAGE_ACTIONS = [
 
 const userComputerToolShape = {
   action: z.enum(USER_COMPUTER_ACTIONS),
-  machine: z.string().optional().describe("Computer name, if they share more than one."),
-  command: z.string().optional().describe("run: the shell command."),
+  machine: z.string().optional().describe("Computer name, if several."),
+  command: z.string().optional(),
   cwd: z.string().optional().describe("run: working folder; default home."),
   timeoutMs: z.number().int().optional().describe("run: 1000-600000; default 120000."),
   path: z.string().optional().describe("File or folder; ~ is home."),
-  text: z.string().optional().describe("write_file: the text."),
+  text: z.string().optional(),
   append: z.boolean().optional().describe("write_file: add at the end."),
   target: z.string().optional().describe("open: a URL or path."),
   name: z.string().optional().describe("rename_machine: the new name."),
-  tool: z.string().optional().describe("computer_use: the Computer Use tool; computer_tools: one tool's schema."),
-  arguments: z.object({}).catchall(z.unknown()).optional().describe("computer_use: the tool's arguments."),
+  tool: z.string().optional(),
+  arguments: z.unknown().optional(),
 };
 
 export const htmlRenderToolSchema = z.object({
@@ -458,7 +458,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: USER_COMPUTER_TOOL,
     description:
-      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers, and use Computer Use (mouse, keyboard, windows) where it is on. They may approve each action.",
+      "Act on the shared computer of the person who sent this message (not the one that runs you): run commands, read, write or list files, open URLs, take screenshots, list or rename their computers. They may approve each action.",
     shape: userComputerToolShape,
   },
   {
