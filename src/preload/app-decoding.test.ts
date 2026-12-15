@@ -352,6 +352,19 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       issue: { code: "invalid_email", message: "Enter a valid email address.", suggestion: "ada@gmail.com" },
     } satisfies CentralAuthState,
   ],
+  [
+    "account error with a human check link",
+    decodeCentralAuthState,
+    {
+      status: "error",
+      issue: {
+        code: "rate_limited",
+        message: "Wait.",
+        retryAfterSeconds: 3_600,
+        humanCheckUrl: "https://openbot.run/human-check#t=token",
+      },
+    } satisfies CentralAuthState,
+  ],
   ["Mobile Connect ticket", decodeMobileConnectTicket, { qrData: "openbot://mobile-connect", expiresAt: 1 }],
   [
     "connected devices",
@@ -704,6 +717,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
       status: "signed_in",
       user: { id: "user-1", email: "user@example.com", name: null, avatarUrl: null, chatColor: "red;x:url(a)" },
     },
+  ],
+  [
+    "a human check link that is not a web address",
+    decodeCentralAuthState,
+    { status: "error", issue: { code: "rate_limited", message: "Wait.", humanCheckUrl: "javascript:alert(1)" } },
   ],
   ["a model list with an empty id", decodeDiscoverModelsResult, { models: [{ id: "" }] }],
   [
