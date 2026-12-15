@@ -147,10 +147,10 @@ function hasLoginHost(website: string, host: string | undefined): boolean {
   return host !== undefined && websiteAddresses(website).some((address) => loginHost(address) === host);
 }
 
-function sharesAddress(left: string, right: string): boolean {
-  const rights = websiteAddresses(right);
-  return websiteAddresses(left).some((address) =>
-    rights.some((other) => hasLoginHost(address, loginHost(other)) && sameScheme(address, other)),
+function coversAddresses(website: string, wanted: string): boolean {
+  const addresses = websiteAddresses(website);
+  return websiteAddresses(wanted).every((other) =>
+    addresses.some((address) => hasLoginHost(address, loginHost(other)) && sameScheme(address, other)),
   );
 }
 
@@ -339,7 +339,7 @@ function sameLoginEdits(
   if (host === undefined) return [];
   const { username, notes, password, twoStepKey, agents } = input;
   return record.logins
-    .filter((login) => allows(login) && login.username === username && sharesAddress(login.website, input.website))
+    .filter((login) => allows(login) && login.username === username && coversAddresses(login.website, input.website))
     .map((login, index) => ({
       kind: "login",
       id: login.id,

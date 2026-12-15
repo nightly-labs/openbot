@@ -19,6 +19,7 @@ const APP_FIRST_PASSWORD = "e2e-app-first-password-6e12";
 const PATH_FIRST_PASSWORD = "e2e-path-first-password-0a9d";
 const SINGLE_PASSWORD = "e2e-single-password-73c5";
 const TYPED_PASSWORD = "e2e-typed-password-4f80";
+const LIST_SAVE_PASSWORD = "e2e-list-save-password-1d6b";
 const HEADER = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp";
 const CSV = [
   HEADER,
@@ -155,6 +156,26 @@ try {
     assert.equal(after.length, 1);
     assert.equal(await passwordFor(after[0]?.id ?? "", "https://first.example.dev"), TYPED_PASSWORD);
     return { created: saved.created, changed: saved.changed };
+  });
+
+  await step("a saved list with an address that no login has makes a new login", async () => {
+    const before = (await loginsFor("https://single.example.ca")) ?? [];
+    await Effect.runPromise(
+      vault.save({
+        kind: "login",
+        id: null,
+        website: "https://single.example.ca,https://another.example.pl",
+        username: "single-user",
+        notes: "",
+        password: LIST_SAVE_PASSWORD,
+      }),
+    );
+    const another = (await loginsFor("https://another.example.pl")) ?? [];
+    assert.equal(another.length, 1);
+    assert.equal(await passwordFor(another[0]?.id ?? "", "https://another.example.pl"), LIST_SAVE_PASSWORD);
+    const after = (await loginsFor("https://single.example.ca")) ?? [];
+    assert.equal(after.length, before.length + 1);
+    for (const login of before) assert.equal(await passwordFor(login.id, "https://single.example.ca"), SINGLE_PASSWORD);
   });
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);
