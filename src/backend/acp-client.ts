@@ -565,6 +565,14 @@ function ownReplyQuiet(turn: AcpTurn): boolean {
   return [...turn.toolItems.values()].every((item) => item.toolKind === "execute");
 }
 
+function hasAnswerText(turn: AcpTurn): boolean {
+  if (turn.text.trim()) return true;
+  const thoughtIds = `${turn.id}:thought`;
+  return turn.messages.some(
+    (item) => item.type === "agentMessage" && !item.id?.startsWith(thoughtIds) && (item.text ?? "").trim() !== "",
+  );
+}
+
 function markAnswered(turn: AcpTurn): void {
   turn.answered = true;
   endAnswerWait(turn);
@@ -3951,6 +3959,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const event = text === null ? undefined : turn.eventReplies.find(({ reply }) => reply === text);
     if (!event) return false;
     turn.eventReplies.splice(turn.eventReplies.indexOf(event), 1);
+    if (event.skippedAfterAnswer && hasAnswerText(turn)) {
+      logger.info("An ACP agent reported an empty last step after it answered; the turn completes.", {
+        provider: this.provider,
+        turnId: turn.id,
+      });
+      return true;
+    }
     if (event.failure === null) {
       turn.retrying = "model";
       turn.eventRetries += 1;
@@ -3976,7 +3991,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const event = this.#flavor.replyEvent?.(message.method, message.params);
     const turn = event ? this.#threads.get(event.sessionId)?.activeTurn : undefined;
     if (!event || !turn || turn.completing || turn.stopped) return;
-    turn.eventReplies.push({ reply: event.reply, failure: event.failure });
+    turn.eventReplies.push({
+      reply: event.reply,
+      failure: event.failure,
+      ...(event.skippedAfterAnswer ? { skippedAfterAnswer: true } : {}),
+    });
   }
 
   #notePermissionRequest(permissionRequests: PermissionRequestCalls, id: unknown, params: DynamicRecord): void {
