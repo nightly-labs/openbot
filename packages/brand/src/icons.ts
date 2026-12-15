@@ -50,6 +50,10 @@ export const ArrowDownWideNarrow: readonly IconShape[] = [
   ["path", { "data-icon-motion": "message", d: "M10 12h4" }],
 ];
 export const ArrowLeft: readonly IconShape[] = [["path", { "data-icon-motion": "left", d: "M17 10H3m6-6-6 6 6 6" }]];
+export const ArrowLeftToLine: readonly IconShape[] = [
+  ["path", { d: "M3 3v14" }],
+  ["path", { "data-icon-motion": "left", d: "M18 10H7m5-5-5 5 5 5" }],
+];
 export const ArrowLeftRight: readonly IconShape[] = [
   ["path", { "data-icon-motion": "right", d: "M2 6.5h15L13 2.5" }],
   ["path", { "data-icon-motion": "left", d: "M18 13.5H3l4 4" }],

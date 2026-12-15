@@ -54,6 +54,7 @@ import {
   type SidePanelPaneDrag,
   setCarriedPaneTab,
 } from "./pane-tab-drag";
+import { TabCloseMenu } from "./threads/TabCloseMenu";
 import { ThreadStatusText, ThreadTabIcon, threadAttention } from "./threads/ThreadStatusMark";
 import { ThreadTabGhost } from "./threads/ThreadTabGhost";
 import { carriedThreadTab, setCarriedThreadTab, swallowNextClick } from "./threads/thread-tab-drag";
@@ -419,6 +420,13 @@ interface TabEntry {
 
 type MenuTab = { pane: SidePanelPane } | { thread: string } | { file: string } | { page: string };
 
+function menuTabKey(tab: MenuTab): string {
+  if ("pane" in tab) return `pane:${tab.pane}`;
+  if ("thread" in tab) return `thread:${tab.thread}`;
+  if ("page" in tab) return `page:${tab.page}`;
+  return `file:${tab.file}`;
+}
+
 function tabAt(target: EventTarget | null): MenuTab | null {
   const tab = target instanceof Element ? target.closest<HTMLElement>(".side-panel-tab") : null;
   const pane = tab?.dataset.value;
@@ -479,13 +487,54 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
     return pane && hasPaneActions(pane) ? pane : undefined;
   };
   const threadRemovable = () => props.threads?.onArchive !== undefined || props.threads?.onDelete !== undefined;
-  const closeMenuTab = () => {
-    const tab = liveMenuTab();
-    if (!tab) return;
+  const rowTabs = (): MenuTab[] => {
+    const pages = props.browsers?.items ?? [];
+    return [
+      ...props.panes.flatMap((pane): MenuTab[] =>
+        pane === "browser" && pages.length > 0 ? pages.map((page) => ({ page: page.id })) : [{ pane }],
+      ),
+      ...(props.threads?.items ?? []).map((thread) => ({ thread: thread.id })),
+      ...(props.files?.items ?? []).map((file) => ({ file: file.key })),
+    ];
+  };
+  const selectedTab = (): MenuTab | null => {
+    if (props.threads?.selectedId) return { thread: props.threads.selectedId };
+    if (props.files?.selectedKey) return { file: props.files.selectedKey };
+    if (props.browsers?.selectedId) return { page: props.browsers.selectedId };
+    return props.selected ? { pane: props.selected } : null;
+  };
+  const selectTab = (tab: MenuTab) => {
+    if ("pane" in tab) props.onSelect(tab.pane);
+    else if ("thread" in tab) props.threads?.onSelect(tab.thread);
+    else if ("page" in tab) props.browsers?.onSelect(tab.page);
+    else props.files?.onSelect(tab.file);
+  };
+  const closeTab = (tab: MenuTab) => {
     if ("pane" in tab) props.onClose(tab.pane);
     else if ("thread" in tab) props.threads?.onClose(tab.thread);
     else if ("page" in tab) props.browsers?.onClose(tab.page);
     else props.files?.onClose(tab.file);
+  };
+  const menuTabIndex = () => {
+    const tab = liveMenuTab();
+    return tab ? rowTabs().findIndex((entry) => menuTabKey(entry) === menuTabKey(tab)) : -1;
+  };
+  const closeMenuTab = () => {
+    const tab = liveMenuTab();
+    if (tab) closeTab(tab);
+  };
+  const closeRowTabsExcept = (keep: (index: number) => boolean) => {
+    const tab = liveMenuTab();
+    const index = menuTabIndex();
+    if (!tab || index < 0) return;
+    const closing = rowTabs().filter((_, at) => !keep(at));
+    const closingKeys = new Set(closing.map(menuTabKey));
+    const selected = selectedTab();
+    const pages = props.browsers?.items ?? [];
+    const closesBrowser = pages.length > 0 && pages.every((page) => closingKeys.has(menuTabKey({ page: page.id })));
+    if (!selected || closingKeys.has(menuTabKey(selected))) flush(() => selectTab(tab));
+    for (const entry of closing) flush(() => closeTab(entry));
+    if (closesBrowser) flush(() => props.onClose("browser"));
   };
   const returnFocus = (event: Event) => {
     const back = menuReturn?.focus?.isConnected
@@ -550,10 +599,17 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
             )}
           </Show>
           <Show when={liveMenuTab()}>
-            <ContextMenu.Item class="side-panel-menu-item" onSelect={closeMenuTab}>
-              <X aria-hidden="true" />
-              {t("conversation.threads.closeTab")}
-            </ContextMenu.Item>
+            <TabCloseMenu
+              nested={menuThread() !== undefined || actionMenuPane() !== undefined}
+              itemClass="side-panel-menu-item"
+              onClose={closeMenuTab}
+              onCloseOthers={() => closeRowTabsExcept((at) => at === menuTabIndex())}
+              onCloseLeft={() => closeRowTabsExcept((at) => at >= menuTabIndex())}
+              onCloseRight={() => closeRowTabsExcept((at) => at <= menuTabIndex())}
+              hasOthers={rowTabs().length > 1}
+              hasLeft={menuTabIndex() > 0}
+              hasRight={menuTabIndex() >= 0 && menuTabIndex() < rowTabs().length - 1}
+            />
           </Show>
           <Show when={threadRemovable() && menuThreadItem()}>
             {(thread) => (

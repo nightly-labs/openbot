@@ -659,6 +659,10 @@ export function createWorkflowsController(
     },
     onClose: (workflowId) => closeTabs((id) => id !== workflowId, workflowId),
     onCloseOthers: (workflowId) => closeTabs((id) => id === workflowId, workflowId),
+    onCloseLeft: (workflowId) => {
+      const index = shownTabs().indexOf(workflowId);
+      closeTabs((_, at) => at >= index, workflowId);
+    },
     onCloseRight: (workflowId) => {
       const index = shownTabs().indexOf(workflowId);
       closeTabs((_, at) => at <= index, workflowId);

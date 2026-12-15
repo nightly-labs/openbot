@@ -9,6 +9,7 @@ export interface WorkflowCanvasTabs {
   ids: readonly string[];
   onClose: (workflowId: string) => void;
   onCloseOthers: (workflowId: string) => void;
+  onCloseLeft: (workflowId: string) => void;
   onCloseRight: (workflowId: string) => void;
   onMove: (workflowId: string, index: number) => void;
 }
@@ -52,6 +53,7 @@ export function WorkflowTabs(props: {
         onNew={props.onNew}
         onClose={(id) => props.control?.onClose(id)}
         onCloseOthers={(id) => props.control?.onCloseOthers(id)}
+        onCloseToTheLeft={(id) => props.control?.onCloseLeft(id)}
         onCloseToTheRight={(id) => props.control?.onCloseRight(id)}
         onMove={(id, index) => props.control?.onMove(id, index)}
         onRestore={props.onOpen}
