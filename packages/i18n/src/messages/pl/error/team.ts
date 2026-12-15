@@ -51,6 +51,8 @@ export const messages = {
   "error.team.routeNotFound": "Nie znaleziono ścieżki.",
   "error.team.requestFailed": "Żądanie nie powiodło się.",
   "error.team.tooManySignInAttempts": "Zbyt wiele prób logowania. Spróbuj ponownie później.",
+  "error.team.newAddressSignInLimit":
+    "Ten adres e-mail nie ma jeszcze konta OpenBot, więc dostaje tylko kilka kodów logowania. Spróbuj ponownie później.",
   "error.team.clientUpdateRequired": "Zaktualizuj tego klienta OpenBot przed połączeniem z tym hostem.",
   "error.team.hostUpdateRequired": "Zaktualizuj OpenBot na hoście przed połączeniem.",
   "error.team.serverSafeMode": "Ten serwer działa w trybie awaryjnym, ponieważ OpenBot się na nim nie uruchamia.",
@@ -160,6 +162,7 @@ export const messages = {
     "To połączenie nie obsługuje rozmiaru kompaktowania dla tego dostawcy.",
   "error.team.cacheExpiryCompactionUnsupported":
     "To połączenie nie obsługuje kompaktowania przed wygaśnięciem pamięci podręcznej.",
+  "error.team.backgroundCompactionUnsupported": "To połączenie nie obsługuje kompaktowania w tle.",
   "error.team.promptSuggestionsUnsupported": "To połączenie nie obsługuje sugestii następnej wiadomości.",
   "error.team.mediaApprovalCreditsUnsupported": "To połączenie nie obsługuje progu zatwierdzania kredytów.",
   "error.team.mediaApprovalCreditsInvalid": "Wpisz liczbę całkowitą kredytów od 0 do 100 000.",

@@ -138,6 +138,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} บนเซิร์ฟเวอร์นี้",
   "mobile.server.drawer.credits.label": "เครดิต: {personal} ของคุณ, {server} บน {name}",
   "mobile.server.drawer.credits.labelPersonal": "เครดิต: {personal} ของคุณ",
+  "mobile.server.drawer.credits.labelServer": "เครดิต: {server} บน {name}",
   "mobile.server.drawer.credits.hint": "เปิดเครดิตของคุณและเครดิตของเซิร์ฟเวอร์ของคุณ",
   "mobile.server.drawer.close": "ปิดลิ้นชักเซิร์ฟเวอร์",
   "mobile.server.invite.noExpiry": "{role} · ไม่มีวันหมดอายุ",
@@ -1415,9 +1416,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
+  "mobile.server.providers.backgroundCompaction": "บีบอัดเบื้องหลัง",
+  "mobile.server.providers.backgroundCompactionHint":
+    "เอเจนต์ Claude และ Pi จะเตรียมการบีบอัดระหว่างทำงาน แชทที่ยาวจึงไม่ต้องรอ การบีบอัดที่เตรียมไว้แต่ละครั้งคือการเรียกโมเดลเพิ่มอีกหนึ่งครั้ง",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดเบื้องหลังของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.promptSuggestions": "แนะนำข้อความถัดไป",
   "mobile.server.providers.promptSuggestionsHint":
-    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+    "หลังจากเอเจนต์ตอบ ช่องพิมพ์อาจแสดงข้อความถัดไปที่แนะนำ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
   "mobile.server.providers.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":
@@ -1784,7 +1789,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "บนโฮสต์ Docker ให้ดึงอิมเมจ OpenBot ใหม่และสร้างคอนเทนเนอร์อีกครั้งด้วยวอลุ่มข้อมูลเดิม ให้รองานที่กำลังทำให้เสร็จก่อน เก็บวอลุ่มเดิมไว้เพื่อรักษาข้อมูลของคุณ",
   "mobile.server.update.path.manual":
-    "การติดตั้งนี้แทนที่ตัวเองไม่ได้ ขอให้ผู้ดูแลโฮสต์ติดตั้งรุ่นที่เข้ากันได้จาก github.com/nightly-labs/openbot/releases เก็บข้อมูล OpenBot เดิมไว้",
+    "การติดตั้งนี้แทนที่ตัวเองไม่ได้ ขอให้ผู้ดูแลโฮสต์ติดตั้งรุ่นที่เข้ากันได้จาก github.com/openbot-hub/openbot/releases เก็บข้อมูล OpenBot เดิมไว้",
   "mobile.server.update.path.unavailable": "นี่คือบิลด์สำหรับพัฒนา ใช้ OpenBot รุ่นที่ติดตั้งแล้วเพื่อตรวจหาอัปเดต",
   "mobile.server.update.check": "ตรวจหาอัปเดต",
   "mobile.server.update.start": "อัปเดตเมื่อว่าง",
@@ -2157,7 +2162,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "ขีดจำกัด",
   "mobile.server.googleApps.creditsUnit": "เครดิต",
   "mobile.server.googleApps.limitOn": "เมื่อเซิร์ฟเวอร์ใช้ {limit} ในหนึ่งเดือน การเรียกใช้แอป Google จะหยุดจนถึง {date}",
-  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตของเซิร์ฟเวอร์จนกว่าเครดิตจะหมด",
+  "mobile.server.googleApps.limitOff": "ไม่มีขีดจำกัด การเรียกใช้แอป Google ใช้เครดิตจนกว่าเครดิตจะหมด",
   "mobile.server.googleApps.limitInvalid": "พิมพ์จำนวนเต็มตั้งแต่ 0 ถึง {max}",
   "mobile.server.googleApps.appsSection": "ตามแอป",
   "mobile.server.googleApps.app.gmail": "Gmail",

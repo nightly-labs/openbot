@@ -768,6 +768,7 @@ function recordingTruthSource(calls: SourceCalls): HostTruthSourceStore {
         calls.sessions.push(hostId);
         return { state: "missing" };
       }),
+    hostSessions: () => Effect.succeed(null),
     start: () => Effect.succeed({ state: "deleted" }),
     end: (input) =>
       Effect.sync(() => {
@@ -797,6 +798,8 @@ function truthOfHost(database: DatabaseSync): HostTruthStore {
     compare: () => Effect.void,
     readHost: () => Effect.succeed({ host, background: Effect.void }),
     forget: () => Effect.void,
+    acceptedCredential: () => Effect.succeed(null),
+    keepCredential: () => Effect.void,
   };
 }
 

@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "הנתיב לא נמצא.",
   "error.team.requestFailed": "הבקשה נכשלה.",
   "error.team.tooManySignInAttempts": "יותר מדי ניסיונות התחברות. אפשר לנסות שוב מאוחר יותר.",
+  "error.team.newAddressSignInLimit":
+    "לכתובת האימייל הזו עדיין אין חשבון OpenBot, ולכן היא מקבלת רק מעט קודי התחברות. אפשר לנסות שוב מאוחר יותר.",
   "error.team.clientUpdateRequired": "יש לעדכן את לקוח OpenBot הזה לפני ההתחברות למארח הזה.",
   "error.team.hostUpdateRequired": "יש לעדכן את OpenBot במארח לפני ההתחברות.",
   "error.team.serverSafeMode": "השרת הזה במצב בטוח כי OpenBot לא מופעל בו.",
@@ -154,6 +156,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של Claude.",
   "error.team.contextCompactionSizesUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של הספק הזה.",
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
+  "error.team.backgroundCompactionUnsupported": "החיבור הזה לא תומך בכיווץ ברקע.",
   "error.team.promptSuggestionsUnsupported": "החיבור הזה לא תומך בהצעות להודעה הבאה.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",

@@ -851,8 +851,10 @@ code.routine-webhook-secret {
   color: var(--openbot-text-primary);
 }
 
-:dir(rtl) .routine-calendar-header :is(svg[class~="lucide-chevron-left"], svg[class~="lucide-chevron-right"]),
-:dir(rtl) .routine-webhook-events-toggle > svg[class~="lucide-chevron-right"],
-:dir(rtl) svg[class~="lucide-chevron-right"].routine-webhook-disclosure-icon {
+:dir(rtl)
+  .routine-calendar-header
+  :is(svg[class~="openbot-icon-chevron-left"], svg[class~="openbot-icon-chevron-right"]),
+:dir(rtl) .routine-webhook-events-toggle > svg[class~="openbot-icon-chevron-right"],
+:dir(rtl) svg[class~="openbot-icon-chevron-right"].routine-webhook-disclosure-icon {
   transform: scaleX(-1);
 }

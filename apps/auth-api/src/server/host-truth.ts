@@ -10,7 +10,14 @@ import type {
   HostTruthSession,
   HostTruthSnapshot,
 } from "./host-truth-object";
-import { sendTruthCounts, type TruthCounterBindings, truthCounterDay, truthCounterStatement } from "./truth-counters";
+import {
+  sendTruthCounts,
+  TRUTH_COUNTER_SEND_MS,
+  type TruthCounterBindings,
+  truthCounterDay,
+  truthCounterSink,
+  truthCounterStatement,
+} from "./truth-counters";
 import {
   type TruthAnswerKey,
   type TruthLocalCache,
@@ -69,6 +76,8 @@ export interface HostTruthStore {
   compare(hostId: string, place: HostTruthPlace, expected: HostTruthExpected, now: number): Effect.Effect<void>;
   readHost(hostId: string, now: number): Effect.Effect<HostTruthLookup>;
   forget(hostIds: readonly string[], now: number): Effect.Effect<void>;
+  acceptedCredential(hostId: string, tokenHash: string, now: number): Effect.Effect<number | null>;
+  keepCredential(hostId: string, tokenHash: string, checkedAt: number): Effect.Effect<void>;
 }
 
 interface HostTruthTarget {
@@ -527,7 +536,8 @@ function flushReadCounts(target: HostTruthTarget, now: number): Effect.Effect<vo
 function countRead(target: HostTruthTarget, now: number, kinds: readonly string[]): Effect.Effect<void> {
   pendingCounts.flushedAt ??= now;
   for (const kind of kinds) pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  return now - pendingCounts.flushedAt >= HOST_TRUTH_COUNT_FLUSH_MS ? flushReadCounts(target, now) : Effect.void;
+  const flushMs = truthCounterSink(target.counters) ? TRUTH_COUNTER_SEND_MS : HOST_TRUTH_COUNT_FLUSH_MS;
+  return now - pendingCounts.flushedAt >= flushMs ? flushReadCounts(target, now) : Effect.void;
 }
 
 function claimRepair(hostId: string, now: number): boolean {
@@ -614,6 +624,23 @@ function askHost(
   );
 }
 
+function credentialKey(hostId: string, tokenHash: string): TruthAnswerKey {
+  return `credential:${hostId}:${tokenHash}`;
+}
+
+function acceptedCredential(
+  target: HostTruthTarget,
+  answers: TruthLocalCache,
+  hostId: string,
+  tokenHash: string,
+  now: number,
+): Effect.Effect<number | null> {
+  return answers.lookup<number>(credentialKey(hostId, tokenHash), now, [`host:${hostId}`]).pipe(
+    Effect.map((checkedAt) => (typeof checkedAt === "number" ? checkedAt : null)),
+    Effect.tap((checkedAt) => countRead(target, now, [checkedAt === null ? "credential.miss" : "credential.hit"])),
+  );
+}
+
 export function hostTruthStore(
   bindings: HostTruthBindings,
   database: D1Database = bindings.DB,
@@ -643,6 +670,10 @@ export function hostTruthStore(
             now,
           )
         : Effect.void,
+    acceptedCredential: (hostId, tokenHash, now) =>
+      answers ? acceptedCredential(target, answers, hostId, tokenHash, now) : Effect.succeed(null),
+    keepCredential: (hostId, tokenHash, checkedAt) =>
+      answers ? answers.store(credentialKey(hostId, tokenHash), checkedAt, checkedAt) : Effect.void,
   };
 }
 

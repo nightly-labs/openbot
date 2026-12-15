@@ -1,4 +1,9 @@
-import { isCodexLiveVoice, type VoiceLiveEvent, type VoiceLiveSession } from "@openbot/contracts/ipc";
+import {
+  canAdministerServer,
+  isCodexLiveVoice,
+  type VoiceLiveEvent,
+  type VoiceLiveSession,
+} from "@openbot/contracts/ipc";
 import {
   decodeLiveVoiceStartRequest,
   decodeLiveVoiceStopRequest,
@@ -144,7 +149,7 @@ export async function routeLiveVoice(
       liveVoice.startLiveVoice(
         { agentId: input.agentId, sdp: input.sdp },
         isCodexLiveVoice(input.voice) ? input.voice : null,
-        { memberId: member.id, sender: memberSender(member) },
+        { memberId: member.id, sender: memberSender(member), privileged: canAdministerServer(member.role) },
       ),
     );
   } catch (error) {

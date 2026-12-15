@@ -17,6 +17,7 @@ import { createAgentDockVoice } from "../agent-dock/agent-dock-voice";
 import { ScreenAskConversation } from "./ScreenAskConversation";
 import { createScreenMarkup, ScreenEditor } from "./ScreenEditor";
 import { ScreenSelection } from "./ScreenSelection";
+import { markShortcutWelcomeSeen, needsShortcutWelcome } from "./ScreenShortcutWelcome";
 import { screenAskPort, sendScreenQuestion } from "./screen-ask-port";
 import { selectedImage, selectionPixels, showScreenImage } from "./screen-image";
 import { paintMarks, type ScreenMark } from "./screen-markup";
@@ -41,6 +42,7 @@ export function ScreenAskSurface() {
   const port = screenAskPort();
   let canvas!: HTMLCanvasElement;
   let overlay!: HTMLCanvasElement;
+  const [welcome, setWelcome] = createSignal(false);
   const [editing, setEditing] = createSignal(false);
   const markup = createScreenMarkup();
   let sending = false;
@@ -103,6 +105,7 @@ export function ScreenAskSurface() {
   }
 
   function select(selection: ScreenAskRect | null, prompt = true) {
+    setWelcome(false);
     setEditing(false);
     setState((s) => {
       s.selection = selection;
@@ -133,10 +136,13 @@ export function ScreenAskSurface() {
       s.agentId = workspace.agentId;
       s.draft = draft ?? "";
     });
+    const firstUse = workspace.shortcut !== null && needsShortcutWelcome();
+    setWelcome(firstUse);
     setWorkspace(workspace);
     setPreview({ cursor, workArea, view, targets });
     flush();
     await port.screenAsk.ready();
+    if (firstUse) markShortcutWelcomeSeen();
   }
 
   onSettled(() => {
@@ -311,6 +317,8 @@ export function ScreenAskSurface() {
       <Show when={!editing() && preview()}>
         {(image) => (
           <ScreenSelection
+            welcome={welcome()}
+            onDismissWelcome={() => setWelcome(false)}
             view={image().view}
             targets={image().targets}
             cursor={image().cursor}

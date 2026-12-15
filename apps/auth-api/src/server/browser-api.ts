@@ -32,6 +32,7 @@ import type { AccountDeletion } from "./account-deletion";
 import {
   type AuthService,
   AuthServiceError,
+  analyticsRegionDefault,
   isStrictAccountWrite,
   ownAccountReadsFor,
   readAnalyticsAnswer,
@@ -71,8 +72,11 @@ export interface BrowserApiServices {
     | "verifyEmailCode"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
-    | "ensureReceivesMail"
+    | "admitInviteRecipient"
+    | "releaseInviteRecipient"
     | "updateAnalytics"
+    | "readAnalytics"
+    | "recordAnalyticsRegion"
     | "updateChatColor"
     | "updateName"
     | "updateAvatar"
@@ -504,6 +508,13 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
       return yield* new AuthServiceError(400, "invalid_profile_name", "Enter a valid display name.");
     return json(yield* services.auth.updateName(token, body.name));
   }
+  if (path === "v1/me/analytics" && request.method === "GET") {
+    return json(yield* services.auth.readAnalytics(token));
+  }
+  if (path === "v1/me/analytics" && request.method === "POST") {
+    const body = yield* readJsonObject(request);
+    return json(yield* services.auth.recordAnalyticsRegion(token, analyticsRegionDefault(request, body)));
+  }
   if (path === "v1/me/analytics" && request.method === "PUT") {
     const answer = readAnalyticsAnswer(yield* readJsonObject(request));
     if (!answer)
@@ -686,6 +697,7 @@ const handleHosting = Effect.fn("BrowserApi.handleHosting")(function* (
           interval: body.interval,
           currency: body.currency,
           entryPoint: body.entryPoint,
+          configuration: body.configuration,
           license: body.license,
           earlyStart: body.earlyStart,
         },

@@ -11,6 +11,7 @@ export const messages = {
     "Zapisana wartość {value} jest niedostępna. Wybierz inną wartość lub ją zresetuj.",
   "mobile.agent.session.pending": "Zmiany zadziałają w następnej turze.",
   "mobile.agent.pin.pin": "Przypnij",
+  "mobile.agent.pin.pinToTop": "Przypnij na górze",
   "mobile.agent.pin.unpin": "Odepnij",
   "mobile.agent.pin.pinInFolder": "Przypnij w folderze",
   "mobile.agent.pin.unpinFromFolder": "Odepnij w folderze",

@@ -16,7 +16,7 @@ declare global {
 }
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/appearance");
-const CANVAS = { dark: "#1a1a1a", light: "#f5f5f6" } as const;
+const CANVAS = { dark: "#141414", light: "#f5f5f6" } as const;
 const LABEL = {
   system: en["settings.appearance.theme.system"],
   light: en["settings.appearance.theme.light"],

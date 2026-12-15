@@ -1,6 +1,10 @@
 import { FEEDBACK_CHECK_CAPABILITY } from "../feedback";
 import { BROWSER_SECRET_CAPABILITY } from "../ipc-browser-secret";
-import { CHANNEL_DELETE_CAPABILITY, CHANNEL_TASK_CANCEL_CAPABILITY } from "../ipc-chat-channels";
+import {
+  CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_TASK_CANCEL_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
+} from "../ipc-chat-channels";
 import { MCP_SERVERS_CAPABILITY } from "../ipc-mcp-servers";
 import { STORAGE_CAPABILITY } from "../ipc-storage";
 import { ACP_REGISTRY_CAPABILITY } from "./acp-registry-v1";
@@ -64,6 +68,7 @@ import { ATTACHMENT_PREVIEW_CAPABILITY } from "./attachment-preview-v1";
 import { ATTACHMENT_RANGES_CAPABILITY } from "./attachment-ranges-v1";
 import { ATTACHMENT_THUMBHASH_CAPABILITY } from "./attachment-thumbhash-v1";
 import { ATTENTION_QUEUE_CAPABILITY } from "./attention-queue-v1";
+import { BACKGROUND_COMPACTION_CAPABILITY } from "./background-compaction-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "./bitwarden-connector-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "./browser-egress-v1";
@@ -112,7 +117,7 @@ import { CLAUDE_API_KEY_CAPABILITY } from "./claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "./claude-compact-window-v1";
 import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
-import { CLIENT_COMPUTER_CAPABILITY } from "./client-computer-v1";
+import { CLIENT_COMPUTER_CAPABILITY, CLIENT_COMPUTER_USE_CAPABILITY } from "./client-computer-v1";
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
 import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./conditional-read-v1";
@@ -192,6 +197,7 @@ import { MCP_SIGN_IN_APP_CAPABILITY } from "./mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "./mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_CAPABILITY } from "./media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "./media-approval-credits-v1";
+import { MEMBER_MESSAGE_STATS_CAPABILITY } from "./member-message-stats-v1";
 import { TEAM_MEMORY_CHANGES_CAPABILITY } from "./memory-changes-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "./memory-review-v1";
 import { TEAM_MESSAGE_CLIENT_ID_CAPABILITY } from "./message-client-id-v1";
@@ -292,6 +298,7 @@ import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "./storage-workflow-files-v1";
 import { TEAM_SUBAGENTS_CAPABILITY } from "./subagents-v1";
 import { SYNC_LOG_META_CAPABILITY } from "./sync-log-meta-v1";
 import { SYNC_CAPABILITY } from "./sync-v1";
+import { T3_CODE_CAPABILITY } from "./t3-code-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "./thread-message-search-v1";
 import { TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY } from "./ui-block-auto-answer-v1";
 import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "./ui-block-health-v1";
@@ -447,6 +454,7 @@ export {
   ANDROID_PUSH_NOTIFICATIONS_CAPABILITY,
   ATTACHMENT_PREVIEW_CAPABILITY,
   ATTACHMENT_RANGES_CAPABILITY,
+  BACKGROUND_COMPACTION_CAPABILITY,
   BACKGROUND_PROCESSES_CAPABILITY,
   BITWARDEN_CONNECTOR_CAPABILITY,
   BROWSER_EGRESS_CAPABILITY,
@@ -474,6 +482,7 @@ export {
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
   CHAT_COLORS_CAPABILITY,
@@ -528,6 +537,7 @@ export {
   MCP_SIGN_IN_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CREDITS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
   MEMORY_REVIEW_CAPABILITY,
   MESSAGE_DELETE_CAPABILITY,
   MESSAGE_PINS_CAPABILITY,
@@ -596,6 +606,7 @@ export {
   STORAGE_USER_FILES_CAPABILITY,
   SYNC_CAPABILITY,
   SYNC_LOG_META_CAPABILITY,
+  T3_CODE_CAPABILITY,
   TEAM_BROWSER_NAVIGATION_CAPABILITY,
   TEAM_BROWSER_VIEW_CAPABILITY,
   TEAM_BROWSER_VIEW_CLIPBOARD_CAPABILITY,
@@ -1085,6 +1096,11 @@ const TEAM_CAPABILITY_REGISTRY = [
   [WORKFLOWS_EMAIL_CAPABILITY, V10],
   [VOICE_MESSAGE_AUDIO_CAPABILITY, V10],
   [ROUTINE_CALENDAR_CAPABILITY, V10],
+  [BACKGROUND_COMPACTION_CAPABILITY, V10],
+  [MEMBER_MESSAGE_STATS_CAPABILITY, V10],
+  [CLIENT_COMPUTER_USE_CAPABILITY, V10],
+  [T3_CODE_CAPABILITY, V10],
+  [CHANNEL_TASK_RETRY_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

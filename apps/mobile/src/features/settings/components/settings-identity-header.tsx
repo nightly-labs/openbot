@@ -1,11 +1,9 @@
 import { Input, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import Camera from "lucide-react-native/icons/camera";
-import Pencil from "lucide-react-native/icons/pencil";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { Camera, type OpenBotIcon, Pencil } from "@/shared/ui/icons";
 
 export const IDENTITY_PICTURE_SIZE = 72;
 
@@ -26,7 +24,7 @@ export function SettingsIdentityHeader({
 }: {
   picture: ReactNode;
   pictureLabel?: string;
-  pictureIcon?: LucideIcon;
+  pictureIcon?: OpenBotIcon;
   onPicturePress?: () => void;
   pictureDisabled?: boolean;
   name: string;

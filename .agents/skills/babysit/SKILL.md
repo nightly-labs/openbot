@@ -27,7 +27,7 @@ Do this once, not in each loop.
   workflow run of the head that waits in `action_required`, also the
   `NorbiAI PR Review` run:
   its jobs skip, and an unapproved run keeps the PR `UNSTABLE`. Use
-  `gh api -X POST repos/nightly-labs/openbot/actions/runs/<run-id>/approve`.
+  `gh api -X POST repos/openbot-hub/openbot/actions/runs/<run-id>/approve`.
   Then ask for the review with a `/norbiai review` comment.
 
 ## Step 1 — Read the latest review

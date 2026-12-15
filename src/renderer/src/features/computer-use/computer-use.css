@@ -142,10 +142,15 @@
   border-radius: var(--computer-use-window-radius);
 
   box-shadow:
-    inset 0 0 0 2px var(--openbot-accent),
     inset 0 0 44px -4px var(--openbot-accent-strong),
     inset 0 0 120px -8px var(--openbot-accent-soft);
   pointer-events: none;
+}
+
+.computer-use-window-highlight[data-agent-color] {
+  box-shadow:
+    inset 0 0 44px -4px color-mix(in srgb, var(--computer-use-agent-color) 70%, transparent),
+    inset 0 0 120px -8px color-mix(in srgb, var(--computer-use-agent-color) 28%, transparent);
 }
 
 :root[data-surface="computer-use-highlight"],
@@ -174,15 +179,110 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 22px;
-  height: 24px;
-  overflow: visible;
-  fill: var(--openbot-accent);
-  stroke: var(--openbot-text-on-accent);
-  stroke-width: 5;
-  paint-order: stroke fill;
-  filter: drop-shadow(0 0 6px var(--openbot-accent-strong));
   pointer-events: none;
+  transition: opacity var(--openbot-duration-overlay) var(--openbot-ease-out);
+}
+
+@starting-style {
+  .computer-use-agent-cursor {
+    opacity: 0;
+  }
+}
+
+.computer-use-agent-cursor[data-hidden] {
+  opacity: 0;
+}
+
+.computer-use-agent-cursor-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: translate;
+}
+
+.computer-use-agent-cursor-pointer::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: var(--openbot-control-md);
+  height: var(--openbot-control-md);
+  background: var(--computer-use-cursor-image, url("../../assets/cursors/arrow.svg")) center / contain no-repeat;
+  transform-origin: 6px 6px;
+  scale: var(--computer-use-arrow-x, 1) var(--computer-use-arrow-y, 1);
+}
+
+.computer-use-agent-name,
+.computer-use-agent-cursor-name {
+  position: absolute;
+  width: max-content;
+  max-width: 12em;
+  overflow: hidden;
+  padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-sm);
+  color: var(--openbot-paper-text);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-icon-md);
+  font-weight: var(--openbot-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.computer-use-agent-name {
+  background: var(--computer-use-agent-color);
+}
+
+.computer-use-agent-cursor-ripple {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--computer-use-cursor-color, var(--openbot-accent));
+  border-radius: var(--openbot-radius-pill);
+  background: color-mix(in srgb, var(--computer-use-cursor-color, var(--openbot-accent)) 16%, transparent);
+  animation: computer-use-cursor-ripple 520ms var(--openbot-ease-out) forwards;
+}
+
+@keyframes computer-use-cursor-ripple {
+  from {
+    opacity: 0.9;
+    scale: 0.3;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+.computer-use-agent-cursor-name {
+  top: var(--computer-use-name-offset);
+  left: var(--computer-use-name-offset);
+  max-width: min(40vw, 12em);
+}
+
+.computer-use-agent-cursor[data-flip-x] {
+  --computer-use-arrow-x: -1;
+
+  .computer-use-agent-cursor-name {
+    left: auto;
+    right: var(--computer-use-name-offset);
+  }
+}
+
+.computer-use-agent-cursor[data-flip-y] {
+  --computer-use-arrow-y: -1;
+
+  .computer-use-agent-cursor-name {
+    top: auto;
+    bottom: var(--computer-use-name-offset);
+  }
+}
+
+.computer-use-agent-window-name {
+  top: var(--openbot-space-2);
+  right: var(--openbot-space-3);
 }
 
 .computer-use-grant:is(.ui-button) {
@@ -408,6 +508,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .computer-use-agent-cursor-pointer {
+    transition: scale var(--openbot-duration-overlay) var(--openbot-ease-out);
+  }
+
+  @starting-style {
+    .computer-use-agent-cursor-pointer {
+      scale: 0.6;
+    }
+  }
+
+  .computer-use-agent-cursor[data-hidden] .computer-use-agent-cursor-pointer {
+    scale: 0.6;
+  }
+
   .computer-use-drag-card {
     transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
   }

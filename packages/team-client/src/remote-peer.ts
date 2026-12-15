@@ -154,7 +154,13 @@ import { markRemoteSync, type RemoteRequestProfile, startRemoteRequest } from ".
 export type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 export { MOBILE_ATTACHMENT_BYTES } from "./file-upload";
 
-import { iceCandidateRoute, iceServerErrorDetail } from "./ice-diagnostics";
+import {
+  candidateAddressCounts,
+  candidateLineAddresses,
+  iceCandidateRoute,
+  iceServerErrorDetail,
+  onlyPrivateHostCandidates,
+} from "./ice-diagnostics";
 import {
   judgePath,
   PATH_CHECK_INTERVAL_MS,
@@ -1059,7 +1065,7 @@ export function createRemoteTeamPeer(
       state.disconnectedTimer = null;
       if (isPeerOnline(state)) return;
       diagnose(state, "stalled", `ICE grace end: ${connectionSnapshot(state)}`);
-      failPeer(state, iceFailure(state.connection?.connectionState), actions);
+      failPeer(state, iceFailure(state, state.connection?.connectionState), actions);
     }, DISCONNECT_GRACE_MS);
   }
 
@@ -1725,7 +1731,7 @@ export function createRemoteTeamPeer(
           diagnosticCall(
             state,
             "answer",
-            `${state.offerSentAt === null ? "no offer time" : `${Date.now() - state.offerSentAt} ms after offer`}${state.offerKind ? `, ${state.offerKind}` : ""}`,
+            `${state.offerSentAt === null ? "no offer time" : `${Date.now() - state.offerSentAt} ms after offer`}${state.offerKind ? `, ${state.offerKind}` : ""}, remote ${candidateSummary(state.remoteCandidates)}`,
           ),
         );
       } else if (message.type === "ice-candidate") {
@@ -1895,7 +1901,7 @@ export function createRemoteTeamPeer(
       diagnose(
         state,
         "ice-gathering",
-        gathering === "complete" ? `complete, local ${candidateCounts(state.localCandidates)}` : gathering,
+        gathering === "complete" ? `complete, local ${candidateSummary(state.localCandidates)}` : gathering,
       );
     };
     connection.oniceconnectionstatechange = () => {
@@ -1905,7 +1911,11 @@ export function createRemoteTeamPeer(
     connection.onconnectionstatechange = () => {
       if (state.connection !== connection || state.closed || peer !== state) return;
       const connectionState = connection.connectionState;
-      diagnose(state, "peer-state", connectionState);
+      diagnose(
+        state,
+        "peer-state",
+        connectionState === "failed" ? `failed: ${connectionSnapshot(state)}` : connectionState,
+      );
       if (connectionState === "connected") void runPeerEffect(reportRoute(state, connection)).catch(() => undefined);
       if (canRecoverPeer(state)) {
         recoverIce(state, actions, connectionState === "failed" ? 0 : ICE_RESTART_DELAY_MS);
@@ -1927,7 +1937,7 @@ export function createRemoteTeamPeer(
         resyncIfNeeded(state, actions);
       }
       if (connectionState === "failed" || connectionState === "closed") {
-        if (!tryRelayAfterRtcError(state)) failPeer(state, iceFailure(connectionState), actions);
+        if (!tryRelayAfterRtcError(state)) failPeer(state, iceFailure(state, connectionState), actions);
       }
     };
     return connection;
@@ -2148,6 +2158,7 @@ export function createRemoteTeamPeer(
                       channelIsolation: true,
                       channelPicture: true,
                       channelBrowser: true,
+                      channelTaskRetry: true,
                       channelSeenSubtasks: true,
                       channelTaskWaits: true,
                       channelTaskWaitsV2: true,
@@ -2462,6 +2473,7 @@ export function createRemoteTeamPeer(
                   channelIsolation: true,
                   channelPicture: true,
                   channelBrowser: true,
+                  channelTaskRetry: true,
                   providerManyAccounts: true,
                   providerManyAccountsV2: true,
                 }),
@@ -3021,8 +3033,19 @@ export function createRemoteTeamPeer(
     return error instanceof Error ? error.message : sourceText("error.remote.webRtcConnectionFailed");
   }
 
-  function iceFailure(connectionState: RTCPeerConnectionState | undefined): RemotePeerError {
-    if (connectionState === "failed") return referenced(sourceText("error.remote.iceFailed"), "webrtc/ice/failed");
+  function hostOffersOnlyPrivateNetwork(state: PeerState): boolean {
+    return onlyPrivateHostCandidates(state.remoteCandidates);
+  }
+
+  function privateNetworkFailure(): RemotePeerError {
+    return referenced(sourceText("error.remote.hostPrivateNetwork"), "webrtc/ice/private_network");
+  }
+
+  function iceFailure(state: PeerState, connectionState: RTCPeerConnectionState | undefined): RemotePeerError {
+    if (connectionState === "failed")
+      return hostOffersOnlyPrivateNetwork(state)
+        ? privateNetworkFailure()
+        : referenced(sourceText("error.remote.iceFailed"), "webrtc/ice/failed");
     if (connectionState === "closed")
       return referenced(sourceText("error.remote.iceDisconnected"), "webrtc/ice/closed");
     return referenced(sourceText("error.remote.iceDisconnected"), "webrtc/ice/disconnected");
@@ -3044,6 +3067,7 @@ export function createRemoteTeamPeer(
           : !CHANNELS.every((kind) => state.channels[kind]?.readyState === "open")
             ? "channels"
             : "auth";
+    if (stage === "ice" && hostOffersOnlyPrivateNetwork(state)) return privateNetworkFailure();
     const signalNeverOpened = stage === "signal" && state.socket?.readyState === WebSocket.CONNECTING;
     return referenced(
       sourceText(
@@ -3178,8 +3202,8 @@ export function createRemoteTeamPeer(
       `signaling ${connection.signalingState}`,
       `ICE ${connection.iceConnectionState}`,
       `gathering ${connection.iceGatheringState}`,
-      `local ${candidateCounts(state.localCandidates)}`,
-      `remote ${candidateCounts(state.remoteCandidates)}`,
+      `local ${candidateSummary(state.localCandidates)}`,
+      `remote ${candidateSummary(state.remoteCandidates)}`,
       `channels ${open}/${CHANNELS.length}`,
       `auth ${state.authenticated ? "done" : state.binding ? "started" : "not started"}`,
     ].join(", ");
@@ -3238,6 +3262,11 @@ function candidateType(candidate: string): string {
 
 function sdpCandidateLines(sdp: string): string[] {
   return [...sdp.matchAll(/^a=(candidate:[^\r\n]+)$/gmu)].map((match) => match[1] ?? "");
+}
+
+function candidateSummary(candidates: Set<string>): string {
+  const counts = candidateCounts(candidates);
+  return counts === "none" ? counts : `${counts} (${candidateAddressCounts(candidateLineAddresses(candidates))})`;
 }
 
 function candidateCounts(candidates: Set<string>): string {

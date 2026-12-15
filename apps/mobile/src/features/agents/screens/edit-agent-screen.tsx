@@ -11,18 +11,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import BookBookmark from "lucide-react-native/icons/book-bookmark";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import Cpu from "lucide-react-native/icons/cpu";
-import FileText from "lucide-react-native/icons/file-text";
-import Folder from "lucide-react-native/icons/folder";
-import Gauge from "lucide-react-native/icons/gauge";
-import Pencil from "lucide-react-native/icons/pencil";
-import Puzzle from "lucide-react-native/icons/puzzle";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import Table2 from "lucide-react-native/icons/table-2";
-import Upload from "lucide-react-native/icons/upload";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import {
@@ -83,6 +71,20 @@ import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import {
+  BookBookmark,
+  CalendarClock,
+  Cpu,
+  FileText,
+  Folder,
+  Gauge,
+  Pencil,
+  Puzzle,
+  ShieldCheck,
+  SlidersHorizontal,
+  Table2,
+  Upload,
+} from "@/shared/ui/icons";
 
 type AgentEdits = Pick<
   UpdateAgentInput,

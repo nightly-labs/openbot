@@ -44,6 +44,7 @@ import { AGENT_USAGE_LIMIT_CODECS } from "./agent-usage-limit-v1";
 import { AGENT_VOICES_CODECS } from "./agent-voices-v1";
 import { AGENT_WAITS_CODECS } from "./agent-waits-v1";
 import { ATTENTION_QUEUE_CODECS } from "./attention-queue-v1";
+import { BACKGROUND_COMPACTION_CODECS } from "./background-compaction-v1";
 import { BACKGROUND_PROCESSES_CODECS } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CODECS } from "./bitwarden-connector-v1";
 import { BROWSER_ELEMENT_NOTES_CODECS } from "./browser-element-notes-v1";
@@ -124,6 +125,7 @@ import { MCP_SIGN_IN_APP_CODECS } from "./mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CODECS } from "./mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_CODECS } from "./media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CODECS } from "./media-approval-credits-v1";
+import { MEMBER_MESSAGE_STATS_CODECS } from "./member-message-stats-v1";
 import { MEMORY_REVIEW_CODECS } from "./memory-review-v1";
 import { MESSAGE_DELETE_CODECS } from "./message-delete-v1";
 import { MESSAGE_PINS_CODECS } from "./message-pins-v1";
@@ -193,6 +195,7 @@ import { SKILLS_ADMIN_CODECS } from "./skills-admin-v1";
 import { STORAGE_CHANNEL_CODECS } from "./storage-channel-v1";
 import { STORAGE_DISK_CODECS } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CODECS } from "./storage-user-files-v1";
+import { T3_CODE_CODECS } from "./t3-code-v1";
 import { THREAD_MESSAGE_SEARCH_CODECS } from "./thread-message-search-v1";
 import { USAGE_CREDITS_CODECS } from "./usage-credits-v1";
 import { VAULT_IMPORT_CODECS } from "./vault-import-v1";
@@ -330,6 +333,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CLAUDE_COMPACT_WINDOW_CODECS,
   ...CONTEXT_COMPACTION_SIZES_CODECS,
   ...CACHE_EXPIRY_COMPACTION_CODECS,
+  ...BACKGROUND_COMPACTION_CODECS,
   ...PROMPT_SUGGESTION_CODECS,
   ...MEDIA_APPROVAL_CREDITS_CODECS,
   ...GOOGLE_APPS_USAGE_CODECS,
@@ -461,6 +465,8 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...INSTANCE_TRANSFER_CHUNKS_CODECS,
   ...INSTANCE_TRANSFER_FULL_COPY_CODECS,
   ...INSTANCE_TRANSFER_LARGE_CODECS,
+  ...MEMBER_MESSAGE_STATS_CODECS,
+  ...T3_CODE_CODECS,
   ...SERVER_RECAP_CODECS,
   ...AGENT_THREAD_UNREAD_CODECS,
   ...ROUTINE_CALENDAR_CODECS,

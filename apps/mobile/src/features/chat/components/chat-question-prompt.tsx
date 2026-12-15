@@ -2,10 +2,6 @@ import type { ConversationQuestionPrompt } from "@openbot/contracts/ipc";
 import { type ConversationUiBlock, UI_CHOICE_QUESTION_ID } from "@openbot/contracts/ui-blocks";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { ChatHealthRequest } from "@/features/chat/components/chat-health-request";
@@ -33,6 +29,7 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, ChevronLeft, ChevronRight, X } from "@/shared/ui/icons";
 
 export function ChatQuestionPrompt({
   serverId,

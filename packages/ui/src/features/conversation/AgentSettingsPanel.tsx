@@ -54,6 +54,7 @@ import {
   IconButton,
   Input,
   Pencil,
+  Plus,
   Popover,
   RotateCcw,
   Select,
@@ -716,6 +717,29 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     }
   }
 
+  async function saveAvatarLook(
+    next: Partial<Pick<AvatarEditor, "seed" | "hue" | "color">>,
+    updates: Omit<UpdateAgentInput, "agentId">,
+  ): Promise<void> {
+    const agentId = props.agent.id;
+    const previous = { seed: draft.avatar.seed, hue: draft.avatar.hue, color: draft.avatar.color };
+    const wanted = { ...previous, ...next };
+    setDraft((state) => {
+      state.avatar.seed = wanted.seed;
+      state.avatar.hue = wanted.hue;
+      state.avatar.color = wanted.color;
+    });
+    if (await saveAgentPatch(updates, agentId)) return;
+    const avatar = draft.avatar;
+    if (props.agent.id !== agentId) return;
+    if (avatar.seed !== wanted.seed || avatar.hue !== wanted.hue || avatar.color !== wanted.color) return;
+    setDraft((state) => {
+      state.avatar.seed = previous.seed;
+      state.avatar.hue = previous.hue;
+      state.avatar.color = previous.color;
+    });
+  }
+
   async function selectGeneratedAvatar(seed: string, color: string): Promise<void> {
     const seedColor = bloubAvatarProfile(seed, null).color;
     let hue: AvatarHue | null | undefined;
@@ -728,11 +752,10 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       hue = null;
     }
     if (avatarUrl() && !(await setCustomAvatar(null))) return;
-    setDraft((state) => {
-      state.avatar.seed = seed;
-      if (hue !== undefined) state.avatar.hue = hue;
-    });
-    await saveAgentPatch(hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue });
+    await saveAvatarLook(
+      hue === undefined ? { seed } : { seed, hue },
+      hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue },
+    );
   }
 
   async function selectAvatarFace(change: {
@@ -1093,14 +1116,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                       onClick={() => avatarFileInput?.click()}
                     >
                       <span class="avatar-image-upload-preview">
-                        <Show
-                          when={avatarUrl()}
-                          fallback={
-                            <svg aria-hidden="true" viewBox="0 0 24 24">
-                              <path d="M12 5v14M5 12h14" />
-                            </svg>
-                          }
-                        >
+                        <Show when={avatarUrl()} fallback={<Plus />}>
                           <AgentAvatar
                             seed={draft.avatar.seed}
                             hue={draft.avatar.hue}
@@ -1234,13 +1250,9 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                         aria-label={t("agentSettings.avatar.autoColor")}
                         aria-pressed={automaticColorSelected() ? "true" : "false"}
                         data-cuelume-tap="select"
-                        onClick={() => {
-                          setDraft((state) => {
-                            state.avatar.hue = null;
-                            state.avatar.color = null;
-                          });
-                          void saveAgentPatch({ avatarHue: null, avatarColor: null });
-                        }}
+                        onClick={() =>
+                          void saveAvatarLook({ hue: null, color: null }, { avatarHue: null, avatarColor: null })
+                        }
                       >
                         <span class="avatar-color-swatch avatar-color-swatch-auto">
                           {t("agentSettings.avatar.autoInitial")}
@@ -1255,13 +1267,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                             aria-label={t("agentSettings.avatar.hueColor", { hue: t(avatarColorChoiceLabel(option)) })}
                             aria-pressed={avatarColorSelected(option) ? "true" : "false"}
                             data-cuelume-tap="select"
-                            onClick={() => {
-                              setDraft((state) => {
-                                state.avatar.hue = option.hue;
-                                state.avatar.color = option.color;
-                              });
-                              void saveAgentPatch({ avatarHue: option.hue, avatarColor: option.color });
-                            }}
+                            onClick={() =>
+                              void saveAvatarLook(
+                                { hue: option.hue, color: option.color },
+                                { avatarHue: option.hue, avatarColor: option.color },
+                              )
+                            }
                           >
                             <span class="avatar-color-swatch" style={{ background: option.swatch }} />
                           </Button>

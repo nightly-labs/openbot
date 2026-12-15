@@ -77,6 +77,7 @@ import {
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
   agentTaskLimit,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
@@ -113,6 +114,7 @@ import {
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
+  DEFAULT_BACKGROUND_COMPACTION,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
@@ -585,6 +587,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
@@ -1581,6 +1584,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     screenAsk: {
       configure: async () => "unavailable",
+      previewShortcut: async () => "unavailable",
       open: async () => undefined,
       takeSnapshot: async () => {
         throw new Error("Screen selection requires the desktop app.");
@@ -2374,6 +2378,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         clone(serverId === storyForeignServerId ? withStoryForeignProvider(agentStatus) : agentStatus),
       getRuntimeSnapshot: async () => clone(runtimeSnapshot),
       getHostAnalytics: async (input) => mockHostAnalytics(input, agents),
+      getMemberMessageStats: async () => null,
       getServerRecap: async () =>
         mockServerRecap(
           DYNAMIC_DUO_PLAN,
@@ -3228,9 +3233,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const snapshot = clone(getSnapshot(input.agentId));
         const limit = Math.min(input.limit ?? 50, 100);
         const anchor = input.anchor;
-        const cursorIndex =
-          anchor?.type === "before" ? snapshot.messages.findIndex((message) => message.id === anchor.cursor) : -1;
-        const end = cursorIndex >= 0 ? cursorIndex : snapshot.messages.length;
+        let end = snapshot.messages.length;
+        if (anchor?.type === "before") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.cursor);
+          if (index >= 0) end = index;
+        } else if (anchor?.type === "around") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.messageId);
+          end = index < 0 ? 0 : Math.min(snapshot.messages.length, Math.max(0, index - Math.floor(limit / 2)) + limit);
+        }
         const start = Math.max(0, end - limit);
         const messages = snapshot.messages.slice(start, end);
         return {
@@ -4026,6 +4036,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
       },
+      getBackgroundCompaction: async () => clone(backgroundCompaction),
+      setBackgroundCompaction: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid background compaction setting.");
+        backgroundCompaction = { enabled };
+        return clone(backgroundCompaction);
+      },
       getPromptSuggestions: async () => clone(promptSuggestions),
       setPromptSuggestions: async (enabled) => {
         if (typeof enabled !== "boolean") throw new Error("Invalid prompt suggestions setting.");
@@ -4212,6 +4228,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return clone({ agents: imported, skipped: [], channels: [], skippedChannels: [], warnings: [] });
       },
       discardHermes: async () => undefined,
+    },
+    t3Code: {
+      find: async () => ({ mcpUrl: "http://127.0.0.1:3773/mcp", version: "0.1.16" }),
     },
     instanceTransfer: {
       summary: async () =>

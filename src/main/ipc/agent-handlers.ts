@@ -8,6 +8,7 @@ import {
   assertHostAnalyticsScope,
   BROWSER_SECRET_RESPONSE_PATH,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   type ClientAgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeAgentFastModels,
@@ -185,6 +186,11 @@ import {
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import {
   decodeMessagePinsResponse,
@@ -541,6 +547,18 @@ export function agentIpcHandlers({
               )
             : null,
       }),
+      getMemberMessageStats: scopedQueryHandler({
+        local: () => runCauseEffect(service.getMemberMessageStats(host.signedInMessageSenderIds())),
+        remote: (serverId) =>
+          remoteServers.supportsCapability(serverId, MEMBER_MESSAGE_STATS_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, MEMBER_MESSAGE_STATS_ROUTE, decodeMemberMessageStats, {
+                  method: "POST",
+                  body: {},
+                }),
+              )
+            : null,
+      }),
       getServerRecap: scopedHandler(parseServerRecapRequest, {
         local: () =>
           runCauseEffect(
@@ -850,6 +868,11 @@ export function agentIpcHandlers({
           return runCauseEffect(service.channels.command(input, host.channelActor()));
         },
         remote: async (input, serverId) => {
+          if (
+            (input.type === "set-retry" || input.type === "retry-now" || input.type === "pause-retry") &&
+            !remoteServers.supportsCapability(serverId, CHANNEL_TASK_RETRY_CAPABILITY)
+          )
+            throw new Error(sourceText("error.remote.channelsUnsupported"));
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });
           return runCauseEffect(
             remoteServers.request(serverId, CHANNEL_ROUTES.command, decodeChannel, { method: "POST", body: input }),

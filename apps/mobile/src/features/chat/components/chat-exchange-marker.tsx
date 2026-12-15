@@ -1,14 +1,6 @@
 import type { AgentExchangeSummary } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { Link } from "expo-router";
-import type { LucideIcon } from "lucide-react-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Forward from "lucide-react-native/icons/forward";
-import Inbox from "lucide-react-native/icons/inbox";
-import Megaphone from "lucide-react-native/icons/megaphone";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import Send from "lucide-react-native/icons/send";
-import UserCheck from "lucide-react-native/icons/user-check";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -17,6 +9,16 @@ import type { ChatMessage, ExchangeGroup, ExchangeMarker } from "@/features/chat
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import {
+  ChevronRight,
+  Forward,
+  Inbox,
+  Megaphone,
+  MessagesSquare,
+  type OpenBotIcon,
+  Send,
+  UserCheck,
+} from "@/shared/ui/icons";
 import {
   ACTIVITY_ICON_SIZE,
   CHEVRON_SIZE,
@@ -43,7 +45,7 @@ function exchangeLabel(exchange: AgentExchangeSummary, t: MobileTranslate) {
   return exchange.direction === "outgoing" ? t("mobile.chat.exchange.messaged") : t("mobile.chat.exchange.messageFrom");
 }
 
-function exchangeIcon(exchange: AgentExchangeSummary): LucideIcon {
+function exchangeIcon(exchange: AgentExchangeSummary): OpenBotIcon {
   if (exchange.direction === "incoming") return Inbox;
   return exchange.expectsReply === false ? Megaphone : Send;
 }

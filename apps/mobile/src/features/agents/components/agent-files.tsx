@@ -2,7 +2,6 @@ import type { StorageCategory, StorageUsage, StoredFileRow } from "@openbot/cont
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useState } from "react";
 import { Pressable } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -13,6 +12,7 @@ import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspac
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Trash2 } from "@/shared/ui/icons";
 
 const CATEGORIES: { category: StorageCategory; label: MobileTextKey }[] = [
   { category: "workspaces", label: "mobile.agent.files.category.workspaces" },

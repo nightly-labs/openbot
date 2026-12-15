@@ -2,7 +2,7 @@
 
 The UI stack sits on releases your training data does not cover: `solid-js@2.0.0` (stable)
 with `@solidjs/signals` and `@solidjs/web` at the same version, `@kobalte/core@2.0.0-alpha.0` (patched
-here), plus patched `lucide-solid` and `solid-sonner`. Read props in the compute function of a
+here), plus patched `solid-sonner`. Read props in the compute function of a
 `createEffect`, not in its callback. The compiler makes a conditional prop (`a() && b`, `x.y ? a : b`)
 a getter that creates a memo, and a memo created in an effect callback throws
 `PRIMITIVE_IN_EFFECT_CALLBACK` and halts the UI. Use `untrack` in the compute function when the read
@@ -27,7 +27,7 @@ skills for the component patterns, not the imports.
   together. `bun run dev:api` is for API-only debugging.
 - `bun run storybook` verifies isolated components. CI builds it; do not run `build-storybook`.
 - `bun run check:ui` is the design-system guard for this directory: shared primitives over native
-  controls, Kobalte and Lucide only inside `@openbot/ui`, and palette tokens instead of colour,
+  controls, OpenBot icons, Kobalte only inside `@openbot/ui`, and palette tokens instead of colour,
   size, radius and transition literals. The pre-commit hook runs it on each commit that stages
   code, so do not run it by hand — its budgets only ever go down. All of them sit at zero.
 - Nothing here imports `src/main`, `src/backend` or `src/preload`. `biome.json` rejects it by path,
@@ -137,8 +137,8 @@ design when the app changes. Delete a concept or prototype story when its decisi
 
 ## Design system
 
-Use `lucide-solid` icons, and reuse a suitable one before adding an inline SVG or a local icon
-component — give the reason for a custom icon in the PR. The `:root` properties in
+Use OpenBot icons from `@openbot/ui` or `@openbot/ui/icons`. Reuse an existing icon if possible.
+Explain the need for a new icon in the PR. The `:root` properties in
 `packages/brand/src/tokens.css` are the palette, shared with the web and mobile apps: use the
 closest semantic `--openbot-*` token, including opacity variants, instead of a colour literal, and
 add a token only for a new semantic role — there, not in a renderer stylesheet. A token whose dark
@@ -151,7 +151,7 @@ their boundaries.
   `.ui-dialog-content`. Only a panel that slides over content can cast a shadow onto that content.
 - Focus is neutral: `--openbot-border-focus` and `--openbot-focus-ring`, never an accent colour or a
   3px halo. A focused text field changes only its border colour. An invalid field keeps its danger ring.
-- Do not size a Lucide icon in a text `Button` with feature CSS or a `size` prop: the default
+- Do not size an OpenBot icon in a text `Button` with feature CSS or a `size` prop. The default
   `.ui-button > svg[width="24"]` rule in `packages/ui/src/styles/primitives.css` makes it 16px
   (14px for `xs` and `sm`).
 - When a primitive looks wrong in one feature, fix its base rule in `packages/ui/src/styles/` and

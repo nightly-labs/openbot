@@ -83,6 +83,8 @@ export interface WorkerBindings {
   STORE_REVIEW_EMAIL?: string;
   STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   ACCESS_TOKEN_LIFETIME_MINUTES?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
@@ -265,6 +267,11 @@ export interface AuthUser {
   chatColor: AvatarColor | null;
 }
 
+export interface AnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
 export interface MobileAuthDevice {
   sessionId: string;
   name: string;
@@ -397,6 +404,8 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
     chatColor: AvatarColor | null,

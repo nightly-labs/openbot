@@ -342,7 +342,7 @@ const ServerScope = createSimpleContext({
         }
         event.preventDefault();
         event.stopImmediatePropagation();
-        setGlobalSearchVisibility(!globalSearchOpen());
+        if (!event.repeat) setGlobalSearchVisibility(!globalSearchOpen());
       };
       window.addEventListener("keydown", handleGlobalSearchShortcut);
       const handleWindowFocus = () => {

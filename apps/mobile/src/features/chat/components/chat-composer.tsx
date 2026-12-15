@@ -4,20 +4,6 @@ import { router, useIsFocused } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
 import { type ParamListBase, useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import AudioLines from "lucide-react-native/icons/audio-lines";
-import Blocks from "lucide-react-native/icons/blocks";
-import Crop from "lucide-react-native/icons/crop";
-import ExternalLink from "lucide-react-native/icons/external-link";
-import Globe from "lucide-react-native/icons/globe";
-import Link from "lucide-react-native/icons/link";
-import Plus from "lucide-react-native/icons/plus";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import Reply from "lucide-react-native/icons/reply";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Square from "lucide-react-native/icons/square";
-import Trash2 from "lucide-react-native/icons/trash-2";
-import X from "lucide-react-native/icons/x";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -68,6 +54,22 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
 import { END_X, fieldDirectionStyle, layoutDirection, MIRROR_IN_RTL, textDirection } from "@/shared/lib/text-direction";
+import {
+  ArrowUp,
+  AudioLines,
+  Blocks,
+  Crop,
+  ExternalLink,
+  Globe,
+  Link,
+  Plus,
+  RefreshCw,
+  Reply,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from "@/shared/ui/icons";
 import { editMentionDraft, insertMention, mentionDraft, mentionQuery } from "../model/chat-mentions";
 import {
   composerField,

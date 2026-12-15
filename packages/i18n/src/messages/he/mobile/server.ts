@@ -143,6 +143,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} בשרת הזה",
   "mobile.server.drawer.credits.label": "קרדיטים: {personal} שלך, {server} ב-{name}",
   "mobile.server.drawer.credits.labelPersonal": "קרדיטים: {personal} שלך",
+  "mobile.server.drawer.credits.labelServer": "קרדיטים: {server} ב-{name}",
   "mobile.server.drawer.credits.hint": "פתיחת הקרדיטים שלך והקרדיטים של השרתים שלך",
   "mobile.server.drawer.close": "סגירת מגירת השרתים",
   "mobile.server.invite.noExpiry": "{role} · ללא תפוגה",
@@ -1546,9 +1547,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "mobile.server.providers.backgroundCompaction": "כיווץ ברקע",
+  "mobile.server.providers.backgroundCompactionHint":
+    "סוכני Claude ו-Pi מכינים כיווץ בזמן שהם עובדים, כך שצ׳אט ארוך לא מחכה לו. כל כיווץ מוכן הוא קריאה נוספת למודל.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ ברקע של השרת הזה.",
   "mobile.server.providers.promptSuggestions": "הצעה להודעה הבאה",
   "mobile.server.providers.promptSuggestionsHint":
-    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+    "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":
@@ -1930,7 +1935,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "במארח Docker, יש למשוך את תמונת OpenBot החדשה וליצור את הקונטיינר מחדש עם אותם כוני נתונים. קודם יש להמתין לסיום עבודה פעילה. כדי לשמור את הנתונים, יש להשאיר את הכוננים הקיימים.",
   "mobile.server.update.path.manual":
-    "ההתקנה הזו לא יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת מ-github.com/nightly-labs/openbot/releases. יש להשאיר את נתוני OpenBot הקיימים.",
+    "ההתקנה הזו לא יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת מ-github.com/openbot-hub/openbot/releases. יש להשאיר את נתוני OpenBot הקיימים.",
   "mobile.server.update.path.unavailable": "זו בנייה לפיתוח. כדי לבדוק עדכונים, יש להשתמש בגרסת OpenBot מותקנת.",
   "mobile.server.update.check": "בדיקת עדכונים",
   "mobile.server.update.start": "עדכון כשאין פעילות",
@@ -2328,7 +2333,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "מגבלה",
   "mobile.server.googleApps.creditsUnit": "קרדיטים",
   "mobile.server.googleApps.limitOn": "כשהשרת משתמש ב-{limit} בחודש, הקריאות לאפליקציות Google נעצרות עד {date}.",
-  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים של השרת עד שהם נגמרים.",
+  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים עד שהם נגמרים.",
   "mobile.server.googleApps.limitInvalid": "צריך להקליד מספר שלם מ-0 עד {max}.",
   "mobile.server.googleApps.appsSection": "לפי אפליקציה",
   "mobile.server.googleApps.app.gmail": "Gmail",

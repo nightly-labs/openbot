@@ -51,6 +51,7 @@ function register() {
     rendererId: PICKER,
     configure: vi.fn(() => "on" as const),
     open: vi.fn(),
+    previewShortcut: vi.fn(() => "on" as const),
     takeSnapshot: vi.fn(() => Effect.succeed(snapshot)),
     ready: vi.fn(),
     rememberDraft: vi.fn(),
@@ -85,6 +86,7 @@ describe("screen selection access", () => {
       frame(PICKER, true),
       frame(PICKER, false, "https://example.com/"),
     ]) {
+      expect(() => call("previewShortcut", sender, shortcut)).toThrow();
       expect(() => call("takeSnapshot", sender)).toThrow();
       expect(() => call("ready", sender)).toThrow();
       expect(() => call("rememberDraft", sender, { ...target, text: "question" })).toThrow();
@@ -92,6 +94,12 @@ describe("screen selection access", () => {
       expect(() => call("openMainChat", sender)).toThrow();
       expect(() => call("showChat", sender, chat)).toThrow();
     }
+    expect(() => call("previewShortcut", frame(PICKER), { ...shortcut, alt: false })).toThrow();
+    expect(() => call("previewShortcut", frame(PICKER), "Alt+Space")).toThrow();
+    expect(controller.previewShortcut).not.toHaveBeenCalled();
+    call("previewShortcut", frame(PICKER), null);
+    call("previewShortcut", frame(PICKER), shortcut);
+    expect(controller.previewShortcut.mock.calls).toEqual([[null], [shortcut]]);
     expect(controller.takeSnapshot).not.toHaveBeenCalled();
     expect(controller.ready).not.toHaveBeenCalled();
     expect(controller.showChat).not.toHaveBeenCalled();

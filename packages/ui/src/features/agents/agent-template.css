@@ -197,8 +197,8 @@
   white-space: pre-wrap;
 }
 
-.agent-template-row > svg[class~="lucide-chevron-right"]:dir(rtl),
-.agent-template-skill-toggle > svg[class~="lucide-chevron-right"]:dir(rtl),
-.agent-template-detail-header .ui-icon-button > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.agent-template-row > svg[class~="openbot-icon-chevron-right"]:dir(rtl),
+.agent-template-skill-toggle > svg[class~="openbot-icon-chevron-right"]:dir(rtl),
+.agent-template-detail-header .ui-icon-button > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }

@@ -1718,7 +1718,7 @@
   vertical-align: top;
 }
 
-.reference-chip.message-reference-chip .reference-chip-icon > svg.lucide {
+.reference-chip.message-reference-chip .reference-chip-icon > svg.openbot-icon {
   margin-top: var(--openbot-space-0-5);
 }
 

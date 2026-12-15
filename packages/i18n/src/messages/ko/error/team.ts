@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "경로를 찾을 수 없어요.",
   "error.team.requestFailed": "요청에 실패했어요.",
   "error.team.tooManySignInAttempts": "로그인 시도가 너무 많아요. 나중에 다시 시도해 주세요.",
+  "error.team.newAddressSignInLimit":
+    "이 이메일 주소에는 아직 OpenBot 계정이 없어서 로그인 코드를 몇 번만 받을 수 있어요. 나중에 다시 시도하세요.",
   "error.team.clientUpdateRequired": "이 호스트에 연결하기 전에 이 OpenBot 클라이언트를 업데이트해 주세요.",
   "error.team.hostUpdateRequired": "연결하기 전에 호스트의 OpenBot을 업데이트해 주세요.",
   "error.team.serverSafeMode": "이 서버에서 OpenBot이 시작되지 않아 안전 모드로 실행 중입니다.",
@@ -157,6 +159,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "이 연결은 Claude 압축 크기를 지원하지 않아요.",
   "error.team.contextCompactionSizesUnsupported": "이 연결은 이 제공자의 압축 크기를 지원하지 않아요.",
   "error.team.cacheExpiryCompactionUnsupported": "이 연결은 캐시가 만료되기 전 압축을 지원하지 않아요.",
+  "error.team.backgroundCompactionUnsupported": "이 연결은 백그라운드 압축을 지원하지 않아요.",
   "error.team.promptSuggestionsUnsupported": "이 연결은 다음 메시지 제안을 지원하지 않습니다.",
   "error.team.mediaApprovalCreditsUnsupported": "이 연결은 크레딧 승인 한도를 지원하지 않아요.",
   "error.team.mediaApprovalCreditsInvalid": "0에서 100,000 사이의 정수로 크레딧을 입력해 주세요.",

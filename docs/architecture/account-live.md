@@ -192,7 +192,14 @@ Security:
   A browser cookie socket gets tickets only for remote sessions of the same sign-in, as
   `/api/browser/v2/remote/sessions/<id>/ticket` does. A bearer socket gets tickets for each remote
   session of its user, as `/v2/remote/sessions/<id>/ticket` does.
-  D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+  The object uses the same truth dependencies as the HTTP route. With the object source
+  (`HOST_TRUTH_SOURCE` `object`, `TICKET_TRUTH_MODE` `read`), HostState and the AccountLive session
+  copy answer the check, as for the HTTP route, so an ended session or a revoked sign-in is refused at
+  once, also when the D1 replica still has the old row. When HostState does not answer, the request
+  gets a 503 `ticket-error`, not 401, and the client sends the request to the HTTP route. Without the
+  object source, D1 checks the sign-in each time, so a revoked sign-in gets 401 on its next request.
+- The object reads its own session copy for its user directly (`localTicketAccount` in
+  `account-live-object.ts`), not through a call to its own stub.
 - A socket opened with an access token gets 401 `sign_in_required` after the token expires. The
   client then opens a new socket with a new token.
 - One object handles at most 8 ticket requests at the same time; more get 429.
@@ -210,15 +217,17 @@ Clients:
 - `scripts/account-live-client-probe.ts` drives the real client in `bun run test:account-live`.
 
 Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and writes no object
-row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
-HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
-That is a separate decision.
+row (E2E write-budget check). With the object source, the session check reads the objects, as the
+HTTP route does. A ticket that the objects answer makes no main D1 read; a miss uses the same
+fallback as the HTTP route. Without the object source, the session check reads D1.
+`bun run test:account-live` checks a valid ticket, an ended session that D1 still shows as open, and a
+HostState outage, with the object source on.
 
 ### Ticket in the session start
 
 A client that starts a new remote session can get its first ticket in the same request. The Worker
-setting `SESSION_START_TICKET` turns it on (`on`). It is `off` in the production `vars` of
-`apps/auth-api/wrangler.jsonc` and `on` in `env.test`.
+setting `SESSION_START_TICKET` turns it on (`on`). It is not set in the production `vars` of
+`apps/auth-api/wrangler.jsonc` (off) and is `on` in `env.test`.
 
 - `POST /v2/remote/sessions/` and `POST /api/browser/v2/remote/sessions/` take an optional
   `clientPublicKey`. When the setting is `on` and the key is text, the response adds
@@ -322,7 +331,7 @@ With `HOST_LIST_COPY_MODE` set to `on`, the route asks the `AccountLive` object 
 object keeps the last list of its user in memory. It reads D1 again only when:
 
 - it has no copy (a new or evicted object),
-- the copy is 45 s old or older (`HOST_LIST_COPY_MAX_AGE_MS`),
+- the copy is 120 s old or older (`HOST_LIST_COPY_MAX_AGE_MS`; 45 s until 2026-12-15),
 - the request bookmark is newer than the bookmark of the copy, so a list after a change that the
   client made shows that change,
 - the user ID or the email is different (the email selects the incoming owner transfers).
@@ -346,8 +355,8 @@ Changes that delete the copy:
   accept, a join by company sign-in and a membership change notify only the member whose list
   changes, so they do not notify each member of the host.
 
-Revoke rule: a removed member must lose the host in 60 s or less. A removal sends a notice, so the
-next list does not show the host. When the notice does not arrive, the copy is too old after 45 s
+Revoke rule: a removed member must lose the host in 130 s or less. A removal sends a notice, so the
+next list does not show the host. When the notice does not arrive, the copy is too old after 120 s
 and the next list reads D1.
 
 Failures: when the call to the object fails (for example, the binding is not there), the route reads
@@ -368,7 +377,7 @@ E2E: `apps/auth-api/scripts/host-list-copy-e2e.ts` (`bun run test:host-list-copy
 off, each list reads D1. With the mode on, the body is the same, and 5 repeated lists make 0 D1
 queries in the Worker and in the object. A new host, a key handover, an owner transfer (new,
 cancelled and accepted) and a member removal each show in the next list. A removal with no notice
-shows in 60 s or less (46 s in the run). The report is in `.openbot-build/host-list-copy-e2e/`.
+stays more than 100 s and shows in 130 s or less. The report is in `.openbot-build/host-list-copy-e2e/`.
 
 ## Host presence
 

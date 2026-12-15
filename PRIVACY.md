@@ -263,6 +263,13 @@ A script can send the data elsewhere under its own configuration.
 
 ## Agent and host usage
 
+For the commercial license reminder, the desktop and web apps ask each server you open for
+the number of messages you sent to agents and the date of the first message. The server
+identifies you from your session. The response contains no message text. The app keeps the
+counts, server IDs and first date in local storage for your account. It uses your email domain
+on the device to select the reminder date and message limit. Once the reminder appears, the app
+replaces these account records with a flag. It sends none of this usage data to the account service.
+
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
 database. Collection starts when this feature is installed. It does not import old provider
@@ -307,7 +314,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. Connector events name only the connector type,
+not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+reminder, how you close it, and whether you open or close the purchase dialog, select checkout
+or contact sales from the reminder. These events contain no message counts, message dates or email
+domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or
@@ -421,6 +431,13 @@ off, both send only the anonymous events that "Install ID" describes. Website an
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
 independent of desktop and host collection. With no saved choice, it uses the region default above. It is
 read before collection starts, and remains disabled if the stored preference cannot be read.
+A server (a hosted server or server mode) shows no box and starts with analytics off. To give it the region default of its owner, the desktop app, the
+web client and the phone app send the device time zone to the account service once per start, after
+sign-in. The account service uses it and the country of the request (from Cloudflare) to store one on
+or off value with the account, with the same rule as above. It does not store the country, the time
+zone or the address. A server signed in to the account follows the owner's answer, or, with no
+answer, this value. When the region is not known, nothing is stored and the server stays off. Closing
+the account deletes the value.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
@@ -719,8 +736,19 @@ the avatar without an account session.
 
 ## Hosted servers
 
+When you select **Customize server**, your device checks the connection time to eight locations.
+The desktop app sends HTTP header requests to Leaseweb test servers. The website and web app
+use HTTPS requests to regional endpoints at Leaseweb and Vultr. These services see your IP address.
+OpenBot sends no cookies, account details or chats with the checks. The results stay on your device.
+The app does not ask for your GPS location.
+
+When you select **Continue to Stripe**, OpenBot sends the selected location, server size,
+storage, currency and monthly price to Stripe. OpenBot stores the configuration with your
+server order. It does not send the latency results. For a custom order, the OpenBot team prepares
+a Leaseweb server in the selected location after payment.
+
 Each account can buy hosted servers. A hosted server is a Linux
-OpenBot computer. It runs on a virtual server that OpenBot rents from
+OpenBot computer. For a standard order, OpenBot rents a virtual server from
 [Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase
 (see below), and otherwise in a
 [boat](https://boat.dev) sandbox in the EU (Germany, Finland or
@@ -756,7 +784,7 @@ boat dashboard: `openbot-`, the plan, your account email with each other charact
 first 8 characters of the server ID, such as `openbot-starter-ada-example-com-1a2b3c4d`. boat keeps
 the name with the sandbox.
 
-A new hosted server of each plan starts on a virtual server that OpenBot rents from
+For a standard order, a new hosted server starts on a virtual server that OpenBot rents from
 [Leaseweb](https://www.leaseweb.com) or [Contabo](https://contabo.com) when one is free at the purchase.
 For a purchase in euros or złotys, it is a Leaseweb server in Amsterdam, the Netherlands, or, when none
 is free in Amsterdam, a Leaseweb server in Frankfurt, Germany, or a Contabo server in its EU region
@@ -1111,9 +1139,18 @@ ID, the kind of event and its time for 8 days, to count the bounce and spam rate
 hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
 of the recipient address, the reason and the time. It then does not send a sign-in code or an
 invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
-limit sign-in codes to 10 for each address in each UTC day, it also keeps a keyed hash of the
-address, the day and the number of codes, and deletes them after 2 days. These records do not
-contain the address itself, and they are not linked to an account.
+limit sign-in codes (10 for each address in each UTC day; 2 a day and 3 in 7 days for an address
+that has no account), it also keeps a keyed hash of the address, the day, the number of codes and
+the number of passed person checks, and deletes them after 7 days. These records do not contain the
+address itself, and they are not linked to an account.
+
+When an address is at its limit, the sign-in screen can show the page `openbot.run/human-check`, in
+a window of the desktop app or in the sign-in form of the web client and the browser extension.
+The page loads Cloudflare Turnstile from `challenges.cloudflare.com`, which checks that a person uses
+the browser. The account service sends the Turnstile answer and your IP address to Cloudflare to
+confirm it, and then allows one more code for the address (at most 3 a day). The link to the page
+contains a signed value that expires after 1 hour; it holds the keyed hash of the address, not the
+address.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
@@ -1166,8 +1203,10 @@ When a server plan or a license starts or ends, when you cancel or resume its re
 payment for it succeeds, fails, or goes back (a refund or a dispute), the account service sends one
 message to a private Discord channel of the OpenBot team, through a Discord webhook. The message has
 your account email, the plan or the license tier and its number of users, the billing period, the
-currency, and the list amount or the amount of the payment. It has no card data, no Stripe ID and no
-server ID. Discord keeps the message under its own policy.
+currency, and the list amount or the amount of the payment. For a custom server, messages about the
+subscription also include the full server ID, location, hardware, and storage. Other purchase
+messages omit the server ID. No message includes card data or a Stripe ID. Discord keeps the
+message under its own policy.
 
 When your hosted server plan ends and the OpenBot team stores the data of the server in its archive,
 the same channel gets one message with your account email, the plan, the first 8 characters of the
@@ -1824,6 +1863,16 @@ Network traffic can also occur when:
   through the server. Each request goes into the chat as the member's message, and the agent's answer
   goes back to the member's device, which gives it to Google to be spoken. The session stops when the
   member ends it, closes the app or loses access;
+- you ask for code for a supported public package or the Telegram Bot API and give the version.
+  In a direct chat with any provider, the host can retrieve reference text before it sends
+  your request to the model. To skip automatic lookup, ask OpenBot to work offline or avoid
+  web search in that message. For Codex, automatic lookup also requires live web search.
+  For other providers, the host does not check the provider's search settings.
+  The host requests the public package and version from `registry.npmjs.org` or the current
+  reference page from `core.telegram.org`. For Octokit, the host also requests public version
+  and dependency metadata from the npm registry to find the matching API declarations.
+  The host selects excerpts and sends them to the agent's model. The registry and Telegram
+  do not receive the chat text, code, attachments or credentials;
 - an agent uses the `openbot.web_search` tool. Only agents on a provider with no web search tool of
   its own get it. OpenBot starts a separate Codex App Server process, which sends the agent's question
   to OpenAI through the default Codex sign-in of this computer. OpenAI searches the web and returns a
@@ -1892,7 +1941,7 @@ Network traffic can also occur when:
   [bug reports about the phone app](#bug-reports-about-the-phone-app)); the service refuses such a
   report without them. The service opens it as a public
   issue, or a comment on the issue that the agent chose, in the
-  `nightly-labs/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
+  `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
   the account, and the service stores nothing for it. When the user opens or uses the original
@@ -1943,7 +1992,7 @@ Network traffic can also occur when:
   OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
-  versions from `raw.githubusercontent.com/nightly-labs/openbot`. These requests contain no account, agent,
+  versions from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
   conversation or file data;
 - an agent shows a visual reply, an agent checks its page with `html_preview`, or a user opens an
   HTML attachment, shared file or workspace file in the file preview. The page is HTML that the
@@ -2484,7 +2533,7 @@ Review folders before deleting them and keep a backup of anything you need.
 
 ## Questions
 
-Use [GitHub Discussions](https://github.com/nightly-labs/openbot/discussions) for privacy questions.
+Use [GitHub Discussions](https://github.com/openbot-hub/openbot/discussions) for privacy questions.
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), without attaching
 credentials, conversations, or unrelated private files.
 
@@ -2731,7 +2780,10 @@ them with this key to `openrouter.ai`, also when Pi has its own OpenRouter key. 
 request to the company that serves the selected model, and that company's terms also apply. When
 OpenBot reads the OpenRouter model list, Pi first refreshes its model catalog, as described in
 [Pi, Muse, and ACP registry setup](#pi-muse-and-acp-registry-setup). It also asks `openrouter.ai`,
-with the key, for the models that the key can use. Pi keeps its session files in its own folder, as for Pi agents. OpenBot does not copy or upload these
+with the key, for the models that the key can use. To show which models have a faster speed, it
+reads OpenRouter's public list of zero-data-retention endpoints at most once an hour, with no key
+and no user data. When you choose Fast or Ultrafast for an OpenRouter agent, its requests ask
+OpenRouter for that speed, which costs more per token. Pi keeps its session files in its own folder, as for Pi agents. OpenBot does not copy or upload these
 files. OpenRouter's terms apply: <https://openrouter.ai/terms>. OpenRouter agents stay on this
 computer: OpenBot does not show them to team members.
 

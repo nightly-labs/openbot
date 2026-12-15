@@ -2,9 +2,6 @@ import { type AgentProviderId, isAgentProvider, relayCallbackQuery } from "@open
 import * as Clipboard from "expo-clipboard";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
-import ExternalLink from "lucide-react-native/icons/external-link";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import X from "lucide-react-native/icons/x";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -27,6 +24,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { ExternalLink, RotateCcw, X } from "@/shared/ui/icons";
 
 const RELAY_POLL_MS = 1000;
 

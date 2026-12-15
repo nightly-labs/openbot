@@ -9,6 +9,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.session.unavailable": "Saved value {value} is not available. Select another value or reset it.",
   "mobile.agent.session.pending": "Changes apply on the next turn.",
   "mobile.agent.pin.pin": "Pin",
+  "mobile.agent.pin.pinToTop": "Pin to top",
   "mobile.agent.pin.unpin": "Unpin",
   "mobile.agent.pin.pinInFolder": "Pin in folder",
   "mobile.agent.pin.unpinFromFolder": "Unpin from folder",

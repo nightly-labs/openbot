@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "已保存的值 {value} 不可用。请选择其他值或重置。",
   "mobile.agent.session.pending": "更改将在下一轮生效。",
   "mobile.agent.pin.pin": "固定",
+  "mobile.agent.pin.pinToTop": "置顶",
   "mobile.agent.pin.unpin": "取消固定",
   "mobile.agent.pin.pinInFolder": "在文件夹中置顶",
   "mobile.agent.pin.unpinFromFolder": "取消文件夹置顶",

@@ -1,9 +1,10 @@
 import type { TeamInviteSummary } from "@openbot/contracts/ipc";
 import { Button, Heading } from "@openbot/ui";
+import { useAmbientMotion } from "@openbot/ui/ambient-motion";
 import { useText } from "@openbot/ui/text";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js";
 
 const STEP_MS = 1600;
 const WORD_MARKER = "\u0000";
@@ -26,14 +27,22 @@ export function ServerInvitesEmpty(props: {
     return [before, after] as const;
   });
 
+  const reducedMotion = prefersReducedMotion();
+  const ambient = useAmbientMotion();
   onSettled(() => {
-    if (prefersReducedMotion()) {
+    if (reducedMotion) {
       setStep(props.samples.length - 1);
       return;
     }
-    const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => !reducedMotion && ambient(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
 
   return (
     <div class="server-invites-empty">

@@ -147,6 +147,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "このサーバー {amount}",
   "mobile.server.drawer.credits.label": "クレジット: 自分 {personal}、{name} に {server}",
   "mobile.server.drawer.credits.labelPersonal": "クレジット: 自分 {personal}",
+  "mobile.server.drawer.credits.labelServer": "クレジット: {name} に {server}",
   "mobile.server.drawer.credits.hint": "自分のクレジットとサーバーのクレジットを開きます",
   "mobile.server.drawer.close": "サーバーパネルを閉じる",
   "mobile.server.invite.noExpiry": "{role} · 有効期限なし",
@@ -1359,9 +1360,14 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "mobile.server.providers.backgroundCompaction": "バックグラウンド圧縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude と Pi のエージェントは作業中に圧縮を準備するため、長いチャットが圧縮を待ちません。準備した圧縮ごとにモデル呼び出しが 1 回増えます。",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "このサーバーのバックグラウンド圧縮の設定を読み込めませんでした。",
   "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。提案ごとに短いモデルリクエストが 1 回増えます。",
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。提案ごとに短いモデルリクエストが 1 回増えます。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
@@ -1592,7 +1598,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker ホストで新しい OpenBot イメージを pull し、同じデータボリュームでコンテナーを再作成してください。先に実行中の作業が終わるのを待ってください。データを保持するため、既存のボリュームはそのまま残してください。",
   "mobile.server.update.path.manual":
-    "このインストールは自分自身を置き換えられません。github.com/nightly-labs/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
+    "このインストールは自分自身を置き換えられません。github.com/openbot-hub/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
   "mobile.server.update.path.unavailable":
     "これは開発ビルドです。アップデートを確認するには、インストール済みの OpenBot リリースを使用してください。",
   "mobile.server.update.check": "アップデートを確認",
@@ -1995,8 +2001,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "クレジット",
   "mobile.server.googleApps.limitOn":
     "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
-  "mobile.server.googleApps.limitOff":
-    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitOff": "上限なし。Google アプリの呼び出しは、クレジットがなくなると停止します。",
   "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
   "mobile.server.googleApps.appsSection": "アプリ別",
   "mobile.server.googleApps.app.gmail": "Gmail",

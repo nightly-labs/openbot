@@ -144,6 +144,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Bu sunucuda: {amount}",
   "mobile.server.drawer.credits.label": "Krediler: sizin {personal}, {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Krediler: sizin {personal}",
+  "mobile.server.drawer.credits.labelServer": "Krediler: {name}: {server}",
   "mobile.server.drawer.credits.hint": "Kredilerinizi ve sunucularınızın kredilerini açar",
   "mobile.server.drawer.close": "Sunucu menüsünü kapat",
   "mobile.server.invite.noExpiry": "{role} · Süresiz",
@@ -1377,9 +1378,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "mobile.server.providers.backgroundCompaction": "Arka planda sıkıştırma",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "Bu sunucunun arka planda sıkıştırma ayarı yüklenemedi.",
   "mobile.server.providers.promptSuggestions": "Sonraki mesajı öner",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Her öneri bir kısa model isteği daha kullanır.",
+    "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Her öneri bir kısa model isteği daha kullanır.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "mobile.server.providers.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "mobile.server.providers.compactWindowHint":
@@ -1609,7 +1614,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker ana makinesinde yeni OpenBot görüntüsünü çekin ve kapsayıcıyı aynı veri birimleriyle yeniden oluşturun. Önce etkin çalışmanın bitmesini bekleyin. Verilerinizi korumak için mevcut birimleri saklayın.",
   "mobile.server.update.path.manual":
-    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/nightly-labs/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
+    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/openbot-hub/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
   "mobile.server.update.path.unavailable":
     "Bu bir geliştirme derlemesidir. Güncellemeleri denetlemek için yüklü bir OpenBot sürümü kullanın.",
   "mobile.server.update.check": "Güncellemeleri denetle",
@@ -2004,7 +2009,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Sunucu bir ayda {limit} kullandığında Google uygulaması çağrıları {date} tarihine kadar durur.",
   "mobile.server.googleApps.limitOff":
-    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar sunucu kredilerini kullanır.",
+    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar kredileri kullanır.",
   "mobile.server.googleApps.limitInvalid": "0 ile {max} arasında bir tam sayı yazın.",
   "mobile.server.googleApps.appsSection": "Uygulamaya göre",
   "mobile.server.googleApps.app.gmail": "Gmail",

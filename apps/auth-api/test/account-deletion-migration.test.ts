@@ -144,6 +144,8 @@ describe("account deletion migration", () => {
     const database = before();
     seed(database);
     database.exec(migration(MIGRATION));
+    database.exec(migration("0108_user_analytics_region.sql"));
+    database.exec("UPDATE users SET analytics_region_default = 1 WHERE id = 'member'");
     database.exec("UPDATE users SET deletion_scheduled_at = 100, deletion_lease_until = 200 WHERE id = 'member'");
 
     const close = database.prepare(CLOSE_ACCOUNT_USER_SQL);
@@ -156,7 +158,7 @@ describe("account deletion migration", () => {
     expect(
       database
         .prepare(
-          "SELECT identity_key, email, name, avatar_url, analytics_enabled, chat_color, deletion_scheduled_at, deletion_lease_until, deleted_at, created_at, updated_at FROM users WHERE id = 'member'",
+          "SELECT identity_key, email, name, avatar_url, analytics_enabled, analytics_region_default, chat_color, deletion_scheduled_at, deletion_lease_until, deleted_at, created_at, updated_at FROM users WHERE id = 'member'",
         )
         .get(),
     ).toEqual({
@@ -165,6 +167,7 @@ describe("account deletion migration", () => {
       name: null,
       avatar_url: null,
       analytics_enabled: 0,
+      analytics_region_default: null,
       chat_color: null,
       deletion_scheduled_at: null,
       deletion_lease_until: null,

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "エージェントから応答がない場合",
+  "mobile.channel.retry.wait": "手動で再開する",
+  "mobile.channel.retry.backup": "最大3回再試行し、予備のモデルを使う",
+  "mobile.channel.retry.lead": "最大3回再試行し、チャンネルのリーダーに割り当てる",
+  "mobile.channel.retry.now": "今すぐ再試行",
+  "mobile.channel.retry.pause": "一時停止",
+  "mobile.channel.retry.all": "すべて再開",
+  "mobile.channel.retry.pauseAll": "再試行をすべて一時停止",
+  "mobile.channel.retry.settings": "再試行の設定",
+  "mobile.channel.retry.cost": "1ターンが0.25米ドルを超えた場合は1回のみ再試行します。",
   "mobile.channel.route.info": "情報",
   "mobile.channel.route.memories": "メモリー",
   "mobile.channel.route.memory": "メモリー",
@@ -23,6 +33,9 @@ export const messages = {
   "mobile.channel.task.resume": "再開",
   "mobile.channel.task.reassign": "割り当てを変更",
   "mobile.channel.task.cancel": "タスクを中止",
+  "mobile.channel.task.assignmentLoop": "{names} がこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
+  "mobile.channel.task.assignmentLoopMembers":
+    "メンバーがこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
   "mobile.channel.actions.historyStale": "タスクは変更されましたが、チャット履歴を更新できませんでした。",
   "mobile.channel.actions.refreshFailed": "タスクの履歴を更新できませんでした。もう一度お試しください。",
   "mobile.channel.actions.changeFailed": "このタスクを変更できませんでした。もう一度お試しください。",

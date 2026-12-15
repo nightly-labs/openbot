@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "请稍等片刻，再请求新的验证码。",
   "webClient.login.accountInvalid": "账号返回的响应无效。",
   "webClient.login.responseInvalid": "登录返回的响应无效。",
-  "webClient.pane.navigation": "工作区导航栏",
-  "webClient.pane.chat": "聊天",
-  "webClient.pane.workspace": "工作区",
   "webClient.phoneApp.title": "使用 OpenBot 应用",
   "webClient.phoneApp.description": "在手机上，OpenBot 在应用中效果最好。请使用同一邮箱登录。",
   "webClient.phoneApp.ios": "下载 iPhone 版",
@@ -50,6 +47,8 @@ export const messages = {
   "webClient.error.desktopOnly": "此操作仅在桌面应用中可用。",
   "webClient.voice.notSetUp":
     "此服务器尚未设置语音识别。服务器所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择模型。",
+  "webClient.voice.notUnderstood":
+    "OpenBot 没能听懂这段录音。请再说一次。如果反复出现，该服务器的所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择其他模型。",
   "webClient.settings.preferences.title": "偏好",
   "webClient.settings.preferences.description": "选择 OpenBot 在此浏览器中的语言和声音。",
   "webClient.error.checkConversation": "请先检查对话，再重新发送。",

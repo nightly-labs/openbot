@@ -78,7 +78,7 @@
 }
 
 .instance-transfer-flow-arrow:dir(rtl),
-.instance-transfer-back > svg[class~="lucide-chevron-left"]:dir(rtl) {
+.instance-transfer-back > svg[class~="openbot-icon-chevron-left"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

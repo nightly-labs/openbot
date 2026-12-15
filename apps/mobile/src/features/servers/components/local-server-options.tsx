@@ -1,11 +1,11 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Monitor from "lucide-react-native/icons/monitor";
 import { View } from "react-native";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
+import { Monitor } from "@/shared/ui/icons";
 
 export type LocalServerPathname = "/add-server/local" | "/hosted-server/local";
 

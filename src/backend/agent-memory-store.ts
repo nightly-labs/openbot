@@ -8,11 +8,20 @@ import {
   DEFAULT_AGENT_MEMORY_LIMIT,
   type MemoryEntry,
 } from "@openbot/contracts/ipc";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Schema } from "effect";
 import { initializeAgentMemorySelection } from "./agent-memory-selection";
-import { databaseRows, requiredNumberColumn, requiredStringColumn } from "./database/database-rows";
-import { MemoryStore, type MemoryTables, memorySitesForHost, type SaveMemoryInput } from "./memory-store";
+import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database/database-rows";
+import { cachedStatement } from "./database/statement-cache";
+import {
+  MemoryStore,
+  type MemoryTables,
+  memoryFromRow,
+  memorySitesForHost,
+  normalizeMemoryText,
+  type SaveMemoryInput,
+} from "./memory-store";
 import type { OpenBotDatabase } from "./openbot-database";
 
 const UNSPACED_SCRIPT =
@@ -43,7 +52,7 @@ export interface SaveAutomaticMemoryInput {
   site?: string;
 }
 
-export interface RetrievedAgentMemory extends AgentMemory {
+interface RetrievedAgentMemory extends AgentMemory {
   inclusion: AgentMemorySelection["inclusion"];
   userControlled: boolean;
   revision: number;
@@ -56,6 +65,29 @@ export interface AgentMemorySearchResult {
 
 export interface AgentMemoryListPage extends AgentMemorySearchResult {
   nextCursor: string | null;
+}
+
+function selectionFromRow(row: DynamicRecord): AgentMemorySelection {
+  const inclusion = requiredStringColumn(row, "inclusion");
+  if (inclusion !== "essential" && inclusion !== "searchable") throw new Error("Invalid memory inclusion.");
+  return {
+    memoryId: requiredStringColumn(row, "memory_id"),
+    inclusion,
+    userControlled: requiredNumberColumn(row, "user_controlled") === 1,
+    revision: requiredNumberColumn(row, "revision"),
+  };
+}
+
+const RETRIEVED_MEMORY_SQL = `SELECT m.memory_id, m.text, m.origin, m.source_turn_id, m.created_at, m.updated_at, m.site,
+  s.inclusion, s.user_controlled, s.revision
+  FROM projection_agent_memories m LEFT JOIN agent_memory_selections s USING(memory_id)
+  WHERE m.agent_id = ?`;
+
+function retrievedMemory(agentId: string, row: DynamicRecord | null): RetrievedAgentMemory {
+  if (!row || row.inclusion === null)
+    throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
+  const { inclusion, userControlled, revision } = selectionFromRow(row);
+  return { ...memoryFromRow(row), agentId, inclusion, userControlled, revision };
 }
 
 const SITE_MEMORY_LIMIT = 5;
@@ -160,20 +192,18 @@ export class AgentMemoryStore extends MemoryStore {
        JOIN projection_agent_memories m ON m.memory_id = s.memory_id WHERE m.agent_id = ? ORDER BY s.memory_id`,
         )
         .all(agentId),
-    ).map((row) => {
-      const inclusion = requiredStringColumn(row, "inclusion");
-      if (inclusion !== "essential" && inclusion !== "searchable") throw new Error("Invalid memory inclusion.");
-      return {
-        memoryId: requiredStringColumn(row, "memory_id"),
-        inclusion,
-        userControlled: requiredNumberColumn(row, "user_controlled") === 1,
-        revision: requiredNumberColumn(row, "revision"),
-      };
-    });
+    ).map(selectionFromRow);
   }
 
   getSelection(agentId: string, memoryId: string): AgentMemorySelection | null {
-    return this.listSelections(agentId).find((selection) => selection.memoryId === memoryId) ?? null;
+    const row = databaseRow(
+      cachedStatement(
+        this.database.connection,
+        `SELECT s.memory_id, s.inclusion, s.user_controlled, s.revision FROM agent_memory_selections s
+       JOIN projection_agent_memories m USING(memory_id) WHERE s.memory_id = ? AND m.agent_id = ?`,
+      ).get(memoryId, agentId),
+    );
+    return row ? selectionFromRow(row) : null;
   }
 
   selectionState(agentId: string): AgentMemorySelectionState {
@@ -302,8 +332,9 @@ export class AgentMemoryStore extends MemoryStore {
             ]),
           ].slice(0, limit + 1);
     const result: AgentMemorySearchResult = { memories: [], hasMore: ids.length > limit };
+    const read = cachedStatement(this.database.connection, `${RETRIEVED_MEMORY_SQL} AND m.memory_id = ?`);
     for (const id of ids.slice(0, limit)) {
-      const memory = this.#retrieved(agentId, id);
+      const memory = retrievedMemory(agentId, databaseRow(read.get(agentId, id)));
       if (
         Buffer.byteLength(JSON.stringify({ memories: [...result.memories, memory], hasMore: false }), "utf8") >
         AGENT_MEMORY_CONTEXT_BUDGET_BYTES
@@ -317,23 +348,20 @@ export class AgentMemoryStore extends MemoryStore {
   }
 
   listPage(agentId: string, after: string | null = null): AgentMemoryListPage {
-    const ids = databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT memory_id FROM projection_agent_memories WHERE agent_id = ? AND (? IS NULL OR memory_id > ?)
-       ORDER BY memory_id LIMIT 26`,
-        )
-        .all(agentId, after, after),
-    ).map((row) => requiredStringColumn(row, "memory_id"));
-    const result: AgentMemoryListPage = { memories: [], hasMore: ids.length > 25, nextCursor: null };
-    for (const id of ids.slice(0, 25)) {
-      const memory = this.#retrieved(agentId, id);
-      if (
-        Buffer.byteLength(
-          JSON.stringify({ memories: [...result.memories, memory], hasMore: true, nextCursor: id }),
-          "utf8",
-        ) > AGENT_MEMORY_CONTEXT_BUDGET_BYTES
-      ) {
+    const rows = databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `${RETRIEVED_MEMORY_SQL} AND (? IS NULL OR m.memory_id > ?)
+       ORDER BY m.memory_id LIMIT 26`,
+      ).all(agentId, after, after),
+    );
+    const result: AgentMemoryListPage = { memories: [], hasMore: rows.length > 25, nextCursor: null };
+    let itemsBytes = 0;
+    for (const row of rows.slice(0, 25)) {
+      const memory = retrievedMemory(agentId, row);
+      itemsBytes += Buffer.byteLength(JSON.stringify(memory)) + Number(result.memories.length > 0);
+      const envelopeBytes = Buffer.byteLength(JSON.stringify({ memories: [], hasMore: true, nextCursor: memory.id }));
+      if (itemsBytes + envelopeBytes > AGENT_MEMORY_CONTEXT_BUDGET_BYTES) {
         result.hasMore = true;
         break;
       }
@@ -345,9 +373,11 @@ export class AgentMemoryStore extends MemoryStore {
 
   protected override save(agentId: string, input: SaveMemoryInput): MemoryEntry {
     return this.withMemoryTransaction(() => {
-      const duplicate = input.memoryId
-        ? this.list(agentId).find((memory) => memory.id !== input.memoryId && memory.text === input.text.trim())
-        : undefined;
+      const existing = input.memoryId
+        ? this.findByNormalizedText(agentId, normalizeMemoryText(input.text.trim()))
+        : null;
+      const duplicate =
+        existing && existing.id !== input.memoryId && existing.text === input.text.trim() ? existing : null;
       const mergeSelection =
         input.memoryId && duplicate ? this.#mergedSelection(agentId, input.memoryId, duplicate.id) : null;
       if (!duplicate && input.memoryId && this.getSelection(agentId, input.memoryId)?.inclusion === "essential") {
@@ -405,18 +435,5 @@ export class AgentMemoryStore extends MemoryStore {
         message: sourceText("error.backend.memoryEssentialBudget"),
       });
     }
-  }
-
-  #retrieved(agentId: string, memoryId: string): RetrievedAgentMemory {
-    const memory = this.get(agentId, memoryId);
-    const selection = this.getSelection(agentId, memoryId);
-    if (!memory || !selection)
-      throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
-    return {
-      ...memory,
-      inclusion: selection.inclusion,
-      userControlled: selection.userControlled,
-      revision: selection.revision,
-    };
   }
 }

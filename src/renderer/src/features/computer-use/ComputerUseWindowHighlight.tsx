@@ -1,5 +1,6 @@
 import type { ComputerUseCoveredArea } from "@openbot/contracts/ipc";
 import { useText } from "@openbot/ui/text";
+import { Show } from "solid-js";
 
 export interface ComputerUseWindowHighlightProps {
   windowTitle: string;
@@ -7,6 +8,8 @@ export interface ComputerUseWindowHighlightProps {
   covered?: readonly ComputerUseCoveredArea[];
   width?: number;
   height?: number;
+  color?: string | undefined;
+  name?: string | undefined;
 }
 
 export function ComputerUseWindowHighlight(props: ComputerUseWindowHighlightProps) {
@@ -14,13 +17,23 @@ export function ComputerUseWindowHighlight(props: ComputerUseWindowHighlightProp
   return (
     <div
       class="computer-use-window-highlight"
+      data-agent-color={props.color ? "" : undefined}
       style={{
         "--computer-use-window-radius": `${props.cornerRadius ?? 12}px`,
+        "--computer-use-agent-color": props.color,
         "clip-path": clipPath(props),
       }}
       role="status"
       aria-label={t("computerUse.highlight.working", { title: props.windowTitle })}
-    />
+    >
+      <Show when={props.color && props.name}>
+        {(name) => (
+          <span class="computer-use-agent-name computer-use-agent-window-name" aria-hidden="true">
+            {name()}
+          </span>
+        )}
+      </Show>
+    </div>
   );
 }
 

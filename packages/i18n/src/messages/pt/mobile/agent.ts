@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "O valor salvo {value} não está disponível. Escolha outro valor ou restaure-o.",
   "mobile.agent.session.pending": "As mudanças valem no próximo turno.",
   "mobile.agent.pin.pin": "Fixar",
+  "mobile.agent.pin.pinToTop": "Fixar no topo",
   "mobile.agent.pin.unpin": "Desafixar",
   "mobile.agent.pin.pinInFolder": "Fixar na pasta",
   "mobile.agent.pin.unpinFromFolder": "Desafixar da pasta",

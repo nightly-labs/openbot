@@ -17,9 +17,6 @@ export const messages = defineMessages("webClient", {
   "webClient.login.wait": "Wait before requesting another code.",
   "webClient.login.accountInvalid": "The account response is invalid.",
   "webClient.login.responseInvalid": "The sign-in response is invalid.",
-  "webClient.pane.navigation": "Workspace navigation",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Workspace",
   "webClient.phoneApp.title": "Use the OpenBot app",
   "webClient.phoneApp.description": "On a phone, OpenBot works best in the app. Sign in with the same email.",
   "webClient.phoneApp.ios": "Download for iPhone",
@@ -58,6 +55,8 @@ export const messages = defineMessages("webClient", {
   "webClient.error.desktopOnly": "This action is available in the desktop app.",
   "webClient.voice.notSetUp":
     "Speech recognition is not set up on this server. Its owner or an admin can choose a model in Server settings → Agents → Speech recognition.",
+  "webClient.voice.notUnderstood":
+    "OpenBot could not understand this recording. Speak again. If this keeps happening, an owner or an admin of this server can choose another model in Server settings → Agents → Speech recognition.",
   "webClient.settings.preferences.title": "Preferences",
   "webClient.settings.preferences.description": "Choose the language and sounds of OpenBot in this browser.",
   "webClient.error.checkConversation": "Check the conversation before sending again.",

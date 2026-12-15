@@ -1,7 +1,8 @@
 import type { AppTextKey } from "@openbot/i18n";
 import { Bot, Button, Image, Plus, Send, Sparkles, Zap } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import type { SwitcherWorkflow } from "./WorkflowSwitcher";
@@ -70,15 +71,23 @@ export function WorkflowsEmpty(props: {
   const { t } = useText();
   const [tick, setTick] = createSignal(0);
   const [still, setStill] = createSignal(false);
+  const reducedMotion = prefersReducedMotion();
+  const ambient = useAmbientMotion();
   onSettled(() => {
-    if (prefersReducedMotion()) {
+    if (reducedMotion) {
       setStill(true);
       setTick(STILL);
       return;
     }
-    const timer = window.setInterval(() => setTick((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => !reducedMotion && ambient(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setTick((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
   const step = () => tick() % LENGTH;
 
   const title = () => {

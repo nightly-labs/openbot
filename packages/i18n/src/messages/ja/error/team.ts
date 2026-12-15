@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "ルートが見つかりません。",
   "error.team.requestFailed": "リクエストに失敗しました。",
   "error.team.tooManySignInAttempts": "サインインの試行回数が多すぎます。しばらくしてから再試行してください。",
+  "error.team.newAddressSignInLimit":
+    "このメールアドレスにはまだ OpenBot アカウントがないため、サインインコードは数回しか送られません。しばらくしてからもう一度お試しください。",
   "error.team.clientUpdateRequired": "このホストに接続する前に、この OpenBot クライアントを更新してください。",
   "error.team.hostUpdateRequired": "接続する前に、ホストの OpenBot を更新してください。",
   "error.team.serverSafeMode": "このサーバーでは OpenBot が起動しないため、セーフモードになっています。",
@@ -157,6 +159,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "この接続は Claude の圧縮サイズに対応していません。",
   "error.team.contextCompactionSizesUnsupported": "この接続はこのプロバイダーの圧縮サイズに対応していません。",
   "error.team.cacheExpiryCompactionUnsupported": "この接続はキャッシュの期限切れ前の圧縮に対応していません。",
+  "error.team.backgroundCompactionUnsupported": "この接続はバックグラウンド圧縮に対応していません。",
   "error.team.promptSuggestionsUnsupported": "この接続は次のメッセージの提案に対応していません。",
   "error.team.mediaApprovalCreditsUnsupported": "この接続はクレジット確認の上限に対応していません。",
   "error.team.mediaApprovalCreditsInvalid": "0 から 100,000 までの整数でクレジットを入力してください。",

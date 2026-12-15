@@ -20,8 +20,6 @@ import {
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -49,6 +47,7 @@ import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { Check, Trash2 } from "@/shared/ui/icons";
 
 const HOUR_MS = 60 * 60 * 1000;
 const TOMORROW_HOUR = 8;

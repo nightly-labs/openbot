@@ -199,6 +199,11 @@ export const queryKeys = {
     ...scope,
     serverId,
   ],
+  providerBackgroundCompaction: (scope: QueryScope, serverId: string) => [
+    "provider-background-compaction",
+    ...scope,
+    serverId,
+  ],
   providerPromptSuggestions: (scope: QueryScope, serverId: string) => [
     "provider-prompt-suggestions",
     ...scope,

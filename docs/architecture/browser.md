@@ -332,7 +332,11 @@ user message that asks for a skill and a plain answer, with the numbered steps i
 file `recorded-task.txt` (`browser-teach-message.ts`, `sendCardFile`), and closes the full view so that
 the chat shows. The request is in the message, not in the file: an agent does not obey a file. A
 recording with no step after its first page sends nothing and shows a toast. When the chat cannot
-send, the steps go to the draft as text. The host stores no step. The
+send, the steps go to the draft as text. The `+` menu of an open, saved thread has the same item: the message goes
+to the thread where the person opened it, also when a different thread is open at Save
+(`threadComposer.sendCardFile`). When that thread cannot take files or cannot send, the app opens
+that thread and puts the steps in its draft as text. A change of agent before "Start recording"
+sends the steps to the main chat of the new agent. The host stores no step. The
 menu item is not in a channel and not on mobile: a task of many steps on a web page does not fit a
 phone. `bun scripts/browser-user-control-e2e.ts` covers the recording, and
 `bun run test:team-api-routes` covers the routes.

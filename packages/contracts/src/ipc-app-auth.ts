@@ -199,6 +199,7 @@ export interface CentralAuthIssue {
   suggestion?: string;
   retryAfterSeconds?: number;
   reference?: string;
+  humanCheckUrl?: string;
 }
 
 export type CentralAuthSignedOutReason = "keyring_changed";
@@ -380,6 +381,12 @@ export interface ComputerUseHighlightPlacement {
   windowTitle: string;
   cursor: ComputerUseCursorPoint | null;
   covered: readonly ComputerUseCoveredArea[];
+  agent?: ComputerUseHighlightAgent;
+}
+
+export interface ComputerUseHighlightAgent {
+  name: string;
+  color: AvatarColor;
 }
 
 export interface ComputerUseCoveredArea {
@@ -392,6 +399,7 @@ export interface ComputerUseCoveredArea {
 export interface ComputerUseCursorPoint {
   x: number;
   y: number;
+  pressedAt?: number;
 }
 
 export interface ChatWindowTarget {

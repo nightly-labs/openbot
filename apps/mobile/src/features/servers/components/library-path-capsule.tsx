@@ -1,8 +1,5 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
-import FolderIcon from "lucide-react-native/icons/folder";
-import FolderPlus from "lucide-react-native/icons/folder-plus";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomFieldMetrics } from "@/shared/components/bottom-field-metrics";
@@ -10,6 +7,7 @@ import { GlassCapsule } from "@/shared/components/glass-capsule";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import { ChevronsUpDown, Folder as FolderIcon, FolderPlus } from "@/shared/ui/icons";
 
 export function useLibraryCapsuleRoom(): number {
   const { height, bottomGap } = useBottomFieldMetrics();

@@ -4,9 +4,6 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { openBrowserAsync } from "expo-web-browser";
 import { Button, Typography } from "heroui-native";
-import Bot from "lucide-react-native/icons/bot";
-import Link2Off from "lucide-react-native/icons/link-2-off";
-import UserPlus from "lucide-react-native/icons/user-plus";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +15,7 @@ import { SignInScreen } from "@/features/auth/screens/sign-in-screen";
 import { BlockingSheet } from "@/shared/components/states/blocking-sheet";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Bot, Link2Off, UserPlus } from "@/shared/ui/icons";
 import { forgetIncomingLink, pendingSignInLinkId, readIncomingLink } from "../model/incoming-links";
 
 export function IncomingLinkScreen() {

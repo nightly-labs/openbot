@@ -4,6 +4,7 @@ import {
   AGENT_TASK_LIMIT_MAX,
   type AgentTask,
   type AgentTasksSnapshot,
+  canAdministerServer,
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -97,6 +98,7 @@ export async function routeAgentTasks(
               memberSender(member),
               undefined,
               context.fromChrome,
+              canAdministerServer(member.role),
             ),
           ),
         ),

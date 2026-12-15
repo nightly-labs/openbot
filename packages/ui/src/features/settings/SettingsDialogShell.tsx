@@ -156,7 +156,7 @@ export function SettingsDialogShell(props: SettingsDialogShellProps) {
     ({ open, restoreFocusTarget }) => {
       if (open) {
         if (restoreFocusTarget) restoreTarget = restoreFocusTarget;
-        if (!shown) restoreTarget ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        else if (!shown) restoreTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         shown = true;
         return;
       }

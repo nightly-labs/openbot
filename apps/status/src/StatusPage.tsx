@@ -1,6 +1,5 @@
 import { AppLogo } from "@openbot/brand";
-import ChevronDown from "lucide-solid/icons/chevron-down";
-import Rss from "lucide-solid/icons/rss";
+import { ChevronDown, Rss } from "@openbot/ui/icons";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
   formatClock,
@@ -32,7 +31,7 @@ import {
 } from "./model";
 import "./status.css";
 
-export const ISSUES_URL = "https://github.com/nightly-labs/openbot/issues?q=label%3Astatus";
+export const ISSUES_URL = "https://github.com/openbot-hub/openbot/issues?q=label%3Astatus";
 const SITE_URL = "https://openbot.run";
 const LATE_CHECK_MS = 30 * 60_000;
 

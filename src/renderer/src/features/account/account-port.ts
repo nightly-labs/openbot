@@ -16,6 +16,7 @@ export interface AccountPort {
     | "logout"
     | "onEvent"
     | "openCompanySignIn"
+    | "openHumanCheck"
     | "requestEmailCode"
     | "retry"
     | "scheduleAccountDeletion"

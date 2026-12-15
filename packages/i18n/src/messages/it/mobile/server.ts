@@ -145,6 +145,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} su questo server",
   "mobile.server.drawer.credits.label": "Crediti: {personal} tuoi, {server} su {name}",
   "mobile.server.drawer.credits.labelPersonal": "Crediti: {personal} tuoi",
+  "mobile.server.drawer.credits.labelServer": "Crediti: {server} su {name}",
   "mobile.server.drawer.credits.hint": "Apre i tuoi crediti e quelli dei tuoi server",
   "mobile.server.drawer.close": "Chiudi l’elenco dei server",
   "mobile.server.invite.noExpiry": "{role} · Non scade",
@@ -1399,9 +1400,14 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.backgroundCompaction": "Compattazione in background",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
   "mobile.server.providers.promptSuggestionsHint":
-    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
+    "Dopo la risposta di un agente, la casella di testo può mostrare un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "mobile.server.providers.compactWindow": "Compatta le chat a",
@@ -1633,7 +1639,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Sull'host Docker, scarica la nuova immagine di OpenBot e crea di nuovo il container con gli stessi volumi di dati. Attendi prima la fine del lavoro in corso. Mantieni i volumi esistenti per conservare i tuoi dati.",
   "mobile.server.update.path.manual":
-    "Questa installazione non può aggiornarsi da sola. Chiedi all'amministratore dell'host di installare la versione compatibile da github.com/nightly-labs/openbot/releases. Mantieni i dati di OpenBot esistenti.",
+    "Questa installazione non può aggiornarsi da sola. Chiedi all'amministratore dell'host di installare la versione compatibile da github.com/openbot-hub/openbot/releases. Mantieni i dati di OpenBot esistenti.",
   "mobile.server.update.path.unavailable":
     "Questa è una build di sviluppo. Usa una versione di OpenBot installata per cercare aggiornamenti.",
   "mobile.server.update.check": "Cerca aggiornamenti",
@@ -2032,7 +2038,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quando il server usa {limit} in un mese, le chiamate alle app Google si fermano fino al {date}.",
   "mobile.server.googleApps.limitOff":
-    "Nessun limite. Le chiamate alle app Google usano i crediti del server finché non finiscono.",
+    "Nessun limite. Le chiamate alle app Google usano i crediti disponibili finché non finiscono.",
   "mobile.server.googleApps.limitInvalid": "Inserisci un numero intero da 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",
