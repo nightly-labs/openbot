@@ -2326,11 +2326,7 @@ export class RemoteControlPlane {
               repairUser: (userId) => schedule(sessions.changedNow([userId], now())),
               localAccount: options.localTicketAccount,
               hostSessions: addBackCuts.has("ticket-host")
-                ? {
-                    cached: (hostId, sessionId, at) => hostTruth.cachedSession(hostId, sessionId, at),
-                    keep: (hostId, sessionId, answer, cachedAt) =>
-                      hostTruth.keepSession(hostId, sessionId, answer, cachedAt),
-                  }
+                ? { cached: hostTruth.cachedSession, keep: hostTruth.keepSession }
                 : undefined,
             })
           : null;

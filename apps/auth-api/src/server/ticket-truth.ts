@@ -4,6 +4,7 @@ import { Duration, Effect, Fiber, Option, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { sha256 } from "./crypto";
 import type { HostState } from "./host-state-object";
+import type { HostTruthValidSession } from "./host-truth";
 import type { HostTruthSessionAnswer, HostTruthStartAnswer } from "./host-truth-object";
 import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
@@ -260,11 +261,14 @@ export interface LocalTicketAccount {
   readonly read: (input: SessionTruthTicketInput, now: number) => SessionTruthTicketRead;
 }
 
-type ValidHostSession = Extract<HostTruthSessionAnswer, { readonly state: "valid" }>;
-
 interface TicketHostSessions {
-  readonly cached: (hostId: string, sessionId: string, now: number) => Effect.Effect<ValidHostSession | null>;
-  readonly keep: (hostId: string, sessionId: string, answer: ValidHostSession, cachedAt: number) => Effect.Effect<void>;
+  readonly cached: (hostId: string, sessionId: string, now: number) => Effect.Effect<HostTruthValidSession | null>;
+  readonly keep: (
+    hostId: string,
+    sessionId: string,
+    answer: HostTruthValidSession,
+    cachedAt: number,
+  ) => Effect.Effect<void>;
 }
 
 export interface TicketTruthOptions {
