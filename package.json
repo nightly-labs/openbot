@@ -163,7 +163,7 @@
     "mobile:ota:publish": "bun scripts/mobile-ota.ts dispatch publish",
     "mobile:ota:rollout": "bun scripts/mobile-ota.ts dispatch rollout",
     "mobile:ota:rollback": "bun scripts/mobile-ota.ts dispatch rollback",
-    "mobile:lint": "bun run --cwd apps/mobile lint",
+    "mobile:lint": "biome check --config-path=biome.full.json --max-diagnostics=none apps/mobile/src",
     "mobile:typecheck": "bun run typecheck:mobile",
     "mobile:doctor": "bun run --cwd apps/mobile doctor",
     "mobile:build:chart-view": "bun scripts/build-mobile-chart-view.ts",
