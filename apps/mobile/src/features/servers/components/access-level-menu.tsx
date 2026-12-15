@@ -1,9 +1,9 @@
 import { Typography } from "heroui-native";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
+import { ChevronsUpDown } from "@/shared/ui/icons";
 
 const EXTRA_ID = "__extra";
 

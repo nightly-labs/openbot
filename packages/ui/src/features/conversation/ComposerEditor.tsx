@@ -1202,6 +1202,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
       <div
         ref={(element) => (editor = element)}
         class="composer-editor-surface"
+        data-open-tag={props.onOpenTag ? "" : undefined}
+        data-open-quote={props.onOpenQuote ? "" : undefined}
         dir={plainTextDirectionOverride(props.value)}
         contenteditable={props.disabled ? "false" : "true"}
         role="textbox"

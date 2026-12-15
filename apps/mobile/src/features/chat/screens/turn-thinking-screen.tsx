@@ -4,8 +4,6 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import Puzzle from "lucide-react-native/icons/puzzle";
 import {
   memo,
   useCallback,
@@ -42,6 +40,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { ArrowDown, Puzzle } from "@/shared/ui/icons";
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";

@@ -1,61 +1,5 @@
 import type { MenuAction, MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
 import { Menu, type MenuTriggerRef, Separator, SubMenu, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Archive from "lucide-react-native/icons/archive";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
-import Bell from "lucide-react-native/icons/bell";
-import BellOff from "lucide-react-native/icons/bell-off";
-import Calendar from "lucide-react-native/icons/calendar";
-import ChartColumn from "lucide-react-native/icons/chart-column";
-import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleStop from "lucide-react-native/icons/circle-stop";
-import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
-import Code from "lucide-react-native/icons/code";
-import Copy from "lucide-react-native/icons/copy";
-import CopyPlus from "lucide-react-native/icons/copy-plus";
-import Crosshair from "lucide-react-native/icons/crosshair";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
-import File from "lucide-react-native/icons/file";
-import Folder from "lucide-react-native/icons/folder";
-import FolderPlus from "lucide-react-native/icons/folder-plus";
-import GitBranch from "lucide-react-native/icons/git-branch";
-import Globe from "lucide-react-native/icons/globe";
-import Info from "lucide-react-native/icons/info";
-import LayoutGrid from "lucide-react-native/icons/layout-grid";
-import Link from "lucide-react-native/icons/link";
-import List from "lucide-react-native/icons/list";
-import ListChecks from "lucide-react-native/icons/list-checks";
-import LogOut from "lucide-react-native/icons/log-out";
-import MailBadge from "lucide-react-native/icons/mail-badge";
-import MailOpen from "lucide-react-native/icons/mail-open";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
-import Pencil from "lucide-react-native/icons/pencil";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
-import Play from "lucide-react-native/icons/play";
-import Plus from "lucide-react-native/icons/plus";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import ScanText from "lucide-react-native/icons/scan-text";
-import Settings from "lucide-react-native/icons/settings";
-import Share from "lucide-react-native/icons/share";
-import Star from "lucide-react-native/icons/star";
-import StarOff from "lucide-react-native/icons/star-off";
-import Sun from "lucide-react-native/icons/sun";
-import SwitchCamera from "lucide-react-native/icons/switch-camera";
-import TextWrap from "lucide-react-native/icons/text-wrap";
-import Trash2 from "lucide-react-native/icons/trash";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import Users from "lucide-react-native/icons/users";
-import X from "lucide-react-native/icons/x";
-import Zap from "lucide-react-native/icons/zap";
-import ZapOff from "lucide-react-native/icons/zap-off";
 import {
   Fragment,
   type Ref,
@@ -70,10 +14,79 @@ import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View, type Vie
 import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Bell,
+  BellOff,
+  Calendar,
+  ChartColumn,
+  Check,
+  Circle,
+  CircleCheck,
+  CirclePlus,
+  CircleStop,
+  ClipboardPaste,
+  Code,
+  Copy,
+  CopyPlus,
+  Crosshair,
+  Download,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  File,
+  FileText,
+  Folder,
+  FolderPlus,
+  Gauge,
+  GitBranch,
+  Globe,
+  Hash,
+  Image,
+  Images,
+  Info,
+  LayoutGrid,
+  Link,
+  List,
+  ListChecks,
+  LogOut,
+  MailBadge,
+  MailOpen,
+  MessageCircleQuestionMark,
+  MessagesSquare,
+  Minimize2,
+  Monitor,
+  MousePointerClick,
+  type OpenBotIcon,
+  Pause,
+  Pencil,
+  Pin,
+  PinOff,
+  Play,
+  Plus,
+  RotateCw,
+  ScanText,
+  Settings,
+  Share,
+  Star,
+  StarOff,
+  Sun,
+  SwitchCamera,
+  TextWrap,
+  Trash2,
+  TriangleAlert,
+  Users,
+  X,
+  Zap,
+  ZapOff,
+} from "@/shared/ui/icons";
 
 export type { MenuAction, MenuComponentRef } from "@expo/ui/community/menu";
 
-const ICONS: Partial<Record<string, LucideIcon>> = {
+const ICONS: Partial<Record<string, OpenBotIcon>> = {
   archivebox: Archive,
   "arrow.clockwise": RotateCw,
   bolt: Zap,
@@ -90,6 +103,11 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "bubble.left.and.bubble.right": MessagesSquare,
   calendar: Calendar,
   "chart.bar": ChartColumn,
+  "chart.bar.xaxis": ChartColumn,
+  "display.2": Monitor,
+  speedometer: Gauge,
+  "arrow.down.right.and.arrow.up.left": Minimize2,
+  checkmark: Check,
   "checkmark.circle": CircleCheck,
   "circle.fill": Circle,
   "circlebadge.fill": Circle,
@@ -99,6 +117,7 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   doc: File,
   "doc.on.clipboard": ClipboardPaste,
   "doc.on.doc": Copy,
+  "doc.text": FileText,
   ellipsis: Ellipsis,
   "exclamationmark.triangle": TriangleAlert,
   "envelope.badge": MailBadge,
@@ -112,16 +131,23 @@ const ICONS: Partial<Record<string, LucideIcon>> = {
   "info.circle": Info,
   link: Link,
   "list.bullet": List,
+  number: Hash,
   "person.2": Users,
+  photo: Image,
+  "photo.on.rectangle": Images,
   pin: Pin,
   "pin.slash": PinOff,
   pencil: Pencil,
+  pause: Pause,
   play: Play,
   plus: Plus,
+  "plus.circle": CirclePlus,
   "plus.square.on.square": CopyPlus,
   "questionmark.bubble": MessageCircleQuestionMark,
   "rectangle.portrait.and.arrow.right": LogOut,
+  "square.and.arrow.down": Download,
   "square.and.arrow.up": Share,
+  "square.and.arrow.up.on.square": Share,
   scope: Crosshair,
   "square.grid.2x2": LayoutGrid,
   star: Star,
@@ -176,7 +202,7 @@ function MenuItem({ action, colors, onPressAction }: ItemProps) {
       <SubMenu isDisabled={attributes?.disabled}>
         <SubMenu.Trigger textValue={title}>
           {icon}
-          <Typography.Paragraph className="flex-1" weight="medium" numberOfLines={1} style={{ color }}>
+          <Typography.Paragraph className="flex-1" weight="normal" numberOfLines={1} style={{ color }}>
             {title}
           </Typography.Paragraph>
           <SubMenu.TriggerIndicator iconProps={{ color: colors.muted }} />
@@ -286,7 +312,7 @@ function OpenedMenu({
     "--openbot-text-primary",
     "--openbot-text-muted",
     "--openbot-danger-text",
-    "--openbot-border-grouped",
+    "--openbot-text-dim",
     "--openbot-bg-control-active",
   ]);
   const colors: MenuColors = {
@@ -341,7 +367,9 @@ function OpenedMenu({
   const menuGroups = groups(actions);
   const items = menuGroups.map((group, index) => (
     <Fragment key={group.map(actionId).join("|")}>
-      {index > 0 ? <Separator className="mx-2.5 my-1.5" style={{ backgroundColor: colors.separator }} /> : null}
+      {index > 0 ? (
+        <Separator className="mx-3 my-2" thickness={1} style={{ backgroundColor: colors.separator, opacity: 0.5 }} />
+      ) : null}
       {group.map((action) => (
         <MenuItem key={actionId(action)} action={action} colors={colors} onPressAction={onPressAction} />
       ))}
@@ -367,11 +395,11 @@ function OpenedMenu({
           presentation="popover"
           placement={room?.placement ?? "bottom"}
           align="start"
-          className="w-52"
+          className="w-64"
           style={scrolls ? { maxHeight: room?.height ?? height - safeArea.top - safeArea.bottom - 24 } : undefined}
         >
           {title ? (
-            <Menu.Label className="mb-1" numberOfLines={3} style={{ color: colors.muted }}>
+            <Menu.Label className="mb-2" numberOfLines={3} style={{ color: colors.muted }}>
               {title}
             </Menu.Label>
           ) : null}

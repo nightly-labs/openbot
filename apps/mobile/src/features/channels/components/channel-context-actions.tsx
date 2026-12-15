@@ -1,7 +1,4 @@
 import { Typography } from "heroui-native";
-import FoldVertical from "lucide-react-native/icons/fold-vertical";
-import SquarePen from "lucide-react-native/icons/square-pen";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useState } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -9,6 +6,7 @@ import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { FoldVertical, SquarePen, Trash2 } from "@/shared/ui/icons";
 import type { MobileChannelStore } from "../model/channel-store";
 
 type Action = "clear" | "compact" | "delete";

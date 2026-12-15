@@ -4,10 +4,8 @@ import { useIsFocused } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
 import { Alert, Button, Card, Spinner, Surface, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ScanLine from "lucide-react-native/icons/scan-line";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
-
 import Animated, {
   FadeIn,
   FadeOut,
@@ -24,6 +22,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { ScanLine } from "@/shared/ui/icons";
 import { ScanAgainButton } from "./scan-again-button";
 import { SIGN_IN_EASE_OUT } from "./sign-in-motion";
 

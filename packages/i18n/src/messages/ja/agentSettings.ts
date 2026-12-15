@@ -235,6 +235,9 @@ export const messages = {
   "agentSettings.links.files": "ファイル",
   "agentSettings.links.routines": "ルーティン",
   "agentSettings.links.routinesCount": { other: "{count} 件設定済み" },
+  "agentSettings.checkIn.label": "自分から確認する",
+  "agentSettings.checkIn.routineName": "定期確認",
+  "agentSettings.checkIn.failed": "定期確認を変更できませんでした。もう一度お試しください。",
   "agentSettings.runtime.workspaceNote":
     "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りとネットワークは引き続き使用できます。",
   "agentSettings.runtime.workspaceEnforcedCommand": "外部に書き込む必要があるコマンドは、先に確認します。",

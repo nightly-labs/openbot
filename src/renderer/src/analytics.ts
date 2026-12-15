@@ -319,7 +319,13 @@ interface DesktopAnalyticsEvents {
     role?: "admin" | "member";
   };
   license_action: {
+    entry_point?: "reminder";
+    dismiss_method?: "not_now" | "escape" | "outside" | "other";
     action:
+      | "reminder_shown"
+      | "reminder_dismissed"
+      | "buy_dismissed"
+      | "checkout_clicked"
       | "buy_opened"
       | "checkout_opened"
       | "users_change_requested"
@@ -332,7 +338,7 @@ interface DesktopAnalyticsEvents {
     direction?: "up" | "down";
     failure_code?: string;
   };
-  sales_contact_clicked: { entry_point: "add_server" | "license" | "members" };
+  sales_contact_clicked: { entry_point: "add_server" | "license" | "license_reminder" | "members" };
   billing_return_viewed: { outcome: "completed" | "cancelled"; kind?: "plan" | "license" | "portal" };
   usage_limit_action: {
     action: "shown" | "model_switched" | "waited";
@@ -473,7 +479,7 @@ const EVENT_PROPERTY_ALLOWLIST = {
   hosted_server_upsell: ["action", "entry_point"],
   hosted_server_plans_action: ["action", "entry_point", "plan", "interval", "currency", "failure_code"],
   limit_reached: ["kind", "action", "role"],
-  license_action: ["action", "result", "direction", "failure_code"],
+  license_action: ["action", "entry_point", "dismiss_method", "result", "direction", "failure_code"],
   sales_contact_clicked: ["entry_point"],
   billing_return_viewed: ["outcome", "kind"],
   usage_limit_action: ["action", "from_provider", "to_provider", "to_model"],
@@ -663,6 +669,10 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
   ],
   limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked"],
   license_action: [
+    "reminder_shown",
+    "reminder_dismissed",
+    "buy_dismissed",
+    "checkout_clicked",
     "buy_opened",
     "checkout_opened",
     "users_change_requested",
@@ -694,7 +704,8 @@ const EVENT_ENUMS: Partial<Record<AnalyticsEventName, Readonly<Record<string, re
   voice_conversation_action: { trigger: ["button", "voice"] },
   hosted_server_plans_action: { entry_point: HOSTED_SERVER_ENTRY_POINTS },
   limit_reached: { kind: ["servers", "members", "license_users"] },
-  sales_contact_clicked: { entry_point: ["add_server", "license", "members"] },
+  license_action: { entry_point: ["reminder"], dismiss_method: ["not_now", "escape", "outside", "other"] },
+  sales_contact_clicked: { entry_point: ["add_server", "license", "license_reminder", "members"] },
   billing_return_viewed: { kind: ["plan", "license", "portal"] },
   agent_template_action: { entry_point: ["deep_link", "in_app"] },
   usage_viewed: { scope: ["agent", "server"] },

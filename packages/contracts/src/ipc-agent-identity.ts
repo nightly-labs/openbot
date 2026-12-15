@@ -137,6 +137,7 @@ export interface AgentModelOption {
   ultrafastServiceTier?: string;
   listing?: AgentModelListing;
   steersTurns?: boolean;
+  hearsAudio?: boolean;
   workspaceOnlyUnavailable?: boolean;
   inputs?: AgentModelInput[];
 }
@@ -165,6 +166,7 @@ function hasAgentModelOptionFields(value: DynamicRecord): boolean {
       isBoundedString(value.ultrafastServiceTier, INPUT_LIMITS.serviceTier)) &&
     (value.listing === undefined || isOneOf(AGENT_MODEL_LISTINGS, value.listing)) &&
     (value.steersTurns === undefined || isBoolean(value.steersTurns)) &&
+    (value.hearsAudio === undefined || isBoolean(value.hearsAudio)) &&
     (value.inputs === undefined ||
       (Array.isArray(value.inputs) && value.inputs.every((input) => isOneOf(AGENT_MODEL_INPUTS, input))))
   );

@@ -1,12 +1,12 @@
 import { isBelowMinimumVersion } from "@openbot/contracts/app-minimum-version";
 import { Typography } from "heroui-native";
-import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
 import { useState } from "react";
 import { openStorePage } from "@/features/app-update/model/app-update";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { BlockingOverlay, BlockingSheet } from "@/shared/components/states/blocking-sheet";
 import { currentAppVersion, useMinimumAppVersion, useMobileFeaturesRefresh } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
+import { CircleArrowUp } from "@/shared/ui/icons";
 
 export function UpdateRequiredOverlay() {
   const { session } = useMobileSession();

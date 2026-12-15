@@ -712,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "Чтобы продолжить, войдите в Muse на компьютере-хосте.",
   "error.provider.inceptionSignIn": "Чтобы продолжить, добавьте ключ API Inception.",
   "error.provider.deepseekSignIn": "Добавьте ключ API DeepSeek, чтобы продолжить.",
+  "error.provider.openrouterKeyLimit":
+    "Этот запрос превышает лимит расходов для сохранённого ключа API OpenRouter. Проверьте лимит на странице Keys в OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Активные запросы достигли временного лимита расходов OpenRouter. Подождите немного и повторите попытку.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter отклонил этот запрос. В OpenRouter проверьте лимит ключа API в разделе Keys и баланс в разделе Credits. Можно также попробовать более дешёвую модель.",
   "error.provider.openrouterSignIn": "Добавьте ключ API OpenRouter, чтобы продолжить.",
   "error.provider.terminalLoginFailed":
     "Не удалось открыть терминал для входа. Откройте CLI провайдера на этом хосте, войдите там, затем обновите список провайдеров.",

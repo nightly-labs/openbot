@@ -766,10 +766,14 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
   );
   const direct = grown(atOnce, await counters(worker));
   check(
-    "compare: a copy that differs does not change the answer, counts the difference after the recheck, and the sync repairs it",
+    "compare: a copy that differs does not change the answer, counts the difference with its direction and copy age after the recheck, and the sync repairs it",
     balanceOf(differs.value) === truth &&
       (direct["billing.compare.different"] ?? 0) >= 1 &&
       (direct["billing.diff.balance_tenths"] ?? 0) >= 1 &&
+      (direct["billing.diff.truth_balance.lower"] ?? 0) >= 1 &&
+      (direct["billing.diff.truth_balance.higher"] ?? 0) === 0 &&
+      (direct["billing.diff.truth_expiry.equal"] ?? 0) >= 1 &&
+      (direct["billing.diff.copy_age.under_5s"] ?? 0) + (direct["billing.diff.copy_age.under_30s"] ?? 0) >= 1 &&
       repaired.copy !== null &&
       truth !== null &&
       repaired.copy.balance_tenths === truth,

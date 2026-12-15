@@ -130,6 +130,16 @@ export const messages = {
   "billing.license.status.ended": "Terminée",
   "billing.license.current": "Actuel",
   "billing.license.ended": "La licence a pris fin le {date}.",
+  "billing.license.reminder.title": "Vous utilisez OpenBot au travail ?",
+  "billing.license.reminder.description":
+    "OpenBot est gratuit pour un usage non commercial. Si vous l’utilisez à des fins commerciales, veuillez acheter une licence commerciale.",
+  "billing.license.reminder.serverTitle": "Plus de {limit} personnes sur un serveur",
+  "billing.license.reminder.server": "Avec Team, ajoutez des places sur un serveur que vous hébergez.",
+  "billing.license.reminder.creditsTitle": "Des crédits OpenBot chaque mois",
+  "billing.license.reminder.credits": "{starter} avec Starter ou {team} avec Team pour {people} personnes.",
+  "billing.license.reminder.supportTitle": "Soutenez les futures mises à jour",
+  "billing.license.reminder.support":
+    "Votre licence nous aide à corriger les bugs et à développer de nouvelles fonctionnalités.",
   "billing.license.buy": "Acheter une licence",
   "billing.license.offer.title": "Licence commerciale",
   "billing.license.offer.description": "Starter pour 1 utilisateur, ou Team pour {count} utilisateurs ou plus.",

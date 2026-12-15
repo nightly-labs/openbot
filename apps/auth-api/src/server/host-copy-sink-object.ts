@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { type ActivityRow, copyActivity } from "./activity-truth";
 import { HOST_COPY_WINDOW_MS } from "./host-copy-sink-shard";
+import { hostD1WriteTruth } from "./host-d1";
 import type { HostTruthOutboxRow } from "./host-truth-object";
 import { copyHostTruthGroups, type OutboxFlush } from "./host-truth-outbox";
 import type { WorkerBindings } from "./types";
@@ -77,6 +78,7 @@ export class HostCopySink extends DurableObject<WorkerBindings> {
       this.env.DB,
       waiting.map((copy) => copy.rows),
       Date.now(),
+      this.#hostTruth(),
     );
     const isolate = waiting.length > 1 && together.some((flush) => !flush.copied);
     for (const [index, copy] of waiting.entries()) {
@@ -86,8 +88,12 @@ export class HostCopySink extends DurableObject<WorkerBindings> {
   }
 
   async #copyHostAlone(rows: readonly HostTruthOutboxRow[]): Promise<OutboxFlush | undefined> {
-    const [flushed] = await copyHostTruthGroups(this.env.DB, [rows], Date.now());
+    const [flushed] = await copyHostTruthGroups(this.env.DB, [rows], Date.now(), this.#hostTruth());
     return flushed;
+  }
+
+  #hostTruth(): D1Database | undefined {
+    return hostD1WriteTruth(this.env) ?? undefined;
   }
 
   async #writeActivity(waiting: readonly Waiting<ActivityRow, boolean>[]): Promise<void> {

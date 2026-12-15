@@ -559,7 +559,6 @@ export const messages = {
     "Deze persoon verliest de toegang tot {server} en heeft een nieuwe uitnodiging nodig om weer lid te worden.",
   "mobile.server.members.expires": "Verloopt",
   "mobile.server.members.revokeInvitation": "Uitnodiging intrekken",
-  "mobile.server.settings.yourRole": "Je rol",
   "mobile.server.settings.memberCount": { other: "{count} van {limit}" },
   "mobile.server.settings.aiSection": "AI en tools",
   "mobile.server.settings.dataSection": "Gegevens",
@@ -1591,7 +1590,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Haal op de Docker-host de nieuwe OpenBot-image op en maak de container opnieuw met dezelfde datavolumes. Wacht eerst tot actief werk klaar is. Houd de bestaande volumes om je gegevens te bewaren.",
   "mobile.server.update.path.manual":
-    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele release van github.com/nightly-labs/openbot/releases te installeren. Houd de bestaande OpenBot-gegevens.",
+    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele release van github.com/openbot-hub/openbot/releases te installeren. Houd de bestaande OpenBot-gegevens.",
   "mobile.server.update.path.unavailable":
     "Dit is een ontwikkelbuild. Gebruik een geïnstalleerde OpenBot-release om naar updates te zoeken.",
   "mobile.server.update.check": "Zoek naar updates",

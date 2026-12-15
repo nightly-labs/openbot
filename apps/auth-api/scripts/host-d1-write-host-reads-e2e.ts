@@ -2,13 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import { type HostKeyHandover, hostKeyHandoverStatement } from "@openbot/contracts/host-key-handover";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import { Effect, Exit, Schema } from "effect";
 import { encodeBase64Url } from "../src/server/crypto";
 import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
-import type { HostStateStore } from "../src/server/host-state";
+import { HOST_STATE_RECHECK_MS, type HostStateStore } from "../src/server/host-state";
+import type { HostStateFill, HostStateSnapshot } from "../src/server/host-state-object";
+import type { HostTruthStore } from "../src/server/host-truth";
+import type { HostTruthSourceStore } from "../src/server/host-truth-source";
 import { sampledD1, setReplicaRoute } from "../src/server/observed-d1";
 import {
   RemoteControlPlane,
@@ -38,6 +42,13 @@ const ROUTE_LINKED_AT = NOW + 500;
 const INVITE_EMAIL = "guest@example.test";
 const OWNER_HOSTS_READ = "SELECT host_id FROM remote_hosts WHERE owner_user_id = ?";
 const REPLICA_SESSION = "first-unconstrained";
+const END_SESSION = "session-write-reads-end";
+const TICKET_SESSION = "session-write-reads-ticket";
+const SESSION_HOST_READ = "SELECT host_id FROM remote_sessions WHERE session_id = ? LIMIT 1";
+const SESSION_CANDIDATES_READ = "SELECT host_id, 1 AS copied FROM remote_sessions";
+const CREDENTIALS_READ = "FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))";
+const HOMED_ELSEWHERE_READ = "SELECT host_id, signal_home FROM remote_hosts";
+const INGRESS_HOME_READ = "SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1";
 const SIGNAL_BINDINGS = {
   REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal",
   REMOTE_SIGNAL_HOMES: "a=wss://signal-a.test/v1/signal, b=wss://signal-b.test/v1/signal",
@@ -45,6 +56,9 @@ const SIGNAL_BINDINGS = {
 const HOST_TABLES = new Set(HOST_D1_TABLES.map((table) => table.name));
 const READ_PATTERN = /^\s*(?:SELECT|WITH)\b/iu;
 const ALL_ROUTES = new Set(["slack", "discord", "telegram", "webhook"] as const);
+const MAIN_BOOKMARK_RANGE = "0000000a";
+const HOST_BOOKMARK_RANGE = "0000000b";
+const COPY_SESSION = "session-write-reads-copy";
 
 function user(id: string): AuthUser {
   return { id, email: `${id}@example.test`, name: id, avatarUrl: null, analyticsEnabled: null, chatColor: null };
@@ -80,7 +94,27 @@ const TICKET_BINDINGS = {
   DISCORD_ROUTE_KEY_ID: "ticket-1",
 };
 
-function recorded(database: DatabaseSync, statements: string[], replicaStatements: string[]): D1Database {
+interface SessionBookmarks {
+  readonly range: string;
+  readonly opened: string[];
+  given: number;
+}
+
+function sessionBookmarks(range: string): SessionBookmarks {
+  return { range, opened: [], given: 0 };
+}
+
+function nextBookmark(bookmarks: SessionBookmarks): string {
+  bookmarks.given += 1;
+  return `${bookmarks.range}-${String(bookmarks.given).padStart(8, "0")}`;
+}
+
+function recorded(
+  database: DatabaseSync,
+  statements: string[],
+  replicaStatements: string[],
+  bookmarks: SessionBookmarks | null = null,
+): D1Database {
   const d1 = sqliteD1(database, async (query) => {
     statements.push(query);
   });
@@ -91,6 +125,14 @@ function recorded(database: DatabaseSync, statements: string[], replicaStatement
     dump: () => d1.dump(),
     withSession: (constraint) => {
       const session = d1.withSession(constraint);
+      if (bookmarks) {
+        bookmarks.opened.push(constraint ?? "first-unconstrained");
+        return {
+          prepare: (query) => session.prepare(query),
+          batch: (statements) => session.batch(statements),
+          getBookmark: () => nextBookmark(bookmarks),
+        };
+      }
       if (constraint !== REPLICA_SESSION) return session;
       return {
         prepare: (query) => {
@@ -129,6 +171,8 @@ interface PlaneOptions {
   readonly cuts?: string;
   readonly copiedHosts?: boolean;
   readonly hostState?: HostStateStore;
+  readonly hostTruth?: HostTruthStore;
+  readonly truthSource?: HostTruthSourceStore;
 }
 
 interface World {
@@ -141,10 +185,12 @@ interface World {
   readonly hostSql: string[];
   readonly hostReplicaSql: string[];
   readonly clock: { now: number };
+  readonly mainBookmarks: SessionBookmarks | null;
+  readonly hostBookmarks: SessionBookmarks | null;
   plane(options?: PlaneOptions): RemoteControlPlane;
 }
 
-function world(): World {
+function world(bookmarked = false): World {
   const main = new DatabaseSync(":memory:");
   main.exec("PRAGMA foreign_keys = ON");
   migrate(main, MAIN_MIGRATIONS);
@@ -157,8 +203,10 @@ function world(): World {
   const hostSql: string[] = [];
   const mainReplicaSql: string[] = [];
   const hostReplicaSql: string[] = [];
-  const mainD1 = recorded(main, mainSql, mainReplicaSql);
-  const hostD1 = recorded(host, hostSql, hostReplicaSql);
+  const mainBookmarks = bookmarked ? sessionBookmarks(MAIN_BOOKMARK_RANGE) : null;
+  const hostBookmarks = bookmarked ? sessionBookmarks(HOST_BOOKMARK_RANGE) : null;
+  const mainD1 = recorded(main, mainSql, mainReplicaSql, mainBookmarks);
+  const hostD1 = recorded(host, hostSql, hostReplicaSql, hostBookmarks);
   const hostTruth = sampledD1(hostD1, () => undefined);
   const apps = sqliteD1(new DatabaseSync(":memory:"));
   const clock = { now: NOW };
@@ -172,6 +220,8 @@ function world(): World {
     hostSql,
     hostReplicaSql,
     clock,
+    mainBookmarks,
+    hostBookmarks,
     plane: (options = {}) =>
       new RemoteControlPlane(
         {
@@ -192,6 +242,8 @@ function world(): World {
           ...(options.write ? { hostTruthDatabase: hostTruth } : {}),
           ...(options.copiedHosts ? { hostState: copiedHostState } : {}),
           ...(options.hostState ? { hostState: options.hostState } : {}),
+          ...(options.hostTruth ? { hostTruth: options.hostTruth } : {}),
+          ...(options.truthSource ? { truthSource: options.truthSource } : {}),
         },
       ),
   };
@@ -361,8 +413,8 @@ async function prepare(plane: RemoteControlPlane, target: World, database: Datab
   return invite.token;
 }
 
-async function hostOnly(): Promise<Prepared> {
-  const target = world();
+async function hostOnly(bookmarked = false): Promise<Prepared> {
+  const target = world(bookmarked);
   const result = await run(
     target.plane().registerHost(OWNER, { hostId: HOST, name: HOST_NAME, ownerMembershipId: "membership-owner" }),
   );
@@ -703,6 +755,388 @@ async function ingressRoutesReadHost({ target, machineToken }: Prepared, cuts?: 
   );
 }
 
+interface SourceCalls {
+  readonly sessions: string[];
+  readonly ended: string[];
+}
+
+function recordingTruthSource(calls: SourceCalls): HostTruthSourceStore {
+  return {
+    host: () => Effect.succeed({ state: "deleted" }),
+    session: (hostId) =>
+      Effect.sync(() => {
+        calls.sessions.push(hostId);
+        return { state: "missing" };
+      }),
+    hostSessions: () => Effect.succeed(null),
+    start: () => Effect.succeed({ state: "deleted" }),
+    end: (input) =>
+      Effect.sync(() => {
+        calls.ended.push(input.host_id);
+        return { state: "missing" };
+      }),
+    copy: () => Effect.void,
+  };
+}
+
+function truthOfHost(database: DatabaseSync): HostTruthStore {
+  const row = database
+    .prepare(
+      "SELECT owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home FROM remote_hosts WHERE host_id = ?",
+    )
+    .get(HOST);
+  const host = {
+    owner_user_id: String(row?.owner_user_id),
+    auth_epoch: Number(row?.auth_epoch),
+    machine_token_hash: row?.machine_token_hash === null ? null : String(row?.machine_token_hash),
+    device_public_key: row?.device_public_key === null ? null : String(row?.device_public_key),
+    signal_home: row?.signal_home === null ? null : String(row?.signal_home),
+  };
+  return {
+    mode: "read",
+    sync: () => Effect.void,
+    compare: () => Effect.void,
+    readHost: () => Effect.succeed({ host, background: Effect.void }),
+    forget: () => Effect.void,
+    acceptedCredential: () => Effect.succeed(null),
+    keepCredential: () => Effect.void,
+  };
+}
+
+function seedSession(database: DatabaseSync, sessionId: string) {
+  database
+    .prepare(
+      `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(sessionId, HOST, OWNER.id, "membership-owner", NOW, NOW + 86_400_000, `hash-${sessionId}`);
+}
+
+function seedSignalHomes(database: DatabaseSync) {
+  database.prepare("UPDATE remote_hosts SET signal_home = 'b', ingress_signal_home = 'b' WHERE host_id = ?").run(HOST);
+}
+
+function staleHostReplica(target: World, fill?: (replica: DatabaseSync) => void): string[] {
+  const replica = new DatabaseSync(":memory:");
+  migrate(replica, HOST_MIGRATIONS);
+  fill?.(replica);
+  const replicaSql: string[] = [];
+  setReplicaRoute(
+    target.hostTruth,
+    sqliteD1(replica, async (query) => {
+      replicaSql.push(query);
+    }),
+  );
+  return replicaSql;
+}
+
+function countOf(statements: readonly string[], fragment: string): number {
+  return statements.filter((statement) => statement.includes(fragment)).length;
+}
+
+interface ReadCounts {
+  readonly main: number;
+  readonly host: number;
+  readonly hostReplica: number;
+}
+
+async function countedReads<A>(
+  target: World,
+  fragment: string,
+  operation: () => Promise<Traced<A>>,
+): Promise<{ trace: Traced<A>; reads: ReadCounts }> {
+  const mainStart = target.mainSql.length;
+  const hostStart = target.hostSql.length;
+  const replicaStart = target.hostReplicaSql.length;
+  const trace = await operation();
+  return {
+    trace,
+    reads: {
+      main: countOf(target.mainSql.slice(mainStart), fragment),
+      host: countOf(target.hostSql.slice(hostStart), fragment),
+      hostReplica: countOf(target.hostReplicaSql.slice(replicaStart), fragment),
+    },
+  };
+}
+
+async function signalHostsReadHost({ target }: Prepared) {
+  seedSignalHomes(target.host);
+  const { trace: found, reads } = await countedReads(target, HOMED_ELSEWHERE_READ, () =>
+    traced(target, () => target.plane({ write: true }).signalHostsHomedElsewhere("a", [HOST])),
+  );
+  check(
+    "signalHostsHomedElsewhere: the Signal home comes from a HOST_DB replica and the HOST_DB primary",
+    hostRead(found) &&
+      found.result.ok &&
+      found.result.value.join() === HOST &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 2,
+    { ...evidence(found), reads, hostIds: found.result.ok ? found.result.value : null },
+  );
+  const staleSql = staleHostReplica(target, (replica) => {
+    copyHostRows(target.host, replica);
+    seedSignalHomes(replica);
+  });
+  target.host.prepare("UPDATE remote_hosts SET signal_home = 'a' WHERE host_id = ?").run(HOST);
+  const moved = await traced(target, () => target.plane({ write: true }).signalHostsHomedElsewhere("a", [HOST]));
+  check(
+    "signalHostsHomedElsewhere: a home that only a stale HOST_DB replica shows is checked again on the HOST_DB primary",
+    moved.result.ok && moved.result.value.length === 0 && moved.mainHostReads.length === 0 && staleSql.length === 1,
+    { ...evidence(moved), hostIds: moved.result.ok ? moved.result.value : null, replicaReads: staleSql.length },
+  );
+}
+
+async function ingressHomeReadsHost({ target }: Prepared) {
+  seedSignalHomes(target.host);
+  const { trace: found, reads } = await countedReads(target, INGRESS_HOME_READ, () =>
+    traced(target, () => target.plane({ write: true }).ingressHome(HOST)),
+  );
+  check(
+    "ingressHome: the ingress home comes from a HOST_DB replica",
+    hostRead(found) && found.result.ok && found.result.value?.id === "b" && reads.main === 0 && reads.hostReplica === 1,
+    { ...evidence(found), reads, home: found.result.ok ? (found.result.value?.id ?? null) : null },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await traced(target, () => target.plane({ write: true }).ingressHome(HOST));
+  check(
+    "ingressHome: a host that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    hostRead(fallback) && fallback.result.ok && fallback.result.value?.id === "b" && staleSql.length === 1,
+    {
+      ...evidence(fallback),
+      home: fallback.result.ok ? (fallback.result.value?.id ?? null) : null,
+      replicaReads: staleSql.length,
+    },
+  );
+}
+
+async function endSessionReadsHostPrimary({ target }: Prepared) {
+  seedSession(target.host, END_SESSION);
+  const staleSql = staleHostReplica(target);
+  const calls: SourceCalls = { sessions: [], ended: [] };
+  const { trace: ended, reads } = await countedReads(target, SESSION_HOST_READ, () =>
+    traced(
+      target,
+      () => target.plane({ write: true, truthSource: recordingTruthSource(calls) }).endSession(OWNER.id, END_SESSION),
+      "request-replica",
+    ),
+  );
+  check(
+    "endSession with the host truth source: the session host comes from the HOST_DB primary only",
+    hostRead(ended) &&
+      calls.ended.join() === HOST &&
+      reads.main === 0 &&
+      reads.host === 1 &&
+      reads.hostReplica === 0 &&
+      staleSql.length === 0,
+    { ...evidence(ended), reads, ended: calls.ended, replicaReads: staleSql.length },
+  );
+}
+
+async function sessionTicketReadsHost({ target }: Prepared) {
+  seedSession(target.host, TICKET_SESSION);
+  const ticket = async () => {
+    const calls: SourceCalls = { sessions: [], ended: [] };
+    const counted = await countedReads(target, SESSION_CANDIDATES_READ, () =>
+      traced(target, () =>
+        target
+          .plane({ write: true, truthSource: recordingTruthSource(calls) })
+          .issueSessionTicket(OWNER.id, TICKET_SESSION, "client-key"),
+      ),
+    );
+    return { ...counted, asked: calls.sessions };
+  };
+  const asked = (trace: Traced<unknown>) =>
+    !trace.result.ok &&
+    trace.result.code === "session_inactive" &&
+    trace.mainHostReads.length === 0 &&
+    trace.hostReads > 0;
+  const first = await ticket();
+  check(
+    "issueSessionTicket with the host truth source: the session host comes from a HOST_DB replica",
+    asked(first.trace) && first.asked.join() === HOST && first.reads.main === 0 && first.reads.hostReplica === 1,
+    { ...evidence(first.trace), reads: first.reads, asked: first.asked },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await ticket();
+  check(
+    "issueSessionTicket with the host truth source: a session that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    asked(fallback.trace) && fallback.asked.join() === HOST && staleSql.length === 1,
+    { ...evidence(fallback.trace), asked: fallback.asked, replicaReads: staleSql.length },
+  );
+}
+
+async function truthHostCredentialsReadHost({ target }: Prepared) {
+  const claims = hostResumeClaims(target.host);
+  const plane = () => target.plane({ write: true, copiedHosts: true, hostTruth: truthOfHost(target.host) });
+  const { trace: validated, reads } = await countedReads(target, CREDENTIALS_READ, () =>
+    traced(target, () => plane().validateResumeClaimsBatch([claims])),
+  );
+  check(
+    "validateResumeClaimsBatch with the host truth: the host credentials come from a HOST_DB replica",
+    hostRead(validated) &&
+      validated.result.ok &&
+      validated.result.value.join() === "true" &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 1,
+    { ...evidence(validated), reads, valid: validated.result.ok ? validated.result.value : null },
+  );
+  const staleSql = staleHostReplica(target);
+  const fallback = await traced(target, () => plane().validateResumeClaimsBatch([claims]));
+  check(
+    "validateResumeClaimsBatch with the host truth: a host that the HOST_DB replica does not show yet is read on the HOST_DB primary",
+    hostRead(fallback) && fallback.result.ok && fallback.result.value.join() === "true" && staleSql.length === 1,
+    { ...evidence(fallback), valid: fallback.result.ok ? fallback.result.value : null, replicaReads: staleSql.length },
+  );
+}
+
+function keptHostState(): HostStateStore {
+  const copies = new Map<string, HostStateSnapshot>();
+  const kept = (hostId: string) => {
+    const copy = copies.get(hostId) ?? { generation: 1, credential: null, sessions: {}, listing: null };
+    copies.set(hostId, copy);
+    return copy;
+  };
+  const keep = (hostId: string, entries: HostStateFill) => {
+    const copy = kept(hostId);
+    if (entries.credential) copy.credential = entries.credential;
+    if (entries.listing) copy.listing = entries.listing;
+    for (const session of entries.sessions ?? []) copy.sessions[session.value.session_id] = session;
+    if (entries.bookmark) copy.bookmark = entries.bookmark.value;
+    if (entries.hostBookmark) copy.hostBookmark = entries.hostBookmark.value;
+  };
+  return {
+    mode: "read",
+    read: (hostId) => Effect.sync(() => structuredClone(kept(hostId))),
+    fill: (hostId, _generation, _now, entries) => Effect.sync(() => keep(hostId, entries)),
+    invalidate: () => Effect.succeed(false),
+  };
+}
+
+function sessionResumeClaims(sessionId: string): RemoteResumeClaims {
+  return {
+    sessionId,
+    hostId: HOST,
+    userId: OWNER.id,
+    membershipId: "membership-owner",
+    role: "owner",
+    authEpoch: 1,
+    sessionExpiresAt: Math.floor(NOW / 1_000) + 86_400,
+  };
+}
+
+function bookmarksOutside(bookmarks: SessionBookmarks | null, range: string): string[] {
+  return (bookmarks?.opened ?? []).filter((opened) => isAccountBookmark(opened) && !opened.startsWith(`${range}-`));
+}
+
+function bookmarksOf(bookmarks: SessionBookmarks | null, range: string): string[] {
+  return (bookmarks?.opened ?? []).filter((opened) => opened.startsWith(`${range}-`));
+}
+
+async function hostCopyBookmarksStaySeparate() {
+  const { target } = await hostOnly(true);
+  seedSession(target.host, COPY_SESSION);
+  const hostState = keptHostState();
+  const claims = [hostResumeClaims(target.host), sessionResumeClaims(COPY_SESSION)];
+  const plane = () => target.plane({ write: true, hostState });
+  const filled = await attempt(plane().validateResumeClaimsBatch(claims));
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const mainOpened = target.mainBookmarks?.opened.length ?? 0;
+  const hostOpened = target.hostBookmarks?.opened.length ?? 0;
+  const replica = await attempt(plane().validateResumeClaimsBatch(claims));
+  const mainReplica = bookmarksOf(target.mainBookmarks, MAIN_BOOKMARK_RANGE).length;
+  const hostReplica = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length;
+  const hostOnMain = bookmarksOutside(target.mainBookmarks, MAIN_BOOKMARK_RANGE);
+  const mainOnHost = bookmarksOutside(target.hostBookmarks, HOST_BOOKMARK_RANGE);
+  check(
+    "host copy in write mode: the main D1 session gets only main bookmarks and the HOST_DB session gets only HOST_DB bookmarks",
+    filled.ok &&
+      replica.ok &&
+      (target.mainBookmarks?.opened.length ?? 0) > mainOpened &&
+      (target.hostBookmarks?.opened.length ?? 0) > hostOpened &&
+      mainReplica > 0 &&
+      hostReplica > 0 &&
+      hostOnMain.length === 0 &&
+      mainOnHost.length === 0,
+    {
+      filled: filled.ok ? filled.value : filled.code,
+      replica: replica.ok ? replica.value : replica.code,
+      mainOpened: target.mainBookmarks?.opened ?? [],
+      hostOpened: target.hostBookmarks?.opened ?? [],
+      hostOnMain,
+      mainOnHost,
+    },
+  );
+}
+
+async function credentialCopyReadsHostReplica() {
+  const { target } = await hostOnly(true);
+  const hostState = keptHostState();
+  const claims = [hostResumeClaims(target.host)];
+  const plane = () => target.plane({ write: true, hostState });
+  const filled = await attempt(plane().validateResumeClaimsBatch(claims));
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const hostBefore = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length;
+  const replica = await attempt(plane().validateResumeClaimsBatch(claims));
+  const hostReplica = bookmarksOf(target.hostBookmarks, HOST_BOOKMARK_RANGE).length - hostBefore;
+  const hostOnMain = bookmarksOutside(target.mainBookmarks, MAIN_BOOKMARK_RANGE);
+  check(
+    "host copy in write mode with only a host credential: the recheck reads the HOST_DB replica from the stored HOST_DB bookmark",
+    filled.ok && replica.ok && hostReplica > 0 && hostOnMain.length === 0,
+    {
+      filled: filled.ok ? filled.value : filled.code,
+      replica: replica.ok ? replica.value : replica.code,
+      hostOpened: target.hostBookmarks?.opened ?? [],
+      mainOpened: target.mainBookmarks?.opened ?? [],
+      hostOnMain,
+    },
+  );
+}
+
+function copyHost(database: DatabaseSync, hostId: string) {
+  database.exec("CREATE TEMP TABLE copied_host AS SELECT * FROM remote_hosts WHERE 0");
+  database.prepare("INSERT INTO copied_host SELECT * FROM remote_hosts WHERE host_id = ?").run(HOST);
+  database.prepare("UPDATE copied_host SET host_id = ?, machine_token_hash = ?").run(hostId, `hash-${hostId}`);
+  database.exec("INSERT INTO remote_hosts SELECT * FROM copied_host; DROP TABLE copied_host");
+}
+
+function otherHostResumeClaims(database: DatabaseSync, hostId: string): RemoteResumeClaims {
+  return { ...hostResumeClaims(database), sessionId: `host-${hostId}`, hostId, membershipId: `${hostId}:host` };
+}
+
+async function credentialCopyKeepsBatchAccountReplica() {
+  const { target } = await hostOnly(true);
+  const otherHost = "host-write-reads-credential";
+  copyHost(target.host, otherHost);
+  seedSession(target.host, COPY_SESSION);
+  const hostState = keptHostState();
+  const plane = () => target.plane({ write: true, hostState });
+  const credentialOnly = otherHostResumeClaims(target.host, otherHost);
+  const filledCredential = await attempt(plane().validateResumeClaimsBatch([credentialOnly]));
+  const filledSession = await attempt(
+    plane().validateResumeClaimsBatch([hostResumeClaims(target.host), sessionResumeClaims(COPY_SESSION)]),
+  );
+  target.clock.now += HOST_STATE_RECHECK_MS + 1_000;
+  const mainBefore = target.mainBookmarks?.opened.length ?? 0;
+  const mixed = await attempt(plane().validateResumeClaimsBatch([credentialOnly, sessionResumeClaims(COPY_SESSION)]));
+  const mainOpened = (target.mainBookmarks?.opened ?? []).slice(mainBefore);
+  check(
+    "host copy batch in write mode with a credential-only copy: the session owner read keeps the main D1 bookmark of the session copy",
+    filledCredential.ok &&
+      filledSession.ok &&
+      mixed.ok &&
+      mainOpened.some((opened) => opened.startsWith(`${MAIN_BOOKMARK_RANGE}-`)) &&
+      !mainOpened.includes("first-primary"),
+    {
+      filledCredential: filledCredential.ok ? filledCredential.value : filledCredential.code,
+      filledSession: filledSession.ok ? filledSession.value : filledSession.code,
+      mixed: mixed.ok ? mixed.value : mixed.code,
+      mainOpened,
+    },
+  );
+}
+
 async function unsetFlow() {
   const target = world();
   const plane = target.plane();
@@ -766,6 +1200,20 @@ async function unsetFlow() {
   );
   const invalidated: string[] = [];
   await run(target.plane({ hostState: recordedHostState(invalidated) }).licenseChanged(OWNER.id));
+  seedSignalHomes(target.main);
+  seedSession(target.main, END_SESSION);
+  seedSession(target.main, TICKET_SESSION);
+  const homedElsewhere = await run(plane.signalHostsHomedElsewhere("a", [HOST]));
+  const ingressHome = await run(plane.ingressHome(HOST));
+  const calls: SourceCalls = { sessions: [], ended: [] };
+  const sourced = target.plane({ truthSource: recordingTruthSource(calls) });
+  await run(sourced.endSession(OWNER.id, END_SESSION));
+  const ticket = await attempt(sourced.issueSessionTicket(OWNER.id, TICKET_SESSION, "client-key"));
+  const truthResumed = await run(
+    target
+      .plane({ copiedHosts: true, hostTruth: truthOfHost(target.main) })
+      .validateResumeClaimsBatch([hostResumeClaims(target.main)]),
+  );
   const found =
     preview.hostName === HOST_NAME &&
     preview.keyHandovers.length === 1 &&
@@ -784,7 +1232,14 @@ async function unsetFlow() {
     webhook.routes.join() === WEBHOOK_ROUTE &&
     webhookRoutes.join() === WEBHOOK_ROUTE &&
     telegramChats.length === 1 &&
-    invalidated.join() === HOST;
+    invalidated.join() === HOST &&
+    homedElsewhere.join() === HOST &&
+    ingressHome?.id === "b" &&
+    calls.ended.join() === HOST &&
+    calls.sessions.join() === HOST &&
+    !ticket.ok &&
+    ticket.code === "session_inactive" &&
+    truthResumed.join() === "true";
   check(
     "option unset: the functions read the host rows from the main D1 and send nothing to HOST_DB",
     found && target.hostSql.length === 0,
@@ -832,6 +1287,17 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["webhook routes", webhookRouteReadsHost],
   ["validateTelegramRoute", telegramValidationReadsHost],
   ["licenseChanged", ownerHostsReadHostPrimary],
+  ["signalHostsHomedElsewhere", signalHostsReadHost],
+  ["ingressHome", ingressHomeReadsHost],
+  ["endSession (host truth source)", endSessionReadsHostPrimary],
+  ["issueSessionTicket (host truth source)", sessionTicketReadsHost],
+  ["validateResumeClaimsBatch (host truth)", truthHostCredentialsReadHost],
+];
+
+const separateScenarios: [string, () => Promise<void>][] = [
+  ["host copy bookmarks (write mode)", hostCopyBookmarksStaySeparate],
+  ["host credential copy replica read (write mode)", credentialCopyReadsHostReplica],
+  ["host credential copy in a batch (write mode)", credentialCopyKeepsBatchAccountReplica],
 ];
 
 await mkdir(OUT, { recursive: true });
@@ -842,6 +1308,7 @@ const scenarios: [string, () => Promise<void>][] = WRITE_BASELINE
         name,
         async () => scenario(await hostOnly()),
       ]),
+      ...separateScenarios,
       ["option unset", unsetFlow],
     ];
 for (const [name, scenario] of scenarios) {

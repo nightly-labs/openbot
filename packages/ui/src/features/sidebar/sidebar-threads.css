@@ -114,7 +114,7 @@
 }
 
 .sidebar-thread-row.ui-button[aria-current]:not(:disabled) {
-  background: var(--openbot-bg-surface);
+  background: var(--sidebar-row-selected);
   color: var(--openbot-text-primary);
 }
 

@@ -1,9 +1,6 @@
 import { usePathname } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
-import ScanFace from "lucide-react-native/icons/scan-face";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -35,6 +32,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
+import { Fingerprint, LockKeyhole, ScanFace } from "@/shared/ui/icons";
 
 const SHOW_ATTEMPTS_LEFT = 5;
 const LOCK_EXIT_MS = 560;

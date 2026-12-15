@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Caras de agentes en movimiento",
   "settings.movingFaces.description":
     "Las caras de los agentes parpadean y se mueven. Empiezan quietas en un equipo sin GPU.",
+  "settings.iconAnimations.title": "Animación de iconos",
+  "settings.iconAnimations.description": "Los iconos rebotan al pasar el puntero sobre un control.",
   "settings.startupAnimation.title": "Animación de inicio",
   "settings.startupAnimation.description": "Muestra la animación de agentes mientras se abre OpenBot.",
   "settings.logoColor.title": "Color del logotipo",

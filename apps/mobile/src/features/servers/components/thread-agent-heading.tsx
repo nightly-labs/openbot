@@ -1,5 +1,4 @@
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { memo } from "react";
 import { Pressable } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -11,6 +10,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ChevronRight } from "@/shared/ui/icons";
 
 const HEADING_AVATAR = 24;
 

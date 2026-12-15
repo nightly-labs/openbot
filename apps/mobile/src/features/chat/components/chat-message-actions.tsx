@@ -2,7 +2,6 @@ import type { ConversationReaction } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -10,6 +9,7 @@ import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Ellipsis } from "@/shared/ui/icons";
 import { type MessageChannelTargets, type MessageFiles, openMessageActions } from "../model/message-actions-sheet";
 
 export interface MessageActionsInput {

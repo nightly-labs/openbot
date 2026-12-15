@@ -72,7 +72,7 @@ function draftPost(translate: AppTranslate): string {
 }
 
 const EXTERNAL_DESTINATIONS: Record<ExternalDestination, string | ((translate: AppTranslate) => string)> = {
-  "agent-setup": "https://github.com/nightly-labs/openbot/blob/main/docs/TROUBLESHOOTING.md",
+  "agent-setup": "https://github.com/openbot-hub/openbot/blob/main/docs/TROUBLESHOOTING.md",
   "opencode-install": "https://opencode.ai/docs/",
   "opencode-auth": "https://opencode.ai/auth",
   "claude-install": "https://code.claude.com/docs",
@@ -83,7 +83,7 @@ const EXTERNAL_DESTINATIONS: Record<ExternalDestination, string | ((translate: A
   changelog: "https://openbot.run/changelog",
   guides: "https://openbot.run/guides",
   discord: "https://discord.openbot.run",
-  github: "https://github.com/nightly-labs/openbot",
+  github: "https://github.com/openbot-hub/openbot",
   x: "https://x.com/OpenBot_",
   threads: "https://www.threads.com/@openbot.run",
   instagram: "https://www.instagram.com/openbot.run/",

@@ -721,6 +721,12 @@ export const messages = {
   "error.provider.museSignIn": "Log in bij Muse op de hostcomputer om door te gaan.",
   "error.provider.inceptionSignIn": "Voeg een Inception-API-sleutel toe om door te gaan.",
   "error.provider.deepseekSignIn": "Voeg een DeepSeek-API-sleutel toe om door te gaan.",
+  "error.provider.openrouterKeyLimit":
+    "Dit verzoek overschrijdt de bestedingslimiet van de opgeslagen OpenRouter-API-sleutel. Controleer de limiet op de pagina Keys in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Je actieve verzoeken hebben de tijdelijke bestedingslimiet van OpenRouter bereikt. Wacht even en probeer het opnieuw.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter heeft dit verzoek geweigerd. Controleer in OpenRouter de limiet van de API-sleutel onder Keys en het saldo onder Credits. Je kunt ook een goedkoper model proberen.",
   "error.provider.openrouterSignIn": "Voeg een OpenRouter-API-sleutel toe om door te gaan.",
   "error.provider.terminalLoginFailed":
     "De inlogterminal kon niet openen. Open de CLI van de aanbieder op deze host, log daar in en vernieuw daarna de aanbieders.",

@@ -113,6 +113,7 @@ import {
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
   decodeTestCompanySignInResult,
+  decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
   type EventEndpoint,
   type GroupApi,
@@ -311,6 +312,7 @@ import {
   decodeComputerUseHighlightPlacements,
   decodeComputerUsePermissionApp,
   decodeComputerUseState,
+  decodeScreenRecordingAccess,
 } from "./computer-use-decoding";
 import {
   decodeActiveQueues,
@@ -714,6 +716,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   getStatus: decodeAgentStatusFromMain,
   getRuntimeSnapshot: decodeAgentRuntimeSnapshot,
   getHostAnalytics: decodeHostAnalyticsFromMain,
+  getMemberMessageStats: (value) => (value === null ? null : decodeSentMessageStats(value)),
   getServerRecap: decodeOptionalServerRecap,
   getAnalytics: decodeAgentAnalyticsFromMain,
   getUsage: decodeAccountUsageFromMain,
@@ -963,6 +966,7 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
     configure: decodeScreenAskStatus,
+    previewShortcut: decodeScreenAskStatus,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,
@@ -1012,7 +1016,10 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   computerUse: bridgeGroup(IPC_ENDPOINTS.computerUse, {
     getState: decodeComputerUseState,
+    hasScreenRecordingAccess: decodeScreenRecordingAccess,
+    reopenPermissionPane: decodeVoid,
     openPermissionPane: decodeComputerUseState,
+    setPermissionGuideVisible: decodeVoid,
     closePermissionHelp: decodeVoid,
     getPermissionApp: decodeComputerUsePermissionApp,
     startPermissionAppDrag: decodeVoid,
@@ -1119,6 +1126,7 @@ const openbotApi: OpenBotDesktopApi = {
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    previewPdf: decodeOptionalFilePreviewPageUrl,
     inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
@@ -1578,6 +1586,8 @@ const openbotApi: OpenBotDesktopApi = {
     setCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
     getPromptSuggestions: decodePromptSuggestionsSetting,
     setPromptSuggestions: decodePromptSuggestionsSetting,
+    getVoiceAudio: decodeVoiceAudioSetting,
+    setVoiceAudio: decodeVoiceAudioSetting,
     getMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     getGoogleAppsUsage: decodeGoogleAppsUsage,

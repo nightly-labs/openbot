@@ -4,9 +4,6 @@ import { routineScheduleToDraft } from "@openbot/team-client/routine-schedule-dr
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import AlarmClock from "lucide-react-native/icons/alarm-clock";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import Webhook from "lucide-react-native/icons/webhook";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -15,6 +12,7 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { AlarmClock, CircleCheck, Webhook } from "@/shared/ui/icons";
 import { isWebhookRoutine, type RoutineRecord, saveRoutineActive } from "./agent-record-editor";
 import { RoutineActiveSwitch } from "./routine-active-switch";
 import { TRIGGER_TEXT } from "./routine-trigger-picker";

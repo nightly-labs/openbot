@@ -33,12 +33,10 @@
   opacity: 1;
 }
 
-/* lucide-solid adds `lucide-<name>` from the import path in components/ui/icons.ts. */
-.lucide-imported-glyph > * {
+.openbot-icon-defined-glyph > * {
   fill: none;
 }
 
-/* No import path names this icon. */
-.lucide-unimported-glyph > * {
+.openbot-icon-undefined-glyph > * {
   fill: none;
 }

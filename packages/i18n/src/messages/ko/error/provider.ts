@@ -711,6 +711,12 @@ export const messages = {
   "error.provider.museSignIn": "계속하려면 호스트 컴퓨터에서 Muse에 로그인하세요.",
   "error.provider.inceptionSignIn": "계속하려면 Inception API 키를 추가하세요.",
   "error.provider.deepseekSignIn": "계속하려면 DeepSeek API 키를 추가하세요.",
+  "error.provider.openrouterKeyLimit":
+    "이 요청은 저장된 OpenRouter API 키의 지출 한도를 초과합니다. OpenRouter의 Keys 페이지에서 한도를 확인하세요.",
+  "error.provider.openrouterInFlightBudget":
+    "진행 중인 요청이 OpenRouter의 임시 지출 한도에 도달했습니다. 잠시 후 다시 시도하세요.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter가 이 요청을 거부했습니다. OpenRouter의 Keys에서 API 키 한도를, Credits에서 잔액을 확인하세요. 더 저렴한 모델을 사용해 볼 수도 있습니다.",
   "error.provider.openrouterSignIn": "계속하려면 OpenRouter API 키를 추가하세요.",
   "error.provider.terminalLoginFailed":
     "로그인 터미널을 열 수 없었어요. 이 호스트에서 제공자 CLI를 열어 로그인한 후 제공자를 새로 고치세요.",

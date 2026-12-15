@@ -560,7 +560,6 @@ export const messages = {
     "Perderá el acceso a {server}. Necesitará una nueva invitación para volver a unirse.",
   "mobile.server.members.expires": "Caduca",
   "mobile.server.members.revokeInvitation": "Revocar invitación",
-  "mobile.server.settings.yourRole": "Tu rol",
   "mobile.server.settings.memberCount": { one: "{count} de {limit}", other: "{count} de {limit}" },
   "mobile.server.settings.aiSection": "IA y herramientas",
   "mobile.server.settings.dataSection": "Datos",
@@ -1637,7 +1636,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "En el host de Docker, descarga la nueva imagen de OpenBot y vuelve a crear el contenedor con los mismos volúmenes de datos. Espera primero a que termine el trabajo activo. Conserva los volúmenes existentes para preservar tus datos.",
   "mobile.server.update.path.manual":
-    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/nightly-labs/openbot/releases. Conserva los datos existentes de OpenBot.",
+    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/openbot-hub/openbot/releases. Conserva los datos existentes de OpenBot.",
   "mobile.server.update.path.unavailable":
     "Esta es una versión de desarrollo. Usa una versión instalada de OpenBot para buscar actualizaciones.",
   "mobile.server.update.check": "Buscar actualizaciones",

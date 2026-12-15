@@ -673,6 +673,12 @@ export const messages = {
   "error.provider.museSignIn": "سجّل الدخول إلى Muse على الحاسوب المضيف للمتابعة.",
   "error.provider.inceptionSignIn": "أضف مفتاح Inception API للمتابعة.",
   "error.provider.deepseekSignIn": "أضف مفتاح DeepSeek API للمتابعة.",
+  "error.provider.openrouterKeyLimit":
+    "يتجاوز هذا الطلب حد الإنفاق لمفتاح OpenRouter API المحفوظ. تحقق من الحد في صفحة Keys في OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "بلغت طلباتك النشطة حد الإنفاق المؤقت في OpenRouter. انتظر قليلاً ثم حاول مرة أخرى.",
+  "error.provider.openrouterCreditLimit":
+    "رفض OpenRouter هذا الطلب. في OpenRouter، تحقق من حد مفتاح API ضمن Keys والرصيد ضمن Credits. يمكنك أيضًا تجربة نموذج أقل تكلفة.",
   "error.provider.openrouterSignIn": "أضف مفتاح OpenRouter API للمتابعة.",
   "error.provider.terminalLoginFailed":
     "تعذّر فتح نافذة طرفية لتسجيل الدخول. افتح واجهة CLI للمزوّد على هذا المضيف وسجّل الدخول فيها، ثم حدّث المزوّدين.",

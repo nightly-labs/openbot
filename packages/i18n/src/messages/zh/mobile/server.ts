@@ -547,7 +547,6 @@ export const messages = {
   "mobile.server.members.removeBody": "对方将失去对 {server} 的访问权限，之后需要新的邀请才能再次加入。",
   "mobile.server.members.expires": "过期时间",
   "mobile.server.members.revokeInvitation": "撤回邀请",
-  "mobile.server.settings.yourRole": "你的身份",
   "mobile.server.settings.memberCount": { other: "{count} / {limit}" },
   "mobile.server.settings.aiSection": "AI 和工具",
   "mobile.server.settings.dataSection": "数据",
@@ -1511,7 +1510,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "在 Docker 主机上，拉取新的 OpenBot 镜像，并使用相同的数据卷重新创建容器。请先等进行中的工作完成。保留现有数据卷以保护你的数据。",
   "mobile.server.update.path.manual":
-    "此安装无法自行替换。请让主机管理员从 github.com/nightly-labs/openbot/releases 安装兼容的版本，并保留现有的 OpenBot 数据。",
+    "此安装无法自行替换。请让主机管理员从 github.com/openbot-hub/openbot/releases 安装兼容的版本，并保留现有的 OpenBot 数据。",
   "mobile.server.update.path.unavailable": "这是开发版本。请使用已安装的 OpenBot 正式版本来检查更新。",
   "mobile.server.update.check": "检查新版本",
   "mobile.server.update.start": "闲时更新",

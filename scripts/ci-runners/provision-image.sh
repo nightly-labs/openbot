@@ -40,7 +40,7 @@ printf 'ImageOS=ubuntu24\nLANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/loc
 
 WARM=/home/runner/work/openbot/openbot
 mkdir -p "$(dirname "$WARM")"
-git clone --depth 1 https://github.com/nightly-labs/openbot "$WARM"
+git clone --depth 1 https://github.com/openbot-hub/openbot "$WARM"
 NODE_MAJOR=$(tr -dc '0-9' < "$WARM/.nvmrc")
 BUN_VERSION=$(sed -n 's/^ *bun-version: *//p' "$WARM/.github/actions/setup-bun/action.yml")
 
@@ -95,7 +95,7 @@ test -x /opt/google/chrome/chrome
 docker compose version
 test -x /home/runner/.bun/bin/bun
 test -d /home/runner/.bun/install/cache
-test "$(runuser -u runner -- git -C /home/runner/work/openbot/openbot config --get remote.origin.url)" = https://github.com/nightly-labs/openbot
+test "$(runuser -u runner -- git -C /home/runner/work/openbot/openbot config --get remote.origin.url)" = https://github.com/openbot-hub/openbot
 ls /opt/hostedtoolcache/node/*/x64.complete
 ls /opt/actionarchivecache/actions_checkout/*.tar.gz
 for tool in git jq xvfb-run xdotool sqlite3 ffmpeg python3 zip; do command -v "$tool"; done

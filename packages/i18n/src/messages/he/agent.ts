@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} נמחק",
   "agent.deleteUndo.action": "ביטול",
   "agent.screenAsk.title": "שאלה על המסך",
+  "agent.screenAsk.welcome":
+    "בחרו חלק מכל יישום, למשל תרשים או הודעת שגיאה. הקלידו או הכתיבו את השאלה. כשתשלחו אותה, הסוכן יקבל תמונה של האזור שבחרתם בלבד.",
+  "agent.screenAsk.startSelection": "בחירת אזור",
   "agent.screenAsk.select": "לחצו על אזור מודגש או גררו כדי לבחור אזור",
   "agent.screenAsk.question": "שאלו על האזור שנבחר…",
   "agent.screenAsk.reselect": "בחירת אזור אחר",
@@ -61,6 +64,9 @@ export const messages = {
   "agent.screenAsk.cover": "הסתרת פרטים",
   "agent.screenAsk.shortcut": "לחצו על המקשים כדי להגדיר קיצור מקשים שיפעל בכל יישום.",
   "agent.screenAsk.taken": "קיצור המקשים {shortcut} אינו זמין. נסו קיצור אחר.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} לא פותח את OpenBot",
+  "agent.screenAsk.takenNotice.description": "אפליקציה אחרת משתמשת ב-{shortcut}. בחרו קיצור אחר כדי לשאול על המסך.",
+  "agent.screenAsk.takenNotice.action": "בחירת קיצור",
   "agent.screenAsk.permission":
     "בהגדרות המערכת, אפשרו ל־OpenBot להקליט את המסך. לאחר מכן סגרו את OpenBot ופתחו אותו שוב.",
   "agent.dock.label": "מעגן הסוכנים",

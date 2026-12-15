@@ -9,7 +9,6 @@ import {
 } from "@openbot/team-client/routine-schedule-draft";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -46,6 +45,7 @@ import {
 import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const NEW_SCHEDULE: RoutineSchedule = { kind: "daily", time: "09:00" };
 

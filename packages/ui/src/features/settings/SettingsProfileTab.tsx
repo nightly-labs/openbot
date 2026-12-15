@@ -109,12 +109,12 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
         <div class="profile-hero-actions">
           <Show when={shareImage()}>
             <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
-              <Upload size={14} class="profile-icon-share" aria-hidden="true" />
+              <Upload size={14} aria-hidden="true" />
               {t("settings.profile.share.action")}
             </Button>
           </Show>
           <Button variant="outline" size="sm" onClick={editProfile}>
-            <Pencil size={14} class="profile-icon-edit" aria-hidden="true" />
+            <Pencil size={14} aria-hidden="true" />
             {t("settings.profile.edit.action")}
           </Button>
         </div>

@@ -1,6 +1,5 @@
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
@@ -24,6 +23,7 @@ import type { ChatMessage, ChatPlanStepState } from "@/features/chat/model/chat-
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { ChevronDown } from "@/shared/ui/icons";
 import { ThinkingTextGradient } from "./thinking-text-gradient";
 import { useKeptOpen } from "./use-kept-open";
 

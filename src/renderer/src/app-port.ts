@@ -28,6 +28,7 @@ export interface AppPort {
   setAppLogoColorPreference: OpenBotDesktopApi["setAppLogoColorPreference"];
   agent: Pick<
     OpenBotDesktopApi["agent"],
+    | "getMemberMessageStats"
     | "readConversationPage"
     | "searchConversationMessages"
     | "searchConversationFiles"

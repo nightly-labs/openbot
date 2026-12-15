@@ -713,7 +713,7 @@ export const messages = {
   "server.update.path.container":
     "在 Docker 主機上，拉取新的 OpenBot 映象，並使用相同的資料卷重新建立容器。請先等待進行中的工作完成。保留現有資料卷即可保住你的資料。",
   "server.update.path.manual":
-    "此安裝無法自行更新。請讓主機管理員從 github.com/nightly-labs/openbot/releases 安裝相容的版本，並保留現有的 OpenBot 資料。",
+    "此安裝無法自行更新。請讓主機管理員從 github.com/openbot-hub/openbot/releases 安裝相容的版本，並保留現有的 OpenBot 資料。",
   "server.update.path.unavailable": "這是開發版本。請使用已安裝的 OpenBot 正式版本來檢查更新。",
   "server.update.check": "檢視有無更新",
   "server.update.start": "空閒後更新",

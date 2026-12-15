@@ -230,7 +230,7 @@ export async function routeAgents(
     const modelId = context.protocol < 6 ? V5_AGENT_MODEL : V6_AGENT_MODEL;
     const models = (await agents.listModels())
       .filter((model) => modelId.test(model.id))
-      .map(({ steersTurns: _steersTurns, ...model }) => model);
+      .map(({ steersTurns: _steersTurns, hearsAudio: _hearsAudio, ...model }) => model);
     if (!visibleModels)
       return json(
         200,

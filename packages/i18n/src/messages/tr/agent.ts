@@ -50,6 +50,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} silindi",
   "agent.deleteUndo.action": "Geri al",
   "agent.screenAsk.title": "Ekran hakkında soru sor",
+  "agent.screenAsk.welcome":
+    "Herhangi bir uygulamada grafik veya hata mesajı gibi bir alan seçin. Sorunuzu yazın veya sesli olarak sorun. Soruyu gönderdiğinizde ajanınız yalnızca seçtiğiniz alanın görüntüsünü alır.",
+  "agent.screenAsk.startSelection": "Alan seç",
   "agent.screenAsk.select": "Vurgulanan alana tıklayın veya bir alan seçmek için sürükleyin",
   "agent.screenAsk.question": "Seçili alan hakkında soru sorun…",
   "agent.screenAsk.reselect": "Başka bir alan seç",
@@ -62,6 +65,10 @@ export const messages = {
   "agent.screenAsk.cover": "Ayrıntıları gizle",
   "agent.screenAsk.shortcut": "Tüm uygulamalarda çalışan bir kısayol ayarlamak için tuşlara tıklayın.",
   "agent.screenAsk.taken": "{shortcut} kullanılamıyor. Başka bir kısayol deneyin.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} OpenBot’u açmıyor",
+  "agent.screenAsk.takenNotice.description":
+    "Başka bir uygulama {shortcut} kısayolunu kullanıyor. Ekran hakkında sormak için başka bir kısayol seçin.",
+  "agent.screenAsk.takenNotice.action": "Kısayol seç",
   "agent.screenAsk.permission":
     "Sistem Ayarları’nda OpenBot’a ekran kaydı izni verin. Ardından OpenBot’u kapatıp yeniden açın.",
   "agent.dock.label": "Ajan yuvası",

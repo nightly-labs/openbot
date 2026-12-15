@@ -56,6 +56,7 @@ import { cx } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { formatUsageReset, usageWindowLabel } from "../features/account/account-usage-view";
+import { Check, ChevronDown } from "../icons";
 import { currentText, type TextValue, useText } from "../text";
 import { createScrollFades } from "./createScrollFades";
 import { findModelOption, isApiKeyAccount, providerAccountName } from "./provider-accounts";
@@ -1533,17 +1534,9 @@ function ProviderMark(props: { provider: RailId; large?: boolean }) {
 }
 
 function ChevronDownIcon() {
-  return (
-    <svg class="provider-model-chevron ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m4.5 6.25 3.5 3.5 3.5-3.5" />
-    </svg>
-  );
+  return <ChevronDown class="provider-model-chevron" />;
 }
 
 function CheckIcon() {
-  return (
-    <svg class="provider-model-check ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m3 8.25 3.1 3.1L13 4.8" />
-    </svg>
-  );
+  return <Check class="provider-model-check" />;
 }

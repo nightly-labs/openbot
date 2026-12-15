@@ -899,6 +899,9 @@ textarea {
 }
 
 .sidebar {
+  --sidebar-row-selected: color-mix(in srgb, var(--openbot-text-primary) 10%, var(--openbot-bg-sidebar));
+  --sidebar-folder-background: color-mix(in srgb, var(--openbot-bg-sidebar) 32%, var(--openbot-bg-surface));
+
   display: flex;
   min-width: 0;
   overflow: hidden;
@@ -1404,7 +1407,7 @@ textarea {
   border: 0;
   border-radius: var(--openbot-radius-sm);
   background: transparent;
-  color: var(--openbot-text-muted);
+  color: var(--navigation-icon);
   pointer-events: auto;
   cursor: pointer;
   -webkit-app-region: no-drag;
@@ -1518,11 +1521,11 @@ textarea {
   border-radius: var(--openbot-radius-pill);
   background: var(--openbot-bg-control);
   padding-inline: 12px calc(var(--openbot-control-sm) + 6px);
-  color: var(--openbot-text-muted);
+  color: var(--navigation-icon);
   font-size: var(--openbot-text-md);
   font-weight: var(--openbot-weight-regular);
   line-height: 18px;
-  cursor: pointer;
+  cursor: var(--openbot-action-cursor, pointer);
 }
 
 .search-field.sidebar-search-trigger:hover:not(:disabled) {
@@ -1555,13 +1558,13 @@ textarea {
   height: var(--openbot-control-md);
   flex: 0 0 var(--openbot-control-md);
   border-radius: var(--openbot-radius-pill);
-  background: var(--openbot-action);
-  color: var(--openbot-action-foreground);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
 }
 
-.sidebar-icon-button.sidebar-new-button:hover {
-  background: var(--openbot-text-secondary);
-  color: var(--openbot-action-foreground);
+.sidebar-icon-button.sidebar-new-button:is(:hover, [aria-expanded="true"]) {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
 }
 
 .sidebar-new-button svg {
@@ -1582,7 +1585,7 @@ textarea {
   border: 0;
   border-radius: var(--openbot-radius-sm);
   background: transparent;
-  color: var(--openbot-text-muted);
+  color: var(--navigation-icon);
   opacity: 0;
   pointer-events: none;
   transform: translateX(6px) scale(0.96);
@@ -1969,10 +1972,23 @@ textarea {
   min-height: 36px;
 }
 
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="0"] {
+  --openbot-bg-sidebar: var(--sidebar-folder-background);
+  --agent-avatar-outline: var(--openbot-bg-sidebar);
+
+  border-radius: var(--openbot-radius-lg);
+  padding: var(--openbot-space-0-5);
+}
+
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="0"]:not(.sidebar-section-agent-drop-target) {
+  background: var(--openbot-bg-sidebar);
+}
+
 .sidebar:not(.sidebar-compact) .sidebar-folder > header {
   position: sticky;
   top: -4px;
   z-index: 2;
+  border-radius: var(--openbot-radius-md);
   background: var(--openbot-bg-sidebar);
 }
 
@@ -2029,22 +2045,24 @@ textarea {
 }
 
 .sidebar-folder > header .sidebar-section-toggle {
-  padding-inline: calc(var(--openbot-space-2) - 1px);
-  color: var(--openbot-text-primary);
+  justify-content: flex-start;
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-text-secondary);
 }
 
 .sidebar-folder > header .sidebar-section-toggle:hover,
 .sidebar-folder > header .sidebar-section-toggle:focus-visible {
-  background: var(--openbot-bg-control);
+  background: var(--openbot-hover);
   color: var(--openbot-text-primary);
 }
 
-.sidebar-folder > header .sidebar-section-name {
-  font-weight: 600;
+.sidebar-folder > header .sidebar-section-toggle:focus-visible {
+  box-shadow: inset var(--openbot-focus-ring);
 }
 
-.sidebar-folder:not([data-depth="0"]) > header .sidebar-section-name {
-  font-weight: 500;
+.sidebar-folder > header .sidebar-section-name {
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-medium);
 }
 
 .sidebar-folder-parent {
@@ -2059,13 +2077,27 @@ textarea {
   gap: var(--openbot-space-2);
 }
 
+.sidebar-folder > header .sidebar-folder-end {
+  margin-inline-start: auto;
+}
+
 .sidebar-folder-icon {
   flex: 0 0 auto;
+  color: var(--openbot-file-teal);
+  fill: color-mix(in srgb, currentcolor 30%, transparent);
+}
+
+.sidebar-folder[data-depth="1"] > header .sidebar-folder-icon {
+  color: var(--openbot-file-blue);
+}
+
+.sidebar-folder[data-depth="2"] > header .sidebar-folder-icon {
   color: var(--openbot-text-muted);
 }
 
-.sidebar-folder > header .sidebar-section-toggle:hover .sidebar-folder-icon {
-  color: var(--openbot-text-secondary);
+.sidebar-folder > header .sidebar-section-chevron {
+  opacity: 1;
+  color: var(--openbot-text-muted);
 }
 
 .sidebar-folder-unread {
@@ -2475,10 +2507,14 @@ textarea {
   transform: scale(0.99);
 }
 
-.agent-row-active {
-  --agent-avatar-outline: var(--openbot-bg-surface);
+.sidebar .agent-row-active:not(.sidebar-first-agent-action) {
+  --agent-avatar-outline: var(--sidebar-row-selected);
 
-  background: var(--openbot-bg-surface);
+  background: var(--sidebar-row-selected);
+}
+
+.sidebar .agent-row-active :is(.agent-row-preview, .agent-row-time) {
+  color: color-mix(in srgb, var(--openbot-text-secondary) 25%, var(--openbot-text-muted));
 }
 
 .agent-row-avatar {
@@ -2511,21 +2547,7 @@ textarea {
 }
 
 .agent-row-active .agent-row-agent-status {
-  border-color: var(--openbot-bg-control);
-}
-
-:root[data-openbot-color-scheme="light"] .sidebar {
-  --sidebar-row-selected: color-mix(in srgb, var(--openbot-text-primary) 10%, var(--openbot-bg-sidebar));
-}
-
-:root[data-openbot-color-scheme="light"] .sidebar .agent-row.agent-row-active:not(.sidebar-first-agent-action) {
-  --agent-avatar-outline: var(--sidebar-row-selected);
-
-  background: var(--sidebar-row-selected);
-}
-
-:root[data-openbot-color-scheme="light"] .sidebar .agent-row-active .agent-row-agent-status {
-  border-color: var(--sidebar-row-selected);
+  border-color: var(--agent-avatar-outline);
 }
 
 .agent-row-thinking-dots {
@@ -2921,6 +2943,7 @@ textarea {
 
 .ui-button.sidebar-first-agent-action {
   flex: 0 0 auto;
+  background: var(--openbot-bg-surface);
 }
 
 .account-usage-popover {
@@ -3377,9 +3400,9 @@ textarea {
 
 .agent-list[data-sidebar-dragging] .agent-row.agent-row-active,
 .agent-list[data-sidebar-dragging] .agent-row.agent-row-active:hover {
-  --agent-avatar-outline: var(--openbot-bg-surface);
+  --agent-avatar-outline: var(--sidebar-row-selected);
 
-  background: var(--openbot-bg-surface);
+  background: var(--sidebar-row-selected);
 }
 
 .settings-panel-content {

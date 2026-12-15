@@ -18,6 +18,8 @@ export const messages = {
   "error.voice.prepareRequired":
     "La trascrizione vocale in locale non è disponibile. Lancia `bun run voice:prepare` e riavvia OpenBot.",
   "error.voice.transcriptionFailed": "La trascrizione di questa registrazione non è riuscita.",
+  "error.voice.notUnderstood":
+    "OpenBot non ha capito questa registrazione. Parla di nuovo oppure controlla la lingua e il modello di riconoscimento vocale in Impostazioni → Voce.",
   "error.voice.videoModelMissing":
     "Nessun modello di riconoscimento vocale per le registrazioni è configurato in Impostazioni → Voce.",
   "error.voice.videoModelMissingServer":

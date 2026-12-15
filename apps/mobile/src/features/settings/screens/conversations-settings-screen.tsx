@@ -1,7 +1,6 @@
 import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { fileLimitText, MOBILE_LARGE_FILE_BYTES } from "@/features/chat/model/large-files";
@@ -26,6 +25,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { EyeOff } from "@/shared/ui/icons";
 
 type ConversationSetting = "compactComposer" | "swipe" | "pull" | "largeFiles" | "photoQuality";
 

@@ -188,15 +188,6 @@ function Sparkles() {
   );
 }
 
-function CopyGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="9" y="9" width="11" height="11" rx="2.5" />
-      <path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15" />
-    </svg>
-  );
-}
-
 function CopyButton(props: { code: string; text: ReferralPageText["card"] }) {
   const [copied, setCopied] = createSignal(false);
   let reset: ReturnType<typeof setTimeout> | undefined;
@@ -213,7 +204,7 @@ function CopyButton(props: { code: string; text: ReferralPageText["card"] }) {
   };
   return (
     <button type="button" class="referral-card-copy" data-copied={`${copied()}`} onClick={copy}>
-      <Show when={copied()} fallback={<CopyGlyph />}>
+      <Show when={copied()} fallback={<LandingIcon name="copy" />}>
         <LandingIcon name="check" />
       </Show>
       <span aria-live="polite">

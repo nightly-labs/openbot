@@ -718,6 +718,12 @@ export const messages = {
   "error.provider.museSignIn": "Devam etmek için ana makinede Muse'da oturum açın.",
   "error.provider.inceptionSignIn": "Devam etmek için bir Inception API anahtarı ekleyin.",
   "error.provider.deepseekSignIn": "Devam etmek için bir DeepSeek API anahtarı ekleyin.",
+  "error.provider.openrouterKeyLimit":
+    "Bu istek kayıtlı OpenRouter API anahtarının harcama sınırını aşıyor. OpenRouter'da Keys sayfasından sınırı kontrol edin.",
+  "error.provider.openrouterInFlightBudget":
+    "Etkin istekleriniz OpenRouter'ın geçici harcama sınırına ulaştı. Biraz bekleyip tekrar deneyin.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter bu isteği reddetti. OpenRouter'da Keys bölümünden API anahtarının sınırını, Credits bölümünden bakiyenizi kontrol edin. Daha ucuz bir model de deneyebilirsiniz.",
   "error.provider.openrouterSignIn": "Devam etmek için bir OpenRouter API anahtarı ekleyin.",
   "error.provider.terminalLoginFailed":
     "Oturum açma terminali açılamadı. Bu ana makinede sağlayıcı CLI'sini açıp orada oturum açın, ardından sağlayıcıları yenileyin.",
