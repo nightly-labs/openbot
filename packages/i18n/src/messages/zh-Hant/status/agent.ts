@@ -3,6 +3,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpConsentAllowOnce": "允許一次",
+  "status.agent.mcpConsentAllowOnceDetail": "允許這次 {name} 請求。",
+  "status.agent.mcpConsentAllowAlways": "總是允許",
+  "status.agent.mcpConsentAllowAlwaysDetail": "記住此存取權限，用於以後的 {name} 請求。",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "不再為此工具詢問。{name} 的其他工具仍可能詢問。",
+  "status.agent.mcpConsentDecline": "不允許",
+  "status.agent.mcpConsentDeclineDetail": "訪問仍被阻止。",
   "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，它位於助手的工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天從這裡開始。",

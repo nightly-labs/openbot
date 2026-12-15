@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpConsentAllowOnce": "Bir kez kabul et",
+  "status.agent.mcpConsentAllowOnceDetail": "Bu {name} isteğini kabul et.",
+  "status.agent.mcpConsentAllowAlways": "Hep kabul et",
+  "status.agent.mcpConsentAllowAlwaysDetail": "Bu erişimi gelecekteki {name} istekleri için hatırla.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "Bu araç için bir daha sorma. Diğer {name} araçları yine sorabilir.",
+  "status.agent.mcpConsentDecline": "Kabul etme",
+  "status.agent.mcpConsentDeclineDetail": "Erişim engelli kalır.",
   "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} yoluna yaz.",

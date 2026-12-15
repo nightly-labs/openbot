@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpConsentAllowOnce": "אישור פעם אחת",
+  "status.agent.mcpConsentAllowOnceDetail": "אישור הבקשה הזו של {name}.",
+  "status.agent.mcpConsentAllowAlways": "אישור תמיד",
+  "status.agent.mcpConsentAllowAlwaysDetail": "לזכור את הגישה הזו לבקשות הבאות של {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "לא לשאול שוב על הכלי הזה. כלים אחרים של {name} עדיין יכולים לשאול.",
+  "status.agent.mcpConsentDecline": "ללא אישור",
+  "status.agent.mcpConsentDeclineDetail": "הגישה נשארת חסומה.",
   "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",
