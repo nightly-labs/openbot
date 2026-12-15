@@ -1282,9 +1282,12 @@ The verification link comes only from the answer text or the CLI's own log (`ant
 The token file is read only for the account's email (`readAntigravityEmail`).
 A saved Gemini API key comes before the Google sign-in, so the provider
 status sets `apiKeyInUse`, and the API key section of the Gemini provider page says that the key,
-not the plan, serves the turns.
+not the plan, serves the turns. A key from a `GEMINI_API_KEY` provider variable does not set
+`apiKeyInUse`: the API key section shows the state of the API key field, and the variable shows in the
+Variables section.
 A rate limit or quota refusal on the saved key says that the key reached it and that removing the
-key gives back the plan (`savedKeyLimitMessage`, `geminiSavedKeyLimitFailure`). A quota of 0 for the
+key gives back the plan (`savedKeyLimitMessage`, `geminiKeyLimitFailure`). When a `GEMINI_API_KEY`
+variable gives the key, the message and the key refusal name the variable. A quota of 0 for the
 model, such as a free-tier key on Gemini 4 Argon (`limit: 0`), does not say to wait (#9517).
 
 A limit failure stays a turn error, because Gemini has no usage reading to explain it. `GEMINI_REQUEST_FAILURES` in
