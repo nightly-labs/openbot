@@ -165,7 +165,11 @@ try {
     if (ok && hyprWindow?.at && hyprWindow.size) {
       try {
         if (hyprWindow.address) {
-          execFileSync("hyprctl", ["dispatch", "focuswindow", `address:${hyprWindow.address}`], { timeout: 5_000 });
+          try {
+            execFileSync("hyprctl", ["dispatch", "focuswindow", `address:${hyprWindow.address}`], { timeout: 5_000 });
+          } catch {
+            await wait(500);
+          }
           await wait(2_000);
         }
         execFileSync(
