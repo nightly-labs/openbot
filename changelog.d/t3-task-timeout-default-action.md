@@ -1,6 +1,6 @@
 ### Changed
 
-- Stopped channel tasks and scheduled retries now share one row above the message box. Expand it to retry, pause, continue, or reassign a task.
+- Stopped channel tasks and scheduled retries now share one list above the message box. Expand it to retry, pause, continue, or reassign a task. A task leaves the list with a short animation, and a notice tells you which agent continues it.
 
 ### Added
 
