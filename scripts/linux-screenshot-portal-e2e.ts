@@ -143,7 +143,8 @@ async function capture(
   return { result, sourceCalls };
 }
 
-if (process.platform !== "linux" || spawnSync("dbus-daemon", ["--version"]).error) {
+const dbusMissing = Boolean(spawnSync("dbus-daemon", ["--version"]).error);
+if (process.platform !== "linux" || (dbusMissing && !process.env.CI)) {
   report.skipped = true;
 } else {
   await mkdir(OUT, { recursive: true });
@@ -206,6 +207,14 @@ if (process.platform !== "linux" || spawnSync("dbus-daemon", ["--version"]).erro
     assert.equal(mismatch.sourceCalls, 1);
     assert.deepEqual(mismatchCrops, []);
     scenarios.push({ name: "layoutMismatch", fellBack: true, crops: [] });
+
+    usePortal({ width: 7680, height: 2160 });
+    const scaledCrops: ScreenCaptureRectangle[] = [];
+    const scaled = await capture(twoDisplays, "2", portalImage(scaledCrops), scaledCrops);
+    assert.equal(scaled.result._tag, "Success");
+    assert.equal(scaled.sourceCalls, 1);
+    assert.deepEqual(scaledCrops, []);
+    scenarios.push({ name: "scaleMismatch", fellBack: true, crops: [] });
 
     usePortal({});
     const mixed = twoDisplays.map((display) => (display.id === 2 ? { ...display, scaleFactor: 2 } : display));

@@ -111,6 +111,9 @@ function desktopCrop(
   const scaleX = image.width / (right - left);
   const scaleY = image.height / (bottom - top);
   if (Math.abs(scaleX - scaleY) > PORTAL_SCALE_TOLERANCE * Math.max(scaleX, scaleY)) return undefined;
+  if (displays.length > 1 && Math.abs(scaleX - display.scaleFactor) > PORTAL_SCALE_TOLERANCE * display.scaleFactor) {
+    return undefined;
+  }
   const x = Math.round((display.bounds.x - left) * scaleX);
   const y = Math.round((display.bounds.y - top) * scaleY);
   const width = Math.min(image.width - x, Math.round(display.bounds.width * scaleX));

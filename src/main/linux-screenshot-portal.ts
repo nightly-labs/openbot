@@ -39,6 +39,13 @@ function unavailable(operation: string) {
   };
 }
 
+function quietCall(bus: MessageBus, message: ConstructorParameters<typeof Message>[0]) {
+  return Effect.tryPromise(() => bus.call(new Message(message))).pipe(
+    Effect.timeoutOrElse({ duration: CALL_TIMEOUT, orElse: () => Effect.void }),
+    Effect.ignore,
+  );
+}
+
 function call(bus: MessageBus, message: ConstructorParameters<typeof Message>[0], operation: string) {
   return Effect.tryPromise({
     try: () => bus.call(new Message(message)),
@@ -86,6 +93,14 @@ function awaitResponse(bus: MessageBus, sender: string, handle: () => string) {
 }
 
 const screenshot = Effect.fn("LinuxScreenshotPortal.screenshot")(function* (bus: MessageBus, appId: string) {
+  yield* quietCall(bus, {
+    destination: DBUS,
+    path: "/org/freedesktop/DBus",
+    interface: DBUS,
+    member: "StartServiceByName",
+    signature: "su",
+    body: [PORTAL, 0],
+  });
   const owner = yield* call(
     bus,
     {
@@ -99,18 +114,14 @@ const screenshot = Effect.fn("LinuxScreenshotPortal.screenshot")(function* (bus:
     "owner",
   );
   const [sender] = yield* decodeName(owner.body).pipe(Effect.mapError(unavailable("owner")));
-  yield* Effect.tryPromise(() =>
-    bus.call(
-      new Message({
-        destination: sender,
-        path: PORTAL_PATH,
-        interface: "org.freedesktop.host.portal.Registry",
-        member: "Register",
-        signature: "sa{sv}",
-        body: [appId, {}],
-      }),
-    ),
-  ).pipe(Effect.timeoutOrElse({ duration: CALL_TIMEOUT, orElse: () => Effect.void }), Effect.ignore);
+  yield* quietCall(bus, {
+    destination: sender,
+    path: PORTAL_PATH,
+    interface: "org.freedesktop.host.portal.Registry",
+    member: "Register",
+    signature: "sa{sv}",
+    body: [appId, {}],
+  });
   const token = `openbot_${randomUUID().replaceAll("-", "")}`;
   const namespace = `${PORTAL_PATH}/request/${owner.destination.slice(1).replaceAll(".", "_")}`;
   let handle = `${namespace}/${token}`;
