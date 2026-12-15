@@ -1834,11 +1834,23 @@ Network traffic can also occur when:
   through the server. Each request goes into the chat as the member's message, and the agent's answer
   goes back to the member's device, which gives it to Google to be spoken. The session stops when the
   member ends it, closes the app or loses access;
+- you ask for code for a supported public package or the Telegram Bot API and give the version.
+  In a direct chat with any provider, the host can retrieve reference text before it sends
+  your request to the model. To skip automatic lookup, ask OpenBot to work offline or avoid
+  web search in that message. For Codex, automatic lookup also requires live web search.
+  For other providers, the host does not check the provider's search settings.
+  The `openbot.web_search` tool can also retrieve this text for a versioned query.
+  The host requests the public package and version from `registry.npmjs.org` or the current
+  reference page from `core.telegram.org`. For Octokit, the host also requests public version
+  and dependency metadata from the npm registry to find the matching API declarations.
+  The host selects excerpts and sends them to the agent's model. The registry and Telegram
+  do not receive the chat text, code, attachments or credentials;
 - an agent uses the `openbot.web_search` tool. Only agents on a provider with no web search tool of
-  its own get it. OpenBot starts a separate Codex App Server process, which sends the agent's question
-  to OpenAI through the default Codex sign-in of this computer. OpenAI searches the web and returns a
-  short answer with source URLs to the agent. Only the question and short OpenBot instructions go to
-  OpenAI, not the agent's chat, files or instructions, and not the agent's own provider account.
+  its own get it. If no direct reference is available, OpenBot starts a separate Codex App Server
+  process, which sends the agent's question to OpenAI through the default Codex sign-in of this
+  computer. OpenAI searches the web and returns a short answer with source URLs to the agent.
+  OpenBot sends only the question and short search instructions. The search process does not
+  use the agent's chat, files, instructions or provider account.
   OpenAI handles the question under its own policy and the user's ChatGPT plan;
 - an agent uses the `openbot.read_video` tool on a video link. The first time, OpenBot downloads the
   yt-dlp release that it pins from `github.com`, checks its SHA-256, and keeps it in `runtimes` in the

@@ -222,13 +222,14 @@ export function listsSkill(context: string, skill: string): boolean {
 export interface SideSearch {
   query: string;
   answer: string;
+  webSearches: number;
   requests: RequestUsage[];
   ms: number;
   error?: string;
 }
 
 export async function sideSearch(cli: CodexCliInfo, home: string, model: string, query: string): Promise<SideSearch> {
-  const search: SideSearch = { query, answer: "", requests: [], ms: 0 };
+  const search: SideSearch = { query, answer: "", webSearches: 0, requests: [], ms: 0 };
   const client = new CodexAppServerClient(cli.executable, 120_000, { CODEX_HOME: home });
   const option = {
     provider: "codex" as const,
@@ -247,7 +248,13 @@ export async function sideSearch(cli: CodexCliInfo, home: string, model: string,
         query,
         () => false,
         (notification) => {
-          if (notification.method !== "thread/tokenUsage/updated" || !isRecord(notification.params)) return;
+          if (!isRecord(notification.params)) return;
+          if (
+            notification.method === "item/completed" &&
+            getString(getRecord(notification.params, "item"), "type") === "webSearch"
+          )
+            search.webSearches++;
+          if (notification.method !== "thread/tokenUsage/updated") return;
           const last = getRecord(getRecord(notification.params, "tokenUsage"), "last");
           search.requests.push({
             input: Number(last?.inputTokens ?? 0),

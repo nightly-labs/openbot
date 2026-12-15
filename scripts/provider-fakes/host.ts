@@ -64,6 +64,7 @@ export async function runTurn(
     model?: string;
     effort?: string;
     text?: string;
+    openBotApiReference?: string;
     images?: readonly string[];
     timeoutMs?: number;
     answerOptional?: boolean;
@@ -106,6 +107,7 @@ export async function runTurn(
           threadId: thread,
           ...(options.model ? { model: options.model } : {}),
           ...(options.effort ? { effort: options.effort } : {}),
+          ...(options.openBotApiReference ? { openBotApiReference: options.openBotApiReference } : {}),
           ...(options.answerOptional ? { answerOptional: true } : {}),
           input,
         },
