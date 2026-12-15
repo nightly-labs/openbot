@@ -218,8 +218,8 @@ export class CuaDriverRuntime {
     return this.#tap.lastPointer(maxAgeMs);
   }
 
-  onToolCall(listener: () => void): void {
-    this.#tap.onToolCall(listener);
+  onToolCall(listener: () => void): () => void {
+    return this.#tap.onToolCall(listener);
   }
 
   computerUseSessions(): ComputerUseAgentSession[] {

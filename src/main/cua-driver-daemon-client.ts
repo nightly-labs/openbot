@@ -2,6 +2,7 @@ import { connect, type Socket } from "node:net";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { CuaDriverFailure } from "./cua-driver-effects";
+import { type ElementFrame, type ElementSnapshot, elementFrameIn, elementReadArgs } from "./cua-driver-element-cursor";
 
 const REQUEST_TIMEOUT_MS = 2_000;
 const MAX_RESPONSE_BYTES = 4_194_304;
@@ -23,12 +24,14 @@ interface PendingRequest {
 
 export class CuaDriverDaemonClient {
   readonly #socketPath: () => string | null;
+  readonly #sessionId: string;
   #socket: Socket | null = null;
   #pending: PendingRequest[] = [];
   #buffer = "";
 
-  constructor(socketPath: () => string | null) {
+  constructor(socketPath: () => string | null, sessionId = SESSION_ID) {
     this.#socketPath = socketPath;
+    this.#sessionId = sessionId;
   }
 
   listWindows(): Effect.Effect<unknown, CuaDriverFailure> {
@@ -36,9 +39,19 @@ export class CuaDriverDaemonClient {
       method: "call",
       name: "list_windows",
       args: { on_screen_only: true },
-      session_id: SESSION_ID,
+      session_id: this.#sessionId,
       client_kind: "cli",
     }).pipe(Effect.map((result) => (isDynamicRecord(result) ? result.structuredContent : null)));
+  }
+
+  elementFrame(snapshot: ElementSnapshot, row: number): Effect.Effect<ElementFrame | null, CuaDriverFailure> {
+    return this.#request({
+      method: "call",
+      name: "get_window_state",
+      args: elementReadArgs(snapshot),
+      session_id: this.#sessionId,
+      client_kind: "cli",
+    }).pipe(Effect.map((result) => elementFrameIn(result, row)));
   }
 
   sessions(): Effect.Effect<unknown, CuaDriverFailure> {
@@ -48,7 +61,7 @@ export class CuaDriverDaemonClient {
   close(): Effect.Effect<void, CuaDriverFailure> {
     return Effect.gen({ self: this }, function* () {
       if (this.#socket)
-        yield* this.#request({ method: "session_end", session_id: SESSION_ID, client_kind: "cli" }).pipe(
+        yield* this.#request({ method: "session_end", session_id: this.#sessionId, client_kind: "cli" }).pipe(
           Effect.catch(() => Effect.void),
         );
     }).pipe(

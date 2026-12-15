@@ -569,12 +569,44 @@
   border-radius: 0;
 }
 
+.highlight-story-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(160deg, #2b3b57, #10151f);
+}
+
+.highlight-story-floating {
+  position: absolute;
+  width: 420px;
+}
+
+.highlight-story-user-window {
+  position: absolute;
+  padding: var(--openbot-space-3);
+  border-radius: var(--openbot-radius-md);
+  background: #dcdde2;
+  color: #15161a;
+  font-size: 13px;
+}
+
+.highlight-story-controls {
+  position: absolute;
+  right: var(--openbot-space-4);
+  bottom: var(--openbot-space-4);
+}
+
 .highlight-story-titlebar {
   display: flex;
   align-items: center;
   gap: var(--openbot-space-2);
   padding: var(--openbot-space-2) var(--openbot-space-3);
   background: #e3e3e6;
+}
+
+.highlight-story-floating .highlight-story-titlebar {
+  cursor: grab;
+  touch-action: none;
 }
 
 .highlight-story-traffic {
