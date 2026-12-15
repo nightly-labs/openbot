@@ -6348,7 +6348,6 @@
   "server.mcp.selectAll": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
   "server.mcp.tasks": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
   "server.mcp.title": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "server.mcp.warning": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
   "server.mcp.workflows": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
   "server.members.roles": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.members.rolesOf": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],

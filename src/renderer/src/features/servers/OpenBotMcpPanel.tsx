@@ -76,11 +76,9 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     revoke: string;
     invite: string;
     creating: boolean;
-    accepted: boolean;
     draft: ReturnType<typeof initialGrant>;
   }>({
     state: null,
-    accepted: false,
     busy: false,
     error: "",
     revoke: "",
@@ -101,9 +99,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
   };
   const valid = () => {
     const { draft } = panel;
-    return (
-      /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && panel.accepted && draft.actions.length > 0 && agentHint() === undefined
-    );
+    return /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && draft.actions.length > 0 && agentHint() === undefined;
   };
   const needsResourceIds = () => panel.draft.actions.some((action) => manualTargets.has(action));
   const permissions = () =>
@@ -145,7 +141,6 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     setPanel((s) => {
       s.error = "";
       s.creating = true;
-      s.accepted = false;
       s.draft.agentIds = agentIds;
       s.draft.actions = s.draft.actions.filter((action) => s.state?.actions.includes(action));
     });
@@ -516,20 +511,6 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               </Field>
             </Show>
           </Show>
-          <label class="mcp-grant-option" for="mcp-trust">
-            <Checkbox
-              id="mcp-trust"
-              checked={panel.accepted}
-              disabled={panel.busy}
-              onChange={(event) => {
-                const checked = event.currentTarget.checked;
-                setPanel((s) => {
-                  s.accepted = checked;
-                });
-              }}
-            />
-            {t("server.mcp.warning")}
-          </label>
           <ItemActions>
             <Button
               type="button"

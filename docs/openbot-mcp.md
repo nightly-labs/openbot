@@ -23,7 +23,7 @@ profile can also read local credentials.
    team administration. A blank list gives no access to resources that require an ID.
 3. For a client on another computer, first configure
    [remote access](openbot-mcp-remote.md) and select **Use the public HTTPS address for this key**.
-   Leave the OAuth redirect blank for API keys. Confirm that you trust the client and create the connection.
+   Leave the OAuth redirect blank for API keys. Select **Create**.
 4. Copy the URL and API key now. In a Streamable HTTP client, set the URL and use the key as
    the bearer token (`Authorization: Bearer <key>`). The key is available in settings only
    when you create the connection. If you lose it, revoke the connection and create another.

@@ -32,8 +32,6 @@ export const messages = defineMessages("server", {
   "server.mcp.renew": "Extend by 30 days",
   "server.mcp.invite": "Invite server",
   "server.mcp.add": "New connection",
-  "server.mcp.warning":
-    "I trust this client. Its agents can run commands, read files, use the network and incur charges.",
   "server.mcp.nameHint": "Use letters, numbers and hyphens.",
   "server.mcp.eligible": "Select at least one agent for tasks.",
   "server.mcp.selectAll": "Select all",
