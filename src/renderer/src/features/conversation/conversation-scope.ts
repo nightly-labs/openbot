@@ -178,6 +178,7 @@ export interface BrowserThreadTarget {
   setText: (text: string) => void;
   fits: (context: string) => boolean;
   send: (context: string) => Promise<boolean>;
+  working: () => boolean;
   stop: () => void;
   back: (() => void) | undefined;
 }
@@ -2282,6 +2283,12 @@ export function createConversationViewScope(props: ConversationProps) {
         await threadComposer.importsEnded(draftKey);
         return threadQueue.save(draftKey);
       },
+      working: () =>
+        Boolean(
+          panelThreadId
+            ? props.threads?.side.thread(panelThreadId)?.task.activeTurnId
+            : props.threads?.open?.activeTurnId,
+        ),
       stop: destination.onStop,
       back: panelThreadId ? () => openPanelThread(panelThreadId) : undefined,
     };

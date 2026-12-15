@@ -62,7 +62,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   const { t } = useText();
   const control = () => (adapterProps.tab ? browserControlForTab(adapterProps.tab) : undefined);
   const inMainChat = () => browserThread() === undefined;
-  const working = () => (inMainChat() && Boolean(props.activeTurnId)) || control()?.phase === "acting";
+  const turnWorking = () => browserThread()?.working() ?? Boolean(props.activeTurnId);
+  const working = () => turnWorking() || control()?.phase === "acting";
   const dockText = () => browserThread()?.text() ?? currentDraft().text;
   const setDockText = (text: string) => {
     const thread = browserThread();
@@ -70,7 +71,11 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     else updateCurrentDraft({ text });
   };
   const dockEditingId = () => (inMainChat() ? editingDeliveryId() : null);
-  const stopTurn = () => (browserThread()?.stop ?? props.onStop)();
+  const stopTurn = () => {
+    const thread = browserThread();
+    if (thread?.working()) thread.stop();
+    else props.onStop();
+  };
   const [handoffPending, setHandoffPending] = createSignal(false);
   const [dismissedReplies, setDismissedReplies] = createSignal<ReadonlySet<string>>(new Set());
   const [openedAfter, setOpenedAfter] = createSignal<ReadonlyMap<string, string | null>>(new Map());
@@ -154,7 +159,11 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       return { kind: "activity", control: "agent", label: t(browserActionLabel(session)) };
     }
     if (working()) {
-      return { kind: "activity", control: "agent", label: props.activityDetail || t("chat.activity.workingOnIt") };
+      return {
+        kind: "activity",
+        control: "agent",
+        label: (inMainChat() && props.activityDetail) || t("chat.activity.workingOnIt"),
+      };
     }
     const answer = reply();
     return answer ? { kind: "reply", id: answer.id, body: answer.body } : null;
@@ -292,8 +301,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       void props.onAnswerPrompt({ [asked.first.id]: [answer] }).then((done) => {
         if (!done) return;
         presentResolution(prompt);
-        if (thread) thread.setText("");
-        else if (target) clearSubmittedDraft(target, { ...draft, attachments: [] });
+        if (target) clearSubmittedDraft(target, { ...draft, attachments: [] });
       });
       return;
     }
