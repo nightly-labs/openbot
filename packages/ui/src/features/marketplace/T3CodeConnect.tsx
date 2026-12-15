@@ -182,6 +182,7 @@ export function T3CodeAgentsDialog(
     agents: readonly MarketplaceAgent[];
     busy: boolean;
     onDone: (agentIds: readonly string[] | null) => void;
+    onClose: () => void;
   },
 ) {
   const { t } = useText();
@@ -197,7 +198,7 @@ export function T3CodeAgentsDialog(
       closeLabel={t("mcp.connect.close", { name: props.name })}
       closeDisabled={props.busy}
       dismissible={!props.busy}
-      onClose={done}
+      onClose={props.onClose}
       logo={<PluginIcon iconUrl={props.iconUrl} />}
       link="connected"
       stepper={<T3CodeStepper steps={props.steps} current={2} />}

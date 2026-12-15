@@ -56,6 +56,7 @@ export const Agents: Story = {
       agents={MANY_AGENTS}
       busy={false}
       onDone={() => {}}
+      onClose={() => {}}
     />
   ),
 };

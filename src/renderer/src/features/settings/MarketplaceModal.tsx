@@ -250,6 +250,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
           agents={controller.model.agents()}
           busy={controller.t3Connect.agentsBusy}
           onDone={(agentIds) => void controller.finishT3CodeAgents(agentIds)}
+          onClose={controller.closeT3CodeAgents}
         />
       </Show>
       <Show when={controller.connecting()} keyed>

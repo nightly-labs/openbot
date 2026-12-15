@@ -2052,5 +2052,6 @@ export function createMarketplaceController(
     continueT3Code,
     finishT3CodeAgents,
     cancelT3Code: () => endT3Connect(false),
+    closeT3CodeAgents: () => endT3Connect(true),
   };
 }
