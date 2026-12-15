@@ -27,4 +27,5 @@ export const messages = {
   "dialog.filter.workflow": "OpenBot 工作流檔案",
   "dialog.chooseExternalLinkApp": "選擇瀏覽器",
   "dialog.filter.applications": "應用程式",
+  "dialog.chooseWorkspaceRoot": "選擇工作區資料夾",
 } as const satisfies PartialTranslation<typeof source>;

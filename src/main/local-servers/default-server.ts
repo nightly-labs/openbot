@@ -42,6 +42,7 @@ export interface DefaultServerOwner {
 interface DefaultServerOptions {
   userData: string;
   home: string;
+  openbotRoot?: string;
   serverFiles: readonly string[];
   now?: () => number;
   trash: (path: string) => Promise<void>;
@@ -129,7 +130,10 @@ export class DefaultServer {
     this.#deleted = state;
   });
 
-  async #files(agents: readonly string[]): Promise<Map<string, string>> {
+  async #files(
+    agents: readonly string[],
+    workspaces: readonly Pick<AgentSummary, "id" | "workspacePath">[] = [],
+  ): Promise<Map<string, string>> {
     const { userData, home, serverFiles } = this.#options;
     const files = new Map<string, string>();
     for (const name of [
@@ -157,7 +161,7 @@ export class DefaultServer {
     if (await fileIdentity(join(userData, "avatars"))) {
       for (const name of ["agents", "channels"]) files.set(`avatars/${name}`, join(userData, "avatars", name));
     }
-    const root = join(home, "OpenBot");
+    const root = this.#options.openbotRoot ?? join(home, "OpenBot");
     if (await fileIdentity(root)) {
       for (const folder of ["Agents", "Bots"]) {
         if (!(await fileIdentity(join(root, folder)))) continue;
@@ -166,6 +170,11 @@ export class DefaultServer {
           files.set(`${folder}/${key}`, join(root, folder, key));
         }
       }
+    }
+    for (const agent of workspaces) {
+      const folder = basename(dirname(agent.workspacePath));
+      if (folder === "Agents" || folder === "Bots")
+        files.set(`${folder}/${basename(agent.workspacePath)}`, agent.workspacePath);
     }
     return files;
   }
@@ -186,7 +195,7 @@ export class DefaultServer {
       const agents = actions.agents();
       const ids = agents.map((agent) => agent.id);
       const workspaces = new Set(agents.map((agent) => agent.workspacePath));
-      const files = yield* remoteCall(() => this.#files(ids));
+      const files = yield* remoteCall(() => this.#files(ids, agents));
       const identities: Record<string, string> = {};
       for (const [key, path] of files) {
         if ((key.startsWith("Agents/") || key.startsWith("Bots/")) && !workspaces.has(path)) continue;

@@ -59,6 +59,7 @@ import type {
   UninstallSkillInput,
   UpdatePreferenceChange,
   VerifyEmailCodeInput,
+  WorkspaceRootPreferenceChange,
 } from "@openbot/contracts/ipc";
 import {
   decodeExternalLinkTarget,
@@ -293,6 +294,11 @@ export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPre
   }
   if (Object.keys(change).length === 0) throw new Error(message);
   return change;
+}
+
+export function parseWorkspaceRootPreferenceChange(input: unknown): WorkspaceRootPreferenceChange {
+  if (!isDynamicRecord(input)) throw new Error("The workspace folder setting is required.");
+  return { root: requireString(input.root, "Workspace folder", INPUT_LIMITS.path) };
 }
 
 export function parseUpdatePreference(input: unknown): UpdatePreferenceChange {

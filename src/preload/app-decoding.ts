@@ -161,6 +161,7 @@ import {
   type VoiceStreamTranscript,
   type VoiceTranscriptionResult,
   type WorkflowNotificationOpenedEvent,
+  type WorkspaceRootPreference,
 } from "@openbot/contracts/ipc";
 import {
   decodeList,
@@ -539,6 +540,21 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     useGpu: nullableBoolean(preference, "useGpu"),
     useGpuAtStart: nullableBoolean(preference, "useGpuAtStart"),
   };
+}
+
+export function decodeWorkspaceRootPreference(value: unknown): WorkspaceRootPreference {
+  const preference = decodeRecord(value, "workspace folder preference");
+  return {
+    root: requiredString(preference, "root"),
+    activeRoot: requiredString(preference, "activeRoot"),
+    defaultRoot: requiredString(preference, "defaultRoot"),
+    available: requiredBoolean(preference, "available"),
+  };
+}
+
+export function decodeWorkspaceRootChoice(value: unknown): string | null {
+  if (value === null || isString(value)) return value;
+  throw new Error("Invalid workspace folder choice.");
 }
 
 function decodeQuitGuard(value: unknown): AppBehaviorPreference["quitGuard"] {

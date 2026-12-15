@@ -10,6 +10,9 @@ export interface SettingsPort {
   getExternalLinkPreference: OpenBotDesktopApi["getExternalLinkPreference"];
   listExternalLinkBrowsers: OpenBotDesktopApi["listExternalLinkBrowsers"];
   chooseExternalLinkApp: OpenBotDesktopApi["chooseExternalLinkApp"];
+  getWorkspaceRootPreference: OpenBotDesktopApi["getWorkspaceRootPreference"];
+  setWorkspaceRootPreference: OpenBotDesktopApi["setWorkspaceRootPreference"];
+  chooseWorkspaceRoot: OpenBotDesktopApi["chooseWorkspaceRoot"];
   onExternalLinkFallback: OpenBotDesktopApi["onExternalLinkFallback"];
   getRemoteNetworkRoute: OpenBotDesktopApi["getRemoteNetworkRoute"];
   getRemoteSessionReusePreference: OpenBotDesktopApi["getRemoteSessionReusePreference"];

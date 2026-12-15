@@ -46,6 +46,7 @@ import type { RemoteSessionReusePreferenceStore } from "../remote-session-reuse-
 import { readSetupState, writeSetupState } from "../setup-store";
 import { systemHourCycle } from "../system-hour-cycle";
 import type { UpdateService } from "../update-service";
+import type { WorkspaceRootPreferenceStore } from "../workspace-root-preference-store";
 import {
   parseAnalyticsPreference,
   parseAppAppearancePreference,
@@ -62,6 +63,7 @@ import {
   parseRemoteSessionReusePreference,
   parseRendererTimingReport,
   parseSetup,
+  parseWorkspaceRootPreferenceChange,
 } from "./app-inputs";
 import { stringPayload } from "./validation";
 
@@ -133,6 +135,7 @@ export interface AppIpcDependencies {
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
   appBehavior: AppBehaviorService;
+  workspaceRootPreference: WorkspaceRootPreferenceStore;
   language: LanguageService;
   logoColor: LogoColorService;
   appearance: AppearanceService;
@@ -172,6 +175,7 @@ export function appIpcHandlers({
   externalLinks,
   openLink,
   appBehavior,
+  workspaceRootPreference,
   language,
   logoColor,
   appearance,
@@ -262,6 +266,22 @@ export function appIpcHandlers({
       setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, (parsed) =>
         runCauseEffect(appBehavior.set(parsed)),
       ),
+      getWorkspaceRootPreference: handler(() => workspaceRootPreference.preference),
+      setWorkspaceRootPreference: payloadHandler(parseWorkspaceRootPreferenceChange, (parsed) =>
+        runCauseEffect(workspaceRootPreference.set(parsed)),
+      ),
+      chooseWorkspaceRoot: handler(async (): Promise<string | null> => {
+        const mainWindow = getMainWindow();
+        const options: OpenDialogOptions = {
+          title: language.translate("dialog.chooseWorkspaceRoot"),
+          defaultPath: workspaceRootPreference.preference.root,
+          properties: ["openDirectory", "createDirectory"],
+        };
+        const result = mainWindow
+          ? await dialog.showOpenDialog(mainWindow, options)
+          : await dialog.showOpenDialog(options);
+        return result.canceled ? null : result.filePaths[0] || null;
+      }),
       getAppLanguagePreference: handler(() => language.preference),
       setAppLanguagePreference: payloadHandler(parseAppLanguagePreference, (parsed) =>
         runCauseEffect(language.set(parsed)),

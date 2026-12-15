@@ -622,9 +622,11 @@ import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
 import { sizeWorkflowPicture } from "./workflow-picture-size";
+import { WorkspaceRootPreferenceStore } from "./workspace-root-preference-store";
 
 const logger = createOpenBotLogger("application-services");
 const SETUP_FILE = "openbot-setup-v2.json";
+const WORKSPACE_ROOT_PREFERENCE_FILE = "openbot-workspace-root-v1.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
@@ -910,6 +912,7 @@ export interface ApplicationServices {
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   remoteSessionCache: RemoteSessionCache;
   appBehavior: AppBehaviorService;
+  workspaceRootPreference: WorkspaceRootPreferenceStore;
   agentInitialization: AgentInitializationGate<AgentLifecycleFailed>;
   sidebarLayout: SidebarLayoutStore;
   host: HostService;
@@ -1559,6 +1562,12 @@ export async function createApplicationServices({
     join(app.getPath("userData"), HOST_AGENT_LIMIT_PREFERENCE_FILE),
   );
   await runCauseEffect(hostAgentLimitPreference.load());
+  const workspaceRootPreference = new WorkspaceRootPreferenceStore(
+    join(app.getPath("userData"), WORKSPACE_ROOT_PREFERENCE_FILE),
+    join(homedir(), "OpenBot"),
+  );
+  await runCauseEffect(workspaceRootPreference.load());
+  const configuredWorkspaceRoot = localServerChild?.agentRoot ?? workspaceRootPreference.savedRoot;
   const showsStartWindows = startWindowsShow(developmentRemoteRole, developmentTestClientEnabled);
   const usesDatabaseHostCheck = !takeSkippedDatabaseHostCheck(process.env, app.isPackaged);
   const defaultServer =
@@ -1567,6 +1576,7 @@ export async function createApplicationServices({
       : new DefaultServer({
           userData: app.getPath("userData"),
           home: homedir(),
+          openbotRoot: configuredWorkspaceRoot,
           serverFiles: [
             SIDEBAR_LAYOUT_FILE,
             LIBRARY_FOLDERS_FILE,
@@ -1591,6 +1601,10 @@ export async function createApplicationServices({
   const workspaceData = defaultServerDeleted
     ? join(app.getPath("userData"), "desktop-client")
     : app.getPath("userData");
+  workspaceRootPreference.activate(
+    defaultServerDeleted ? join(workspaceData, "workspace") : configuredWorkspaceRoot,
+    !defaultServerDeleted && !localServerChild,
+  );
   const store = new AgentStore(
     workspaceData,
     homedir(),
@@ -1608,7 +1622,7 @@ export async function createApplicationServices({
         : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
     ),
     () => agentDefaults.get(),
-    defaultServerDeleted ? join(workspaceData, "workspace") : localServerChild?.agentRoot,
+    defaultServerDeleted ? join(workspaceData, "workspace") : configuredWorkspaceRoot,
     () => hostAgentLimitPreference.agentLimit(),
   );
   const hostAgentLimit = hostAgentLimitSetting(hostAgentLimitPreference, () => store.agentCount());
@@ -4902,7 +4916,7 @@ export async function createApplicationServices({
           },
           registryPath: join(app.getPath("userData"), LOCAL_SERVERS_FILE),
           userDataRoot: join(app.getPath("userData"), "local-servers"),
-          agentRoot: join(homedir(), "OpenBot", "Servers"),
+          agentRoot: join(configuredWorkspaceRoot, "Servers"),
           runtimeRoot: providerRuntimesRoot,
           cipher: safeStorageCipher("error.app.macSecureStorageUnavailable"),
           remoteServers,
@@ -5588,6 +5602,7 @@ export async function createApplicationServices({
     remoteNetworkRoute,
     remoteSessionCache,
     appBehavior,
+    workspaceRootPreference,
     agentInitialization,
     hostUpdateCoordinator,
     requestedUpdate: remoteUpdate,

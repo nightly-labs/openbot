@@ -5,16 +5,19 @@ import {
   type AvatarColor,
   QUIT_GUARDS,
   type QuitGuard,
+  type WorkspaceRootPreference,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
+  FolderOpen,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemGroup,
   ItemTitle,
+  RotateCcw,
   Select,
   SelectContent,
   SelectItem,
@@ -48,6 +51,7 @@ import { idleRestartTarget, updatesPort } from "../updates/updates-port";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
+import { settingsPort } from "./settings-port";
 
 const interfaceSizeOptions = [...APP_INTERFACE_SIZES];
 const quitGuardOptions = [...QUIT_GUARDS];
@@ -227,6 +231,16 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
             </Show>
           </ItemGroup>
         </SettingsSection>
+        <Show when={props.value.workspaceRoot}>
+          {(preference) => (
+            <Show when={preference().available}>
+              <WorkspaceRootSetting
+                preference={preference()}
+                onChange={(updated) => props.onUpdateSetting("workspaceRoot", updated)}
+              />
+            </Show>
+          )}
+        </Show>
         <Show when={props.value.keepRunningInBackground !== null || props.value.keepAwake !== null}>
           <SettingsSection title={i18n.t("settings.appBehavior.backgroundTitle")}>
             <ItemGroup class="settings-modal-card">
@@ -291,6 +305,66 @@ function GpuRestartRow() {
         </Button>
       </ItemActions>
     </Item>
+  );
+}
+
+function WorkspaceRootSetting(props: {
+  preference: WorkspaceRootPreference;
+  onChange: (preference: WorkspaceRootPreference) => void;
+}) {
+  const i18n = useI18n();
+  const { errorMessage } = useText();
+  const [choosing, setChoosing] = createSignal(false);
+  async function choose(): Promise<void> {
+    setChoosing(true);
+    try {
+      const root = await settingsPort().chooseWorkspaceRoot();
+      if (root !== null) props.onChange({ ...props.preference, root });
+    } catch (error) {
+      toast.error(errorMessage(error, i18n.t("settings.preferences.saveFailed")), { error });
+    } finally {
+      setChoosing(false);
+    }
+  }
+  return (
+    <SettingsSection title={i18n.t("settings.workspaceRoot.title")}>
+      <ItemGroup class="settings-modal-card">
+        <Item data-settings-row="settings.workspaceRoot.title" class="settings-modal-row">
+          <ItemContent>
+            <ItemTitle>{i18n.t("settings.workspaceRoot.title")}</ItemTitle>
+            <ItemDescription>{i18n.t("settings.workspaceRoot.description")}</ItemDescription>
+            <ItemDescription>
+              <code class="settings-workspace-root-value">{props.preference.root}</code>
+            </ItemDescription>
+            <Show when={props.preference.root !== props.preference.activeRoot}>
+              <ItemDescription>
+                {i18n.t("settings.workspaceRoot.inUse", { path: props.preference.activeRoot })}
+              </ItemDescription>
+            </Show>
+          </ItemContent>
+          <ItemActions>
+            <Button type="button" size="sm" variant="outline" disabled={choosing()} onClick={() => void choose()}>
+              <FolderOpen />
+              {i18n.t("settings.workspaceRoot.change")}
+            </Button>
+            <Show when={props.preference.root !== props.preference.defaultRoot}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={i18n.t("settings.workspaceRoot.reset")}
+                onClick={() => props.onChange({ ...props.preference, root: props.preference.defaultRoot })}
+              >
+                <RotateCcw />
+              </Button>
+            </Show>
+          </ItemActions>
+        </Item>
+      </ItemGroup>
+      <Show when={props.preference.root !== props.preference.activeRoot}>
+        <GpuRestartRow />
+      </Show>
+    </SettingsSection>
   );
 }
 

@@ -112,6 +112,12 @@ export const messages = {
   "settings.useGpu.restartTitle": "需要重启",
   "settings.useGpu.restartDescription": "OpenBot 重启后才会使用此选择。它会在智能体空闲时重启。",
   "settings.useGpu.restart": "重启 OpenBot",
+  "settings.workspaceRoot.title": "工作区文件夹",
+  "settings.workspaceRoot.description":
+    "重启后，新助手、Shared、Downloads 和服务器将使用此文件夹。若要在新位置使用现有助手文件，请自行移动这些文件。",
+  "settings.workspaceRoot.change": "更改…",
+  "settings.workspaceRoot.reset": "使用默认位置",
+  "settings.workspaceRoot.inUse": "当前使用：{path}",
   "settings.externalLinks.title": "外部链接的打开方式",
   "settings.externalLinks.description":
     "聊天、登录页面和账单页面中的链接在这里打开。选择 OpenBot 时，只有主窗口中与这台电脑上的助手聊天时的链接在 OpenBot 中打开。其他链接在默认浏览器中打开。",

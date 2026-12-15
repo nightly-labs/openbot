@@ -113,6 +113,12 @@ export const messages = {
   "settings.useGpu.restartTitle": "需要重新啟動",
   "settings.useGpu.restartDescription": "OpenBot 重新啟動後才會使用此選擇。它會在智慧體空閒時重新啟動。",
   "settings.useGpu.restart": "重新啟動 OpenBot",
+  "settings.workspaceRoot.title": "工作區資料夾",
+  "settings.workspaceRoot.description":
+    "重新啟動後，新助手、Shared、Downloads 和伺服器將使用此資料夾。若要在新位置使用現有助手檔案，請自行移動這些檔案。",
+  "settings.workspaceRoot.change": "更改…",
+  "settings.workspaceRoot.reset": "使用預設位置",
+  "settings.workspaceRoot.inUse": "目前使用：{path}",
   "settings.externalLinks.title": "外部連結的開啟方式",
   "settings.externalLinks.description":
     "聊天、登入頁面和帳單頁面中的連結在這裡開啟。選擇 OpenBot 時，只有主視窗中與這台電腦上的助手聊天時的連結在 OpenBot 中開啟。其他連結在預設瀏覽器中開啟。",

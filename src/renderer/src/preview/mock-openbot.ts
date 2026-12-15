@@ -23,6 +23,7 @@ import type {
   ServerNotificationLevel,
   WorkflowBuilderRuntime,
   WorkflowBuilderSession,
+  WorkspaceRootPreference,
 } from "@openbot/contracts/ipc";
 import {
   type AccountUsage,
@@ -614,6 +615,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     quitGuard: "working",
     useGpu: true,
     useGpuAtStart: true,
+  };
+  let workspaceRootPreference: WorkspaceRootPreference = {
+    root: "/mock/OpenBot",
+    activeRoot: "/mock/OpenBot",
+    defaultRoot: "/mock/OpenBot",
+    available: true,
   };
   let languagePreference = clone<AppLanguagePreference>(options.languagePreference ?? { language: "system" });
   const languageListeners = new Set<(preference: AppLanguagePreference) => void>();
@@ -1495,6 +1502,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       appBehavior = { ...appBehavior, ...change };
       return clone(appBehavior);
     },
+    getWorkspaceRootPreference: async () => clone(workspaceRootPreference),
+    setWorkspaceRootPreference: async ({ root }) => {
+      workspaceRootPreference = { ...workspaceRootPreference, root };
+      return clone(workspaceRootPreference);
+    },
+    chooseWorkspaceRoot: async () => "/mock/workspaces",
     getRemoteSessionReusePreference: async () => clone(remoteSessionReuse),
     setRemoteSessionReusePreference: async ({ keepBetweenRuns }) => {
       remoteSessionReuse = { keepBetweenRuns };

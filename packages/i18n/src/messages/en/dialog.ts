@@ -25,4 +25,5 @@ export const messages = defineMessages("dialog", {
   "dialog.filter.workflow": "OpenBot workflow files",
   "dialog.chooseExternalLinkApp": "Choose a browser",
   "dialog.filter.applications": "Applications",
+  "dialog.chooseWorkspaceRoot": "Choose a workspace folder",
 });

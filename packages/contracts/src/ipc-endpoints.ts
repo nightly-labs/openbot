@@ -828,6 +828,7 @@ import type {
   WorkflowVersionInput,
   WorkflowWebhookSecret,
 } from "./ipc-workflows";
+import type { WorkspaceRootPreference, WorkspaceRootPreferenceChange } from "./ipc-workspace-root";
 import type {
   LicenseCheckoutRequest,
   LicensePlanRequest,
@@ -940,6 +941,11 @@ export const IPC_ENDPOINTS = {
     setAppBehaviorPreference: request<AppBehaviorPreferenceChange, AppBehaviorPreference>()(
       "app:set-behavior-preference",
     ),
+    getWorkspaceRootPreference: request<undefined, WorkspaceRootPreference>()("app:get-workspace-root-preference"),
+    setWorkspaceRootPreference: request<WorkspaceRootPreferenceChange, WorkspaceRootPreference>()(
+      "app:set-workspace-root-preference",
+    ),
+    chooseWorkspaceRoot: request<undefined, string | null>()("app:choose-workspace-root"),
     getAppLanguagePreference: request<undefined, AppLanguagePreference>()("app:get-language-preference"),
     setAppLanguagePreference: request<SetAppLanguagePreferenceInput, AppLanguagePreference>()(
       "app:set-language-preference",
