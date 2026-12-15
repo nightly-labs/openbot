@@ -2758,6 +2758,7 @@ export class TurnLifecycle {
         const answerCutOff = userErrorKind === "cut-off";
         const streamDroppedAfterOutput =
           userErrorKind === "interrupted" &&
+          source.provider === "codex" &&
           agentId !== undefined &&
           errorTurnId !== null &&
           this.#runningTurns.get(errorTurnId)?.produced === true &&

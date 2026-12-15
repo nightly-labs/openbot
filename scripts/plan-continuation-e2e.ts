@@ -48,6 +48,7 @@ interface FakeTurn {
   answer?: string;
   noAnswer?: boolean;
   cutOff?: string;
+  dropsBeforeOutput?: boolean;
   delayMs?: number;
   holdUntil?: string;
   background?: string;
@@ -104,7 +105,7 @@ const finish = (turn) => {
   });
   const item = { type: "agentMessage", id: "message-" + turn.turnId, text: turn.script.answer || "Done.", phase: "final_answer" };
   if (turn.script.cutOff) {
-    write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
+    if (!turn.script.dropsBeforeOutput) write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
     write({ method: "error", params: { threadId: turn.threadId, turnId: turn.turnId, willRetry: false, error: { message: turn.script.cutOff, codexErrorInfo: "other" } } });
     return write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "failed", error: { message: turn.script.cutOff } } } });
   }
@@ -2932,6 +2933,28 @@ try {
     );
     assert.equal(userErrorMessage(STREAM_DROPPED, ""), sourceText("error.kind.interrupted"));
     return { errors: errors.length };
+  });
+
+  await check("a stream that drops before any output shows the error at once and does not continue", async () => {
+    const agent = await createAgent("Silentdrop");
+    const mark = loggedTurns().length;
+    const since = current.events.length;
+    const id = await send(
+      agent.id,
+      `Explain it. ${plan({ steps: [], cutOff: STREAM_DROPPED, dropsBeforeOutput: true }, { steps: [], answer: "Unused." })}`,
+    );
+    assert.equal(await settled(id), "failed");
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false],
+      "No continuation turn runs.",
+    );
+    assert.deepEqual(
+      errorsFor(agent.id, since).map((event) => event.type === "error" && event.message),
+      [STREAM_DROPPED],
+      "The error shows one time.",
+    );
+    return { turns: 1 };
   });
 
   await check("a restart while a continuation waits completes the request with no new turn", async () => {
