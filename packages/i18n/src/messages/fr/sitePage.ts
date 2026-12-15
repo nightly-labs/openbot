@@ -90,6 +90,23 @@ export const messages = {
     "OpenBot ne peut pas utiliser ce type de clé d’accès. Essayez une autre clé d’accès.",
   "sitePage.nearSign.failure.tooLarge": "La signature est trop volumineuse pour être envoyée à OpenBot.",
   "sitePage.nearSign.failure.failed": "La signature n’a pas abouti. Réessayez.",
+  "sitePage.humanCheck.pageTitle": "Confirmez que vous êtes une personne",
+  "sitePage.humanCheck.eyebrow": "Code de connexion",
+  "sitePage.humanCheck.loading": "Chargement de la vérification",
+  "sitePage.humanCheck.intro":
+    "Effectuez la vérification ci-dessous. OpenBot pourra ensuite envoyer un autre code de connexion à votre adresse e-mail.",
+  "sitePage.humanCheck.working": "Vérification…",
+  "sitePage.humanCheck.doneTitle": "Vérification terminée",
+  "sitePage.humanCheck.doneBody":
+    "Revenez à OpenBot et sélectionnez de nouveau Envoyer le code. Regardez aussi dans votre dossier de spam.",
+  "sitePage.humanCheck.failed": "La vérification a échoué. Réessayez.",
+  "sitePage.humanCheck.expiredTitle": "Ce lien ne fonctionne pas",
+  "sitePage.humanCheck.expiredBody": "Revenez à OpenBot et envoyez de nouveau un code pour obtenir un nouveau lien.",
+  "sitePage.humanCheck.limitTitle": "Plus de vérifications aujourd’hui",
+  "sitePage.humanCheck.limitBody":
+    "Vous avez utilisé toutes les vérifications pour cette adresse e-mail aujourd’hui. Réessayez demain ou utilisez une autre adresse e-mail.",
+  "sitePage.humanCheck.unavailableTitle": "La vérification n’est pas disponible",
+  "sitePage.humanCheck.unavailableBody": "Réessayez dans quelques minutes.",
   "sitePage.report.pageTitle": "Signaler un site hébergé — OpenBot",
   "sitePage.report.title": "Signaler un site hébergé",
   "sitePage.report.intro": "Envoyez un signalement sur un contenu nuisible ou illégal à une adresse openbot.site.",

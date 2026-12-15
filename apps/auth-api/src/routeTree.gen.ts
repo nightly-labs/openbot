@@ -23,6 +23,7 @@ import { Route as CommercialLicenseRouteImport } from './routes/commercial-licen
 import { Route as CommerciallicenseRouteImport } from './routes/commerciallicense'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DpaRouteImport } from './routes/dpa'
+import { Route as HumanCheckRouteImport } from './routes/human-check'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -144,6 +145,7 @@ import { Route as V1AgentTemplatesTemplateIdRouteImport } from './routes/v1/agen
 import { Route as V1AgentTemplatesMineRouteImport } from './routes/v1/agent-templates/mine'
 import { Route as V1AppMinimumVersionRouteImport } from './routes/v1/app/minimum-version'
 import { Route as V1AuthAccessTokenRouteImport } from './routes/v1/auth/access-token'
+import { Route as V1AuthHumanCheckRouteImport } from './routes/v1/auth/human-check'
 import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AvatarsUserIdRouteImport } from './routes/v1/avatars/$userId'
 import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browser-extension/x-rules'
@@ -398,6 +400,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const DpaRoute = DpaRouteImport.update({
   id: '/dpa',
   path: '/dpa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HumanCheckRoute = HumanCheckRouteImport.update({
+  id: '/human-check',
+  path: '/human-check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinRoute = JoinRouteImport.update({
@@ -1007,6 +1014,11 @@ const V1AppMinimumVersionRoute = V1AppMinimumVersionRouteImport.update({
 const V1AuthAccessTokenRoute = V1AuthAccessTokenRouteImport.update({
   id: '/v1/auth/access-token',
   path: '/v1/auth/access-token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1AuthHumanCheckRoute = V1AuthHumanCheckRouteImport.update({
+  id: '/v1/auth/human-check',
+  path: '/v1/auth/human-check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const V1AuthLogoutRoute = V1AuthLogoutRouteImport.update({
@@ -2055,6 +2067,7 @@ export interface FileRoutesByFullPath {
   '/commerciallicense': typeof CommerciallicenseRoute
   '/credits': typeof CreditsRoute
   '/dpa': typeof DpaRoute
+  '/human-check': typeof HumanCheckRoute
   '/join': typeof JoinRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/privacy': typeof PrivacyRoute
@@ -2173,6 +2186,7 @@ export interface FileRoutesByFullPath {
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
   '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
+  '/v1/auth/human-check': typeof V1AuthHumanCheckRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -2377,6 +2391,7 @@ export interface FileRoutesByTo {
   '/commerciallicense': typeof CommerciallicenseRoute
   '/credits': typeof CreditsRoute
   '/dpa': typeof DpaRoute
+  '/human-check': typeof HumanCheckRoute
   '/join': typeof JoinRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/privacy': typeof PrivacyRoute
@@ -2495,6 +2510,7 @@ export interface FileRoutesByTo {
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
   '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
+  '/v1/auth/human-check': typeof V1AuthHumanCheckRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -2703,6 +2719,7 @@ export interface FileRoutesById {
   '/commerciallicense': typeof CommerciallicenseRoute
   '/credits': typeof CreditsRoute
   '/dpa': typeof DpaRoute
+  '/human-check': typeof HumanCheckRoute
   '/join': typeof JoinRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/privacy': typeof PrivacyRoute
@@ -2822,6 +2839,7 @@ export interface FileRoutesById {
   '/v1/agent-templates/mine': typeof V1AgentTemplatesMineRoute
   '/v1/app/minimum-version': typeof V1AppMinimumVersionRoute
   '/v1/auth/access-token': typeof V1AuthAccessTokenRoute
+  '/v1/auth/human-check': typeof V1AuthHumanCheckRoute
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
@@ -3028,6 +3046,7 @@ export interface FileRouteTypes {
     | '/commerciallicense'
     | '/credits'
     | '/dpa'
+    | '/human-check'
     | '/join'
     | '/llms.txt'
     | '/privacy'
@@ -3146,6 +3165,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
     | '/v1/auth/access-token'
+    | '/v1/auth/human-check'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -3350,6 +3370,7 @@ export interface FileRouteTypes {
     | '/commerciallicense'
     | '/credits'
     | '/dpa'
+    | '/human-check'
     | '/join'
     | '/llms.txt'
     | '/privacy'
@@ -3468,6 +3489,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
     | '/v1/auth/access-token'
+    | '/v1/auth/human-check'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -3675,6 +3697,7 @@ export interface FileRouteTypes {
     | '/commerciallicense'
     | '/credits'
     | '/dpa'
+    | '/human-check'
     | '/join'
     | '/llms.txt'
     | '/privacy'
@@ -3794,6 +3817,7 @@ export interface FileRouteTypes {
     | '/v1/agent-templates/mine'
     | '/v1/app/minimum-version'
     | '/v1/auth/access-token'
+    | '/v1/auth/human-check'
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
@@ -4002,6 +4026,7 @@ export interface RootRouteChildren {
   CommerciallicenseRoute: typeof CommerciallicenseRoute
   CreditsRoute: typeof CreditsRoute
   DpaRoute: typeof DpaRoute
+  HumanCheckRoute: typeof HumanCheckRoute
   JoinRoute: typeof JoinRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -4057,6 +4082,7 @@ export interface RootRouteChildren {
   V1AgentTemplatesMineRoute: typeof V1AgentTemplatesMineRoute
   V1AppMinimumVersionRoute: typeof V1AppMinimumVersionRoute
   V1AuthAccessTokenRoute: typeof V1AuthAccessTokenRoute
+  V1AuthHumanCheckRoute: typeof V1AuthHumanCheckRoute
   V1AuthLogoutRoute: typeof V1AuthLogoutRoute
   V1AvatarsUserIdRoute: typeof V1AvatarsUserIdRoute
   V1BrowserExtensionXRulesRoute: typeof V1BrowserExtensionXRulesRoute
@@ -4305,6 +4331,13 @@ declare module '@tanstack/solid-router' {
       path: '/dpa'
       fullPath: '/dpa'
       preLoaderRoute: typeof DpaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/human-check': {
+      id: '/human-check'
+      path: '/human-check'
+      fullPath: '/human-check'
+      preLoaderRoute: typeof HumanCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join': {
@@ -5152,6 +5185,13 @@ declare module '@tanstack/solid-router' {
       path: '/v1/auth/access-token'
       fullPath: '/v1/auth/access-token'
       preLoaderRoute: typeof V1AuthAccessTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/auth/human-check': {
+      id: '/v1/auth/human-check'
+      path: '/v1/auth/human-check'
+      fullPath: '/v1/auth/human-check'
+      preLoaderRoute: typeof V1AuthHumanCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v1/auth/logout': {
@@ -6848,6 +6888,7 @@ const rootRouteChildren: RootRouteChildren = {
   CommerciallicenseRoute: CommerciallicenseRoute,
   CreditsRoute: CreditsRoute,
   DpaRoute: DpaRoute,
+  HumanCheckRoute: HumanCheckRoute,
   JoinRoute: JoinRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   PrivacyRoute: PrivacyRoute,
@@ -6904,6 +6945,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1AgentTemplatesMineRoute: V1AgentTemplatesMineRoute,
   V1AppMinimumVersionRoute: V1AppMinimumVersionRoute,
   V1AuthAccessTokenRoute: V1AuthAccessTokenRoute,
+  V1AuthHumanCheckRoute: V1AuthHumanCheckRoute,
   V1AuthLogoutRoute: V1AuthLogoutRoute,
   V1AvatarsUserIdRoute: V1AvatarsUserIdRoute,
   V1BrowserExtensionXRulesRoute: V1BrowserExtensionXRulesRoute,
