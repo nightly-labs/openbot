@@ -697,6 +697,7 @@ const handleHosting = Effect.fn("BrowserApi.handleHosting")(function* (
           interval: body.interval,
           currency: body.currency,
           entryPoint: body.entryPoint,
+          configuration: body.configuration,
           license: body.license,
           earlyStart: body.earlyStart,
         },

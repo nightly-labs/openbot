@@ -31,7 +31,7 @@
   letter-spacing: -0.02em;
 }
 
-.pricing-page .pricing-cta {
+:is(.pricing-page, .server-options) .pricing-cta {
   min-width: 240px;
 }
 
@@ -44,14 +44,14 @@
   font-family: var(--openbot-font-sans);
 }
 
-.pricing-page .pricing-cta[data-disabled],
-.pricing-page .pricing-cta[data-disabled]:hover {
+:is(.pricing-page, .server-options) .pricing-cta[data-disabled],
+:is(.pricing-page, .server-options) .pricing-cta[data-disabled]:hover {
   background: var(--openbot-surface-light);
   cursor: not-allowed;
   opacity: 0.45;
 }
 
-.pricing-page .pricing-consent-action {
+:is(.pricing-page, .server-options) .pricing-consent-action {
   display: flex;
   max-width: 420px;
   flex-direction: column;
@@ -59,27 +59,27 @@
   gap: 12px;
 }
 
-.pricing-page .pricing-consent {
+:is(.pricing-page, .server-options) .pricing-consent {
   display: flex;
   align-items: flex-start;
   gap: 10px;
 }
 
-.pricing-page .pricing-consent-label {
+:is(.pricing-page, .server-options) .pricing-consent-label {
   color: var(--openbot-text-secondary);
   font-size: 13px;
   line-height: 1.45;
   cursor: pointer;
 }
 
-.pricing-page .pricing-consent-label a {
+:is(.pricing-page, .server-options) .pricing-consent-label a {
   color: var(--openbot-text-primary);
   text-decoration: underline;
   text-decoration-color: var(--openbot-border-focus);
   text-underline-offset: 2px;
 }
 
-.pricing-page .pricing-consent-box {
+:is(.pricing-page, .server-options) .pricing-consent-box {
   position: relative;
   display: inline-flex;
   width: var(--openbot-icon-md);
@@ -88,7 +88,7 @@
   margin-top: 2px;
 }
 
-.pricing-page .pricing-consent-box .ui-checkbox-input {
+:is(.pricing-page, .server-options) .pricing-consent-box .ui-checkbox-input {
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -99,7 +99,7 @@
   opacity: 0;
 }
 
-.pricing-page .pricing-consent-box .ui-checkbox-visual {
+:is(.pricing-page, .server-options) .pricing-consent-box .ui-checkbox-visual {
   display: inline-flex;
   width: 100%;
   height: 100%;
@@ -111,18 +111,18 @@
   color: var(--openbot-transparent);
 }
 
-.pricing-page .pricing-consent-box .ui-checkbox-input:checked + .ui-checkbox-visual {
+:is(.pricing-page, .server-options) .pricing-consent-box .ui-checkbox-input:checked + .ui-checkbox-visual {
   border-color: var(--openbot-surface-light);
   background: var(--openbot-surface-light);
   color: var(--openbot-text-on-light);
 }
 
-.pricing-page .pricing-consent-box .ui-checkbox-input:focus-visible + .ui-checkbox-visual {
+:is(.pricing-page, .server-options) .pricing-consent-box .ui-checkbox-input:focus-visible + .ui-checkbox-visual {
   outline: 2px solid var(--openbot-border-focus);
   outline-offset: 2px;
 }
 
-.pricing-page .pricing-consent-box .ui-checkbox-visual svg {
+:is(.pricing-page, .server-options) .pricing-consent-box .ui-checkbox-visual svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
   stroke-width: 2.5;
@@ -251,12 +251,12 @@
 }
 
 @media (max-width: 760px) {
-  .pricing-page .pricing-cta,
-  .pricing-page .pricing-consent-action {
+  :is(.pricing-page, .server-options) .pricing-cta,
+  :is(.pricing-page, .server-options) .pricing-consent-action {
     width: 100%;
   }
 
-  .pricing-page .pricing-consent-action {
+  :is(.pricing-page, .server-options) .pricing-consent-action {
     max-width: none;
   }
 }

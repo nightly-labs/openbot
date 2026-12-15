@@ -46,6 +46,7 @@
     "./conversation-narration": "./src/conversation-narration.ts",
     "./conversation-order": "./src/conversation-order.ts",
     "./conversation-read": "./src/conversation-read.ts",
+    "./configured-server": "./src/configured-server.ts",
     "./custom-server-plans": "./src/custom-server-plans.ts",
     "./hosted-servers": "./src/hosted-servers.ts",
     "./hosted-sites": "./src/hosted-sites.ts",

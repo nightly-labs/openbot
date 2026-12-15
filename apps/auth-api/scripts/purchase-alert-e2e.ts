@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -112,7 +113,9 @@ async function run(alertUrl: string | undefined) {
       now: () => clock.now,
       fetch: async (input, init) => {
         if (input === ALERT_URL) {
-          alerts.push(String(JSON.parse(String(init.body)).content));
+          const message = JSON.parse(String(init.body));
+          assert.deepEqual(message.allowed_mentions, { parse: [] });
+          alerts.push(String(message.content));
           return new Response(null, { status: 204 });
         }
         const url = new URL(input);

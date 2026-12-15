@@ -8,6 +8,7 @@ import {
   storageTierGb,
   storageTierOf,
 } from "@openbot/contracts/billing";
+import { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import { CUSTOM_SERVER_PAID_STATUSES } from "@openbot/contracts/custom-server-plans";
 import {
   HOST_KEY_HANDOVER_LIMIT,
@@ -483,7 +484,13 @@ function removedAtAfterChange(change: { revoke: boolean; leave: boolean; activat
 
 export type { RemoteMemberRole };
 
-function hostedStorage(plan: string | null, storageTier: number | null): { storageGb: number } | Record<string, never> {
+function hostedStorage(
+  plan: string | null,
+  storageTier: number | null,
+  configuration: string | null,
+): { storageGb: number } | Record<string, never> {
+  const configured = parseConfiguredServer(configuration);
+  if (configured) return { storageGb: configured.storageGb };
   return isOneOf(BILLING_PLAN_IDS, plan) ? { storageGb: storageTierGb(plan, storageTierOf(storageTier)) } : {};
 }
 
@@ -977,6 +984,8 @@ const LISTED_HOST_COLUMNS = `h.host_id, h.name, h.logo_key, h.appearance_shape, 
              AND s.desired_state NOT IN ('deleted', 'stopped')) AS hosted_plan,
            (SELECT s.operator_host FROM hosted_servers s WHERE s.server_id = h.host_id
              AND s.desired_state NOT IN ('deleted', 'stopped')) AS operator_host,
+           (SELECT s.configuration FROM hosted_servers s WHERE s.server_id = h.host_id
+             AND s.desired_state NOT IN ('deleted', 'stopped')) AS hosted_configuration,
            (SELECT s.storage_tier FROM hosted_servers s WHERE s.server_id = h.host_id
              AND s.desired_state NOT IN ('deleted', 'stopped')) AS hosted_storage_tier`;
 
@@ -1072,6 +1081,7 @@ type CopiedHostRow = {
   hosted_plan: string | null;
   operator_host: string | null;
   hosted_storage_tier: number | null;
+  hosted_configuration: string | null;
 } & CustomServerOfferRow;
 
 function listedHosts(rows: readonly ListedHostRow[], now: number) {
@@ -1101,7 +1111,7 @@ function listedHost(row: ListedHostRow, now: number) {
     hosted: row.hosted_plan !== null,
     ...(row.hidden_at === null ? {} : { hidden: true as const }),
     ...(row.operator_host === null ? {} : { restartAvailable: false }),
-    ...hostedStorage(row.hosted_plan, row.hosted_storage_tier),
+    ...hostedStorage(row.hosted_plan, row.hosted_storage_tier, row.hosted_configuration),
     ...customServerPayment(row, row.role),
   };
 }
