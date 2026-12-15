@@ -119,6 +119,7 @@ async function capture(
   displayId: string,
   desktopScreenshot: ConstructorParameters<typeof ScreenCapturer>[0]["desktopScreenshot"],
   crops: ScreenCaptureRectangle[],
+  sourcesFail = false,
 ) {
   let sourceCalls = 0;
   const capturer = new ScreenCapturer({
@@ -128,6 +129,7 @@ async function capture(
     primaryDisplayId: () => 1,
     getSources: async () => {
       sourceCalls += 1;
+      if (sourcesFail) throw new Error("The screen sharing request was refused.");
       return displays.map((display) => ({
         id: `screen:${display.id}`,
         name: display.label,
@@ -192,13 +194,17 @@ if (process.platform !== "linux" || (dbusMissing && !process.env.CI)) {
     scenarios.push({ name: "cancelled", fellBack: false, crops: [] });
 
     usePortal({ response: 2 });
-    const denied = await capture(twoDisplays, "1", portalImage([]), []);
+    const deniedFallback = await capture(twoDisplays, "1", portalImage([]), []);
+    assert.equal(deniedFallback.result._tag, "Success");
+    assert.equal(deniedFallback.sourceCalls, 1);
+    scenarios.push({ name: "deniedThenScreenSharing", fellBack: true, crops: [] });
+    const denied = await capture(twoDisplays, "1", portalImage([]), [], true);
     assert.equal(denied.result._tag, "Failure");
     if (denied.result._tag === "Failure") {
       assert.equal(denied.result.failure.reason, sourceText("error.agent.screenCaptureDenied"));
     }
-    assert.equal(denied.sourceCalls, 0);
-    scenarios.push({ name: "denied", fellBack: false, crops: [] });
+    assert.equal(denied.sourceCalls, 1);
+    scenarios.push({ name: "deniedAndScreenSharingFailed", fellBack: true, crops: [] });
 
     usePortal({ width: 3000 });
     const mismatchCrops: ScreenCaptureRectangle[] = [];

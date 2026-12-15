@@ -233,9 +233,19 @@ export class ScreenCapturer implements ScreenCaptureHost {
     displays: CaptureDisplay[],
   ) {
     const desktop = yield* this.#desktopImage(display, displays);
-    if (desktop) return { image: desktop, name: display.label || String(display.id) };
+    if (desktop && desktop !== "refused") return { image: desktop, name: display.label || String(display.id) };
+    const sourceImage = this.#sourceImage(display, displays.length);
+    if (desktop !== "refused") return yield* sourceImage;
+    return yield* sourceImage.pipe(Effect.mapError(() => failure(sourceText("error.agent.screenCaptureDenied"))));
+  });
+
+  readonly #sourceImage = Effect.fn("ScreenCapturer.sourceImage")(function* (
+    this: ScreenCapturer,
+    display: CaptureDisplay,
+    displayCount: number,
+  ) {
     const sources = yield* this.#sources(["screen"], nativeSize(display));
-    const source = this.#screenSource(display, displays.length, sources);
+    const source = this.#screenSource(display, displayCount, sources);
     if (!source) return yield* this.#noScreenSource(display, sources);
     return { image: yield* this.#nonEmpty(source.thumbnail), name: display.label || source.name };
   });
@@ -250,11 +260,12 @@ export class ScreenCapturer implements ScreenCaptureHost {
     const desktop = yield* desktopScreenshot().pipe(
       Effect.catchTag("PortalScreenshotUnavailable", () => Effect.succeed(undefined)),
       Effect.catchTag("PortalScreenshotRefused", ({ cancelled }) =>
-        Effect.fail(
-          failure(sourceText(cancelled ? "error.agent.screenCaptureFailed" : "error.agent.screenCaptureDenied")),
-        ),
+        cancelled
+          ? Effect.fail(failure(sourceText("error.agent.screenCaptureFailed")))
+          : Effect.succeed<"refused">("refused"),
       ),
     );
+    if (desktop === "refused") return desktop;
     if (!desktop || desktop.isEmpty()) return undefined;
     const crop = desktopCrop(display, displays, desktop.getSize());
     if (!crop) {
