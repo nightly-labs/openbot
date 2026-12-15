@@ -136,7 +136,7 @@ export function MarketplaceScreen() {
           showsVerticalScrollIndicator={false}
           onScroll={scroll.onScroll}
         >
-          <LargeTitle scroll={scroll} title={title} caption={server?.name} />
+          <LargeTitle scroll={scroll} title={title} />
           <View className="gap-7 pt-3">
             {loadFailed}
             {content}
