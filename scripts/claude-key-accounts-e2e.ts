@@ -20,6 +20,8 @@ const SECOND_GOOD_KEY = "sk-ant-e2e-second-9e10aa";
 const BAD_KEY = "sk-ant-e2e-refused-77f0";
 const SETTINGS_KEY = "sk-ant-e2e-provider-settings-5b21";
 const SAVED_KEY = "sk-ant-e2e-saved-provider-key-3d90";
+const PLAN_TOKEN = "sk-ant-oat01-e2e-plan-6c3f";
+const REFUSED_PLAN_TOKEN = "sk-ant-oat01-e2e-refused-2b8e";
 const VERSION = "2.1.310";
 
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-key-accounts-"));
@@ -34,18 +36,22 @@ process.env.FAKE_CLAUDE_LOG = log;
 const FAKE_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
 const key = process.env.ANTHROPIC_API_KEY;
-const known = ${JSON.stringify({ [GOOD_KEY]: "good", [SECOND_GOOD_KEY]: "second", [SETTINGS_KEY]: "settings", [SAVED_KEY]: "saved" })};
+const planToken = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+const known = ${JSON.stringify({ [GOOD_KEY]: "good", [SECOND_GOOD_KEY]: "second", [SETTINGS_KEY]: "settings", [SAVED_KEY]: "saved", [PLAN_TOKEN]: "plan" })};
 fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({
   args: process.argv.slice(2, 5),
   configDir: process.env.CLAUDE_CONFIG_DIR ?? null,
   key: key === undefined ? "absent" : known[key] ?? "other",
   authToken: process.env.ANTHROPIC_AUTH_TOKEN === undefined ? "absent" : "present",
+  planToken: planToken === undefined ? "absent" : known[planToken] ?? "other",
 }) + String.fromCharCode(10));
 if (process.argv.includes("--version")) { process.stdout.write("${VERSION} (Claude Code)\\n"); process.exit(0); }
 if (process.argv.slice(2).join(" ") === "auth status --json") {
   process.stdout.write(JSON.stringify(key
     ? { loggedIn: true, authMethod: "api_key", apiProvider: "firstParty", apiKeySource: "ANTHROPIC_API_KEY" }
-    : { loggedIn: false, authMethod: "none", apiProvider: "firstParty" }));
+    : planToken
+      ? { loggedIn: true, authMethod: "oauth_token", apiProvider: "firstParty" }
+      : { loggedIn: false, authMethod: "none", apiProvider: "firstParty" }));
   process.exit(0);
 }
 if (process.argv.slice(2).join(" ") === "auth logout") process.exit(0);
@@ -57,13 +63,18 @@ interface Start {
   configDir: string | null;
   key: "absent" | "good" | "second" | "settings" | "saved" | "other";
   authToken: "absent" | "present";
+  planToken: "absent" | "plan" | "other";
 }
 
-const accepted = new Set([GOOD_KEY, SECOND_GOOD_KEY]);
+const accepted = new Set([GOOD_KEY, SECOND_GOOD_KEY, PLAN_TOKEN]);
 let serverError = false;
 const checks: string[] = [];
 const anthropic = createServer((request, response) => {
-  const key = String(request.headers["x-api-key"] ?? "");
+  const bearer = String(request.headers.authorization ?? "").replace(/^Bearer /, "");
+  const key =
+    request.headers["anthropic-beta"] === "oauth-2025-04-20" && bearer.startsWith("sk-ant-oat")
+      ? bearer
+      : String(request.headers["x-api-key"] ?? "").replace(/^sk-ant-oat.*/, "");
   checks.push(
     `${request.method} ${request.url} ${accepted.has(key) ? "good" : "other"} ${request.headers["anthropic-version"]}`,
   );
@@ -94,6 +105,7 @@ const claude = driver;
 const scope = Scope.makeUnsafe();
 const environments: Readonly<Record<string, string>>[] = [];
 const usageReads: string[] = [];
+let planUsage = false;
 
 function unused(name: string) {
   return () => {
@@ -136,8 +148,8 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
     stopAgentClients: () => Effect.void,
     readUsage: () =>
       Effect.suspend(() => {
-        usageReads.push("read");
-        return Effect.die(new Error("A key account read the plan usage."));
+        usageReads.push(planUsage ? "plan" : "read");
+        return planUsage ? Effect.succeed({ limits: [] }) : Effect.die(new Error("A key account read the plan usage."));
       }),
     readModels: () => Effect.succeed(null),
     resetCredits: () => undefined,
@@ -188,6 +200,15 @@ interface Report {
   usageReads?: string[];
   checks?: string[];
   legacyKey?: { key: Start["key"]; authToken: Start["authToken"] };
+  refusedPlanToken?: { error: string | null; accounts: number };
+  planToken?: {
+    usesApiKey: boolean | undefined;
+    environmentKeys: string[];
+    starts: Start[];
+    planAccounts: string[];
+    usageReads: string[];
+  };
+  planTokenRemoved?: { accounts: number; key: string | null };
 }
 
 const report: Report = {};
@@ -336,8 +357,54 @@ try {
     "the provider settings still win over the saved provider key",
   );
 
-  report.usageReads = usageReads;
+  report.usageReads = [...usageReads];
   assert.deepEqual(usageReads, [], "a key account does not read the plan usage");
+
+  planUsage = true;
+  report.refusedPlanToken = {
+    error: await failureOf(accounts.connectKey("claude", null, REFUSED_PLAN_TOKEN)),
+    accounts: restartedStore.list("claude").length,
+  };
+  assert.deepEqual(report.refusedPlanToken, {
+    error: sourceText("error.provider.accountKeyRefused", { provider: "Claude" }),
+    accounts: 0,
+  });
+
+  seen = (await starts()).length;
+  await runCauseEffect(accounts.connectKey("claude", null, PLAN_TOKEN));
+  const [tokenAccount] = restartedStore.list("claude");
+  assert.ok(tokenAccount, "the subscription token account is saved");
+  const tokenRow = await rowState(accounts, tokenAccount.id, "connected");
+  const tokenEnvironment = environments.at(-1) ?? {};
+  const tokenStarts = (await starts()).slice(seen);
+  report.planToken = {
+    usesApiKey: tokenRow.usesApiKey,
+    environmentKeys: Object.keys(tokenEnvironment).sort(),
+    starts: tokenStarts,
+    planAccounts: accounts.planAccounts("claude"),
+    usageReads: [...usageReads],
+  };
+  assert.notEqual(tokenRow.usesApiKey, true, "a subscription token account is a plan account");
+  assert.equal(tokenEnvironment.CLAUDE_CODE_OAUTH_TOKEN, PLAN_TOKEN);
+  assert.equal(tokenEnvironment.ANTHROPIC_API_KEY, undefined);
+  assert.equal(tokenEnvironment.CLAUDE_CONFIG_DIR, restartedStore.home(tokenAccount));
+  assert.ok(tokenStarts.length > 0, "the subscription token check started Claude");
+  for (const start of tokenStarts) {
+    assert.equal(start.planToken, "plan", "the account process gets the subscription token");
+    assert.equal(start.key, "absent", "the provider settings key does not win over the subscription token");
+    assert.equal(start.authToken, "absent", "the provider settings token does not win over the subscription token");
+    assert.equal(start.configDir, restartedStore.home(tokenAccount));
+  }
+  assert.deepEqual(report.planToken.planAccounts, [tokenAccount.id], "the token account joins the account pool");
+  assert.ok(report.planToken.usageReads.includes("plan"), "the token account reads the plan usage");
+  assert.equal((await readFile(accountsFile, "utf8")).includes(PLAN_TOKEN), false);
+
+  await runCauseEffect(accounts.remove("claude", tokenAccount.id));
+  report.planTokenRemoved = {
+    accounts: restartedStore.list("claude").length,
+    key: restartedCredentials.accountKey("claude", tokenAccount.id),
+  };
+  assert.deepEqual(report.planTokenRemoved, { accounts: 0, key: null });
   report.checks = checks;
   assert.ok(
     checks.every((check) => check.startsWith("GET /v1/models?limit=1 ") && check.endsWith(" 2023-06-01")),

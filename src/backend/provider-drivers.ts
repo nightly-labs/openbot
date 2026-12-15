@@ -170,7 +170,7 @@ import {
   isCodexLoginType,
   type ModelListResponse,
 } from "./protocol";
-import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
+import { checkAnthropicApiKey, checkGeminiApiKey, isClaudeSubscriptionToken } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { windowsPowerShellPathEnv } from "./windows-powershell-path";
 
@@ -222,6 +222,10 @@ export interface ProviderHomeAccountSupport {
       key: string,
       providerVariables: Readonly<Record<string, string>>,
     ) => Effect.Effect<boolean, { readonly cause: unknown }>;
+    readonly planToken?: {
+      readonly variable: string;
+      readonly matches: (key: string) => boolean;
+    };
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
@@ -590,6 +594,7 @@ function claudeAgentEnvironment(
 ): (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>> {
   const environment = withAccountEnvironment(context);
   const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
+  const accountPlanToken = Boolean(context.accountEnvironment?.CLAUDE_CODE_OAUTH_TOKEN);
   return (inherited) => {
     const ownKey = accountKey && accountKey !== context.apiKey("claude") ? accountKey : null;
     const compactWindow = context.claudeCompactWindow?.() ?? null;
@@ -599,19 +604,23 @@ function claudeAgentEnvironment(
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
-      ...claudeProviderVariables(context, Boolean(ownKey)),
+      ...claudeProviderVariables(context, ownKey ? "key" : accountPlanToken ? "planToken" : null),
       ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
     };
   };
 }
 
+const CLAUDE_VARIABLES_OVER_KEY = new Set(["ANTHROPIC_AUTH_TOKEN"]);
+const CLAUDE_VARIABLES_OVER_PLAN_TOKEN = new Set(["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"]);
+
 function claudeProviderVariables(
   context: ProviderClientContext,
-  accountUsesKey: boolean,
+  accountCredential: "key" | "planToken" | null,
 ): Readonly<Record<string, string>> {
   const variables = context.providerEnvironment?.("claude") ?? {};
-  if (!accountUsesKey) return variables;
-  return Object.fromEntries(Object.entries(variables).filter(([name]) => name !== "ANTHROPIC_AUTH_TOKEN"));
+  if (!accountCredential) return variables;
+  const replaced = accountCredential === "key" ? CLAUDE_VARIABLES_OVER_KEY : CLAUDE_VARIABLES_OVER_PLAN_TOKEN;
+  return Object.fromEntries(Object.entries(variables).filter(([name]) => !replaced.has(name)));
 }
 
 function claudeUserSetupDirectory(context: ProviderClientContext): () => string | null {
@@ -915,7 +924,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       signIn: CLAUDE_SIGN_IN,
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
       signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
-      keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
+      keyAccount: {
+        variable: "ANTHROPIC_API_KEY",
+        checkKey: checkAnthropicApiKey,
+        planToken: { variable: "CLAUDE_CODE_OAUTH_TOKEN", matches: isClaudeSubscriptionToken },
+      },
     },
     catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
     resolveCli: resolveClaudeCli,
