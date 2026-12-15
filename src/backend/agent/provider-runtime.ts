@@ -485,6 +485,7 @@ export class ProviderRuntime implements ProviderPort {
   #signInChecking = false;
   #status: AgentStatus = structuredClone(INITIAL_STATUS);
   #providerRefresh: Deferred.Deferred<AgentStatus, ProviderOperationFailed> | null = null;
+  #missingRecheck: Deferred.Deferred<AgentStatus> | null = null;
   readonly #codexLogin: CodexLoginFlow;
   readonly #cliLogin: CliLoginFlow;
   #providerActivation = Semaphore.makeUnsafe(1);
@@ -1834,6 +1835,18 @@ export class ProviderRuntime implements ProviderPort {
   }).bind(this);
 
   readonly recheckMissingProviders = Effect.fn("ProviderRuntime.recheckMissingProviders")(function* (
+    this: ProviderRuntime,
+  ) {
+    if (this.#missingRecheck) return yield* Deferred.await(this.#missingRecheck);
+    const completion = Deferred.makeUnsafe<AgentStatus>();
+    this.#missingRecheck = completion;
+    const status = yield* this.#recheckMissingProviders();
+    yield* Deferred.succeed(completion, status);
+    if (this.#missingRecheck === completion) this.#missingRecheck = null;
+    return status;
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #recheckMissingProviders = Effect.fn("ProviderRuntime.recheckMissingProviders.run")(function* (
     this: ProviderRuntime,
   ) {
     if (

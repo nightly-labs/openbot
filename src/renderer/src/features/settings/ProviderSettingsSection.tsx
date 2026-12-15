@@ -556,14 +556,29 @@ function recheckMissingProvidersOnFocus(
 ): void {
   let armed = false;
   let lastRecheckAt = 0;
+  let gapTimer: ReturnType<typeof setTimeout> | undefined;
   const missing = () =>
     status()?.providers?.some((row) => row.state === "not-installed" && !row.off && row.id !== "acp") === true;
+  const clearGapTimer = () => {
+    if (gapTimer) clearTimeout(gapTimer);
+    gapTimer = undefined;
+  };
   const blur = () => {
+    clearGapTimer();
     armed = recheck() !== undefined && missing();
   };
   const focus = () => {
     const run = recheck();
-    if (!armed || !run || Date.now() - lastRecheckAt < MISSING_PROVIDER_RECHECK_GAP_MS) return;
+    if (!armed || !run) return;
+    const wait = lastRecheckAt + MISSING_PROVIDER_RECHECK_GAP_MS - Date.now();
+    if (wait > 0) {
+      clearGapTimer();
+      gapTimer = setTimeout(() => {
+        gapTimer = undefined;
+        if (document.hasFocus()) focus();
+      }, wait);
+      return;
+    }
     armed = false;
     lastRecheckAt = Date.now();
     void run().catch(() => undefined);
@@ -571,6 +586,7 @@ function recheckMissingProvidersOnFocus(
   window.addEventListener("blur", blur);
   window.addEventListener("focus", focus);
   onCleanup(() => {
+    clearGapTimer();
     window.removeEventListener("blur", blur);
     window.removeEventListener("focus", focus);
   });

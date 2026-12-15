@@ -91,9 +91,10 @@ try {
   report.statesDuringMissingRecheck = [...hermesStates];
   report.afterMissingRecheck = hermesRow()?.state ?? null;
   assert.equal(report.afterMissingRecheck, "not-installed", "a recheck with no install keeps the row");
-  assert.ok(
-    report.statesDuringMissingRecheck.every((state) => state === "not-installed"),
-    "a recheck with no install does not show the row as checking",
+  assert.deepEqual(
+    report.statesDuringMissingRecheck,
+    [],
+    "a recheck with no install sends no status change, so no row shows as checking",
   );
 
   await writeFile(hermes, FAKE_HERMES);
