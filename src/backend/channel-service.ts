@@ -1367,6 +1367,14 @@ export class ChannelService {
     });
   }
 
+  namedAgents(channelId: string, text: string): string[] {
+    if (!this.store.exists(channelId)) return [];
+    const eligible = this.eligibleMembers(this.store.get(channelId));
+    const address = leadingAddress(text);
+    const mentions = address.mentions.map((mention) => mention.id).filter((agentId) => eligible.includes(agentId));
+    return mentions.length || address.everyone ? mentions : this.#typedAddress(eligible, text.slice(address.end));
+  }
+
   #recipients(eligible: readonly string[], text: string, recipientAgentId: string | null | undefined): string[] {
     const address = leadingAddress(text);
     const mentions = address.mentions.map((mention) => mention.id).filter((agentId) => eligible.includes(agentId));

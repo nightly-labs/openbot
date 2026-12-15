@@ -457,6 +457,8 @@ function requireChatForTaskAgents(
   const agentIds: (string | null)[] = [];
   if (input.type === "send" || input.type === "request" || input.type === "reassign")
     agentIds.push(input.recipientAgentId);
+  if (input.type === "send" || input.type === "request")
+    agentIds.push(...channels.namedAgents(input.channelId, input.text));
   if (input.type === "stop" || input.type === "resume" || input.type === "reassign" || input.type === "cancel") {
     const tasks = channels.store.tasks(input.channelId);
     const selected = tasks.find((task) => task.id === input.taskId);

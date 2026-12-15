@@ -15634,6 +15634,14 @@ try {
       replyToMessageId: null,
       attachmentDraftIds: [],
     });
+    const workEveryoneSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-everyone",
+      text: "@everyone TEST-everyone",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
     const workContinueSend = await workCommand(bobToken, {
       type: "send",
       operationId: "work-continue",
@@ -15688,10 +15696,13 @@ try {
         savedWork.browser?.kind === "member" &&
         savedWork.browser.agentId === "agent-ada" &&
         savedWork.members.some((item) => item.agentId === "agent-ada") &&
-        workMentionSend.status === 200 &&
+        hiddenRefused(workMentionSend) &&
+        workEveryoneSend.status === 200 &&
         workContinueSend.status === 200 &&
         workTasksAfterSends.every(
-          (task) => task.ownerAgentId !== "agent-ada" || !task.instruction.includes("TEST-mention-hidden"),
+          (task) =>
+            task.ownerAgentId !== "agent-ada" ||
+            !(task.instruction.includes("TEST-mention-hidden") || task.instruction.includes("TEST-everyone")),
         ) &&
         workTasksAfterSends.find((task) => task.id === "hidden-paused")?.state === "paused" &&
         workAdminResume.status === 200 &&
@@ -15705,6 +15716,7 @@ try {
         workSave: summary(workSave),
         savedWork,
         workMentionSend: summary(workMentionSend),
+        workEveryoneSend: summary(workEveryoneSend),
         workContinueSend: summary(workContinueSend),
         workTasksAfterSends: workTasksAfterSends.map((task) => [task.id, task.ownerAgentId, task.state]),
         workAdminResume: summary(workAdminResume),
