@@ -2241,7 +2241,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Gdy serwer zużyje {limit} w miesiącu, wywołania aplikacji Google zatrzymają się do {date}.",
   "mobile.server.googleApps.limitOff":
-    "Bez limitu. Wywołania aplikacji Google zużywają kredyty serwera, dopóki się nie skończą.",
+    "Bez limitu. Wywołania aplikacji Google zużywają kredyty, dopóki się nie skończą.",
   "mobile.server.googleApps.limitInvalid": "Wpisz liczbę całkowitą od 0 do {max}.",
   "mobile.server.googleApps.appsSection": "Według aplikacji",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -1838,25 +1838,35 @@ asks (`openbot-credit-asks-muted-v1.json`), the call does not hold and the agent
 the step. "Don't ask again" from an owner or an admin sets `askWhenBlocked` to false; the "Ask when
 credits are needed" switch in Server settings → Agents, on desktop, the web client and mobile, sets
 it again. From a member it mutes only that member. The button tooltip and the toast after the click
-name the scope; the owner or admin toast names the switch, and both toasts have Undo. The hover card of
-the Credits rail item also has the "Ask when credits are needed" switch on desktop and the web client:
-for an owner or an admin it sets `askWhenBlocked`, for a member it sets that member's mute
+name the scope. The owner or admin toast names the switch. Both toasts have Undo. On desktop
+and the web client, open Credits → Credit settings for the "Ask when credits are needed" switch.
+For an owner or an admin it sets `askWhenBlocked`. For a member it sets that member's mute
 (`media/muted/read` and `media/muted`). It shows only when the host has `media-approval-choice-v1`. The "Agents can use credits" switch in
-Server settings → Agents and in the hover card of the Credits rail item sets it; the rail item turns
+Server settings → Agents and in Credit settings sets it. The rail item turns
 grey while it is off. The Credits card of Server settings → Agents sets the limit for this computer,
 for a joined server and on the web client; Server settings → Agents of the mobile app sets it too. An
 owner or an admin sets a default model with "Set as default" in the approval card. An instance
 transfer moves the file with the other server preferences; it does not move the muted members file.
 The desktop and web chat, channels, agent thread views and tasks view, the in-window dock chat and the
 browser island in the chat show the hold card; after Turn on, the Credits rail item reads the new
-`agents` value without a reload. The Credits rail item shows the wallet that the agents of the
-active server pay from (`creditsRailWallet`): the wallet of the joined server, the server wallet of
-this computer when this computer is a shared server, and else the personal wallet. The hold card shows
-the same balance. Buy opens the credits page for that wallet. When the user owns the server of
-that wallet (the joined server, or the server wallet of this computer), the hover card has "Move
-credits", which opens the move dialog between the personal wallet and the server wallet. The screen dock and the browser island overlay run in the helper
-window, which has no credits balance, so they show the generic approval card. The mobile app shows a credits hold as a plain approval card: Allow continues when the balance is
-enough, and Decline skips.
+`agents` value without a reload. The hold card checks the balance available for the active server.
+
+The Credits badge and menu show the same balance. Buy in the menu selects that account or server.
+The account service marks a server with `personalCredits` only if the original owner is its
+only active member and has no other active membership. A transfer ends this access because the
+previous computer can still have the host credential. For a personal server the menu shows the personal
+balance first. If only the server has credits, the menu shows its balance. If both have credits,
+the menu shows each balance separately. A client without this flag keeps the two balances separate.
+
+The server uses its own credits first if they cover the full request. Otherwise a model with a
+welcome route can use the owner's welcome credits. Only a personal server can also use the
+owner's paid credits. The service checks current memberships for each new hold. One balance
+must cover the request. Switching servers does not transfer credits. Only the owner can move
+credits between the personal account and the server.
+
+The screen dock and the browser island overlay run in the helper window. It has no credits
+balance, so they show the generic approval card. The mobile app shows a credits hold as a plain
+approval card. Allow continues when the balance is enough. Decline skips the call.
 
 `media-approval-choice-v1` lets the approval card of the desktop and the web client show the request
 of a media approval: the model picker with prices, and chips for aspect, resolution, duration and

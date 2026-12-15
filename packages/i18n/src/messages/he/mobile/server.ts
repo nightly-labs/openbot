@@ -2329,7 +2329,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "מגבלה",
   "mobile.server.googleApps.creditsUnit": "קרדיטים",
   "mobile.server.googleApps.limitOn": "כשהשרת משתמש ב-{limit} בחודש, הקריאות לאפליקציות Google נעצרות עד {date}.",
-  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים של השרת עד שהם נגמרים.",
+  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים עד שהם נגמרים.",
   "mobile.server.googleApps.limitInvalid": "צריך להקליד מספר שלם מ-0 עד {max}.",
   "mobile.server.googleApps.appsSection": "לפי אפליקציה",
   "mobile.server.googleApps.app.gmail": "Gmail",

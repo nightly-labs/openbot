@@ -23,6 +23,10 @@ export const messages = {
   "mobile.channel.task.resume": "Riprendi",
   "mobile.channel.task.reassign": "Riassegna",
   "mobile.channel.task.cancel": "Annulla attività",
+  "mobile.channel.task.assignmentLoop":
+    "{names} si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "I membri si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
   "mobile.channel.actions.historyStale":
     "L'attività è stata modificata, ma non è stato possibile aggiornare la cronologia della chat.",
   "mobile.channel.actions.refreshFailed": "Impossibile aggiornare la cronologia dell'attività. Riprova.",

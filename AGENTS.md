@@ -248,7 +248,8 @@ as a routine completion or PR step.
    mobile typecheck, or parallel checks. Leave broad type validation to CI and state what remains
    unverified.
 4. Do not run `bun run format`: it rewrites the whole repository. Use
-   `biome check --write --max-diagnostics=none <paths>` for changed files.
+   `biome check --write --max-diagnostics=none <paths>` for changed files. It skips the rules that
+   scan the whole project; CI runs them from `biome.full.json`.
 5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged` (and `check:ci-shards --fix`
    when `.github/workflows/ci.yml` is staged), `check:ui`, and
    `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only

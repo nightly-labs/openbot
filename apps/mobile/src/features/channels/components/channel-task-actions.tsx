@@ -9,8 +9,10 @@ import { SettingsSection } from "@/features/settings/components/settings-content
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { useText } from "@/shared/lib/text";
+import { useStoppedTaskReason } from "./use-stopped-task-reason";
 
 type TaskCommand = (taskId: string, type: "resume" | "reassign" | "cancel", recipientAgentId?: string | null) => void;
+type ActionTask = ChannelTask & { runAgentIds: readonly string[] };
 
 export function ChannelTaskActions({
   tasks,
@@ -21,7 +23,7 @@ export function ChannelTaskActions({
   canCancel,
   onCommand,
 }: {
-  tasks: ChannelTask[];
+  tasks: ActionTask[];
   members: MobileAgent[];
   online: boolean;
   pending: boolean;
@@ -53,13 +55,18 @@ function TaskActionCard({
   canCancel,
   onCommand,
 }: {
-  task: ChannelTask;
+  task: ActionTask;
   members: MobileAgent[];
   disabled: boolean;
   canCancel: boolean;
   onCommand: TaskCommand;
 }) {
-  const { t, sourceText } = useText();
+  const { t } = useText();
+  const reasonOf = useStoppedTaskReason();
+  const reason = reasonOf(
+    task,
+    task.runAgentIds.flatMap((agentId) => members.find((member) => member.id === agentId)?.name ?? []),
+  );
   const agent = members.find((member) => member.id === task.ownerAgentId);
   const remoteContent = useRemoteChatContent(agent?.serverId ?? members[0]?.serverId);
   const name = agent?.name ?? t("mobile.channel.task.task");
@@ -94,9 +101,9 @@ function TaskActionCard({
             remoteContent={remoteContent}
           />
         ) : null}
-        {task.error ? (
+        {reason ? (
           <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
-            {sourceText(task.error)}
+            {reason}
           </Typography.Paragraph>
         ) : null}
         <View className="flex-row items-center gap-3">

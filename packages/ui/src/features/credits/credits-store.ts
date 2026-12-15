@@ -5,9 +5,14 @@ import {
   type CreditRedeemResult,
   type CreditServerWallet,
   type CreditsState,
+  type CreditTransferDirection,
   type CreditTransferRequest,
   creditsMovable,
+  personalCreditServer,
+  primaryCreditServer,
+  serverCreditBalances,
 } from "@openbot/contracts/credits";
+import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import { createEffect, createSignal, createStore } from "solid-js";
 import { currentText } from "../../text";
@@ -55,6 +60,27 @@ export function movablePersonalCredits(credits: CreditsState | null | undefined)
   return credits ? creditsMovable(credits) : 0;
 }
 
+export function creditMoveDirection(
+  credits: CreditsState | null,
+  server: CreditServerWallet,
+): CreditTransferDirection | null {
+  if (server.role !== "owner") return null;
+  if (movablePersonalCredits(credits) > 0) return "to_server";
+  return server.balance > 0 ? "to_personal" : null;
+}
+
+export function serverCreditPayment(credits: CreditsState | null, serverId: string | null) {
+  if (!credits?.available) return { serverId, balance: null, balances: null };
+  const server = creditsServer(credits, serverId);
+  if (!server) return { serverId, balance: serverId === null ? credits.balance : null, balances: null };
+  const balances = serverCreditBalances(credits, server);
+  return {
+    balance: Math.max(balances.server, balances.personal ?? 0),
+    balances,
+    serverId: balances.personal === null ? serverId : (primaryCreditServer(credits)?.serverId ?? null),
+  };
+}
+
 export interface CreditsRailWallet {
   balance: number;
   welcome: number | null;
@@ -71,6 +97,7 @@ export function creditsRailWallet(
   if (!credits) return null;
   const walletId = server?.kind === "remote" ? server.id : (localServerId ?? null);
   const wallet = creditsServer(credits, walletId);
+  if (walletId !== null && !wallet) return null;
   const movable = wallet?.role === "owner" ? wallet : null;
   if (!wallet)
     return { balance: credits.balance, welcome: credits.welcome ?? null, serverId: null, name: null, movable };
@@ -88,13 +115,13 @@ export function createCreditsStore(
   calls: () => CreditsCalls | undefined,
   isActive: () => boolean,
   onChange?: (credits: CreditsState) => void,
-  options: { activity?: boolean } = {},
+  options: { activity?: boolean; initialCredits?: CreditsState } = {},
 ) {
   const [state, setState] = createStore<CreditsStoreState>({
     loading: false,
     error: null,
     pending: null,
-    credits: null,
+    credits: options.initialCredits ?? null,
     checkout: null,
     added: null,
     activity: null,
@@ -245,6 +272,55 @@ export interface CreditsMenu {
   localServerId?: string | null | undefined;
   onOpen: (serverId: string | null) => void;
   onRefresh: () => void;
+}
+
+export interface CreditsRailMenu extends CreditsRailWallet {
+  primary: Pick<CreditsRailWallet, "balance" | "serverId" | "name">;
+  credits: CreditsState;
+  switches: ReadonlyMap<string, () => void>;
+  onRefresh: () => void;
+}
+
+export function singleServerCreditSummary(credits: CreditsState): CreditsRailMenu["primary"] | null {
+  if (!personalCreditServer(credits)) return null;
+  return primaryCreditServer(credits) ?? { balance: credits.balance, serverId: null, name: null };
+}
+
+export function createRailCreditMove(wallet: () => CreditsRailMenu | null) {
+  const [request, setRequest] = createSignal<Pick<CreditTransferRequest, "serverId" | "direction"> | null>(null);
+  return {
+    open(direction: CreditTransferDirection) {
+      const server = wallet()?.movable;
+      if (server) setRequest({ serverId: server.serverId, direction });
+    },
+    current() {
+      const move = request();
+      const menu = wallet();
+      const server = menu?.movable;
+      if (!move || !menu || server?.serverId !== move.serverId) return null;
+      return { server, direction: move.direction, credits: menu.credits };
+    },
+    close: () => setRequest(null),
+  };
+}
+
+export function creditsRailMenu(
+  menu: Pick<CreditsMenu, "state" | "localServerId" | "onRefresh">,
+  servers: readonly Pick<ServerSummary, "id" | "kind" | "active">[],
+  select?: (serverId: string) => void,
+): CreditsRailMenu | null {
+  const active = servers.find((server) => server.active);
+  const wallet = creditsRailWallet(menu.state, active ?? null, menu.localServerId);
+  if (!menu.state?.available || !wallet) return null;
+  const switches = new Map<string, () => void>();
+  if (select) {
+    for (const server of servers) {
+      const id = server.kind === "local" ? menu.localServerId : server.id;
+      if (id && !server.active) switches.set(id, () => select(server.id));
+    }
+  }
+  const summary = wallet.movable ? singleServerCreditSummary(menu.state) : null;
+  return { ...wallet, primary: summary ?? wallet, credits: menu.state, switches, onRefresh: menu.onRefresh };
 }
 
 export function createCreditsSummary(

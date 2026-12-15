@@ -11,7 +11,7 @@ const meta = {
   args: {
     ...serverSettingsArgs(),
     initialSection: "google-apps",
-    googleApps: { balance: () => 85, onBuy: fn() },
+    googleApps: { balances: () => ({ server: 85, personal: null }), onBuy: fn() },
   },
   parameters: {
     layout: "fullscreen",
@@ -23,7 +23,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const FreeCallsLeft: Story = {
-  args: { googleApps: { balance: () => 40, onBuy: fn() } },
+  args: { googleApps: { balances: () => ({ server: 40, personal: null }), onBuy: fn() } },
   render: (args) => (
     <ServerSettingsStory
       settings={args}
@@ -36,8 +36,18 @@ export const Paying: Story = {
   render: (args) => <ServerSettingsStory settings={args} googleAppsUsage={previewGoogleAppsUsage()} />,
 };
 
+export const PersonalCredits: Story = {
+  ...Paying,
+  args: { googleApps: { balances: () => ({ server: 0, personal: 24 }), onBuy: fn() } },
+};
+
+export const BothBalances: Story = {
+  ...Paying,
+  args: { googleApps: { balances: () => ({ server: 2.8, personal: 2.9 }), onBuy: fn() } },
+};
+
 export const LimitReached: Story = {
-  args: { googleApps: { balance: () => 60, onBuy: fn() } },
+  args: { googleApps: { balances: () => ({ server: 60, personal: null }), onBuy: fn() } },
   render: (args) => (
     <ServerSettingsStory
       settings={args}
@@ -52,7 +62,7 @@ export const LimitReached: Story = {
 };
 
 export const NoCredits: Story = {
-  args: { googleApps: { balance: () => 0, onBuy: fn() } },
+  args: { googleApps: { balances: () => ({ server: 0, personal: null }), onBuy: fn() } },
   render: (args) => (
     <ServerSettingsStory
       settings={args}
