@@ -1,6 +1,7 @@
 import { Badge, DropdownMenu, Folder, Inbox, SlidersHorizontal, SlidingTabs } from "@openbot/ui";
 import { createEffect, createSignal, For, type ParentProps, Show } from "solid-js";
 import { useText } from "../../text";
+import { prefersReducedMotion } from "../../utils";
 import { MenuMark } from "./SidebarFilterMenu";
 import { SIDEBAR_NO_LIST_FILTER, sidebarFolderTreeIds } from "./sidebar-list-filter";
 import { useSidebarScope } from "./sidebar-scope";
@@ -11,10 +12,13 @@ const TAB_SCROLL_MARGIN = 16;
 function revealSelectedTab(scroller: HTMLElement) {
   const selected = scroller.querySelector<HTMLElement>('[aria-selected="true"]');
   if (!selected) return;
-  const start = selected.offsetLeft - TAB_SCROLL_MARGIN;
-  const end = selected.offsetLeft + selected.offsetWidth + TAB_SCROLL_MARGIN - scroller.clientWidth;
-  if (scroller.scrollLeft > start) scroller.scrollTo({ left: start, behavior: "smooth" });
-  else if (scroller.scrollLeft < end) scroller.scrollTo({ left: end, behavior: "smooth" });
+  const view = scroller.getBoundingClientRect();
+  const tab = selected.getBoundingClientRect();
+  const left = tab.left - view.left - TAB_SCROLL_MARGIN;
+  const right = tab.right - view.right + TAB_SCROLL_MARGIN;
+  const behavior = prefersReducedMotion() || selected.matches(":focus-visible") ? "instant" : "smooth";
+  if (left < 0) scroller.scrollBy({ left, behavior });
+  else if (right > 0) scroller.scrollBy({ left: right, behavior });
 }
 
 function scrollTabsWithWheel(event: WheelEvent) {
@@ -22,7 +26,7 @@ function scrollTabsWithWheel(event: WheelEvent) {
   if (!(scroller instanceof HTMLElement) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
   if (scroller.scrollWidth <= scroller.clientWidth) return;
   event.preventDefault();
-  scroller.scrollLeft += event.deltaY;
+  scroller.scrollLeft += scroller.matches(":dir(rtl)") ? -event.deltaY : event.deltaY;
 }
 
 function SidebarEditTabsMenu() {
@@ -107,8 +111,9 @@ function SidebarTabStrip() {
     const element = scroller();
     if (!element) return;
     const overflow = element.scrollWidth - element.clientWidth;
-    setHiddenStart(element.scrollLeft > 1);
-    setHiddenEnd(element.scrollLeft < overflow - 1);
+    const offset = Math.abs(element.scrollLeft);
+    setHiddenStart(offset > 1);
+    setHiddenEnd(offset < overflow - 1);
   };
   createEffect(scroller, (element) => {
     if (!element) return;

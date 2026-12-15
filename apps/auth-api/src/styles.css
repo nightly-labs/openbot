@@ -70,8 +70,13 @@ body {
 
 html:not(:has(.web-app)) {
   min-width: 320px;
-  scroll-behavior: smooth;
   scroll-padding-top: var(--site-header-offset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(:has(.web-app)) {
+    scroll-behavior: smooth;
+  }
 }
 
 body:not(:has(.web-app)) {

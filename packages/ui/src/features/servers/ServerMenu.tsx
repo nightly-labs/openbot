@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   ContextMenu,
   DropdownMenu,
+  dialogShown,
   Moon,
   MotionTooltip,
   PanelLeft,
@@ -279,7 +280,7 @@ export function ServerMenu(props: ServerMenuProps) {
         gutter={rail ? 10 : 6}
       >
         <Show when={rail} fallback={triggerButton()}>
-          <MotionTooltip content={triggerTitle()} suppressed={menuOpen()}>
+          <MotionTooltip content={triggerTitle()} suppressed={menuOpen() || dialogShown()}>
             {triggerButton()}
           </MotionTooltip>
         </Show>

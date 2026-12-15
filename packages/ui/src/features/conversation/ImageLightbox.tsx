@@ -347,7 +347,8 @@ export function ImageLightbox(props: {
     (document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : undefined);
-  let keyboardInput = opener?.matches(":focus-visible") ?? false;
+  const openerControl = opener?.closest("button") ?? opener;
+  let keyboardInput = openerControl?.matches(":focus-visible") ?? false;
   const [index, setIndex] = createSignal(untrack(() => Math.max(0, props.opening.index)));
   const [direction, setDirection] = createSignal(0);
   const [closing, setClosing] = createSignal(false);
@@ -656,11 +657,29 @@ export function ImageLightbox(props: {
     content?.focus({ preventScroll: true });
     if (!motion) return;
     overlay?.animate([{ opacity: 0 }, { opacity: 1 }], BACKDROP_IN);
-    if (!originRect) return;
+    if (!originRect || !props.thumbnail) return;
+    const observer = new IntersectionObserver((entries) => {
+      observer.disconnect();
+      const selected = current();
+      if (closing() || !selected) return;
+      const activeTile = props.thumbnail?.(selected);
+      for (const { target, intersectionRect, boundingClientRect } of entries) {
+        if (
+          !(target instanceof HTMLElement) ||
+          !target.isConnected ||
+          !intersectionRect.width ||
+          !intersectionRect.height
+        )
+          continue;
+        if (target === activeTile) tiles.hide(target, 0);
+        else tiles.recede(target, originRect, false, boundingClientRect);
+      }
+    });
     for (const entry of images()) {
       const tile = entry.id === openedId ? undefined : props.thumbnail?.(entry);
-      if (tile) tiles.recede(tile, originRect, false);
+      if (tile) observer.observe(tile);
     }
+    return () => observer.disconnect();
   });
   onCleanup(() => {
     slide?.cancel();
@@ -769,8 +788,8 @@ export function ImageLightbox(props: {
     if (tilesMove && originRect && previous && shown) {
       const left = props.thumbnail?.(previous);
       const entered = props.thumbnail?.(shown);
-      if (entered) tiles.hide(entered, 0);
-      if (left) tiles.recede(left, originRect, true);
+      if (entered && tiles.has(entered)) tiles.hide(entered, 0);
+      if (left && (previous.id === openedId || tiles.has(left))) tiles.recede(left, originRect, true);
     }
     if (!motion || !track) return;
     const travel = neighbour ? stride : Math.min(stride, track.clientWidth / 3);
@@ -851,7 +870,7 @@ export function ImageLightbox(props: {
       tiles.returnAll();
       if (overlay) fade(overlay);
     }
-    const focusTarget = thumbnail?.isConnected ? thumbnail : opener;
+    const focusTarget = thumbnail?.isConnected ? (thumbnail.closest("button") ?? thumbnail) : openerControl;
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
       if (!content?.isConnected) return;
       props.onClose();
@@ -860,7 +879,7 @@ export function ImageLightbox(props: {
         if (focusTarget?.isConnected && (!activeDialog || activeDialog.contains(focusTarget))) {
           if (!keyboardInput && focusTarget.matches(".image-gallery-tile"))
             focusTarget.setAttribute("data-viewer-return", "");
-          focusTarget.focus({ preventScroll: true });
+          focusTarget.focus({ preventScroll: !keyboardInput });
         }
       });
     });

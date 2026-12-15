@@ -2,8 +2,21 @@ import { prefersReducedMotion } from "../utils";
 
 const EXIT_FALLBACK_MS = 300;
 
+export function trackDialogInput(dialog: HTMLElement, keyboard: boolean): () => void {
+  for (const copy of document.querySelectorAll(".global-search-dialog[data-closing]")) copy.remove();
+  const events = new AbortController();
+  const options = { capture: true, signal: events.signal };
+  const useKeyboard = () => dialog.toggleAttribute("data-keyboard", true);
+  const usePointer = () => dialog.toggleAttribute("data-keyboard", false);
+  dialog.toggleAttribute("data-keyboard", keyboard);
+  window.addEventListener("keydown", useKeyboard, options);
+  window.addEventListener("pointerdown", usePointer, options);
+  dialog.addEventListener("pointermove", usePointer, options);
+  return () => events.abort();
+}
+
 export function playDialogExit(dialog: HTMLElement): void {
-  if (typeof dialog.animate !== "function" || prefersReducedMotion()) return;
+  if (dialog.hasAttribute("data-keyboard") || typeof dialog.animate !== "function" || prefersReducedMotion()) return;
   const scrolled = Array.from(dialog.querySelectorAll("*"), (element) => element.scrollTop);
   const values = Array.from(dialog.querySelectorAll("input"), (input) => input.value);
   const copy = dialog.cloneNode(true);
@@ -16,7 +29,7 @@ export function playDialogExit(dialog: HTMLElement): void {
   copy.dataset.closing = "";
 
   queueMicrotask(() => {
-    if (dialog.isConnected) return;
+    if (dialog.isConnected || document.querySelector(".global-search-dialog")) return;
     document.body.appendChild(copy);
     for (const [index, element] of Array.from(copy.querySelectorAll("*")).entries()) {
       const top = scrolled[index];

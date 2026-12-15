@@ -24,8 +24,8 @@
 }
 
 .sidebar-tabs-scroll {
-  --sidebar-tabs-fade-start: 0px;
-  --sidebar-tabs-fade-end: 0px;
+  --sidebar-tabs-fade-left: 0px;
+  --sidebar-tabs-fade-right: 0px;
   min-width: 0;
   flex: 1 1 auto;
   overflow-x: auto;
@@ -34,8 +34,8 @@
   mask-image: linear-gradient(
     to right,
     var(--openbot-transparent),
-    var(--openbot-text-primary) var(--sidebar-tabs-fade-start),
-    var(--openbot-text-primary) calc(100% - var(--sidebar-tabs-fade-end)),
+    var(--openbot-text-primary) var(--sidebar-tabs-fade-left),
+    var(--openbot-text-primary) calc(100% - var(--sidebar-tabs-fade-right)),
     var(--openbot-transparent)
   );
 }
@@ -44,12 +44,14 @@
   display: none;
 }
 
-.sidebar-tabs-hidden-start {
-  --sidebar-tabs-fade-start: 16px;
+.sidebar-tabs-hidden-start:dir(ltr),
+.sidebar-tabs-hidden-end:dir(rtl) {
+  --sidebar-tabs-fade-left: 16px;
 }
 
-.sidebar-tabs-hidden-end {
-  --sidebar-tabs-fade-end: 16px;
+.sidebar-tabs-hidden-end:dir(ltr),
+.sidebar-tabs-hidden-start:dir(rtl) {
+  --sidebar-tabs-fade-right: 16px;
 }
 
 .sidebar-tabs-list.ui-sliding-tabs {

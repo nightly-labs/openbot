@@ -1408,8 +1408,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .account-login-spinner,
-  .approval-card {
+  .account-login-spinner {
     animation: none;
   }
 
