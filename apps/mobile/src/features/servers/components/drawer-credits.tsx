@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { useCreditsState } from "@/features/settings/model/credits";
+import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -15,12 +16,12 @@ const MIN_SHARE_WIDTH = 6;
 const CREDITS_HREF: Href = "/settings/credits";
 
 interface DrawerCreditsProps {
-  serverId: string | null;
+  server: Pick<MobileServer, "id" | "role"> | null;
   open: boolean;
   onNavigate: (href: Href) => void;
 }
 
-export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps) {
+export function DrawerCredits({ server, open, onNavigate }: DrawerCreditsProps) {
   const { t, format } = useText();
   const credits = useCreditsState();
   const { refetch, dataUpdatedAt } = credits;
@@ -30,8 +31,9 @@ export function DrawerCredits({ serverId, open, onNavigate }: DrawerCreditsProps
   }, [dataUpdatedAt, open, refetch]);
   if (!credits.data?.available) return null;
   const state = credits.data;
-  const wallet = serverId ? state.servers.find((server) => server.serverId === serverId) : undefined;
-  const showsPersonal = !wallet || wallet.role === "owner";
+  const wallet = server ? state.servers.find((candidate) => candidate.serverId === server.id) : undefined;
+  const showsPersonal = !server || server.role === "owner";
+  if (!showsPersonal && !wallet) return null;
   const personal = format.number(state.balance);
   const serverAmount = wallet ? format.number(wallet.balance) : "";
   const accessibilityLabel = !wallet
