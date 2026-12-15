@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Naam van thread",
   "conversation.threads.closeTab": "Tabblad sluiten",
   "conversation.threads.closeOthers": "Andere tabbladen sluiten",
+  "conversation.threads.closeLeft": "Tabbladen links sluiten",
   "conversation.threads.closeRight": "Tabbladen rechts sluiten",
   "conversation.threads.toSide": "Naast de chat openen",
   "conversation.threads.toChat": "In de chat openen",

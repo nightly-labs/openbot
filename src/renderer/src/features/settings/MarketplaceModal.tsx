@@ -8,6 +8,11 @@ import {
   createMarketplaceNavigation,
   openAppSetup,
 } from "@openbot/ui/features/marketplace/marketplace-view";
+import {
+  T3CodeAgentsDialog,
+  T3CodeSignInStepper,
+  T3CodeWhereDialog,
+} from "@openbot/ui/features/marketplace/T3CodeConnect";
 import { McpConnectDialog } from "@openbot/ui/features/settings/McpConnectDialog";
 import { McpSignInPageDialog, McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
 import { PluginUninstallDialog } from "@openbot/ui/features/settings/PluginUninstallDialog";
@@ -21,6 +26,7 @@ import {
   type MarketplaceControllerProps,
   type PendingSkillConfirm,
 } from "./marketplace-controller";
+import { T3_CODE_ICON, T3_CODE_NAME } from "./t3-code-app";
 
 export interface MarketplaceModalProps extends MarketplaceControllerProps {
   initialPluginSlug?: string | undefined;
@@ -222,6 +228,31 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
           />
         )}
       </Show>
+      <Show when={controller.t3Connect.step === "where"}>
+        <T3CodeWhereDialog
+          open={true}
+          name={T3_CODE_NAME}
+          iconUrl={T3_CODE_ICON}
+          steps={controller.t3Connect.steps}
+          found={controller.t3Connect.found}
+          finding={controller.t3Connect.finding}
+          hostName={props.pluginHostName}
+          onContinue={(url) => void controller.continueT3Code(url)}
+          onCancel={controller.cancelT3Code}
+        />
+      </Show>
+      <Show when={controller.t3Connect.step === "agents"}>
+        <T3CodeAgentsDialog
+          open={true}
+          name={T3_CODE_NAME}
+          iconUrl={T3_CODE_ICON}
+          steps={controller.t3Connect.steps}
+          agents={controller.model.agents()}
+          busy={controller.t3Connect.agentsBusy}
+          onDone={(agentIds) => void controller.finishT3CodeAgents(agentIds)}
+          onClose={controller.closeT3CodeAgents}
+        />
+      </Show>
       <Show when={controller.connecting()} keyed>
         {(pending) => (
           <McpConnectDialog
@@ -235,6 +266,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
             hostName={props.pluginHostName}
             signInHostName={props.pluginSignInRelay ? props.pluginHostName : undefined}
             onCancelSignIn={controller.cancelSignIn}
+            signInStepper={pending.steps ? <T3CodeSignInStepper steps={pending.steps} /> : undefined}
             onCopySignInLink={props.pluginHostName ? undefined : controller.copySignInLink()}
             onPasteSignInAddress={props.pluginHostName ? undefined : controller.pasteSignInAddress()}
             signInExtra={

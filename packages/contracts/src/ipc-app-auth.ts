@@ -199,6 +199,7 @@ export interface CentralAuthIssue {
   suggestion?: string;
   retryAfterSeconds?: number;
   reference?: string;
+  humanCheckUrl?: string;
 }
 
 export type CentralAuthSignedOutReason = "keyring_changed";

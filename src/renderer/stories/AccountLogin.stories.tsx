@@ -141,6 +141,21 @@ export const ResendRateLimited: Story = {
   },
 };
 
+export const NewAddressLimitWithHumanCheck: Story = {
+  args: {
+    onOpenHumanCheck: fn(async () => false),
+    state: {
+      status: "error",
+      issue: {
+        code: "rate_limited",
+        message: "This email address has no OpenBot account yet, so it gets only a few sign-in codes. Try again later.",
+        retryAfterSeconds: 20 * 60 * 60,
+        humanCheckUrl: "https://openbot.run/human-check#t=story",
+      },
+    },
+  },
+};
+
 export const Connecting: Story = {
   args: { state: { status: "loading" }, onRetry: fn() },
 };

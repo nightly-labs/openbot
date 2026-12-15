@@ -40,6 +40,12 @@ export const messages = {
   "mobile.auth.email.send": "コードを送信",
   "mobile.auth.email.sending": "コードを送信中…",
   "mobile.auth.email.tryAgainIn": "{time} 後に再試行",
+  "mobile.auth.email.tryAgainInHours": { other: "{count} 時間後に再試行" },
+  "mobile.auth.email.tryAgainInDays": { other: "{count} 日後に再試行" },
+  "mobile.auth.email.humanCheck": "人間であることを確認",
+  "mobile.auth.email.humanCheckHint":
+    "コードが届きませんか？迷惑メールフォルダを確認してください。または、簡単な確認を完了してコードをもう 1 つ受け取ってください。",
+  "mobile.auth.email.spamHint": "コードが届きませんか？迷惑メールフォルダを確認してください。",
   "mobile.auth.email.checkDelivery": "配信を確認",
   "mobile.auth.email.checkAgainIn": "{time} 後に再確認",
   "mobile.auth.email.codeTitle": "受信トレイを確認してください",

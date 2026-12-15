@@ -160,6 +160,22 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     setOrder(agentId, id === MAIN_THREAD_ID ? [MAIN_THREAD_ID] : [MAIN_THREAD_ID, id], id, keptIds(agentId));
   }
 
+  function closeToTheLeft(agentId: string, id: string): void {
+    const order = tabOrder(agentId);
+    const index = order.indexOf(id);
+    if (index <= 1) return;
+    const next = [MAIN_THREAD_ID, ...order.slice(index)];
+    const current = activeId(agentId);
+    const stored = keptIds(agentId);
+    const storedIndex = stored.indexOf(id);
+    setOrder(
+      agentId,
+      next,
+      next.includes(current) ? current : id,
+      storedIndex < 0 ? stored : stored.slice(0, storedIndex),
+    );
+  }
+
   function closeToTheRight(agentId: string, id: string): void {
     const order = tabOrder(agentId);
     const next = order.slice(0, order.indexOf(id) + 1);
@@ -532,6 +548,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     startNew,
     close,
     closeOthers,
+    closeToTheLeft,
     closeToTheRight,
     move,
     toSide,

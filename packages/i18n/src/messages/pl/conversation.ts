@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Nazwa wątku",
   "conversation.threads.closeTab": "Zamknij kartę",
   "conversation.threads.closeOthers": "Zamknij inne karty",
+  "conversation.threads.closeLeft": "Zamknij karty po lewej",
   "conversation.threads.closeRight": "Zamknij karty po prawej",
   "conversation.threads.toSide": "Otwórz obok czatu",
   "conversation.threads.toChat": "Otwórz w czacie",

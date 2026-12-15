@@ -59,6 +59,12 @@ export async function routeChatHistory(
     if (!channels.store.exists(channelId)) throw new HttpError(404, sourceText("error.backend.channelNotFound"));
     const admin = canAdministerServer(member.role);
     requireVisibleChannel(channels, channelId, admin ? new Set() : hiddenAgentIds);
+    if (
+      (path === CHAT_HISTORY_ROUTES.channelClear || path === CHAT_HISTORY_ROUTES.channelCompact) &&
+      !admin &&
+      holdsHiddenAgent(channels, channelId, hiddenAgentIds)
+    )
+      throw new HttpError(404, sourceText("error.team.agentNotFound"));
     if (path === CHAT_HISTORY_ROUTES.channelClear)
       await runCauseEffect(
         agents.clearChannelContext(channelId, { id: member.id, name: member.name ?? "Team member" }),
@@ -96,8 +102,20 @@ export async function routeChannelCompactAvailability(
     throw new HttpError(400, sourceText("error.team.channelContextUnsupported"));
   const channelId = stringField(await readJson(request), "channelId");
   if (!channels.store.exists(channelId)) throw new HttpError(404, sourceText("error.backend.channelNotFound"));
-  requireVisibleChannel(channels, channelId, canAdministerServer(member.role) ? new Set() : hiddenAgentIds);
-  return json(200, { available: agents.channelCompactAvailable(channelId) });
+  const admin = canAdministerServer(member.role);
+  requireVisibleChannel(channels, channelId, admin ? new Set() : hiddenAgentIds);
+  return json(200, {
+    available:
+      (admin || !holdsHiddenAgent(channels, channelId, hiddenAgentIds)) && agents.channelCompactAvailable(channelId),
+  });
+}
+
+function holdsHiddenAgent(
+  channels: Pick<ChannelService, "store">,
+  channelId: string,
+  hiddenAgentIds: ReadonlySet<string>,
+): boolean {
+  return channels.store.get(channelId).members.some((item) => hiddenAgentIds.has(item.agentId));
 }
 
 function channelRefusals(): ReadonlySet<string> {

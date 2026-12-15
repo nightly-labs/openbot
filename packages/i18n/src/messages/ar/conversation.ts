@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "اسم السلسلة",
   "conversation.threads.closeTab": "إغلاق علامة التبويب",
   "conversation.threads.closeOthers": "إغلاق علامات التبويب الأخرى",
+  "conversation.threads.closeLeft": "إغلاق علامات التبويب على اليمين",
   "conversation.threads.closeRight": "إغلاق علامات التبويب على اليسار",
   "conversation.threads.toSide": "فتح بجانب الدردشة",
   "conversation.threads.toChat": "فتح في الدردشة",
