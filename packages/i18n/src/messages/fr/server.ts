@@ -377,6 +377,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
+  "server.settings.backgroundCompaction": "Compactage en arrière-plan",
+  "server.settings.backgroundCompactionDescription":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
@@ -870,6 +875,8 @@ export const messages = {
   "server.settings.computerAccess": "Partager cet ordinateur avec les agents",
   "server.settings.computerAccessDescription":
     "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages et faire des captures d’écran sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l’utiliser, et seulement tant qu’OpenBot est ouvert ici.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages, prendre des captures d'écran et utiliser vos apps à la souris et au clavier avec Computer Use sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l'utiliser, et seulement tant qu'OpenBot est ouvert ici.",
   "server.settings.computerAccessMode": "Approbation",
   "server.settings.computerAccessAsk": "Demander à chaque fois",
   "server.settings.computerAccessFull": "Accès complet",
@@ -888,6 +895,8 @@ export const messages = {
   "server.computer.approve.open": "Ouvrir {target}",
   "server.computer.approve.screenshot": "Faire une capture de l’écran principal",
   "server.computer.approve.rename": "Renommer cet ordinateur en {name}",
+  "server.computer.approve.computerUse":
+    "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Refuser",
   "server.computer.approve.allow": "Autoriser",
   "server.computer.approve.always": "Toujours autoriser cet agent",

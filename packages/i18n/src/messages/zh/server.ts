@@ -365,6 +365,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "向所有者和管理员显示 CRM 页面，允许智能体读取 CRM，并同步 Stripe。关闭后数据仍会保留。",
+  "server.settings.backgroundCompaction": "后台压缩",
+  "server.settings.backgroundCompactionDescription":
+    "Claude 和 Pi 助手会在工作时准备压缩，这样长对话无需等待压缩。每次准备的压缩都会多一次模型调用。",
+  "server.settings.backgroundCompactionLoadFailed": "无法加载该服务器的后台压缩设置。",
   "server.settings.email": "邮件",
   "server.settings.emailDescription": "向所有成员显示邮件页面，并检查邮箱中的新邮件。关闭后账户仍会保留。",
   "server.settings.emailDefault": "默认邮箱",
@@ -858,6 +862,8 @@ export const messages = {
   "server.settings.computerAccess": "与助手共享这台电脑",
   "server.settings.computerAccessDescription":
     "这样，该服务器上的助手就能在你要求时，在这台电脑上运行命令、读写文件、打开页面和截图。只有你自己的消息可以使用它，并且仅在 OpenBot 在这里打开时可用。",
+  "server.settings.computerAccessComputerUseDescription":
+    "当你提出请求时，此服务器上的代理可以在这台电脑上运行命令、读写文件、打开页面、截图，并通过 Computer Use 用鼠标和键盘操作你的应用。只有你自己的消息可以使用它，并且仅在 OpenBot 在此处打开时。",
   "server.settings.computerAccessMode": "审批",
   "server.settings.computerAccessAsk": "每次询问",
   "server.settings.computerAccessFull": "完全访问",
@@ -876,6 +882,7 @@ export const messages = {
   "server.computer.approve.open": "打开 {target}",
   "server.computer.approve.screenshot": "截取主显示器的截图",
   "server.computer.approve.rename": "将这台电脑重命名为 {name}",
+  "server.computer.approve.computerUse": "使用这台电脑的鼠标、键盘和屏幕：{tool}\n\n{arguments}",
   "server.computer.approve.deny": "不允许",
   "server.computer.approve.allow": "允许",
   "server.computer.approve.always": "始终允许该助手",

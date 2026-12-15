@@ -621,6 +621,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "Mostra ogni pensiero di questo turno",
   "mobile.chat.thinking.empty": "Nessun pensiero da mostrare per questo turno.",
   "mobile.chat.thinking.latest": "Ultimi",
+  "mobile.chat.thinking.showError": "Mostra errore",
+  "mobile.chat.thinking.hideError": "Nascondi errore",
   "mobile.chat.history.loadingOlder": "Caricamento dei messaggi meno recenti…",
   "mobile.chat.history.connecting": "Collegamento al server",
   "mobile.chat.history.loading": "Caricamento della cronologia chat",

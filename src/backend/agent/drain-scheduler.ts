@@ -1024,6 +1024,17 @@ export class DrainScheduler {
       let threadId =
         routineThreadId ??
         (yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed));
+      if (!routineThreadId && !this.#hooks.stopNote(threadId) && this.#compaction.preparedReady(threadId)) {
+        const adopted = yield* Effect.result(this.#threads.adoptCompactedSession(agent.id, client, threadId, false));
+        if (Result.isSuccess(adopted)) threadId = adopted.success ?? threadId;
+        else {
+          logger.warn("OpenBot could not switch to the compaction prepared beside the session.", {
+            provider: client.provider,
+            error: String(adopted.failure.cause),
+          });
+          threadId = yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed);
+        }
+      }
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);

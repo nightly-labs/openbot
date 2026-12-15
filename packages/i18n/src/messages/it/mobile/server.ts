@@ -1400,6 +1400,11 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.backgroundCompaction": "Compattazione in background",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
   "mobile.server.providers.promptSuggestionsHint":
     "Dopo la risposta di un agente, la casella di testo può mostrare un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
@@ -2033,7 +2038,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quando il server usa {limit} in un mese, le chiamate alle app Google si fermano fino al {date}.",
   "mobile.server.googleApps.limitOff":
-    "Nessun limite. Le chiamate alle app Google usano i crediti del server finché non finiscono.",
+    "Nessun limite. Le chiamate alle app Google usano i crediti disponibili finché non finiscono.",
   "mobile.server.googleApps.limitInvalid": "Inserisci un numero intero da 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -1424,6 +1424,11 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "mobile.server.providers.backgroundCompaction": "Komprimierung im Hintergrund",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude- und Pi-Agenten bereiten eine Komprimierung vor, während sie arbeiten, damit ein langer Chat nicht darauf wartet. Jede vorbereitete Komprimierung ist ein weiterer Modellaufruf.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Die Einstellung für die Komprimierung im Hintergrund konnte für diesen Server nicht geladen werden.",
   "mobile.server.providers.promptSuggestions": "Nächste Nachricht vorschlagen",
   "mobile.server.providers.promptSuggestionsHint":
     "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
@@ -2069,8 +2074,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "Credits",
   "mobile.server.googleApps.limitOn":
     "Wenn der Server in einem Monat {limit} verbraucht, stoppen Google-App-Aufrufe bis {date}.",
-  "mobile.server.googleApps.limitOff":
-    "Kein Limit. Google-App-Aufrufe verbrauchen Server-Credits, bis keine mehr übrig sind.",
+  "mobile.server.googleApps.limitOff": "Kein Limit. Google-App-Aufrufe verbrauchen Credits, bis keine mehr übrig sind.",
   "mobile.server.googleApps.limitInvalid": "Gib eine ganze Zahl von 0 bis {max} ein.",
   "mobile.server.googleApps.appsSection": "Nach App",
   "mobile.server.googleApps.app.gmail": "Gmail",

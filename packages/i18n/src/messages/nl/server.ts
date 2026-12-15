@@ -387,6 +387,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
+  "server.settings.backgroundCompaction": "Comprimeren op de achtergrond",
+  "server.settings.backgroundCompactionDescription":
+    "Claude- en Pi-agents bereiden een compressie voor terwijl ze werken, zodat een lange chat er niet op wacht. Elke voorbereide compressie is een extra modelaanroep.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "De instelling voor comprimeren op de achtergrond van deze server kon niet worden geladen.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
@@ -905,6 +910,8 @@ export const messages = {
   "server.settings.computerAccess": "Deze computer delen met agents",
   "server.settings.computerAccessDescription":
     "Agents op deze server kunnen dan opdrachten uitvoeren, bestanden lezen en schrijven, pagina's openen en screenshots maken op deze computer als je dat vraagt. Alleen je eigen berichten kunnen dit gebruiken, en alleen zolang OpenBot hier open is.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Agents op deze server kunnen dan op deze computer opdrachten uitvoeren, bestanden lezen en schrijven, pagina's openen, schermafbeeldingen maken en je apps met muis en toetsenbord bedienen via Computer Use, als je dat vraagt. Alleen je eigen berichten kunnen dit gebruiken, en alleen zolang OpenBot hier open is.",
   "server.settings.computerAccessMode": "Goedkeuring",
   "server.settings.computerAccessAsk": "Elke keer vragen",
   "server.settings.computerAccessFull": "Volledige toegang",
@@ -923,6 +930,8 @@ export const messages = {
   "server.computer.approve.open": "Open {target}",
   "server.computer.approve.screenshot": "Maak een screenshot van het hoofdscherm",
   "server.computer.approve.rename": "Wijzig de naam van deze computer in {name}",
+  "server.computer.approve.computerUse":
+    "Gebruik de muis, het toetsenbord en het scherm van deze computer: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Weigeren",
   "server.computer.approve.allow": "Toestaan",
   "server.computer.approve.always": "Deze agent altijd toestaan",

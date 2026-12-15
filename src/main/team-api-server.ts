@@ -90,6 +90,7 @@ import {
   ATTACHMENT_THUMBHASH_CAPABILITY,
   type AttachmentThumbhashLookup,
 } from "@openbot/contracts/team-protocol/attachment-thumbhash-v1";
+import { BACKGROUND_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { BROWSER_ELEMENT_NOTES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-element-notes-v1";
@@ -117,6 +118,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import {
   CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_USE_CAPABILITY,
   type ClientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
@@ -592,6 +594,7 @@ import { agentVoicesOf, routeAgentVoices, visibleAgentVoices } from "./team-api/
 import { routeAgentWaits } from "./team-api/route-agent-waits";
 import { routeAgents } from "./team-api/route-agents";
 import { routeAttentionQueue } from "./team-api/route-attention-queue";
+import { routeBackgroundCompaction } from "./team-api/route-background-compaction";
 import { routeBackgroundProcesses } from "./team-api/route-background-processes";
 import { routeBitwardenConnector } from "./team-api/route-bitwarden-connector";
 import { hiddenTabTest, routeBrowser, teamBrowserTabs, visibleControlState } from "./team-api/route-browser";
@@ -1928,6 +1931,7 @@ export class TeamApiServer {
       if ((await routeClaudeCompactWindow(context, this.#options.admin)) === "handled") return;
       if ((await routeContextCompactionSizes(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
+      if ((await routeBackgroundCompaction(context, this.#options.admin)) === "handled") return;
       if ((await routePromptSuggestions(context, this.#options.admin)) === "handled") return;
       if ((await routeMediaApprovalCredits(context, this.#options.admin)) === "handled") return;
       if ((await routeGoogleAppsUsage(context, this.#options.admin)) === "handled") return;
@@ -3898,7 +3902,8 @@ export class TeamApiServer {
         if (capability === GEMINI_LIVE_VOICE_CAPABILITY) return this.#options.geminiLive !== undefined;
         if (capability === VOICE_TRANSCRIPTION_CAPABILITY) return this.#options.voiceTranscription !== undefined;
         if (capability === CLIENT_BROWSER_CAPABILITY) return this.#options.clientBrowser !== undefined;
-        if (capability === CLIENT_COMPUTER_CAPABILITY) return this.#options.clientComputer !== undefined;
+        if (capability === CLIENT_COMPUTER_CAPABILITY || capability === CLIENT_COMPUTER_USE_CAPABILITY)
+          return this.#options.clientComputer !== undefined;
         if (capability === MCP_ACCOUNTS_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpSignIns !== undefined;
         if (capability === MCP_SIGN_IN_CAPABILITY)
@@ -4088,6 +4093,8 @@ export class TeamApiServer {
           return this.#options.admin?.contextCompactionSizes !== undefined;
         if (capability === CACHE_EXPIRY_COMPACTION_CAPABILITY)
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
+        if (capability === BACKGROUND_COMPACTION_CAPABILITY)
+          return this.#options.admin?.backgroundCompaction !== undefined;
         if (capability === PROMPT_SUGGESTION_CAPABILITY) return this.#options.admin?.promptSuggestions !== undefined;
         if (capability === MEDIA_APPROVAL_CREDITS_CAPABILITY)
           return this.#options.admin?.mediaApprovalCredits !== undefined;

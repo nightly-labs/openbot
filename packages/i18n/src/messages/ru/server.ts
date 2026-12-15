@@ -380,6 +380,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
+  "server.settings.backgroundCompaction": "Фоновое сжатие",
+  "server.settings.backgroundCompactionDescription":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "server.settings.backgroundCompactionLoadFailed": "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "server.settings.email": "Почта",
   "server.settings.emailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
@@ -898,6 +902,8 @@ export const messages = {
   "server.settings.computerAccess": "Открыть агентам доступ к этому компьютеру",
   "server.settings.computerAccessDescription":
     "Тогда агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы и делать снимки экрана на этом компьютере, когда вы их попросите. Это доступно только вашим собственным сообщениям и только пока OpenBot открыт здесь.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы, делать снимки экрана и управлять вашими приложениями мышью и клавиатурой через Computer Use на этом компьютере, когда вы их попросите. Использовать это могут только ваши собственные сообщения и только пока OpenBot открыт здесь.",
   "server.settings.computerAccessMode": "Подтверждение",
   "server.settings.computerAccessAsk": "Спрашивать каждый раз",
   "server.settings.computerAccessFull": "Полный доступ",
@@ -916,6 +922,8 @@ export const messages = {
   "server.computer.approve.open": "Открыть {target}",
   "server.computer.approve.screenshot": "Сделать снимок основного экрана",
   "server.computer.approve.rename": "Переименовать этот компьютер в {name}",
+  "server.computer.approve.computerUse":
+    "Использовать мышь, клавиатуру и экран этого компьютера: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Запретить",
   "server.computer.approve.allow": "Разрешить",
   "server.computer.approve.always": "Всегда разрешать этому агенту",

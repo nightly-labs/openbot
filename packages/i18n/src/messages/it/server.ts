@@ -371,6 +371,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
+  "server.settings.backgroundCompaction": "Compattazione in background",
+  "server.settings.backgroundCompactionDescription":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "server.settings.email": "Email",
   "server.settings.emailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
@@ -869,6 +874,8 @@ export const messages = {
   "server.settings.computerAccess": "Condividi questo computer con gli agenti",
   "server.settings.computerAccessDescription":
     "Gli agenti su questo server potranno eseguire comandi, leggere e scrivere file, aprire pagine e acquisire screenshot su questo computer quando glielo chiedi. Solo i tuoi messaggi possono usarlo, e solo mentre OpenBot è aperto qui.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Gli agenti di questo server potranno eseguire comandi, leggere e scrivere file, aprire pagine, acquisire screenshot e usare le tue app con mouse e tastiera tramite Computer Use su questo computer quando glielo chiedi. Solo i tuoi messaggi possono usarlo, e solo mentre OpenBot è aperto qui.",
   "server.settings.computerAccessMode": "Approvazione",
   "server.settings.computerAccessAsk": "Chiedi ogni volta",
   "server.settings.computerAccessFull": "Accesso completo",
@@ -887,6 +894,7 @@ export const messages = {
   "server.computer.approve.open": "Apri {target}",
   "server.computer.approve.screenshot": "Acquisisci uno screenshot dello schermo principale",
   "server.computer.approve.rename": "Rinomina questo computer in {name}",
+  "server.computer.approve.computerUse": "Usa mouse, tastiera e schermo di questo computer: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Rifiuta",
   "server.computer.approve.allow": "Consenti",
   "server.computer.approve.always": "Consenti sempre questo agente",

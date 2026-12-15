@@ -77,6 +77,7 @@ import {
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
   agentTaskLimit,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
@@ -113,6 +114,7 @@ import {
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
+  DEFAULT_BACKGROUND_COMPACTION,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
@@ -585,6 +587,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
@@ -4027,6 +4030,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (typeof enabled !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
+      },
+      getBackgroundCompaction: async () => clone(backgroundCompaction),
+      setBackgroundCompaction: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid background compaction setting.");
+        backgroundCompaction = { enabled };
+        return clone(backgroundCompaction);
       },
       getPromptSuggestions: async () => clone(promptSuggestions),
       setPromptSuggestions: async (enabled) => {

@@ -63,7 +63,6 @@ function instructionsFor(provider: AgentProviderId, model: string, workspace: st
     avatarUrl: null,
   };
   return developerInstructions(agent, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
-    computerUseInOwnChat: false,
     agentCursorDrawn: true,
     sideThread: false,
     passwordVault: false,

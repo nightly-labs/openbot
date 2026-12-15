@@ -1091,6 +1091,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:claude-background-hold
 
+      - name: Run the Claude background compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:claude-background-compaction
+
       - name: Run the Claude turn context after a runtime refresh E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-turn-context
@@ -1464,6 +1468,7 @@ jobs:
             .openbot-build/agent-commit-co-author-tool-e2e/
             .openbot-build/claude-usage-resume-e2e/
             .openbot-build/claude-background-hold-e2e/
+            .openbot-build/claude-background-compaction-e2e/
             .openbot-build/claude-turn-context-e2e/
             .openbot-build/claude-late-steer-e2e/
             .openbot-build/claude-steer-now-e2e/
@@ -1682,6 +1687,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
 
+      - name: Run the Pi background compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:pi-background-compaction
+
       - name: Run the Muse instructions once E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:muse-instructions-once
@@ -1709,6 +1718,10 @@ jobs:
       - name: Run the OpenCode background turn E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-background-turn
+
+      - name: Run the OpenCode compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:opencode-compaction
 
       - name: Run the Cursor stream closed E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}

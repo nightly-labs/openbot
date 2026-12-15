@@ -620,6 +620,8 @@ export const messages = {
   "mobile.chat.thinking.openHint": "Affiche chaque réflexion de ce tour",
   "mobile.chat.thinking.empty": "Aucune réflexion à afficher pour ce tour.",
   "mobile.chat.thinking.latest": "Récent",
+  "mobile.chat.thinking.showError": "Afficher l’erreur",
+  "mobile.chat.thinking.hideError": "Masquer l’erreur",
   "mobile.chat.history.loadingOlder": "Chargement des messages plus anciens…",
   "mobile.chat.history.connecting": "Connexion au serveur",
   "mobile.chat.history.loading": "Chargement de l’historique de la discussion",

@@ -447,9 +447,13 @@ the number of turns that supplied a value. A zero count means the value is unkno
 ## Compaction ownership
 
 Codex and Muse complete explicit compaction through turn events. Pi completes it through the request
-response. Claude manages compaction natively. ACP and custom ACP expose no explicit compaction
-operation to the OpenBot scheduler. Unsupported or native-managed clients cannot reserve its queue
-for a no-op request. Request completion clears the hold and keeps the minimum-growth guard.
+response. Claude manages compaction natively. OpenCode also uses turn events: `thread/compact/start`
+sends a bare `/compact` prompt as a turn in the session itself, and the `opencode/compaction` marker
+ends it. A compaction turn that shows no completed marker fails. OpenCode 2.4.5 prepares its own
+summary in the background (`compaction.background`, on by default), and `/compact` takes that summary.
+Other ACP and custom ACP agents expose no explicit compaction operation to the OpenBot scheduler.
+Unsupported or native-managed clients cannot reserve its queue for a no-op request. Request
+completion clears the hold and keeps the minimum-growth guard.
 
 Antigravity reports its context fill but has no compact operation, so its flavor sets the `handoff`
 mode. `ThreadLifecycle.rotateProviderSession` saves the work steps, closes the session, and starts a
@@ -460,7 +464,30 @@ fill.
 
 Codex retains the 80% threshold based on its last reported token usage and context-window size.
 Cumulative account usage is not context occupancy. A missing report is not zero usage. No fixed
-200,000-token context window, per-turn model summary, or new automatic model call is added.
+200,000-token context window or per-turn model summary is added. Codex 0.174.0 and later also
+prepares its summary in the background (`features.async_compaction`), which only the OpenAI and Azure
+providers support.
+
+### Background compaction
+
+The server switch "Background compaction" (`background-compaction-v1`, off by default, admin only)
+is the only OpenBot path that adds an automatic model call. `BackgroundCompaction`
+(`src/backend/agent/background-compaction.ts`) starts one preparation per thread when the usage
+reaches 0.65 of the compaction point, through the optional `AgentClient.prepareCompaction`. A real
+compaction, a provider, model or effort change, a session rotate, the thread's end, or the switch
+going off drops it through `discardPreparedCompaction`. The state is in memory only: a restart loses
+it, and the thread then compacts as before.
+
+- Pi copies the session file and runs `compact` in a second Pi on a `--fork` of the copy. It gives the
+  summary to the live Pi's extension (`/openbot-prepared-compaction`). Pi's next compaction takes it in
+  `session_before_compact` with no model call, if the branch, model and size still fit.
+- Claude forks the transcript at the last safe point with the SDK `forkSession`, and runs `/compact`
+  on the copy in a second query. `applyPreparedCompaction` runs before the next turn, or for a
+  cache-expiry compaction, when the next turn would pass Claude's threshold. It refuses while the
+  session is busy or when the copy no longer fits. It closes the source, adds the source entries
+  after the cut to the copy with `forkedFrom`, and `ThreadLifecycle.adoptCompactedSession` binds the
+  copy as the active provider session. The source transcript stays unchanged. The history reader maps
+  `forkedFrom` entries back to their source ids, so items are not repeated.
 
 The design uses Hermes's on-demand discovery, stable instruction ordering, and bounded local
 history recall as references. OpenBot retains each native provider's session and compaction rules.

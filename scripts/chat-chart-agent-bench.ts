@@ -118,7 +118,6 @@ const agent: AgentSummary = {
 
 function systemPrompt(): string {
   const base = developerInstructions(agent, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
-    computerUseInOwnChat: false,
     agentCursorDrawn: true,
     sideThread: false,
     passwordVault: false,

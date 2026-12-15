@@ -92,6 +92,7 @@ async function main() {
           client.reconcile();
         }),
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
+      computerUseHost: () => false,
       access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>
@@ -146,6 +147,7 @@ async function main() {
       computerName: () => "Build box",
       renameComputer: () => Effect.void,
       sharedServerIds: () => [SERVER_ID],
+      computerUseHost: () => false,
       access: () => "full",
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>

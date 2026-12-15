@@ -1333,6 +1333,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
+  "mobile.server.providers.backgroundCompaction": "백그라운드 압축",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude와 Pi 에이전트는 작업하는 동안 압축을 준비해서 긴 채팅이 압축을 기다리지 않아요. 준비한 압축마다 모델 호출이 한 번 더 발생해요.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "이 서버의 백그라운드 압축 설정을 불러올 수 없어요.",
   "mobile.server.providers.promptSuggestions": "다음 메시지 제안",
   "mobile.server.providers.promptSuggestionsHint":
     "에이전트가 답한 뒤 입력창에 다음 메시지 제안이 표시될 수 있습니다. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
@@ -1947,7 +1951,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "한도",
   "mobile.server.googleApps.creditsUnit": "크레딧",
   "mobile.server.googleApps.limitOn": "서버가 한 달에 {limit}을 사용하면 Google 앱 호출이 {date}까지 중지돼요.",
-  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧이 없어질 때까지 서버 크레딧을 사용해요.",
+  "mobile.server.googleApps.limitOff": "한도 없음. Google 앱 호출은 크레딧을 모두 사용하면 중지돼요.",
   "mobile.server.googleApps.limitInvalid": "0부터 {max}까지의 정수를 입력하세요.",
   "mobile.server.googleApps.appsSection": "앱별",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -305,6 +305,11 @@ import {
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
 import {
+  BACKGROUND_COMPACTION_CAPABILITY,
+  BACKGROUND_COMPACTION_CODECS,
+  BACKGROUND_COMPACTION_ROUTES,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
+import {
   CACHE_EXPIRY_COMPACTION_CAPABILITY,
   CACHE_EXPIRY_COMPACTION_CODECS,
   CACHE_EXPIRY_COMPACTION_ROUTES,
@@ -344,6 +349,7 @@ import {
 import {
   CLIENT_COMPUTER_CAPABILITY,
   CLIENT_COMPUTER_ROUTES,
+  CLIENT_COMPUTER_USE_CAPABILITY,
   type ClientComputerCommandEvent,
   clientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
@@ -857,6 +863,10 @@ import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
 import { BrowsingMemoryPreferenceStore } from "../src/main/browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "../src/main/busy-message-mode-preference-store";
+import {
+  backgroundCompactionControl,
+  createBackgroundCompactionPreferenceStore,
+} from "../src/main/background-compaction-preference-store";
 import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
@@ -3359,7 +3369,10 @@ class ObservedClientBrowserHub extends ClientBrowserHub {
 }
 
 const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
-const clientComputer = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 });
+const clientComputer = new ClientComputerHub(
+  { presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 1_500 },
+  (agentId) => (agentId === "agent-ada" ? "#3B82F6" : null),
+);
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -4137,6 +4150,10 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      backgroundCompaction: backgroundCompactionControl(
+        createBackgroundCompactionPreferenceStore(join(root, "background-compaction.json")),
+        () => {},
       ),
       promptSuggestions: promptSuggestionsControl(
         createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
@@ -14165,6 +14182,56 @@ try {
   }
 
   {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [BACKGROUND_COMPACTION_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: true } });
+    const after = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "background-compaction.json"), "utf8"));
+    check(
+      "the host advertises background-compaction-v1 to a protocol 10 peer only, the switch is off by default, and an admin turns it on, which the host saves",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        isDeepStrictEqual(after.body, { enabled: true }) &&
+        BACKGROUND_COMPACTION_CODECS.get(BACKGROUND_COMPACTION_ROUTES.update)?.response(200, on.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: true }),
+      [summary(compatibility), summary(before), summary(on), summary(after)],
+    );
+    const member = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: false },
+    });
+    const memberRead = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, {
+      ...setup,
+      token: bobToken,
+      json: {},
+    });
+    const noCapability = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: false },
+    });
+    const unchanged = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: false } });
+    check(
+      "a member cannot read or set the background compaction switch (403), a client without background-compaction-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.backgroundCompactionUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }),
+      [summary(member), summary(memberRead), summary(noCapability), summary(off)],
+    );
+  }
+
+  {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [PROMPT_SUGGESTION_CAPABILITY] };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
       protocol: TEAM_PROTOCOL_V10,
@@ -23643,6 +23710,7 @@ try {
           id: "",
           agentId: "agent-ada",
           agentName: "Ada",
+          agentColor: "#3b82f6",
           command: { kind: "run", command: "ls -la", cwd: "~/Code", timeoutMs: 120_000 },
         }) &&
         bobOld.events.length === 0 &&
@@ -23739,6 +23807,52 @@ try {
         text(listed).startsWith('"Work Mac" (macOS, home folder /Users/bob') &&
         bobSocket.events.length === renameFrom + 1,
       [renameEvent, renameResult, listed],
+    );
+
+    const computerUseFrom = bobSocket.events.length;
+    const withoutComputerUse = await runTool([bobId], {
+      action: "computer_use",
+      tool: "click",
+      arguments: { x: 1, y: 2 },
+    });
+    const clickCommand = { kind: "computer_use" as const, tool: "click", arguments: { x: 1, y: 2 } };
+    const hubRefused = await Effect.runPromise(Effect.flip(clientComputer.call(bobId, computer.id, agent, clickCommand)));
+    check(
+      "the host advertises client-computer-use-v1 to a protocol 10 peer, and sends no Computer Use command to a computer whose presence does not have computerUse",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(CLIENT_COMPUTER_USE_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_USE_CAPABILITY) &&
+        !withoutComputerUse.success &&
+        text(withoutComputerUse).includes("Computer Use is not available") &&
+        hubRefused.code === "not-shared" &&
+        bobSocket.events.length === computerUseFrom,
+      [withoutComputerUse, hubRefused.code],
+    );
+    const withComputerUse = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, name: sharedComputer(bobId)?.name, computerUse: true } },
+    });
+    const usingComputer = runTool([bobId], { action: "computer_use", tool: "click", arguments: { x: 1, y: 2 } });
+    await bobSocket.until(() => bobSocket.events.length === computerUseFrom + 1);
+    const computerUseEvent = bobSocket.events[computerUseFrom];
+    await call("POST", CLIENT_COMPUTER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: computerUseEvent?.id, ok: true, result: { text: "Clicked.", image: "AAAA" } },
+    });
+    const computerUseResult = await usingComputer;
+    check(
+      "a computer whose presence has computerUse gets the Computer Use command with the tool, its arguments and the agent color, and the result reaches the agent with its picture",
+      withComputerUse.status === 200 &&
+        sharedComputer(bobId)?.computerUse === true &&
+        isDeepStrictEqual(computerUseEvent?.command, clickCommand) &&
+        computerUseEvent?.agentColor === "#3b82f6" &&
+        computerUseResult.success &&
+        text(computerUseResult).startsWith("Clicked.") &&
+        computerUseResult.contentItems.some((item) => item.type === "inputImage") &&
+        bobOld.events.length === 0 &&
+        adaSocket.events.length === 0,
+      [summary(withComputerUse), computerUseEvent, computerUseResult.success],
     );
 
     const waitingFrom = bobSocket.events.length;
