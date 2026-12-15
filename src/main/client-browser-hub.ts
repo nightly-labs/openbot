@@ -13,7 +13,12 @@ import {
   clientBrowserCommandEvent,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { Effect } from "effect";
-import { type ClientBrowser, ClientBrowserFailed, type SharedChrome } from "../backend/agent/client-browser-tools";
+import {
+  CHROME_DROPPED,
+  type ClientBrowser,
+  ClientBrowserFailed,
+  type SharedChrome,
+} from "../backend/agent/client-browser-tools";
 
 type Deliver = (memberId: string, sessionId: string, event: ClientBrowserCommandEvent) => boolean;
 
@@ -36,16 +41,23 @@ interface Pending {
   answer: (answer: ClientBrowserAnswer) => void;
 }
 
-const RECONNECT_WAIT_MS = 10_000;
+const RECONNECT_WAIT_MS = 15_000;
 
 function refused(id: string, code: "not-shared" | "timeout"): ClientBrowserAnswer {
   return { id, ok: false, error: "", code };
 }
 
+function dropped(id: string): ClientBrowserAnswer {
+  return { id, ok: false, error: CHROME_DROPPED, code: "timeout" };
+}
+
+type SessionEnd = "ended" | "dropped";
+
 export class ClientBrowserHub implements ClientBrowser {
   readonly #presence = new Map<string, Presence>();
   readonly #pending = new Map<string, Pending>();
   readonly #deliver = new Set<Deliver>();
+  readonly #droppedUntil = new Map<string, number>();
   readonly #timing: { commandMs: number; presenceMs: number; reconnectMs: number };
   #order = 0;
 
@@ -62,7 +74,10 @@ export class ClientBrowserHub implements ClientBrowser {
   setPresence(memberId: string, sessionId: string, presence: ClientBrowserPresence): void {
     const current = this.#presence.get(sessionId);
     if (!presence.sharing || (current && current.memberId !== memberId)) this.sessionEnded(sessionId);
-    if (!presence.sharing) return;
+    if (!presence.sharing) {
+      this.#droppedUntil.delete(memberId);
+      return;
+    }
     const kept = this.#presence.get(sessionId);
     if (kept) clearTimeout(kept.expiry);
     const expiry = setTimeout(() => this.sessionEnded(sessionId), this.#timing.presenceMs);
@@ -74,41 +89,47 @@ export class ClientBrowserHub implements ClientBrowser {
       expiry,
       reconnecting: kept?.reconnecting ?? null,
     });
+    this.#droppedUntil.delete(memberId);
+    this.#flush(memberId, sessionId);
   }
 
   connectionLost(sessionId: string): void {
     const presence = this.#presence.get(sessionId);
     if (!presence || presence.reconnecting) return;
-    presence.reconnecting = setTimeout(() => this.sessionEnded(sessionId), this.#timing.reconnectMs);
+    presence.reconnecting = setTimeout(() => this.sessionEnded(sessionId, "dropped"), this.#timing.reconnectMs);
     presence.reconnecting.unref?.();
   }
 
   connectionBack(memberId: string, sessionId: string): void {
     const presence = this.#presence.get(sessionId);
-    if (!presence || presence.memberId !== memberId || !presence.reconnecting) return;
-    clearTimeout(presence.reconnecting);
+    if (!presence || presence.memberId !== memberId) return;
+    if (presence.reconnecting) clearTimeout(presence.reconnecting);
     presence.reconnecting = null;
-    for (const pending of this.#pending.values())
-      if (
-        pending.sessionId === sessionId &&
-        pending.undelivered &&
-        this.#send(memberId, sessionId, pending.undelivered)
-      )
-        pending.undelivered = null;
+    this.#flush(memberId, sessionId);
   }
 
-  sessionEnded(sessionId: string): void {
+  sessionEnded(sessionId: string, end: SessionEnd = "ended"): void {
     const presence = this.#presence.get(sessionId);
     if (presence) {
       clearTimeout(presence.expiry);
       if (presence.reconnecting) clearTimeout(presence.reconnecting);
+      if (end === "dropped") this.#droppedUntil.set(presence.memberId, Date.now() + this.#timing.presenceMs);
+      else this.#droppedUntil.delete(presence.memberId);
     }
     this.#presence.delete(sessionId);
     for (const [id, pending] of this.#pending)
       if (pending.sessionId === sessionId) {
         this.#pending.delete(id);
-        pending.answer(refused(id, "not-shared"));
+        pending.answer(end === "dropped" ? dropped(id) : refused(id, "not-shared"));
       }
+  }
+
+  dropped(memberId: string): boolean {
+    const until = this.#droppedUntil.get(memberId);
+    if (until === undefined) return false;
+    if (until > Date.now()) return true;
+    this.#droppedUntil.delete(memberId);
+    return false;
   }
 
   shares(sessionId: string): boolean {
@@ -149,6 +170,7 @@ export class ClientBrowserHub implements ClientBrowser {
         );
       }
       const { sessionId } = current;
+      let hold: ReturnType<typeof setTimeout> | undefined;
       return Effect.callback<ClientBrowserAnswer>((resume) => {
         const pending: Pending = {
           memberId,
@@ -158,18 +180,24 @@ export class ClientBrowserHub implements ClientBrowser {
         };
         this.#pending.set(event.id, pending);
         if (this.#send(memberId, sessionId, event)) return;
-        if (this.#presence.get(sessionId)?.reconnecting) {
-          pending.undelivered = event;
-          return;
-        }
-        this.#pending.delete(event.id);
-        resume(Effect.succeed(refused(event.id, "not-shared")));
+        pending.undelivered = event;
+        hold = setTimeout(() => {
+          if (!pending.undelivered || this.#pending.get(event.id) !== pending) return;
+          this.#pending.delete(event.id);
+          pending.answer(dropped(event.id));
+        }, this.#timing.reconnectMs);
+        hold.unref?.();
       }).pipe(
         Effect.timeoutOrElse({
           duration: this.#timing.commandMs,
           orElse: () => Effect.succeed(refused(event.id, "timeout")),
         }),
-        Effect.ensuring(Effect.sync(() => this.#pending.delete(event.id))),
+        Effect.ensuring(
+          Effect.sync(() => {
+            clearTimeout(hold);
+            this.#pending.delete(event.id);
+          }),
+        ),
         Effect.flatMap((answer) =>
           answer.ok
             ? Effect.succeed(answer.result)
@@ -197,6 +225,17 @@ export class ClientBrowserHub implements ClientBrowser {
     for (const [id, pending] of this.#pending) pending.answer(refused(id, "not-shared"));
     this.#pending.clear();
     this.#deliver.clear();
+  }
+
+  #flush(memberId: string, sessionId: string): void {
+    for (const pending of this.#pending.values())
+      if (
+        pending.memberId === memberId &&
+        pending.sessionId === sessionId &&
+        pending.undelivered &&
+        this.#send(memberId, sessionId, pending.undelivered)
+      )
+        pending.undelivered = null;
   }
 
   #send(memberId: string, sessionId: string, event: ClientBrowserCommandEvent): boolean {

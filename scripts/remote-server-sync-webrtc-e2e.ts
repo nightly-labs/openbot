@@ -18,6 +18,7 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CAPABILITIES_REQUIRED_CODE } from "@openbot/contracts/team-protocol/capability-session-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CLIENT_BROWSER_ROUTES } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { INLINE_FILE_BODY_MAX_BYTES } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
@@ -35,6 +36,7 @@ import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -42,6 +44,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
+import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/remote-server-sync-webrtc-e2e");
@@ -519,7 +522,7 @@ class LoopbackLink {
     this.host.emit("disconnected", peerId);
     const peer = this.peers.get(peerId);
     this.peers.delete(peerId);
-    if (peer) void Effect.runPromise(peer.dispose()).catch(() => undefined);
+    if (peer) void Effect.runPromise(peer.drop()).catch(() => undefined);
   }
 
   cut(): void {
@@ -661,6 +664,19 @@ const agentStore = new AgentStore(userData, join(root, "home"), database);
 const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
+class ObservedChromeHub extends ClientBrowserHub {
+  lost = 0;
+  readonly ends: string[] = [];
+  override connectionLost(sessionId: string): void {
+    if (this.shares(sessionId)) this.lost += 1;
+    super.connectionLost(sessionId);
+  }
+  override sessionEnded(sessionId: string, end?: Parameters<ClientBrowserHub["sessionEnded"]>[1]): void {
+    if (this.shares(sessionId)) this.ends.push(end ?? "ended");
+    super.sessionEnded(sessionId, end);
+  }
+}
+const chromeHub = new ObservedChromeHub({ commandMs: 8_000, presenceMs: 60_000, reconnectMs: 1_500 });
 let manager: Manager | undefined;
 let link: LoopbackLink | undefined;
 let clientTransport: InstanceType<typeof TeamWebRtcClientTransport> | undefined;
@@ -715,6 +731,7 @@ try {
         appVersion: APP_VERSION,
         channels: service.channels,
         agentCount: () => hostAgentCount,
+        clientBrowser: chromeHub,
       });
       const hostPort = await Effect.runPromise(server.start());
       const serverId = identity.serverId;
@@ -1354,6 +1371,95 @@ try {
     assert.ok(resets() - before >= 2, "The host forgot the second reset while it sent the first.");
     return { resets: resets() - before, channels: synced.length };
   });
+
+  await step(
+    "A WebRTC drop keeps the shared Chrome tabs, a long drop tells the agent that the connection dropped, and a revoke ends them at once",
+    async () => {
+      const ownerId = team.getOwnerMemberId();
+      assert.ok(ownerId, "The host has no owner.");
+      const tab = { id: "41", url: "https://example.com/", title: "Example", active: true };
+      const share = () =>
+        runCauseEffect(
+          transport.requestResponse(serverId, CLIENT_BROWSER_ROUTES.presence, {
+            method: "POST",
+            body: { sharing: true, tabs: [tab] },
+          }),
+        );
+      const sent: { sessionId: string; id: string }[] = [];
+      const stopRecording = chromeHub.subscribe((_memberId, sessionId, event) => {
+        sent.push({ sessionId, id: event.id });
+        return false;
+      });
+      const runTool = (tool: string, args: unknown) =>
+        Effect.runPromise(runClientBrowserTool(chromeHub, [ownerId], { id: agentId, name: "Agent" }, tool, args));
+      const textOf = (result: { contentItems: readonly { type: string; text?: string }[] }) =>
+        result.contentItems.map((item) => item.text ?? "").join("\n");
+      try {
+        await share();
+        const listed = withClientTabs({ success: true, contentItems: [] }, chromeHub, [ownerId]).contentItems[0];
+        const tabId = JSON.parse(listed?.type === "inputText" ? listed.text : "{}").chromeTabs?.[0]?.id;
+        assert.ok(typeof tabId === "string", "The shared tab is not listed.");
+
+        const lostBefore = chromeHub.lost;
+        const endsBefore = chromeHub.ends.length;
+        loopback.cut();
+        await until(client, () => (chromeHub.lost > lostBefore ? true : null));
+        assert.ok(chromeHub.tabs(ownerId) !== null, "A WebRTC drop ended the shared tabs at once.");
+        assert.equal(chromeHub.ends.length, endsBefore, "A WebRTC drop ended the shared tabs at once.");
+        const sentBefore = sent.length;
+        const held = runTool("snapshot", { tabId });
+        await until(client, () => sent[sentBefore] ?? null);
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        const tries = await until(client, () => {
+          const id = sent[sentBefore]?.id;
+          const attempts = sent.filter((attempt) => attempt.id === id);
+          return attempts.length >= 2 ? attempts : null;
+        });
+        const delivered = tries[tries.length - 1];
+        assert.ok(delivered);
+        const answered = chromeHub.resolve(ownerId, delivered.sessionId, {
+          id: delivered.id,
+          ok: true,
+          result: { text: "after the drop", image: null, tab: null },
+        });
+        const afterDrop = await held;
+        assert.ok(
+          answered && afterDrop.success,
+          `The held command did not run after the reconnect: ${textOf(afterDrop)}`,
+        );
+
+        loopback.cut();
+        await until(client, () => (chromeHub.tabs(ownerId) === null ? true : null));
+        const longDrop = await runTool("snapshot", { tabId });
+        assert.equal(chromeHub.ends.at(-1), "dropped", "A long WebRTC drop did not end as a drop.");
+        assert.ok(
+          !longDrop.success && textOf(longDrop).startsWith("The connection to the person's Chrome dropped"),
+          `A long WebRTC drop gave: ${textOf(longDrop)}`,
+        );
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await share();
+        assert.ok(chromeHub.tabs(ownerId) !== null, "The tabs did not come back after the long drop.");
+
+        const lostBeforeRevoke = chromeHub.lost;
+        loopback.cut();
+        await until(client, () => (chromeHub.lost > lostBeforeRevoke ? true : null));
+        await runCauseEffect(team.revokeSession(delivered.sessionId));
+        server?.refreshPresence();
+        const endedAtOnce = chromeHub.tabs(ownerId) === null && chromeHub.ends.at(-1) === "ended";
+        const afterRevoke = await runTool("snapshot", { tabId });
+        assert.ok(endedAtOnce, "A revoke during the wait did not end the shared tabs at once.");
+        assert.ok(
+          textOf(afterRevoke).startsWith("No Chrome tabs are shared in this turn"),
+          `A revoke during the wait gave: ${textOf(afterRevoke)}`,
+        );
+        return { heldAndSent: true, longDrop: "dropped", revokeEnded: true, sessionId: delivered.sessionId };
+      } finally {
+        stopRecording();
+      }
+    },
+  );
 
   report.passed = true;
 } finally {

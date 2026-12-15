@@ -23490,7 +23490,63 @@ try {
         !adaSharedAfterLogout,
       [summary(adaShared), hostSawAdaDrop, adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
     );
-    bobBack.socket.close();
+    const bobLongLost = clientBrowser.nextConnectionLost(bobId);
+    await socketClosed(bobBack.socket);
+    const hostSawLongDrop = await bobLongLost;
+    const endedAfterWait = await new Promise<boolean>((resolveEnded) => {
+      const deadline = setTimeout(() => resolveEnded(false), 5_000);
+      const poll = setInterval(() => {
+        if (clientBrowser.tabs(bobId) !== null) return;
+        clearTimeout(deadline);
+        clearInterval(poll);
+        resolveEnded(true);
+      }, 20);
+    });
+    const afterLongDrop = await runTool([bobId], "snapshot", { tabId: chromeTabId });
+    const listedBeforeSocket = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, tabs: [tab] },
+    });
+    const tabsBeforeSocket = clientBrowser.tabs(bobId) !== null;
+    const heldForSocket = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    const bobAgain = await openChromeSocket(bobToken, [CLIENT_BROWSER_CAPABILITY]);
+    const deliveredAfterSocket = await bobAgain.until(() => bobAgain.events.length === 1);
+    const answeredAfterSocket = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobAgain.events[0]?.id, ok: true, result: { text: "after the long drop", image: null, tab: null } },
+    });
+    const resultAfterSocket = await heldForSocket;
+    check(
+      "a drop longer than the wait tells the agent that the Chrome connection dropped, and a tab list that comes back before the event connection holds the command until it is back",
+      hostSawLongDrop &&
+        endedAfterWait &&
+        !afterLongDrop.success &&
+        text(afterLongDrop).startsWith("The connection to the person's Chrome dropped") &&
+        listedBeforeSocket.status === 200 &&
+        tabsBeforeSocket &&
+        bobAgain.ready &&
+        deliveredAfterSocket &&
+        isDeepStrictEqual(
+          bobAgain.events.map((event) => event.command),
+          [{ kind: "snapshot", tabId: "41" }],
+        ) &&
+        answeredAfterSocket.status === 200 &&
+        resultAfterSocket.success &&
+        text(resultAfterSocket) === "after the long drop",
+      [
+        hostSawLongDrop,
+        endedAfterWait,
+        afterLongDrop,
+        summary(listedBeforeSocket),
+        tabsBeforeSocket,
+        bobAgain.events,
+        summary(answeredAfterSocket),
+        resultAfterSocket,
+      ],
+    );
+    bobAgain.socket.close();
     adaSocket.socket.close();
     const closed = await new Promise<boolean>((resolveClosed) => {
       const deadline = setTimeout(() => resolveClosed(false), 5_000);

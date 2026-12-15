@@ -75,6 +75,7 @@ export const TEAM_STORE_FILE = "openbot-team-server-v2.json";
 export const LEGACY_TEAM_STORE_FILE = "openbot-team-server-v1.json";
 const INVITE_TTL_MS = 24 * 60 * 60 * 1_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1_000;
+const DROPPED_REMOTE_SESSION_MS = 30_000;
 
 export class TeamStoreError extends Schema.TaggedError<TeamStoreError>()("TeamStoreError", { message: Schema.String }) {
   constructor(message = "") {
@@ -196,6 +197,7 @@ export class TeamStore {
     string,
     { member: TeamMemberSummary; sessionId: string; createdAt: string; sessionExpiresAt: string }
   >();
+  readonly #droppedRemoteSessions = new Map<string, { member: TeamMemberSummary; until: number }>();
   #writeChain: Deferred.Deferred<void> | null = null;
   #unreadableFile = false;
   #readOnly = false;
@@ -925,6 +927,8 @@ export class TeamStore {
         this.#remoteSessions.delete(tokenHash);
         closed.push(session.sessionId);
       }
+      for (const [sessionId, dropped] of this.#droppedRemoteSessions)
+        if (activeRoles.get(dropped.member.id) !== dropped.member.role) this.#droppedRemoteSessions.delete(sessionId);
       yield* this.#persistEffect();
       return closed;
     },
@@ -973,6 +977,9 @@ export class TeamStore {
           this.#remoteSessions.delete(tokenHash);
           closed.push(session.sessionId);
         }
+        for (const [sessionId, dropped] of this.#droppedRemoteSessions)
+          if (dropped.member.id === previousOwnerId || dropped.member.id === joined?.id)
+            this.#droppedRemoteSessions.delete(sessionId);
       }
       return yield* this.#persistFileEffect().pipe(
         Effect.as(closed),
@@ -1009,6 +1016,7 @@ export class TeamStore {
           createdAt: new Date().toISOString(),
           disabled: false,
         };
+    this.#droppedRemoteSessions.delete(input.sessionId);
     this.#remoteSessions.set(hashToken(sessionToken), {
       member,
       sessionId: input.sessionId,
@@ -1018,10 +1026,28 @@ export class TeamStore {
     return { member: structuredClone(member), sessionToken, sessionExpiresAt };
   }
 
-  closeRemoteSession(sessionId: string): void {
+  closeRemoteSession(sessionId: string, dropped = false): void {
+    let member: TeamMemberSummary | null = null;
     for (const [tokenHash, session] of this.#remoteSessions) {
-      if (session.sessionId === sessionId) this.#remoteSessions.delete(tokenHash);
+      if (session.sessionId !== sessionId) continue;
+      member = session.member;
+      this.#remoteSessions.delete(tokenHash);
     }
+    const now = Date.now();
+    for (const [droppedId, entry] of this.#droppedRemoteSessions)
+      if (entry.until <= now) this.#droppedRemoteSessions.delete(droppedId);
+    if (dropped && member)
+      this.#droppedRemoteSessions.set(sessionId, { member, until: Date.now() + DROPPED_REMOTE_SESSION_MS });
+    else this.#droppedRemoteSessions.delete(sessionId);
+  }
+
+  remoteSessionAlive(sessionId: string): boolean {
+    for (const session of this.#remoteSessions.values())
+      if (session.sessionId === sessionId && Date.parse(session.sessionExpiresAt) > Date.now()) return true;
+    const dropped = this.#droppedRemoteSessions.get(sessionId);
+    if (dropped && dropped.until > Date.now()) return true;
+    this.#droppedRemoteSessions.delete(sessionId);
+    return false;
   }
 
   isStoredOwnerSession(sessionId: string): boolean {
