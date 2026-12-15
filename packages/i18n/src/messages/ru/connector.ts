@@ -517,6 +517,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "Код {code} · {number}",
   "connector.whatsapp.approve": "Одобрить",
   "connector.whatsapp.deny": "Отклонить",
+  "connector.whatsapp.deniedToast": "Запрос от {name} отклонён",
+  "connector.whatsapp.undo": "Отменить",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Откройте OpenBot доступ к отдельному хранилищу 1Password через сервисную учётную запись, чтобы агенты могли входить на сайты в браузере OpenBot.",

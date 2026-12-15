@@ -4,10 +4,12 @@ import type {
   WhatsAppAgentOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
+  WhatsAppPairingRequest,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { toast } from "@openbot/ui";
 import type { WhatsAppAgentSetupProps } from "@openbot/ui/features/settings/WhatsAppAgentPanel";
-import { WHATSAPP_LINK_IDLE } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
+import { WHATSAPP_LINK_IDLE, whatsAppRequestName } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
 import { currentText } from "@openbot/ui/text";
 import { createSignal, onCleanup, untrack } from "solid-js";
 import {
@@ -36,7 +38,7 @@ export type WhatsAppPort = Pick<
   | "setWhatsAppStatusReactions"
   | "setWhatsAppSenderReadOnly"
   | "setWhatsAppGroupEveryMessage"
->;
+> & { readonly pinned?: () => WhatsAppPort };
 
 export const whatsappPort = (): WhatsAppPort => window.openbot.messaging;
 
@@ -88,6 +90,10 @@ export function hostWhatsAppPort(
     setWhatsAppStatusReactions: (input) => call((api, id) => api.hostSetWhatsAppStatusReactions(input, id)),
     setWhatsAppSenderReadOnly: (input) => call((api, id) => api.hostSetWhatsAppSenderReadOnly(input, id)),
     setWhatsAppGroupEveryMessage: (input) => call((api, id) => api.hostSetWhatsAppGroupEveryMessage(input, id)),
+    pinned: () => {
+      const id = serverId();
+      return hostWhatsAppPort(() => id, host);
+    },
   };
 }
 
@@ -170,6 +176,28 @@ export function createWhatsAppConnector(
   };
   const run = (action: () => Promise<unknown>, track?: ConnectorAnalyticsAction) =>
     actions.run(action, { settled: reload, ...(track ? { track } : {}) });
+  const allowDenied = (target: WhatsAppPort, workspaceId: string, request: WhatsAppPairingRequest) =>
+    void target
+      .addWhatsAppSender({ workspaceId, sender: { kind: "contact", id: request.senderId, name: request.name } })
+      .then(() => {
+        if (!actions.disposed()) reload();
+      })
+      .catch(actions.report);
+  const answerRequest = (workspaceId: string, request: WhatsAppPairingRequest, approve: boolean) => {
+    const current = untrack(port);
+    const target = current.pinned?.() ?? current;
+    actions.run(() => target.answerWhatsAppRequest({ workspaceId, code: request.code, approve }), {
+      settled: reload,
+      done: () => {
+        if (approve) return;
+        const { t } = currentText();
+        toast(t("connector.whatsapp.deniedToast", { name: whatsAppRequestName(request) }), {
+          id: `whatsapp-denied:${request.code}`,
+          action: { label: t("connector.whatsapp.undo"), onClick: () => allowDenied(target, workspaceId, request) },
+        });
+      },
+    });
+  };
 
   let links = 0;
   let linkStarted = false;
@@ -323,8 +351,7 @@ export function createWhatsAppConnector(
           run(() => port().setWhatsAppSenderReadOnly({ workspaceId, senderId, readOnly })),
         onSetGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
           run(() => port().setWhatsAppGroupEveryMessage({ workspaceId, groupId, everyMessage })),
-        onAnswerRequest: (workspaceId, code, approve) =>
-          run(() => port().answerWhatsAppRequest({ workspaceId, code, approve })),
+        onAnswerRequest: answerRequest,
       },
     },
   };

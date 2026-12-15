@@ -1248,6 +1248,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "รหัส {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "อนุมัติ",
   "mobile.server.connectors.whatsapp.deny": "ปฏิเสธ",
+  "mobile.server.connectors.whatsapp.denied": "ปฏิเสธคำขอของ {name} แล้ว",
+  "mobile.server.connectors.whatsapp.undo": "เลิกทำ",
   "mobile.server.settings.providers": "ผู้ให้บริการ",
   "mobile.server.settings.providersConnected": { other: "เชื่อมต่อแล้ว {count}" },
   "mobile.server.providers.description": "ผู้ให้บริการ AI ของคอมพิวเตอร์ที่รันเซิร์ฟเวอร์นี้",

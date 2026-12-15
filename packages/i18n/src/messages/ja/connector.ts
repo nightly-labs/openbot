@@ -481,6 +481,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "コード {code} · {number}",
   "connector.whatsapp.approve": "承認",
   "connector.whatsapp.deny": "拒否",
+  "connector.whatsapp.deniedToast": "{name} のリクエストを拒否しました",
+  "connector.whatsapp.undo": "元に戻す",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "専用の 1Password 保管庫をサービスアカウント経由で OpenBot と共有すると、エージェントが OpenBot のブラウザーでサイトにサインインできます。",

@@ -473,6 +473,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "קוד {code} · {number}",
   "connector.whatsapp.approve": "אישור",
   "connector.whatsapp.deny": "דחייה",
+  "connector.whatsapp.deniedToast": "הבקשה של {name} נדחתה",
+  "connector.whatsapp.undo": "ביטול",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "אפשר לשתף עם OpenBot כספת ייעודית של 1Password דרך חשבון שירות, כדי שסוכנים יוכלו להתחבר לאתרים בדפדפן של OpenBot.",

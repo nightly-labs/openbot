@@ -1236,6 +1236,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "Codice {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Approva",
   "mobile.server.connectors.whatsapp.deny": "Rifiuta",
+  "mobile.server.connectors.whatsapp.denied": "Richiesta di {name} rifiutata",
+  "mobile.server.connectors.whatsapp.undo": "Annulla",
   "mobile.server.settings.providers": "Provider",
   "mobile.server.settings.providersConnected": { one: "{count} connesso", other: "{count} connessi" },
   "mobile.server.providers.description": "I provider di IA del computer su cui gira questo server.",

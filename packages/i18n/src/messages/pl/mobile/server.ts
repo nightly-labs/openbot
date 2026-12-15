@@ -1343,6 +1343,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Zatwierdź",
   "mobile.server.connectors.whatsapp.deny": "Odrzuć",
+  "mobile.server.connectors.whatsapp.denied": "Odrzucono prośbę od {name}",
+  "mobile.server.connectors.whatsapp.undo": "Cofnij",
   "mobile.server.settings.providers": "Dostawcy",
   "mobile.server.settings.providersConnected": {
     one: "{count} połączony",

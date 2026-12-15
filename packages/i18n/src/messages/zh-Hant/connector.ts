@@ -443,6 +443,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "程式碼 {code} · {number}",
   "connector.whatsapp.approve": "批准",
   "connector.whatsapp.deny": "拒絕",
+  "connector.whatsapp.deniedToast": "已拒絕 {name} 的請求",
+  "connector.whatsapp.undo": "撤銷",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "透過服務帳戶與 OpenBot 共享一個專用的 1Password 保管庫，讓助手可以在 OpenBot 瀏覽器中登入網站。",

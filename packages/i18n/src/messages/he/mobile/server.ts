@@ -1376,6 +1376,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "קוד {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "אישור",
   "mobile.server.connectors.whatsapp.deny": "דחייה",
+  "mobile.server.connectors.whatsapp.denied": "הבקשה של {name} נדחתה",
+  "mobile.server.connectors.whatsapp.undo": "ביטול",
   "mobile.server.settings.providers": "ספקים",
   "mobile.server.settings.providersConnected": { one: "אחד מחובר", two: "שניים מחוברים", other: "{count} מחוברים" },
   "mobile.server.providers.description": "ספקי ה-AI של המחשב שמריץ את השרת הזה.",

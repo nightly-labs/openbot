@@ -440,6 +440,8 @@ export const messages = {
   "connector.whatsapp.requestDetail": "代码 {code} · {number}",
   "connector.whatsapp.approve": "批准",
   "connector.whatsapp.deny": "拒绝",
+  "connector.whatsapp.deniedToast": "已拒绝 {name} 的请求",
+  "connector.whatsapp.undo": "撤销",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "通过服务账户与 OpenBot 共享一个专用的 1Password 保管库，让助手可以在 OpenBot 浏览器中登录网站。",

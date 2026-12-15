@@ -1532,6 +1532,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.requestDetail": "الرمز {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "موافقة",
   "mobile.server.connectors.whatsapp.deny": "رفض",
+  "mobile.server.connectors.whatsapp.denied": "تم رفض طلب {name}",
+  "mobile.server.connectors.whatsapp.undo": "تراجع",
   "mobile.server.settings.providers": "المزوّدون",
   "mobile.server.settings.providersConnected": {
     zero: "لا مزوّدين متصلين",

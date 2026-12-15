@@ -1338,6 +1338,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Approve",
   "mobile.server.connectors.whatsapp.deny": "Deny",
+  "mobile.server.connectors.whatsapp.denied": "Request from {name} denied",
+  "mobile.server.connectors.whatsapp.undo": "Undo",
   "mobile.server.settings.providers": "Providers",
   "mobile.server.settings.providersConnected": { one: "{count} connected", other: "{count} connected" },
   "mobile.server.providers.description": "The AI providers of the computer that runs this server.",
