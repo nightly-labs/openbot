@@ -12,6 +12,7 @@ import {
   isStorageGb,
   isStripeCheckoutUrl,
 } from "./billing";
+import { parseConfiguredServer } from "./configured-server";
 import { INPUT_LIMITS } from "./input-limits";
 import type { ConversationMessage } from "./ipc-conversation-messages";
 import type { MachineMetrics } from "./ipc-machine-resources";
@@ -136,6 +137,7 @@ export interface HostedServerSummary {
   createdAt: string;
   updatedAt: string;
   storageGb?: number;
+  deliveryPending?: boolean;
   restoring?: boolean;
   movingTo?: BillingPlanId;
   dataKeptUntil?: number | null;
@@ -209,6 +211,7 @@ export function parseHostedServerSummary(value: unknown): HostedServerSummary | 
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     ...(isStorageGb(value.storageGb) ? { storageGb: value.storageGb } : {}),
+    ...(value.deliveryPending === true ? { deliveryPending: true } : {}),
     ...(value.restoring === true ? { restoring: true } : {}),
     ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),
     ...(isTimestamp(value.dataKeptUntil) ? { dataKeptUntil: value.dataKeptUntil } : {}),
@@ -296,6 +299,7 @@ export const HOSTED_SERVER_ENTRY_POINTS = [
 export type HostedServerEntryPoint = (typeof HOSTED_SERVER_ENTRY_POINTS)[number];
 
 export interface CreateHostedServerInput {
+  configuration?: string;
   name: string;
   plan: BillingPlanId;
   interval: BillingInterval;
@@ -359,6 +363,17 @@ export function parseCreateHostedServerInput(value: unknown): CreateHostedServer
     const license = parseLicenseOrder(value.license);
     if (!license) return null;
     input.license = license;
+  }
+  if (value.configuration !== undefined) {
+    if (
+      !isString(value.configuration) ||
+      input.plan !== "pro" ||
+      input.interval !== "month" ||
+      input.license ||
+      parseConfiguredServer(value.configuration)?.currency !== input.currency
+    )
+      return null;
+    input.configuration = value.configuration;
   }
   if (value.earlyStart === true) input.earlyStart = true;
   return input;

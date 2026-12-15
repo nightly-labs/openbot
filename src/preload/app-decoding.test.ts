@@ -34,6 +34,7 @@ import {
   decodeDetectedModelServers,
   decodeDiscoverModelsResult,
   decodeHostedServer,
+  decodeHostedServerLatency,
   decodeInstalledFonts,
   decodeMobileConnectedDevices,
   decodeMobileConnectTicket,
@@ -117,6 +118,9 @@ const voiceServer = {
 };
 
 const valid: [string, (value: unknown) => unknown, unknown][] = [
+  ["server latency null", decodeHostedServerLatency, null],
+  ["server latency 1", decodeHostedServerLatency, 1],
+  ["server latency 6000", decodeHostedServerLatency, 6000],
   ["an opened custom server checkout", decodeCustomServerCheckoutResult, { opened: true }],
   ["a custom server checkout with no link", decodeCustomServerCheckoutResult, { opened: false }],
   [
@@ -441,6 +445,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
 ];
 
 const malformed: [string, (value: unknown) => unknown, unknown][] = [
+  ["server latency 0", decodeHostedServerLatency, 0],
+  ["server latency 1.5", decodeHostedServerLatency, 1.5],
+  ["server latency 6001", decodeHostedServerLatency, 6001],
+  ["server latency 10", decodeHostedServerLatency, "10"],
+  ["server latency Number.NaN", decodeHostedServerLatency, Number.NaN],
   ["a custom server checkout without a result", decodeCustomServerCheckoutResult, {}],
   ["a custom server checkout with a text result", decodeCustomServerCheckoutResult, { opened: "yes" }],
   [

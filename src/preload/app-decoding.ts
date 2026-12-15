@@ -912,6 +912,11 @@ export function decodeServerClaim(value: unknown): ServerClaim {
   return claim;
 }
 
+export function decodeHostedServerLatency(value: unknown): number | null {
+  if (value === null || (isNumber(value) && Number.isSafeInteger(value) && value >= 1 && value <= 6000)) return value;
+  throw new Error("Invalid server latency.");
+}
+
 export function decodeHostedServerCatalog(value: unknown): HostedServerCatalog {
   const catalog = parseHostedServerCatalog(value);
   if (!catalog) throw new Error("Invalid hosted server plans response.");

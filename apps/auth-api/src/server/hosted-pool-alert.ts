@@ -4,7 +4,7 @@ import type { BoatFetch } from "./boat-client";
 const SEND_TIMEOUT_MS = 10_000;
 let warnedBadUrl = false;
 
-export type HostedPoolAlert = (text: string) => Effect.Effect<void>;
+export type HostedPoolAlert = (text: string, mentionRoleId?: string) => Effect.Effect<void>;
 
 export function createHostedPoolAlert(webhookUrl: string | undefined, fetch: BoatFetch): HostedPoolAlert | null {
   const value = webhookUrl?.trim();
@@ -16,13 +16,16 @@ export function createHostedPoolAlert(webhookUrl: string | undefined, fetch: Boa
     return null;
   }
   const target = url.href;
-  return (text) =>
+  return (text, mentionRoleId) =>
     Effect.tryPromise({
       try: (signal) =>
         fetch(target, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+          body: JSON.stringify({
+            content: mentionRoleId ? `<@&${mentionRoleId}> ${text}` : text,
+            allowed_mentions: mentionRoleId ? { parse: [], roles: [mentionRoleId] } : { parse: [] },
+          }),
           signal: AbortSignal.any([signal, AbortSignal.timeout(SEND_TIMEOUT_MS)]),
         }),
       catch: () => "network",
