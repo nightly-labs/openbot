@@ -67,25 +67,23 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
 
   const permissions = () => state()?.permissions ?? [];
 
-  async function loadState(): Promise<ComputerUseState | null> {
-    if (loading()) return null;
+  async function loadState(): Promise<void> {
+    if (loading()) return;
     setLoading(true);
     setError(null);
     try {
       const next = await computerUsePort().computerUse.getState();
-      if (disposed) return null;
+      if (disposed) return;
       setState(next);
-      return next;
+      markStillMissing(next);
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.check")));
-      return null;
     } finally {
       if (!disposed) setLoading(false);
     }
   }
 
-  function markStillMissing(next: ComputerUseState | null): void {
-    if (!next) return;
+  function markStillMissing(next: ComputerUseState): void {
     const attempts = grantAttempts();
     const missing =
       next.status === "permissions-required"
@@ -96,15 +94,15 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
 
   async function openPermission(permission: MacPermissionId): Promise<void> {
     if (busyPermission()) return;
-    const granting = !permissions().some((entry) => entry.id === permission && entry.granted);
+    if (!permissions().some((entry) => entry.id === permission && entry.granted)) {
+      setGrantAttempts((attempts) => new Set(attempts).add(permission));
+    }
     setBusyPermission(permission);
     setError(null);
     desktopAnalytics.track("computer_use_action", { action: "permission_opened", permission });
     try {
       const next = await computerUsePort().computerUse.openPermissionPane(permission);
-      if (disposed) return;
-      setState(next);
-      if (granting) setGrantAttempts((attempts) => new Set(attempts).add(permission));
+      if (!disposed) setState(next);
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.openSettings")));
     } finally {
@@ -127,7 +125,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   }
 
   const recheckOnReturn = () => {
-    if (showPermissions()) void loadState().then(markStillMissing);
+    if (showPermissions()) void loadState();
   };
   window.addEventListener("focus", recheckOnReturn);
 
