@@ -1675,6 +1675,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-empty-answer-e2e.ts
 
+      - name: Check the OpenRouter speed tiers
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun scripts/openrouter-speed-e2e.ts
+
       - name: Check the suggested next message of Pi agents
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun scripts/pi-prompt-suggestion-e2e.ts
@@ -1776,6 +1780,7 @@ jobs:
             .openbot-build/pi-steer-e2e/
             .openbot-build/pi-step-note-e2e/
             .openbot-build/pi-empty-answer-e2e/
+            .openbot-build/openrouter-speed-e2e/
             .openbot-build/pi-prompt-suggestion-e2e/
             .openbot-build/acp-prompt-suggestion-e2e/
             .openbot-build/pi-idle-release-e2e/

@@ -2423,6 +2423,29 @@ Pi unchanged. The catalog drops the aliases that start with `~`, such as
 `provider-model-options.ts`) and marks the `:free` models as free. A 402 means the account has no
 credits. Peers see OpenRouter from v8, as Inception.
 
+### OpenRouter speed tiers
+
+Some OpenRouter models have faster endpoints that cost more per token. A request selects one with
+`service_tier`: `fast` (OpenRouter's `priority` endpoints) or `ultrafast`. When the faster endpoint
+cannot serve the request, OpenRouter falls back to a slower tier and bills the tier that served it.
+OpenRouter's per-model endpoint list is the only list that names the tier of an endpoint, and it has
+no bulk filter. `openrouter-service-tiers.ts` reads the public ZDR endpoint list
+(`https://openrouter.ai/api/v1/endpoints/zdr`) in one request, with no key and no user data. It keeps
+the result for one hour, waits at most 5 s, and keeps the last result when the read fails; it reads
+again after 5 minutes. Only one read runs at a time, and it skips an entry that it cannot decode. It reads
+the list while Pi lists the models, also when the runtime lists the models again while it runs (`relistWhileRunning`), so a failed read does not stay until the next start. A model gets `serviceTiers` `fast`, and also `ultrafast` when it
+has one, only when it has a `priority` endpoint in that list. A model whose fast endpoint is not in
+that list shows no speed. The catalog maps them with `serviceTierFields`, so the desktop, web and mobile
+pickers and `agent-speed-v1` show Speed as for Codex and Claude, with no protocol change.
+
+The drain scheduler sends `serviceTier` in each OpenRouter `turn/start`: `fast`, `ultrafast`, or `null`
+for the standard speed, a model with no tiers, or a model that is not in the list. `PiAgentClient` writes the tier to a
+`service-tier` file in the key extension folder of the thread, or removes the file for `null`. The
+OpenRouter key extension reads that file in `before_provider_request` for each request and adds
+`service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
+support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
+request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
+
 ## Muse
 
 Muse uses the official `@muse-code/sdk` to run `muse serve` over MSP. The SDK is pinned to `1.4.2`;

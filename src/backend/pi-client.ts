@@ -48,9 +48,10 @@ import {
   redactMcpValues,
 } from "./mcp-redaction";
 import type { CustomProviderSource } from "./opencode-config";
+import type { ModelServiceTiers } from "./openrouter-service-tiers";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
-import { createPiKeyExtension } from "./pi-key-providers";
+import { createPiKeyExtension, writePiServiceTier } from "./pi-key-providers";
 import {
   createPiMcpExtension,
   PI_PREPARED_COMPACTION_COMMAND,
@@ -204,6 +205,7 @@ export interface PiProviderOptions {
   confine?: (target: SpawnTarget) => SpawnTarget;
   extraEnv?: () => Record<string, string>;
   keyProvider?: { id: KeyOnlyProviderId; apiKey: () => string | null };
+  serviceTiers?: () => Effect.Effect<ModelServiceTiers>;
   customEndpoints?: CustomProviderSource;
   providerStateDirectory?: string;
   profileGeneration?: boolean;
@@ -608,7 +610,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       )
         rpc.send({ type: "extension_ui_response", id: record.id, cancelled: true });
     });
-    return yield* Effect.acquireUseRelease(
+    const listing = Effect.acquireUseRelease(
       Effect.gen({ self: this }, function* () {
         const keyExtension = yield* this.#keyExtension();
         yield* providerSync(() =>
@@ -638,6 +640,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
             const preferred = thinkingLevel === "off" ? "none" : thinkingLevel;
             const defaultLevel = preferred && levels.includes(preferred) ? preferred : levels[0];
             models.push({
+              id,
               model: encodedModelId(keyProvider ? "" : `${provider}/`, id),
               displayName: getString(model, "name") ?? id,
               ...(defaultLevel === undefined ? {} : { defaultReasoningEffort: defaultLevel }),
@@ -652,6 +655,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           .stop()
           .pipe(Effect.ensuring(keyExtension ? keyExtension.close().pipe(Effect.orDie) : Effect.void), Effect.orDie),
     );
+    const [models, serviceTiers] = yield* Effect.all(
+      [listing, this.options.serviceTiers?.() ?? Effect.succeed<ModelServiceTiers>(new Map())],
+      { concurrency: "unbounded" },
+    );
+    return models.map(({ id, ...model }) => {
+      const tiers = serviceTiers.get(id);
+      return tiers ? { ...model, serviceTiers: tiers } : model;
+    });
   });
 
   readonly #refreshCatalog = Effect.fn("PiAgentClient.refreshCatalog")(function* (this: PiAgentClient) {
@@ -993,6 +1004,17 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       if (!selection) return yield* providerFailure(new Error(sourceText("error.provider.piModelInvalid")));
       yield* thread.rpc.request({ type: "set_model", ...selection });
     }
+    if (this.options.serviceTiers && thread.keyExtension && isRecord(params) && "serviceTier" in params)
+      yield* writePiServiceTier(thread.keyExtension.path, params.serviceTier).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Pi could not save the speed of the turn.", {
+              provider: this.provider,
+              error: this.#redact(String(failure)),
+            }),
+          ),
+        ),
+      );
     const effort = getString(params, "effort") ?? getString(params, "reasoningEffort");
     if (effort) yield* thread.rpc.request({ type: "set_thinking_level", level: effort === "none" ? "off" : effort });
   });
