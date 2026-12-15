@@ -1,6 +1,6 @@
 import type { FileAction, FilePreview } from "@openbot/contracts/ipc";
 import { useText } from "@openbot/ui/text";
-import { createSignal, Loading, lazy, onCleanup } from "solid-js";
+import { createSignal, flush, Loading, lazy, onCleanup } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { usePlatform } from "../../platform";
 import { releaseFilePreviewPage } from "../conversation/conversation-port";
@@ -15,6 +15,7 @@ const VIEWER_WIDTH = 4000;
 export interface DashboardSharedFile {
   path: string;
   preview: FilePreview;
+  origin: HTMLElement | undefined;
 }
 
 export function createDashboardSharedFile(serverId: () => string, files: () => DashboardSharedFiles | undefined) {
@@ -28,13 +29,17 @@ export function createDashboardSharedFile(serverId: () => string, files: () => D
 
   const close = () => {
     generation += 1;
+    const origin = shown()?.origin;
     show(null);
+    flush();
+    if (origin?.isConnected) origin.focus({ preventScroll: true });
   };
 
   const open = (path: string) => {
     const shared = files();
     if (!shared) return;
     const server = serverId();
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     const current = ++generation;
     void shared.calls.previewSharedFile({ path }, server).then(
       (preview) => {
@@ -42,7 +47,7 @@ export function createDashboardSharedFile(serverId: () => string, files: () => D
           releaseFilePreviewPage(preview.pageUrl);
           return;
         }
-        show({ path, preview });
+        show({ path, preview, origin: shown()?.origin ?? focused });
       },
       (error: unknown) => {
         if (current !== generation) return;
@@ -68,7 +73,9 @@ export function DashboardSharedFileViewer(props: {
   const { t, errorMessage } = useText();
   const platform = usePlatform();
   const onKeyDown = (event: KeyboardEvent) => {
-    if (escapeClosesViewer(event)) props.onClose();
+    if (!escapeClosesViewer(event)) return;
+    event.preventDefault();
+    props.onClose();
   };
   document.addEventListener("keydown", onKeyDown);
   onCleanup(() => document.removeEventListener("keydown", onKeyDown));
