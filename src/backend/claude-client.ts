@@ -288,6 +288,12 @@ const claudeFlagSettings = Effect.fn("claudeFlagSettings")(function* (
   return { settings, firstPartyApi, customApiHost: customClaudeApiHost(environmentValue("ANTHROPIC_BASE_URL")) };
 });
 
+function settingsBaseUrl(settings: DynamicRecord): string | undefined {
+  return isDynamicRecord(settings.env) && isString(settings.env.ANTHROPIC_BASE_URL)
+    ? settings.env.ANTHROPIC_BASE_URL
+    : undefined;
+}
+
 function customClaudeApiHost(baseUrl: string | undefined): string | null {
   const host = URL.parse(baseUrl?.trim() ?? "")?.hostname;
   return host && host !== "api.anthropic.com" ? host : null;
@@ -450,6 +456,7 @@ interface ThreadRuntime {
   id: string;
   firstPartyApi: boolean;
   customApiHost: string | null;
+  accountSetsApiHost: boolean;
   usageCounterId: string;
   usageCost: number;
   resumedUsage: boolean;
@@ -1673,13 +1680,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const openBotEnvironment = this.#environment(false);
     const environment = { ...claudeEnvironment(this.#cli), ...openBotEnvironment };
     const settings = yield* readClaudeSettingsFile(join(this.#configDirectory(), "settings.json"));
-    const settingsBaseUrl =
-      isDynamicRecord(settings.env) && isString(settings.env.ANTHROPIC_BASE_URL)
-        ? settings.env.ANTHROPIC_BASE_URL
-        : undefined;
     const openBotReplacesSettings = !this.#userSetup() && Boolean(openBotEnvironment.ANTHROPIC_BASE_URL);
     return customClaudeApiHost(
-      openBotReplacesSettings ? environment.ANTHROPIC_BASE_URL : (settingsBaseUrl ?? environment.ANTHROPIC_BASE_URL),
+      openBotReplacesSettings
+        ? environment.ANTHROPIC_BASE_URL
+        : (settingsBaseUrl(settings) ?? environment.ANTHROPIC_BASE_URL),
     );
   });
 
@@ -2189,6 +2194,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       id: threadId,
       firstPartyApi,
       customApiHost,
+      accountSetsApiHost:
+        customApiHost !== null && customApiHost === customClaudeApiHost(settingsBaseUrl(userSettingsFile)),
       usageCounterId: randomUUID(),
       usageCost: 0,
       resumedUsage: resume,
@@ -3697,10 +3704,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const apiKey = this.#usesApiKey();
       const message =
         runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
-          ? sourceText("error.provider.claudeCustomEndpointAccountBilling", {
-              host: runtime.customApiHost,
-              detail: String(error),
-            })
+          ? sourceText(
+              runtime.accountSetsApiHost
+                ? "error.provider.claudeCustomEndpointAccountBilling"
+                : "error.provider.claudeCustomEndpointBilling",
+              { host: runtime.customApiHost, detail: String(error) },
+            )
           : claudeTurnError(
               error,
               apiKey,
