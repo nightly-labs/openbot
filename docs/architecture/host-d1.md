@@ -1414,10 +1414,9 @@ database with the same read kind. In `write` mode, a read that uses the request 
 `HOST_DB` request session, which can be a `HOST_DB` replica in a `GET` request. These reads decide
 no write. No read joins a host table with a main-only table.
 
-The owner hosts read of `#ownerHostsChanged` (from `licenseChanged`) decides a write: for each host
-it finds, `#hostChanged` invalidates the host state and can queue a retry. So in `write` mode it
-reads the `HOST_DB` primary with `hostTruthPrimary`, as the other reads that decide a write do.
-Without the option it reads `dependencies.database` as before.
+Before 2026-12-15, `licenseChanged` read the owner hosts to invalidate their host state. No copy
+that a reader uses has license or plan data now, so `licenseChanged` and `planChanged` invalidate
+no host state, and this read is gone.
 
 These reads read only host tables and have their own replica and primary steps. In `write` mode
 they read `HOST_DB`:
@@ -1697,7 +1696,7 @@ In `write` mode:
   `issueWatchTicket`, `issueSlackRoute`, `validateSlackRoute`, `issueWebhookRoute`,
   `validateWebhookRoute` and the first chat read of `validateTelegramRoute` already used `hosts`
   with the option; `test:host-d1-write-host-reads` checks them with the option set.
-  `#ownerHostsChanged` uses `hostTruthPrimary`. This step only makes the gate set the option. A new
+  This step only makes the gate set the option. A new
   scan of the reads of `remote-control-plane.ts` found two more host reads on the main D1, the host
   lists below.
 - `listHosts` and `listHostsWithTransfers` read the host rows on the `HOST_DB` primary, and the

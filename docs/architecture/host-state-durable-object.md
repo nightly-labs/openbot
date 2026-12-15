@@ -92,8 +92,8 @@ shows a license change at once.
 - A session copy is used only when its `session_host_id` and `host_id` are the host of the object.
 - The sign-in check: a copy with `auth_live = 1` is live when the session has no sign-in hash, or
   when the copy is less than 60 s old. Else one replica query on `auth_sessions` checks it. A revoked sign-in is refused within 60 s.
-- A listing copy is old when a `current_period_end` in it is in (`checked_at`, now]. So a `past_due`
-  license or plan loses its entitlement on time.
+- Before 2026-12-15, a listing copy was old when a `current_period_end` in it was in (`checked_at`,
+  now]. The host list now reads D1, so a `past_due` license or plan loses its entitlement on time.
 - Each session claim names its host, so a read needs no lookup to find the object.
 
 Change paths that invalidate:
@@ -102,7 +102,7 @@ Change paths that invalidate:
 | --- | --- |
 | 1 | `registerHost` (metadata and rotation), `revokeHostCredential`, `handOverHostKey`, `setHostLogo`, `changeMembership`, `acceptOwnerTransfer`, `deleteHost`, `issueHostTicket` (`signal_home = NULL`), `#storeSignalHome` |
 | 2 | `acceptInvite`, `joinByCompanySignIn`, `changeMembership`, `endSession`, `endUserSessions` (each host of the ended sessions) |
-| 3 | `planChanged`, `licenseChanged` (each host of the owner) |
+| 3 | None since 2026-12-15. Before, `planChanged` and `licenseChanged` (each host of the owner). No copy that a reader uses has license or plan data |
 
 `startSession` ends only expired sessions and inserts a new one, so it needs no invalidation.
 `hidden_at` changes do not change a copy.
@@ -128,8 +128,8 @@ reaches Signal within about 2 min: 60 s backoff and one cron period.
 | Key rotation, credential revoke, key handover, epoch bump | At once | 60 s (outbox retry) |
 | Session end, member removed or added | At once | 60 s (outbox retry) |
 | Sign-in session revoked | Within 60 s | 60 s (sign-in recheck) |
-| Plan or license change through Stripe sync | At once | 60 s (outbox retry) |
-| `past_due` period end | At once (period-end rule) | — |
+| Plan or license change through Stripe sync | At once (the host list reads D1) | — |
+| `past_due` period end | At once (the host list reads D1) | — |
 | Custom member limit written directly in D1, some hosted server state changes | After the recheck | 10 min plus the replica lag, display only |
 
 The last row has no invalidation hook: `server_member_limits` is written only by operator scripts,

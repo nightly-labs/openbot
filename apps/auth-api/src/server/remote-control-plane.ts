@@ -4850,7 +4850,6 @@ export class RemoteControlPlane {
 
   readonly planChanged = Effect.fn("RemoteControlPlane.planChanged")(
     function* (this: RemoteControlPlane, hostId: string): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
-      yield* this.#hostChanged(hostId, false, "all", "notified-by-caller");
       yield* this.#activeMembersChanged(hostId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4861,7 +4860,6 @@ export class RemoteControlPlane {
       this: RemoteControlPlane,
       ownerUserId: string,
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
-      yield* this.#ownerHostsChanged(ownerUserId);
       yield* this.#serversChanged(
         `SELECT DISTINCT m.user_id FROM remote_memberships m JOIN remote_hosts h ON h.host_id = m.host_id
           WHERE h.owner_user_id = ? AND m.status = 'active'`,
@@ -7281,28 +7279,6 @@ export class RemoteControlPlane {
       const copy = sessionCopy(claims);
       return copy !== undefined && live.has(copy.value.session_id);
     });
-  });
-
-  readonly #ownerHostsChanged = Effect.fn("RemoteControlPlane.ownerHostsChanged")(function* (
-    this: RemoteControlPlane,
-    ownerUserId: string,
-  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    if (!dependencies.hostState) return;
-    const owned = yield* remoteCall(() =>
-      hostTruthPrimary(dependencies, dependencies.database)
-        .prepare("SELECT host_id FROM remote_hosts WHERE owner_user_id = ?")
-        .bind(ownerUserId)
-        .all<{ host_id: string }>(),
-    );
-    yield* Effect.forEach(
-      owned.results ?? [],
-      (host) => this.#hostChanged(host.host_id, false, "all", "notified-by-caller"),
-      {
-        concurrency: "unbounded",
-        discard: true,
-      },
-    );
   });
 
   readonly #hostTruthChanged = Effect.fn("RemoteControlPlane.hostTruthChanged")(function* (
