@@ -175,7 +175,7 @@ async function checkReadRepliesTurnedOn(page: Page) {
     (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 1,
   );
   if (readRepliesBefore !== false) return;
-  await readRepliesSwitch.click();
+  await page.getByRole("tabpanel").getByText(t("settings.voice.speech.readReplies.title"), { exact: true }).click();
   const turnedOff = await waitFor(
     () => readReplies(page),
     (value) => !value,
@@ -494,6 +494,8 @@ try {
     afterEdit?.routes.dictation === false && afterEdit.routes.speech && afterEdit.hasApiKey,
     afterEdit,
   );
+  if (readRepliesBefore === false)
+    check("an Edit that keeps Spoken replies on keeps Read replies aloud off", !(await readReplies(page)));
   const summaryAfterEdit = (await serverSection(page).innerText()).replace(/\s+/gu, " ");
   check(
     "the Voice tab no longer shows server dictation",
