@@ -301,6 +301,8 @@ export const messages = {
   "routine.webhook.relayOffline": "המארח לא מחובר. בקשות לנקודת הקצה הזו ייכשלו עד שיתחבר.",
   "routine.webhook.hostRemoved":
     "ה-OpenBot הזה הוסר מהחשבון שלך, ולכן נקודת הקצה הזו הפסיקה לעבוד. יש לחבר אותו שוב כדי לקבל נקודת קצה חדשה ולמסור אותה לשולח.",
+  "routine.webhook.secretUnreadable":
+    "OpenBot לא יכול לקרוא את סוד החתימה של השגרה הזו, ולכן הוא דוחה כל בקשה. יש ליצור את הסוד מחדש ולמסור את הסוד החדש לשולח.",
   "routine.webhook.connectAgain": "חיבור מחדש",
   "routine.webhook.connectAgainFailed": "לא ניתן לחבר שוב את ה-OpenBot הזה. יש לנסות שוב.",
   "routine.webhook.events": "אירועים",

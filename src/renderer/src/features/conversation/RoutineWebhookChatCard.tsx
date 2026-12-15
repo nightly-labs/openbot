@@ -215,6 +215,7 @@ export function RoutineWebhookChatCard(props: RoutineWebhookChatCardProps) {
       }}
       onUseSenderSecret={senderSecret()}
       agentSecret={agentSecret()}
+      secretUnreadable={routine().trigger.secretUnreadable === true}
       eventType={card.eventType}
       filters={card.filters}
       onEventTypeChange={(eventType) =>

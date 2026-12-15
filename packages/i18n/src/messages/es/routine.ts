@@ -290,6 +290,8 @@ export const messages = {
     "El host está desconectado. Las solicitudes a este endpoint fallan hasta que se conecte.",
   "routine.webhook.hostRemoved":
     "Este OpenBot se quitó de tu cuenta, así que este endpoint dejó de funcionar. Vuelve a conectarlo para obtener un endpoint nuevo y dáselo al remitente.",
+  "routine.webhook.secretUnreadable":
+    "OpenBot no puede leer el secreto de firma de esta rutina, así que rechaza cada solicitud. Regenera el secreto y dale el nuevo secreto al remitente.",
   "routine.webhook.connectAgain": "Volver a conectar",
   "routine.webhook.connectAgainFailed": "No se pudo volver a conectar este OpenBot. Inténtalo de nuevo.",
   "routine.webhook.events": "Eventos",

@@ -292,6 +292,8 @@ export const messages = {
     "L’hôte est hors ligne. Les requêtes vers ce point de terminaison échouent jusqu’à sa connexion.",
   "routine.webhook.hostRemoved":
     "Cet OpenBot a été retiré de votre compte, ce point de terminaison ne fonctionne donc plus. Reconnectez-le pour obtenir un nouveau point de terminaison, puis donnez-le à l’expéditeur.",
+  "routine.webhook.secretUnreadable":
+    "OpenBot ne peut pas lire le secret de signature de cette routine et refuse donc chaque requête. Régénérez le secret, puis donnez le nouveau secret à l’expéditeur.",
   "routine.webhook.connectAgain": "Reconnecter",
   "routine.webhook.connectAgainFailed": "Impossible de reconnecter cet OpenBot. Réessayez.",
   "routine.webhook.events": "Événements",

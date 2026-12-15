@@ -60,6 +60,7 @@ export function RoutineWebhookCard(props: RoutineWebhookCardProps) {
           onRegenerateSecret={props.onRegenerateSecret}
           onUseSenderSecret={props.onUseSenderSecret}
           agentSecret={props.agentSecret}
+          secretUnreadable={props.secretUnreadable}
         />
         <RoutineWebhookEvents
           eventType={props.eventType}

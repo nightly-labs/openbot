@@ -279,6 +279,8 @@ export const messages = {
   "routine.webhook.relayOffline": "호스트가 오프라인이에요. 연결될 때까지 이 엔드포인트로 보낸 요청은 실패해요.",
   "routine.webhook.hostRemoved":
     "이 OpenBot이 계정에서 삭제되어 이 엔드포인트가 더 이상 작동하지 않아요. 다시 연결해서 새 엔드포인트를 받고, 보내는 쪽에 알려 주세요.",
+  "routine.webhook.secretUnreadable":
+    "OpenBot이 이 루틴의 서명 시크릿을 읽을 수 없어서 모든 요청을 거부해요. 시크릿을 다시 생성하고, 새 시크릿을 보내는 쪽에 알려 주세요.",
   "routine.webhook.connectAgain": "다시 연결",
   "routine.webhook.connectAgainFailed": "이 OpenBot을 다시 연결하지 못했어요. 다시 시도하세요.",
   "routine.webhook.events": "이벤트",

@@ -259,6 +259,8 @@ export const messages = {
   "routine.webhook.relayOffline": "โฮสต์ออฟไลน์อยู่ คำขอไปยังเอนด์พอยต์นี้จะล้มเหลวจนกว่าโฮสต์จะเชื่อมต่อ",
   "routine.webhook.hostRemoved":
     "OpenBot นี้ถูกนำออกจากบัญชีของคุณแล้ว เอนด์พอยต์นี้จึงใช้งานไม่ได้ เชื่อมต่ออีกครั้งเพื่อรับเอนด์พอยต์ใหม่ แล้วส่งให้ผู้ส่ง",
+  "routine.webhook.secretUnreadable":
+    "OpenBot อ่านรหัสลับสำหรับลงนามของงานประจำนี้ไม่ได้ จึงปฏิเสธทุกคำขอ สร้างรหัสลับใหม่ แล้วส่งรหัสลับใหม่ให้ผู้ส่ง",
   "routine.webhook.connectAgain": "เชื่อมต่ออีกครั้ง",
   "routine.webhook.connectAgainFailed": "เชื่อมต่อ OpenBot นี้อีกครั้งไม่สำเร็จ ลองอีกครั้ง",
   "routine.webhook.events": "เหตุการณ์",

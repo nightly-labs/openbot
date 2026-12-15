@@ -228,6 +228,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "Segredo de assinatura",
   "mobile.agent.webhook.secretHidden": "Segredo de assinatura, oculto",
   "mobile.agent.webhook.secretOnce": "Copie este segredo agora. Ele não será mostrado de novo.",
+  "mobile.agent.webhook.secretUnreadable":
+    "O OpenBot não consegue ler o segredo de assinatura desta rotina, então recusa cada requisição. Regenere o segredo e passe o novo segredo ao remetente.",
   "mobile.agent.webhook.copySecret": "Copiar segredo",
   "mobile.agent.webhook.copyFailed": "Não foi possível copiar. Tente de novo.",
   "mobile.agent.webhook.rotate": "Regenerar segredo de assinatura",

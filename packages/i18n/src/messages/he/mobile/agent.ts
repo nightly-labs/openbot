@@ -211,6 +211,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "סוד חתימה",
   "mobile.agent.webhook.secretHidden": "סוד חתימה, מוסתר",
   "mobile.agent.webhook.secretOnce": "יש להעתיק את הסוד הזה עכשיו. הוא לא יוצג שוב.",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot לא יכול לקרוא את סוד החתימה של השגרה הזו, ולכן הוא דוחה כל בקשה. יש ליצור את הסוד מחדש ולמסור את הסוד החדש לשולח.",
   "mobile.agent.webhook.copySecret": "העתקת הסוד",
   "mobile.agent.webhook.copyFailed": "לא ניתן להעתיק. יש לנסות שוב.",
   "mobile.agent.webhook.rotate": "יצירת סוד חתימה חדש",

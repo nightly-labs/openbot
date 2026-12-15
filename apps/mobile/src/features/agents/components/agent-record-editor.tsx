@@ -640,6 +640,7 @@ export function RoutineEditor({
         <RoutineWebhookTrigger
           header={triggerPicker}
           url={savedWebhook ? savedWebhook.trigger.url : undefined}
+          secretUnreadable={savedWebhook?.trigger.secretUnreadable === true}
           secret={secret}
           eventType={eventType}
           filters={filters}

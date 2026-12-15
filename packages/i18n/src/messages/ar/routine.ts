@@ -355,6 +355,8 @@ export const messages = {
   "routine.webhook.relayOffline": "المضيف غير متصل. تفشل الطلبات إلى نقطة النهاية هذه حتى يتصل.",
   "routine.webhook.hostRemoved":
     "أُزيل OpenBot هذا من حسابك، لذا توقفت نقطة النهاية هذه عن العمل. أعد توصيله للحصول على نقطة نهاية جديدة، ثم أعطها للمرسِل.",
+  "routine.webhook.secretUnreadable":
+    "لا يستطيع OpenBot قراءة سر التوقيع لهذه المهمة الدورية، لذا يرفض كل طلب. أعد إنشاء السر، ثم أعطِ السر الجديد للمرسِل.",
   "routine.webhook.connectAgain": "إعادة التوصيل",
   "routine.webhook.connectAgainFailed": "تعذّرت إعادة توصيل OpenBot هذا. حاول مرة أخرى.",
   "routine.webhook.events": "الأحداث",

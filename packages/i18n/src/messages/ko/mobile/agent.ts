@@ -214,6 +214,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "서명 시크릿",
   "mobile.agent.webhook.secretHidden": "서명 시크릿, 숨김",
   "mobile.agent.webhook.secretOnce": "지금 이 시크릿을 복사해 주세요. 다시 표시되지 않아요.",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot이 이 루틴의 서명 시크릿을 읽을 수 없어서 모든 요청을 거부해요. 시크릿을 다시 생성하고, 새 시크릿을 보내는 쪽에 알려 주세요.",
   "mobile.agent.webhook.copySecret": "시크릿 복사",
   "mobile.agent.webhook.copyFailed": "복사할 수 없어요. 다시 시도해 주세요.",
   "mobile.agent.webhook.rotate": "서명 시크릿 재생성",
