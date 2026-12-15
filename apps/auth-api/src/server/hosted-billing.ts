@@ -30,6 +30,8 @@ import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 import { ViesClient } from "./vies-client";
 
+const CUSTOM_SERVER_OPERATOR_ROLE_ID = "885535120361140275";
+
 export type HostedBillingBindings = HostedServerBindings &
   EmailDeliveryBindings &
   Partial<
@@ -130,7 +132,13 @@ export function createHostedBilling(
         }),
         ...(operatorAlert
           ? {
-              onPurchase: (purchase) => options.schedule(operatorAlert(purchaseAlertText(purchase))),
+              onPurchase: (purchase) => {
+                const needsSetup =
+                  purchase.product === "server" && purchase.custom && purchase.event === "started" && !purchase.trial;
+                options.schedule(
+                  operatorAlert(purchaseAlertText(purchase), needsSetup ? CUSTOM_SERVER_OPERATOR_ROLE_ID : undefined),
+                );
+              },
               onCreditPurchase: (purchase) => options.schedule(operatorAlert(creditPurchaseAlertText(purchase))),
               onVatMismatch: (text) => options.schedule(operatorAlert(vatAlertText(text))),
             }

@@ -324,6 +324,7 @@ function readAntigravityPlanUsage(
     appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
     model,
     providerVariables: context.providerEnvironment?.("antigravity") ?? {},
+    launchProcess: context.launchProcess,
   }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 

@@ -28,6 +28,10 @@ export const messages = {
   "mobile.channel.task.resume": "Wznów",
   "mobile.channel.task.reassign": "Przydziel ponownie",
   "mobile.channel.task.cancel": "Anuluj zadanie",
+  "mobile.channel.task.assignmentLoop":
+    "{names} przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Członkowie przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
   "mobile.channel.actions.historyStale": "Zadanie zmieniono, ale nie udało się odświeżyć historii czatu.",
   "mobile.channel.actions.refreshFailed": "Nie udało się odświeżyć historii zadania. Spróbuj ponownie.",
   "mobile.channel.actions.changeFailed": "Nie udało się zmienić tego zadania. Spróbuj ponownie.",

@@ -31,7 +31,7 @@ in preview and test.
 | `compare` | `shadow`, plus 1 in `HOST_TRUTH_SAMPLE` calls of `startSession`, `issueSessionTicket`, `issueHostTicket` and `routeHost` compare the D1 answer with the object copy. |
 | `read` | `compare`, plus the object copy answers host credential checks. A revoking write syncs the copy before the response. |
 
-`HOST_TRUTH_SAMPLE` (production `"100"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
+`HOST_TRUTH_SAMPLE` (default 100, not set in production) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
 are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000,
 production `"50"`) is read only in `read`. `HOST_TRUTH_SYNC_LIMIT_MS` (default 20000, at most
 25000, not set in production) is the time limit of one background sync lane.
@@ -149,7 +149,7 @@ only through `TICKET_TRUTH_MODE`; see [Ticket truth](#ticket-truth).
 
 Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the
 background (`read.verified`) and compares them with the copy (place `host-read`). With
-`HOST_TRUTH_SAMPLE` `"1"` each read also reads the primary. Production uses `"100"`, which also
+`HOST_TRUTH_SAMPLE` `"1"` each read also reads the primary. Production uses the default 100, which also
 makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.

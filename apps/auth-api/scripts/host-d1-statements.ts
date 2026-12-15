@@ -45,7 +45,7 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     reason: ACCOUNT_REVOKE,
     writeModeTest: ACCOUNT_REVOKE_SWEEP_TEST,
   },
-  { key: "src/server/billing-service.ts#statement:9a6d3d687bb4", reason: MAIN_GUARD, writeModeTest: MAIN_GUARD_TEST },
+  { key: "src/server/billing-service.ts#statement:cf418d41c94f", reason: MAIN_GUARD, writeModeTest: MAIN_GUARD_TEST },
   {
     key: "src/server/company-sign-in.ts#batch:b01a8eed0e01",
     reason: COMPANY_USERS,
@@ -142,7 +142,7 @@ export const HOST_D1_KEPT_STATEMENTS: readonly HostD1KeptStatement[] = [
     writeModeTest: MAIN_GUARD_TEST,
   },
   {
-    key: "src/server/hosted-server-service.ts#statement:363eb9b43d4c",
+    key: "src/server/hosted-server-service.ts#statement:bd3a88c9359b",
     reason: MAIN_GUARD,
     writeModeTest: MAIN_GUARD_TEST,
   },

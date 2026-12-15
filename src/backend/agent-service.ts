@@ -555,6 +555,7 @@ export interface AgentServiceOptions {
   contextCompactionTimeoutMs?: number;
   cacheExpiryCompactionDelayMs?: number;
   cacheExpiryCompaction?: () => boolean;
+  backgroundCompaction?: () => boolean;
   promptSuggestions?: () => boolean;
   contextCompactionSize?: (provider: AgentProvider) => number | null;
   providerIdleRelease?: ProviderIdleRelease;
@@ -1481,6 +1482,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       timeoutMs: options.contextCompactionTimeoutMs,
       cacheExpiryDelayMs: options.cacheExpiryCompactionDelayMs,
       cacheExpiryEnabled: options.cacheExpiryCompaction,
+      backgroundCompactionEnabled: options.backgroundCompaction,
       compactionSize: options.contextCompactionSize,
       changed: () => this.#emitRuntimeSnapshot(),
       store,
@@ -1493,6 +1495,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ? Effect.succeed(true)
           : this.#threads.loadExistingSession(agentId, client, threadId),
       rotatesSession: (agentId, threadId) => this.#threads.rotatesSession(agentId, threadId),
+      adoptPreparedSession: (agentId, client, threadId, requested) =>
+        this.#threads.adoptCompactedSession(agentId, client, threadId, requested),
       runningCompactionMode: (agent) =>
         this.#providers.agentClientRunning(agent) ? this.#compactionMode(agent) : undefined,
       isStopping: () => this.#stopping,
@@ -1729,7 +1733,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       channelThread: (threadId) => this.channels.store.channelForThread(threadId) !== null,
       branchThread: (threadId) => this.#tasks.isBranchThread(threadId),
       importedHistory: (threadId) => store.database.threadHasEvent(threadId, HISTORY_IMPORTED_EVENT),
-      routineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
       ...(approvalAutomation === undefined
         ? {}
         : { asksFirst: (agentId: string) => !approvalAutomation.autoApproves(agentId) }),
@@ -3058,6 +3061,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   agentLimit(): number {
     return this.#store.agentLimit();
+  }
+
+  backgroundCompactionChanged(enabled: boolean): void {
+    this.#compaction.backgroundCompactionChanged(enabled);
   }
 
   turnLimitsChanged(): void {
@@ -5066,6 +5073,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
     const providerChanged = handoverNeeded;
+    if (providerChanged || previous?.model !== agent.model || previous?.reasoningEffort !== agent.reasoningEffort)
+      this.#compaction.dropPreparedCompactions(agent.id);
     if (previous && providerChanged) {
       for (const threadId of this.#handedOverThreads(previous))
         this.#store.database.deactivateProviderSessions(threadId);

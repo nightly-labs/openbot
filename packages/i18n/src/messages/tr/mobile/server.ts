@@ -1378,6 +1378,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "mobile.server.providers.backgroundCompaction": "Arka planda sıkıştırma",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "Bu sunucunun arka planda sıkıştırma ayarı yüklenemedi.",
   "mobile.server.providers.promptSuggestions": "Sonraki mesajı öner",
   "mobile.server.providers.promptSuggestionsHint":
     "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Her öneri bir kısa model isteği daha kullanır.",
@@ -2005,7 +2009,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Sunucu bir ayda {limit} kullandığında Google uygulaması çağrıları {date} tarihine kadar durur.",
   "mobile.server.googleApps.limitOff":
-    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar sunucu kredilerini kullanır.",
+    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar kredileri kullanır.",
   "mobile.server.googleApps.limitInvalid": "0 ile {max} arasında bir tam sayı yazın.",
   "mobile.server.googleApps.appsSection": "Uygulamaya göre",
   "mobile.server.googleApps.app.gmail": "Gmail",
