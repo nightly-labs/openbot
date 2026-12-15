@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 1380
     concurrency: xardas-backlog
     steps:
-      - uses: openbot-hub/xardas@dd5262979a11b3bd666b897df328dec8ca24121f # v1
+      - uses: openbot-hub/xardas@b23c91e7ec084ed3ab591d4f1cc23fe5b23fe31b # v1
         with:
           command: backlog
           home: ${{ vars.XARDAS_HOME }}
