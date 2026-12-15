@@ -131,6 +131,7 @@ import {
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   mayBecomeNoUpdateAnswer,
+  mayBecomeRoutineNoUpdateLookalike,
   quietRunStepsMessage,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
@@ -2039,13 +2040,7 @@ export class TurnLifecycle {
     const hold =
       (held || fresh) &&
       this.#runningTurns.has(turnId) &&
-      mayBecomeNoUpdateAnswer(message.text) &&
-      this.#quietRoutineTurn(
-        agentId,
-        threadId,
-        this.#mailbox.findDeliveriesByTurn(agentId, turnId),
-        this.#noUpdateTurns.has(turnId),
-      );
+      this.#mayBecomeQuietAnswer(agentId, threadId, turnId, message.text);
     if (hold && !held) {
       const index = snapshot.messages.indexOf(message);
       if (index >= 0) snapshot.messages.splice(index, 1);
@@ -2059,6 +2054,16 @@ export class TurnLifecycle {
       snapshot.messages.push(message);
     }
     return hold;
+  }
+
+  #mayBecomeQuietAnswer(agentId: string, threadId: string, turnId: string, text: string): boolean {
+    const marker = mayBecomeNoUpdateAnswer(text);
+    if (!marker && !mayBecomeRoutineNoUpdateLookalike(text)) return false;
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return (
+      (marker || routineRunTurn(deliveries)) &&
+      this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId))
+    );
   }
 
   #releaseQuietAnswers(turnId: string): void {
@@ -3718,6 +3723,7 @@ export class TurnLifecycle {
                 turnId,
                 noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
                 running?.client.provider ?? this.#store.get(agentId)?.provider,
+                routineRunTurn(deliveries),
               )
             : quietChannelRun
               ? settleQuietChannelTurn(snapshot, turnId)
@@ -5162,6 +5168,10 @@ function answeredRequestTurn(
     deliveries.every(({ delivery }) => teammateRequest(delivery)) &&
     writesNoAnswer(snapshot, turnId)
   );
+}
+
+function routineRunTurn(deliveries: readonly DeliveryContext[]): boolean {
+  return deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "routine");
 }
 
 function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string, dropsFillerWords: boolean): void {
