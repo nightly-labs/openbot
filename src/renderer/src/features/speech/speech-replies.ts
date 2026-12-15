@@ -14,6 +14,7 @@ import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { desktopAnalytics } from "../../analytics";
+import { playSpeechCue } from "./speech-cues";
 import { followSpeechModel, localSpeechReady, speechModelFindsLanguage } from "./speech-model";
 import {
   loadRecording,
@@ -34,7 +35,7 @@ import {
   type UpcomingReading,
   type VoiceRecordingSummary,
 } from "./speech-playback";
-import { speechPort } from "./speech-port";
+import { type SpeechPort, speechPort } from "./speech-port";
 import { loadSpeechSpeed } from "./speech-speed";
 import { voiceServer, voiceServerLoaded } from "./voice-server";
 
@@ -171,13 +172,24 @@ export function noteDictatedMessage(
     channel: options?.channel ?? false,
   });
   followSpeechModel();
-  void warmSpeech(options?.always ?? false);
+  void armDictationSpeech(options?.always ?? false);
 }
 
-async function warmSpeech(always: boolean): Promise<void> {
+/**
+ * Arm the speech path for a dictation and acknowledge the command aloud.
+ *
+ * Read replies aloud is the gate, the same gate the reply itself passes: the received cue must
+ * not ding when reading is off, or the app announces a reply it will never speak. An `always`
+ * dictation (a live voice conversation, or a channel) bypasses the setting for the reply, so it
+ * gets the cue too, with the same condition.
+ */
+async function armDictationSpeech(always: boolean): Promise<void> {
   const voice = speechPort().voice;
   try {
     if (!always && !(await voice.getSpeechSettings()).readReplies) return;
+    // The command cue: the dictation was received and its turn is about to start, the way a smart
+    // speaker dings when it hears the command. Fires from this gated path, not the note itself.
+    playSpeechCue("received");
     await voice.warmSpeech();
   } catch {}
 }
@@ -312,6 +324,15 @@ export function readDictatedReplies(
     takeDeliveryTurn(message);
     return;
   }
+  // A message dictated into a conversation thread is answered on that thread's turn. Those turns
+  // are owned by the task runtime, which consumes the agent's turn-started/turn-completed events
+  // and re-emits them as thread-turn-completed instead. Without this branch a thread dictation
+  // never links to a turn and never speaks; its reply still renders, which is why warmSpeech
+  // succeeded and voice:speak was absent.
+  if (event.type === "thread-turn-completed") {
+    completeThreadTurn(event.taskId, event.turn, serverId);
+    return;
+  }
   if (event.type !== "turn-started" && event.type !== "turn-completed") return;
   const agent = { serverId, agentId: event.agentId };
   const key = agentKey(agent);
@@ -320,10 +341,17 @@ export function readDictatedReplies(
       if (event.origin === "unknown") followTurn(key, event.turnId);
       else if (event.origin === "user") followed.delete(key);
     }
-    if (event.origin === "routine" || event.origin === "agent" || event.origin === "unknown") return;
+    if (event.origin === "routine" || event.origin === "agent") return;
     if (isSpoken(agent) && isMainThread(event.agentId, event.threadId)) stopSpokenReply();
     const message = dictated.get(key);
     if (!message || message.turnId) return;
+    // An "unknown" origin is how a turn started by a message this app sent through the queue
+    // arrives: the sender kind is read off the starting delivery and there is none, so it cannot
+    // be called a user turn. It is still the turn a pending dictation is waiting for, so the
+    // message is linked here rather than left unset. Before this, the early return above skipped
+    // the link for "unknown", the dictated message kept turnId undefined, and the turn-completed
+    // handler could never match it: no reply was ever read aloud for a dictated message.
+    // Measured 2026-12-15 from the app's own trace: a dictated send had no voice:speak after it.
     if (Date.now() - message.dictatedAt > DICTATION_LIFETIME_MS) {
       dictated.delete(key);
       replyEnded(agent);
@@ -345,6 +373,33 @@ export function readDictatedReplies(
     followed.set(key, { ...message, turnId: undefined, prepared: undefined });
   if (event.status === "completed" && !event.quiet) void readReply(agent, event.turnId, message);
   else endAfterReadings(agent, turnReplyEnd(event.status));
+}
+
+function completeThreadTurn(taskId: string, turn: AgentTurnCompletedEvent, serverId: string): void {
+  const agent = { serverId, agentId: turn.agentId };
+  const key = agentKey(agent);
+  const message = dictated.get(key);
+  if (!message || message.channel) return;
+  // A turn that started from a routine or another agent is not the answer to this dictation.
+  if (turn.origin === "routine" || turn.origin === "agent") return;
+  if (!message.turnId) {
+    if (Date.now() - message.dictatedAt > DICTATION_LIFETIME_MS) {
+      dictated.delete(key);
+      return;
+    }
+    message.turnId = turn.turnId;
+  }
+  if (message.turnId !== turn.turnId) return;
+  if (turn.status === "completed" && turn.continues) {
+    message.continuedTurnId = turn.turnId;
+    message.turnId = undefined;
+    message.prepared = undefined;
+    message.deliveryTurns.clear();
+    return;
+  }
+  dictated.delete(key);
+  if (turn.status === "completed" && !turn.quiet) void readReply(agent, turn.turnId, message, taskId);
+  else endAfterReadings(agent, turnReplyEnd(turn.status));
 }
 
 function followTurn(key: string, turnId: string): void {
@@ -411,20 +466,51 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
   }
 }
 
-async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMessage): Promise<void> {
+/**
+ * The messages a reply should be read from. A reply to a message dictated into a conversation
+ * thread is answered on that thread's turn, which is not part of the agent's main conversation
+ * page, so a task id reads the thread itself. Everything else uses the agent's conversation page.
+ * The thread read falls back to the page if it fails, so a host that cannot read the task keeps
+ * the previous behavior instead of going silent.
+ */
+async function readReplyMessages(
+  port: SpeechPort,
+  agent: SpeechAgent,
+  taskId?: string,
+): Promise<readonly ConversationMessage[]> {
+  if (taskId) {
+    try {
+      const task = await port.agent.readTask({ agentId: agent.agentId, taskId }, agent.serverId);
+      return task.messages;
+    } catch {
+      // Fall through to the conversation page.
+    }
+  }
+  const page = await port.agent.readConversationPage(
+    { agentId: agent.agentId, anchor: { type: "latest" }, limit: ANSWER_LOOKUP_LIMIT },
+    agent.serverId,
+  );
+  return page.messages;
+}
+
+async function readReply(
+  agent: SpeechAgent,
+  turnId: string,
+  message: DictatedMessage,
+  taskId?: string,
+): Promise<void> {
   const port = speechPort();
   const own = { ...agent };
   const ended = replyEndedUnlessDropped(agent);
   loading.add(own);
+  let willRead = false;
   try {
     if (!message.always && !(await port.voice.getSpeechSettings()).readReplies) return;
-    const page = await port.agent.readConversationPage(
-      { agentId: agent.agentId, anchor: { type: "latest" }, limit: ANSWER_LOOKUP_LIMIT },
-      agent.serverId,
-    );
+    willRead = true;
+    const messages = await readReplyMessages(port, agent, taskId);
     if (!loading.has(own)) return;
     loading.delete(own);
-    const answer = latestTurnAnswer(page.messages, turnId);
+    const answer = latestTurnAnswer(messages, turnId);
     const read = readUpdates.get(agentKey(agent));
     const heard = answer !== undefined && read?.turnId === turnId && read.ids.has(answer.id);
     await readAfterReadings(
@@ -445,6 +531,9 @@ async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMe
   } finally {
     loading.delete(own);
     ended();
+    // The end cue: fire after the reply is read, or after an empty or failed read, so the user is
+    // never left waiting in silence for a reply that already finished.
+    if (willRead) playSpeechCue("finished");
   }
 }
 
@@ -453,8 +542,10 @@ async function readChannelReply(channel: SpeechAgent, entry: ChannelMessage, mes
   const ended = replyEndedUnlessDropped(channel);
   const trigger = message.always ? "voice_conversation" : "dictation";
   loading.add(own);
+  let willRead = false;
   try {
     if (!message.always && !(await speechPort().voice.getSpeechSettings()).readReplies) return;
+    willRead = true;
     if (!loading.has(own)) return;
     loading.delete(own);
     await readAfterReadings(
@@ -470,6 +561,7 @@ async function readChannelReply(channel: SpeechAgent, entry: ChannelMessage, mes
   } finally {
     loading.delete(own);
     ended();
+    if (willRead) playSpeechCue("finished");
   }
 }
 
