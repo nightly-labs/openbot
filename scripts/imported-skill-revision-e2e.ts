@@ -202,6 +202,36 @@ try {
     assert.deepEqual(await run(library.revisions(notes.id)), [1], "Unchanged copies get no revision.");
   });
 
+  await write(
+    join(hermesRoot, "profiles", "alpha", "skills", "notes", "SKILL.md"),
+    skillMarkdown("notes", "Write notes."),
+  );
+  await importProfiles();
+
+  await check("a linked re-import does not revise a skill that another agent shares", async () => {
+    const notes = await skillBySlug("notes");
+    const alphaNotes = await skillBySlug("notes-2");
+    assert.ok(notes && alphaNotes, "The edited shared skill is saved as notes 2.");
+    assert.deepEqual(await run(library.revisions(notes.id)), [1], "The shared skill gets no revision.");
+    assert.equal(await run(skills.installedRevision(agentNamed("alpha").id, alphaNotes.id)), 1);
+    const betaSkills = await run(skills.listInstalled(agentNamed("beta").id));
+    assert.deepEqual(
+      betaSkills.filter((skill) => skill.state === "update-available").map((skill) => skill.slug),
+      [],
+      "Beta is not offered Alpha's edit.",
+    );
+  });
+
+  await check("an unreadable older revision does not stop the import", async () => {
+    const renamed = await skillBySlug("report-2");
+    assert.ok(renamed);
+    await writeFile(join(root, "local-skills", renamed.id, "1", "bundle.zip"), "damaged");
+    const owner = agentNamed("beta");
+    await write(join(owner.workspacePath, "damaged-source", "report", "SKILL.md"), skillMarkdown("report", "Other."));
+    const imported = await run(library.importSkill(owner.id, "damaged-source/report"));
+    assert.equal(imported.skill.slug, "report-3");
+  });
+
   await check("a renamed skill pack renames its child skills", async () => {
     const owner = agentNamed("alpha");
     const other = agentNamed("beta");

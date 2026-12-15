@@ -100,6 +100,32 @@ export interface AgentImportSkills {
   }): Effect.Effect<unknown, SkillMarketplaceFailure>;
 }
 
+export const skillUsers = Effect.fn("AgentImport.skillUsers")(function* (
+  skills: AgentImportSkills,
+  agentIds: readonly string[],
+  skillId: string,
+  revision?: number,
+) {
+  const users: string[] = [];
+  for (const agentId of agentIds) {
+    const installed = skills.installedRevision
+      ? yield* skills.installedRevision(agentId, skillId).pipe(Effect.orElseSucceed(() => null))
+      : null;
+    if (installed !== null && (revision === undefined || installed === revision)) users.push(agentId);
+  }
+  return users;
+});
+
+export const withdrawUnusedSkills = Effect.fn("AgentImport.withdrawUnusedSkills")(function* (
+  skills: AgentImportSkills,
+  agentIds: readonly string[],
+  published: ReadonlyArray<{ id: string; revision: number }>,
+) {
+  for (const skill of [...published].reverse())
+    if ((yield* skillUsers(skills, agentIds, skill.id, skill.revision)).length === 0)
+      yield* skills.library().withdraw(skill.id, skill.revision).pipe(Effect.ignore);
+});
+
 interface StagedImport {
   path: string;
   fingerprint: string;
@@ -818,8 +844,11 @@ export class AgentImportService {
           ? Effect.void
           : Effect.gen({ self: this }, function* () {
               yield* this.agents.deleteAgent(agent.id).pipe(Effect.ignore);
-              for (const skill of published.reverse())
-                yield* this.skills.library().withdraw(skill.id, skill.revision).pipe(Effect.ignore);
+              yield* withdrawUnusedSkills(
+                this.skills,
+                this.agents.listAgents().map((item) => item.id),
+                published,
+              );
             }).pipe(Effect.orDie),
     );
   });

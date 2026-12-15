@@ -22,7 +22,12 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { parseStoredJson, writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { writeTreeEffect } from "./agent-archive";
-import type { AgentImportAgents, AgentImportSkills } from "./agent-import-service";
+import {
+  type AgentImportAgents,
+  type AgentImportSkills,
+  skillUsers,
+  withdrawUnusedSkills,
+} from "./agent-import-service";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
 import {
   displayPath,
@@ -32,7 +37,6 @@ import {
   readSkillFiles,
   routineSchedule,
 } from "./hermes-import-reader";
-import { LocalSkillFailure } from "./local-skill-library";
 
 const SKILL_STAGING = ".openbot/import-skills";
 const SOUL_COPY = ["imported", "hermes", "SOUL.md"] as const;
@@ -264,8 +268,11 @@ export class HermesImportService {
           ? Effect.void
           : Effect.gen({ self: this }, function* () {
               yield* this.agents.deleteAgent(agent.id).pipe(Effect.ignore);
-              for (const skill of published.reverse())
-                yield* this.skills.library().withdraw(skill.id, skill.revision).pipe(Effect.ignore);
+              yield* withdrawUnusedSkills(
+                this.skills,
+                this.agents.listAgents().map((item) => item.id),
+                published,
+              );
             }).pipe(Effect.orDie),
     );
   });
@@ -283,15 +290,13 @@ export class HermesImportService {
     if (!allowed && hasSkillCode(files.map(([path]) => path)))
       return yield* archiveFailure(new Error(sourceText("error.import.hermesSkillCodeAdded")));
     const library = this.skills.library();
-    const skills = this.skills;
-    const installed =
-      linked && skills.installedRevision
-        ? (skillId: string) =>
-            (skills.installedRevision?.(agent.id, skillId) ?? Effect.succeed(null)).pipe(
-              Effect.map((revision) => revision !== null),
-              Effect.mapError((error) => new LocalSkillFailure({ cause: error.cause })),
-            )
-        : undefined;
+    const agentIds = this.agents.listAgents().map((item) => item.id);
+    const installed = linked
+      ? (skillId: string) =>
+          skillUsers(this.skills, agentIds, skillId).pipe(
+            Effect.map((users) => users.length === 1 && users[0] === agent.id),
+          )
+      : undefined;
     const folder = `${SKILL_STAGING}/${skill.slug}`;
     const target = join(agent.workspacePath, ...folder.split("/"));
     yield* Effect.acquireUseRelease(

@@ -224,10 +224,22 @@ export class LocalSkillLibrary {
 
   private sameRevision(id: string, bytes: Uint8Array): Effect.Effect<number | null, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* () {
-      const files = yield* localSync(() => normalizedFiles(bytes));
+      const incoming = yield* localSync(() => readSkillArchive(bytes));
       for (const revision of (yield* this.revisions(id)).sort((a, b) => b - a)) {
-        const stored = yield* this.bundle(id, revision);
-        if (sameSkillFiles(files, yield* localSync(() => normalizedFiles(stored)))) return revision;
+        const stored = yield* Effect.result(
+          this.bundle(id, revision).pipe(Effect.flatMap((saved) => localSync(() => readSkillArchive(saved)))),
+        );
+        if (Result.isFailure(stored)) {
+          logger.warn(`OpenBot skipped revision ${revision} of local skill ${id}: it could not be read.`);
+          continue;
+        }
+        const { files, executable } = stored.success;
+        if (
+          sameSkillFiles(incoming.files, files) &&
+          incoming.executable.size === executable.size &&
+          [...incoming.executable].every((name) => executable.has(name))
+        )
+          return revision;
       }
       return null;
     });
