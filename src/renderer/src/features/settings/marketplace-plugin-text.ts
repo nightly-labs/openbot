@@ -13,6 +13,18 @@ interface PluginTextKeys {
 }
 
 const PLUGIN_TEXT = {
+  "t3-code": {
+    tagline: "marketplace.plugin.t3Code.tagline",
+    description: "marketplace.plugin.t3Code.description",
+    apps: {
+      "app-t3-code-mcp": "marketplace.plugin.t3Code.app",
+    },
+    prompts: {
+      "prompt-launch": "marketplace.plugin.t3Code.prompt.launch",
+      "prompt-wait": "marketplace.plugin.t3Code.prompt.wait",
+      "prompt-list": "marketplace.plugin.t3Code.prompt.list",
+    },
+  },
   aave: {
     tagline: "marketplace.plugin.aave.tagline",
     description: "marketplace.plugin.aave.description",

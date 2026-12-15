@@ -46,7 +46,7 @@ import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
-import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
+import { closeBrowserTabsInOrder, moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
@@ -607,6 +607,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     onClose: (tabId) => {
       if (pageTabs().every((tab) => tab.id === tabId)) closeSidePanelPane("browser");
       void closeBrowserTab(tabId);
+    },
+    onCloseMany: (tabIds) => {
+      if (pageTabs().every((tab) => tabIds.includes(tab.id))) closeSidePanelPane("browser");
+      closeBrowserTabsInOrder(
+        browserServerId(),
+        orderedBrowserTabs(browserServerId(), allBrowserTabs()),
+        tabIds,
+        (tabId) => void closeBrowserTab(tabId),
+      );
     },
     onMove: movePageTab,
   });

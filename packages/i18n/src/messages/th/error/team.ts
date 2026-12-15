@@ -49,6 +49,7 @@ export const messages = {
   "error.team.routeNotFound": "ไม่พบเส้นทาง",
   "error.team.requestFailed": "คำขอล้มเหลว",
   "error.team.tooManySignInAttempts": "พยายามลงชื่อเข้าใช้หลายครั้งเกินไป ลองอีกครั้งภายหลัง",
+  "error.team.newAddressSignInLimit": "อีเมลนี้ยังไม่มีบัญชี OpenBot จึงได้รับรหัสลงชื่อเข้าใช้เพียงไม่กี่ครั้ง ลองอีกครั้งภายหลัง",
   "error.team.clientUpdateRequired": "อัปเดตไคลเอนต์ OpenBot นี้ก่อนเชื่อมต่อกับโฮสต์นี้",
   "error.team.hostUpdateRequired": "อัปเดต OpenBot บนโฮสต์ก่อนเชื่อมต่อ",
   "error.team.serverSafeMode": "เซิร์ฟเวอร์นี้อยู่ในโหมดปลอดภัย เพราะ OpenBot บนเซิร์ฟเวอร์เริ่มทำงานไม่ได้",

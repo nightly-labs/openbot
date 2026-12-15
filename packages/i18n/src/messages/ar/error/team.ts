@@ -51,6 +51,8 @@ export const messages = {
   "error.team.routeNotFound": "لم يُعثر على المسار.",
   "error.team.requestFailed": "فشل الطلب.",
   "error.team.tooManySignInAttempts": "محاولات تسجيل دخول كثيرة جدًا. أعد المحاولة لاحقًا.",
+  "error.team.newAddressSignInLimit":
+    "لا يوجד حساب OpenBot لعنوان البريد الإلكتروني هذا بعد، لذلك يتلقى عددًا قليلًا فقط من رموز تسجيل الدخول. حاول مرة أخرى لاحقًا.",
   "error.team.clientUpdateRequired": "حدّث عميل OpenBot هذا قبل الاتصال بهذا المضيف.",
   "error.team.hostUpdateRequired": "حدّث OpenBot على المضيف قبل الاتصال.",
   "error.team.serverSafeMode": "هذا الخادم في الوضع الآمن لأن OpenBot لا يبدأ عليه.",

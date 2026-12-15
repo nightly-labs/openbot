@@ -54,6 +54,8 @@ export const messages = {
   "error.team.routeNotFound": "Route non trovata.",
   "error.team.requestFailed": "La richiesta è fallita.",
   "error.team.tooManySignInAttempts": "Hai fatto troppi tentativi di accesso. Riprova più tardi.",
+  "error.team.newAddressSignInLimit":
+    "Questo indirizzo email non ha ancora un account OpenBot, quindi riceve solo pochi codici di accesso. Riprova più tardi.",
   "error.team.clientUpdateRequired": "Per connetterti a questo host devi prima aggiornare questo client OpenBot.",
   "error.team.hostUpdateRequired": "Aggiorna OpenBot sull’host prima di connetterti.",
   "error.team.serverSafeMode": "Questo server è in modalità provvisoria perché OpenBot non si avvia.",
