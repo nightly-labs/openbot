@@ -1852,7 +1852,9 @@ browser island in the chat show the hold card; after Turn on, the Credits rail i
 `agents` value without a reload. The Credits rail item shows the wallet that the agents of the
 active server pay from (`creditsRailWallet`): the wallet of the joined server, the server wallet of
 this computer when this computer is a shared server, and else the personal wallet. The hold card shows
-the same balance. Buy opens the credits page for that wallet. When the user owns the server of
+the same balance. The credits card at the top of the server menu shows the same wallet and balance,
+with the server name, or "Your credits" for the personal wallet; the submenu of a server does not show
+that wallet again. "Your credits" of a user whose active server has a wallet is in Settings → Billing. Buy opens the credits page for that wallet. When the user owns the server of
 that wallet (the joined server, or the server wallet of this computer), the hover card has "Move
 credits", which opens the move dialog between the personal wallet and the server wallet. The screen dock and the browser island overlay run in the helper
 window, which has no credits balance, so they show the generic approval card. The mobile app shows a credits hold as a plain approval card: Allow continues when the balance is
