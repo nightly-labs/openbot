@@ -31,21 +31,30 @@ export function isAgentWorking(
   activeTurns: Record<string, string | null>,
   queues: Record<string, QueueSnapshot>,
 ): boolean {
-  const queue = queues[agentId];
+  return runsTurn(agentId, activeTurns, queues) || queueHoldWorker(queues[agentId]?.hold) === agentId;
+}
+
+function runsTurn(
+  agentId: string,
+  activeTurns: Record<string, string | null>,
+  queues: Record<string, QueueSnapshot>,
+): boolean {
   return (
     Boolean(activeTurns[agentId]) ||
-    queueHoldWorker(queue?.hold) === agentId ||
-    Boolean(queue?.deliveries.some((delivery) => delivery.status === "starting" || delivery.status === "running"))
+    Boolean(
+      queues[agentId]?.deliveries.some((delivery) => delivery.status === "starting" || delivery.status === "running"),
+    )
   );
 }
 
 export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Record<string, SidebarAgentState> {
   const states: Record<string, SidebarAgentState> = {};
   for (const agentId of input.agentIds) {
-    const working = isAgentWorking(agentId, input.activeTurns, input.queues);
-    const marked = sidebarAgentWait(agentId, input, working) ?? routineBadge(agentId, input);
+    const marked =
+      sidebarAgentWait(agentId, input, runsTurn(agentId, input.activeTurns, input.queues)) ??
+      routineBadge(agentId, input);
     if (marked) states[agentId] = marked;
-    else if (working) states[agentId] = { kind: "working" };
+    else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
     else if (input.mutedAgentIds?.has(agentId)) continue;
     else {
       const own = input.unreadReplies[agentId] ?? 0;
@@ -63,11 +72,11 @@ export type SidebarAgentWait = Extract<SidebarAgentState, { kind: "waiting" | "l
 function sidebarAgentWait(
   agentId: string,
   input: Pick<SidebarAgentStatesInput, "pendingPrompts" | "pendingApprovals" | "usageLimits">,
-  working: boolean,
+  turnRuns: boolean,
 ): SidebarAgentWait | undefined {
   return (
     waitingState(input.pendingPrompts[agentId], input.pendingApprovals[agentId]) ??
-    (working ? undefined : limitedState(input.usageLimits, agentId))
+    (turnRuns ? undefined : limitedState(input.usageLimits, agentId))
   );
 }
 
@@ -79,7 +88,7 @@ export function sidebarAgentWaits(
 ): Record<string, SidebarAgentWait> {
   const waits: Record<string, SidebarAgentWait> = {};
   for (const agentId of input.agentIds) {
-    const wait = sidebarAgentWait(agentId, input, isAgentWorking(agentId, input.activeTurns, input.queues));
+    const wait = sidebarAgentWait(agentId, input, runsTurn(agentId, input.activeTurns, input.queues));
     if (wait) waits[agentId] = wait;
   }
   return waits;
