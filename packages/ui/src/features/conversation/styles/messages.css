@@ -1912,6 +1912,14 @@ button.chat-action-target:active,
   height: 5px;
 }
 
+.media-generation-speed.ui-button {
+  flex: none;
+  min-width: calc(var(--openbot-space-6) * 2);
+  padding-inline: var(--openbot-space-1);
+  border-radius: var(--openbot-radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
 .media-generation-time {
   margin-inline-end: 4px;
   color: var(--openbot-media-control-muted);

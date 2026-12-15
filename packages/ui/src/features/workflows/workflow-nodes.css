@@ -695,7 +695,8 @@
 }
 
 @container wfn-video-bar (width < 300px) {
-  .wfn-node .media-generation-time {
+  .wfn-node .media-generation-time,
+  .wfn-node .media-generation-speed {
     display: none;
   }
 }
