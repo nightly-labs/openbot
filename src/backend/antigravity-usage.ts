@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { link, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { Readable } from "node:stream";
 import { usageGroupForModel } from "@openbot/contracts/agent-providers";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
@@ -9,6 +10,7 @@ import { UsageReadFailed } from "./agent/account-usage";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
 import { antigravityHasUsageCommand, antigravityReportsUsage, cliSpawnTarget } from "./cli";
 import { isCrossDeviceError } from "./file-errors";
+import { type ProcessLaunch, type RunningProcess, stopUnspawned } from "./process-launch";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -80,6 +82,17 @@ const PromptAnswer = Schema.Struct({
 const decodeUsageAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(UsageAnswer));
 const decodePromptAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(PromptAnswer));
 
+type UsageExitListener = (code: number | null, signal: NodeJS.Signals | null) => void;
+
+interface UsageProcess extends RunningProcess {
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  once(event: "exit" | "close", listener: UsageExitListener): this;
+  once(event: "error", listener: (error: Error) => void): this;
+  off(event: "exit" | "close", listener: UsageExitListener): this;
+  off(event: "error", listener: (error: Error) => void): this;
+}
+
 interface UsageRun {
   readonly stdout: string;
   readonly stderr: string;
@@ -106,6 +119,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   readonly appDataDir: string;
   readonly model: string | null;
   readonly providerVariables: Readonly<Record<string, string>>;
+  readonly launchProcess?: ProcessLaunch | undefined;
 }) {
   if (!antigravityReportsUsage(options.version) || executablesThatPrompt.has(options.executable)) return NO_USAGE;
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
@@ -116,7 +130,13 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   if (kept && Date.now() - kept.at < KEPT_READING_MS && !windowResetSince(kept.groups, kept.at))
     return antigravityRateLimits(kept.groups, options.model);
   const requestedAt = Date.now();
-  const run = yield* runUsageCommand(options.executable, options.version, tokenFile, options.providerVariables);
+  const run = yield* runUsageCommand(
+    options.executable,
+    options.version,
+    tokenFile,
+    options.providerVariables,
+    options.launchProcess,
+  );
   const output = run.stdout;
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
@@ -166,10 +186,11 @@ const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (
   version: string,
   tokenFile: string,
   providerVariables: Readonly<Record<string, string>>,
+  launchProcess: ProcessLaunch | undefined,
 ) {
   return yield* Effect.acquireUseRelease(
     privateHome(tokenFile),
-    (home) => collectUsageOutput(executable, usageArgs(version, home), home, providerVariables),
+    (home) => collectUsageOutput(executable, usageArgs(version, home), home, providerVariables, launchProcess),
     (home) => Effect.promise(() => rm(home, { recursive: true, force: true })),
   );
 });
@@ -242,19 +263,32 @@ function collectUsageOutput(
   args: readonly string[],
   home: string,
   providerVariables: Readonly<Record<string, string>>,
+  launchProcess: ProcessLaunch | undefined,
 ): Effect.Effect<UsageRun, AntigravityUsageFailed> {
   const target = cliSpawnTarget(executable, args);
+  const env = usageEnvironment(home, providerVariables);
   return Effect.acquireUseRelease(
     Effect.try({
-      try: () =>
-        spawn(target.command, target.args, {
+      try: (): UsageProcess => {
+        if (!launchProcess)
+          return spawn(target.command, target.args, {
+            cwd: home,
+            env,
+            stdio: ["ignore", "pipe", "pipe"],
+            shell: false,
+            windowsHide: process.platform === "win32",
+            windowsVerbatimArguments: target.windowsVerbatimArguments,
+          });
+        const child = launchProcess({
+          command: target.command,
+          args: target.args,
           cwd: home,
-          env: usageEnvironment(home, providerVariables),
-          stdio: ["ignore", "pipe", "pipe"],
-          shell: false,
-          windowsHide: process.platform === "win32",
+          env,
           windowsVerbatimArguments: target.windowsVerbatimArguments,
-        }),
+        });
+        child.stdin.end();
+        return child;
+      },
       catch: (cause) => new AntigravityUsageFailed({ cause }),
     }),
     (child) =>
@@ -287,7 +321,7 @@ function collectUsageOutput(
           orElse: () => Effect.fail(new AntigravityUsageFailed({ cause: new Error("The usage command timed out.") })),
         }),
       ),
-    (child) => stopProcessTree(child).pipe(Effect.ignore),
+    (child) => (stopUnspawned(child) ? Effect.void : stopProcessTree(child).pipe(Effect.ignore)),
   );
 }
 
