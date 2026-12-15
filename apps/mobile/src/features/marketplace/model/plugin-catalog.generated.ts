@@ -2054,6 +2054,38 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "plugent",
+    name: "Plugent",
+    tagline: "Your business tools for AI: analytics, ads, shops, invoices",
+    description:
+      "Plugent connects business accounts to AI agents through one MCP server. Sign in once and connect Google Analytics 4, Search Console, Google Ads, Merchant Center, Allegro, WooCommerce, WordPress, BaseLinker, Apilo, KSeF (Polish e-invoices), Microsoft 365, Notion, GitHub, Resend and more. Reads are on by default; every write is off until you enable it, and risky changes wait for the owner's approval by email. Tokens are encrypted; the agent never sees a password.",
+    category: "automation",
+    creatorName: "Plugent",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-traffic", text: "Where did our website traffic come from this week?" },
+      { id: "prompt-allegro", text: "Which Allegro offers lost sales in the last 30 days?" },
+      { id: "prompt-unshipped", text: "Show BaseLinker orders that are still unshipped after 2 days." },
+    ],
+    websiteUrl: "https://plugent.eu/en",
+    privacyPolicyUrl: "https://plugent.eu/en/privacy",
+    termsUrl: "https://plugent.eu/en/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-plugent-mcp",
+        name: "Plugent",
+        description: "The business accounts you connect in Plugent, over Plugent's MCP server with browser sign-in.",
+        server: {
+          name: "plugent",
+          transport: "http",
+          url: "https://app.plugent.eu/mcp",
+          auth: [{ id: "plugent-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "clickup",
     name: "ClickUp",
     tagline: "Tasks, docs and team updates",

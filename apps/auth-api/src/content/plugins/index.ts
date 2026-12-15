@@ -29,6 +29,7 @@ import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
 import { NOTION_PLUGIN_GUIDE } from "./notion";
 import { OMNISEND_PLUGIN_GUIDE } from "./omnisend";
 import { PAPER_PLUGIN_GUIDE } from "./paper";
+import { PLUGENT_PLUGIN_GUIDE } from "./plugent";
 import type { PluginGuide } from "./plugin-guide";
 import { POSTHOG_PLUGIN_GUIDE } from "./posthog";
 import { POSTIZ_PLUGIN_GUIDE } from "./postiz";
@@ -56,6 +57,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   honcho: HONCHO_PLUGIN_GUIDE,
   hindsight: HINDSIGHT_PLUGIN_GUIDE,
   composio: COMPOSIO_PLUGIN_GUIDE,
+  plugent: PLUGENT_PLUGIN_GUIDE,
   context7: CONTEXT7_PLUGIN_GUIDE,
   figma: FIGMA_PLUGIN_GUIDE,
   firecrawl: FIRECRAWL_PLUGIN_GUIDE,
