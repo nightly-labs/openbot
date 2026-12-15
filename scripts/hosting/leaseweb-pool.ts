@@ -679,9 +679,7 @@ class Pool {
   }
 
   #write(sql: string): number {
-    const { changes } = d1Statement(sql, this.#database).meta;
-    if (changes === undefined) throw new Error("Wrangler gave no D1 write result.");
-    return changes;
+    return d1Statement(`${sql.trimEnd()}\nRETURNING 1 AS changed`, this.#database).results.length;
   }
 
   #leaseweb(key: string, path: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<Response> {
