@@ -1,3 +1,3 @@
 ### Added
 
-- Server owners can review and approve or deny app requests and revoke incoming MCP access in Server Settings. Update the server to use this feature.
+- Server owners can see connected MCP clients, check their permissions and revoke access in Server Settings. Update the server to use this feature.

@@ -14,10 +14,9 @@ export type McpGrantSettings = {
 
 export type McpManagementInput =
   | { action: "list" }
-  | ({ action: "create"; redirectUri?: string } & McpGrantSettings)
+  | ({ action: "create"; redirectUri?: string; remoteKey?: boolean } & McpGrantSettings)
   | { action: "renew"; name: string; expiresAt: string }
   | { action: "revoke" | "test" | "invite"; name: string }
-  | { action: "decide"; id: string; approved: boolean }
   | { action: "redeem"; invite: string };
 
 export type McpManagementState = {
@@ -26,7 +25,7 @@ export type McpManagementState = {
   resources?: { id: string; name: string; action: string }[];
   actions: string[];
   activity: { at: string; name: string; action: string; outcome: string }[];
-  approvals: { id: string; name: string; action: string; summary: string; expiresAt: string }[];
+  connection?: { url: string; apiKey: string };
   invite?: string;
   config?: string;
   publicOrigin?: string;
@@ -80,7 +79,9 @@ export function parseMcpManagementInput(value: unknown): McpManagementInput {
     case "list":
       return { action };
     case "create":
+      if (value.remoteKey !== undefined && !isBoolean(value.remoteKey)) invalid();
       return {
+        ...(value.remoteKey ? { remoteKey: true } : {}),
         action,
         ...settings(value),
         ...(value.redirectUri === undefined ? {} : { redirectUri: text(value.redirectUri, 2048) }),
@@ -91,13 +92,19 @@ export function parseMcpManagementInput(value: unknown): McpManagementInput {
     case "test":
     case "invite":
       return { action, name: text(value.name, 48) };
-    case "decide":
-      return { action, id: text(value.id), approved: isBoolean(value.approved) ? value.approved : invalid() };
     case "redeem":
       return { action, invite: text(value.invite, 16384) };
     default:
       return invalid();
   }
+}
+
+function connection(value: unknown) {
+  if (!isDynamicRecord(value)) invalid();
+  const url = text(value.url, 2048);
+  const apiKey = text(value.apiKey, 43);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(apiKey)) invalid();
+  return { url, apiKey };
 }
 
 export function decodeMcpManagementState(value: unknown): McpManagementState {
@@ -124,14 +131,7 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
       action: text(row.action),
       outcome: text(row.outcome, 1024),
     })),
-    approvals: rows(value.approvals, (row) => ({
-      id: text(row.id),
-      name: text(row.name),
-      action: text(row.action),
-      summary: text(row.summary, 100000),
-      expiresAt: date(row.expiresAt),
-    })),
-    ...(value.test === undefined ? {} : { test: value.test }),
+    ...(value.connection === undefined ? {} : { connection: connection(value.connection) }),
     ...(value.invite === undefined ? {} : { invite: text(value.invite, 16384) }),
     ...(value.config === undefined ? {} : { config: text(value.config, 65536) }),
     ...(value.publicOrigin === undefined ? {} : { publicOrigin: text(value.publicOrigin, 2048) }),

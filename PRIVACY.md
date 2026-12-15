@@ -262,9 +262,10 @@ the host contacts the address in the link and saves a disabled MCP connection wi
 
 The receiving host saves private token and grant files in your OpenBot profile. Apps running as
 your OS user can read them. It keeps up to 200 activity entries with time, client name, action
-and outcome. It keeps request hashes and task receipts to prevent duplicate work. Pending
-approvals stay in memory for up to ten minutes. Owners who open MCP access can see a masked
-summary of the requested action, including destinations and attachment names.
+and outcome. It keeps request hashes and task receipts to prevent duplicate work. The host sends the API
+key to the owner when the owner creates a connection. Settings can copy the key to
+the clipboard. Anyone who has the key can use its permissions immediately, including
+changes to data. Later requests for the connection list do not return the key.
 
 The host stores messages and attachments as it does for other agent tasks. The agent's provider
 processes the input. Depending on the grant, an app can get replies, files, chat messages,
@@ -276,7 +277,7 @@ information that text filters cannot detect.
 The MCP listener does not send task content to the account service. Actions use the same services
 as the corresponding OpenBot features, including external providers and the account directory.
 Revocation blocks subsequent calls and queued task starts. It cannot recall data already sent,
-stop active work or undo changes and schedules that you approved.
+stop active work or undo changes or schedules that the client made.
 
 ## Local scripts
 

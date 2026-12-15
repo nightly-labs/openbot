@@ -21,7 +21,6 @@ export const mcpActions = [
   "control",
   "files",
   "publish",
-  "review",
   "delegate",
   "routines",
   "workflows",
@@ -40,7 +39,10 @@ export const grantSchema = z.strictObject({
   name: z.string().regex(/^[A-Za-z0-9-]{1,48}$/),
   agentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(100),
   resourceIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(1000).default([]),
-  actions: z.array(z.enum(mcpActions)).min(1).default(["tasks", "control"]),
+  actions: z
+    .array(z.enum([...mcpActions, "review"]))
+    .min(1)
+    .default(["tasks", "control"]),
   maxConcurrent: z.int().positive().max(1000).optional(),
   budgetUsd: z.number().positive().optional(),
   remote: z.boolean().optional(),
@@ -70,7 +72,9 @@ export function readMcpTaskGrant(root: string, senderId: string) {
   if (!isMcpTaskSender(senderId) || !/^[a-f0-9]{64}$/.test(grantId)) return Effect.succeed(null);
   return mcpCall(() => readFile(join(root, "grants", `${grantId}.json`), "utf8")).pipe(
     Effect.flatMap((raw) => mcpSync(() => grantSchema.parse(JSON.parse(raw)))),
-    Effect.map((grant) => (Date.parse(grant.expiresAt) > Date.now() ? grant : null)),
+    Effect.map((grant) =>
+      !grant.actions.includes("review") && Date.parse(grant.expiresAt) > Date.now() ? grant : null,
+    ),
     Effect.orElseSucceed(() => null),
   );
 }

@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentService } from "../src/backend/agent-service";
@@ -40,7 +38,6 @@ export async function checkMcpActions(
   server: OpenBotMcpServer,
   agentId: string,
   call: (name: string, args: Record<string, string>, authorization: string) => Promise<McpToolCallResult>,
-  root: string,
   pass: (name: string, test: boolean) => void,
   host?: McpActionHost,
 ) {
@@ -70,7 +67,7 @@ export async function checkMcpActions(
       { id: "test-owner", name: "Owner" },
     ),
   );
-  await Effect.runPromise(
+  const createdGrant = await Effect.runPromise(
     server.manage({
       action: "create",
       name,
@@ -81,14 +78,9 @@ export async function checkMcpActions(
       runsPerHour: 10,
     }),
   );
-  const auth = `Bearer ${await readFile(join(root, "clients", name), "utf8")}`;
+  assert.ok(createdGrant.connection);
+  const auth = `Bearer ${createdGrant.connection.apiKey}`;
   const request = (tool: string, args: Record<string, string>) => call(tool, args, auth);
-  const approve = async (tool: string) => {
-    const state = await Effect.runPromise(server.manage({ action: "list" }));
-    const approval = state.approvals.find((item) => item.name === name && item.action === tool);
-    assert.ok(approval);
-    await Effect.runPromise(server.manage({ action: "decide", id: approval.id, approved: true }));
-  };
   const sharedIds = z.array(z.object({ id: z.string() }));
   try {
     const profile = z
@@ -124,25 +116,35 @@ export async function checkMcpActions(
         .object({ memories: z.array(z.object({ id: z.string(), text: z.string() })) })
         .parse((await request("list_memories", { agentId })).structuredContent)
         .memories.filter((entry) => entry.text === args.text);
+    const createAgent = { name: "Harbor", title: "Research assistant", requestId: "create-harbor" };
+    const newAgent = z
+      .object({ agent: z.object({ id: z.string() }) })
+      .parse((await request("create_agent", createAgent)).structuredContent).agent;
+    const duplicate = await request("create_agent", createAgent);
     pass(
-      "An MCP memory write waits for approval",
-      (await request("create_memory", args)).isError === true && !(await memories()).length,
+      "The agents scope creates one workspace-only agent on the first call without sharing it",
+      z.object({ alreadyApplied: z.boolean() }).parse(duplicate.structuredContent).alreadyApplied &&
+        agents.listAgents().filter((entry) => entry.name === "Harbor").length === 1 &&
+        agents
+          .listAgents()
+          .some((entry) => entry.id === newAgent.id && entry.access === "workspace" && !entry.computerUse) &&
+        (await request("read_agent", { agentId: newAgent.id })).isError === true,
     );
-    await approve("create_memory");
     const created = await request("create_memory", args);
     const retry = await request("create_memory", args);
     const saved = await memories();
     const { memoryId } = z.object({ memoryId: z.string() }).parse(created.structuredContent);
-    pass("An approved MCP retry adds one memory", !retry.isError && saved.length === 1 && saved[0]?.id === memoryId);
     pass(
-      "An MCP retry cannot change the approved text",
+      "A scoped write and retry add only one memory",
+      !retry.isError && saved.length === 1 && saved[0]?.id === memoryId,
+    );
+    pass(
+      "An MCP retry cannot change the original text",
       (await request("create_memory", { ...args, text: "Use another time zone." })).isError === true,
     );
     const remove = { agentId, memoryId, requestId: "memory-delete" };
-    assert.ok((await request("delete_memory", remove)).isError);
-    await approve("delete_memory");
     pass(
-      "An approved MCP delete removes the memory",
+      "The memory scope permits immediate deletion",
       !(await request("delete_memory", remove)).isError && !(await memories()).length,
     );
   } finally {

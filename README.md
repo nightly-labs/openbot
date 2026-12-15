@@ -42,7 +42,7 @@
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
 - An optional [MCP server](docs/openbot-mcp.md) for trusted apps and other OpenBot hosts.
-  Use **Server Settings → MCP access** to share agents, workflows and data. For server invitations
+  Create a scoped API key in **Server Settings → MCP access**. For HTTPS keys, server invitations
   and OAuth clients, see [remote MCP access](docs/openbot-mcp-remote.md).
 - [Chat in Obsidian](#obsidian-plugin) with an agent. Attach a note or only the text you select.
 - Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.

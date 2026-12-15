@@ -2775,7 +2775,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         grants: [],
         agents: [],
         activity: [],
-        approvals: [],
         actions: ["tasks", "control"],
       }),
       listMcpServers: async () => clone(mcpServers),

@@ -157,9 +157,9 @@ export class OpenBotMcpTools {
       server.registerTool(
         name,
         {
-          description:
-            description +
-            (write ? " Requires owner approval. Retry with identical arguments and requestId after approval." : ""),
+          description: write
+            ? `${description} Use a unique requestId. Reuse it only for identical retries.`
+            : description,
           inputSchema,
           ...(write ? {} : { annotations: readOnly }),
         },
@@ -180,8 +180,6 @@ export class OpenBotMcpTools {
                     : prior.done
                       ? result({ alreadyApplied: true })
                       : refused("outcome_unknown");
-                const review = access.review(grant.name, name, key + hash, args);
-                if (review) return refused(review);
                 yield* access.record(key, hash, false);
               }
               const response = yield* handler(args, write ? key : "");
@@ -227,16 +225,6 @@ export class OpenBotMcpTools {
           [];
         if (attachments.some((item) => containsSecret(item.name) || containsSecret(item.bytes.toString("utf8"))))
           return refused("sensitive_attachment");
-        if (has("review")) {
-          const review = access.review(grant.name, existing ? "send_task_message" : "start_task", recordKey + hash, {
-            agentId: target,
-            taskId: existing?.taskId,
-            text,
-            files: attachments.map(({ name, mimeType, bytes }) => ({ name, mimeType, size: bytes.length })),
-            budgetUsd: grant.budgetUsd ?? null,
-          });
-          if (review) return refused(review);
-        }
         const drafts = yield* mailbox.prepareImportedAttachments([], attachments);
         const input = { agentId: target, text, clientMessageId, attachmentDraftIds: drafts.map((draft) => draft.id) };
         const delegated = existing
@@ -295,7 +283,7 @@ export class OpenBotMcpTools {
       "start_task",
       {
         description:
-          "Start a new task. Use a unique requestId. Retry with the same arguments after approval or a connection failure.",
+          "Start a new task. Use a unique requestId. Retry with the same arguments after a connection failure.",
         inputSchema: start,
       },
       (input) => run("start_task", submit(input), true),

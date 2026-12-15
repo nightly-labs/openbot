@@ -4,7 +4,7 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
-import { redactText, registerSecretValue, toLogValue } from "@openbot/logging";
+import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
 import { z } from "zod";
 import {
@@ -20,7 +20,6 @@ import { OpenBotMcpRemote, redeemOpenBotMcpInvite } from "./openbot-mcp-remote";
 import type { OpenBotMcpOptions } from "./openbot-mcp-tools";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-type Approval = McpManagementState["approvals"][number] & { key: string; decision?: boolean };
 const eventSchema = z.object({ at: z.string(), name: z.string(), action: z.string(), outcome: z.string() });
 const privateFile = { mode: 0o600, flag: "wx" };
 const invalid = () => mcpFailure(new Error("MCP access denied"));
@@ -77,8 +76,7 @@ function probe(port: number, token: string, origin?: string) {
 export class McpAccess {
   readonly writes = Semaphore.makeUnsafe(1);
   readonly #logWrites = Semaphore.makeUnsafe(1);
-  readonly #approvals = new Map<string, Approval>();
-  readonly remote?: OpenBotMcpRemote;
+  readonly remote: OpenBotMcpRemote | undefined;
   readonly root: string;
   readonly options: OpenBotMcpOptions;
 
@@ -144,27 +142,6 @@ export class McpAccess {
     return { used, active, costUsd, unknown };
   }
 
-  review(name: string, action: string, key: string, input: unknown) {
-    for (const [id, entry] of this.#approvals) {
-      if (Date.parse(entry.expiresAt) <= Date.now()) {
-        this.#approvals.delete(id);
-        continue;
-      }
-      if (entry.key !== key) continue;
-      if (entry.decision === true) {
-        this.#approvals.delete(id);
-        return null;
-      }
-      return entry.decision === false ? "denied" : "approval_required";
-    }
-    if (this.#approvals.size >= 100) return "too_many_requests";
-    const summary = JSON.stringify(toLogValue(input));
-    if (summary.length > 32000) return "request_too_large";
-    const id = randomUUID();
-    this.#approvals.set(id, { id, key, name, action, summary, expiresAt: new Date(Date.now() + 600000).toISOString() });
-    return "approval_required";
-  }
-
   readonly #activity = Effect.fn("McpAccess.activity")(function* (this: McpAccess) {
     const file = yield* optionalFile(join(this.root, "activity.json"));
     return yield* mcpSync(() => z.array(eventSchema).parse(JSON.parse(file ?? "[]")));
@@ -200,7 +177,6 @@ export class McpAccess {
         .listAgents()
         .filter(mcpEligible)
         .map(({ id, name }) => ({ id, name: redactText(name) })),
-      approvals: [],
       activity: [],
     };
     if (this.remote) state.publicOrigin = this.remote.origin;
@@ -210,10 +186,16 @@ export class McpAccess {
         .slice(0, 2000)
         .map((item) => ({ ...item, name: redactText(item.name || item.id).slice(0, 1024) }));
     if (input.action === "create") {
-      const { action, redirectUri, ...settings } = input;
-      const grant = yield* mcpSync(() => grantSchema.parse(settings));
+      const { action, redirectUri, remoteKey, ...settings } = input;
+      if ((remoteKey && redirectUri) || ((remoteKey || redirectUri) && !this.remote)) return yield* invalid();
+      const grant = yield* mcpSync(() =>
+        grantSchema.parse({
+          ...settings,
+          ...(remoteKey ? { remote: true, remoteOrigin: this.remote?.origin } : {}),
+        }),
+      );
       if (
-        (redirectUri && !this.remote) ||
+        grant.actions.includes("review") ||
         Date.parse(grant.expiresAt) <= Date.now() ||
         grant.agentIds.some((id) => !state.agents.some((agent) => agent.id === id))
       )
@@ -230,6 +212,7 @@ export class McpAccess {
       const port = yield* start();
       if (!port || (yield* this.#existing(grant.name))) return yield* invalid();
       const token = randomBytes(32).toString("base64url");
+      registerSecretValue(token);
       const client = join(clients, grant.name);
       const file = join(grants, `${digest(token)}.json`);
       yield* mcpCall(() => writeFile(client, token, privateFile));
@@ -248,6 +231,9 @@ export class McpAccess {
         );
         state.config = JSON.stringify({ url: `${remote.origin}/mcp`, clientId: grant.name, code }, null, 2);
       } else {
+        state.connection = { url: `${grant.remoteOrigin ?? `http://127.0.0.1:${port}`}/mcp`, apiKey: token };
+      }
+      if (!redirectUri && !remoteKey) {
         const cli = this.options.cli ?? resolve("resources/cli/openbot-mcp.mjs");
         state.config = JSON.stringify(
           {
@@ -267,12 +253,6 @@ export class McpAccess {
       if (!this.options.savePeer) return yield* invalid();
       const config = yield* redeemOpenBotMcpInvite(input.invite, `peer-${randomUUID().slice(0, 8)}`);
       yield* this.options.savePeer(config);
-    } else if (input.action === "decide") {
-      const approval = this.#approvals.get(input.id);
-      if (!approval || approval.decision !== undefined || Date.parse(approval.expiresAt) <= Date.now())
-        return yield* invalid();
-      approval.decision = input.approved;
-      yield* this.audit(approval.name, approval.action, input.approved ? "approved" : "denied");
     } else if (input.action !== "list") {
       const entry = yield* this.#existing(input.name);
       if (!entry) return yield* invalid();
@@ -290,7 +270,6 @@ export class McpAccess {
         state.invite = yield* mcpSync(() => remote.invite(grant));
       } else {
         this.remote?.invalidate(input.name);
-        for (const [id, value] of this.#approvals) if (value.name === input.name) this.#approvals.delete(id);
         if (input.action === "renew") {
           if (Date.parse(input.expiresAt) <= Date.now()) return yield* invalid();
           const renewed = yield* mcpSync(() => grantSchema.parse({ ...grant, expiresAt: input.expiresAt }));
@@ -315,12 +294,21 @@ export class McpAccess {
       const entry = yield* this.#existing(name);
       if (!entry) continue;
       const { used, costUsd, unknown } = this.usage(entry.senderId);
-      const { remoteOrigin: _origin, ...grant } = entry.grant;
-      state.grants.push({ ...grant, used, ...(unknown ? {} : { costUsd }) });
+      const { agentIds, actions, resourceIds, runsPerHour, expiresAt, remote, budgetUsd, maxConcurrent } = entry.grant;
+      state.grants.push({
+        name,
+        agentIds,
+        actions,
+        resourceIds,
+        runsPerHour,
+        expiresAt,
+        used,
+        ...(remote ? { remote } : {}),
+        ...(budgetUsd === undefined ? {} : { budgetUsd }),
+        ...(maxConcurrent === undefined ? {} : { maxConcurrent }),
+        ...(unknown ? {} : { costUsd }),
+      });
     }
-    state.approvals = [...this.#approvals.values()]
-      .filter((item) => item.decision === undefined && Date.parse(item.expiresAt) > Date.now())
-      .map(({ key, ...item }) => item);
     state.activity = yield* this.#activity();
     return state;
   }).bind(this);

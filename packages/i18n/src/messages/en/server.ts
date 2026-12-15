@@ -6,7 +6,6 @@ export const messages = defineMessages("server", {
   "server.mcp.access": "Connected apps and servers",
   "server.mcp.tasks": "Start tasks, send messages and read replies",
   "server.mcp.control": "Stop, close and reopen tasks",
-  "server.mcp.review": "Require approval to start work",
   "server.mcp.files": "Task files",
   "server.mcp.publish": "Publish named tools",
   "server.mcp.delegate": "Delegate work to one more server",
@@ -19,6 +18,11 @@ export const messages = defineMessages("server", {
   "server.mcp.library": "Library",
   "server.mcp.tables": "Tables",
   "server.mcp.admin": "Server administration",
+  "server.mcp.copyKey": "Copy API key",
+  "server.mcp.copyUrl": "Copy URL",
+  "server.mcp.copyConfig": "Copy stdio configuration",
+  "server.mcp.keyHint": "Copy the key now. Use it as the bearer token for this URL. You cannot see it again.",
+  "server.mcp.remoteKey": "Use the public HTTPS address for this key",
   "server.mcp.config": "App configuration",
   "server.mcp.link": "One-time invitation",
   "server.mcp.private": "Copy this now. Keep it private and share it only with the intended recipient.",
@@ -31,7 +35,7 @@ export const messages = defineMessages("server", {
   "server.mcp.invite": "Invite server",
   "server.mcp.add": "New connection",
   "server.mcp.warning":
-    "I trust this app or server. Workspace access limits where an agent can write. Its provider can still run commands, read files, use the network and charge my account.",
+    "I trust this app or server to use the selected permissions without asking me again. Its provider can still run commands, read files, use the network and charge my account.",
   "server.mcp.nameHint": "Use up to 48 letters A–Z or a–z, digits or hyphens. Each name must be unique.",
   "server.mcp.eligible":
     "Select an agent for task access. Only agents with workspace access, no extra folders and Computer Use off appear here.",

@@ -1,6 +1,6 @@
 import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
-import { type AppTextKey, mcpApprovalFields, mcpLabel } from "@openbot/i18n";
+import { type AppTextKey, mcpLabel } from "@openbot/i18n";
 import {
   Alert,
   AlertContent,
@@ -20,14 +20,13 @@ import {
   SettingsSection,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createMemo, createStore, For, onSettled, Show } from "solid-js";
+import { createStore, For, onSettled, Show } from "solid-js";
 
 export type OpenBotMcpCalls = Pick<OpenBotDesktopApi["agent"], "manageOpenBotMcp">;
 
 const ACTION_LABELS = new Map<string, AppTextKey>([
   ["tasks", "server.mcp.tasks"],
   ["control", "server.mcp.control"],
-  ["review", "server.mcp.review"],
   ["files", "server.mcp.files"],
   ["publish", "server.mcp.publish"],
   ["delegate", "server.mcp.delegate"],
@@ -58,6 +57,7 @@ function initialGrant() {
     concurrent: "",
     budget: "",
     redirectUri: "",
+    remoteKey: false,
   };
 }
 
@@ -89,23 +89,26 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     const key = ACTION_LABELS.get(action);
     return key ? t(key) : action;
   };
-  const draft = panel.draft;
-  const valid = () =>
-    /^[A-Za-z0-9-]{1,48}$/.test(draft.name) &&
-    panel.accepted &&
-    draft.actions.length > 0 &&
-    (!draft.actions.includes("tasks") || draft.agentIds.length > 0) &&
-    Number.isInteger(Number(draft.days)) &&
-    Number(draft.days) > 0 &&
-    Number(draft.days) <= 365 &&
-    Number.isInteger(Number(draft.runs)) &&
-    Number(draft.runs) > 0 &&
-    Number(draft.runs) <= 1000 &&
-    (!draft.concurrent ||
-      (Number.isInteger(Number(draft.concurrent)) &&
-        Number(draft.concurrent) > 0 &&
-        Number(draft.concurrent) <= 1000)) &&
-    (!draft.budget || Number(draft.budget) > 0);
+  const valid = () => {
+    const { draft } = panel;
+    return (
+      /^[A-Za-z0-9-]{1,48}$/.test(draft.name) &&
+      panel.accepted &&
+      draft.actions.length > 0 &&
+      (!draft.actions.includes("tasks") || draft.agentIds.length > 0) &&
+      Number.isInteger(Number(draft.days)) &&
+      Number(draft.days) > 0 &&
+      Number(draft.days) <= 365 &&
+      Number.isInteger(Number(draft.runs)) &&
+      Number(draft.runs) > 0 &&
+      Number(draft.runs) <= 1000 &&
+      (!draft.concurrent ||
+        (Number.isInteger(Number(draft.concurrent)) &&
+          Number(draft.concurrent) > 0 &&
+          Number(draft.concurrent) <= 1000)) &&
+      (!draft.budget || Number(draft.budget) > 0)
+    );
+  };
   async function submit(input: McpManagementInput) {
     if (panel.busy) return;
     setPanel((s) => {
@@ -138,6 +141,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
   });
   function create() {
     if (!valid()) return;
+    const { draft } = panel;
     void submit({
       action: "create",
       name: draft.name,
@@ -156,24 +160,26 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       runsPerHour: Number(draft.runs),
       ...(draft.concurrent ? { maxConcurrent: Number(draft.concurrent) } : {}),
       ...(draft.budget ? { budgetUsd: Number(draft.budget) } : {}),
+      ...(draft.remoteKey ? { remoteKey: true } : {}),
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
     });
   }
-  function option(field: "agentIds" | "actions" | "selected", id: string, title: string) {
+  function option(field: "agentIds" | "actions" | "selected", getId: () => string, title: () => string) {
     return (
-      <label for={`mcp-${field}-${id}`} class="mcp-grant-option">
+      <label for={`mcp-${field}-${getId()}`} class="mcp-grant-option">
         <Checkbox
-          id={`mcp-${field}-${id}`}
-          checked={draft[field].includes(id)}
+          id={`mcp-${field}-${getId()}`}
+          checked={panel.draft[field].includes(getId())}
           disabled={panel.busy}
           onChange={(event) => {
             const checked = event.currentTarget.checked;
+            const id = getId();
             setPanel((s) => {
               s.draft[field] = checked ? [...s.draft[field], id] : s.draft[field].filter((value) => value !== id);
             });
           }}
         />
-        {title}
+        {title()}
       </label>
     );
   }
@@ -182,7 +188,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
       <Field label={title}>
         <Input
           type="number"
-          value={draft[field]}
+          value={panel.draft[field]}
           onValueChange={(value) =>
             setPanel((s) => {
               s.draft[field] = value;
@@ -193,18 +199,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
     );
   }
   const actionLabel = (action: string) => (action === "create_agent" ? t("agent.setup.create") : mcpLabel(action));
-  const reviewFields = (summary: string) =>
-    mcpApprovalFields(summary, {
-      name: t("agentSettings.name"),
-      title: t("agentSettings.agentTitle"),
-      description: t("agentSettings.description"),
-      text: t("workflow.output.message"),
-      fileSize: (bytes) => format.fileSize(bytes),
-      files: t("prompt.approval.files"),
-      on: t("server.companySignIn.badgeOn"),
-      off: t("server.companySignIn.badgeOff"),
-    });
-  const transferValue = () => panel.state?.config ?? panel.state?.invite;
+  const transferValue = () => (panel.state?.connection ? undefined : (panel.state?.config ?? panel.state?.invite));
   const transferLabel = () => (panel.state?.config ? t("server.mcp.config") : t("server.mcp.link"));
   return (
     <>
@@ -235,6 +230,45 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             {panel.state?.test ? t("server.mcp.passed") : t("server.mcp.failed")}
           </ItemDescription>
         </Show>
+        <Show when={panel.state?.connection} keyed>
+          {(connection) => (
+            <ItemGroup class="settings-modal-card">
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("provider.action.apiKey")}</ItemTitle>
+                  <ItemDescription>{t("server.mcp.keyHint")}</ItemDescription>
+                  <div class="company-sign-in-copy-row">
+                    <Input aria-label={t("mcp.panel.serverUrl")} value={connection.url} readonly />
+                    <CopyButton
+                      value={connection.url}
+                      label={t("server.mcp.copyUrl")}
+                      variant="outline"
+                      onCopyError={props.onCopyError}
+                    />
+                  </div>
+                  <ItemActions class="mcp-grant-buttons">
+                    <Show when={panel.state?.config} keyed>
+                      {(config) => (
+                        <CopyButton
+                          value={config}
+                          label={t("server.mcp.copyConfig")}
+                          variant="outline"
+                          onCopyError={props.onCopyError}
+                        />
+                      )}
+                    </Show>
+                    <CopyButton
+                      value={connection.apiKey}
+                      label={t("server.mcp.copyKey")}
+                      variant="outline"
+                      onCopyError={props.onCopyError}
+                    />
+                  </ItemActions>
+                </ItemContent>
+              </Item>
+            </ItemGroup>
+          )}
+        </Show>
         <Show when={transferValue()} keyed>
           {(value) => (
             <ItemGroup class="settings-modal-card">
@@ -252,63 +286,6 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
               </Item>
             </ItemGroup>
           )}
-        </Show>
-        <Show when={panel.state?.approvals.length}>
-          <ItemGroup class="settings-modal-card">
-            <For each={panel.state?.approvals}>
-              {(item) => {
-                const fields = createMemo(() => reviewFields(item.summary));
-                return (
-                  <Item>
-                    <ItemContent>
-                      <ItemTitle>
-                        {item.name} · {actionLabel(item.action)}
-                      </ItemTitle>
-                      <Show
-                        when={fields()}
-                        fallback={<ItemDescription>{t("error.mcp.managementFailed")}</ItemDescription>}
-                      >
-                        {(details) => (
-                          <dl class="mcp-approval-summary">
-                            <For each={details()}>
-                              {(field) => (
-                                <>
-                                  <dt>{field.label}</dt>
-                                  <dd dir="auto">{field.value}</dd>
-                                </>
-                              )}
-                            </For>
-                          </dl>
-                        )}
-                      </Show>
-                      <ItemDescription>
-                        {t("server.join.expires")} {date(item.expiresAt)}
-                      </ItemDescription>
-                      <ItemActions>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={panel.busy}
-                          onClick={() => void submit({ action: "decide", id: item.id, approved: false })}
-                        >
-                          {t("server.computer.approve.deny")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={panel.busy || !fields()}
-                          onClick={() => void submit({ action: "decide", id: item.id, approved: true })}
-                        >
-                          {t("workflow.approval.approve")}
-                        </Button>
-                      </ItemActions>
-                    </ItemContent>
-                  </Item>
-                );
-              }}
-            </For>
-          </ItemGroup>
         </Show>
         <Show when={panel.state}>
           <ItemGroup class="settings-modal-card">
@@ -424,7 +401,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
         <SettingsSection title={t("server.mcp.add")}>
           <Field label={t("mcp.panel.name")} description={t("server.mcp.nameHint")}>
             <Input
-              value={draft.name}
+              value={panel.draft.name}
               maxlength={48}
               onValueChange={(value) =>
                 setPanel((s) => {
@@ -435,22 +412,46 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           </Field>
           <SettingsSection title={t("server.settings.agents")} description={t("server.mcp.eligible")}>
             <div class="mcp-grant-fields">
-              <For each={panel.state?.agents}>{(agent) => option("agentIds", agent.id, agent.name)}</For>
+              <For each={panel.state?.agents}>
+                {(agent) =>
+                  option(
+                    "agentIds",
+                    () => agent.id,
+                    () => agent.name,
+                  )
+                }
+              </For>
             </div>
           </SettingsSection>
           <SettingsSection title={t("server.mcp.permissions")}>
             <div class="mcp-grant-fields">
-              <For each={panel.state?.actions}>{(action) => option("actions", action, label(action))}</For>
+              <For each={panel.state?.actions}>
+                {(action) =>
+                  option(
+                    "actions",
+                    () => action,
+                    () => label(action),
+                  )
+                }
+              </For>
             </div>
           </SettingsSection>
-          <For each={draft.actions}>
+          <For each={panel.draft.actions}>
             {(action) => {
               const choices = () => panel.state?.resources?.filter((item) => item.action === action) ?? [];
               return (
                 <Show when={choices().length}>
                   <SettingsSection title={label(action)}>
                     <div class="mcp-grant-fields">
-                      <For each={choices()}>{(item) => option("selected", item.id, item.name)}</For>
+                      <For each={choices()}>
+                        {(item) =>
+                          option(
+                            "selected",
+                            () => item.id,
+                            () => item.name,
+                          )
+                        }
+                      </For>
                     </div>
                   </SettingsSection>
                 </Show>
@@ -459,7 +460,7 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
           </For>
           <Field label={t("server.mcp.resources")}>
             <Input
-              value={draft.resourceIds}
+              value={panel.draft.resourceIds}
               onValueChange={(value) =>
                 setPanel((s) => {
                   s.draft.resourceIds = value;
@@ -474,11 +475,26 @@ export function OpenBotMcpPanel(props: { serverId: string; calls: OpenBotMcpCall
             {numberField("budget", t("server.mcp.budget"))}
           </div>
           <Show when={panel.state?.publicOrigin}>
+            <label class="mcp-grant-option" for="mcp-remote-key">
+              <Checkbox
+                id="mcp-remote-key"
+                checked={panel.draft.remoteKey}
+                disabled={panel.busy || Boolean(panel.draft.redirectUri.trim())}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  setPanel((s) => {
+                    s.draft.remoteKey = checked;
+                  });
+                }}
+              />
+              {t("server.mcp.remoteKey")}
+            </label>
             <Field label={t("server.mcp.redirect")}>
               <Input
                 type="url"
                 autocomplete="off"
-                value={draft.redirectUri}
+                disabled={panel.draft.remoteKey}
+                value={panel.draft.redirectUri}
                 onValueChange={(value) =>
                   setPanel((s) => {
                     s.draft.redirectUri = value;

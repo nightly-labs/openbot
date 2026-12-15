@@ -3925,7 +3925,7 @@ try {
       manage: (input) =>
         Effect.sync(() => {
           record("manageOpenBotMcp", input.action);
-          return { agents: [], actions: ["tasks"], grants: [], activity: [], approvals: [] };
+          return { agents: [], actions: ["tasks"], grants: [], activity: [] };
         }),
     },
     agentTasks: fakeAgentTasks,

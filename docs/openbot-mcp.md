@@ -18,26 +18,29 @@ profile can also read local credentials.
    Select all agents that the resource uses. For other records, enter exact resource IDs,
    separated by commas. Use table names for tables, customer IDs for CRM and member IDs for
    team administration. A blank list gives no access to resources that require an ID.
-3. Set the expiry and task limits. Confirm that you trust the client. Create the connection.
-   The host starts the listener immediately. Copy the configuration into an app on that host.
-   The stdio command uses Node and reads the private token file on the host.
-4. For another computer, use [server invitations or OAuth](openbot-mcp-remote.md).
-   A local configuration uses paths on the receiving host, even if you created it from a joined client.
+3. Set the expiry and task limits. For a client on another computer, first configure
+   [remote access](openbot-mcp-remote.md) and select **Use the public HTTPS address for this key**.
+   Leave the OAuth redirect blank for API keys. Confirm that you trust the client and create the connection.
+4. Copy the URL and API key now. In a Streamable HTTP client, set the URL and use the key as
+   the bearer token (`Authorization: Bearer <key>`). The key is available in settings only
+   when you create the connection. If you lose it, revoke the connection and create another.
+   For a local stdio client, use **Copy stdio configuration** instead. Node reads the private
+   token file on the host. A local URL or path refers to the host, even on a joined client.
 5. Use **Test** to check the listener, local grant and agent eligibility. Test the proxy and
    the connection from the client separately. Check the activity list, extend the expiry or
    revoke access here. Revoke and create a new grant to change permissions.
 
-### Review a request
+### How scopes work
 
-Mutations outside the task tools require approval. Turn on **Require approval to start work**
-to review task messages too. A client gets `approval_required`. Refresh **MCP access** in
-Server Settings on desktop, web or mobile. Check the client, action and parameters. File
-summaries show the name, type and size. Deny an unexpected request.
+Each key can use only its selected actions, agents and resources. A permitted call runs
+immediately. The owner does not have to confirm each change. For example, **Agent settings**
+lets the app create agents and edit the profiles, models and instructions of shared agents.
+A new agent starts with workspace-only access. Share it separately to let the app use it.
+A key with only task permissions cannot create agents.
 
-After approval, the client must repeat the same call with the same request ID and inputs.
-Approval alone does not run the action. Decisions expire after ten minutes or on restart.
-A new body needs a new review. The activity list keeps the latest 200 events. Review an
-agent's own questions or permission requests in its chat.
+Use a separate key for each client. Review the most recent 200 events in **MCP access**.
+A task can still stop to ask a person a question or request permission in the agent's chat.
+The MCP key cannot answer those requests.
 
 ### What clients can do
 
@@ -168,7 +171,7 @@ CLI grants expire after 30 days. Revoke before reusing a name. The default limit
 A USD limit checks estimated task cost before the next submission. With this limit only one
 task message runs at a time. An unknown cost blocks another start. A running turn can exceed
 the estimate. Task limits do not cap separate workflows, routines, channel actions or charges
-on a peer. Review these costs before approval. To disable the listener completely, revoke the grants, move `mcp/port` out of the
+on a peer. Check these costs before giving the client access. To disable the listener completely, revoke the grants, move `mcp/port` out of the
 profile and restart OpenBot.
 
 See the [design proposal](architecture/openbot-mcp.md) for future work.

@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { Effect, Exit, Scope } from "effect";
@@ -133,9 +134,19 @@ export class OpenBotMcpServer {
       message.method === "tools/call" &&
       message.params?.name === "wait_for_task" &&
       message.params?._meta?.progressToken !== undefined;
-    const transport = new StreamableHTTPServerTransport({ enableJsonResponse: !progress });
+    const http = new StreamableHTTPServerTransport({ enableJsonResponse: !progress });
+    const transport: Transport = {
+      start: () => {
+        http.onclose = () => transport.onclose?.();
+        http.onerror = (error) => transport.onerror?.(error);
+        http.onmessage = (message, extra) => transport.onmessage?.(message, extra);
+        return http.start();
+      },
+      send: (message, options) => http.send(message, options),
+      close: () => http.close(),
+    };
     yield* mcpCall(() => mcp.connect(transport)).pipe(
-      Effect.andThen(mcpCall(() => transport.handleRequest(request, response, message))),
+      Effect.andThen(mcpCall(() => http.handleRequest(request, response, message))),
       Effect.ensuring(mcpCall(() => mcp.close()).pipe(Effect.ignore)),
     );
   }).bind(this);

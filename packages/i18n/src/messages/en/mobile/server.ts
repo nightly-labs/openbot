@@ -2,8 +2,8 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("mobile.server", {
   "mobile.server.incomingMcp.title": "MCP access",
-  "mobile.server.incomingMcp.refresh": "Refresh requests",
-  "mobile.server.incomingMcp.empty": "No MCP requests need approval.",
+  "mobile.server.incomingMcp.refresh": "Refresh connections",
+  "mobile.server.incomingMcp.empty": "No apps or servers have access.",
   "mobile.server.incomingMcp.revoke": "Revoke access for {name}?",
   "mobile.server.incomingMcp.revocation": "This connection will lose access. Data already sent cannot be recalled.",
   "mobile.server.drawer.local": "Local",

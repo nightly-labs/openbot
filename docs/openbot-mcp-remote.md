@@ -33,9 +33,20 @@ expiry. A client with a valid token can start paid work if its grant permits it.
 | `/oauth/authorize` | GET, POST | Review and approve or deny app access |
 | `/oauth/token` | POST | Exchange a code using PKCE |
 
+## Connect an app with an HTTPS key
+
+In **MCP access**, select **New connection**. Choose the permissions and targets, then
+select **Use the public HTTPS address for this key**. Leave the OAuth redirect empty.
+Create the connection and copy the URL and API key into the client's secret settings.
+Send the key in the `Authorization` header as a bearer token. Keep it out of URLs and logs.
+
+The key works only at the configured public origin. A local key works only at the
+loopback endpoint. Each permitted tool runs immediately. Revoke a lost key and create
+a new connection. The following invitation and OAuth flows are optional alternatives.
+
 ## Let host A call host B
 
-1. On B, create a new grant for A. Leave the OAuth redirect empty. Select the actions
+1. On B, create a new grant for A. Leave the HTTPS key option off and the OAuth redirect empty. Select the actions
    and targets that A may use. Create an invitation for this grant.
 2. Send the full link privately to the owner of A. Anyone who has it can redeem it once
    within five minutes. Check the hostname before use. Do not paste the link in a chat

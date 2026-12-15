@@ -4,9 +4,11 @@ Design proposal, 2026-12-15. The [setup guide](../openbot-mcp.md) and
 [remote access guide](../openbot-mcp-remote.md) describe the implementation and its limits.
 The design below also covers future work.
 
-The main process owns the listener, OAuth exchange, grant management, task tools and approved
+The main process owns the listener, OAuth exchange, grant management, task tools and scoped
 actions in `src/main/openbot-mcp-*.ts`. The owner manages grants through the optional
 `openbot-mcp-v1` Team API capability on protocol 10. Clients send jobs directly to the host.
+The owner selects the scopes once. The server checks the key, expiry, allowed transport,
+tools and targets on each call. A permitted write runs on its first submission.
 The grant digest identifies the sender in the existing mailbox. Queued work checks the grant
 again before the turn starts. Incoming task sessions omit the host's configured MCP servers.
 The tool router can send a request to one selected specialist through the outgoing gateway.
@@ -66,10 +68,10 @@ A member can grant an app only the subset the host permits and the member can us
 2. Offer presets for reading selected data, requesting work and managing selected objects.
    Show the exact permissions before the user connects. New tools require a new grant.
 3. Label each incoming task with the source app or server and the authorizing person. Show
-   the same activity, approval, stop and revoke controls on desktop, joined desktop, web and
+   the same activity, stop and revoke controls on desktop, joined desktop, web and
    native mobile. List the last use, outcome and cost when available.
-4. Let the user suspend, resume, revoke or reconnect. Revocation blocks new calls, pending
-   approvals, queued starts and later reads. Request a stop for active work. Explain which
+4. Let the user suspend, resume, revoke or reconnect. Revocation blocks new calls,
+   queued starts and later reads. Request a stop for active work. Explain which
    effects have already happened and which data has already left the host.
 
 Add an optional Team API capability for these controls. Hide them on older hosts. Keep
@@ -78,16 +80,16 @@ Add an optional Team API capability for these controls. Hide them on older hosts
 ## How to cover the UI
 
 Inventory **user outcomes** across desktop, web and mobile. Track each outcome with its UI
-entry points, service operation, input and output schemas, required role, grant, approval,
+entry points, service operation, input and output schemas, required role, grant,
 reverse action, host capability and end-to-end check. Map every desktop request to an outcome
 or record why it is internal. Include flows outside desktop IPC. A new action needs a recorded
-decision. Report exposed, approval-only, device-only and deferred outcomes separately.
+decision. Report exposed, device-only and deferred outcomes separately.
 
 | UI area                                       | Example outcomes                                                     | Proposed treatment                                                                                       |
 | --------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Agents, chats and tasks                       | Find an agent, start work, reply, read a result, stop, close, reopen | Start with work created by the caller. Grant history and existing chats separately.                      |
 | Channels, search and memory                   | Search, read, post, pin, unpin, remember, forget                     | Limit search, counts, snippets and replies to permitted sources. Confirm sharing with a new audience.    |
-| Routines and workflows                        | Inspect, run, inspect output, pause, resume, edit, restore           | Separate execution from editing. Bind approval to the saved version and inputs.                          |
+| Routines and workflows                        | Inspect, run, inspect output, pause, resume, edit, restore           | Separate execution from editing. Check the saved version and inputs.                          |
 | Library, tables and dashboards                | List, read, upload, update, export, publish, withdraw                | Use scoped file references and size limits. Separate private changes from publication.                   |
 | Email, connectors, skills and installed tools | Draft, send, enable, disable, install, remove                        | Authorize each integration and destination. Require review for new code and outward sends.               |
 | Server, members, providers and usage          | Read usage, change settings, invite, revoke, restart                 | Separate admin permissions. Require a person for changes to access or credentials.                       |
@@ -151,10 +153,9 @@ task reference for the conversation and a separate receipt for each request in i
    wins the race. Closing the client only ends its wait.
 
 Use structured results with a short text summary. Support queued, running, waiting for a person,
-completed, failed and stopped states. A waiting result tells the caller to check OpenBot. A
-person reviews the exact action, target, payload and cost there. An edit or expiry invalidates
-approval. A disconnected caller can poll with backoff. Optional MCP task support can use the
-same receipts. No callback or reverse connection is necessary.
+completed, failed and stopped states. An agent can ask a person for input during a task.
+The caller can poll for a result but cannot answer the agent's permission requests.
+Optional MCP task support can use the same receipts. No callback or reverse connection is necessary.
 
 For example, after a network failure A repeats the start with the same request ID. B returns
 the original receipt. If A lost the connection before B accepted the request, A shows the
@@ -187,7 +188,7 @@ outcome as unknown until it can reconcile. Never report delivery merely because 
 2. Connect a network app and a second OpenBot host to the same target over HTTPS. Drop the
    reply after acceptance, restart B and retry. Expect one task and the original receipt.
    Verify that neither caller can list, read or stop the other's work.
-3. Revoke during a wait, remove the sponsor's access and change an approved payload. Each
+3. Revoke during a wait, remove the sponsor's access and retry a request ID with different inputs. Each
    case must block execution. Check that the agent cannot reach private data indirectly.
    Test private routing without public ingress and verify older hosts keep working.
 4. Expand by UI area. Test each action and its reverse through the real host, including

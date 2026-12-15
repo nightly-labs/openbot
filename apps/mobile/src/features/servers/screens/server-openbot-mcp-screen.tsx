@@ -1,5 +1,5 @@
 import type { McpManagementInput } from "@openbot/contracts/openbot-mcp";
-import { mcpApprovalFields, mcpLabel } from "@openbot/i18n/mobile";
+import { mcpLabel } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
@@ -70,59 +70,11 @@ function IncomingAccess({ serverId }: { serverId: string }) {
         </SettingsRow>
       </SettingsSection>
       {error ? <SettingsNote>{error}</SettingsNote> : null}
-      {state?.approvals.length === 0 ? <SettingsNote>{t("mobile.server.incomingMcp.empty")}</SettingsNote> : null}
-      {state?.approvals.map((item) => {
-        const fields = mcpApprovalFields(item.summary, {
-          name: t("mobile.agent.form.name"),
-          title: t("mobile.agent.edit.title"),
-          description: t("mobile.agent.edit.description"),
-          text: t("mobile.chat.queue.messageLabel"),
-          fileSize: (bytes) => format.fileSize(bytes),
-          files: t("mobile.chat.approval.files"),
-          on: t("mobile.settings.agents.on"),
-          off: t("mobile.settings.agents.off"),
-        });
-        return (
-          <SettingsSection key={item.id} title={item.name}>
-            <SettingsRow disclosure={false}>
-              <Typography.Paragraph>
-                {item.action === "create_agent" ? t("mobile.agent.add.create") : mcpLabel(item.action)}
-              </Typography.Paragraph>
-              {fields ? (
-                fields.map((field) => (
-                  <Typography.Paragraph key={field.label}>
-                    <Typography.Paragraph className="text-grouped-secondary">{field.label} </Typography.Paragraph>
-                    {field.value}
-                  </Typography.Paragraph>
-                ))
-              ) : (
-                <Typography.Paragraph>{t("error.mcp.managementFailed")}</Typography.Paragraph>
-              )}
-              <Typography.Paragraph className="text-grouped-secondary">
-                {t("mobile.server.members.expires")} {date(item.expiresAt)}
-              </Typography.Paragraph>
-            </SettingsRow>
-            <SettingsRow
-              disclosure={false}
-              disabled={busy || !fields}
-              onPress={() => submit({ action: "decide", id: item.id, approved: true })}
-            >
-              <Typography.Paragraph className="text-accent">{t("mobile.chat.approval.allow")}</Typography.Paragraph>
-            </SettingsRow>
-            <SettingsRow
-              disclosure={false}
-              disabled={busy}
-              onPress={() => submit({ action: "decide", id: item.id, approved: false })}
-            >
-              <Typography.Paragraph className="text-danger-text">{t("mobile.chat.approval.deny")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        );
-      })}
+      {state?.grants.length === 0 ? <SettingsNote>{t("mobile.server.incomingMcp.empty")}</SettingsNote> : null}
       {state?.grants.map((grant) => (
         <SettingsSection key={grant.name} title={grant.name}>
           <SettingsRow disclosure={false}>
-            <Typography.Paragraph>{format.list(grant.actions)}</Typography.Paragraph>
+            <Typography.Paragraph>{format.list(grant.actions.map(mcpLabel))}</Typography.Paragraph>
             <Typography.Paragraph className="text-grouped-secondary">
               {t("mobile.server.members.expires")} {date(grant.expiresAt)}
             </Typography.Paragraph>
