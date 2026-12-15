@@ -196,6 +196,8 @@ export const messages = {
   "error.remote.signalClosed": "החיבור ל-Signal נסגר לפני שהמארח ענה.",
   "error.remote.relayUnavailable": "Signal לא שלח שרתי ממסר לחיבור הזה. יש לנסות שוב מאוחר יותר.",
   "error.remote.iceFailed": "לא ניתן היה ליצור חיבור ישיר למארח. חומת אש, VPN או שרת proxy יכולים לחסום אותו.",
+  "error.remote.hostPrivateNetwork":
+    "המארח הציע רק כתובות של רשת פרטית (Tailscale או אותה רשת Wi-Fi), והמכשיר הזה לא יכול להגיע אליהן. חברו את המכשיר הזה לרשת הזו. אם המארח משתמש ב-רשת פרטית, במארח הגדירו את Mobile Connect > אופן החיבור של מכשירים ל-דרך OpenBot.",
   "error.remote.iceDisconnected": "החיבור הישיר למארח אבד.",
   "error.remote.webrtcBlocked":
     "המכשיר הזה חוסם את החיבור ש-OpenBot צריך. אם מצב נעילה מופעל, כבה אותו עבור OpenBot בהגדרות > פרטיות ואבטחה > מצב נעילה.",
