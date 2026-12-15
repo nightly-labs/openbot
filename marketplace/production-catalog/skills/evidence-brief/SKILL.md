@@ -53,6 +53,7 @@ Question: <one sentence> (answered <date>)
 Answer: <1 to 3 sentences>. Confidence: high | medium | low.
 
 | # | Claim | Label | Sources |
+| --- | --- | --- | --- |
 | 1 | <claim> | Verified | [1], [2] |
 | 2 | <claim> | Reported | [3] (trade press; no primary source found) |
 | 3 | <claim> | Inference | from 1 and 2 |

@@ -40,6 +40,18 @@ export const messages = {
   "mobile.auth.email.send": "Stuur code",
   "mobile.auth.email.sending": "Code versturen…",
   "mobile.auth.email.tryAgainIn": "Probeer opnieuw over {time}",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "Probeer opnieuw over {count} uur",
+    other: "Probeer opnieuw over {count} uur",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "Probeer opnieuw over {count} dag",
+    other: "Probeer opnieuw over {count} dagen",
+  },
+  "mobile.auth.email.humanCheck": "Bevestig dat je een persoon bent",
+  "mobile.auth.email.humanCheckHint":
+    "Geen codes ontvangen? Kijk in je spammap. Of voltooi een korte controle om nog een code te krijgen.",
+  "mobile.auth.email.spamHint": "Geen code ontvangen? Kijk in je spammap of map met ongewenste e-mail.",
   "mobile.auth.email.checkDelivery": "Controleer bezorging",
   "mobile.auth.email.checkAgainIn": "Controleer opnieuw over {time}",
   "mobile.auth.email.codeTitle": "Controleer je inbox",

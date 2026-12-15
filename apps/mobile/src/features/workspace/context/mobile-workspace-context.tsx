@@ -2372,7 +2372,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return next === previous ? current : { ...current, [serverId]: next };
       });
       if (event.type === "turn-progress") {
-        const { agentId, threadId, turnId, detail } = event;
+        const { agentId, threadId, turnId, detail, error } = event;
         const messages =
           taskThreadMessages(queryClient, queryScope, serverId, agentId, threadId) ??
           conversationStore.get(agentId)?.messages ??
@@ -2380,7 +2380,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const after = latestThoughtId(messages, turnId);
         liveState.update("turnLinesByServer", (current) => {
           const previous = current[serverId] ?? {};
-          const next = appendTurnStepLine(previous, turnId, detail, after);
+          const next = appendTurnStepLine(previous, turnId, detail, after, error);
           return next === previous ? current : { ...current, [serverId]: next };
         });
       }

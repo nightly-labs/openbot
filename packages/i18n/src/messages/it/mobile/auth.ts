@@ -39,6 +39,12 @@ export const messages = {
   "mobile.auth.email.send": "Invia il codice",
   "mobile.auth.email.sending": "Invio del codice…",
   "mobile.auth.email.tryAgainIn": "Riprova tra {time}",
+  "mobile.auth.email.tryAgainInHours": { one: "Riprova tra {count} ora", other: "Riprova tra {count} ore" },
+  "mobile.auth.email.tryAgainInDays": { one: "Riprova tra {count} giorno", other: "Riprova tra {count} giorni" },
+  "mobile.auth.email.humanCheck": "Conferma di essere una persona",
+  "mobile.auth.email.humanCheckHint":
+    "I codici non sono arrivati? Controlla la cartella spam. Oppure completa una breve verifica per ricevere un altro codice.",
+  "mobile.auth.email.spamHint": "Non hai ricevuto il codice? Controlla la cartella spam o posta indesiderata.",
   "mobile.auth.email.checkDelivery": "Controlla la consegna",
   "mobile.auth.email.checkAgainIn": "Controlla di nuovo tra {time}",
   "mobile.auth.email.codeTitle": "Controlla la posta in arrivo",

@@ -147,6 +147,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} sur ce serveur",
   "mobile.server.drawer.credits.label": "Crédits : {personal} à vous, {server} sur {name}",
   "mobile.server.drawer.credits.labelPersonal": "Crédits : {personal} à vous",
+  "mobile.server.drawer.credits.labelServer": "Crédits : {server} sur {name}",
   "mobile.server.drawer.credits.hint": "Ouvre vos crédits et ceux de vos serveurs",
   "mobile.server.drawer.close": "Fermer le panneau des serveurs",
   "mobile.server.invite.noExpiry": "{role} · Sans expiration",
@@ -2043,7 +2044,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quand le serveur utilise {limit} dans un mois, les appels aux applications Google s’arrêtent jusqu’au {date}.",
   "mobile.server.googleApps.limitOff":
-    "Aucune limite. Les appels aux applications Google utilisent les crédits du serveur jusqu’à épuisement.",
+    "Aucune limite. Les appels aux applications Google utilisent les crédits disponibles jusqu’à épuisement.",
   "mobile.server.googleApps.limitInvalid": "Saisissez un nombre entier de 0 à {max}.",
   "mobile.server.googleApps.appsSection": "Par application",
   "mobile.server.googleApps.app.gmail": "Gmail",

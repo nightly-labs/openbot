@@ -26,10 +26,17 @@ import {
   twoStepKeySecret,
   twoStepRemainingMs,
 } from "@openbot/contracts/two-step-code";
+import { vaultPrimaryWebsite, vaultWebsiteAddresses as websiteAddresses } from "@openbot/contracts/vault-website";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
-import { type PasswordVault, PasswordVaultError, websiteMatchesOrigin, websiteUrl } from "../backend/password-vault";
+import {
+  isWebProtocol,
+  type PasswordVault,
+  PasswordVaultError,
+  websiteMatchesOrigin,
+  websiteUrl,
+} from "../backend/password-vault";
 import type {
   VaultAgent,
   VaultAgentApiKey,
@@ -80,8 +87,47 @@ function makeCode(key: TwoStepKey, at: number): Effect.Effect<string, PasswordVa
   return Effect.tryPromise({ try: () => twoStepCode(key, at), catch: (cause) => new PasswordVaultError({ cause }) });
 }
 
+function isWebAddress(address: string): boolean {
+  const url = websiteUrl(address);
+  return url !== null && isWebProtocol(url);
+}
+
+function webAddressList(website: string): string {
+  return websiteAddresses(website).filter(isWebAddress).join(",");
+}
+
+function addressListKey(website: string): string {
+  const addresses = websiteAddresses(website);
+  const web = addresses.filter(isWebAddress);
+  return (web.length > 0 ? web : addresses)
+    .map((address) => {
+      const url = websiteUrl(address);
+      return url ? `${url.protocol}//${url.hostname}` : address;
+    })
+    .join(",");
+}
+
+function loginMatchesOrigin(website: string, origin: string, schemeOf?: string): boolean {
+  return websiteAddresses(website).some(
+    (address) =>
+      (schemeOf === undefined || sameScheme(address, schemeOf)) &&
+      websiteMatchesOrigin({ url: address, autofill: "anywhere" }, origin),
+  );
+}
+
+function hasLoginHost(website: string, host: string | undefined): boolean {
+  return host !== undefined && websiteAddresses(website).some((address) => loginHost(address) === host);
+}
+
+function coversAddresses(website: string, wanted: string): boolean {
+  const addresses = websiteAddresses(website);
+  return websiteAddresses(wanted).every((other) =>
+    addresses.some((address) => hasLoginHost(address, loginHost(other)) && sameScheme(address, other)),
+  );
+}
+
 function loginTitle(website: string): string {
-  return websiteUrl(website)?.hostname ?? website;
+  return websiteUrl(vaultPrimaryWebsite(website))?.hostname ?? website;
 }
 
 function sameScheme(left: string, right: string): boolean {
@@ -265,13 +311,7 @@ function sameLoginEdits(
   if (host === undefined) return [];
   const { username, notes, password, twoStepKey, agents } = input;
   return record.logins
-    .filter(
-      (login) =>
-        allows(login) &&
-        login.username === username &&
-        loginHost(login.website) === host &&
-        sameScheme(login.website, input.website),
-    )
+    .filter((login) => allows(login) && login.username === username && coversAddresses(login.website, input.website))
     .map((login, index) => ({
       kind: "login",
       id: login.id,
@@ -398,7 +438,7 @@ export class VaultService {
       imported = 0;
       skipped = parsed.otherRows;
       for (const row of parsed.logins) {
-        const website = vaultWebsite(row.website);
+        const website = vaultWebsite(webAddressList(row.website));
         const valid =
           website !== null &&
           row.password.trim().length > 0 &&
@@ -412,8 +452,7 @@ export class VaultService {
         const twoStepKey = row.twoStepKey ? normalizeTwoStepKey(row.twoStepKey) : null;
         const duplicate = logins.findIndex(
           (login) =>
-            loginTitle(login.website) === loginTitle(website) &&
-            sameScheme(login.website, website) &&
+            addressListKey(login.website) === addressListKey(website) &&
             login.username === row.username &&
             login.password === row.password,
         );
@@ -479,11 +518,7 @@ export class VaultService {
         if (this.#status !== "ready") return null;
         return this.#store
           .read()
-          .logins.filter(
-            (login) =>
-              this.#allows(login, agentId) &&
-              websiteMatchesOrigin({ url: login.website, autofill: "anywhere" }, origin),
-          )
+          .logins.filter((login) => this.#allows(login, agentId) && loginMatchesOrigin(login.website, origin))
           .map((login) => ({
             id: login.id,
             title: loginTitle(login.website),
@@ -495,11 +530,7 @@ export class VaultService {
       Effect.suspend(() => {
         if (this.#status !== "ready") return Effect.succeed(null);
         const login = this.#store.read().logins.find((item) => item.id === loginId);
-        if (
-          !login ||
-          !this.#allows(login, agentId) ||
-          !websiteMatchesOrigin({ url: login.website, autofill: "anywhere" }, origin)
-        )
+        if (!login || !this.#allows(login, agentId) || !loginMatchesOrigin(login.website, origin))
           return Effect.succeed(null);
         if (kind === "password") return Effect.succeed(login.password || null);
         const key = login.twoStepKey ? parseTwoStepKey(login.twoStepKey) : null;
@@ -566,12 +597,10 @@ export class VaultService {
     const outcome: { saved: (VaultAgentResult & { created: boolean; changed: boolean }) | null } = { saved: null };
     yield* this.#change((record) => {
       const matches = (item: StoredLogin) =>
-        item.username === username &&
-        sameScheme(item.website, website) &&
-        websiteMatchesOrigin({ url: item.website, autofill: "anywhere" }, website);
+        item.username === username && loginMatchesOrigin(item.website, website, website);
       const usable = record.logins.filter((item) => vaultItemAllows(item, agent.id) && matches(item));
       const existing =
-        usable.find((item) => loginHost(item.website) === loginHost(website)) ??
+        usable.find((item) => hasLoginHost(item.website, loginHost(website))) ??
         usable.find((item) => item.password === login.password);
       const hidden = !existing && record.logins.some((item) => !vaultItemAllows(item, agent.id) && matches(item));
       if (existing?.password === login.password) {

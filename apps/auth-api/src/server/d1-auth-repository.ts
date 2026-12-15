@@ -28,6 +28,7 @@ import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_
 import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
 import { SigninStore } from "./signin-d1";
 import type {
+  AnalyticsSetting,
   AuthRepository,
   AuthUser,
   EmailChallengeRecord,
@@ -145,7 +146,8 @@ export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days W
 
 export const CLOSE_ACCOUNT_USER_SQL = `UPDATE users
   SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0,
-      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2
+      analytics_region_default = NULL, deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0,
+      deleted_at = ?2, updated_at = ?2
   WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL`;
 
 export const STOP_CLOSED_ACCOUNT_EVENTS_SQL = `UPDATE billing_analytics_events
@@ -877,6 +879,48 @@ export class D1AuthRepository implements AuthRepository {
         yield* storeCall(() => database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId).run());
       }
       return mapUser(row);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly readUserAnalytics = Effect.fn("D1AuthRepository.readUserAnalytics")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+    ): Effect.fn.Return<AnalyticsSetting | null, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const row = yield* storeCall(() =>
+        database
+          .prepare("SELECT analytics_enabled, analytics_region_default FROM users WHERE id = ? AND deleted_at IS NULL")
+          .bind(userId)
+          .first<{ analytics_enabled: number | null; analytics_region_default: number | null }>(),
+      );
+      if (!row) return null;
+      return {
+        enabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
+        regionDefault: row.analytics_region_default === null ? null : row.analytics_region_default === 1,
+      };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly recordUserAnalyticsRegion = Effect.fn("D1AuthRepository.recordUserAnalyticsRegion")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+      onByDefault: boolean,
+    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const value = onByDefault ? 1 : 0;
+      yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET analytics_region_default = ?
+         WHERE id = ? AND deleted_at IS NULL AND analytics_region_default IS NOT ?`,
+          )
+          .bind(value, userId, value)
+          .run(),
+      );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);

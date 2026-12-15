@@ -147,6 +147,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "このサーバー {amount}",
   "mobile.server.drawer.credits.label": "クレジット: 自分 {personal}、{name} に {server}",
   "mobile.server.drawer.credits.labelPersonal": "クレジット: 自分 {personal}",
+  "mobile.server.drawer.credits.labelServer": "クレジット: {name} に {server}",
   "mobile.server.drawer.credits.hint": "自分のクレジットとサーバーのクレジットを開きます",
   "mobile.server.drawer.close": "サーバーパネルを閉じる",
   "mobile.server.invite.noExpiry": "{role} · 有効期限なし",
@@ -1995,8 +1996,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "クレジット",
   "mobile.server.googleApps.limitOn":
     "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
-  "mobile.server.googleApps.limitOff":
-    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitOff": "上限なし。Google アプリの呼び出しは、クレジットがなくなると停止します。",
   "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
   "mobile.server.googleApps.appsSection": "アプリ別",
   "mobile.server.googleApps.app.gmail": "Gmail",

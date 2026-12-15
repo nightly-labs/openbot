@@ -1,8 +1,8 @@
 diff --git a/ios/LinkPreview/LinkPreviewNativeView.swift b/ios/LinkPreview/LinkPreviewNativeView.swift
-index 1b7d9be178f9487ea97f93540aeaebf37872ca2a..8696782c48625fea5cc484fc3375869a81e0e51e 100644
+index 766f317ffa2c08b081ceeac6d3ce8ad8b9b524b7..65e0153c15a0689298b014bccd84a3191870b427 100644
 --- a/ios/LinkPreview/LinkPreviewNativeView.swift
 +++ b/ios/LinkPreview/LinkPreviewNativeView.swift
-@@ -257,7 +257,16 @@ class PreviewViewController: UIViewController {
+@@ -261,7 +261,16 @@ class PreviewViewController: UIViewController {
    }
  
    override func loadView() {

@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Nombre del hilo",
   "conversation.threads.closeTab": "Cerrar pestaña",
   "conversation.threads.closeOthers": "Cerrar otras pestañas",
+  "conversation.threads.closeLeft": "Cerrar pestañas a la izquierda",
   "conversation.threads.closeRight": "Cerrar pestañas a la derecha",
   "conversation.threads.toSide": "Abrir junto al chat",
   "conversation.threads.toChat": "Abrir en el chat",

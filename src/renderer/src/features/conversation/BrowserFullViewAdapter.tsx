@@ -46,6 +46,8 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     stopBrowserTeach,
     sendCardFile,
     addPageText,
+    addThreadPageText,
+    threadComposer,
     browserTabs,
     changeBrowserElementNotes,
     startedBrowserElementPickers,
@@ -69,11 +71,17 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   });
 
   async function saveTeach() {
-    const steps = await stopBrowserTeach(true);
-    if (!steps) return;
+    const recording = await stopBrowserTeach(true);
+    if (!recording) return;
+    const { steps, threadId } = recording;
     const message = t("browser.teach.message");
-    if (await sendCardFile(message, browserTeachFile(t, steps))) return;
-    addPageText(`${message}\n\n${browserTeachSteps(t, steps)}`);
+    const file = browserTeachFile(t, steps);
+    const text = `${message}\n\n${browserTeachSteps(t, steps)}`;
+    if (threadId === undefined) {
+      if (!(await sendCardFile(message, file))) addPageText(text);
+      return;
+    }
+    if (!(await threadComposer.sendCardFile(threadId, message, file))) addThreadPageText(threadId, text);
   }
   const teach = createMemo(() => {
     const current = browserTeach();

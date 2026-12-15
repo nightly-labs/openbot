@@ -1,5 +1,5 @@
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
-import type { ShjLanguage, ShjToken } from "@speed-highlight/core";
+import type { ShjBuiltinLanguage, ShjToken } from "@speed-highlight/core";
 
 export interface CodeToken {
   text: string;
@@ -7,7 +7,7 @@ export interface CodeToken {
   offset: number;
 }
 
-const LANGUAGE_ALIASES: Record<string, ShjLanguage> = {
+const LANGUAGE_ALIASES: Record<string, ShjBuiltinLanguage> = {
   assembly: "asm",
   shell: "bash",
   sh: "bash",
@@ -35,7 +35,7 @@ const LANGUAGE_ALIASES: Record<string, ShjLanguage> = {
   yml: "yaml",
 };
 
-const LANGUAGE_LABELS: Partial<Record<ShjLanguage, string>> = {
+const LANGUAGE_LABELS: Partial<Record<ShjBuiltinLanguage, string>> = {
   asm: "Assembly",
   bash: "Shell",
   c: "C",
@@ -65,7 +65,7 @@ const LANGUAGE_LABELS: Partial<Record<ShjLanguage, string>> = {
   yaml: "YAML",
 };
 
-const LANGUAGES: ShjLanguage[] = [
+const LANGUAGES: ShjBuiltinLanguage[] = [
   "asm",
   "bash",
   "bf",
@@ -108,7 +108,7 @@ function codeLanguage(info = "") {
   return { language, label: language === "plain" && name ? name : (LANGUAGE_LABELS[language] ?? language) };
 }
 
-const LANGUAGE_LABEL_KEYS: Partial<Record<ShjLanguage, MobileTextKey>> = {
+const LANGUAGE_LABEL_KEYS: Partial<Record<ShjBuiltinLanguage, MobileTextKey>> = {
   asm: "mobile.chat.code.language.assembly",
   bash: "mobile.chat.code.language.shell",
   diff: "mobile.chat.code.language.diff",

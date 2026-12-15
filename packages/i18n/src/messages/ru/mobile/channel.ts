@@ -28,6 +28,10 @@ export const messages = {
   "mobile.channel.task.resume": "Возобновить",
   "mobile.channel.task.reassign": "Переназначить",
   "mobile.channel.task.cancel": "Отменить задачу",
+  "mobile.channel.task.assignmentLoop":
+    "{names} передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Участники передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
   "mobile.channel.actions.historyStale": "Задача изменена, но историю чата обновить не удалось.",
   "mobile.channel.actions.refreshFailed": "Не удалось обновить историю задачи. Повторите попытку.",
   "mobile.channel.actions.changeFailed": "Не удалось изменить задачу. Повторите попытку.",
