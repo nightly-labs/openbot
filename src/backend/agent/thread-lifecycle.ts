@@ -532,6 +532,8 @@ export class ThreadLifecycle {
           session.externalSessionId,
         ))
       ) {
+        const steps = yield* this.readWorkSteps(session, client);
+        if (steps !== null) yield* this.saveWorkSteps(session, steps);
         const replacement = yield* this.startProviderThread(
           currentAgent,
           client,
@@ -1899,8 +1901,8 @@ export class ThreadLifecycle {
   readonly readWorkSteps = Effect.fn("ThreadLifecycle.readWorkSteps")(function* (
     this: ThreadLifecycle,
     session: ProviderSession,
+    client: AgentClient | undefined = this.#conversation.loadedClientFor(session.externalSessionId),
   ) {
-    const client = this.#conversation.loadedClientFor(session.externalSessionId);
     if (!client || client.provider !== session.provider) return null;
     return yield* withTimeout(
       readCapturedSteps(client, session.externalSessionId),
