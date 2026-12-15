@@ -111,6 +111,13 @@ describe("ReplyMask", () => {
     expect(mask().complete("message-1", `done: ${vaultPassword}`)).toBe("done: [redacted]");
   });
 
+  it("keeps a domain that holds an app value while the reply streams in small parts", () => {
+    const replies = new ReplyMask(() => modelTextMask(["mystore"]));
+    const { shown, steps } = stream(replies, chunks("Open https://mystore.sa or mystore now ", 2));
+    expect(shown).toBe("Open https://mystore.sa or ••• now ");
+    expect(steps.some((step) => step.endsWith("mystore"))).toBe(false);
+  });
+
   it("starts again from the provider text after an item update", () => {
     const replies = mask();
     replies.append(owner, "message-1", "", "old text that the update replaces ");

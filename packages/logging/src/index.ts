@@ -105,11 +105,16 @@ function addSecretForms(forms: Set<string>, values: Iterable<string>, options: {
 function rebuildRegisteredSecretPattern(): void {
   const secrets = new Set(registeredSecrets);
   for (const forms of secretGroups.values()) for (const form of forms) secrets.add(form);
-  const alternatives = [...secrets]
-    .sort((left, right) => right.length - left.length)
-    .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+  registeredSecretPattern = valuePattern(secrets);
   longestSpacedSecret = longestSpacedValue(secrets);
+}
+
+function valuePattern(values: Iterable<string>): RegExp | null {
+  const alternatives = [...values]
+    .filter((value) => value.length > 0)
+    .sort((left, right) => right.length - left.length)
+    .map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  return alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
 }
 
 export function longestSpacedValue(values: Iterable<string>): number {
@@ -166,10 +171,18 @@ const PERCENT_ESCAPE_BEFORE = /%[0-9A-Fa-f]{2}$/u;
 const SENTENCE_DOTS = /^\.*$/u;
 
 function maskWholeRegisteredSecrets(value: string): string {
-  const pattern = registeredSecretPattern;
+  return maskWholeMatches(value, registeredSecretPattern, "[redacted]");
+}
+
+export function wholeTokenMask(values: Iterable<string>, replacement: string): (text: string) => string {
+  const pattern = valuePattern(new Set(values));
+  return (text) => maskWholeMatches(text, pattern, replacement);
+}
+
+function maskWholeMatches(value: string, pattern: RegExp | null, replacement: string): string {
   if (!pattern) return value;
-  return value.replace(pattern, (secret: string, offset: number) =>
-    isWholeToken(value, offset, offset + secret.length) ? "[redacted]" : secret,
+  return value.replace(pattern, (match: string, offset: number) =>
+    isWholeToken(value, offset, offset + match.length) ? replacement : match,
   );
 }
 
