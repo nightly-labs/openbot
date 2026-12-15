@@ -54,6 +54,7 @@ const PRIVACY_URL = "https://openbot.run/privacy";
 const TERMS_URL = "https://openbot.run/terms";
 
 const SETUP_POLL_INTERVAL_MS = 3_000;
+const DELIVERY_POLL_INTERVAL_MS = 60_000;
 const RAIL_ANSWER_WAIT_MS = 60_000;
 
 type AddServerCalls = Pick<
@@ -336,11 +337,12 @@ function AddServerSession(
   createEffect(
     () => {
       const status = setupStatus();
-      return status !== null && status !== "ready" && status !== "error";
+      if (status === null || status === "ready" || status === "error") return null;
+      return status === "delivery" ? DELIVERY_POLL_INTERVAL_MS : SETUP_POLL_INTERVAL_MS;
     },
-    (shouldPoll) => {
-      if (!shouldPoll) return;
-      const timer = window.setInterval(() => void refresh(), SETUP_POLL_INTERVAL_MS);
+    (interval) => {
+      if (interval === null) return;
+      const timer = window.setInterval(() => void refresh(), interval);
       return () => window.clearInterval(timer);
     },
   );
@@ -691,7 +693,7 @@ function newestInSetup(
   let newest: HostedServerSummary | undefined;
   for (const server of servers) {
     if (server.state !== "creating" && server.state !== "starting" && server.state !== "waking") continue;
-    if (rail.some((entry) => entry.id === server.serverId)) continue;
+    if (server.deliveryPending || rail.some((entry) => entry.id === server.serverId)) continue;
     if (!newest || server.createdAt > newest.createdAt) newest = server;
   }
   return newest;

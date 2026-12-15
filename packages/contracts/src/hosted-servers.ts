@@ -137,6 +137,7 @@ export interface HostedServerSummary {
   createdAt: string;
   updatedAt: string;
   storageGb?: number;
+  configuration?: string;
   deliveryPending?: boolean;
   restoring?: boolean;
   movingTo?: BillingPlanId;
@@ -211,6 +212,9 @@ export function parseHostedServerSummary(value: unknown): HostedServerSummary | 
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     ...(isStorageGb(value.storageGb) ? { storageGb: value.storageGb } : {}),
+    ...(isString(value.configuration) && parseConfiguredServer(value.configuration)?.currency === value.currency
+      ? { configuration: value.configuration }
+      : {}),
     ...(value.deliveryPending === true ? { deliveryPending: true } : {}),
     ...(value.restoring === true ? { restoring: true } : {}),
     ...(isOneOf(BILLING_PLAN_IDS, value.movingTo) ? { movingTo: value.movingTo } : {}),

@@ -179,8 +179,14 @@ function d1Statement(sql: string, database: D1Target) {
   return first;
 }
 
+function hostAssignments(host: string) {
+  return `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}
+    OR (delivery_host = ${host} AND desired_state = 'running' AND observed_state = 'awaiting_payment')`;
+}
+
 const pendingDelivery = `configuration IS NOT NULL AND desired_state = 'running' AND observed_state = 'awaiting_payment'
-  AND operator_host IS NULL AND start_requested_at IS NOT NULL AND deletion_scheduled_at IS NULL
+  AND operator_host IS NULL AND start_requested_at IS NOT NULL
+  AND (deletion_scheduled_at IS NULL OR deletion_scheduled_at > unixepoch() * 1000)
   AND EXISTS(SELECT 1 FROM billing_subscriptions b WHERE b.server_id = hosted_servers.server_id
     AND b.user_id = hosted_servers.owner_user_id AND b.status = 'active')`;
 
@@ -208,17 +214,21 @@ export function assignDelivery(execute: DeliveryDatabase, serverId: string, vpsI
   const host = literal(`leaseweb:${vpsId}`, HOST_ID_PATTERN);
   const row = pendingDeliveries(execute).find((entry) => entry.server_id === serverId);
   if (!row) throw new Error("This server has no paid order that waits for delivery.");
-  if (row.delivery_host) throw new Error("This order already has a machine.");
   const order = parseConfiguredServer(row.configuration);
   if (!order) throw new Error("The server configuration is invalid.");
-  const condition = `server_id = ${server} AND ${pendingDelivery} AND delivery_host IS NULL
+  const seenAfter = literal(Date.now() - POOL_SEEN_WITHIN_MS);
+  const reservation = row.delivery_host
+    ? `delivery_host = ${literal(row.delivery_host, HOST_ID_PATTERN)}
+       AND NOT EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = hosted_servers.delivery_host
+         AND o.removed_at IS NULL AND o.assign_token_hash IS NOT NULL AND o.seen_at > ${seenAfter})`
+    : "delivery_host IS NULL";
+  const condition = `server_id = ${server} AND ${pendingDelivery} AND ${reservation}
     AND configuration = ${literal(row.configuration, /^[a-zA-Z0-9.-]+$/u)}
     AND EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = ${host} AND o.removed_at IS NULL
       AND o.location = ${literal(order.location.code, LOCATION_PATTERN)}
       AND o.product = ${literal(order.machine.product, PRODUCT_PATTERN)} AND o.storage_gb >= ${literal(order.storageGb)}
-      AND o.assign_token_hash IS NOT NULL AND o.seen_at > ${literal(Date.now() - POOL_SEEN_WITHIN_MS)})
-    AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ${host}
-      OR (h.delivery_host = ${host} AND h.desired_state = 'running' AND h.observed_state = 'awaiting_payment'))`;
+      AND o.assign_token_hash IS NOT NULL AND o.seen_at > ${seenAfter})
+    AND NOT EXISTS(${hostAssignments(host)})`;
   const result = execute(
     apply
       ? `UPDATE hosted_servers SET delivery_host = ${host} WHERE ${condition} RETURNING server_id`
@@ -909,7 +919,7 @@ class Pool {
 
   status() {
     const ready = this.#readySql();
-    const free = "NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)";
+    const free = `NOT EXISTS(${hostAssignments("p.host_id")})`;
     const groups = this.#rows(
       `SELECT p.location, p.product, COUNT(*) AS machines, SUM(${free}) AS free, SUM(${free} AND ${ready}) AS ready
        FROM operator_hosts p WHERE p.removed_at IS NULL GROUP BY p.location, p.product ORDER BY p.location, p.product`,
@@ -961,7 +971,7 @@ class Pool {
     const host = literal(machine.host, HOST_ID_PATTERN);
     const changes = this.#write(
       `UPDATE operator_hosts SET prepare_requested_at = 0 WHERE host_id = ${host} AND removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+         AND NOT EXISTS(${hostAssignments(host)})`,
     );
     if (changes === 1) logger.info(`${machine.host} is erased. The Worker prepares it and offers it again.`);
   }
@@ -1055,10 +1065,7 @@ class Pool {
     for (const machine of hosts) {
       const id = hostOf(machine);
       const host = literal(id, HOST_ID_PATTERN);
-      const used = this.#rows(
-        `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-        z.object({ server_id: z.string() }),
-      );
+      const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
       if (used[0]) {
         logger.warn(`${id} still has server ${used[0].server_id}. It stays in the pool.`);
         continue;
@@ -1070,7 +1077,7 @@ class Pool {
       const changes = this.#write(
         `UPDATE operator_hosts SET removed_at = ${literal(Date.now())}, assign_token_hash = NULL, seen_at = NULL
          WHERE host_id = ${host} AND removed_at IS NULL
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+           AND NOT EXISTS(${hostAssignments(host)})`,
       );
       logger.info(changes === 1 ? `${id} left the pool.` : `${id} did not change.`);
     }
@@ -1134,7 +1141,7 @@ class Pool {
     );
     const free = this.#rows(
       `SELECT p.host_id FROM operator_hosts p WHERE p.removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)`,
+         AND NOT EXISTS(${hostAssignments("p.host_id")})`,
       z.object({ host_id: z.string().regex(HOST_ID_PATTERN) }),
     );
     if (rows.length === 0 && free.length === 0) return;
@@ -2126,10 +2133,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       z.object({ host_id: z.string() }),
     );
     if (inPool.length === 0) throw new Error(`${id} is not in the pool. Add it first.`);
-    const used = this.#rows(
-      `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-      z.object({ server_id: z.string() }),
-    );
+    const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
     if (used[0]) throw new Error(`${id} has server ${used[0].server_id}. It is not free.`);
     const machine = await this.#machine(id);
     if (machine.provider === "contabo" && (machine.state !== "running" || !machine.address)) {
@@ -2271,7 +2275,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return (
       this.#rows(
         `SELECT p.host_id FROM operator_hosts p WHERE p.host_id = ${host} AND p.removed_at IS NULL AND ${this.#readySql()}
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)`,
+           AND NOT EXISTS(${hostAssignments("p.host_id")})`,
         z.object({ host_id: z.string() }),
       ).length > 0
     );
@@ -2281,12 +2285,9 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const host = literal(id, HOST_ID_PATTERN);
     this.#write(
       `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL
-       WHERE host_id = ${host} AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+       WHERE host_id = ${host} AND NOT EXISTS(${hostAssignments(host)})`,
     );
-    const used = this.#rows(
-      `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-      z.object({ server_id: z.string() }),
-    );
+    const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
     if (used[0]) throw new Error(`The new server ${used[0].server_id} got ${id} first. It is not free.`);
   }
 
@@ -2297,7 +2298,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const changes = this.#write(
       `UPDATE operator_hosts SET assign_token_hash = ${hash}, seen_at = NULL
        WHERE host_id = ${host} AND removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+         AND NOT EXISTS(${hostAssignments(host)})`,
     );
     if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
@@ -2901,7 +2902,7 @@ exit "$status"`;
       `SELECT p.host_id FROM operator_hosts p
        WHERE p.removed_at IS NULL AND p.product = ${literal(product, PRODUCT_PATTERN)}
          AND p.location IN (${locations.map((location) => literal(location, LOCATION_PATTERN)).join(", ")})
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)
+         AND NOT EXISTS(${hostAssignments("p.host_id")})
        ORDER BY ${this.#readySql()} DESC, (p.location = ${literal(locations[0], LOCATION_PATTERN)}) DESC,
          p.added_at, p.host_id`,
       z.object({ host_id: z.string().regex(HOST_ID_PATTERN) }),

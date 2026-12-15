@@ -1213,6 +1213,8 @@ Use the order list to check for work even if Discord did not receive a message.
    serve an order. The `custom` command creates a separate server and must not be used here.
 3. Run `bun scripts/hosting/leaseweb-pool.ts deliver <server ID> <VPS ID>` without
    `--apply`. Check the order ID and machine. Add `--apply` to reserve that machine.
+   If it stops reporting before assignment, repeat the command with a replacement after
+   150 seconds. The command keeps the original reservation if the machine is still ready.
 4. The Worker checks the subscription and the selected machine before it issues the claim
    for the original owner. It accepts only the selected product and location with sufficient
    disk space. The order leaves the list when the Worker assigns the machine. Check

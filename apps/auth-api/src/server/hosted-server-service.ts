@@ -186,7 +186,8 @@ interface HostedPick {
   limit: number;
 }
 
-const UNPAID_CONDITION = "observed_state = 'awaiting_payment' AND desired_state = 'running'";
+const UNPAID_CONDITION = `observed_state = 'awaiting_payment' AND desired_state = 'running'
+  AND (configuration IS NULL OR start_requested_at IS NULL)`;
 
 function serverPlanFacts(
   database: D1Database,
@@ -2313,7 +2314,7 @@ export class HostedServerService {
         .prepare(
           `UPDATE hosted_servers SET checkout_session_id = ?, updated_at = ?
          WHERE server_id = ? AND checkout_session_id IS ? AND idempotency_key = ?
-           AND ((observed_state = 'awaiting_payment' AND desired_state = 'running') OR desired_state = 'stopped')`,
+           AND ((${UNPAID_CONDITION}) OR desired_state = 'stopped')`,
         )
         .bind(session.sessionId, dependencies.now(), row.server_id, previous, row.idempotency_key)
         .run(),
@@ -2352,7 +2353,7 @@ export class HostedServerService {
           `UPDATE hosted_servers SET plan = ?, size = ?, billing_interval = ?, currency = ?, idempotency_key = ?,
            configuration = ?, delivery_host = NULL, start_requested_at = NULL, checkout_session_id = NULL, updated_at = ?
          WHERE server_id = ? AND checkout_session_id IS ? AND idempotency_key = ?
-           AND observed_state = 'awaiting_payment' AND desired_state = 'running'`,
+           AND ${UNPAID_CONDITION}`,
         )
         .bind(
           choice.plan,
@@ -2518,6 +2519,10 @@ export class HostedServerService {
       Effect.mapError(hostedFailure),
     );
     if (entitlement) {
+      if (row.configuration !== null && !row.operator_host) {
+        if (entitlement.status !== "active") return null;
+        if (row.deletion_scheduled_at !== null && row.deletion_scheduled_at <= dependencies.now()) return null;
+      }
       if (row.observed_state === "awaiting_payment") {
         yield* this.#provision(row);
         return "provisioned";
@@ -3183,8 +3188,7 @@ export class HostedServerService {
         .prepare(
           `UPDATE hosted_servers SET desired_state = 'deleted', observed_state = 'deleted', checkout_session_id = NULL,
            deleted_at = ?, updated_at = ?
-         WHERE server_id = ? AND observed_state = 'awaiting_payment' AND desired_state = 'running'
-           AND checkout_session_id IS ?`,
+         WHERE server_id = ? AND ${UNPAID_CONDITION} AND checkout_session_id IS ?`,
         )
         .bind(now, now, row.server_id, checkoutId)
         .run(),
@@ -4109,6 +4113,7 @@ function summary(row: HostedServerRow): HostedServerSummary {
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
     storageGb: configured?.storageGb ?? storageTierGb(row.plan, storageTierOf(row.storage_tier)),
+    ...(row.configuration !== null ? { configuration: row.configuration } : {}),
     ...(waiting && !restoring ? { deliveryPending: true } : {}),
     ...(restoring ? { restoring: true } : {}),
     ...movingFields(row),
