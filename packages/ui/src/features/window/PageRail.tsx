@@ -556,7 +556,7 @@ export function PageRail(props: PageRailProps) {
         RAIL_MIN_FREE;
       const pinnedRoom = height - pagesWithoutPinned - endWithoutRings - ringMinimum;
       const pinnedFit = Math.max(0, Math.min(pinnedPages().length, Math.floor(pinnedRoom / slot)));
-      setPageSlots(pinnedFit);
+      setPageSlots(pinnedFit === pinnedPages().length ? Number.POSITIVE_INFINITY : pinnedFit);
       const free = height - pagesWithoutPinned - pinnedFit * slot - endWithoutRings;
       setRingSlots(Math.max(1, Math.floor(free / slot)));
     };
