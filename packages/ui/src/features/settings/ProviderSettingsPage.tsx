@@ -1221,7 +1221,9 @@ function AccountRow(
   const reconnect = (): "reconnect" | null =>
     own() &&
     !keyReplacesOwn() &&
-    (props.row.runtimeAction() === "reconnect" || (!props.row.runtimeStatus() && props.row.browserConnect()))
+    (props.row.runtimeAction() === "reconnect" ||
+      props.account.state === "signed-out" ||
+      (!props.row.runtimeStatus() && props.row.browserConnect()))
       ? "reconnect"
       : null;
   return (
@@ -1382,7 +1384,14 @@ function AccountRow(
                   {t("provider.account.remove")}
                 </DropdownMenu.Item>
               </Show>
-              <Show when={own() && !keyReplacesOwn() && state() === "connected" && props.onDisconnect}>
+              <Show
+                when={
+                  own() &&
+                  !keyReplacesOwn() &&
+                  (state() === "connected" || state() === "signed-out") &&
+                  props.onDisconnect
+                }
+              >
                 {(disconnect) => (
                   <>
                     <DropdownMenu.Separator />

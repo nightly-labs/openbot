@@ -34,6 +34,8 @@ export const messages = {
   "status.provider.claudeFastModeModelNotAllowed": "Claude 以標準速度回答。此模型無法在你的帳戶中使用快速模式。",
   "status.provider.claudeFastModeTurnedOff": "Claude 以標準速度回答。快速模式已在 Claude Code 設定中或由你的組織關閉。",
   "status.provider.claudeFastModeUnavailable": "Claude 以標準速度回答。Claude Code 無法在本輪使用快速模式。",
+  "status.provider.claudePlanSignInLost":
+    "Claude 登入已失效。此帳戶上的助手不會使用你的 Anthropic API 金鑰。要重新登入，請在設定中為此帳戶選擇「重新接入」。",
   "status.provider.claudeOwnApiKey":
     "Claude Code 已設定為使用 Anthropic API 金鑰。Anthropic 會從該金鑰的 API 額度中扣除每次請求的費用，而不是從你的 Claude 方案中扣除。要使用你的方案，請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "status.provider.accountRemovesAfterTurn": "目前輪次結束後，OpenBot 會移除這個帳號。之後它的助手使用其他帳號。",

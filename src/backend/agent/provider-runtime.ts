@@ -59,6 +59,7 @@ import {
   unsupportedKernelReason,
 } from "./../agent-client";
 import { CodexAppServerClient } from "./../app-server-client";
+import { forgetClaudePlanSignIns } from "../claude-plan-sign-in";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,
@@ -85,6 +86,7 @@ import {
   type AccountLoginCompletedResult,
   type AccountReadResult,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
+  CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
   CODEX_MODEL_PROVIDER_ACCOUNT_TYPE,
   decodeAccountRateLimitsReadResult,
   decodeAccountRateLimitsUpdated,
@@ -627,6 +629,7 @@ export class ProviderRuntime implements ProviderPort {
                   }),
                 ),
           defaultUsesApiKey: (provider) => this.ownSignInUsesKey(provider),
+          defaultSignedOut: (provider) => this.#accounts.get(provider)?.type === CLAUDE_PLAN_SIGN_IN_LOST_ACCOUNT_TYPE,
           signInTemp: (provider) => {
             const temp = provider === "antigravity" ? antigravityTemp(this.#credentials) : undefined;
             return temp && { ...temp, provider: providerLabel(provider) };
@@ -2237,6 +2240,7 @@ export class ProviderRuntime implements ProviderPort {
         yield* codex ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider);
         const disposals = this.#disposals;
         yield* accounts.signOutDefault(provider).pipe(toProviderOperationFailed);
+        if (provider === "claude") yield* forgetClaudePlanSignIns(this.#credentials.providerStateDirectory);
         this.#firstSignInFailureRechecked.add(provider);
         this.#forgetUsage(provider);
         yield* this.#endSignedOutClient(provider, disposals);

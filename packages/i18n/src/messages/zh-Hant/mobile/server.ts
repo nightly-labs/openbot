@@ -1345,7 +1345,7 @@ export const messages = {
   "mobile.server.providers.keyOptional": "可選。新增金鑰後可使用付費模型。",
   "mobile.server.providers.geminiKeyInUse": "Gemini 使用該金鑰，而不是你的 Google AI 方案。不顯示該方案的用量。",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic 從該金鑰的 API 額度計費，而不是你的 Claude 方案。在助手的模型選單中選擇 API 金鑰帳戶。Claude 未登入時，所有助手都使用該金鑰。",
+    "Anthropic 從該金鑰的 API 額度計費，而不是你的 Claude 方案。在助手的模型選單中選擇 API 金鑰帳戶。Claude 從未登入時，所有助手都使用該金鑰。Claude 登入失效時，你的 Claude 帳戶上的助手不會改用該金鑰：請重新登入 Claude。",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT 使用該金鑰，而不是你的 ChatGPT 方案。OpenAI 按每個請求向該金鑰計費。不顯示方案用量。",
   "mobile.server.providers.codexKeyAlternative": "或使用 OpenAI API 金鑰登入。OpenAI 按每個請求向該金鑰計費。",

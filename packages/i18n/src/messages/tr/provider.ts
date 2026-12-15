@@ -210,7 +210,7 @@ export const messages = {
   "provider.geminiKey.label": "Gemini API anahtarı",
   "provider.claudeKey.title": "Anthropic API anahtarı",
   "provider.claudeKey.description":
-    'Ana bilgisayara bir Anthropic API anahtarı kaydedin. Anthropic her isteği Claude planınıza değil, anahtarın API kredisine faturalar. Bir ajan için kullanmak üzere ajanın model menüsünde "API anahtarı" hesabını seçin. Claude\'da oturum açık değilse tüm ajanlar anahtarı kullanır.',
+    "Ana bilgisayara bir Anthropic API anahtarı kaydedin. Anthropic her isteği Claude planınıza değil, anahtarın API kredisine faturalar. Bir ajan için kullanmak üzere ajanın model menüsünde \"API anahtarı\" hesabını seçin. Claude'da hiç oturum açılmamışsa tüm ajanlar anahtarı kullanır. Claude oturumu sona ererse Claude hesabınızdaki ajanlar anahtara geçmez: Claude'da yeniden oturum açın.",
   "provider.claudeKey.label": "Anthropic API anahtarı",
   "provider.codexAccountKey.description":
     "Codex anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",

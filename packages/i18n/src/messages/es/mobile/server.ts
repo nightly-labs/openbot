@@ -1461,7 +1461,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini usa esta clave, no tu plan de Google AI. No se muestra el uso del plan.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic cobra el crédito de API de la clave, no tu plan de Claude. Selecciona la cuenta de la clave de API en el menú de modelos de un agente. Si Claude no tiene la sesión iniciada, todos los agentes usan la clave.",
+    "Anthropic cobra el crédito de API de la clave, no tu plan de Claude. Selecciona la cuenta de la clave de API en el menú de modelos de un agente. Si Claude nunca tuvo la sesión iniciada, todos los agentes usan la clave. Si la sesión de Claude se cierra, los agentes de tu cuenta de Claude no pasan a usar la clave: vuelve a iniciar sesión en Claude.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT usa esta clave, no tu plan de ChatGPT. OpenAI cobra cada solicitud a la clave. No se muestra el uso del plan.",
   "mobile.server.providers.codexKeyAlternative":

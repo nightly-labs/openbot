@@ -1415,7 +1415,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini gebruikt deze sleutel, niet je Google AI-abonnement. Het gebruik van het abonnement wordt niet getoond.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic brengt het API-tegoed van de sleutel in rekening, niet je Claude-abonnement. Kies het API-sleutelaccount in het modelmenu van een agent. Als Claude niet is ingelogd, gebruiken alle agents de sleutel.",
+    "Anthropic brengt het API-tegoed van de sleutel in rekening, niet je Claude-abonnement. Kies het API-sleutelaccount in het modelmenu van een agent. Als Claude nooit is ingelogd, gebruiken alle agents de sleutel. Als de Claude-login stopt, gaan agents op je Claude-account niet over op de sleutel: log opnieuw in bij Claude.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT gebruikt deze sleutel, niet je ChatGPT-abonnement. OpenAI rekent elk verzoek af op de sleutel. Het gebruik van het abonnement wordt niet getoond.",
   "mobile.server.providers.codexKeyAlternative":

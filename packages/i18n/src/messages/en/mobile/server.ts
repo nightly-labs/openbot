@@ -1570,7 +1570,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini uses this key, not your Google AI plan. The plan's usage is not shown.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic bills the key's API credit, not your Claude plan. Select the API key account in an agent's model menu. When Claude is not signed in, all agents use the key.",
+    "Anthropic bills the key's API credit, not your Claude plan. Select the API key account in an agent's model menu. When Claude was never signed in, all agents use the key. When the Claude sign-in stops, agents on your Claude account do not change to the key: sign in to Claude again.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT uses this key, not your ChatGPT plan. OpenAI bills each request to the key. The plan's usage is not shown.",
   "mobile.server.providers.codexKeyAlternative":

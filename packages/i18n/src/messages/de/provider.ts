@@ -206,7 +206,7 @@ export const messages = {
   "provider.geminiKey.label": "Gemini-API-Schlüssel",
   "provider.claudeKey.title": "Anthropic-API-Schlüssel",
   "provider.claudeKey.description":
-    "Speichere einen Anthropic-API-Schlüssel auf dem Host. Anthropic berechnet jede Anfrage über das API-Guthaben des Schlüssels, nicht über dein Claude-Abo. Um ihn für einen Agenten zu verwenden, wähle das Konto „API-Schlüssel“ im Modellmenü des Agenten. Wenn Claude nicht angemeldet ist, verwenden alle Agenten den Schlüssel.",
+    "Speichere einen Anthropic-API-Schlüssel auf dem Host. Anthropic berechnet jede Anfrage über das API-Guthaben des Schlüssels, nicht über dein Claude-Abo. Um ihn für einen Agenten zu verwenden, wähle das Konto „API-Schlüssel“ im Modellmenü des Agenten. Wenn Claude noch nie angemeldet war, verwenden alle Agenten den Schlüssel. Endet die Claude-Anmeldung, wechseln Agenten auf deinem Claude-Konto nicht zum Schlüssel: Melde dich erneut bei Claude an.",
   "provider.claudeKey.label": "Anthropic-API-Schlüssel",
   "provider.codexAccountKey.description":
     "Codex speichert den Schlüssel auf diesem Computer nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Deine anderen Konten ändern sich nicht.",

@@ -1461,7 +1461,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini utilise cette clé, pas votre forfait Google AI. L’usage du forfait n’est pas affiché.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic facture le crédit API de la clé, pas votre forfait Claude. Sélectionnez le compte de la clé API dans le menu des modèles d’un agent. Si Claude n’est pas connecté, tous les agents utilisent la clé.",
+    "Anthropic facture le crédit API de la clé, pas votre forfait Claude. Sélectionnez le compte de la clé API dans le menu des modèles d’un agent. Si Claude n’a jamais été connecté, tous les agents utilisent la clé. Si la connexion Claude s’arrête, les agents de votre compte Claude ne passent pas à la clé : reconnectez-vous à Claude.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT utilise cette clé, pas votre forfait ChatGPT. OpenAI facture chaque requête sur la clé. L’usage du forfait n’est pas affiché.",
   "mobile.server.providers.codexKeyAlternative":

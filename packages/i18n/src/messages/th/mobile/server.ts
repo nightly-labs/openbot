@@ -1471,7 +1471,7 @@ export const messages = {
   "mobile.server.providers.keyOptional": "ไม่บังคับ คีย์จะเพิ่มโมเดลแบบเสียเงิน",
   "mobile.server.providers.geminiKeyInUse": "Gemini ใช้คีย์นี้ ไม่ใช่แพ็กเกจ Google AI ของคุณ ระบบจะไม่แสดงการใช้งานของแพ็กเกจ",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic เรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "Anthropic เรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่เคยลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้ เมื่อการลงชื่อเข้าใช้ Claude หยุดทำงาน เอเจนต์ในบัญชี Claude ของคุณจะไม่เปลี่ยนไปใช้คีย์: ลงชื่อเข้าใช้ Claude อีกครั้ง",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT ใช้คีย์นี้ ไม่ใช่แพ็กเกจ ChatGPT ของคุณ OpenAI เรียกเก็บแต่ละคำขอจากคีย์ ระบบจะไม่แสดงการใช้งานของแพ็กเกจ",
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",

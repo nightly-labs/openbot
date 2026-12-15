@@ -197,7 +197,7 @@ export const messages = {
   "provider.geminiKey.label": "מפתח Gemini API",
   "provider.claudeKey.title": "מפתח Anthropic API",
   "provider.claudeKey.description":
-    "אפשר לשמור מפתח Anthropic API במארח. Anthropic מחייבת כל בקשה בקרדיט ה-API של המפתח, ולא במינוי Claude. כדי להשתמש בו עבור סוכן, יש לבחור את חשבון מפתח ה-API בתפריט המודל של הסוכן. כש-Claude לא מחובר, כל הסוכנים משתמשים במפתח.",
+    "אפשר לשמור מפתח Anthropic API במארח. Anthropic מחייבת כל בקשה בקרדיט ה-API של המפתח, ולא במינוי Claude. כדי להשתמש בו עבור סוכן, יש לבחור את חשבון מפתח ה-API בתפריט המודל של הסוכן. כש-Claude מעולם לא היה מחובר, כל הסוכנים משתמשים במפתח. כשהחיבור ל-Claude מפסיק, הסוכנים בחשבון Claude לא עוברים למפתח: יש להתחבר שוב ל-Claude.",
   "provider.claudeKey.label": "מפתח Anthropic API",
   "provider.codexKey.title": "התחברות עם מפתח OpenAI API",
   "provider.codexKey.description":
@@ -351,7 +351,7 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "מפתח Gemini API שמור משמש במקום התחברות עם Google. כדי להשתמש בתוכנית Google ובמודלים שלה, הסר את המפתח.",
   "provider.settings.claudeKeyInUse":
-    "Anthropic מחייבת את קרדיט ה-API של המפתח, ולא את מינוי Claude. יש לבחור את חשבון מפתח ה-API בתפריט המודל של סוכן. כש-Claude לא מחובר, כל הסוכנים משתמשים במפתח.",
+    "Anthropic מחייבת את קרדיט ה-API של המפתח, ולא את מינוי Claude. יש לבחור את חשבון מפתח ה-API בתפריט המודל של סוכן. כש-Claude מעולם לא היה מחובר, כל הסוכנים משתמשים במפתח. כשהחיבור ל-Claude מפסיק, הסוכנים בחשבון Claude לא עוברים למפתח: יש להתחבר שוב ל-Claude.",
   "provider.settings.codexKeyInUse":
     "ChatGPT משתמש במפתח הזה, ולא בתוכנית ChatGPT שלך. OpenAI מחייבת כל בקשה במפתח. השימוש בתוכנית לא מוצג.",
   "provider.settings.codexKeyAlternative": "או להתחבר עם מפתח OpenAI API. OpenAI מחייבת כל בקשה במפתח.",

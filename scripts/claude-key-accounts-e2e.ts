@@ -111,6 +111,7 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
     saveAccountKey: (provider, accountId, key) =>
       credentials.setAccountKey(provider, accountId, key).pipe(Effect.orDie),
     defaultUsesApiKey: () => false,
+    defaultSignedOut: () => false,
     signInTemp: () => undefined,
     signInVariables: () => ({}),
     providerVariables: () => PROVIDER_VARIABLES,

@@ -41,6 +41,8 @@ export const messages = {
     "أجاب Claude بالسرعة العادية. الوضع السريع متوقف في إعدادات Claude Code أو من قِبل مؤسستك.",
   "status.provider.claudeFastModeUnavailable":
     "أجاب Claude بالسرعة العادية. تعذّر على Claude Code استخدام الوضع السريع في هذا الدور.",
+  "status.provider.claudePlanSignInLost":
+    "توقف تسجيل الدخول إلى Claude. لا يستخدم الوكلاء على هذا الحساب مفتاح Anthropic API. لتسجيل الدخول مرة أخرى، اختر إعادة الاتصال لهذا الحساب في الإعدادات.",
   "status.provider.claudeOwnApiKey":
     "Claude Code مضبوط لاستخدام مفتاح Anthropic API. تحتسب Anthropic كل طلب من رصيد API للمفتاح، وليس من خطة Claude الخاصة بك. لاستخدام خطتك، أزل المفتاح من إعدادات Claude Code أو من متغيرات البيئة، ثم أعد تشغيل OpenBot.",
   "status.provider.accountRemovesAfterTurn":

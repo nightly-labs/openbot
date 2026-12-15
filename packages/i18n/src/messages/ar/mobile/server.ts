@@ -1767,7 +1767,7 @@ export const messages = {
   "mobile.server.providers.keyOptional": "اختياري. يضيف المفتاح نماذج مدفوعة.",
   "mobile.server.providers.geminiKeyInUse": "يستخدم Gemini هذا المفتاح، لا خطة Google AI. لا يُعرض استخدام الخطة.",
   "mobile.server.providers.claudeKeyInUse":
-    "تحتسب Anthropic رصيد API للمفتاح، وليس خطة Claude. اختر حساب مفتاح API في قائمة نموذج الوكيل. عندما لا يكون Claude مسجّل الدخول، يستخدم كل الوكلاء المفتاح.",
+    "تحتسب Anthropic رصيد API للمفتاح، وليس خطة Claude. اختر حساب مفتاح API في قائمة نموذج الوكيل. عندما لم يُسجَّل الدخول إلى Claude من قبل، يستخدم كل الوكلاء المفتاح. عندما يتوقف تسجيل الدخول إلى Claude، لا ينتقل الوكلاء على حساب Claude إلى المفتاح: سجّل الدخول إلى Claude مرة أخرى.",
   "mobile.server.providers.codexKeyInUse":
     "يستخدم ChatGPT هذا المفتاح، لا خطة ChatGPT. تحتسب OpenAI كل طلب على المفتاح. لا يُعرض استخدام الخطة.",
   "mobile.server.providers.codexKeyAlternative": "أو سجّل الدخول بمفتاح OpenAI API. تحتسب OpenAI كل طلب على المفتاح.",

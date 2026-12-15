@@ -1484,7 +1484,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini nutzt diesen Schlüssel, nicht dein Google-AI-Abo. Die Nutzung des Abos wird nicht angezeigt.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic rechnet über das API-Guthaben des Schlüssels ab, nicht über dein Claude-Abo. Wähle das API-Schlüssel-Konto im Modellmenü eines Agenten. Ist Claude nicht angemeldet, nutzen alle Agenten den Schlüssel.",
+    "Anthropic rechnet über das API-Guthaben des Schlüssels ab, nicht über dein Claude-Abo. Wähle das API-Schlüssel-Konto im Modellmenü eines Agenten. Wenn Claude noch nie angemeldet war, verwenden alle Agenten den Schlüssel. Endet die Claude-Anmeldung, wechseln Agenten auf deinem Claude-Konto nicht zum Schlüssel: Melde dich erneut bei Claude an.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT nutzt diesen Schlüssel, nicht dein ChatGPT-Abo. OpenAI rechnet jede Anfrage über den Schlüssel ab. Die Nutzung des Abos wird nicht angezeigt.",
   "mobile.server.providers.codexKeyAlternative":

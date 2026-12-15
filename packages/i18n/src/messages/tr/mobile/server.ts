@@ -1435,7 +1435,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini, Google AI planınızı değil bu anahtarı kullanır. Planın kullanımı gösterilmez.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic, Claude planınızı değil anahtarın API kredisini faturalandırır. Bir ajanın model menüsünde API anahtarı hesabını seçin. Claude'da oturum açılmamışsa tüm ajanlar anahtarı kullanır.",
+    "Anthropic, Claude planınızı değil anahtarın API kredisini faturalandırır. Bir ajanın model menüsünde API anahtarı hesabını seçin. Claude'da hiç oturum açılmamışsa tüm ajanlar anahtarı kullanır. Claude oturumu sona ererse Claude hesabınızdaki ajanlar anahtara geçmez: Claude'da yeniden oturum açın.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT, ChatGPT planınızı değil bu anahtarı kullanır. OpenAI her isteği anahtara faturalandırır. Planın kullanımı gösterilmez.",
   "mobile.server.providers.codexKeyAlternative":
