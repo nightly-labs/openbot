@@ -1256,7 +1256,7 @@ export class DrainScheduler {
                 approvalPolicy: this.#threads.approvalPolicy(agent),
                 approvalsReviewer: "user",
                 sandboxPolicy,
-                ...(client.provider === "codex" || client.provider === "claude"
+                ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
                   ? this.#serviceTier(agent, client.provider)
                   : {}),
               },
@@ -1865,7 +1865,7 @@ export class DrainScheduler {
     return agent ? [providerForAgent(agent)] : [...AGENT_PROVIDERS];
   }
 
-  #serviceTier(agent: AgentSummary, provider: "codex" | "claude"): { serviceTier?: string | null } {
+  #serviceTier(agent: AgentSummary, provider: ServiceTierProvider): { serviceTier?: string | null } {
     const current = this.#store.get(agent.id) ?? agent;
     return serviceTier(current, provider, [
       ...this.#providers.accountModels(provider, current.providerAccountId),
@@ -1880,15 +1880,18 @@ export class DeliveryStartFailed extends Schema.TaggedError<DeliveryStartFailed>
 
 const { sync: drainStep, rewrap: toDeliveryStartFailed } = causeHelpers(DeliveryStartFailed);
 
+type ServiceTierProvider = "codex" | "claude" | "openrouter";
+
 function serviceTier(
   agent: Pick<AgentSummary, "fastMode" | "ultrafast" | "model">,
-  provider: "codex" | "claude",
+  provider: ServiceTierProvider,
   models: readonly AgentModelOption[],
 ): { serviceTier?: string | null } {
   if (agent.fastMode === false) return { serviceTier: null };
   const model = models.find((candidate) => candidate.provider === provider && candidate.id === agent.model);
-  if (!model) return {};
-  if (agent.fastMode === undefined) return provider === "codex" && model.fastServiceTier ? { serviceTier: null } : {};
+  if (!model) return provider === "openrouter" ? { serviceTier: null } : {};
+  if (agent.fastMode === undefined)
+    return provider === "openrouter" || (provider === "codex" && model.fastServiceTier) ? { serviceTier: null } : {};
   if (agent.ultrafast) return { serviceTier: model.ultrafastServiceTier ?? model.fastServiceTier ?? null };
   return { serviceTier: model.fastServiceTier ?? null };
 }
