@@ -210,7 +210,8 @@ export function parseBrowserStep(value: unknown): BrowserStep {
 export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "open",
-    description: "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+    description:
+      "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot. Close a tab with close_tab when your task no longer needs it. OpenBot closes a tab that no one used for 1 hour while your chat is idle, and at the tab limit it closes the tab used least recently.",
     shape: {
       url: requiredString(INPUT_LIMITS.browserUrl),
       browser: z.literal("chrome").optional(),
