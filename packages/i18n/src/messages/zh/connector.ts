@@ -440,6 +440,7 @@ export const messages = {
   "connector.whatsappAgent.legacyLabel": "旧版：把号码作为设备关联",
   "connector.whatsappAgent.legacyDescription":
     "旧方式。OpenBot 通过二维码把一个 WhatsApp 号码作为已关联的设备关联，你允许的人可以给它发消息。",
+  "connector.whatsappAgent.linkNumberInstead": "改为关联号码",
   "connector.whatsapp.sendersTitle": "谁可以给 {number} 发消息",
   "connector.whatsapp.sendersDescription": "这些联系人和群组可以给你的助手分配工作。",
   "connector.whatsapp.sendersEmpty": "只有你可以发消息。请添加联系人或群组。",

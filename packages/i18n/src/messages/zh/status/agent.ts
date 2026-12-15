@@ -63,6 +63,17 @@ export const messages = {
   "status.agent.sendIdea": "这会成为一个公开的 GitHub issue。不会显示你的名字。",
   "status.agent.feedbackRecentErrors": "聊天中的最近错误：",
   "status.agent.feedbackSameAs": "添加到 issue #{issue}",
+  "status.agent.feedbackError": "OpenBot 支持团队就 issue #{issue} 提问：你看到了什么错误？在这里回复即可补充详情。",
+  "status.agent.feedbackFrequency":
+    "OpenBot 支持团队就 issue #{issue} 提问：这个问题多久出现一次？在这里回复即可补充详情。",
+  "status.agent.feedbackRecovery":
+    "OpenBot 支持团队就 issue #{issue} 提问：你尝试继续时发生了什么？在这里回复即可补充详情。",
+  "status.agent.feedbackRegression":
+    "OpenBot 支持团队就 issue #{issue} 提问：最后一次正常工作是在哪个版本？在这里回复即可补充详情。",
+  "status.agent.feedbackSteps":
+    "OpenBot 支持团队就 issue #{issue} 提问：出现问题前你刚刚做了什么？在这里回复即可补充详情。",
+  "status.agent.feedbackSurface":
+    "OpenBot 支持团队就 issue #{issue} 提问：这个问题发生在桌面应用、网页版还是你的手机上？在这里回复即可补充详情。",
   "status.agent.feedbackSent": "已发送给 OpenBot 团队：{title}",
   "status.agent.feedbackWithdrawn": "已从 GitHub 删除：{title}",
   "status.agent.feedbackWithdrawCommand": "从 GitHub 删除报告 #{issue}",
@@ -83,6 +94,7 @@ export const messages = {
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
   "status.agent.addFolders": "允许 {agent} 更改 {folders} 中的文件。",
   "status.agent.newAgentFolders": "创建代理 {agent}，并允许它更改 {folders} 中的文件。",
+  "status.agent.feedbackPreparing": "正在准备你的反馈…",
   "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",

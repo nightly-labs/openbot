@@ -64,6 +64,17 @@ export const messages = {
   "status.agent.sendIdea": "這會成為一個公開的 GitHub issue。不會顯示你的名字。",
   "status.agent.feedbackRecentErrors": "聊天中的最近錯誤：",
   "status.agent.feedbackSameAs": "新增到 issue #{issue}",
+  "status.agent.feedbackError": "OpenBot 支援團隊就 issue #{issue} 提問：你看到了什麼錯誤？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackFrequency":
+    "OpenBot 支援團隊就 issue #{issue} 提問：這個問題多久出現一次？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackRecovery":
+    "OpenBot 支援團隊就 issue #{issue} 提問：你嘗試繼續時發生了什麼？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackRegression":
+    "OpenBot 支援團隊就 issue #{issue} 提問：最後一次正常工作是在哪個版本？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackSteps":
+    "OpenBot 支援團隊就 issue #{issue} 提問：出現問題前你剛剛做了什麼？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackSurface":
+    "OpenBot 支援團隊就 issue #{issue} 提問：這個問題發生在桌面應用、網頁版還是你的手機上？在這裡回覆即可補充詳情。",
   "status.agent.feedbackSent": "已傳送給 OpenBot 團隊：{title}",
   "status.agent.feedbackWithdrawn": "已從 GitHub 刪除：{title}",
   "status.agent.feedbackWithdrawCommand": "從 GitHub 刪除報告 #{issue}",
@@ -84,6 +95,7 @@ export const messages = {
   "status.agent.browserProfileOwn": "為 {agents} 各自提供專用的瀏覽器設定檔。它們開啟的分頁會關閉。",
   "status.agent.addFolders": "允許 {agent} 更改 {folders} 中的檔案。",
   "status.agent.newAgentFolders": "建立代理 {agent}，並允許它更改 {folders} 中的檔案。",
+  "status.agent.feedbackPreparing": "正在準備你的回饋…",
   "status.agent.feedbackSending": "正在將你的回饋傳送給 OpenBot 團隊…",
   "status.agent.workflowDelete": "刪除工作流 {title} 及其執行記錄和版本。其未完成的步驟會停止。",
   "status.agent.deleteAgents": "刪除 {agents} 及其聊天和檔案。此操作無法撤銷。",

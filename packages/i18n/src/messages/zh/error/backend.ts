@@ -354,6 +354,8 @@ export const messages = {
     "MCP 服务器拒绝了该请求，但对它的登录仍然有效。可能是该账号无权使用该工具，或登录时没有授予全部所需权限。用户可以在该服务中检查账号的套餐和权限，或在 OpenBot 中重新登录该服务器，并允许它请求的所有权限。",
   "error.backend.mcpOAuthScopeNeeded":
     "该请求需要 MCP 服务器获得比当前登录更多的权限。该登录会保留给其他工具使用。用户必须在 OpenBot 中重新登录该服务器，并允许它请求的权限。",
+  "error.backend.mcpApprovalUnavailable":
+    "该应用要求用户批准这项操作，但该助手目前还无法显示审批。未做任何更改。用户可以直接在该应用中执行这项操作，例如在它的网页上。",
   "error.backend.mcpServerUnreachable": "OpenBot 无法连接该服务器。请检查 URL 和你的网络。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot 不信任该服务器的安全证书。请确认运行 OpenBot 的电脑信任此证书。如果你是在 OpenBot 启动后才信任它的，请在那台电脑上退出 OpenBot，然后重新打开。",

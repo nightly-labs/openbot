@@ -442,6 +442,7 @@ export const messages = {
   "connector.whatsappAgent.legacyLabel": "舊版：把號碼作為裝置關聯",
   "connector.whatsappAgent.legacyDescription":
     "舊方式。OpenBot 透過QR 碼把一個 WhatsApp 號碼作為已關聯的裝置關聯，你允許的人可以給它發訊息。",
+  "connector.whatsappAgent.linkNumberInstead": "改為關聯號碼",
   "connector.whatsapp.sendersTitle": "誰可以給 {number} 發訊息",
   "connector.whatsapp.sendersDescription": "這些聯絡人和群組可以給你的助手分配工作。",
   "connector.whatsapp.sendersEmpty": "只有你可以發訊息。請新增聯絡人或群組。",
