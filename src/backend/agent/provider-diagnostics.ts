@@ -339,7 +339,7 @@ const TOKEN_QUOTA_ZH = /每(?:秒|分钟|小时|天|日|月)|(?:今|本|当)(?:�
 
 export function isRequestBodyLimitDiagnostic(message: string): boolean {
   return (
-    /\brequest body exceeds \d+ bytes\b|\bmessage size exceeds [\d.,]+ ?MB limit\b|\b(?:payload|request entity) too large\b|\b(?:status(?: code)?|HTTP(?:\/[\d.]+)?)\W{0,4}413\b/iu.test(
+    /\brequest body exceeds \d+ bytes\b|\brequest inline media budget exceeded\b|\bmessage size exceeds [\d.,]+ ?MB limit\b|\b(?:payload|request entity) too large\b|\b(?:status(?: code)?|HTTP(?:\/[\d.]+)?)\W{0,4}413\b/iu.test(
       message,
     ) ||
     (INPUT_TOKEN_CAP_ZH.test(message) && !TOKEN_QUOTA_ZH.test(message))

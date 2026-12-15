@@ -13,6 +13,7 @@ import {
   GEMINI_UNREADABLE_HISTORY,
   GOOGLE_RESET_FIELDS,
   GOOGLE_TIMED_QUOTA,
+  isRequestBodyLimitDiagnostic,
 } from "./agent/provider-diagnostics";
 import { getRecord, getString, isRecord } from "./protocol";
 
@@ -147,6 +148,7 @@ function geminiAnswerFailure(answer: string): { message: string; key: GeminiRequ
       logged && key !== "error.provider.antigravityNetwork" ? (GEMINI_API_ERROR_MESSAGE.exec(text)?.[1] ?? text) : text;
     return { message: geminiRequestFailureText(key, shown, text), key };
   }
+  if (isRequestBodyLimitDiagnostic(text)) return { message: shownFailureDetail(text), key };
   if (logged || GEMINI_TERMINATED_ANSWER.test(text))
     return { message: sourceText("error.provider.antigravityTurnStopped"), key: null };
   return { message: shownFailureDetail(text), key };
