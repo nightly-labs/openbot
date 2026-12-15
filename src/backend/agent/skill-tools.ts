@@ -1,3 +1,4 @@
+import { MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   CreateLocalSkillInput,
@@ -9,14 +10,15 @@ import type {
   SkillConversationEvent,
   UninstallSkillInput,
 } from "@openbot/contracts/ipc";
-import { GITHUB_SKILL_ID_MAX_LENGTH } from "@openbot/contracts/ipc";
+import { GITHUB_SKILL_ID_MAX_LENGTH, isFolderSkill, isSkillEnabled } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import { ToolOperationFailed, toolStep } from "./tool-operation";
 
 const sourcePath = z.string().min(1).max(INPUT_LIMITS.path);
-const skillId = z.string().regex(/^local-skill-[\da-f-]{36}$/u);
+const LOCAL_SKILL_ID = /^local-skill-[\da-f-]{36}$/u;
+const skillId = z.string().regex(LOCAL_SKILL_ID);
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const createSkillSchema = z.object({ sourcePath }).strict();
 export const reviseSkillSchema = z.object({ skillId, expectedRevision: revision, sourcePath }).strict();
@@ -29,6 +31,7 @@ const targetAgentId = z
   .describe("Stable id of the agent to change, from list_agents. Omit it to change your own agent.")
   .optional();
 const installedSkillId = z.string().trim().min(1).max(GITHUB_SKILL_ID_MAX_LENGTH);
+const readSkillToolSchema = z.object({ skillId: installedSkillId, revision: revision.optional() }).strict();
 export const installLocalSkillSchema = z.object({ agentId: targetAgentId, skillId, revision }).strict();
 const setSkillEnabledSchema = z
   .object({ agentId: targetAgentId, skillId: installedSkillId, enabled: z.boolean() })
@@ -81,7 +84,7 @@ export const LOCAL_SKILL_TOOL_DEFINITIONS = [
   {
     name: "read_local_skill",
     description: "Read a local skill's instructions, file list and revision before using or revising it.",
-    shape: readSkillSchema.shape,
+    shape: readSkillToolSchema.shape,
   },
   {
     name: "install_local_skill",
@@ -102,6 +105,25 @@ export const LOCAL_SKILL_TOOL_DEFINITIONS = [
     shape: uninstallSkillSchema.shape,
   },
 ];
+
+export function installedSkillFile(skill: InstalledSkill): string | undefined {
+  if (isFolderSkill(skill)) return skill.location ? `${skill.location}/SKILL.md` : undefined;
+  if (!isSkillEnabled(skill) || skill.state === "needs-repair") return undefined;
+  return `${MANAGED_SKILL_FOLDERS[0]}/${skill.slug}/SKILL.md`;
+}
+
+function installedSkillRead(skill: InstalledSkill) {
+  const file = installedSkillFile(skill);
+  return {
+    id: skill.skillId,
+    name: skill.name,
+    origin: skill.origin ?? "marketplace",
+    enabled: isSkillEnabled(skill),
+    state: skill.state,
+    installedVersion: skill.installedVersion,
+    ...(file ? { instructionsFile: file } : {}),
+  };
+}
 
 function skillToolSummary(skill: MarketplaceSkillDetail) {
   return {
@@ -145,7 +167,16 @@ export const runLocalSkillTool = Effect.fn("SkillTools.run")(function* (
       return skillToolDetail(skill);
     }
     case "read_local_skill": {
-      const input = yield* toolStep(() => readSkillSchema.parse(args));
+      const input = yield* toolStep(() => readSkillToolSchema.parse(args));
+      if (!LOCAL_SKILL_ID.test(input.skillId)) {
+        const installed = (yield* api.listInstalled(agentId)).find(
+          (skill) =>
+            skill.skillId === input.skillId &&
+            (input.revision === undefined || input.revision === skill.installedVersion),
+        );
+        if (!installed) return yield* new ToolOperationFailed({ cause: new Error(sourceText("error.skill.notFound")) });
+        return installedSkillRead(installed);
+      }
       const skill = yield* api.get({
         skillId: input.skillId,
         ...(input.revision === undefined ? {} : { revision: input.revision }),

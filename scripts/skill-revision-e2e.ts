@@ -7,6 +7,7 @@ import type { AgentSummary, SkillConversationEvent } from "@openbot/contracts/ip
 import { Effect, Exit, Schema } from "effect";
 import { runLocalSkillTool } from "../src/backend/agent/skill-tools";
 import { isMissingFileError } from "../src/backend/file-errors";
+import { CentralAuthOperationError } from "../src/main/central-auth-effects";
 import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { localSkillTools } from "../src/main/local-skill-tools";
 import { SkillMarketplaceService } from "../src/main/skill-marketplace-service";
@@ -81,9 +82,11 @@ async function main(): Promise<void> {
   const base = await mkdtemp(join(tmpdir(), "openbot-skill-revision-"));
   const callerWorkspace = join(base, "caller");
   const otherWorkspace = join(base, "other");
+  const readerWorkspace = join(base, "reader");
   await mkdir(callerWorkspace);
   await mkdir(otherWorkspace);
-  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace)];
+  await mkdir(readerWorkspace);
+  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace), agent("reader", readerWorkspace)];
   const library = new LocalSkillLibrary(join(base, "library"), () => agents);
   const network = () => Effect.die(new Error("A local skill must not use the marketplace."));
   const service = new SkillMarketplaceService(
@@ -162,6 +165,90 @@ async function main(): Promise<void> {
       assert.equal((await Effect.runPromise(library.get(skillId))).version, 4);
       assert.equal(await readFile(join(callerWorkspace, ".claude/skills", SLUG, "SKILL.md"), "utf8"), edited);
       assert.equal(hash(await readFile(join(callerWorkspace, ".agents/skills", SLUG, "SKILL.md"), "utf8")), hash(V3));
+    });
+
+    await scenario("read_local_skill points to an installed Marketplace skill", async () => {
+      const offline = () =>
+        Effect.fail(new CentralAuthOperationError({ cause: new Error("The marketplace is offline.") }));
+      const readerTools = localSkillTools(
+        new SkillMarketplaceService(
+          { requestAuthorized: offline, downloadAuthorized: offline, resolveApiUrl: (value) => value },
+          () => agents,
+          () => Effect.void,
+          library,
+        ),
+      );
+      const read = (args: unknown) =>
+        Effect.runPromiseExit(runLocalSkillTool(readerTools, "reader", "read_local_skill", args, () => "reader"));
+      const entry = (slug: string, enabled: boolean) => ({
+        skillId: `openbot-curated-skill-${slug}`,
+        slug,
+        name: slug,
+        version: 1,
+        bundleSha256: hash(slug),
+        receiptId: `receipt-${slug}`,
+        files: { "SKILL.md": hash(V1) },
+        enabled,
+      });
+      for (const root of ROOTS) await writeSkill(readerWorkspace, `${root}/notes`, V1);
+      await writeSkill(readerWorkspace, ".openbot/skills-disabled/drafts", V1);
+      await writeFile(
+        join(readerWorkspace, ".openbot/skills-lock.json"),
+        JSON.stringify({
+          version: 1,
+          skills: {
+            "openbot-curated-skill-notes": entry("notes", true),
+            "openbot-curated-skill-drafts": entry("drafts", false),
+          },
+        }),
+      );
+
+      const enabled = await read({ skillId: "openbot-curated-skill-notes" });
+      assert.ok(Exit.isSuccess(enabled));
+      assert.deepEqual(enabled.value, {
+        id: "openbot-curated-skill-notes",
+        name: "notes",
+        origin: "marketplace",
+        enabled: true,
+        state: "installed",
+        installedVersion: 1,
+        instructionsFile: ".agents/skills/notes/SKILL.md",
+      });
+      assert.equal(await readFile(join(readerWorkspace, ".agents/skills/notes/SKILL.md"), "utf8"), V1);
+
+      const disabled = await read({ skillId: "openbot-curated-skill-drafts" });
+      assert.ok(Exit.isSuccess(disabled));
+      assert.deepEqual(disabled.value, {
+        id: "openbot-curated-skill-drafts",
+        name: "drafts",
+        origin: "marketplace",
+        enabled: false,
+        state: "installed",
+        installedVersion: 1,
+      });
+
+      const otherRevision = await read({ skillId: "openbot-curated-skill-notes", revision: 2 });
+      assert.ok(Exit.isFailure(otherRevision));
+      assert.ok(String(otherRevision.cause).includes("Skill not found."));
+
+      await rm(join(readerWorkspace, ".agents/skills/notes/SKILL.md"));
+      const repair = await read({ skillId: "openbot-curated-skill-notes" });
+      assert.ok(Exit.isSuccess(repair));
+      assert.deepEqual(repair.value, {
+        id: "openbot-curated-skill-notes",
+        name: "notes",
+        origin: "marketplace",
+        enabled: true,
+        state: "needs-repair",
+        installedVersion: 1,
+      });
+
+      const missing = await read({ skillId: "openbot-curated-skill-missing" });
+      assert.ok(Exit.isFailure(missing));
+      assert.ok(String(missing.cause).includes("Skill not found."));
+
+      const local = await read({ skillId });
+      assert.ok(Exit.isSuccess(local) && "archivePath" in local.value);
     });
 
     await scenario("create quotes an unquoted colon in the frontmatter", async () => {

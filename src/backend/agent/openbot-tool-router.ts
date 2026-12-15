@@ -334,7 +334,12 @@ import {
   settingLinkSummary,
 } from "./setting-links";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
-import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
+import {
+  installedSkillFile,
+  LOCAL_SKILL_TOOL_DEFINITIONS,
+  type LocalSkillTools,
+  runLocalSkillTool,
+} from "./skill-tools";
 import { isDynamicToolCall } from "./thread-items";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import {
@@ -2405,16 +2410,20 @@ export class OpenBotToolRouter {
           if (!this.#localSkillTools) throw new Error("Skill tools are unavailable.");
           return this.#localSkillTools();
         });
-        return (yield* tools.listInstalled(agent.id).pipe(toToolOperationFailed)).map((skill) => ({
-          skillId: skill.skillId,
-          name: skill.name,
-          ...(skill.description ? { description: skill.description } : {}),
-          origin: skill.origin ?? "marketplace",
-          enabled: skill.enabled !== false,
-          state: skill.state,
-          installedVersion: skill.installedVersion,
-          ...(skill.problem ? { problem: skill.problem } : {}),
-        }));
+        return (yield* tools.listInstalled(agent.id).pipe(toToolOperationFailed)).map((skill) => {
+          const file = agent.id === senderAgentId ? installedSkillFile(skill) : undefined;
+          return {
+            skillId: skill.skillId,
+            name: skill.name,
+            ...(skill.description ? { description: skill.description } : {}),
+            origin: skill.origin ?? "marketplace",
+            enabled: skill.enabled !== false,
+            state: skill.state,
+            installedVersion: skill.installedVersion,
+            ...(skill.problem ? { problem: skill.problem } : {}),
+            ...(file ? { instructionsFile: file } : {}),
+          };
+        });
       }),
     );
     if (Result.isSuccess(loaded)) skills = loaded.success;
