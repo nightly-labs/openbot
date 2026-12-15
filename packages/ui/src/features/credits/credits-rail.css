@@ -135,8 +135,6 @@
 }
 
 .credits-rail-move-icon {
-  width: var(--openbot-icon-md);
-  height: var(--openbot-icon-md);
   flex: none;
   color: var(--openbot-text-muted);
 }

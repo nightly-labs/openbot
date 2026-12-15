@@ -81,6 +81,8 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
   );
   const [showAll, setShowAll] = createSignal(false);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const expanded = () => (card.open() ? "true" : "false");
+  const settingsExpanded = () => (settingsOpen() ? "true" : "false");
   const primary = () => props.wallet.primary;
   const scope = () => (primary().serverId === null ? t("billing.credits.yours") : t("app.rail.creditsCurrent"));
   const name = () => (primary().name ? [scope(), primary().name].join(" · ") : scope());
@@ -145,7 +147,7 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
         aria-label={label()}
         aria-description={description()}
         aria-haspopup="dialog"
-        aria-expanded={card.open() ? "true" : "false"}
+        aria-expanded={expanded()}
         aria-current={props.current ? "page" : undefined}
         data-agents={agentsOff() ? "off" : "on"}
         data-empty={primary().balance <= 0 ? "" : undefined}
@@ -210,7 +212,7 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
                 type="button"
                 variant="ghost"
                 class="credits-rail-row credits-rail-move"
-                aria-expanded={settingsOpen() ? "true" : "false"}
+                aria-expanded={settingsExpanded()}
                 onClick={() => setSettingsOpen((open) => !open)}
               >
                 <span class="credits-rail-row-label">{t("app.rail.creditsSettings")}</span>

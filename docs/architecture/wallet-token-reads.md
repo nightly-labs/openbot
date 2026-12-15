@@ -79,7 +79,8 @@ the replica does not have the row (the rule of #18217):
 
 The owner for a server credit hold (`CreditSpending.holdForServer`) stays on the primary.
 Before the service shows or uses paid personal credits for a server, it checks the owner
-and all active memberships on the primary.
+and all active memberships on the primary. The owner membership must date from host creation.
+A recorded transfer of ownership also blocks access to paid personal credits.
 
 ### Revoke time
 

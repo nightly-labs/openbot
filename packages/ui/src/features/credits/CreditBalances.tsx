@@ -64,6 +64,7 @@ interface BalanceListProps {
 function BalanceRow(props: { balance: Balance; compact?: boolean; onAction: BalanceListProps["onAction"] }) {
   const { t } = useText();
   const transfer = () => props.balance.serverId === null || props.balance.current;
+  const popup = () => (transfer() ? "dialog" : undefined);
   const detail = () => {
     if (props.balance.movableOnly) return t("app.rail.creditsMovable");
     const role = props.balance.role;
@@ -89,7 +90,7 @@ function BalanceRow(props: { balance: Balance; compact?: boolean; onAction: Bala
             size="xs"
             variant="outline"
             aria-label={label()}
-            aria-haspopup={transfer() ? "dialog" : undefined}
+            aria-haspopup={popup()}
             onClick={() => props.onAction(action())}
           >
             {transfer() ? t("billing.credits.moveTitle") : t("app.rail.creditsSwitch")}

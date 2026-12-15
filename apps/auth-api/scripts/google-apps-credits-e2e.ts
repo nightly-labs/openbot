@@ -7,6 +7,7 @@ import {
   GOOGLE_APPS_CREDITS_PATH,
   GOOGLE_APPS_MODEL_ID,
   googleAppsJobPrefix,
+  googleAppsMonth,
   parseGoogleAppsCredits,
 } from "@openbot/contracts/google-apps-usage";
 import {
@@ -33,10 +34,11 @@ import { sqliteD1 } from "./sqlite-d1";
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "google-apps-credits-e2e");
 const ORIGIN = "https://openbot.test";
-const NOW = Date.UTC(2026, 11, 10, 12);
-const MONTH = "2026-12";
-const PREVIOUS_MONTH = "2026-11";
-const FAR_MONTH = "2026-09";
+const NOW = Date.now();
+const today = new Date(NOW);
+const MONTH = googleAppsMonth(today);
+const PREVIOUS_MONTH = googleAppsMonth(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)));
+const FAR_MONTH = googleAppsMonth(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1)));
 const OWNER_ID = "owner";
 const HOST_ID = "host-studio";
 const HOST_TOKEN = "host-studio-machine-token";

@@ -90,9 +90,9 @@ Each request uses one balance. The service tries the server balance first. If it
 a model with a welcome route can use the owner's welcome credits. The host does not send the
 member who asked, so each active member can use these credits.
 
-For media and Google Apps, the server can also use the owner's paid credits if the owner has
-only one active membership and is the only active member of that server. The service checks the
-host database before each new hold. It never uses the cached server list to approve a payment.
+For media and Google Apps, the server can also use the original owner's paid credits if the owner
+has only one active membership and is the only active member of that server. A server that changed
+owners cannot use paid personal credits. The service checks the host database before each new hold. It never uses the cached server list to approve a payment.
 An owner charge keeps the server ID in `credit_holds.via_server_id`. Retries use the original
 hold. No transfer occurs.
 

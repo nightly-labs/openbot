@@ -379,6 +379,13 @@ async function personalCreditAccess() {
     VALUES ('other-member', 'other-host', '${OWNER.id}', 'owner', 'active', 1, 1);
   `);
   const multiple = await personal();
+  database.exec(`
+    UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'other-member';
+    INSERT INTO remote_owner_transfers(transfer_id, host_id, from_user_id, to_user_id, to_email, status, created_at, expires_at, updated_at)
+    VALUES ('accepted', '${SERVER_ID}', '${MEMBER.id}', '${OWNER.id}', '${OWNER.email}', 'accepted', 1, 3, 2);
+  `);
+  const transferred = await personal();
+  check("a past transfer keeps server and personal credits separate", transferred === undefined, { transferred });
   check(
     "only the owner's one private server reports personal credit access",
     shared === undefined && single === SERVER_ID && multiple === undefined,

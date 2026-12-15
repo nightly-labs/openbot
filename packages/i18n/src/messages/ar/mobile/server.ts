@@ -2621,7 +2621,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "الحد",
   "mobile.server.googleApps.creditsUnit": "رصيد",
   "mobile.server.googleApps.limitOn": "عندما يستخدم الخادم {limit} في شهر، تتوقف استدعاءات تطبيقات Google حتى {date}.",
-  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google أرصدة الخادم حتى تنفد.",
+  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google الأرصدة المتاحة حتى تنفد.",
   "mobile.server.googleApps.limitInvalid": "اكتب عددًا صحيحًا من 0 إلى {max}.",
   "mobile.server.googleApps.appsSection": "حسب التطبيق",
   "mobile.server.googleApps.app.gmail": "Gmail",

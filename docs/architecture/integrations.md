@@ -507,7 +507,9 @@ written when the default was 500 credits (`GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT`);
 `/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
 and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`, with 1 as the default).
 The account service charges the server if it can pay for the full block. Otherwise it can use
-paid personal credits if the owner has only one active membership and is the only active member.
+paid personal credits if the original owner has only one active membership and is the only active
+member. A server that changed owners cannot use paid personal credits. For the usage estimate,
+each balance pays for whole blocks. Two partial credits cannot pay for one block.
 Both use model `google-apps` and job ID `google-apps:<serverId>:<month>:<requestId>`. The receipt
 includes blocks from both sources. The service returns the credits paid this month and the receipt,
 an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,

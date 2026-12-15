@@ -48,7 +48,7 @@ export function CreditServerRow({ wallet, action }: { wallet: CreditServerWallet
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === wallet.serverId));
   const current = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id === wallet.serverId);
   const { selectServer } = useMobileWorkspaceActions();
-  const canSwitch = action === "switch" && server && !current;
+  const canSwitch = action === "switch" && server && !server.hidden && !current;
   const open = () => {
     if (action === "move") {
       router.push({ pathname: "/settings/credits-move", params: { serverId: wallet.serverId } });

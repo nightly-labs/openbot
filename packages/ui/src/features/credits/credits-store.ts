@@ -10,6 +10,7 @@ import {
   creditsMovable,
   personalCreditServer,
   primaryCreditServer,
+  serverCreditBalances,
 } from "@openbot/contracts/credits";
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
@@ -69,14 +70,14 @@ export function creditMoveDirection(
 }
 
 export function serverCreditPayment(credits: CreditsState | null, serverId: string | null) {
-  if (!credits) return null;
+  if (!credits?.available) return { serverId, balance: null, balances: null };
   const server = creditsServer(credits, serverId);
-  if (!server) return null;
-  if (personalCreditServer(credits)?.serverId !== server.serverId)
-    return { balance: server.balance, serverId: server.serverId };
+  if (!server) return { serverId, balance: serverId === null ? credits.balance : null, balances: null };
+  const balances = serverCreditBalances(credits, server);
   return {
-    balance: Math.max(server.balance, creditsMovable(credits)),
-    serverId: primaryCreditServer(credits)?.serverId ?? null,
+    balance: Math.max(balances.server, balances.personal ?? 0),
+    balances,
+    serverId: balances.personal === null ? serverId : (primaryCreditServer(credits)?.serverId ?? null),
   };
 }
 
@@ -96,6 +97,7 @@ export function creditsRailWallet(
   if (!credits) return null;
   const walletId = server?.kind === "remote" ? server.id : (localServerId ?? null);
   const wallet = creditsServer(credits, walletId);
+  if (walletId !== null && !wallet) return null;
   const movable = wallet?.role === "owner" ? wallet : null;
   if (!wallet)
     return { balance: credits.balance, welcome: credits.welcome ?? null, serverId: null, name: null, movable };
@@ -113,13 +115,13 @@ export function createCreditsStore(
   calls: () => CreditsCalls | undefined,
   isActive: () => boolean,
   onChange?: (credits: CreditsState) => void,
-  options: { activity?: boolean } = {},
+  options: { activity?: boolean; initialCredits?: CreditsState } = {},
 ) {
   const [state, setState] = createStore<CreditsStoreState>({
     loading: false,
     error: null,
     pending: null,
-    credits: null,
+    credits: options.initialCredits ?? null,
     checkout: null,
     added: null,
     activity: null,
@@ -293,8 +295,10 @@ export function createRailCreditMove(wallet: () => CreditsRailMenu | null) {
     },
     current() {
       const move = request();
-      const server = wallet()?.movable;
-      return move && server?.serverId === move.serverId ? { server, direction: move.direction } : null;
+      const menu = wallet();
+      const server = menu?.movable;
+      if (!move || !menu || server?.serverId !== move.serverId) return null;
+      return { server, direction: move.direction, credits: menu.credits };
     },
     close: () => setRequest(null),
   };

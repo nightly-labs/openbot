@@ -80,7 +80,7 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
     return tenth === null ? whole : `${whole}${decimal()}${tenth === "" ? "" : format.number(Number(tenth))}`;
   };
   const tooMuch = () => creditTenths(amount()) > creditTenths(source());
-  const ready = () => amount() > 0 && !tooMuch();
+  const ready = () => !props.store.state.loading && amount() > 0 && !tooMuch();
   const pending = () => props.store.state.pending === "transfer";
   const submitLabel = () => {
     if (tooMuch()) return t("billing.credits.notEnough");
@@ -196,12 +196,15 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
 
 export function RailMoveCreditsDialog(props: {
   calls: () => CreditsCalls | undefined;
+  credits: CreditsState;
   server: CreditServerWallet;
   direction: CreditTransferDirection;
   onChange: (credits: CreditsState) => void;
   onClose: () => void;
 }): JSX.Element {
-  const store = createCreditsStore(props.calls, () => true, props.onChange);
+  const store = createCreditsStore(props.calls, () => true, props.onChange, {
+    initialCredits: untrack(() => props.credits),
+  });
   const server = () => creditsServer(store.state.credits, props.server.serverId) ?? props.server;
   return <MoveCreditsDialog store={store} server={server()} direction={props.direction} onClose={props.onClose} />;
 }

@@ -165,6 +165,10 @@ function walletIds(wallet: CreditWallet): { userId: string | null; serverId: str
 export const PERSONAL_CREDIT_SERVER_SQL = `EXISTS (
     SELECT 1 FROM remote_memberships owner
      WHERE owner.host_id = h.host_id AND owner.user_id = h.owner_user_id AND owner.status = 'active' AND owner.role = 'owner'
+       AND owner.created_at = h.created_at
+  ) AND NOT EXISTS (
+    SELECT 1 FROM remote_owner_transfers transfer
+     WHERE transfer.host_id = h.host_id AND transfer.status = 'accepted'
   ) AND NOT EXISTS (
     SELECT 1 FROM remote_memberships member
      WHERE member.host_id = h.host_id AND member.status = 'active' AND member.user_id <> h.owner_user_id

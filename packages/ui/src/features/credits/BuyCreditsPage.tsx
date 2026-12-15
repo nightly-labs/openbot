@@ -420,9 +420,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
     props.models && props.models.length > 0 ? creditEstimatesLive(props.models) : creditEstimates(),
   );
   const targets = createMemo(() => creditTargets(credits(), t("billing.credits.yours")));
-  const target = createMemo(
-    (): CreditTarget | undefined => targets().find((item) => item.serverId === serverId()) ?? targets()[0],
-  );
+  const target = createMemo(() => targets().find((item) => item.serverId === serverId()));
   const transfer = () => {
     const wallet = creditsServer(credits(), target()?.serverId ?? null);
     const direction = wallet && creditMoveDirection(credits(), wallet);
@@ -443,7 +441,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
   const ready = createMemo((): CreditsState | null => {
     const state = credits();
     const chosen = currency();
-    return state?.available && chosen !== null ? { ...state, currency: chosen } : null;
+    return state?.available && chosen !== null && target() ? { ...state, currency: chosen } : null;
   });
   const pickCurrency = (next: HostedCurrency) => {
     const chosen = HOSTED_BILLING_CURRENCY[next];
@@ -570,6 +568,9 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
             </Match>
             <Match when={props.store.state.error}>
               {(message) => <CreditsLoadError store={props.store} message={message()} />}
+            </Match>
+            <Match when={credits()?.available && !target() && !props.store.state.loading}>
+              <CreditsLoadError store={props.store} message={t("server.settings.unavailable")} />
             </Match>
           </Switch>
         </div>

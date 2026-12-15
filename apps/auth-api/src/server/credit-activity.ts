@@ -120,13 +120,15 @@ function serverFilter(alias: string): string {
 }
 
 const ACTIVITY_SQL = `
-  WITH entries AS (
+  WITH google_apps AS (
+    SELECT * FROM (${GOOGLE_APPS_SQL})
+    UNION ALL SELECT * FROM (${PERSONAL_GOOGLE_APPS_SQL})
+  ), entries AS (
     SELECT * FROM (${ledgerSql("l.user_id = ?1")})
     UNION ALL SELECT * FROM (${ledgerSql(serverFilter("l"))})
     UNION ALL SELECT * FROM (${holdsSql("h.user_id = ?1")})
     UNION ALL SELECT * FROM (${holdsSql(serverFilter("h"))})
-    UNION ALL SELECT * FROM (${GOOGLE_APPS_SQL})
-    UNION ALL SELECT * FROM (${PERSONAL_GOOGLE_APPS_SQL})
+    UNION ALL SELECT * FROM google_apps
   )
   SELECT e.id, e.kind, e.at, e.tenths, e.actor_id, e.server_id, e.other_server_id, e.status, e.outcome,
          e.reference, NULL AS actor_name,

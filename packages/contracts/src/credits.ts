@@ -635,6 +635,18 @@ export function primaryCreditServer(credits: CreditsState): CreditServerWallet |
   return server && credits.balance === 0 && server.balance > 0 ? server : null;
 }
 
+export interface ServerCreditBalances {
+  server: number;
+  personal: number | null;
+}
+
+export function serverCreditBalances(credits: CreditsState, server: CreditServerWallet): ServerCreditBalances {
+  return {
+    server: server.balance,
+    personal: personalCreditServer(credits)?.serverId === server.serverId ? creditsMovable(credits) : null,
+  };
+}
+
 export function hasSingleCreditBalance(credits: CreditsState): boolean {
   if (!credits.servers.length) return true;
   const server = personalCreditServer(credits);

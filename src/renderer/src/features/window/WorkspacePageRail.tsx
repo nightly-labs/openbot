@@ -2,7 +2,7 @@ import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
-import { createRailCreditMove, creditsRailMenu } from "@openbot/ui/features/credits/credits-store";
+import { createRailCreditMove, creditsRailMenu, serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
@@ -126,15 +126,19 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const creditWallet = createMemo(() =>
     creditsRailMenu(
       windowPage.creditsMenu(),
-      serverActions.allServers(),
+      serverActions.orderedServers(),
       platform.secondaryWindow ? undefined : serverActions.select,
     ),
   );
   const creditMove = createRailCreditMove(creditWallet);
   function creditsRailAction(): (() => void) | undefined {
-    return windowPage.creditsAvailable()
-      ? () => windowPage.openCredits(creditWallet()?.primary.serverId ?? null)
-      : undefined;
+    if (!windowPage.creditsAvailable()) return undefined;
+    return () => {
+      const menu = windowPage.creditsMenu();
+      const server = activeServer();
+      const serverId = server?.kind === "remote" ? server.id : (menu.localServerId ?? null);
+      windowPage.openCredits(serverCreditPayment(menu.state, serverId).serverId);
+    };
   }
   const creditAgents = createCreditAgentsRail({
     server: activeServer,
@@ -239,6 +243,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
             {(move) => (
               <RailMoveCreditsDialog
                 calls={() => appPort().credits}
+                credits={move().credits}
                 server={move().server}
                 direction={move().direction}
                 onChange={windowPage.adoptCredits}

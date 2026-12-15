@@ -954,18 +954,19 @@ function ServerSettings() {
   }
   function googleAppsOptions(server: ServerSummary): ServerGoogleAppsOptions {
     return {
-      balance: () => serverCreditWallet(server)?.balance ?? null,
+      balances: () => serverCreditWallet(server).balances,
       onBuy: windowPage.creditsAvailable()
-        ? () => windowPage.openCredits(serverCreditWallet(server)?.serverId ?? null)
+        ? () => windowPage.openCredits(serverCreditWallet(server).serverId)
         : undefined,
     };
   }
 
+  const serverSettingsVisible = () => serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined;
   return (
     <Show when={serverSettingsTarget()}>
       {(server) => (
         <ServerSettingsOverlay
-          open={serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined}
+          open={serverSettingsVisible()}
           page={windowPage.settingsPlacement("server")}
           sectionQuery={windowPage.serverSettingsQuery()}
           openFirstSectionRequest={windowPage.openFirstServerSectionRequest()}
@@ -1188,10 +1189,11 @@ function AppSettings(props: AccountProps) {
     preferencesLoadFailed,
     reloadPreferences,
   } = useSettings();
+  const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
     <Loading>
       <SettingsModal
-        open={appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined}
+        open={appSettingsVisible()}
         page={windowPage.settingsPlacement("personal")}
         value={generalSettings()}
         onValueChange={updateGeneralSettings}

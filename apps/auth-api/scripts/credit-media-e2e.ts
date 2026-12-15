@@ -1377,18 +1377,18 @@ async function personalFundingFlow() {
     VALUES ('m-new', '${SERVER_ID}', '${OUTSIDER}', 'owner', 'active', 2, 2);
   `);
   const switched = await run(service.balance(server));
-  const job = await run(service.submit(server, null, submission("video-one", { duration: 5 })));
-  const payer = database.prepare("SELECT user_id, funding FROM credit_holds WHERE job_id = ?").get(job.jobId);
+  const payment = await failure(service.submit(server, null, submission("video-one", { duration: 5 })));
+  const next = await run(service.balance({ wallet: "personal", userId: OUTSIDER }));
   const previous = await run(service.balance({ wallet: "personal", userId: OWNER }));
   check(
-    "after a change of owner only the new personal account can pay for a new job",
-    switched.available === 60 &&
+    "a machine with a new owner cannot use either owner's paid credits even without a transfer record",
+    switched.available === 10 &&
       switched.welcome === 10 &&
-      payer?.user_id === OUTSIDER &&
-      payer.funding === "paid" &&
+      payment.code === "credits_spend_not_enough" &&
+      next.available === 60 &&
       previous.available === 18.5 &&
       previous.welcome === 8.5,
-    { switched, payer, previous },
+    { switched, payment, next, previous },
   );
   database.close();
 }

@@ -1852,8 +1852,9 @@ browser island in the chat show the hold card; after Turn on, the Credits rail i
 `agents` value without a reload. The hold card checks the balance available for the active server.
 
 The Credits badge and menu show the same balance. Buy in the menu selects that account or server.
-The account service marks a server with `personalCredits` if the owner has only one active
-membership and is the only active member of that server. Then the menu shows the personal
+The account service marks a server with `personalCredits` only if the original owner is its
+only active member and has no other active membership. A transfer ends this access because the
+previous computer can still have the host credential. For a personal server the menu shows the personal
 balance first. If only the server has credits, the menu shows its balance. If both have credits,
 the menu shows each balance separately. A client without this flag keeps the two balances separate.
 

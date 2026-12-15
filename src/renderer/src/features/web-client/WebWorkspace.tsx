@@ -1493,6 +1493,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (!mounts || page() !== (kind === "personal" ? "settings" : "server-settings")) return undefined;
     return mounts;
   }
+  const accountSettingsVisible = () => accountSettingsOpen() && settingsPlacement("personal") !== undefined;
+  const serverSettingsVisible = () => serverSettings.state.open && settingsPlacement("server") !== undefined;
   const scheduleSource = webScheduleSource(workspace, hostRequest);
   const tasksSource = webTasksSource(workspace, hostRequest);
   const tasksSupported = () => workspace.state.capabilities.includes(AGENT_TASKS_CAPABILITY);
@@ -1811,10 +1813,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (billingOpen() || creditsOpen() !== null) void credits.load();
     }),
   );
-  const creditWallet = createMemo(() => creditsRailMenu(creditsMenu(), servers(), selectServer));
+  const creditWallet = createMemo(() => creditsRailMenu(creditsMenu(), shownServers(), selectServer));
   const creditMove = createRailCreditMove(creditWallet);
   function creditsRailAction(): (() => void) | undefined {
-    return creditsSummary.available() ? () => openCredits(creditWallet()?.primary.serverId ?? null) : undefined;
+    if (!creditsSummary.available()) return undefined;
+    return () => openCredits(serverCreditPayment(creditsSummary.state(), server()?.id ?? null).serverId);
   }
   function creditsMenu(): CreditsMenu {
     return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
@@ -2167,8 +2170,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const payment = () => serverCreditPayment(creditsSummary.state(), server()?.id ?? null);
     return {
       calls: hostGoogleAppsUsageCalls,
-      balance: () => payment()?.balance ?? null,
-      onBuy: creditsSummary.available() ? () => openCredits(payment()?.serverId ?? null) : undefined,
+      balances: () => payment().balances,
+      onBuy: creditsSummary.available() ? () => openCredits(payment().serverId) : undefined,
     };
   }
   const creditAgents = createCreditAgentsRail({
@@ -3643,6 +3646,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     {(move) => (
                       <RailMoveCreditsDialog
                         calls={() => creditsCalls}
+                        credits={move().credits}
                         server={move().server}
                         direction={move().direction}
                         onChange={(state) => creditsSummary.adopt(state)}
@@ -4319,7 +4323,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={accountSettingsLoaded()}>
                     <Loading>
                       <WebAccountSettings
-                        open={accountSettingsOpen() && settingsPlacement("personal") !== undefined}
+                        open={accountSettingsVisible()}
                         page={settingsPlacement("personal")}
                         onOpenChange={setAccountSettingsOpen}
                         account={account()}
@@ -4352,7 +4356,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={serverSettingsLoaded() && server()}>
                     {(target) => (
                       <ServerSettingsOverlay
-                        open={serverSettings.state.open && settingsPlacement("server") !== undefined}
+                        open={serverSettingsVisible()}
                         page={settingsPlacement("server")}
                         sectionQuery={serverSettingsQuery()}
                         openFirstSectionRequest={openFirstServerSectionRequest()}

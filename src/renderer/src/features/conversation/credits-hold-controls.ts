@@ -16,12 +16,8 @@ export function creditsHoldControls(source: CreditsHoldSource): CreditsHoldContr
   const payment = () => serverCreditPayment(source.credits().state, source.walletId());
   return {
     agent: (agentId) => source.agents().find((agent) => agent.id === agentId),
-    balance: () => {
-      const state = source.credits().state;
-      if (!state?.available) return null;
-      return payment()?.balance ?? state.balance;
-    },
-    buy: () => source.credits().onOpen(payment()?.serverId ?? null),
+    balance: () => payment().balance,
+    buy: () => source.credits().onOpen(payment().serverId),
     respond: async (approval, action) => {
       const hold = await source.respond(approval, action);
       const serverId = source.serverId();

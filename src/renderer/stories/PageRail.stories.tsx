@@ -308,6 +308,7 @@ function CreditMovePreview(props: { personal: number; server: number }) {
         {(move) => (
           <RailMoveCreditsDialog
             calls={() => calls}
+            credits={move().credits}
             server={move().server}
             direction={move().direction}
             onChange={setState}
