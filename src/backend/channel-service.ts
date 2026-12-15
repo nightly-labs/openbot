@@ -1705,7 +1705,13 @@ export class ChannelService {
             });
             decision = { agentId: lead.id };
           }
-          const eligible = this.eligibleMembers(channel);
+          const members = this.eligibleMembers(channel);
+          const person = channelResult(
+            yield* Effect.result(channelSync(() => this.#requester(channelId, task, [task]))),
+          );
+          const eligible = members.filter(
+            (agentId) => person === null || this.hooks.personAgentLevel?.(person.id, agentId) !== "none",
+          );
           const tags = chatTagReferences(task.instruction);
           const named = [
             ...new Set([
@@ -1719,10 +1725,7 @@ export class ChannelService {
             ]),
           ];
           const unnamedIdle = "idle" in decision && !named.length;
-          if (
-            unnamedIdle &&
-            channelResult(yield* Effect.result(channelSync(() => this.#requester(channelId, task, [task])))) === null
-          ) {
+          if (unnamedIdle && person === null) {
             channelResult(
               yield* Effect.result(
                 channelSync(() => this.store.update(channel, { tasks: [{ ...task, state: "completed" }] })),
@@ -1745,7 +1748,7 @@ export class ChannelService {
             ),
           ];
           const chosen = picked.filter((agentId) => eligible.includes(agentId));
-          if (!chosen.length && eligible.includes(lead.id)) {
+          if (!chosen.length && members.includes(lead.id)) {
             logger.warn("A routing answer named no member who can take work, so the lead takes the request.", {
               channelId,
               provider: lead.provider,

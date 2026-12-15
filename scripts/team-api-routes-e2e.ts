@@ -15724,6 +15724,82 @@ try {
         workVisibleStop: summary(workVisibleStop),
       },
     );
+    const routedOwner = async (hiddenFromPerson: boolean) => {
+      const routingRoot = mkdtempSync(join(tmpdir(), "openbot-hidden-routing-"));
+      const routingDatabase = new OpenBotDatabase(routingRoot);
+      await Effect.runPromise(routingDatabase.initialize());
+      const routingPerson = { id: "member-routing", name: "Routing member" };
+      const routing = new ChannelService(
+        routingDatabase,
+        new MailboxStore(join(routingRoot, "mailbox"), join(routingRoot, "shared"), routingDatabase),
+        new ChannelImages(join(routingRoot, "images")),
+        {
+          agents: () => agents,
+          generate: () => Effect.succeed(JSON.stringify({ agentId: "m1" })),
+          schedule: () => {},
+          interrupt: () => Effect.void,
+          busy: () => false,
+          changed: () => {},
+          personAgentLevel: (personId, agentId) =>
+            hiddenFromPerson && personId === routingPerson.id && agentId === "agent-ada" ? "none" : "chat",
+          error: (error) => {
+            throw error;
+          },
+        },
+      );
+      try {
+        const routedChannelId = "channel-hidden-routing";
+        await runCauseEffect(
+          routing.command(
+            {
+              type: "save",
+              operationId: "hidden-routing-save",
+              channelId: routedChannelId,
+              draft: {
+                name: "hidden-routing",
+                title: "",
+                instructions: "",
+                members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+                leadAgentId: "agent-oc",
+              },
+            },
+            routingPerson,
+          ),
+        );
+        await runCauseEffect(
+          routing.command(
+            {
+              type: "send",
+              operationId: "hidden-routing-send",
+              channelId: routedChannelId,
+              text: "please ask @Ada to check TEST-routing",
+              recipientAgentId: null,
+              replyToMessageId: null,
+              attachmentDraftIds: [],
+            },
+            routingPerson,
+          ),
+        );
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const owner = routing.store.tasks(routedChannelId).find((task) => task.ownerAgentId !== null)?.ownerAgentId;
+          if (owner) return owner;
+          if (Date.now() > deadline) return null;
+          await new Promise((done) => setImmediate(done));
+        }
+      } finally {
+        await Effect.runPromise(routing.stop());
+        routingDatabase.close();
+        rmSync(routingRoot, { recursive: true, force: true });
+      }
+    };
+    const routedHidden = await routedOwner(true);
+    const routedVisible = await routedOwner(false);
+    check(
+      "the lead's routing does not give a person's request to an agent that the person cannot see, also when the request names it in the middle of the text, and gives it when the person can see the agent",
+      routedHidden === "agent-oc" && routedVisible === "agent-ada",
+      { routedHidden, routedVisible },
+    );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
       title: "",
