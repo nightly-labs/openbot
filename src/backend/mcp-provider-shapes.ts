@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentProviderId,
   COMPUTER_USE_MCP_SERVER_ID,
@@ -499,7 +500,11 @@ export interface CodexDisabledMcpServer {
 }
 
 export function providerMcpServerName(name: string): string {
-  return name.replace(/[^A-Za-z0-9_-]/gu, "_");
+  const safe = name.replace(/[^A-Za-z0-9_-]/gu, "_");
+  if (/^\p{ASCII}*$/u.test(name)) return safe;
+  const suffix = createHash("sha256").update(name).digest("hex").slice(0, 12);
+  const prefix = safe.slice(0, INPUT_LIMITS.mcpServerName - suffix.length - 1).replace(/_+$/u, "");
+  return `${prefix || "mcp"}_${suffix}`;
 }
 
 export function codexMcpServerKey(config: McpServerConfig, own: CodexOwnTransports = {}): string {

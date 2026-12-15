@@ -73,6 +73,8 @@ try {
     server("computer-use", "computer_use"),
     server("home", "Home Assistant"),
     server("home-dotted", "Home.Assistant"),
+    server("gmail-jp", "日区谷歌"),
+    server("gmail-us", "美区谷歌"),
   ];
   const driver = requireProviderDriver("acp");
   const context = {
@@ -101,10 +103,12 @@ try {
   assert.ok(withServers.length > 0, "The thread's session request carries the servers.");
   for (const request of withServers) {
     assert.deepEqual(
-      request.names,
+      request.names.slice(0, 3),
       ["My_Server", "computer_use", "Home_Assistant"],
-      `${request.method}: each name travels once, in the form the agent accepts.`,
+      `${request.method}: ASCII names keep their existing form.`,
     );
+    assert.equal(request.names.length, 5, "Both Gmail servers reach the agent.");
+    assert.equal(new Set(request.names).size, 5, "Each server has a distinct name.");
   }
   assert.deepEqual(
     drops.map((drop) => [drop.name, drop.reason]),
