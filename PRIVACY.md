@@ -432,13 +432,13 @@ Mobile has its own phone-wide **Settings → Privacy → Link analytics to my ac
 independent of desktop and host collection. With no saved choice, it uses the region default above. It is
 read before collection starts, and remains disabled if the stored preference cannot be read.
 A server (a hosted server, server mode, or the local server that the desktop app starts) shows no
-box and starts with analytics off. To give it the region default of its owner, the desktop app and the
-web client send the device time zone to the account service once per start, after sign-in. The
-account service uses it and the country of the request (from Cloudflare) to store one on or off value
-with the account, with the same rule as above. It does not store the country, the time zone or the
-address. A server signed in to the account follows the owner's answer, or, with no answer, this value.
-When the region is not known, nothing is stored and the server stays off. Closing the account deletes
-the value.
+box and starts with analytics off. To give it the region default of its owner, the desktop app, the
+web client and the phone app send the device time zone to the account service once per start, after
+sign-in. The account service uses it and the country of the request (from Cloudflare) to store one on
+or off value with the account, with the same rule as above. It does not store the country, the time
+zone or the address. A server signed in to the account follows the owner's answer, or, with no
+answer, this value. When the region is not known, nothing is stored and the server stays off. Closing
+the account deletes the value.
 When the user signs in, the account service keeps their latest analytics answer: on, off, or no
 answer yet. A box that the user ticks or clears, and a Settings switch that the user changes on
 desktop, web or mobile, sends the answer (one true or false value) and the age of the choice in
