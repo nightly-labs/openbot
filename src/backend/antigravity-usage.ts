@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { link, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { Readable } from "node:stream";
 import { usageGroupForModel } from "@openbot/contracts/agent-providers";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
@@ -9,7 +10,7 @@ import { UsageReadFailed } from "./agent/account-usage";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
 import { antigravityHasUsageCommand, antigravityReportsUsage, cliSpawnTarget } from "./cli";
 import { isCrossDeviceError } from "./file-errors";
-import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
+import { type ProcessLaunch, type RunningProcess, stopUnspawned } from "./process-launch";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -80,6 +81,17 @@ const PromptAnswer = Schema.Struct({
 
 const decodeUsageAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(UsageAnswer));
 const decodePromptAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(PromptAnswer));
+
+type UsageExitListener = (code: number | null, signal: NodeJS.Signals | null) => void;
+
+interface UsageProcess extends RunningProcess {
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  once(event: "exit" | "close", listener: UsageExitListener): this;
+  once(event: "error", listener: (error: Error) => void): this;
+  off(event: "exit" | "close", listener: UsageExitListener): this;
+  off(event: "error", listener: (error: Error) => void): this;
+}
 
 interface UsageRun {
   readonly stdout: string;
@@ -257,24 +269,23 @@ function collectUsageOutput(
   const env = usageEnvironment(home, providerVariables);
   return Effect.acquireUseRelease(
     Effect.try({
-      try: () => {
-        const child: StreamedProcess = launchProcess
-          ? launchProcess({
-              command: target.command,
-              args: target.args,
-              cwd: home,
-              env,
-              windowsVerbatimArguments: target.windowsVerbatimArguments,
-            })
-          : spawn(target.command, target.args, {
-              cwd: home,
-              env,
-              stdio: ["pipe", "pipe", "pipe"],
-              shell: false,
-              windowsHide: process.platform === "win32",
-              windowsVerbatimArguments: target.windowsVerbatimArguments,
-            });
-        child.stdin.on("error", () => undefined);
+      try: (): UsageProcess => {
+        if (!launchProcess)
+          return spawn(target.command, target.args, {
+            cwd: home,
+            env,
+            stdio: ["ignore", "pipe", "pipe"],
+            shell: false,
+            windowsHide: process.platform === "win32",
+            windowsVerbatimArguments: target.windowsVerbatimArguments,
+          });
+        const child = launchProcess({
+          command: target.command,
+          args: target.args,
+          cwd: home,
+          env,
+          windowsVerbatimArguments: target.windowsVerbatimArguments,
+        });
         child.stdin.end();
         return child;
       },

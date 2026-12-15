@@ -286,7 +286,7 @@ interface Report {
   claudeOnly?: UsageCase;
   argonOnly?: UsageCase;
   providerVariables?: UsageCase;
-  launcher?: UsageCase & { launches: string[] };
+  launcher?: UsageCase & { launches: number };
   savedKey?: UsageCase;
   noToken?: UsageCase;
   signedOut?: UsageCase & { processStopped: boolean };
@@ -563,7 +563,7 @@ try {
     });
   };
   const launched = await readUsage(cli, "process launcher", [null], { ...NO_PROVIDER_CREDENTIALS, launchProcess });
-  report.launcher = { ...launched, launches: usageLaunches.map((options) => basename(options.cwd ?? "")) };
+  report.launcher = { ...launched, launches: usageLaunches.length };
   assert.equal(usageLaunches.length, 1, "the usage command starts through the process launcher");
   assert.equal(launched.usageRuns.length, 1, "the launched usage command runs once");
   assert.equal(launched.usageRuns[0]?.email, FIRST, "the launched usage command reads the account's own token");
