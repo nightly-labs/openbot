@@ -226,8 +226,8 @@ HostState outage, with the object source on.
 ### Ticket in the session start
 
 A client that starts a new remote session can get its first ticket in the same request. The Worker
-setting `SESSION_START_TICKET` turns it on (`on`). It is `off` in the production `vars` of
-`apps/auth-api/wrangler.jsonc` and `on` in `env.test`.
+setting `SESSION_START_TICKET` turns it on (`on`). It is not set in the production `vars` of
+`apps/auth-api/wrangler.jsonc` (off) and is `on` in `env.test`.
 
 - `POST /v2/remote/sessions/` and `POST /api/browser/v2/remote/sessions/` take an optional
   `clientPublicKey`. When the setting is `on` and the key is text, the response adds
