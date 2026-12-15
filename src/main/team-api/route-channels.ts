@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { isAvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  agentAccessRank,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
@@ -141,7 +142,11 @@ export async function routeChannels(
   const channel = await runCauseEffect(
     channels.command(
       input,
-      { id: member.id, name: member.name ?? "Team member", hiddenAgentIds: channelHiddenAgentIds },
+      {
+        id: member.id,
+        name: member.name ?? "Team member",
+        unusableAgentIds: agentsWithoutChat(context, channels, input.channelId, channelHiddenAgentIds),
+      },
       (queued) =>
         keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds, channelHiddenAgentIds), channels),
     ),
@@ -468,6 +473,24 @@ function requireChatForTaskAgents(
     }
   }
   for (const agentId of agentIds) if (agentId !== null) requireChatAgent(context, agentId, hiddenAgentIds);
+}
+
+function agentsWithoutChat(
+  context: TeamApiRequestContext,
+  channels: ChannelService,
+  channelId: string,
+  hiddenAgentIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (!channels.store.exists(channelId)) return new Set();
+  return new Set(
+    channels.store
+      .get(channelId)
+      .members.map((item) => item.agentId)
+      .filter(
+        (agentId) =>
+          hiddenAgentIds.has(agentId) || agentAccessRank(context.agentLevel(agentId)) < agentAccessRank("chat"),
+      ),
+  );
 }
 
 function requireChatAgent(context: TeamApiRequestContext, agentId: string, hiddenAgentIds: ReadonlySet<string>): void {

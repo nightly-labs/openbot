@@ -10,6 +10,7 @@ import {
   type AgentProviderRef,
   type AgentSummary,
   type AvatarImageInput,
+  agentAccessRank,
   CHANNEL_ASSIGNMENT_LIMIT,
   CHANNEL_ASSIGNMENT_LIMIT_ERROR,
   CHANNEL_CHANGE_ITEM_TYPE,
@@ -182,7 +183,7 @@ interface ChannelHandoffCommand {
 
 type ChannelServiceCommand = ChannelCommand | ChannelHandoffCommand;
 
-export type ChannelActor = { id: string; name: string; hiddenAgentIds?: ReadonlySet<string> };
+export type ChannelActor = { id: string; name: string; unusableAgentIds?: ReadonlySet<string> };
 
 const CHANNEL_HANDOFF_AUTHOR_PREFIX = "agent:";
 
@@ -821,7 +822,7 @@ export class ChannelService {
           return yield* channelFailure(new Error(sourceText("error.backend.channelReferenceUnavailable")));
         const allTasks = yield* channelSync(() => this.store.tasks(current.id));
         const open = allTasks.filter((task) => !terminal(task));
-        const eligible = this.eligibleMembers(current).filter((agentId) => !hiddenFrom(actor, agentId));
+        const eligible = this.eligibleMembers(current).filter((agentId) => !unusableBy(actor, agentId));
         const recipients = this.#recipients(eligible, text, command.recipientAgentId);
         const runningRequest = open.length === 1 && open[0]?.state === "running" ? open[0].requestMessageId : null;
         const runningRequestMessage = runningRequest
@@ -893,7 +894,7 @@ export class ChannelService {
                       ? openRoots
                       : [];
         const continued = candidates.some((item) =>
-          [item, ...descendants(allTasks, item.id)].some((task) => hiddenFrom(actor, task.ownerAgentId)),
+          [item, ...descendants(allTasks, item.id)].some((task) => unusableBy(actor, task.ownerAgentId)),
         )
           ? []
           : candidates;
@@ -922,7 +923,7 @@ export class ChannelService {
           ...resumed.slice(1),
           ...recipients.slice(1).map((agentId) => this.newTask(current.id, id, text, agentId)),
         ];
-        const message = this.message(current.id, task.id, { kind: "member", ...actor }, text, id);
+        const message = this.message(current.id, task.id, { kind: "member", id: actor.id, name: actor.name }, text, id);
         message.message.replyToMessageId = command.replyToMessageId;
         if (committed) message.message.attachments = committed.attachments;
         const affected = continued.flatMap((item) => descendants(allTasks, item.id));
@@ -1022,7 +1023,7 @@ export class ChannelService {
       const recipientAgentId = command.recipientAgentId;
       if (recipientAgentId) yield* channelSync(() => this.requireMember(channel, recipientAgentId));
       const recipients = this.#recipients(
-        this.eligibleMembers(channel).filter((agentId) => !hiddenFrom(actor, agentId)),
+        this.eligibleMembers(channel).filter((agentId) => !unusableBy(actor, agentId)),
         command.text,
         recipientAgentId,
       );
@@ -1710,7 +1711,9 @@ export class ChannelService {
             yield* Effect.result(channelSync(() => this.#requester(channelId, task, [task]))),
           );
           const eligible = members.filter(
-            (agentId) => person === null || this.hooks.personAgentLevel?.(person.id, agentId) !== "none",
+            (agentId) =>
+              person === null ||
+              agentAccessRank(this.hooks.personAgentLevel?.(person.id, agentId) ?? "manage") >= agentAccessRank("chat"),
           );
           const tags = chatTagReferences(task.instruction);
           const named = [
@@ -4373,8 +4376,8 @@ function channelCandidate(message: ConversationMessage): boolean {
 function activeAssignment(assignment: ChannelAssignment): boolean {
   return ACTIVE_ASSIGNMENT_STATES.includes(assignment.state);
 }
-function hiddenFrom(actor: ChannelActor, agentId: string | null): boolean {
-  return agentId !== null && actor.hiddenAgentIds?.has(agentId) === true;
+function unusableBy(actor: ChannelActor, agentId: string | null): boolean {
+  return agentId !== null && actor.unusableAgentIds?.has(agentId) === true;
 }
 
 export function descendants(tasks: readonly ChannelTask[], id: string): ChannelTask[] {

@@ -33,6 +33,7 @@ import {
   type AgentStatus,
   type AgentSummary,
   type AgentTask,
+  type AgentAccessLevel,
   type AgentTaskHold,
   type AttachmentDataInput,
   agentMemoryAppAccountId,
@@ -15650,7 +15651,21 @@ try {
       replyToMessageId: null,
       attachmentDraftIds: [],
     });
+    accessLevels = { revision: 16, everyone: { "agent-ada": "view" }, roles: [] };
+    const workViewEveryoneSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-view-everyone",
+      text: "@everyone TEST-view-everyone",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    accessLevels = { revision: 16, everyone: { "agent-ada": "none" }, roles: [] };
     const workTasksAfterSends = pictures.store.tasks(workChannel.id);
+    const workMemberAuthors = pictures.store
+      .messages(workChannel.id)
+      .filter((entry) => entry.author.kind === "member")
+      .map((entry) => Object.keys(entry.author).sort().join(","));
     const workSave = await workCommand(bobToken, {
       type: "save",
       draft: {
@@ -15702,8 +15717,15 @@ try {
         workTasksAfterSends.every(
           (task) =>
             task.ownerAgentId !== "agent-ada" ||
-            !(task.instruction.includes("TEST-mention-hidden") || task.instruction.includes("TEST-everyone")),
+            !(
+              task.instruction.includes("TEST-mention-hidden") ||
+              task.instruction.includes("TEST-everyone") ||
+              task.instruction.includes("TEST-view-everyone")
+            ),
         ) &&
+        workViewEveryoneSend.status === 200 &&
+        workMemberAuthors.length > 0 &&
+        workMemberAuthors.every((keys) => keys === "id,kind,name") &&
         workTasksAfterSends.find((task) => task.id === "hidden-paused")?.state === "paused" &&
         workAdminResume.status === 200 &&
         field(workReopenedRow, "activeTasks") === 2 &&
@@ -15717,6 +15739,8 @@ try {
         savedWork,
         workMentionSend: summary(workMentionSend),
         workEveryoneSend: summary(workEveryoneSend),
+        workViewEveryoneSend: summary(workViewEveryoneSend),
+        workMemberAuthors,
         workContinueSend: summary(workContinueSend),
         workTasksAfterSends: workTasksAfterSends.map((task) => [task.id, task.ownerAgentId, task.state]),
         workAdminResume: summary(workAdminResume),
@@ -15724,7 +15748,7 @@ try {
         workVisibleStop: summary(workVisibleStop),
       },
     );
-    const routedOwner = async (hiddenFromPerson: boolean) => {
+    const routedOwner = async (adaLevel: AgentAccessLevel) => {
       const routingRoot = mkdtempSync(join(tmpdir(), "openbot-hidden-routing-"));
       const routingDatabase = new OpenBotDatabase(routingRoot);
       await Effect.runPromise(routingDatabase.initialize());
@@ -15741,7 +15765,7 @@ try {
           busy: () => false,
           changed: () => {},
           personAgentLevel: (personId, agentId) =>
-            hiddenFromPerson && personId === routingPerson.id && agentId === "agent-ada" ? "none" : "chat",
+            personId === routingPerson.id && agentId === "agent-ada" ? adaLevel : "chat",
           error: (error) => {
             throw error;
           },
@@ -15793,12 +15817,13 @@ try {
         rmSync(routingRoot, { recursive: true, force: true });
       }
     };
-    const routedHidden = await routedOwner(true);
-    const routedVisible = await routedOwner(false);
+    const routedHidden = await routedOwner("none");
+    const routedViewOnly = await routedOwner("view");
+    const routedVisible = await routedOwner("chat");
     check(
-      "the lead's routing does not give a person's request to an agent that the person cannot see, also when the request names it in the middle of the text, and gives it when the person can see the agent",
-      routedHidden === "agent-oc" && routedVisible === "agent-ada",
-      { routedHidden, routedVisible },
+      "the lead's routing does not give a person's request to an agent that the person cannot chat with, also when the request names it in the middle of the text, and gives it when the person can chat with the agent",
+      routedHidden === "agent-oc" && routedViewOnly === "agent-oc" && routedVisible === "agent-ada",
+      { routedHidden, routedViewOnly, routedVisible },
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
