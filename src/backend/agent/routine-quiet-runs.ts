@@ -20,11 +20,15 @@ const HERMES_SILENT_MARKER = "[silent]";
 
 const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
 
-const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "silent", "no reply"];
+const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "no updates", "silent", "no reply"];
 
 const NO_UPDATE_LOOKALIKE_MAX_LENGTH = 24;
 
 const BRACKETS_ONLY = /^[\s[\](){}<>`]+$/;
+
+const MARKER_OPENER = /^[[({<`]/;
+
+const JOINED_WORDS = /\p{L}[_-]\p{L}/u;
 
 const LOOKALIKE_EDGES = /^[\s[\](){}<>`*_.:!-]+|[\s[\](){}<>`*_.:!-]+$/g;
 
@@ -88,12 +92,14 @@ export function isFillerAnswer(text: string): boolean {
 export function isRoutineNoUpdateLookalike(text: string): boolean {
   const answer = text.trim();
   if (answer === "" || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
-  return BRACKETS_ONLY.test(answer) || NO_UPDATE_LOOKALIKE_PHRASES.includes(lookalikePhrase(answer));
+  if (BRACKETS_ONLY.test(answer)) return true;
+  const markerShaped = MARKER_OPENER.test(answer) || JOINED_WORDS.test(answer);
+  return markerShaped && NO_UPDATE_LOOKALIKE_PHRASES.includes(lookalikePhrase(answer));
 }
 
 export function mayBecomeRoutineNoUpdateLookalike(text: string): boolean {
   const answer = text.trim();
-  if (answer === "" || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
+  if (!MARKER_OPENER.test(answer) || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
   const phrase = lookalikePhrase(answer);
   return BRACKETS_ONLY.test(answer) || NO_UPDATE_LOOKALIKE_PHRASES.some((lookalike) => lookalike.startsWith(phrase));
 }

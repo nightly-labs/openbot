@@ -993,7 +993,7 @@ try {
     };
   };
   const lookalikes = [];
-  for (const answer of ["[NO_UPDATE]", "(NO UPDATE)", "[[]]", "`no-update`"])
+  for (const answer of ["[NO_UPDATE]", "(NO UPDATE)", "[[]]", "`no-update`", "[NO_UPDATES]", "NO_REPLY"])
     lookalikes.push(await lookalikeRun(`Lookalike ${answer}`, answer));
   pass(
     "A quiet script run that answers only a no-update lookalike folds the answer and sends no routine turn",
@@ -1008,7 +1008,13 @@ try {
     lookalikes,
   );
   const reports = [];
-  for (const answer of ["⚠️", "(Silent run failed: disk full)", "No updates to the backup since 09:00."])
+  for (const answer of [
+    "⚠️",
+    "No reply.",
+    "Silent",
+    "(Silent run failed: disk full)",
+    "No updates to the backup since 09:00.",
+  ])
     reports.push(await lookalikeRun(`Report ${answer}`, answer));
   pass(
     "A quiet script run that answers a short real report still shows it",
