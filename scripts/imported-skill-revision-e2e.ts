@@ -186,6 +186,12 @@ try {
     }
   });
 
+  const unchangedWarnings = await importProfiles();
+
+  await check("an unchanged re-import shows no rename notice", async () => {
+    assert.deepEqual(unchangedWarnings, []);
+  });
+
   await write(join(hermesRoot, "profiles", "beta", "skills", "report", "SKILL.md"), REPORT_STUB_EDITED);
   await importProfiles();
 

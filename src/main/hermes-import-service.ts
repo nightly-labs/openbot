@@ -304,12 +304,15 @@ export class HermesImportService {
       () =>
         Effect.gen({ self: this }, function* () {
           yield* writeTreeEffect(target, files);
+          const skills = this.skills;
           const revision = yield* Effect.gen(function* () {
             const imported = yield* library
               .importSkill(agent.id, folder, installed)
               .pipe(Effect.mapError((error) => archiveFailure(error.cause)));
             if (imported.published) published.push({ id: imported.skill.id, revision: imported.skill.version });
-            if (imported.renamedFrom) onRenamed({ skill: imported.renamedFrom, renamed: imported.skill.name });
+            const hadSkill = linked && (yield* skillUsers(skills, [agent.id], imported.skill.id)).length > 0;
+            if (imported.renamedFrom && !hadSkill)
+              onRenamed({ skill: imported.renamedFrom, renamed: imported.skill.name });
             return imported.skill;
           }).pipe(Effect.uninterruptible);
           yield* this.skills
