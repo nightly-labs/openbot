@@ -167,6 +167,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support the compaction size for this provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
+  "error.team.backgroundCompactionUnsupported": "This connection does not support background compaction.",
   "error.team.promptSuggestionsUnsupported": "This connection does not support next message suggestions.",
   "error.team.mediaApprovalCreditsUnsupported": "This connection does not support the credit approval limit.",
   "error.team.mediaApprovalCreditsInvalid": "Enter a whole number of credits from 0 to 100,000.",

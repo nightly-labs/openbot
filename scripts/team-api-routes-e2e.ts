@@ -305,6 +305,11 @@ import {
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
 import {
+  BACKGROUND_COMPACTION_CAPABILITY,
+  BACKGROUND_COMPACTION_CODECS,
+  BACKGROUND_COMPACTION_ROUTES,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
+import {
   CACHE_EXPIRY_COMPACTION_CAPABILITY,
   CACHE_EXPIRY_COMPACTION_CODECS,
   CACHE_EXPIRY_COMPACTION_ROUTES,
@@ -858,6 +863,10 @@ import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
 import { BrowsingMemoryPreferenceStore } from "../src/main/browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "../src/main/busy-message-mode-preference-store";
+import {
+  backgroundCompactionControl,
+  createBackgroundCompactionPreferenceStore,
+} from "../src/main/background-compaction-preference-store";
 import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
@@ -4141,6 +4150,10 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      backgroundCompaction: backgroundCompactionControl(
+        createBackgroundCompactionPreferenceStore(join(root, "background-compaction.json")),
+        () => {},
       ),
       promptSuggestions: promptSuggestionsControl(
         createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
@@ -14165,6 +14178,56 @@ try {
         isDeepStrictEqual(unchanged.body, { enabled: false }) &&
         isDeepStrictEqual(on.body, { enabled: true }),
       [summary(member), summary(memberRead), summary(noCapability), summary(on)],
+    );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [BACKGROUND_COMPACTION_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: true } });
+    const after = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "background-compaction.json"), "utf8"));
+    check(
+      "the host advertises background-compaction-v1 to a protocol 10 peer only, the switch is off by default, and an admin turns it on, which the host saves",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BACKGROUND_COMPACTION_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        isDeepStrictEqual(after.body, { enabled: true }) &&
+        BACKGROUND_COMPACTION_CODECS.get(BACKGROUND_COMPACTION_ROUTES.update)?.response(200, on.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: true }),
+      [summary(compatibility), summary(before), summary(on), summary(after)],
+    );
+    const member = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: false },
+    });
+    const memberRead = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, {
+      ...setup,
+      token: bobToken,
+      json: {},
+    });
+    const noCapability = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: false },
+    });
+    const unchanged = await call("POST", BACKGROUND_COMPACTION_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", BACKGROUND_COMPACTION_ROUTES.update, { ...setup, json: { enabled: false } });
+    check(
+      "a member cannot read or set the background compaction switch (403), a client without background-compaction-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.backgroundCompactionUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }),
+      [summary(member), summary(memberRead), summary(noCapability), summary(off)],
     );
   }
 

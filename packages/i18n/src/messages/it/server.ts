@@ -371,6 +371,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
+  "server.settings.backgroundCompaction": "Compattazione in background",
+  "server.settings.backgroundCompactionDescription":
+    "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossibile caricare l’impostazione di compattazione in background di questo server.",
   "server.settings.email": "Email",
   "server.settings.emailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",

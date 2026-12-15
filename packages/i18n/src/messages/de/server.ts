@@ -379,6 +379,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Die CRM-Seite für Eigentümer und Admins zeigen, Agenten das CRM lesen lassen und Stripe synchronisieren. Beim Ausschalten bleiben die Daten erhalten.",
+  "server.settings.backgroundCompaction": "Komprimierung im Hintergrund",
+  "server.settings.backgroundCompactionDescription":
+    "Claude- und Pi-Agenten bereiten eine Komprimierung vor, während sie arbeiten, damit ein langer Chat nicht darauf wartet. Jede vorbereitete Komprimierung ist ein weiterer Modellaufruf.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Die Einstellung für die Komprimierung im Hintergrund konnte für diesen Server nicht geladen werden.",
   "server.settings.email": "E-Mail",
   "server.settings.emailDescription":
     "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",

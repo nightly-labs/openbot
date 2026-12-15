@@ -1502,6 +1502,11 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "mobile.server.providers.backgroundCompaction": "Фоновое сжатие",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
     "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",

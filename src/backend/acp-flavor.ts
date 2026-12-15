@@ -205,7 +205,7 @@ export interface AcpFlavor {
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
   openCodeExecute?: true;
-  contextCompaction?: "handoff";
+  contextCompaction?: "handoff" | "events";
   compactsItself?: true;
   reopenKeepsPrompts?: true;
   keepsFailedPrompts?: true;

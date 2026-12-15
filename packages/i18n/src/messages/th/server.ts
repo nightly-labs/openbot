@@ -356,6 +356,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "แสดงหน้า CRM ให้เจ้าของและผู้ดูแล ให้เอเจนต์อ่าน CRM และซิงค์ Stripe เมื่อปิด ข้อมูลจะยังคงอยู่",
+  "server.settings.backgroundCompaction": "บีบอัดเบื้องหลัง",
+  "server.settings.backgroundCompactionDescription":
+    "เอเจนต์ Claude และ Pi จะเตรียมการบีบอัดระหว่างทำงาน แชทที่ยาวจึงไม่ต้องรอ การบีบอัดที่เตรียมไว้แต่ละครั้งคือการเรียกโมเดลเพิ่มอีกหนึ่งครั้ง",
+  "server.settings.backgroundCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดเบื้องหลังของเซิร์ฟเวอร์นี้ได้",
   "server.settings.email": "อีเมล",
   "server.settings.emailDescription": "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
   "server.settings.emailDefault": "กล่องจดหมายเริ่มต้น",
