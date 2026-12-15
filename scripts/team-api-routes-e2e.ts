@@ -3428,6 +3428,7 @@ let geminiKey: string | null = null;
 let geminiStopped: (() => void) | null = null;
 let geminiSendGate: Promise<void> | null = null;
 let geminiSendsStarted = 0;
+let geminiSendFailure: Error | null = null;
 const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
@@ -3443,6 +3444,9 @@ const geminiVoice = new GeminiLiveVoice({
       geminiSendsStarted += 1;
     }).pipe(
       Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
+      Effect.andThen(
+        Effect.suspend(() => (geminiSendFailure ? Effect.fail({ cause: geminiSendFailure }) : Effect.void)),
+      ),
       Effect.andThen(
         Effect.sync(() => {
           geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
@@ -19971,6 +19975,131 @@ try {
         ),
       bobSocket.events,
     );
+    const answersOf = (callId: string) =>
+      bobSocket.events.filter((event) => event.kind === "answer" && event.callId === callId);
+    const repeatedAfterAnswer = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: {
+        sessionId,
+        callId: "call-1c",
+        request: "What is on my list?",
+        heard: [{ role: "assistant", text: "Milk and REDACTED." }],
+      },
+    });
+    const toldAnswered = await bobSocket.until(() => answersOf("call-1c").length === 1);
+    check(
+      "the same request again after the answer, with no new words from the user, sends nothing new and tells the voice that it is already answered",
+      repeatedAfterAnswer.status === 200 &&
+        toldAnswered &&
+        geminiSends.length === 1 &&
+        isDeepStrictEqual(answersOf("call-1c"), [
+          {
+            type: GEMINI_LIVE_VOICE_EVENT,
+            kind: "answer",
+            sessionId,
+            callId: "call-1c",
+            success: true,
+            text: "[already answered]",
+          },
+        ]),
+      [summary(repeatedAfterAnswer), geminiSends.length, answersOf("call-1c")],
+    );
+    const saidAgain = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: {
+        sessionId,
+        callId: "call-1d",
+        request: "What is on my list?",
+        heard: [{ role: "user", text: "What is on my list?" }],
+      },
+    });
+    check(
+      "the same request that the user says again is sent again, with the lines of the skipped request before the new ones",
+      saidAgain.status === 200 &&
+        geminiSends.length === 2 &&
+        isDeepStrictEqual(geminiSends[1]?.relayed.heard, [
+          { role: "assistant", text: "Milk and REDACTED." },
+          { role: "user", text: "What is on my list?" },
+        ]),
+      [summary(saidAgain), geminiSends.length],
+    );
+    geminiReplies.set("gemini-delivery-2", { success: false, text: "The agent could not finish the request." });
+    geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+    const failedAnswer = await bobSocket.until(() => answersOf("call-1d").length === 1);
+    const retried = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: { sessionId, callId: "call-1e", request: "What is on my list?", heard: [] },
+    });
+    check(
+      "the same request again after a failed answer is sent again",
+      failedAnswer && retried.status === 200 && geminiSends.length === 3 && answersOf("call-1e").length === 0,
+      [summary(retried), geminiSends.length, answersOf("call-1e")],
+    );
+    geminiReplies.set("gemini-delivery-3", { success: true, text: "Milk." });
+    geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+    const retriedAnswer = await bobSocket.until(() => answersOf("call-1e").length === 1);
+    const lateTranscript = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: {
+        sessionId,
+        callId: "call-1f",
+        request: "What is on my list?",
+        heard: [
+          { role: "user", text: "What is on my list?" },
+          { role: "assistant", text: "Milk." },
+        ],
+      },
+    });
+    const lateSkipped = await bobSocket.until(() => answersOf("call-1f").length === 1);
+    check(
+      "a repeat that brings only the late transcript of the request that it repeats sends nothing new",
+      retriedAnswer &&
+        lateTranscript.status === 200 &&
+        lateSkipped &&
+        geminiSends.length === 3 &&
+        field(answersOf("call-1f")[0], "text") === "[already answered]",
+      [summary(lateTranscript), geminiSends.length, answersOf("call-1f")],
+    );
+    geminiSendFailure = new Error("The agent could not take the request.");
+    const failedSend = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: {
+        sessionId,
+        callId: "call-1g",
+        request: "What is on my list?",
+        heard: [{ role: "user", text: "What is on my list?" }],
+      },
+    });
+    const failedSendAnswer = await bobSocket.until(() => answersOf("call-1g").length === 1);
+    geminiSendFailure = null;
+    const afterFailedSend = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: {
+        sessionId,
+        callId: "call-1h",
+        request: "What is on my list?",
+        heard: [{ role: "user", text: "What is on my list?" }],
+      },
+    });
+    check(
+      "a request that the user says again after the late transcript is sent, and a failed send keeps the lines of the skipped request for the next one",
+      failedSend.status === 200 &&
+        failedSendAnswer &&
+        field(answersOf("call-1g")[0], "success") === false &&
+        afterFailedSend.status === 200 &&
+        geminiSends.length === 4 &&
+        isDeepStrictEqual(geminiSends[3]?.relayed.heard, [
+          { role: "assistant", text: "Milk." },
+          { role: "user", text: "What is on my list?" },
+        ]),
+      [summary(failedSend), summary(afterFailedSend), geminiSends.length, answersOf("call-1g")],
+    );
     const stopped = await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId } });
     const afterStop = await call("POST", route.ask, {
       token: bobToken,
@@ -19984,7 +20113,7 @@ try {
         isDeepStrictEqual(callsOf("stopGeminiLive").at(-1), [sessionId, bobId]) &&
         ended &&
         errorIs(afterStop, 409, disconnected) &&
-        geminiSends.length === 1,
+        geminiSends.length === 4,
       [summary(stopped), summary(afterStop), bobSocket.events],
     );
     {
