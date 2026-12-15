@@ -269,10 +269,6 @@ export function ConversationComposer() {
     const key = currentChatConversationKey();
     if (key) controller.clearPromptSuggestion(key);
   };
-  createEffect(currentChatConversationKey, (key) => {
-    if (!key) return;
-    return () => controller.clearPromptSuggestion(key);
-  });
   const awaitingVisible = () => awaitingReplies().length > 0;
   const waitItems = createMemo(() => openWaitItems(props.waits ?? [], props.queue));
   const waitsVisible = () => waitItems().length > 0 && Boolean(props.onCancelWait);

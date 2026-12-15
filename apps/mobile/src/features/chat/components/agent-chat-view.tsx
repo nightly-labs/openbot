@@ -177,7 +177,6 @@ export function MobileChatView({
     Boolean(liveActivity),
   );
   const clearPromptSuggestion = useClearPromptSuggestion(agent.serverId, agent.id);
-  useEffect(() => clearPromptSuggestion, [clearPromptSuggestion]);
   const serverApprovals = useApprovalRequests(agent.serverId);
   const threadWaits = useThreadWaits(agent.serverId);
   const approvals = useMemo(
