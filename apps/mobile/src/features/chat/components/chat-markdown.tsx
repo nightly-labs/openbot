@@ -10,6 +10,7 @@ import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
 import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
+import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -23,6 +24,7 @@ import {
   StyleSheet,
   Text,
   type TextStyle,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -97,8 +99,15 @@ interface MarkdownTokenByType {
   codespan: Tokens.Codespan;
   link: Tokens.Link;
   image: Tokens.Image;
+  blockImage: BlockImageToken;
   blockMath: MathToken;
   inlineMath: MathToken;
+}
+
+interface BlockImageToken extends Tokens.Generic {
+  type: "blockImage";
+  image: Tokens.Image;
+  url: string;
 }
 
 interface MathToken extends Tokens.Generic {
@@ -127,6 +136,7 @@ interface TextPresentation {
   t: MobileTranslate;
   linkFavicons: boolean;
   remoteContent: boolean;
+  showRemoteImages: boolean;
   direction: TextDirection;
   tone: BubbleTone | undefined;
   chipBackground: string;
@@ -622,8 +632,9 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
       );
     }
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
-      const url = webLink(token.href);
-      const label = tokenIs(token, "image")
+      const image = tokenIs(token, "image");
+      const url = webLink(image ? decodeHtmlEntities(token.href) : token.href);
+      const label = image
         ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
@@ -634,7 +645,7 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
       const open = () => openMessageLink(url);
       return (
         <Text key={offset} style={presentation.style} accessibilityRole="link" accessibilityHint={url} onPress={open}>
-          {tokenIs(token, "link") && Platform.OS !== "android" ? (
+          {!image && Platform.OS !== "android" ? (
             <>
               <ChatLinkIcon
                 url={url}
@@ -1055,6 +1066,41 @@ function isBlankInline(token: Token): boolean {
   return token.type === "br" || token.type === "checkbox" || (tokenIs(token, "text") && !token.text.trim());
 }
 
+function atImageLineBoundary(tokens: Token[], index: number, step: -1 | 1): boolean {
+  for (let neighbor = index + step; neighbor >= 0 && neighbor < tokens.length; neighbor += step) {
+    const token = tokens[neighbor];
+    if (!token || token.type === "br") return true;
+    if (!(tokenIs(token, "text") && !token.tokens && !token.text.trim())) return false;
+  }
+  return true;
+}
+
+function remoteImageUrl(href: string): string | null {
+  try {
+    const url = new URL(decodeHtmlEntities(href));
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function promotedBlock(tokens: Token[], index: number, showRemoteImages: boolean): Token | null {
+  const token = tokens[index];
+  if (!token) return null;
+  if (isDisplayMath(token)) return { ...token, type: "blockMath" };
+  if (
+    !showRemoteImages ||
+    !tokenIs(token, "image") ||
+    !atImageLineBoundary(tokens, index, -1) ||
+    !atImageLineBoundary(tokens, index, 1)
+  )
+    return null;
+  const url = remoteImageUrl(token.href);
+  if (!url) return null;
+  const block: BlockImageToken = { type: "blockImage", raw: token.raw, image: token, url };
+  return block;
+}
+
 function trimmedEdge(token: Token | undefined, trim: (text: string) => string): Token[] {
   if (!token) return [];
   if (!tokenIs(token, "text") || token.tokens) return [token];
@@ -1075,27 +1121,64 @@ function textRun(token: Tokens.Paragraph | Tokens.Text, run: Token[]): Token[] {
   return [{ ...token, raw, text: raw, tokens }];
 }
 
-const displayMathSplits = new WeakMap<Token, Token[]>();
+const mathBlockSplits = new WeakMap<Token, Token[]>();
+const imageAndMathBlockSplits = new WeakMap<Token, Token[]>();
 
-function withDisplayMathBlocks(tokens: Token[]): Token[] {
+function withPromotedBlocks(tokens: Token[], showRemoteImages: boolean): Token[] {
+  const splits = showRemoteImages ? imageAndMathBlockSplits : mathBlockSplits;
   return tokens.flatMap((token) => {
-    if (!(tokenIs(token, "paragraph") || tokenIs(token, "text")) || !token.tokens?.some(isDisplayMath)) return [token];
-    const cached = displayMathSplits.get(token);
+    if (!(tokenIs(token, "paragraph") || tokenIs(token, "text")) || !token.tokens) return [token];
+    const cached = splits.get(token);
     if (cached) return cached;
     const blocks: Token[] = [];
     let run: Token[] = [];
-    for (const child of token.tokens) {
-      if (!isDisplayMath(child)) {
+    for (const [index, child] of token.tokens.entries()) {
+      const block = promotedBlock(token.tokens, index, showRemoteImages);
+      if (!block) {
         run.push(child);
         continue;
       }
-      blocks.push(...textRun(token, run), { ...child, type: "blockMath" });
+      blocks.push(...textRun(token, run), block);
       run = [];
     }
-    blocks.push(...textRun(token, run));
-    displayMathSplits.set(token, blocks);
-    return blocks;
+    const result = blocks.length ? [...blocks, ...textRun(token, run)] : [token];
+    splits.set(token, result);
+    return result;
   });
+}
+
+function RemoteMarkdownImage({ token, presentation }: { token: BlockImageToken; presentation: TextPresentation }) {
+  const { width } = useWindowDimensions();
+  const [failed, setFailed] = useState(false);
+  const label = decodeHtmlEntities(token.image.text) || presentation.t("mobile.chat.markdown.image");
+  if (failed) {
+    return (
+      <Text
+        selectable={presentation.selectable}
+        style={[CHAT_TEXT_STYLES[presentation.type], presentation.style, blockDirectionStyle(label, presentation)]}
+      >
+        {inline([token.image], presentation)}
+      </Text>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={() => openMessageLink(token.url)}
+      className="self-start overflow-hidden rounded-xl bg-control/30"
+      style={{ width: Math.max(1, Math.min(320, width - 80)), maxWidth: "100%", aspectRatio: 16 / 9 }}
+    >
+      <Image
+        accessible={false}
+        source={{ uri: token.url }}
+        style={{ flex: 1 }}
+        contentFit="contain"
+        cachePolicy="memory"
+        onError={() => setFailed(true)}
+      />
+    </Pressable>
+  );
 }
 
 function MarkdownBlocks({
@@ -1107,7 +1190,8 @@ function MarkdownBlocks({
   presentation: TextPresentation;
   inList?: boolean;
 }) {
-  const blocks = useMemo(() => withDisplayMathBlocks(tokens), [tokens]);
+  const showRemoteImages = presentation.showRemoteImages;
+  const blocks = useMemo(() => withPromotedBlocks(tokens, showRemoteImages), [tokens, showRemoteImages]);
   const className = inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5";
   const entries = sourceEntries(blocks, (token) => token.raw);
   const blockViews = (group: typeof entries) =>
@@ -1172,6 +1256,9 @@ const MarkdownBlock = memo(function MarkdownBlock({
   inList: boolean;
 }) {
   if (token.type === "space" || token.type === "def" || token.type === "checkbox") return null;
+  if (tokenIs(token, "blockImage")) {
+    return <RemoteMarkdownImage key={token.url} token={token} presentation={presentation} />;
+  }
   if (tokenIs(token, "paragraph") || tokenIs(token, "text")) {
     return paragraph(token, presentation, inList);
   }
@@ -1384,6 +1471,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
   const animateTail = (streaming || playing) && animationEnabled && textReveal;
+  const showRemoteImages = remoteContent && !inlineOnly && finished && !streaming && visibleTokens === tokens;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,
@@ -1399,6 +1487,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       animateTail,
       linkFavicons: linkFavicons && remoteContent,
       remoteContent,
+      showRemoteImages,
       direction: layoutDirection(),
       tone,
       chipBackground,
@@ -1410,6 +1499,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     [
       linkFavicons,
       remoteContent,
+      showRemoteImages,
       selectable,
       compact,
       color,

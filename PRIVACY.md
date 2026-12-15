@@ -939,8 +939,11 @@ update server.
 
 Mobile chat, like desktop and web chat, shows the icon of the linked site beside a web link. To get
 it, the phone requests `/favicon.ico` from the site of the link when it shows the message. The request
-contains no conversation text. When the site has no icon, a local symbol shows. Mobile chat does not
-fetch Markdown images when displaying a conversation.
+contains no conversation text. When the site has no icon, a local symbol shows. When the server
+allows remote content in chats, the phone also requests standalone HTTPS Markdown images from the
+addresses in finished messages. The image host receives the request, including the phone's IP
+address and the requested URL. OpenBot uses an in-memory image cache for these pictures. When the
+setting is off, the pictures stay as links.
 
 Mobile chat can send selected files to the conversation's desktop host through the existing encrypted
 team connection. Text pasted into the input is processed only after the user pastes it. A text paste
