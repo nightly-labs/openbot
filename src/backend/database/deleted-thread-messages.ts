@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC, ORDERED_THREAD_MESSAGES } from "./conversation-queries";
+import { chunkValues } from "./database-core";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { unpinThreadHistory, unpinThreadMessage } from "./pinned-thread-messages";
 import { cachedStatement } from "./statement-cache";
@@ -36,7 +37,23 @@ export function withoutDeletedMessages<T extends Pick<ConversationMessage, "id">
   messages: readonly T[],
 ): T[] {
   if (messages.length === 0) return [];
-  const deleted = deletedThreadMessageIds(db, threadId);
+  if (messages.length === 1) return messages.filter((message) => !isDeletedThreadMessage(db, threadId, message.id));
+  const hasDeletions = cachedStatement(
+    db,
+    "SELECT 1 FROM projection_deleted_thread_messages WHERE thread_id = ? LIMIT 1",
+  ).get(threadId);
+  if (!hasDeletions) return [...messages];
+  const read = cachedStatement(
+    db,
+    `SELECT message_id FROM projection_deleted_thread_messages WHERE thread_id = ?
+     AND message_id IN (SELECT value FROM json_each(?))`,
+  );
+  const deleted = new Set<string>();
+  for (const batch of chunkValues(messages)) {
+    const ids = batch.map((message) => message.id);
+    for (const row of databaseRows(read.all(threadId, JSON.stringify(ids))))
+      deleted.add(requiredStringColumn(row, "message_id"));
+  }
   return deleted.size === 0 ? [...messages] : messages.filter((message) => !deleted.has(message.id));
 }
 
