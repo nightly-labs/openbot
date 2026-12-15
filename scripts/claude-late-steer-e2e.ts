@@ -134,7 +134,14 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     super();
     this.#real = new ClaudeAgentClient(cli);
     this.readHistory = this.#real.readHistory;
-    this.#real.on("notification", (notification) => this.emit("notification", notification));
+    let firstStart: AppServerNotification | undefined;
+    this.#real.on("notification", (notification) => {
+      if (notification.method === "turn/started") {
+        if (firstStart) this.emit("notification", firstStart);
+        else firstStart = notification;
+      }
+      this.emit("notification", notification);
+    });
     this.#real.on("request", (request) => this.emit("request", request));
     this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
     this.#real.on("exit", (error) => this.emit("exit", error));
@@ -195,6 +202,7 @@ interface StoredAnswer {
 }
 
 const report: {
+  starts: string[];
   steerDeliveryId?: string;
   live?: { old: StoredAnswer[]; steered: StoredAnswer[] };
   afterImport?: { old: StoredAnswer[]; steered: StoredAnswer[] };
@@ -202,7 +210,7 @@ const report: {
   shownAfterImport?: string[];
   passed: boolean;
   error?: string;
-} = { passed: false };
+} = { starts: [], passed: false };
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -263,6 +271,8 @@ function startService() {
       )
       .all(threadId, author, text)
       .map((row) => ({ messageId: String(row.message_id), turnId: row.turn_id === null ? null : String(row.turn_id) }));
+  const turnStatus = (turnId: string) =>
+    sqlite().prepare("SELECT status FROM projection_turns WHERE turn_id = ?").get(turnId)?.status;
   const answers = (threadId: string, text: string) => messages(threadId, "assistant", text);
   const shown = (agentId: string, threadId: string) =>
     database
@@ -278,13 +288,16 @@ function startService() {
     connection?.close();
     database.close();
   };
-  return { database, store, agents, messages, answers, shown, idle, stop };
+  return { database, store, agents, messages, answers, shown, idle, stop, turnStatus };
 }
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 let service: ReturnType<typeof startService> | null = startService();
 try {
   const first = service;
+  first.agents.on("event", (event) => {
+    if (event.type === "turn-started") report.starts.push(event.turnId);
+  });
   await runCauseEffect(first.agents.initialize());
   const agent = await runCauseEffect(
     first.agents.createAgent({
@@ -306,6 +319,11 @@ try {
   report.steerDeliveryId = steerDeliveryId;
   await waitFor("both turns to end", () => first.answers(threadId, STEERED_ANSWER).length > 0 && first.idle(agent.id));
   report.live = { old: first.answers(threadId, OLD_ANSWER), steered: first.answers(threadId, STEERED_ANSWER) };
+  assert.deepEqual(
+    report.starts,
+    [report.live.old[0]?.turnId, steerDeliveryId],
+    "A repeated start after the first turn ended does not reopen it or block the steer.",
+  );
   assert.equal(report.live.steered.length, 1, "The live chat shows the steered answer one time.");
   assert.equal(
     report.live.steered[0]?.turnId,
@@ -316,6 +334,15 @@ try {
   assert.deepEqual(report.shownLive, SHOWN_ORDER, "The live chat shows the steered message above its own answer.");
   const sessions = first.database.listProviderSessions(threadId).map((session) => session.id);
   assert.equal(sessions.length, 1, "The chat has one Claude session.");
+  assert.equal(first.turnStatus(steerDeliveryId), "completed");
+  first.database.persistConversationChanges({
+    agentId: agent.id,
+    threadId,
+    activeTurnId: steerDeliveryId,
+    changedMessages: [],
+    eventType: "turn.started",
+    detail: { turnId: steerDeliveryId },
+  });
   await first.stop();
   service = null;
 
@@ -327,6 +354,8 @@ try {
     const imported = second.database.providerHistoryImport(sessions[0] ?? "");
     return imported?.state === "complete" && imported.updatedAt >= restartedAt;
   });
+  assert.equal(second.database.readConversationRuntime(agent.id, threadId).activeTurnId, null);
+  assert.equal(second.turnStatus(steerDeliveryId), "completed", "A restart keeps the result of the finished turn.");
   report.afterImport = { old: second.answers(threadId, OLD_ANSWER), steered: second.answers(threadId, STEERED_ANSWER) };
   assert.equal(report.afterImport.old.length, 1, "The running turn's answer is stored one time.");
   assert.equal(report.afterImport.steered.length, 1, "The steered answer is stored one time after the import.");

@@ -537,7 +537,7 @@ export class BootRecovery {
     for (const agent of this.threads()) {
       if (!agent.threadId) continue;
       const turnId = this.#store.database.readConversationRuntime(agent.id, agent.threadId).activeTurnId;
-      const staleTurns = (runningTurns.get(agent.threadId) ?? []).filter((candidate) => candidate !== turnId);
+      const staleTurns = runningTurns.get(agent.threadId) ?? [];
       const closedQuestions: string[] = [];
       const changedMessages = this.#store.database
         .readConversationRecoveryMessages(agent.id, agent.threadId, turnId)
@@ -574,7 +574,7 @@ export class BootRecovery {
         activeTurnId: null,
         changedMessages,
         eventType: "turn.interrupted-by-restart",
-        detail: { turnId },
+        detail: { turnId: turnId && staleTurns.includes(turnId) ? turnId : null },
       });
       const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, agent.threadId));
       const changedById = new Map(changedMessages.map((message) => [message.id, message]));
