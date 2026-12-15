@@ -89,6 +89,7 @@ export interface AccountReadResult {
     email?: string | null | undefined;
     planType?: string | null | undefined;
     organization?: string | null | undefined;
+    apiHost?: string | undefined;
   };
   requiresOpenaiAuth: boolean;
 }

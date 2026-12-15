@@ -45,6 +45,8 @@ export const messages = {
     "Claude standart hızda yanıt verdi. Claude Code bu turda hızlı modu kullanamadı.",
   "status.provider.claudeOwnApiKey":
     "Claude Code bir Anthropic API anahtarı kullanacak şekilde ayarlı. Anthropic her isteği Claude planınızdan değil, anahtarın API kredisinden ücretlendirir. Planınızı kullanmak için anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
+  "status.provider.claudeCustomApiHost":
+    "Claude Code bu hesabın isteklerini Anthropic'e değil, {host} adresine gönderiyor. Bu adresi Claude Code ayarları veya ortam değişkenleri belirliyor.",
   "status.provider.accountRemovesAfterTurn":
     "OpenBot, süren turlar bitince bu hesabı kaldırır. Ajanları sonra başka hesapları kullanır.",
 } as const satisfies PartialTranslation<typeof source>;
