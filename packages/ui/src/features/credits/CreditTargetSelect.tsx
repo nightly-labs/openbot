@@ -1,18 +1,21 @@
 import type { CreditServerRole, CreditsState } from "@openbot/contracts/credits";
 import type { AppTextKey } from "@openbot/i18n";
-import { ChevronsUpDown, ServerPlushLogo, UserRound } from "@openbot/ui";
+import { ChevronsUpDown, UserRound } from "@openbot/ui";
 import { SearchPicker } from "@openbot/ui/components/SearchPicker";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 import { cx } from "../../utils";
+import { ServerMark } from "../servers/ServerRail";
 import { CreditAmount } from "./CreditIcon";
+import type { CreditServerPicture, CreditServerPictures } from "./credits-store";
 
 export interface CreditTarget {
   serverId: string | null;
   name: string;
   role: CreditServerRole | null;
   balance: number;
+  picture?: CreditServerPicture | null | undefined;
 }
 
 const ROLE_LABEL = {
@@ -21,7 +24,11 @@ const ROLE_LABEL = {
   member: "billing.credits.role.member",
 } as const satisfies Record<CreditServerRole, AppTextKey>;
 
-export function creditTargets(credits: CreditsState | null, youName: string): CreditTarget[] {
+export function creditTargets(
+  credits: CreditsState | null,
+  youName: string,
+  pictures?: CreditServerPictures | undefined,
+): CreditTarget[] {
   if (!credits) return [];
   return [
     { serverId: null, name: youName, role: null, balance: credits.balance },
@@ -30,6 +37,7 @@ export function creditTargets(credits: CreditsState | null, youName: string): Cr
       name: server.name,
       role: server.role,
       balance: server.balance,
+      picture: pictures?.(server.serverId) ?? null,
     })),
   ];
 }
@@ -38,13 +46,27 @@ function targetKey(target: CreditTarget): string {
   return target.serverId ?? "personal";
 }
 
+export function CreditServerLogo(props: {
+  serverId: string;
+  picture: CreditServerPicture | null | undefined;
+  class?: string | undefined;
+}): JSX.Element {
+  return <ServerMark class={props.class} server={props.picture ?? { id: props.serverId, logoUrl: null }} />;
+}
+
 export function CreditTargetLogo(props: { target: CreditTarget; class?: string | undefined }): JSX.Element {
   return (
     <Show
       when={props.target.serverId}
       fallback={<UserRound class={cx("credit-target-logo", props.class)} aria-hidden="true" />}
     >
-      {(serverId) => <ServerPlushLogo class={cx("credit-target-logo", props.class)} seed={serverId()} />}
+      {(serverId) => (
+        <CreditServerLogo
+          class={cx("credit-target-logo", props.class)}
+          serverId={serverId()}
+          picture={props.target.picture}
+        />
+      )}
     </Show>
   );
 }

@@ -5,12 +5,14 @@ import {
   creditsFromTenths,
   creditTenths,
 } from "@openbot/contracts/credits";
-import { ArrowLeftRight, Button, Dialog, IconButton, Input, ServerPlushLogo, X } from "@openbot/ui";
+import { ArrowLeftRight, Button, Dialog, IconButton, Input, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { CreditIcon } from "./CreditIcon";
+import { CreditServerLogo } from "./CreditTargetSelect";
 import {
+  type CreditServerPictures,
   type CreditsCalls,
   type CreditsStore,
   createCreditsStore,
@@ -22,6 +24,7 @@ export interface MoveCreditsDialogProps {
   store: CreditsStore;
   server: CreditServerWallet;
   direction: CreditTransferDirection;
+  serverPictures?: CreditServerPictures | undefined;
   onClose: () => void;
 }
 
@@ -49,11 +52,17 @@ function amountTenths(text: AmountText): number {
   return Math.min(tenths, Number.MAX_SAFE_INTEGER);
 }
 
-function WalletChip(props: { serverId: string | null; name: string }) {
+function WalletChip(props: { serverId: string | null; name: string; pictures?: CreditServerPictures | undefined }) {
   return (
     <span class="credit-move-chip">
       <Show when={props.serverId} fallback={<CreditIcon class="credit-move-chip-icon" tile />}>
-        {(serverId) => <ServerPlushLogo class="credit-move-chip-logo" seed={serverId()} />}
+        {(serverId) => (
+          <CreditServerLogo
+            class="credit-move-chip-logo"
+            serverId={serverId()}
+            picture={props.pictures?.(serverId())}
+          />
+        )}
       </Show>
       <span class="credit-move-chip-name">{props.name}</span>
     </span>
@@ -87,7 +96,9 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
     return t("billing.credits.moveConfirm", { count: amount(), amount: format.number(amount()) });
   };
   const personalChip = () => <WalletChip serverId={null} name={t("billing.credits.yours")} />;
-  const serverChip = () => <WalletChip serverId={props.server.serverId} name={props.server.name} />;
+  const serverChip = () => (
+    <WalletChip serverId={props.server.serverId} name={props.server.name} pictures={props.serverPictures} />
+  );
   const swap = () => {
     const nextSource = toServer() ? props.server.balance : personal();
     setDirection(toServer() ? "to_personal" : "to_server");
@@ -190,10 +201,19 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
 export function RailMoveCreditsDialog(props: {
   calls: () => CreditsCalls | undefined;
   server: CreditServerWallet;
+  serverPictures?: CreditServerPictures | undefined;
   onChange: (credits: CreditsState) => void;
   onClose: () => void;
 }): JSX.Element {
   const store = createCreditsStore(props.calls, () => true, props.onChange);
   const server = () => creditsServer(store.state.credits, props.server.serverId) ?? props.server;
-  return <MoveCreditsDialog store={store} server={server()} direction="to_server" onClose={props.onClose} />;
+  return (
+    <MoveCreditsDialog
+      store={store}
+      server={server()}
+      direction="to_server"
+      serverPictures={props.serverPictures}
+      onClose={props.onClose}
+    />
+  );
 }
