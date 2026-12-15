@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Wacht even voordat je een nieuwe code aanvraagt.",
   "webClient.login.accountInvalid": "Het antwoord van de accountdienst is ongeldig.",
   "webClient.login.responseInvalid": "Het antwoord op het inloggen is ongeldig.",
-  "webClient.pane.navigation": "Navigatie in werkruimte",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Werkruimte",
   "webClient.phoneApp.title": "Gebruik de OpenBot-app",
   "webClient.phoneApp.description":
     "Op een telefoon werkt OpenBot het best in de app. Log in met hetzelfde e-mailadres.",

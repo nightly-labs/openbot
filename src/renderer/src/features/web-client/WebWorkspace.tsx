@@ -445,6 +445,7 @@ import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
+import type { NarrowPane } from "../window/narrow-window";
 import { RailHelpMenu } from "../window/RailHelpMenu";
 import { createRailServerResources } from "../window/rail-server-resources";
 import {
@@ -463,7 +464,6 @@ import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits"
 import { createWrappedController } from "../wrapped/wrapped-controller";
 import { WebAgentSettings } from "./WebAgentSettings";
 import { WebConnectComputer } from "./WebConnectComputer";
-import { WebMobileNavigation, type WebMobilePane } from "./WebMobileNavigation";
 import { WebServerOtherTab } from "./WebServerOtherTab";
 import { createWebAccountCalls } from "./web-account";
 import type { WebAccountLiveFactory } from "./web-account-live";
@@ -737,7 +737,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const [creating, setCreating] = createSignal(false);
   const [agentAvatar, setAgentAvatar] = createSignal(newAgentAvatar());
-  const [mobilePane, setMobilePane] = createSignal<WebMobilePane>("conversation");
+  const [mobilePane, setMobilePane] = createSignal<NarrowPane>("conversation");
   const [settingsRequest, setSettingsRequest] = createSignal<AgentSettingsRequest | null>(null);
   const account = createMemo(() => ({
     id: props.accountId,
@@ -923,7 +923,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return {
       history: false,
       toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && id !== undefined && serverUpdateBadge(id) !== null,
+      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -1437,6 +1437,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const pageCovered = () => page() !== "agents";
+  const narrowPane = (): NarrowPane => (pageCovered() ? "conversation" : mobilePane());
+  const conversationHidden = () => pageCovered() || (phone() && mobilePane() === "workspace");
   const tasksOpen = () => page() === "tasks";
   function showAgents() {
     setAccountSettingsOpen(false);
@@ -3375,8 +3377,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return others.find((item) => item.hostId === previousHostId())?.hostId ?? others[0]?.hostId;
   };
   function showAgentsPage() {
+    const listShown = page() === "agents" && mobilePane() === "workspace";
     showAgents();
-    setMobilePane("workspace");
+    setMobilePane(phone() && listShown ? "conversation" : "workspace");
     if (!phone() && layout.sidebarClosed()) layout.setSidebarClosed(false);
   }
   function setAgentHidden(agentId: string, hidden: boolean): void {
@@ -3437,7 +3440,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       return true;
     },
     toggleSidebar: () => {
-      if (phone()) return false;
+      if (phone()) {
+        showAgentsPage();
+        return true;
+      }
       if (layout.sidebarClosed()) layout.expandSidebar();
       else closeSidebar();
       return true;
@@ -3656,7 +3662,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
             />
             <WorkspaceFrame
               class="web-app-frame"
-              narrowPane={mobilePane()}
+              narrowPane={narrowPane()}
+              narrowEdge
               compact={compact()}
               blockedServer={blockedServer()}
               paywall={paywall}
@@ -4180,7 +4187,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                     />
                   </Show>
-                  <WebMobileNavigation activePane={mobilePane()} onChange={setMobilePane} />
                 </>
               }
               after={
@@ -4697,7 +4703,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserRuntime={workspace.runtime.browser}
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
-                        browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                        browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                         workspaceCovered={pageCovered() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
@@ -4879,7 +4885,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   noticedBrowserTabIds={noticedBrowserTabIds()}
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
-                  browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                  browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                   workspaceCovered={pageCovered() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}

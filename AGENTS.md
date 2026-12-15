@@ -197,11 +197,11 @@ are designed for a computer screen only.
   `src/main/linux-tiling-desktop.ts`). Below 721 px the main window of the desktop app and the web
   client show one pane at a time: the agent list or the chat (`narrow-window.ts` and the
   `data-narrow-pane` rules in `features/window/window.css`). Keep it working on both. The desktop
-  main window keeps its window frame and its page rail at every width (`app-frame-edge-layout`);
-  the rail's Agents button changes the pane. The web client and the chat windows drop the frame
-  below 721 px, and the web client changes the pane with `WebMobileNavigation`. On a tiling Linux
-  desktop (`src/main/linux-tiling-desktop.ts`) the compositor sets the size and the windows have no
-  minimum. Below 380 px the main window zooms out, so its layout stays at least 380 CSS px wide.
+  main window and the web client keep their window frame and their page rail at every width
+  (`app-frame-edge-layout`); the rail's Agents button changes the pane. The chat windows drop the
+  frame below 721 px. On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the
+  compositor sets the size and the windows have no minimum. Below 380 px the main window zooms
+  out, so its layout stays at least 380 CSS px wide.
 - On a phone (narrow screen and touch pointer), the web client opens on `WebPhoneAppScreen`, which
   links to the App Store and Google Play. "Continue in browser" uses the narrow layout.
 - Put a phone feature in `apps/mobile`. [Joined servers](#joined-servers) says when one is needed.

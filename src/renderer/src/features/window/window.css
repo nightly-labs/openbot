@@ -1434,7 +1434,9 @@
     --conversation-header-shift: var(--narrow-window-buttons-width);
   }
 
-  .app-window > .window-rail ~ .app-frame-edge-layout.app-frame-platform-darwin[data-narrow-pane="conversation"] {
+  .app-window
+    > .window-rail
+    ~ .app-frame-edge-layout.app-frame-platform-darwin:not(.web-app-frame)[data-narrow-pane="conversation"] {
     --narrow-window-buttons-width: max(0px, calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
