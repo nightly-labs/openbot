@@ -14,7 +14,12 @@ import {
 import { BROWSER_EGRESS_CHANNEL } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
-import { iceCandidateRoute } from "@openbot/team-client/ice-diagnostics";
+import {
+  type IceCandidateTally,
+  iceCandidateRoute,
+  onlyPrivateHostCandidates,
+  tallyIceCandidates,
+} from "@openbot/team-client/ice-diagnostics";
 import {
   REMOTE_REQUEST_MAX_WAIT_MILLISECONDS,
   TRANSPORT_PROGRESS_MIN_BYTES,
@@ -81,6 +86,10 @@ interface MainBridgeMessage {
   withinMs?: number;
   capabilities?: string[];
   candidates?: number;
+  privateOnly?: boolean;
+  privateNetwork?: boolean;
+  localCandidates?: IceCandidateTally;
+  remoteCandidates?: IceCandidateTally;
 }
 
 interface PeerState {
@@ -148,7 +157,8 @@ const SIGNAL_HOLD_SPREAD_MS = 5_000;
 export const CLIENT_RECONFIRM_MS = SIGNAL_CLIENT_RECONNECT_GRACE_MS + 60_000;
 
 const peers = new Map<string, PeerState>();
-const remoteCandidateCounts = new WeakMap<RTCPeerConnection, number>();
+const remoteCandidateLines = new WeakMap<RTCPeerConnection, string[]>();
+const reportedIceFailures = new WeakSet<RTCPeerConnection>();
 let signalRetryAt = 0;
 
 interface PreparedSignal {
@@ -928,9 +938,9 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       return;
     }
     await state.peerConnection?.setRemoteDescription({ type: "answer", sdp: message.sdp });
-    countRemoteCandidates(state, sdpCandidateCount(message.sdp));
+    countRemoteCandidates(state, sdpCandidateLines(message.sdp));
   } else if (message.type === "ice-candidate") {
-    countRemoteCandidates(state, 1);
+    countRemoteCandidates(state, [message.candidate]);
     if (state.privateNetwork && !isPrivateNetworkCandidate(message.candidate)) return;
     await state.peerConnection?.addIceCandidate({
       candidate: message.candidate,
@@ -1069,18 +1079,23 @@ function selectRtc(state: PeerState): void {
   closeRelay(state);
 }
 
-function sdpCandidateCount(sdp: string): number {
-  return sdp.split(/\r?\n/u).filter((line) => line.startsWith("a=candidate:")).length;
+function sdpCandidateLines(sdp: string): string[] {
+  return sdp.split(/\r?\n/u).filter((line) => line.startsWith("a=candidate:"));
 }
 
-function countRemoteCandidates(state: PeerState, added: number): void {
+function countRemoteCandidates(state: PeerState, added: string[]): void {
   const connection = state.peerConnection;
   if (!connection || state.role !== "client") return;
-  const previous = remoteCandidateCounts.get(connection);
-  const candidates = (previous ?? 0) + added;
-  remoteCandidateCounts.set(connection, candidates);
-  if (previous === undefined || (previous === 0 && candidates > 0))
-    post({ type: "remote-candidates", peerId: state.id, candidates });
+  const previous = remoteCandidateLines.get(connection);
+  const lines = [...(previous ?? []), ...added];
+  remoteCandidateLines.set(connection, lines);
+  const privateOnly = onlyPrivateHostCandidates(lines);
+  if (
+    previous === undefined ||
+    (previous.length === 0 && lines.length > 0) ||
+    onlyPrivateHostCandidates(previous) !== privateOnly
+  )
+    post({ type: "remote-candidates", peerId: state.id, candidates: lines.length, privateOnly });
 }
 
 async function sendClientOffer(state: PeerState, connectionId: string): Promise<void> {
@@ -1175,6 +1190,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
     if (connection.connectionState === "disconnected" || connection.connectionState === "failed")
       recoverPath(state, connection);
     if (connection.connectionState === "failed") {
+      void reportIceFailure(state, connection).catch(() => undefined);
       state.iceRestartPending = true;
       void retryPendingIceRestart(state);
       if (state.signalHost && !state.pathLost) {
@@ -1444,6 +1460,21 @@ function clearPathRecovery(state: PeerState): void {
 function requiredDescriptionSdp(description: RTCSessionDescriptionInit): string {
   if (!isString(description.sdp)) throw new Error("WebRTC did not create a session description.");
   return description.sdp;
+}
+
+async function reportIceFailure(state: PeerState, connection: RTCPeerConnection): Promise<void> {
+  if (reportedIceFailures.has(connection)) return;
+  reportedIceFailures.add(connection);
+  const stats = [...(await connection.getStats()).values()];
+  if (state.closed) return;
+  post({
+    type: "ice-failed",
+    peerId: state.id,
+    side: state.role,
+    privateNetwork: state.privateNetwork,
+    localCandidates: tallyIceCandidates(stats, "local-candidate"),
+    remoteCandidates: tallyIceCandidates(stats, "remote-candidate"),
+  });
 }
 
 async function reportSelectedPath(state: PeerState, connection: RTCPeerConnection): Promise<void> {
