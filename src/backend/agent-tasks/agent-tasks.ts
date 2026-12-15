@@ -578,7 +578,7 @@ export class AgentTasks implements TaskLanes {
   }
 
   #requireNotRemoving(taskId: string): void {
-    if (this.#removing.has(taskId)) throw new Error(sourceText("error.backend.threadStillRunning"));
+    if (this.#removing.has(taskId)) throw new Error(sourceText("error.backend.threadPendingWork"));
   }
 
   turnEnd(taskId: string): Effect.Effect<void> {

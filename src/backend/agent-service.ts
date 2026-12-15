@@ -8196,6 +8196,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     input: AgentTaskInput,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
+    const candidate = yield* lifecycleStep("find idle task", () => this.#idleTask(input));
+    if (yield* this.#threads.runsAnyBackgroundWorkIn([candidate.threadId]))
+      yield* lifecycleStep("check background work", () => {
+        throw new Error(sourceText("error.backend.threadPendingWork"));
+      });
     const task = yield* lifecycleStep("archive idle task", () => {
       const found = this.#idleTask(input);
       if (found.closedAt !== null) return null;
@@ -8224,6 +8229,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let deleted = false;
     yield* Effect.gen(
       function* (this: AgentService) {
+        if (yield* this.#threads.runsAnyBackgroundWorkIn([task.threadId]))
+          yield* lifecycleStep("check background work", () => {
+            throw new Error(sourceText("error.backend.threadPendingWork"));
+          });
         yield* this.#memoryReview.forgetThread(task.agentId, task.threadId);
         yield* lifecycleStep("check idle task", () => this.#idleTask(input));
         yield* this.#mailbox

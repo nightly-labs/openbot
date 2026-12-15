@@ -10,6 +10,7 @@ import {
   AGENT_IDLE_THREAD_ACTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { Effect } from "effect";
+import { providerSessionsHaveBackgroundWork } from "../src/backend/agent/thread-lifecycle";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -18,6 +19,7 @@ import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { ProviderClientOperationError } from "../src/backend/provider-client-effects";
 import { HttpError } from "../src/main/team-api/http-error";
 import type { TeamApiRequestContext } from "../src/main/team-api/request-context";
 import { routeAgentThreads } from "../src/main/team-api/route-agent-threads";
@@ -98,6 +100,40 @@ function routeContext(
 }
 
 try {
+  const providerSession = { state: "active", provider: "codex", externalSessionId: "fixture-session" } as const;
+  assert.equal(
+    await runCauseEffect(
+      providerSessionsHaveBackgroundWork([providerSession], () => ({
+        holdsBackgroundWork: () => Effect.succeed(true),
+      })),
+    ),
+    true,
+  );
+  assert.equal(
+    await runCauseEffect(
+      providerSessionsHaveBackgroundWork([providerSession], () => ({
+        holdsBackgroundWork: () => Effect.succeed(false),
+      })),
+    ),
+    false,
+  );
+  assert.equal(
+    await runCauseEffect(
+      providerSessionsHaveBackgroundWork([providerSession], () => ({
+        holdsBackgroundWork: () => Effect.fail(new ProviderClientOperationError({ cause: new Error("Unavailable") })),
+      })),
+    ),
+    true,
+  );
+  assert.equal(
+    await runCauseEffect(
+      providerSessionsHaveBackgroundWork([{ ...providerSession, state: "inactive" }], () => ({
+        holdsBackgroundWork: () => Effect.succeed(true),
+      })),
+    ),
+    false,
+  );
+  report.checks.push("active provider background work and uncertain status are treated as busy");
   await runCauseEffect(store.initialize());
   await runCauseEffect(mailbox.initialize());
   service = new AgentService({ store, mailbox, browser });
