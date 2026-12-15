@@ -44,7 +44,7 @@ bunx @tauri-apps/cli@2 build
 - Account proxy: `/api/browser/v1/session` returns the expected `401 sign_in_required` response through the loopback server.
 - Linux packaging: the Tauri bundle step produced `OpenBot Native_0.1.0_amd64.deb` and `OpenBot Native_0.1.0_amd64.AppImage`. The AppImage passed the E2E script with 9 of 9 checks.
 - Full account sign-in, host connection, and model turn: not verified in this build because it needs an email sign-in code.
-- Windows artifact: see the branch CI workflow and the PR notes.
+- Windows packaging: the fork workflow `Desktop Native Windows` run 49619198990 built `OpenBot Native_0.1.0_x64-setup.exe` (NSIS installer) and `openbot-native.exe` for x64.
 - X11 with `GDK_BACKEND=x11` on XWayland: the window maps but the WebKitGTK surface is blank in the capture. Use native Wayland. This matches the WebKitGTK failure in issue #21609.
 
 ## Limits and security notes
