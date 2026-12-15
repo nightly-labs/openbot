@@ -54,7 +54,9 @@ Search volume and difficulty come only from Search Console or a tool export that
 
 ```
 Keyword groups
+
 | Group | Intent | Keywords | Demand (source) | Score |
+| --- | --- | --- | --- | --- |
 | Invoice approval | Comparison | approval workflow tool, ... | 1,240 impressions, Search Console, 3 months | 7 |
 | Approval policy template | Informational | ... | not available | 5 |
 

@@ -1,5 +1,5 @@
 diff --git a/ios/ExpoSpeechRecognizer.swift b/ios/ExpoSpeechRecognizer.swift
-index b27842501f72e1a5a9382636397cbef30d5a2b30..fab49823ab7c91c0f9d043af838592e3ac676f01 100644
+index 6cde66530a204d188e17a5ac431aaa5d83ab830a..21e0c5b4e1cd01c72478d18208e5f5348c9f595d 100644
 --- a/ios/ExpoSpeechRecognizer.swift
 +++ b/ios/ExpoSpeechRecognizer.swift
 @@ -1,5 +1,6 @@
@@ -9,7 +9,7 @@ index b27842501f72e1a5a9382636397cbef30d5a2b30..fab49823ab7c91c0f9d043af838592e3
  import Foundation
  import Speech
  import UIKit
-@@ -357,7 +358,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -383,7 +384,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
  
      let mixerNode = AVAudioMixerNode()
      audioEngine.attach(mixerNode)
@@ -18,7 +18,7 @@ index b27842501f72e1a5a9382636397cbef30d5a2b30..fab49823ab7c91c0f9d043af838592e3
  
      // Configure voice processing if enabled
      if options.iosVoiceProcessingEnabled == true {
-@@ -632,6 +633,21 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -656,6 +657,21 @@ actor ExpoSpeechRecognizer: ObservableObject {
      try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
    }
  
@@ -40,7 +40,7 @@ index b27842501f72e1a5a9382636397cbef30d5a2b30..fab49823ab7c91c0f9d043af838592e3
    private static func audioInputIsBusy(_ recordingFormat: AVAudioFormat) -> Bool {
      guard recordingFormat.sampleRate == 0 || recordingFormat.channelCount == 0 else {
        return false
-@@ -810,7 +826,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
+@@ -840,7 +856,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
  
      let mixerNode = AVAudioMixerNode()
      newEngine.attach(mixerNode)

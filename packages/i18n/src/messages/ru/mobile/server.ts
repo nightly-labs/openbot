@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "На этом сервере: {amount}",
   "mobile.server.drawer.credits.label": "Кредиты: ваши {personal}, сервер {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Кредиты: ваши {personal}",
+  "mobile.server.drawer.credits.labelServer": "Кредиты: сервер {name}: {server}",
   "mobile.server.drawer.credits.hint": "Открывает ваши кредиты и кредиты ваших серверов",
   "mobile.server.drawer.close": "Скрыть панель серверов",
   "mobile.server.invite.noExpiry": "{role} · Без срока действия",

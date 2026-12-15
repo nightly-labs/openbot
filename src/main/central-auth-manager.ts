@@ -92,7 +92,9 @@ import { isMissingFileError } from "../backend/file-errors";
 import { CERTIFICATE_NAME_MISMATCH_CODES, UNTRUSTED_CERTIFICATE_CODES } from "../backend/tls-certificate-errors";
 import { authCall, authDecode, CentralAuthOperationError, CentralAuthTransport } from "./central-auth-effects";
 import {
+  type AccountAnalyticsSetting,
   decodeAcceptedRemoteInvite,
+  decodeAccountAnalyticsSetting,
   decodeCentralAuthUser,
   decodeCreatedRemoteInvite,
   decodeEmailChallenge,
@@ -2148,7 +2150,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
             if (isDefinitiveEmailCodeRequestFailure(error) && this.#emailCodeRequest === request) {
               this.#emailCodeRequest = null;
             }
-            const issue = emailCodeRequestIssue(error);
+            const issue = emailCodeRequestIssue(error, this.#options.apiUrl);
             if (existingChallenge && !UNCERTAIN_EMAIL_CODE_REQUEST_FAILURES.has(issue.code)) {
               return this.#setState({ ...existingChallenge, issue });
             }
@@ -2223,6 +2225,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  humanCheckUrl(): string | null {
+    const state = this.#state;
+    const issue = state.status === "error" || state.status === "code_sent" ? state.issue : undefined;
+    return issue?.humanCheckUrl ?? null;
+  }
 
   openCompanySignIn(): Effect.Effect<CentralAuthState> {
     return Effect.sync(() =>
@@ -2683,6 +2691,26 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly readAnalyticsSetting = Effect.fn("CentralAuth.readAnalyticsSetting")(
+    function* (
+      this: CentralAuthManager,
+      recordRegion: boolean,
+    ): Effect.fn.Return<AccountAnalyticsSetting, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect(
+        "/v1/me/analytics",
+        recordRegion
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+            }
+          : { method: "GET" },
+        decodeAccountAnalyticsSetting,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   readonly updateChatColor = Effect.fn("CentralAuth.updateChatColor")(
     function* (
       this: CentralAuthManager,
@@ -3130,6 +3158,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   retryAfterSeconds: Schema.optional(Schema.Number),
   reference: Schema.NullOr(Schema.String),
   suggestion: Schema.optional(Schema.String),
+  humanCheckToken: Schema.optional(Schema.String),
 }) {
   constructor(
     status: number,
@@ -3138,8 +3167,9 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
     retryAfterSeconds?: number,
     reference?: string | null,
     suggestion?: string,
+    humanCheckToken?: string,
   ) {
-    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion });
+    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion, humanCheckToken });
   }
 
   static readonly fromResponseEffect = Effect.fn("CentralAuth.decodeError")(function* (response: Response) {
@@ -3158,6 +3188,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
         retryAfterSeconds,
         safeReference(value.error.reference),
         safeEmailSuggestion(value.error.suggestion),
+        safeHumanCheckToken(value.error.humanCheckToken),
       );
     }
     return new AuthApiError(
@@ -3215,6 +3246,18 @@ function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage:
   return { code: fallbackCode, message: errorMessage(error, fallbackMessage) };
 }
 
+function safeHumanCheckToken(value: unknown): string | undefined {
+  return isString(value) && HUMAN_CHECK_TOKEN.test(value) ? value : undefined;
+}
+
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/u;
+
+function humanCheckUrl(apiUrl: string, token: string): string {
+  const url = new URL("/human-check", apiUrl);
+  url.hash = new URLSearchParams({ t: token }).toString();
+  return url.toString();
+}
+
 function safeEmailSuggestion(value: unknown): string | undefined {
   return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
 }
@@ -3249,7 +3292,13 @@ function serviceUnavailableText(error: unknown): { message: string; reference: s
   return { message: sourceText("error.auth.serviceUnavailable"), reference: "auth/unavailable" };
 }
 
-function emailCodeRequestIssue(error: unknown): CentralAuthIssue {
+function emailCodeRequestIssue(error: unknown, apiUrl: string): CentralAuthIssue {
+  if (error instanceof AuthApiError && error.humanCheckToken !== undefined) {
+    return {
+      ...authApiIssue(error),
+      humanCheckUrl: humanCheckUrl(apiUrl, error.humanCheckToken),
+    };
+  }
   if (error instanceof AuthApiError || error instanceof NetworkBlockedError) {
     return centralAuthIssue(error, "email_sign_in_start_failed", sourceText("error.auth.codeNotSent"));
   }

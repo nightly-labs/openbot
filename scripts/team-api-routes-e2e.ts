@@ -33,6 +33,7 @@ import {
   type AgentStatus,
   type AgentSummary,
   type AgentTask,
+  type AgentAccessLevel,
   type AgentTaskHold,
   type AttachmentDataInput,
   agentMemoryAppAccountId,
@@ -40,6 +41,7 @@ import {
   type BitwardenConnectorStatus,
   type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
+  CHANNEL_TASK_CANCEL_CAPABILITY,
   type Channel,
   type ChannelMessage,
   type ChannelRoutine,
@@ -701,6 +703,11 @@ import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contrac
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
+import {
+  decodeT3CodeFindResponse,
+  T3_CODE_CAPABILITY,
+  T3_CODE_ROUTES,
+} from "@openbot/contracts/team-protocol/t3-code-v1";
 import {
   STORAGE_USER_FILES_CAPABILITY,
   STORAGE_USER_FILES_ROUTES,
@@ -2315,17 +2322,18 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
-  sendMessage: (input, sender) =>
+  sendMessage: (input, sender, _timezone, _fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendMessage", input, sender);
+      record("sendMessagePrivileged", input.agentId, privileged);
       return {
         messageId: "message-voice",
         deliveries: [{ id: "delivery-voice", recipientAgentId: input.agentId, status: "queued", position: 1 }],
       };
     }),
-  setMessageReaction: (input, sender) =>
+  setMessageReaction: (input, sender, privileged) =>
     Effect.sync(() => {
-      record("setMessageReaction", input, sender);
+      record("setMessageReaction", input, sender, privileged);
       return undefined;
     }),
   deleteConversationMessage: (input, access) => {
@@ -2726,9 +2734,10 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       closedAt: null,
     });
   },
-  sendMessage: (input, sender, _timezone, fromChrome) =>
+  sendMessage: (input, sender, _timezone, fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendTaskMessage", input, sender);
+      record("sendTaskMessagePrivileged", input.agentId, privileged);
       if (fromChrome) record("taskMessageFromChrome", input.agentId);
       return {
         messageId: "message-reply",
@@ -3358,7 +3367,14 @@ let liveVoiceStopped: (() => void) | null = null;
 const liveVoice: TeamApiLiveVoice = {
   prepareVoiceAgent: (agentId) => Effect.sync(() => record("prepareVoiceAgent", agentId)),
   startLiveVoice: (input, voice, owner) => {
-    record("startLiveVoice", input, voice, owner?.memberId ?? null, owner?.sender?.id ?? null);
+    record(
+      "startLiveVoice",
+      input,
+      voice,
+      owner?.memberId ?? null,
+      owner?.sender?.id ?? null,
+      owner?.privileged ?? null,
+    );
     if (input.sdp === "offer-without-sign-in")
       return Effect.fail(
         new AgentLifecycleFailed({
@@ -3428,7 +3444,7 @@ let geminiKey: string | null = null;
 let geminiStopped: (() => void) | null = null;
 let geminiSendGate: Promise<void> | null = null;
 let geminiSendsStarted = 0;
-const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
+const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null; privileged: boolean }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
 const geminiVoice = new GeminiLiveVoice({
@@ -3438,14 +3454,14 @@ const geminiVoice = new GeminiLiveVoice({
     return found;
   },
   apiKey: () => geminiKey,
-  send: (agentId, relayed, sender) =>
+  send: (agentId, relayed, sender, privileged) =>
     Effect.sync(() => {
       geminiSendsStarted += 1;
     }).pipe(
       Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
       Effect.andThen(
         Effect.sync(() => {
-          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
+          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null, privileged });
           return `gemini-delivery-${geminiSends.length}`;
         }),
       ),
@@ -10175,6 +10191,22 @@ try {
         ]),
       [summary(sent), summary(audioOnly), voiceSends()],
     );
+    const privilegedBefore = callsOf("sendMessagePrivileged").length;
+    const ownerSent = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      token: adaToken,
+      json: { agentId: "agent-ada", text: "", voiceRecordingDraftId: "draft-voice-owner" },
+      ...voiceV10,
+    });
+    check(
+      "a member's message cannot close a card that only the owner or an admin can answer, and the owner's can (#29282)",
+      ownerSent.status === 202 &&
+        isDeepStrictEqual(callsOf("sendMessagePrivileged").slice(privilegedBefore - 2), [
+          ["agent-ada", false],
+          ["agent-ada", false],
+          ["agent-ada", true],
+        ]),
+      [summary(ownerSent), callsOf("sendMessagePrivileged")],
+    );
     const missing = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
       token: bobToken,
       json: { agentId: "agent-none", text: "", voiceRecordingDraftId: "draft-voice" },
@@ -10205,7 +10237,7 @@ try {
         errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(viewOnly, 403, sourceText("error.team.agentViewOnly")) &&
         errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
-        voiceSends().length === 2,
+        voiceSends().length === 3,
       [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
     );
   }
@@ -12177,7 +12209,8 @@ try {
         field(sent.body, "messageId") === "message-reply" &&
         isDeepStrictEqual(sentInput, reply) &&
         isDynamicRecord(sentSender) &&
-        sentSender.id === bobId,
+        sentSender.id === bobId &&
+        isDeepStrictEqual(callsOf("sendTaskMessagePrivileged")[0], ["agent-ada", false]),
       [summary(sent), callsOf("sendTaskMessage")],
     );
     const extra = await call("POST", AGENT_THREAD_REPLIES_ROUTES.send, {
@@ -15488,6 +15521,332 @@ try {
         previewByRole,
         twoMembers: twoMembers.map((channel) => [channel?.unreadCount, channel?.lastMessage?.text]),
       },
+    );
+    const workChannel = pictures.store.create("channel-mixed-work", {
+      name: "mixed-work",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+      leadAgentId: "agent-ada",
+      browser: { kind: "member", agentId: "agent-ada" },
+    });
+    pictures.store.update(workChannel);
+    const workTask = (
+      id: string,
+      ownerAgentId: string,
+      state: ChannelTask["state"],
+      parentTaskId: string | null = null,
+    ): ChannelTask => ({
+      id,
+      channelId: workChannel.id,
+      parentTaskId,
+      rootTaskId: parentTaskId ?? id,
+      ownerAgentId,
+      requestMessageId: `request-${id}`,
+      instruction: `TEST-${id}-instruction`,
+      attachmentDraftIds: [],
+      expectedResult: `TEST-${id}-result`,
+      sourceMessageIds: [],
+      dependencies: [],
+      resources: [],
+      state,
+      revision: 0,
+      assignmentCount: 0,
+      error: state === "paused" ? `TEST-${id}-error` : null,
+    });
+    pictures.store.commit("mixed-work-tasks", {
+      channel: pictures.store.get(workChannel.id),
+      messages: [],
+      tasks: [
+        workTask("hidden-paused", "agent-ada", "paused"),
+        workTask("hidden-running", "agent-ada", "running"),
+        workTask("hidden-brief", "agent-oc", "paused", "hidden-paused"),
+        workTask("visible-running", "agent-oc", "running"),
+      ],
+      assignments: [],
+    });
+    const historyUse = { ...use, capabilities: [...pictured, CHAT_HISTORY_CAPABILITY] };
+    const workCommand = (token: typeof bobToken, json: Record<string, unknown>) =>
+      call("POST", CHANNEL_ROUTES.command, {
+        ...use,
+        token,
+        json: { operationId: `work-${String(json.type)}-${String(json.taskId ?? "")}`, channelId: workChannel.id, ...json },
+      });
+    const workRow = async (token: typeof bobToken) =>
+      list((await call("GET", CHANNEL_ROUTES.list, { ...use, token })).body).find(
+        (row) => field(row, "id") === workChannel.id,
+      );
+    const hiddenRefused = (reply: Reply) => errorIs(reply, 404, sourceText("error.team.agentNotFound"));
+    accessLevels = { revision: 16, everyone: { "agent-ada": "none" }, roles: [] };
+    const workPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      token: bobToken,
+      json: { channelId: workChannel.id },
+    });
+    const workAdminPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      json: { channelId: workChannel.id },
+    });
+    const workTasks = list(field(workPage.body, "tasks"));
+    const shownTask = (id: string) => workTasks.find((task) => field(task, "id") === id);
+    const workMemberRow = await workRow(bobToken);
+    const workAdminRow = await workRow(adaToken);
+    const workRefusals = [
+      await workCommand(bobToken, { type: "resume", taskId: "hidden-paused", recipientAgentId: null }),
+      await workCommand(bobToken, { type: "stop", taskId: "hidden-running", recipientAgentId: null }),
+      await workCommand(bobToken, { type: "reassign", taskId: "hidden-paused", recipientAgentId: "agent-oc" }),
+      await workCommand(bobToken, { type: "reassign", taskId: "hidden-brief", recipientAgentId: "agent-ada" }),
+      await workCommand(bobToken, {
+        type: "send",
+        text: "TEST-send-to-hidden",
+        recipientAgentId: "agent-ada",
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      }),
+      await call("POST", CHANNEL_ROUTES.routineCreate, {
+        ...use,
+        token: bobToken,
+        json: {
+          channelId: workChannel.id,
+          name: "TEST hidden lead",
+          instruction: "TEST-routine",
+          active: true,
+          timezone: "UTC",
+          schedule: { kind: "daily", time: "09:00" },
+        },
+      }),
+      await call("POST", CHAT_HISTORY_ROUTES.channelClear, {
+        ...historyUse,
+        token: bobToken,
+        json: { channelId: workChannel.id },
+      }),
+      await call("POST", CHANNEL_ROUTES.command, {
+        ...use,
+        capabilities: [...pictured, CHANNEL_TASK_CANCEL_CAPABILITY],
+        token: bobToken,
+        json: {
+          type: "cancel",
+          operationId: "work-cancel-visible-branch",
+          channelId: workChannel.id,
+          taskId: "hidden-brief",
+          recipientAgentId: null,
+        },
+      }),
+    ];
+    const workMentionSend = await workCommand(bobToken, {
+      type: "send",
+      text: "@Ada TEST-mention-hidden",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    const workEveryoneSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-everyone",
+      text: "@everyone TEST-everyone",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    const workContinueSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-continue",
+      text: "continue",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    accessLevels = { revision: 16, everyone: { "agent-ada": "view" }, roles: [] };
+    const workViewEveryoneSend = await workCommand(bobToken, {
+      type: "send",
+      operationId: "work-view-everyone",
+      text: "@everyone TEST-view-everyone",
+      recipientAgentId: null,
+      replyToMessageId: null,
+      attachmentDraftIds: [],
+    });
+    accessLevels = { revision: 16, everyone: { "agent-ada": "none" }, roles: [] };
+    const workTasksAfterSends = pictures.store.tasks(workChannel.id);
+    const workMemberAuthors = pictures.store
+      .messages(workChannel.id)
+      .filter((entry) => entry.author.kind === "member")
+      .map((entry) => Object.keys(entry.author).sort().join(","));
+    const workSave = await workCommand(bobToken, {
+      type: "save",
+      draft: {
+        name: "mixed-work",
+        title: "",
+        instructions: "",
+        members: [{ agentId: "agent-oc" }],
+        leadAgentId: "agent-oc",
+        browser: { kind: "none" },
+      },
+    });
+    const savedWork = pictures.store.get(workChannel.id);
+    const workAdminResume = await workCommand(adaToken, {
+      type: "resume",
+      taskId: "hidden-paused",
+      recipientAgentId: null,
+    });
+    accessLevels = { revision: 17, everyone: {}, roles: [] };
+    const workReopenedRow = await workRow(bobToken);
+    accessLevels = { revision: 18, everyone: { "agent-ada": "none" }, roles: [] };
+    const workVisibleStop = await workCommand(bobToken, {
+      type: "stop",
+      taskId: "visible-running",
+      recipientAgentId: null,
+    });
+    accessLevels = { revision: 19, everyone: {}, roles: [] };
+    check(
+      "a member who cannot see an agent of a channel gets none of its tasks or the text it wrote, cannot start, stop, cancel, move or reach its work, also not by a typed mention or a continue, keeps it as the lead and browser agent on a save, still stops visible work, and gets its tasks and counts back with the access, while an admin keeps all",
+      workPage.status === 200 &&
+        shownTask("hidden-paused") === undefined &&
+        shownTask("hidden-running") === undefined &&
+        field(shownTask("hidden-brief"), "instruction") === "" &&
+        field(shownTask("hidden-brief"), "expectedResult") === "" &&
+        field(shownTask("hidden-brief"), "error") === "" &&
+        field(shownTask("visible-running"), "instruction") === "TEST-visible-running-instruction" &&
+        !JSON.stringify(workPage.body).includes("TEST-hidden") &&
+        list(field(workAdminPage.body, "tasks")).length === 4 &&
+        field(workMemberRow, "activeTasks") === 1 &&
+        field(workAdminRow, "activeTasks") === 2 &&
+        workRefusals.every(hiddenRefused) &&
+        workSave.status === 200 &&
+        savedWork.leadAgentId === "agent-ada" &&
+        savedWork.browser?.kind === "member" &&
+        savedWork.browser.agentId === "agent-ada" &&
+        savedWork.members.some((item) => item.agentId === "agent-ada") &&
+        hiddenRefused(workMentionSend) &&
+        workEveryoneSend.status === 200 &&
+        workContinueSend.status === 200 &&
+        workTasksAfterSends.every(
+          (task) =>
+            task.ownerAgentId !== "agent-ada" ||
+            !(
+              task.instruction.includes("TEST-mention-hidden") ||
+              task.instruction.includes("TEST-everyone") ||
+              task.instruction.includes("TEST-view-everyone")
+            ),
+        ) &&
+        workViewEveryoneSend.status === 200 &&
+        workMemberAuthors.length > 0 &&
+        workMemberAuthors.every((keys) => keys === "id,kind,name") &&
+        workTasksAfterSends.find((task) => task.id === "hidden-paused")?.state === "paused" &&
+        workAdminResume.status === 200 &&
+        field(workReopenedRow, "activeTasks") === 2 &&
+        workVisibleStop.status === 200,
+      {
+        workTasks,
+        workMemberRow,
+        workAdminRow,
+        workRefusals: workRefusals.map(summary),
+        workSave: summary(workSave),
+        savedWork,
+        workMentionSend: summary(workMentionSend),
+        workEveryoneSend: summary(workEveryoneSend),
+        workViewEveryoneSend: summary(workViewEveryoneSend),
+        workMemberAuthors,
+        workContinueSend: summary(workContinueSend),
+        workTasksAfterSends: workTasksAfterSends.map((task) => [task.id, task.ownerAgentId, task.state]),
+        workAdminResume: summary(workAdminResume),
+        workReopenedRow,
+        workVisibleStop: summary(workVisibleStop),
+      },
+    );
+    const routedOwner = async (adaLevel: AgentAccessLevel, answer: Record<string, string> = { agentId: "m1" }) => {
+      const routingRoot = mkdtempSync(join(tmpdir(), "openbot-hidden-routing-"));
+      const routingDatabase = new OpenBotDatabase(routingRoot);
+      await Effect.runPromise(routingDatabase.initialize());
+      const routingPerson = { id: "member-routing", name: "Routing member" };
+      const routing = new ChannelService(
+        routingDatabase,
+        new MailboxStore(join(routingRoot, "mailbox"), join(routingRoot, "shared"), routingDatabase),
+        new ChannelImages(join(routingRoot, "images")),
+        {
+          agents: () => agents,
+          generate: () => Effect.succeed(JSON.stringify(answer)),
+          schedule: () => {},
+          interrupt: () => Effect.void,
+          busy: () => false,
+          changed: () => {},
+          personAgentLevel: (personId, agentId) =>
+            personId === routingPerson.id && agentId === "agent-ada" ? adaLevel : "chat",
+          error: (error) => {
+            throw error;
+          },
+        },
+      );
+      try {
+        const routedChannelId = "channel-hidden-routing";
+        await runCauseEffect(
+          routing.command(
+            {
+              type: "save",
+              operationId: "hidden-routing-save",
+              channelId: routedChannelId,
+              draft: {
+                name: "hidden-routing",
+                title: "",
+                instructions: "",
+                members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+                leadAgentId: "agent-oc",
+              },
+            },
+            routingPerson,
+          ),
+        );
+        if ("taskId" in answer)
+          routing.store.commit("hidden-routing-open-task", {
+            channel: routing.store.get(routedChannelId),
+            messages: [],
+            tasks: [{ ...workTask(answer.taskId, "agent-ada", "waiting"), channelId: routedChannelId }],
+            assignments: [],
+          });
+        await runCauseEffect(
+          routing.command(
+            {
+              type: "send",
+              operationId: "hidden-routing-send",
+              channelId: routedChannelId,
+              text: "please ask @Ada to check TEST-routing",
+              recipientAgentId: null,
+              replyToMessageId: null,
+              attachmentDraftIds: [],
+            },
+            routingPerson,
+          ),
+        );
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const tasks = routing.store.tasks(routedChannelId);
+          const request = tasks.find(
+            (task) => task.id !== answer.taskId && (task.ownerAgentId !== null || task.state === "cancelled"),
+          );
+          const openTask = tasks.find((task) => task.id === answer.taskId);
+          if (request) return `${request.ownerAgentId ?? request.state}:${openTask?.requestMessageId ?? ""}`;
+          if (Date.now() > deadline) return null;
+          await new Promise((done) => setImmediate(done));
+        }
+      } finally {
+        await Effect.runPromise(routing.stop());
+        routingDatabase.close();
+        rmSync(routingRoot, { recursive: true, force: true });
+      }
+    };
+    const routedHidden = await routedOwner("none");
+    const routedViewOnly = await routedOwner("view");
+    const routedVisible = await routedOwner("chat");
+    const continuedHidden = await routedOwner("none", { taskId: "ada-open" });
+    const continuedVisible = await routedOwner("chat", { taskId: "ada-open" });
+    check(
+      "the lead's routing does not give a person's request to an agent that the person cannot chat with, also when the request names it in the middle of the text or the lead continues that agent's open task, and gives it when the person can chat with the agent",
+      routedHidden === "agent-oc:" &&
+        routedViewOnly === "agent-oc:" &&
+        routedVisible === "agent-ada:" &&
+        continuedHidden === "agent-oc:request-ada-open" &&
+        continuedVisible?.startsWith("cancelled:") === true &&
+        continuedVisible !== "cancelled:request-ada-open",
+      { routedHidden, routedViewOnly, routedVisible, continuedHidden, continuedVisible },
     );
     const multiSelectChannel = pictures.store.create("channel-multi-select", {
       name: "multi-select",
@@ -19120,13 +19479,13 @@ try {
       json: { messageId: "message-1", emoji: "nope" },
     });
     check(
-      "a reaction gives 204 and names the caller as sender, a removal too, and an emoji that is not in the list gets 400",
+      "a reaction gives 204 and names the caller as sender with no owner rights (#29282), a removal too, and an emoji that is not in the list gets 400",
       react.status === 204 &&
         unreact.status === 204 &&
         badEmoji.status === 400 &&
         isDeepStrictEqual(callsOf("setMessageReaction"), [
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender],
-          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: "👍" }, bobSender, false],
+          [{ agentId: "agent-ada", messageId: "message-1", emoji: null }, bobSender, false],
         ]),
       [summary(react), summary(unreact), summary(badEmoji), callsOf("setMessageReaction")],
     );
@@ -19635,13 +19994,13 @@ try {
     const adaSocket = await openVoiceSocket(adaToken);
     const started = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     check(
-      "a member who can chat starts live voice and gets the answer, with the member as owner and sender",
+      "a member who can chat starts live voice and gets the answer, with the member as owner and sender, with no owner rights (#29282)",
       bobSocket.ready &&
         adaSocket.ready &&
         started.status === 200 &&
         isDeepStrictEqual(started.body, { sessionId: "voice-1", sdp: "answer to offer-1" }) &&
         isDeepStrictEqual(callsOf("startLiveVoice"), [
-          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId],
+          [{ agentId: "agent-ada", sdp: "offer-1" }, "maple", bobId, bobId, false],
         ]),
       [summary(started), callsOf("startLiveVoice")],
     );
@@ -19699,6 +20058,7 @@ try {
           null,
           bobId,
           bobId,
+          false,
         ]),
       [summary(noSignIn), callsOf("startLiveVoice").at(-1)],
     );
@@ -19931,6 +20291,7 @@ try {
               ],
             },
             senderId: bobId,
+            privileged: false,
           },
         ]),
       [summary(asked), geminiSends],
@@ -21885,6 +22246,51 @@ try {
         isDeepStrictEqual(callsOf("discardHermes"), [[HERMES_PREVIEW.token]]),
       [summary(folder), summary(read), summary(applied), summary(discarded)],
     );
+  }
+
+  {
+    const v10 = { capabilities: [T3_CODE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const home = mkdtempSync(join(tmpdir(), "openbot-t3-code-"));
+    mkdirSync(join(home, "userdata"));
+    const writeRuntime = (pid: number, origin: string) =>
+      writeFileSync(
+        join(home, "userdata", "server-runtime.json"),
+        JSON.stringify({ version: 1, pid, host: "0.0.0.0", port: 3999, origin, serverVersion: "0.1.16" }),
+      );
+    const previousHome = process.env.T3CODE_HOME;
+    process.env.T3CODE_HOME = home;
+    try {
+      const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+      const missing = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(process.pid, "http://127.0.0.1:3999");
+      const unsupported = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, json: {} });
+      const member = await call("POST", T3_CODE_ROUTES.find, { token: bobToken, ...v10, json: {} });
+      const running = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(process.pid, "http://192.168.1.20:3999");
+      const remoteOrigin = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      writeRuntime(2_147_483_646, "http://127.0.0.1:3999");
+      const stopped = await call("POST", T3_CODE_ROUTES.find, { token: adaToken, ...v10, json: {} });
+      check(
+        "an admin finds the T3 Code that runs on the host, and gets no runtime for a missing file, a stopped process or a non-loopback origin; a member and a client without t3-code-v1 are refused",
+        list(field(compatibility.body, "capabilities")).includes(T3_CODE_CAPABILITY) &&
+          isDeepStrictEqual(missing.body, { runtime: null }) &&
+          unsupported.status === 404 &&
+          errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+          running.status === 200 &&
+          isDeepStrictEqual(running.body, { runtime: { mcpUrl: "http://127.0.0.1:3999/mcp", version: "0.1.16" } }) &&
+          isDeepStrictEqual(decodeT3CodeFindResponse(running.body), {
+            mcpUrl: "http://127.0.0.1:3999/mcp",
+            version: "0.1.16",
+          }) &&
+          isDeepStrictEqual(remoteOrigin.body, { runtime: null }) &&
+          isDeepStrictEqual(stopped.body, { runtime: null }),
+        [summary(missing), summary(unsupported), summary(member), summary(running), summary(remoteOrigin), summary(stopped)],
+      );
+    } finally {
+      if (previousHome === undefined) delete process.env.T3CODE_HOME;
+      else process.env.T3CODE_HOME = previousHome;
+      rmSync(home, { recursive: true, force: true });
+    }
   }
 
   {

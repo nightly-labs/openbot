@@ -1,5 +1,5 @@
 diff --git a/build/dom/webview-wrapper.js b/build/dom/webview-wrapper.js
-index 02f713b..918c262 100644
+index 02f713b7592c68e3cb6db2013b2aee0600a602a8..918c26252f4aeda751a8e4486b2f1dc5e1e44aff 100644
 --- a/build/dom/webview-wrapper.js
 +++ b/build/dom/webview-wrapper.js
 @@ -49,7 +49,9 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
@@ -14,7 +14,7 @@ index 02f713b..918c262 100644
          webviewRef
      ]);
 diff --git a/src/dom/webview-wrapper.tsx b/src/dom/webview-wrapper.tsx
-index c9d79a4..8762b3b 100644
+index c9d79a41e43da2e7e5f668bf0e2ab665bdbf5182..8762b3b5741febd9e3198da980a040df30bfee3d 100644
 --- a/src/dom/webview-wrapper.tsx
 +++ b/src/dom/webview-wrapper.tsx
 @@ -81,7 +81,11 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {

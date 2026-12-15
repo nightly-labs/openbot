@@ -26,6 +26,7 @@ const fakeLog = join(root, "codex.jsonl");
 const NOTE_MARKER = "OpenBot note, not a message from the user";
 const CHECK_MARKER = "OpenBot finish check";
 const CUT_OFF = "Incomplete response returned, reason: max_messages";
+const STREAM_DROPPED = "stream disconnected before completion: Connection reset by peer (os error 54)";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -47,6 +48,7 @@ interface FakeTurn {
   answer?: string;
   noAnswer?: boolean;
   cutOff?: string;
+  dropsBeforeOutput?: boolean;
   delayMs?: number;
   holdUntil?: string;
   background?: string;
@@ -103,7 +105,7 @@ const finish = (turn) => {
   });
   const item = { type: "agentMessage", id: "message-" + turn.turnId, text: turn.script.answer || "Done.", phase: "final_answer" };
   if (turn.script.cutOff) {
-    write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
+    if (!turn.script.dropsBeforeOutput) write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
     write({ method: "error", params: { threadId: turn.threadId, turnId: turn.turnId, willRetry: false, error: { message: turn.script.cutOff, codexErrorInfo: "other" } } });
     return write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "failed", error: { message: turn.script.cutOff } } } });
   }
@@ -2882,6 +2884,77 @@ try {
     );
     assert.equal(userErrorMessage(CUT_OFF, ""), sourceText("error.agent.answerCutOff"));
     return { errors: errors.length };
+  });
+
+  await check("an answer whose stream drops continues once with no error", async () => {
+    const agent = await createAgent("Dropped");
+    const mark = loggedTurns().length;
+    const since = current.events.length;
+    const id = await send(
+      agent.id,
+      `Explain it. ${plan({ steps: [], cutOff: STREAM_DROPPED }, { steps: [], answer: "The complete answer." })}`,
+    );
+    assert.equal(await settled(id), "completed", "The message is not marked as not delivered.");
+    const turns = turnsSince(mark);
+    assert.deepEqual(
+      turns.map((turn) => turn.note),
+      [false, true],
+      "One continuation turn runs.",
+    );
+    assert.deepEqual(
+      continuationLines(agent.id).map((line) => line.text),
+      [sourceText("status.agent.providerExitContinues")],
+      "The continuation line shows.",
+    );
+    assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
+    assert.ok(chatMessages(agent.id).some((message) => message.text === "The complete answer."));
+    return { turns: turns.length };
+  });
+
+  await check("an answer whose stream drops again shows one error and does not continue again", async () => {
+    const agent = await createAgent("Redropped");
+    const mark = loggedTurns().length;
+    const since = current.events.length;
+    const id = await send(
+      agent.id,
+      `Explain it. ${plan({ steps: [], cutOff: STREAM_DROPPED }, { steps: [], cutOff: STREAM_DROPPED })}`,
+    );
+    assert.equal(await settled(id), "failed");
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false, true],
+      "Only one continuation turn runs.",
+    );
+    const errors = errorsFor(agent.id, since);
+    assert.deepEqual(
+      errors.map((event) => event.type === "error" && event.message),
+      [STREAM_DROPPED],
+      "One error shows, with the provider text that the app shows as the interrupted text.",
+    );
+    assert.equal(userErrorMessage(STREAM_DROPPED, ""), sourceText("error.kind.interrupted"));
+    return { errors: errors.length };
+  });
+
+  await check("a stream that drops before any output shows the error at once and does not continue", async () => {
+    const agent = await createAgent("Silentdrop");
+    const mark = loggedTurns().length;
+    const since = current.events.length;
+    const id = await send(
+      agent.id,
+      `Explain it. ${plan({ steps: [], cutOff: STREAM_DROPPED, dropsBeforeOutput: true }, { steps: [], answer: "Unused." })}`,
+    );
+    assert.equal(await settled(id), "failed");
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false],
+      "No continuation turn runs.",
+    );
+    assert.deepEqual(
+      errorsFor(agent.id, since).map((event) => event.type === "error" && event.message),
+      [STREAM_DROPPED],
+      "The error shows one time.",
+    );
+    return { turns: 1 };
   });
 
   await check("a restart while a continuation waits completes the request with no new turn", async () => {

@@ -132,6 +132,10 @@ export function markdownImageNames(body: string): string[] {
   return imageNames(markdown.lexer(body));
 }
 
+export function markdownInlineTokensText(tokens: Token[]): string {
+  return inlineText(tokens);
+}
+
 export function markdownInlinePlainText(body: string): string {
   return inlineText(new markdown.Lexer(markdown.defaults).inlineTokens(body)).replace(/\s+/gu, " ").trim();
 }

@@ -13,6 +13,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CentralAuthManager } from "../central-auth-manager";
 import type { HostService } from "../host-service";
+import type { HumanCheckWindow } from "../human-check-window";
 import { createHostedMobileConnect, createHostedMobileConnectLink } from "../mobile-connect-host";
 import { parseChatColor, parseEmailCodeVerification, parseProfileName } from "./app-inputs";
 import { parseAvatarImage } from "./avatar-inputs";
@@ -21,6 +22,7 @@ import { isObject, requireString, stringPayload } from "./validation";
 
 export interface AccountIpcDependencies {
   centralAuth: CentralAuthManager;
+  humanCheck: Pick<HumanCheckWindow, "open">;
   selectedMobileHost: () => MobileConnectHostBinding | null | undefined;
   refreshServers: () => void;
   host: Pick<HostService, "configure" | "getStatus" | "start" | "getMobileConnectHost" | "refreshRegistration">;
@@ -28,6 +30,7 @@ export interface AccountIpcDependencies {
 
 export function accountIpcHandlers({
   centralAuth,
+  humanCheck,
   host,
   selectedMobileHost,
   refreshServers,
@@ -98,6 +101,10 @@ export function accountIpcHandlers({
       ),
       logout: handler(() => runCauseEffect(centralAuth.logout())),
       openCompanySignIn: handler(() => runCauseEffect(centralAuth.openCompanySignIn())),
+      openHumanCheck: handler(() => {
+        const url = centralAuth.humanCheckUrl();
+        return url ? runCauseEffect(humanCheck.open(url)) : false;
+      }),
       getCompanySignIn: payloadHandler(stringPayload("serverId"), (serverId) =>
         runCauseEffect(centralAuth.companySignInSettings(hostId(serverId))),
       ),

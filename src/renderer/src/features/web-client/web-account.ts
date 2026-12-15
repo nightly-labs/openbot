@@ -17,6 +17,7 @@ import { currentText } from "@openbot/ui/text";
 export interface WebAccountCalls {
   updateName: (name: string) => Promise<void>;
   updateAnalytics: (enabled: boolean, ageMs: number) => Promise<boolean | null>;
+  recordAnalyticsRegion: () => Promise<void>;
   updateAvatar: (image: AvatarImageInput | null) => Promise<void>;
   setChatColor: (color: AvatarColor | null) => Promise<void>;
   listSessions: () => Promise<AccountSession[]>;
@@ -76,6 +77,12 @@ export function createWebAccountCalls(
       const user = await response.json().catch(() => null);
       await onAccountChanged();
       return isDynamicRecord(user) && isBoolean(user.analyticsEnabled) ? user.analyticsEnabled : null;
+    },
+    async recordAnalyticsRegion() {
+      await request("v1/me/analytics", {
+        method: "POST",
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
     },
     async updateAvatar(image) {
       await request(

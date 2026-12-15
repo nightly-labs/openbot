@@ -1,6 +1,6 @@
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { isMessageReaction } from "@openbot/contracts/ipc";
+import { canAdministerServer, isMessageReaction } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { CONVERSATION_READS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
@@ -133,6 +133,7 @@ export async function routeAgentConversation(
             memberSender(member),
             isString(body.timezone) ? body.timezone : undefined,
             context.fromChrome,
+            canAdministerServer(member.role),
           ),
         ),
       ),
@@ -152,6 +153,7 @@ export async function routeAgentConversation(
           emoji,
         },
         memberSender(member),
+        canAdministerServer(member.role),
       ),
     );
     return empty(204);

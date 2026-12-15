@@ -582,6 +582,31 @@ On this computer, Connect opens Linear's page in the browser and the grant comes
 On a joined server with `sign-in-relay-v1`, the Marketplace installs the app on the host, and the
 page opens in this computer's browser through the relay.
 
+### T3 Code: an app with an address that the user chooses
+
+T3 Code (pingdotgg/t3code) has one MCP server for each environment, at `<environment address>/mcp`,
+with an OAuth sign-in. A catalog listing cannot ask for an address and then sign in (see
+`marketplace/plugin-catalog/README.md`, GitLab), so T3 Code is a built-in app of the renderer
+(`src/renderer/src/features/settings/t3-code-app.ts`), not a catalog entry. It has the slug
+`t3-code`, and its row is the MCP server row named `t3-code`. The listing takes the address of that
+row, so the usual plugin matching, sign-in states, agent access and Disconnect work unchanged.
+
+Connect opens a wizard (`packages/ui/src/features/marketplace/T3CodeConnect.tsx`):
+
+1. **Where it runs.** "This computer" is the computer that runs the host. The host reads
+   `$T3CODE_HOME/userdata/server-runtime.json` (default `~/.t3`), which a running T3 Code writes,
+   and gives its loopback `origin` plus `/mcp` when its `pid` is alive
+   (`src/main/t3-code-finder.ts`, IPC `t3-code:find`, Team API `POST /v1/admin/t3-code/find` with
+   `t3-code-v1`, admin only). "Another computer" takes a pasted MCP URL. It must be https, or http on
+   a loopback address: the MCP OAuth client refuses plain http on a network address.
+2. **Sign in.** The normal MCP sign-in dialog, with the wizard's step bar. T3 Code approves OpenBot
+   with a T3 Connect account, a browser that it trusts, or a pairing code.
+3. **Agents.** Only when the host has `mcp-access-v1` and the user can manage it: the agents that
+   get the T3 Code tools, saved as the access of the new row.
+
+A host without `t3-code-v1` still connects T3 Code through the address field. When the row's
+address changes, Connect asks to replace the old row, as for other apps.
+
 ## Add a connector
 
 A connector links OpenBot to an outside account for all agents. Each one has a main-process

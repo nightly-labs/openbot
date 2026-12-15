@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/image/svg/SVGDrawableTranscoder.kt b/android/src/main/java/expo/modules/image/svg/SVGDrawableTranscoder.kt
-index 40c7fce..f3f8d95 100644
+index 40c7fcecaca3c8d68b2fc9e48be913404680ed7d..f3f8d95683c3771b454ad355d03d929755e87177 100644
 --- a/android/src/main/java/expo/modules/image/svg/SVGDrawableTranscoder.kt
 +++ b/android/src/main/java/expo/modules/image/svg/SVGDrawableTranscoder.kt
 @@ -1,22 +1,65 @@

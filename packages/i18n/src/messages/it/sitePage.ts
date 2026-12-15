@@ -86,6 +86,23 @@ export const messages = {
   "sitePage.nearSign.failure.keyType": "OpenBot non può usare questo tipo di passkey. Prova con un’altra passkey.",
   "sitePage.nearSign.failure.tooLarge": "La firma è troppo grande per essere inviata a OpenBot.",
   "sitePage.nearSign.failure.failed": "La firma non è stata completata. Riprova.",
+  "sitePage.humanCheck.pageTitle": "Conferma di essere una persona",
+  "sitePage.humanCheck.eyebrow": "Codice di accesso",
+  "sitePage.humanCheck.loading": "Caricamento della verifica",
+  "sitePage.humanCheck.intro":
+    "Completa la verifica qui sotto. Poi OpenBot potrà inviare un altro codice di accesso al tuo indirizzo email.",
+  "sitePage.humanCheck.working": "Verifica in corso…",
+  "sitePage.humanCheck.doneTitle": "Verifica completata",
+  "sitePage.humanCheck.doneBody":
+    "Torna su OpenBot e seleziona di nuovo Invia codice. Controlla anche la cartella spam.",
+  "sitePage.humanCheck.failed": "La verifica non è riuscita. Riprova.",
+  "sitePage.humanCheck.expiredTitle": "Questo link non funziona",
+  "sitePage.humanCheck.expiredBody": "Torna su OpenBot e invia di nuovo un codice per ricevere un nuovo link.",
+  "sitePage.humanCheck.limitTitle": "Nessun'altra verifica oggi",
+  "sitePage.humanCheck.limitBody":
+    "Hai usato tutte le verifiche per questo indirizzo email oggi. Riprova domani o usa un altro indirizzo email.",
+  "sitePage.humanCheck.unavailableTitle": "La verifica non è disponibile",
+  "sitePage.humanCheck.unavailableBody": "Riprova tra qualche minuto.",
   "sitePage.report.pageTitle": "Segnala un sito ospitato — OpenBot",
   "sitePage.report.title": "Segnala un sito ospitato",
   "sitePage.report.intro": "Invia una segnalazione su contenuti dannosi o illeciti a un indirizzo openbot.site.",
