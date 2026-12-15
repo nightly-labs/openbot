@@ -819,9 +819,7 @@ export class ChannelService {
           : undefined;
         if (command.replyToMessageId && !referenced)
           return yield* channelFailure(new Error(sourceText("error.backend.channelReferenceUnavailable")));
-        const allTasks = (yield* channelSync(() => this.store.tasks(current.id))).filter(
-          (task) => !hiddenFrom(actor, task.ownerAgentId),
-        );
+        const allTasks = yield* channelSync(() => this.store.tasks(current.id));
         const open = allTasks.filter((task) => !terminal(task));
         const eligible = this.eligibleMembers(current).filter((agentId) => !hiddenFrom(actor, agentId));
         const recipients = this.#recipients(eligible, text, command.recipientAgentId);
@@ -875,7 +873,7 @@ export class ChannelService {
         const stoppedRequest = newestStopped ? stoppedTasks.filter((task) => sameRequest(task, newestStopped)) : [];
         const own = (tasks: ChannelTask[]) => newest(tasks.filter((task) => task.ownerAgentId === recipients[0]));
         const recipientStopped = own(paused) ?? own(failed);
-        const continued: ChannelTask[] =
+        const candidates: ChannelTask[] =
           recipients.length > 1
             ? []
             : referenced?.taskId
@@ -894,6 +892,11 @@ export class ChannelService {
                         open.every((task) => roots.some((root) => root.id === task.rootTaskId))
                       ? openRoots
                       : [];
+        const continued = candidates.some((item) =>
+          [item, ...descendants(allTasks, item.id)].some((task) => hiddenFrom(actor, task.ownerAgentId)),
+        )
+          ? []
+          : candidates;
         const previous = continued[0];
         const repliedMember =
           !previous && referenced && !referenced.taskId && referenced.author.kind === "agent"
