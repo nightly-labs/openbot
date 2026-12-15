@@ -502,6 +502,10 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   wakesAfterPromptEnds: true,
   restartNoticeOnReload: true,
   selfWakeTools: /\b(?:start|invoke)_subagent\b|^(?:Run(?:ning)? )?schedule\??$/u,
+  selfWakeSubagents: {
+    launches: /\b(?:start|invoke)_subagent\b/u,
+    stopsAll: (name, input) => /\bmanage_subagents\b/u.test(name) && isRecord(input) && input.Action === "kill_all",
+  },
   contextCompaction: "handoff",
   closeKeepsSession: true,
   reopenKeepsPrompts: true,

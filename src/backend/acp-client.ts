@@ -5391,14 +5391,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #selfWakesStarted(turn: AcpTurn): number {
     const tools = this.#flavor.selfWakeTools;
     if (!tools) return 0;
-    let count = 0;
+    const subagents = this.#flavor.selfWakeSubagents;
+    let liveSubagents = 0;
+    let otherWakes = 0;
     for (const item of turn.messages) {
       if (item.type !== "toolCall" || item.toolKind !== "other" || item.status === "failed") continue;
-      if (!isString(item.name) || !tools.test(item.name)) continue;
+      if (!isString(item.name)) continue;
+      if (item.status === "completed" && subagents?.stopsAll(item.name, item.arguments)) {
+        liveSubagents = 0;
+        continue;
+      }
+      if (!tools.test(item.name)) continue;
       const list = isRecord(item.arguments) ? item.arguments.Subagents : undefined;
-      count += Array.isArray(list) && list.length > 0 ? list.length : 1;
+      const count = Array.isArray(list) && list.length > 0 ? list.length : 1;
+      if (subagents?.launches.test(item.name)) liveSubagents += count;
+      else otherWakes += count;
     }
-    return count;
+    return liveSubagents + otherWakes;
   }
 
   readonly #watchSelfWake = Effect.fn("AcpAgentClient.watchSelfWake")(function* (
