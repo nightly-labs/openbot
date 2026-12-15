@@ -5,6 +5,7 @@ import {
   parseUpdateAgentBackupModelsInput,
   parseUpdateAgentBuiltinMemoryInput,
   parseUpdateAgentDefaultsInput,
+  parseUpdateAgentEmailSendInput,
   parseUpdateAgentFastModeInput,
   parseUpdateAgentHostSettingsInput,
   parseUpdateAgentMemorySourceInput,
@@ -25,6 +26,10 @@ import {
   AGENT_BUILTIN_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -52,6 +57,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { AgentNotFoundError } from "../agent-admin-settings";
 import { MemorySourceAccountError } from "../agent-host-settings";
+import { EmailError } from "../email/email-operations";
 import type { TeamApiAdmin } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
@@ -249,6 +255,37 @@ export async function routeAgentPlanCard(
     return json(200, await runCauseEffect(settings.updatePlanCard(input)));
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);
+    throw error;
+  }
+}
+
+export async function routeAgentEmailSend(
+  context: TeamApiRequestContext,
+  admin: TeamApiAdmin | undefined,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, member, request, json } = context;
+  const read = method === "POST" && url.pathname === AGENT_EMAIL_SEND_ROUTES.settings;
+  const update = method === "POST" && url.pathname === AGENT_EMAIL_SEND_ROUTES.update;
+  if (!read && !update) return "unmatched";
+  const settings = admin?.agentHost;
+  if (!settings || !capabilities.has(AGENT_EMAIL_SEND_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
+  requireAdmin(member);
+  const body = await readJson(request);
+  requireVisibleBodyAgent(body, hiddenAgentIds);
+  try {
+    if (read) return json(200, await runCauseEffect(settings.readEmailSend(stringField(body, "agentId"))));
+    let input: ReturnType<typeof parseUpdateAgentEmailSendInput>;
+    try {
+      input = parseUpdateAgentEmailSendInput(body);
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : "Invalid email send setting.");
+    }
+    return json(200, await runCauseEffect(settings.updateEmailSend(input)));
+  } catch (error) {
+    if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);
+    if (error instanceof EmailError) throw new HttpError(400, error.message);
     throw error;
   }
 }

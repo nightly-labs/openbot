@@ -127,9 +127,12 @@ export function ChatQuestionPrompt({
             {resolution.status === "answered"
               ? confirm && prompt.questions[0]
                 ? uiBlock?.state.autoAnswer?.done
-                  ? t("mobile.chat.question.autoAnswered", {
-                      outcome: promptAnswerLabel(prompt.questions[0], resolution, t),
-                    })
+                  ? t(
+                      uiBlock.state.autoAnswer.allowed
+                        ? "mobile.chat.question.autoAllowed"
+                        : "mobile.chat.question.autoAnswered",
+                      { outcome: promptAnswerLabel(prompt.questions[0], resolution, t) },
+                    )
                   : promptAnswerLabel(prompt.questions[0], resolution, t)
                 : t("mobile.chat.question.answersSent")
               : resolution.status === "cancelled"

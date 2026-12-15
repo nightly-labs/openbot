@@ -907,6 +907,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
+              emailSendEditable={serverCanAdminister(props.server, "agent-email-send-v1")}
               memorySourceEditable={memorySourceEditable()}
               serverName={props.server?.name}
               adminCalls={props.runtime?.admin}

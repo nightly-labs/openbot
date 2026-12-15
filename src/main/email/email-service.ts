@@ -90,8 +90,7 @@ import type {
   EmailServiceOptions,
   EmailWorkflowSend,
 } from "./email-operations";
-import type { EmailPreferences } from "./email-preferences";
-import { EmailPreferenceStore } from "./email-preferences";
+import { AGENTS_SEND_WITHOUT_ASKING, EmailPreferenceStore, type EmailPreferences } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
 import { findMessageUid, type InFolder, type ReadMessage, readOneMessage, readThread } from "./email-read";
 import {
@@ -1499,6 +1498,35 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return yield* write(null);
   });
 
+  const existingAgents = (ids: readonly string[]): string[] => {
+    if (!options.agentIds) return [...ids];
+    const known = new Set(options.agentIds());
+    return ids.filter((id) => known.has(id));
+  };
+
+  const sendsWithoutAsking = Effect.fn("EmailService.sendsWithoutAsking")(function* (agentId: string) {
+    yield* load;
+    return preferences.get().agentsSendWithoutAsking.includes(agentId);
+  });
+
+  const setSendsWithoutAsking = Effect.fn("EmailService.setSendsWithoutAsking")(function* (
+    agentId: string,
+    allowed: boolean,
+  ) {
+    yield* load;
+    const current = preferences.get().agentsSendWithoutAsking;
+    if (current.includes(agentId) === allowed) return;
+    if (allowed && existingAgents(current).length >= AGENTS_SEND_WITHOUT_ASKING)
+      return yield* Effect.fail(emailError("limit"));
+    yield* preferences.update((value) => ({
+      ...value,
+      agentsSendWithoutAsking: allowed
+        ? [...existingAgents(value.agentsSendWithoutAsking), agentId]
+        : value.agentsSendWithoutAsking.filter((id) => id !== agentId),
+    }));
+    yield* changed;
+  });
+
   const whileEnabled = Effect.andThen(load, () =>
     preferences.get().enabled ? Effect.void : Effect.fail(emailError("missing")),
   );
@@ -1515,6 +1543,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     },
     readArrival: gated(readArrival),
     sendFromWorkflow: gated(sendFromWorkflow),
+    sendsWithoutAsking: gated(sendsWithoutAsking),
+    setSendsWithoutAsking: gated(setSendsWithoutAsking),
     settings,
     setSettings,
     overview: gated(overview),

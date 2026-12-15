@@ -258,6 +258,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "לאפשר לסוכן להתחיל צ'אט חדש כשהצ'אט שלו מתארך. קודם הוא שומר הערות.",
   "agentSettings.quickAcknowledgement.title": "הצגת התוכנית לפני משימות ארוכות",
   "agentSettings.quickAcknowledgement.description": "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו.",
+  "agentSettings.emailSendWithoutAsking.title": "שליחת אימייל בלי לשאול",
+  "agentSettings.emailSendWithoutAsking.description":
+    "הסוכן שולח אימייל מהחשבונות שלך בלי כרטיס אישור. כל אימייל שנשלח מופיע בצ'אט.",
+  "agentSettings.emailSendWithoutAsking.failed": "לא ניתן לשנות את הגדרת האימייל. נסה שוב.",
   "agentSettings.builtinMemory.title": "הזיכרון של OpenBot",
   "agentSettings.builtinMemory.description":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",

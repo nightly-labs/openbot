@@ -192,4 +192,6 @@ export const messages = {
     "Les applications de messagerie qui n'affichent que du texte brut affichent cette version :",
   "status.agent.gmailSend.send": "Envoyer l'e-mail",
   "status.agent.gmailSend.cancel": "Ne pas envoyer",
+  "status.agent.gmailSend.sendAlways": "Envoyer, ne plus demander",
+  "status.agent.gmailSend.automaticTitle": "Envoi de cet e-mail",
 } as const satisfies PartialTranslation<typeof source>;
