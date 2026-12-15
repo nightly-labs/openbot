@@ -26,18 +26,21 @@ const VIEW_BOUNDS = { x: 0, y: 0, width: 800, height: 600 };
 const AGENT_ID = "fixture-agent";
 const THREAD_ID = "fixture-thread";
 const ROOM_THREAD_ID = "fixture-room-thread";
+const OTHER_THREAD_ID = "fixture-other-thread";
 const OWNERS = [{ id: AGENT_ID, threadId: THREAD_ID }];
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>idle close</title>
 <main><label>Draft <input id="draft" type="text"></label></main>`;
+const LAUNCH_PAGE = `<!doctype html><meta charset="utf-8"><title>launcher</title>
+<main><a id="popup" href="/popup-draft" target="_blank" rel="opener">Open popup</a></main>`;
 
 const openedSchema = z.object({ tabId: z.string().min(1) });
 
 const cases: string[] = [];
 const measurements: Record<string, number> = {};
-const server = createServer((_request, response) => {
+const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.end(PAGE);
+  response.end(request.url?.startsWith("/launch") ? LAUNCH_PAGE : PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -74,7 +77,9 @@ async function main(): Promise<void> {
     });
     const statePath = join(fixtureRoot, "tabs.json");
     const running = new Set<string>([THREAD_ID]);
+    const agentChat = () => ({ agentId: AGENT_ID, sideThread: null });
     const idleOptions = {
+      agentChat,
       runningThreadIds: () => running,
       tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: 10 * 60_000, closeMs: CLOSE_MS },
     };
@@ -121,6 +126,38 @@ async function main(): Promise<void> {
     await waitForClosed(host, shownTab, "A tab stayed open after the person stopped looking at it.");
     recordCases("tab-closes-after-person-stops-looking");
 
+    phase("same-agent-running-chat-keeps-tab");
+    running.add(THREAD_ID);
+    const sharedAgentTab = await agentOpen(host, THREAD_ID, `${origin}/shared-agent`);
+    running.add(OTHER_THREAD_ID);
+    running.delete(THREAD_ID);
+    await stayOpen(host, sharedAgentTab, "A tab closed while another chat of its agent ran.");
+    recordCases("running-chat-of-same-agent-keeps-tab");
+    running.delete(OTHER_THREAD_ID);
+    await waitForClosed(host, sharedAgentTab, "A tab stayed open after the chats of its agent stopped.");
+    recordCases("tab-closes-after-agent-chats-stop");
+
+    phase("popup-typed-text-keeps-opener");
+    running.add(THREAD_ID);
+    const launcherTab = await agentOpen(host, THREAD_ID, `${origin}/launch`);
+    const clicked = await call(host, THREAD_ID, "click", {
+      tabId: launcherTab,
+      target: { kind: "css", selector: "#popup" },
+    });
+    assert(clicked.success, `The fixture could not open the popup: ${text(clicked)}`);
+    const popupTab = await waitForPopup(host, launcherTab);
+    const popupTyped = await call(host, THREAD_ID, "type", {
+      tabId: popupTab,
+      target: { kind: "css", selector: "#draft" },
+      text: "Unsent popup note",
+    });
+    assert(popupTyped.success, `The fixture could not type into the popup: ${text(popupTyped)}`);
+    await runCauseEffect(host.setVisible({ visible: false }));
+    running.delete(THREAD_ID);
+    await stayOpen(host, launcherTab, "A tab closed while its popup held typed text.");
+    assert(isOpen(host, popupTab), "A popup with typed text closed.");
+    recordCases("popup-with-typed-text-keeps-opener");
+
     phase("restore-keeps-person-tab");
     await runCauseEffect(host.destroy());
     browser = undefined;
@@ -136,6 +173,7 @@ async function main(): Promise<void> {
     phase("tab-limit-makes-room");
     running.add(ROOM_THREAD_ID);
     const limited = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "room-tabs.json"), {
+      agentChat,
       runningThreadIds: () => running,
       tabLimit: () => 2,
       tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: 10 * 60_000, closeMs: 10 * 60_000, roomMs: 0 },
@@ -151,6 +189,12 @@ async function main(): Promise<void> {
     const roomAnswer = await call(limited, ROOM_THREAD_ID, "snapshot", { tabId: first, image: "never" });
     assert.match(text(roomAnswer), /make room for a new tab/u, "The agent got no reason for the tab-limit close.");
     recordCases("agent-learns-tab-limit-close");
+    await assert.rejects(
+      runCauseEffect(limited.open(`${origin}/person-at-limit`, ROOM_THREAD_ID, AGENT_ID)),
+      "A tab that the person opened at the limit closed a tab of a running chat.",
+    );
+    assert(isOpen(limited, second) && isOpen(limited, third), "A person's open closed a tab of a running chat.");
+    recordCases("person-open-at-limit-keeps-running-chat-tabs");
     for (const tabId of [second, third]) {
       const draft = await call(limited, ROOM_THREAD_ID, "type", {
         tabId,
@@ -225,6 +269,16 @@ async function agentOpen(host: BrowserHost, threadId: string, url: string): Prom
 
 function isOpen(host: BrowserHost, tabId: string): boolean {
   return host.listTabs().some((tab) => tab.id === tabId);
+}
+
+async function waitForPopup(host: BrowserHost, openerTabId: string): Promise<string> {
+  const deadline = Date.now() + STATE_DEADLINE_MS;
+  for (;;) {
+    const popup = host.listTabs().find((tab) => tab.openerTabId === openerTabId);
+    if (popup) return popup.id;
+    if (Date.now() >= deadline) throw new Error("The popup tab did not open.");
+    await tabsChanged(host, Math.min(deadline, Date.now() + 250));
+  }
 }
 
 function tabsChanged(host: BrowserHost, untilMs: number): Promise<void> {

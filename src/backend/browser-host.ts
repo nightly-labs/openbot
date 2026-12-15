@@ -338,6 +338,7 @@ const CLOSED_TAB_ERRORS = {
   room: ROOM_CLOSED_TAB_ERROR,
 } as const;
 type ClosedTabReason = keyof typeof CLOSED_TAB_ERRORS;
+type RunningTabOwners = { threadIds: ReadonlySet<string>; agentIds: ReadonlySet<string> };
 const PAGE_CLOSED_TAB_LIMIT = 32;
 const PROXY_ERROR_LIST: readonly (readonly [name: string, code: number, failure: BrowserProxyFailure])[] = [
   ["net::ERR_PROXY_CONNECTION_FAILED", -130, "unreachable"],
@@ -889,7 +890,7 @@ export class BrowserHost {
     for (const tab of this.#tabs.values()) if (this.#tabInUse(tab)) tab.lastUsedAt = now;
     const idle = [...this.#tabs.values()].filter((tab) => this.#mayAutoClose(tab, now, this.#idleTabCloseMs));
     if (idle.length === 0) return;
-    const running = this.#runningThreadIds();
+    const running = this.#runningOwners(this.#runningThreadIds());
     let closed = 0;
     for (const tab of idle) {
       if (this.#destroying) return;
@@ -903,14 +904,16 @@ export class BrowserHost {
     this: BrowserHost,
     ownerThreadId: string | null,
     ownerAgentId: string | null,
+    openedBy: "person" | "agent",
   ) {
     const now = Date.now();
     const candidates = this.#ownedTabs(ownerThreadId, ownerAgentId)
       .filter((tab) => this.#mayAutoClose(tab, now, this.#roomTabIdleMs))
       .sort((left, right) => left.lastUsedAt - right.lastUsedAt);
     if (candidates.length === 0) return;
-    const running = new Set(this.#runningThreadIds());
-    if (ownerThreadId !== null) running.delete(ownerThreadId);
+    const runningThreadIds = new Set(this.#runningThreadIds());
+    if (openedBy === "agent" && ownerThreadId !== null) runningThreadIds.delete(ownerThreadId);
+    const running = this.#runningOwners(runningThreadIds);
     for (const tab of candidates) {
       if (this.#hasTabCapacity(ownerThreadId, ownerAgentId)) return;
       if (!this.#mayAutoClose(tab, Date.now(), this.#roomTabIdleMs, running)) continue;
@@ -919,35 +922,78 @@ export class BrowserHost {
     }
   });
 
-  #mayAutoClose(tab: BrowserHostTab, now: number, idleMs: number, running?: ReadonlySet<string>): boolean {
+  #runningOwners(threadIds: ReadonlySet<string>): RunningTabOwners {
+    const agentIds = new Set<string>();
+    for (const threadId of threadIds) {
+      const agentId = this.#agentChat(threadId)?.agentId;
+      if (agentId) agentIds.add(agentId);
+    }
+    return { threadIds, agentIds };
+  }
+
+  #tabFamily(tab: BrowserHostTab): BrowserHostTab[] {
+    const family = [tab];
+    for (let index = 0; index < family.length; index += 1) {
+      const parentId = family[index]?.id;
+      for (const child of this.#tabs.values())
+        if (child.openerTabId === parentId && !family.includes(child)) family.push(child);
+    }
+    return family;
+  }
+
+  #mayAutoClose(tab: BrowserHostTab, now: number, idleMs: number, running?: RunningTabOwners): boolean {
     if (
       tab.closing ||
       tab.privateSession ||
-      tab.openedByPerson ||
       tab.openerTabId ||
       (tab.ownerThreadId === null && tab.ownerAgentId === null) ||
       this.#tabs.get(tab.id) !== tab ||
-      now - tab.lastUsedAt < idleMs ||
-      tab.engine.dialog ||
-      this.#teachRecordings.has(tab.id) ||
-      this.#takeoverSignInTabIds.has(tab.id)
+      now - tab.lastUsedAt < idleMs
     )
       return false;
-    const family = [tab, ...[...this.#tabs.values()].filter((child) => child.openerTabId === tab.id)];
-    if (family.some((member) => member.openedByPerson || this.#tabInUse(member))) return false;
+    const family = this.#tabFamily(tab);
+    if (
+      family.some(
+        (member) =>
+          member.openedByPerson ||
+          member.engine.dialog ||
+          this.#teachRecordings.has(member.id) ||
+          this.#takeoverSignInTabIds.has(member.id) ||
+          this.#tabInUse(member),
+      )
+    )
+      return false;
     if (!running) return true;
+    if (tab.ownerAgentId !== null && running.agentIds.has(tab.ownerAgentId)) return false;
     return ![tab.ownerThreadId, ...(tab.sharedThreadIds ?? [])].some(
-      (threadId) => threadId !== null && running.has(threadId),
+      (threadId) => threadId !== null && running.threadIds.has(threadId),
     );
   }
+
+  readonly #familyHoldsUnsentText = Effect.fn("BrowserHost.familyHoldsUnsentText")(function* (
+    this: BrowserHost,
+    tab: BrowserHostTab,
+  ) {
+    for (const member of this.#tabFamily(tab)) {
+      const unsentText = member.pendingRestore ? member.unsentText === true : yield* this.#holdsUnsentText(member);
+      if (unsentText) return true;
+    }
+    return false;
+  });
 
   readonly #autoClose = Effect.fn("BrowserHost.autoClose")(function* (
     this: BrowserHost,
     tab: BrowserHostTab,
     reason: Exclude<ClosedTabReason, "page">,
   ) {
-    const unsentText = tab.pendingRestore ? tab.unsentText === true : yield* this.#holdsUnsentText(tab);
-    if (unsentText || this.#tabs.get(tab.id) !== tab || tab.closing || this.#tabInUse(tab)) return false;
+    const unsentText = yield* this.#familyHoldsUnsentText(tab);
+    if (
+      unsentText ||
+      this.#tabs.get(tab.id) !== tab ||
+      tab.closing ||
+      this.#tabFamily(tab).some((member) => this.#tabInUse(member))
+    )
+      return false;
     this.#noteClosedTab(tab, reason);
     const result = yield* Effect.result(this.close(tab.id));
     if (Result.isSuccess(result)) return true;
@@ -1305,7 +1351,8 @@ export class BrowserHost {
     privateSession?: Session,
     firstLoadEnd: NavigationEnd = "load",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
-    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) yield* this.#makeRoom(ownerThreadId, ownerAgentId);
+    if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId))
+      yield* this.#makeRoom(ownerThreadId, ownerAgentId, openedBy);
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
       return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
     }
@@ -2478,6 +2525,7 @@ export class BrowserHost {
     input: BrowserVisibilityInput,
   ) {
     const active = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
+    if (active) active.lastUsedAt = Date.now();
     if (active && input.visible) yield* this.#wake(active);
     yield* browserSync(() => {
       if (!input.visible && input.target !== undefined && input.target !== this.#target) return;
