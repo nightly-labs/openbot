@@ -34,7 +34,7 @@ import {
   ANTIGRAVITY_ACP_FLAVOR,
   antigravityGeminiHome,
   GEMINI_DIR_FLAG,
-  geminiSavedKeyLimitFailure,
+  geminiKeyLimitFailure,
 } from "./acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
@@ -349,12 +349,14 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
     extraEnv: () => {
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
       const saved = savedKey();
+      const fromVariable = variableKey();
       return {
         ...windowsPowerShellPathEnv(process.env),
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
         ...variables(),
+        ...(fromVariable ? { GEMINI_API_KEY: fromVariable } : {}),
         ...(accountKey ? { GEMINI_API_KEY: accountKey } : {}),
       };
     },
@@ -380,9 +382,9 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
       accountKey
         ? null
         : variableKey()
-          ? geminiSavedKeyLimitFailure(detail, error, "variable")
+          ? geminiKeyLimitFailure(detail, error, "variable")
           : savedKey()
-            ? geminiSavedKeyLimitFailure(detail, error, "saved")
+            ? geminiKeyLimitFailure(detail, error, "saved")
             : null,
     authBlockedMessage: () =>
       antigravitySettingsUnreadable(antigravityAppDataDir({ ...process.env, ...account }))

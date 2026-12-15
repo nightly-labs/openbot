@@ -178,7 +178,7 @@ const GEMINI_KEY_LIMIT_TEXT = {
   },
 } as const;
 
-export function geminiSavedKeyLimitFailure(
+export function geminiKeyLimitFailure(
   text: string,
   error: unknown,
   keySource: keyof typeof GEMINI_KEY_LIMIT_TEXT,

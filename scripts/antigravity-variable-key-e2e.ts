@@ -201,6 +201,10 @@ try {
   );
   assert.deepEqual(gateway.authenticate, [], "a gateway keeps its own sign-in");
 
+  const padded = await runCase("padded", null, { GEMINI_API_KEY: ` ${VARIABLE_KEY} ` }, executable, false);
+  assert.equal(padded.startKey, VARIABLE_KEY, "the process gets the key without the spaces around it");
+  assert.deepEqual(padded.authenticate, ["gemini-api-key"]);
+
   const empty = await runCase("empty", SAVED_KEY, { GEMINI_API_KEY: " " }, executable, false);
   assert.deepEqual(empty.authenticate, [], "an empty variable is no key");
 
