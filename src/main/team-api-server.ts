@@ -631,6 +631,7 @@ import { routeHermesImport } from "./team-api/route-hermes-import";
 import { routeHostAdmin } from "./team-api/route-host-admin";
 import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
+import { routeHostDecisionModels } from "./team-api/route-host-decision-models";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
 import { routeHostRestart } from "./team-api/route-host-restart";
@@ -1914,6 +1915,7 @@ export class TeamApiServer {
       if ((await routeHostRestart(context, this.#options.admin)) === "handled") return;
       if ((await routeHostPersonality(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSharedInstructions(context, this.#options.admin)) === "handled") return;
+      if ((await routeHostDecisionModels(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
       if ((await routeLocalServers(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentMemoryLimit(context, this.#options.admin)) === "handled") return;

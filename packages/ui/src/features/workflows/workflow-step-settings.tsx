@@ -89,6 +89,16 @@ function settingLines(
         return line(key, t("workflow.answer.title"), value, true);
       case "check":
         return line(key, t("workflow.check.title"), value, true);
+      case "decisionModel":
+        return line(
+          key,
+          t("workflow.condition.decisionModel"),
+          value === undefined
+            ? undefined
+            : (catalogs.decisionModels?.find((model) => model.id === value)?.name ?? value),
+        );
+      case "decisionThreshold":
+        return line(key, t("workflow.condition.decisionThreshold"), value);
       case "aspect":
         return line(key, t("workflow.image.aspect"), value === "custom" ? undefined : value);
       case "width": {

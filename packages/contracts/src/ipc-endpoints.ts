@@ -386,6 +386,12 @@ import type {
   DashboardPageView,
 } from "./ipc-dashboard-pages";
 import type {
+  DecisionModelOption,
+  DecisionRequest,
+  DecisionResponse,
+  HostDecisionSettings,
+} from "./ipc-decision-models";
+import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
   DynamicIslandGeometry,
@@ -1469,6 +1475,12 @@ export const IPC_ENDPOINTS = {
     setAgentMemoryLimit: scopedRequest<number, HostAgentMemoryLimit, "required">()("host-admin:set-agent-memory-limit"),
     getMemoryReview: scopedQuery<HostMemoryReview, "required">()("host-admin:get-memory-review"),
     setMemoryReview: scopedRequest<number, HostMemoryReview, "required">()("host-admin:set-memory-review"),
+    getDecisionSettings: scopedQuery<HostDecisionSettings, "required">()("host-admin:get-decision-settings"),
+    setDecisionSettings: scopedRequest<HostDecisionSettings, HostDecisionSettings, "required">()(
+      "host-admin:set-decision-settings",
+    ),
+    getDecisionModels: scopedQuery<DecisionModelOption[], "required">()("host-admin:get-decision-models"),
+    testDecision: scopedRequest<DecisionRequest, DecisionResponse, "required">()("host-admin:test-decision"),
     getSkillLearning: scopedQuery<HostSkillLearning, "required">()("host-admin:get-skill-learning"),
     setSkillLearning: scopedRequest<string, HostSkillLearning, "required">()("host-admin:set-skill-learning"),
     getBrowsingMemory: scopedQuery<HostBrowsingMemory, "required">()("host-admin:get-browsing-memory"),

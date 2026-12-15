@@ -25,6 +25,8 @@ import {
 } from "./ipc-workflows";
 import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
+export const WORKFLOW_DECISION_FIELDS_FORMAT = 6;
+
 export type WorkflowIdKind = "agent" | "channel" | "connection" | "place" | "file" | "account";
 
 interface WorkflowFieldSpec {
@@ -95,6 +97,10 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
     model: RUNTIME,
     effort: EFFORT,
     check: RUNTIME,
+    decisionProvider: RUNTIME,
+    decisionModel: RUNTIME,
+    decisionThreshold: RUNTIME,
+    decisionFallback: RUNTIME,
   },
   approval: {
     question: TEMPLATE,

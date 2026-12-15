@@ -8,7 +8,9 @@ import {
   type AgentProviderRef,
   type AgentStatus,
   type ClientAgentModelOption,
+  type DecisionModelOption,
   defaultProviderModel,
+  type HostDecisionSettings,
   type MessagingPlatform,
   type ProviderAccountStatus,
   type StoredFileRow,
@@ -133,6 +135,8 @@ export interface WorkflowCatalogs {
   mediaSize?: boolean | undefined;
   agentFiles?: boolean | undefined;
   answers?: boolean | undefined;
+  decisionModels?: readonly DecisionModelOption[] | undefined;
+  decisionSettings?: HostDecisionSettings | null | undefined;
   preference?: CreationPreference | null | undefined;
   stepSettings?: ((stepId: string) => Promise<WorkflowStepSettings>) | undefined;
   files: readonly StoredFileRow[];

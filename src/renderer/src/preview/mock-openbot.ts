@@ -106,6 +106,7 @@ import {
   createMcpServerId,
   type DashboardPageView,
   type DashboardSnapshot,
+  DECISION_MODELS,
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_AGENT_MEMORY_LIMIT,
@@ -3956,6 +3957,21 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     host: mockTeam.host,
     events: mockEvents,
     hostAdmin: {
+      getDecisionSettings: async () => ({
+        version: 1,
+        enabled: false,
+        provider: "opencode-go",
+        model: "jev-1.14",
+        threshold: 0.5,
+        timeoutMs: 20_000,
+        fallback: "fail",
+      }),
+      setDecisionSettings: async (settings) => settings,
+      getDecisionModels: async () => [...DECISION_MODELS],
+      testDecision: async (request) => ({
+        model: request.model ?? "jev-1.14",
+        answers: { condition: { noul: 0.92, confidence: 0.9 } },
+      }),
       updateIdentity: async (input, serverId) => {
         const { appearance, ...identity } = input;
         if (identity.serverName !== undefined || identity.logo !== undefined)

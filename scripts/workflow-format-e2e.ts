@@ -459,6 +459,26 @@ const FIXTURES: Fixture[] = [
     steps: { answer: "done", mail: "done" },
     posts: ["email"],
   },
+  {
+    title: "Decision model condition",
+    pr: "decision models",
+    format: 6,
+    graph: graphOf(
+      [
+        TRIGGER,
+        node("triage", "condition", 300, {
+          rule: "Does this request need urgent attention?",
+          decisionModel: "jev-1.14",
+          decisionProvider: "opencode-go",
+          decisionThreshold: "0.5",
+        }),
+        node("urgent", "output", 600, { target: "notify", message: "Urgent" }),
+        node("later", "output", 600, { target: "channel" }),
+      ],
+      [edge("start", "triage"), edge("triage", "urgent", { branch: "yes" }), edge("triage", "later", { branch: "no" })],
+    ),
+    steps: { triage: "done", urgent: "done", later: "skipped" },
+  },
 ];
 
 const LINKED_TITLES = ["Discord, Telegram and Slack", "Email"];
@@ -507,6 +527,9 @@ async function openHost(name: string): Promise<Host> {
           return modelReplies.shift() ?? "Done.";
         }),
       generateMedia: () => Effect.succeed("file-media"),
+      decide: (input) =>
+        Effect.succeed({ model: "jev-1.14", probability: input.question.includes("urgent") ? 0.9 : 0.1 }),
+      decisionFallback: () => "fail",
       mediaProviders: () => ({ sunra: false, higgsfield: false, accounts: null }),
       notify: () => {},
       connectionOn: () => true,

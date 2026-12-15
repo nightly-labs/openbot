@@ -1662,6 +1662,12 @@ Network traffic can also occur when:
 
 - the local Codex App Server connects to OpenAI;
 - the local Claude Agent SDK connects to Anthropic through Claude CLI;
+- a user enables **Server Settings → Experimental → Decision models**. The host sends the workflow
+  state or the content of an `ask_decision` call, with typed questions, to
+  `https://opencode.ai/inference/go/systemone/v1/systemone` through the OpenCode Go account. The
+  request carries the same content that the workflow step or agent already sends to its text model,
+  and no other user data. The host keeps only the model, the probability, the threshold and the
+  branch in the workflow step record. Disable the switch to stop the requests;
 - a user or an agent visits a page in the embedded browser;
 - a user submits text that is not a web address in the browser address bar, which sends the query to Google Search;
 - a user clicks a web link in a chat of the desktop app or the web client, and it opens in the

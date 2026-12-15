@@ -1,5 +1,7 @@
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type DecisionModelOption,
+  type HostDecisionSettings,
   type ProviderAccountStatus,
   type TeamPresenceMember,
   WORKFLOW_MEDIA_MODELS,
@@ -60,6 +62,8 @@ export function WorkflowsCanvas(props: {
   const [catalogRead, setCatalogRead] = createSignal(false);
   const [unavailable, setUnavailable] = createSignal<readonly WorkflowMediaUnavailableModel[]>([]);
   const [creditBalance, setCreditBalance] = createSignal<number | null>(null);
+  const [decisionModels, setDecisionModels] = createSignal<readonly DecisionModelOption[]>([]);
+  const [decisionSettings, setDecisionSettings] = createSignal<HostDecisionSettings | null>(null);
   let disposed = false;
   let balanceRequest = 0;
   const readCreditBalance = () => {
@@ -148,6 +152,29 @@ export function WorkflowsCanvas(props: {
     },
   );
   window.addEventListener("focus", readMediaProviders);
+  createEffect(
+    () => props.serverId,
+    (serverId) => {
+      let current = true;
+      setDecisionModels([]);
+      setDecisionSettings(null);
+      if (!serverId) return;
+      void Promise.all([
+        window.openbot.hostAdmin.getDecisionModels(serverId),
+        window.openbot.hostAdmin.getDecisionSettings(serverId),
+      ]).then(
+        ([models, settings]) => {
+          if (!current) return;
+          setDecisionModels(models);
+          setDecisionSettings(settings);
+        },
+        () => undefined,
+      );
+      return () => {
+        current = false;
+      };
+    },
+  );
   onCleanup(() => {
     disposed = true;
     window.removeEventListener("focus", readMediaProviders);
@@ -179,6 +206,12 @@ export function WorkflowsCanvas(props: {
     },
     get channels() {
       return workflows.channels();
+    },
+    get decisionModels() {
+      return decisionModels();
+    },
+    get decisionSettings() {
+      return decisionSettings();
     },
     get imageModels() {
       if (!props.host.mediaSupported()) return [];

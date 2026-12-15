@@ -167,6 +167,19 @@
   min-width: 0;
 }
 
+.wfn-field-pair {
+  display: flex;
+  gap: var(--openbot-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.wfn-field-label {
+  flex: none;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
 .wfn-field-result p {
   max-height: 120px;
   margin: 0;
