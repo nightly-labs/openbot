@@ -2005,7 +2005,14 @@ export class ProviderRuntime implements ProviderPort {
       yield* signIn.ended.pipe(
         Effect.tap((error) =>
           Effect.sync(() => {
-            if (error) this.#emitError(`${provider}_account_sign_in_failed`, error);
+            if (!error) return;
+            const causeCode = signIn.failureCause();
+            this.#emitError(
+              `${provider}_account_sign_in_failed`,
+              error,
+              undefined,
+              causeCode ? { causeCode } : undefined,
+            );
           }),
         ),
         Effect.forkIn(this.#scope),

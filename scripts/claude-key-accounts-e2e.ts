@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { teeLogLines } from "@openbot/logging";
 import { Cause, Effect, Exit, Scope } from "effect";
 import { ProviderAccountStore } from "../src/backend/agent/provider-account-store";
 import { ProviderAccounts, type ProviderAccountsHost } from "../src/backend/agent/provider-accounts";
@@ -185,6 +186,13 @@ interface Report {
   revoked?: { state: string; message: string | null };
   newKey?: { state: string; key: boolean };
   removed?: { accounts: number; key: string | null; rows: string[] | undefined; logout: number };
+  failedSignIn?: {
+    error: string | null;
+    causeCode: string | null;
+    accounts: number;
+    loginStarts: number;
+    logged: string | null;
+  };
   usageReads?: string[];
   checks?: string[];
   legacyKey?: { key: Start["key"]; authToken: Start["authToken"] };
@@ -316,6 +324,27 @@ try {
     logout: (await starts()).slice(seen).filter((start) => start.args[0] === "auth").length,
   };
   assert.deepEqual(report.removed, { accounts: 0, key: null, rows: ["default"], logout: 0 });
+
+  seen = (await starts()).length;
+  const accountLog: string[] = [];
+  const stopAccountLog = teeLogLines(["provider-accounts"], (line) => accountLog.push(line));
+  const failedSignIn = await runCauseEffect(accounts.connect("claude", null, async () => undefined, false));
+  const failedMessage = await Effect.runPromise(failedSignIn.ended);
+  stopAccountLog();
+  const failureLine = accountLog.find((line) => line.includes("A provider account did not sign in."));
+  report.failedSignIn = {
+    error: failedMessage,
+    causeCode: failedSignIn.failureCause() ?? null,
+    accounts: restartedStore.list("claude").length,
+    loginStarts: (await starts()).slice(seen).filter((start) => start.args.join(" ") === "auth login --claudeai")
+      .length,
+    logged: failureLine ?? null,
+  };
+  assert.equal(report.failedSignIn.error, sourceText("error.provider.hostSignInEnded", { provider: "Claude" }));
+  assert.equal(report.failedSignIn.causeCode, "provider_exited");
+  assert.equal(report.failedSignIn.accounts, 0, "the failed new account is removed");
+  assert.equal(report.failedSignIn.loginStarts, 1, "the sign-in started Claude once");
+  assert.ok(failureLine?.includes("Provider login stopped with code 2."), "the log keeps the real reason");
 
   seen = (await starts()).length;
   const legacy = claude.createClient({ executable, version: VERSION }, 5_000, {
