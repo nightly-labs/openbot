@@ -213,7 +213,7 @@ function differenceShape(copy: BillingWallet, truth: BillingWallet, ageMs: numbe
 }
 
 const LEDGER_KINDS = ["grant", "purchase", "transfer", "spend", "expiry"] as const;
-const GRANT_SOURCES = ["license", "code", "welcome"] as const;
+const GRANT_SOURCES = ["license", "code"] as const;
 
 const DIFFERENCE_FACTS_SQL = `SELECT
     (SELECT kind FROM credit_ledger
