@@ -42,9 +42,10 @@ export function isAgentWorking(
 export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Record<string, SidebarAgentState> {
   const states: Record<string, SidebarAgentState> = {};
   for (const agentId of input.agentIds) {
-    const marked = sidebarAgentWait(agentId, input) ?? routineBadge(agentId, input);
+    const working = isAgentWorking(agentId, input.activeTurns, input.queues);
+    const marked = sidebarAgentWait(agentId, input, working) ?? routineBadge(agentId, input);
     if (marked) states[agentId] = marked;
-    else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
+    else if (working) states[agentId] = { kind: "working" };
     else if (input.mutedAgentIds?.has(agentId)) continue;
     else {
       const own = input.unreadReplies[agentId] ?? 0;
@@ -59,22 +60,26 @@ export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Recor
 
 export type SidebarAgentWait = Extract<SidebarAgentState, { kind: "waiting" | "limited" }>;
 
-export function sidebarAgentWait(
+function sidebarAgentWait(
   agentId: string,
   input: Pick<SidebarAgentStatesInput, "pendingPrompts" | "pendingApprovals" | "usageLimits">,
+  working: boolean,
 ): SidebarAgentWait | undefined {
   return (
     waitingState(input.pendingPrompts[agentId], input.pendingApprovals[agentId]) ??
-    limitedState(input.usageLimits, agentId)
+    (working ? undefined : limitedState(input.usageLimits, agentId))
   );
 }
 
 export function sidebarAgentWaits(
-  input: Pick<SidebarAgentStatesInput, "agentIds" | "pendingPrompts" | "pendingApprovals" | "usageLimits">,
+  input: Pick<
+    SidebarAgentStatesInput,
+    "agentIds" | "activeTurns" | "queues" | "pendingPrompts" | "pendingApprovals" | "usageLimits"
+  >,
 ): Record<string, SidebarAgentWait> {
   const waits: Record<string, SidebarAgentWait> = {};
   for (const agentId of input.agentIds) {
-    const wait = sidebarAgentWait(agentId, input);
+    const wait = sidebarAgentWait(agentId, input, isAgentWorking(agentId, input.activeTurns, input.queues));
     if (wait) waits[agentId] = wait;
   }
   return waits;
