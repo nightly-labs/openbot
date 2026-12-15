@@ -733,7 +733,7 @@ function CleanupModelMenu(props: { cleanup: EmailDictationCleanup }) {
         null,
     );
   return (
-    <DropdownMenu.Sub overlap gutter={4}>
+    <DropdownMenu.Sub gutter={4}>
       <DropdownMenu.SubTrigger>
         <span>{t("email.compose.cleanModel")}</span>
         <span class="ui-menu-trailing">{chosen()?.name ?? t("email.compose.cleanModelAuto")}</span>
