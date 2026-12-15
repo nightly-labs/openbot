@@ -395,7 +395,7 @@ Reads that stay on `hostD1` (the main D1), with the reason:
 | --- | --- |
 | `request-auth.ts` (the account sessions, the mobile links and tickets, the devices list) | Sign-in, session and device checks. A new link or session must work at once, and a revoke must act at once. |
 | `remote-control-plane.ts`: session start, session tickets, resume claims, `sessionOpen`, host tickets, `findSignedInSession` (`SIGNED_IN_SESSION_SQL`) | Access decisions. A new host or session must pass its first check, and a removed member must be refused at once. |
-| `remote-control-plane.ts`: `hostCopyRows`, `#hostCopies`, `hostListingRows`, `#hostListings`, `memberHostRows` | They fill and repair the host state object and the list copy, which keep the rows. An old row would stay in the copy. |
+| `remote-control-plane.ts`: `hostCopyRows`, `#hostCopies`, `memberHostRows` | They fill and repair the host state object and the list copy, which keep the rows. An old row would stay in the copy. |
 | `remote-control-plane.ts`: `listHosts`, `listHostsWithTransfers`, `listMembers`, owner transfers | The host and member lists show a write of the same user (a new host, an invite, a removal, a transfer) at once. A 3-minute lag makes read-after-write worse. |
 | `billing-entitlement.ts`, `hosted-billing.ts`, `billing-service.ts` | Plan, storage and member limit decisions, and the billing state after a checkout. |
 | `credit-codes.ts`, `credit-service.ts`, `credit-spending.ts`, the credit media and Google apps credit services | Spend and redeem decisions. |
@@ -606,7 +606,7 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
 | `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
 | `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
-| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `hostCopyRows`, `#hostListings`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
+| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
 | `remote-control-plane.ts` | `incomingOwnerTransfers`, `acceptOwnerTransfer`, `#ownerTransfer`, the transfers of `listHostsWithTransfers` | `remote_owner_transfers`, `remote_hosts` | `users` | The transfer read has no sender columns. `ownerTransferRows` reads the senders in one `users` read and drops a transfer whose sender is gone. No read when there are no transfers. |
 | `remote-control-plane.ts` | `listMembers` | `remote_memberships` | `users` | The memberships, then one `users` read. A membership whose user is gone is dropped, as the inner join did. |
 | `billing-entitlement.ts` | `getServerEntitlement` | `remote_hosts`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The payers read and the payments read run in parallel. `serverEntitlementRows` keeps a subscription when the host exists and the payer is the owner or an accepted transfer sender, or when the payer is the hosted owner. |
@@ -625,10 +625,10 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `hosted-server-service.ts` | `reportActivity` (the read when the lifecycle write changes nothing) | `hosted_servers` | `auth_sessions` | The account session read by token hash, then the server read by `auth_session_id`. |
 | `hosted-site-server.ts`, `billing-entitlement.ts` | `resolveHostedSiteBucket`, `adoptUnlinkedHostedSites` (`entitledServerIds`, which replaces `serverPlanEntitledSql`) | `remote_hosts`, `hosted_servers`, `remote_owner_transfers` | `billing_subscriptions` (main), `server_site_limits`, `hosted_sites` (Apps D1) | Each environment now uses the path that production uses with Apps D1 on: the custom limit on Apps D1, then the server check on the host database. The entitled subscriptions of the user's servers on the main D1, then the accepted transfers on the host database only for a subscription that another user pays. The adopt reads the host first, then writes Apps D1. |
 
-`hostCopyRows` keeps one bookmark for its reads. Its listings (`hostListingRows`) read the hosts in
-one session and the payments in a second session, and keep the newer bookmark of the two. This is
-correct while `hostD1` gives `DB`, which is so in each mode up to `read`. The mode `write` must keep
-one bookmark for each database there, because a main D1 bookmark means nothing to `HOST_DB`.
+`hostCopyRows` keeps one bookmark for its reads. Before 2026-12-15, its listings (`hostListingRows`)
+read the hosts in one session and the payments in a second session, and kept the newer bookmark of
+the two. The host list now reads D1, so the listings are removed. One bookmark is correct while
+`hostD1` gives `DB`, which is so in each mode up to `read`. The mode `write` must keep one bookmark for each database there, because a main D1 bookmark means nothing to `HOST_DB`.
 
 `sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
 is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
@@ -658,7 +658,6 @@ counts when the host reads are on `HOST_DB`, which needs the mode `write`.
 | Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
 | Host list (`listHosts`, `listHostsWithTransfers`) with servers | 1 | 2, + 1 with a pending incoming transfer | 1-2 + 1 |
 | Host list of an account with no server | 1 | 1, + 1 with a pending incoming transfer | 0-1 + 1 |
-| Host list copy listings (`hostCopyRows`, `#hostListings`) | 1 | 2 | 1 + 1 |
 | `getServerEntitlement` (member limits, registration) | 1 | 2, in parallel | 1 + 1 |
 | Credit spend from a user wallet (`spenderAllowed`) | 1 | 2, in parallel | 1 + 1 |
 | Credit spend from a server wallet | 1 | 1 | 0 + 1 |
@@ -1392,8 +1391,7 @@ These read-only reads of `RemoteControlPlane` read `HOST_DB` in `write` mode:
 - The invite list of `listInvites`.
 - The pending transfer read of `pendingOwnerTransfer`. The sender read on `users` stays on the
   main D1.
-- The copied server list (`#copiedHostList`) of `listHosts` when the host state is in `read` mode.
-  `listHosts`, `listHostsWithTransfers` and `listMembers` already read their host rows from
+- `listHosts`, `listHostsWithTransfers` and `listMembers` already read their host rows from
   `HOST_DB`.
 - The route lookup of `routeHost`: first a `HOST_DB` replica, then the `HOST_DB` primary when the
   replica has no row. The route cache stays as before.
@@ -1415,10 +1413,9 @@ database with the same read kind. In `write` mode, a read that uses the request 
 `HOST_DB` request session, which can be a `HOST_DB` replica in a `GET` request. These reads decide
 no write. No read joins a host table with a main-only table.
 
-The owner hosts read of `#ownerHostsChanged` (from `licenseChanged`) decides a write: for each host
-it finds, `#hostChanged` invalidates the host state and can queue a retry. So in `write` mode it
-reads the `HOST_DB` primary with `hostTruthPrimary`, as the other reads that decide a write do.
-Without the option it reads `dependencies.database` as before.
+Before 2026-12-15, `licenseChanged` read the owner hosts to invalidate their host state. No copy
+that a reader uses has license or plan data now, so `licenseChanged` and `planChanged` invalidate
+no host state, and this read is gone.
 
 These reads read only host tables and have their own replica and primary steps. In `write` mode
 they read `HOST_DB`:
@@ -1448,9 +1445,10 @@ no host rows. With the option, each check fails when the result is not the `HOST
 the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary step of
 `routeHost`, `signalHostsHomedElsewhere`, `ingressHome` and `#sessionHostsFor` (through
 `issueSessionTicket`), and the `HOST_DB` primary fallback of `validateResumeClaimsBatch` after the
-replica read of `#truthHosts`. The `licenseChanged` check and the `endSession` check of
-`#sessionHost` run in a `GET` request session and fail when the read goes to the main D1 or to a
-`HOST_DB` replica session. Without the option, the test runs the same functions, sees no statement
+replica read of `#truthHosts`. The `endSession` check of `#sessionHost` runs in a `GET` request
+session and fails when the read goes to the main D1 or to a `HOST_DB` replica session. The
+`licenseChanged` check fails when a database gets an owner hosts read or a host state is
+invalidated. Without the option, the test runs the same functions, sees no statement
 on the host database, and compares the main SQL with `host-d1-write-host-reads.unset.json`.
 `--write-baseline` writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
 
@@ -1698,7 +1696,7 @@ In `write` mode:
   `issueWatchTicket`, `issueSlackRoute`, `validateSlackRoute`, `issueWebhookRoute`,
   `validateWebhookRoute` and the first chat read of `validateTelegramRoute` already used `hosts`
   with the option; `test:host-d1-write-host-reads` checks them with the option set.
-  `#ownerHostsChanged` uses `hostTruthPrimary`. This step only makes the gate set the option. A new
+  This step only makes the gate set the option. A new
   scan of the reads of `remote-control-plane.ts` found two more host reads on the main D1, the host
   lists below.
 - `listHosts` and `listHostsWithTransfers` read the host rows on the `HOST_DB` primary, and the
