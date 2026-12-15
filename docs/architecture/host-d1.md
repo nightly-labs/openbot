@@ -1446,9 +1446,10 @@ no host rows. With the option, each check fails when the result is not the `HOST
 the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary step of
 `routeHost`, `signalHostsHomedElsewhere`, `ingressHome` and `#sessionHostsFor` (through
 `issueSessionTicket`), and the `HOST_DB` primary fallback of `validateResumeClaimsBatch` after the
-replica read of `#truthHosts`. The `licenseChanged` check and the `endSession` check of
-`#sessionHost` run in a `GET` request session and fail when the read goes to the main D1 or to a
-`HOST_DB` replica session. Without the option, the test runs the same functions, sees no statement
+replica read of `#truthHosts`. The `endSession` check of `#sessionHost` runs in a `GET` request
+session and fails when the read goes to the main D1 or to a `HOST_DB` replica session. The
+`licenseChanged` check fails when a database gets an owner hosts read or a host state is
+invalidated. Without the option, the test runs the same functions, sees no statement
 on the host database, and compares the main SQL with `host-d1-write-host-reads.unset.json`.
 `--write-baseline` writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
 
