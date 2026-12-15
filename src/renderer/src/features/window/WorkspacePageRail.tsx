@@ -180,8 +180,11 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         setSkillsMarketplaceOpen(true);
       }}
       onAgents={() => {
+        const agentsShown = windowPage.page() === "agents";
         windowPage.showAgents();
-        if (layout.sidebarClosed()) layout.setSidebarClosed(false);
+        if (layout.narrowWindow()) {
+          if (agentsShown) layout.setNarrowPane((pane) => (pane === "workspace" ? "conversation" : "workspace"));
+        } else if (layout.sidebarClosed()) layout.setSidebarClosed(false);
       }}
       onDashboard={dashboardRailAction()}
       onDashboardWindow={dashboardWindowAction()}

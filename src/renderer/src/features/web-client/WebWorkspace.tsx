@@ -522,7 +522,6 @@ const CONNECTING_STATUS: AgentStatus = {
   fullAccess: true,
 };
 const WEB_APP_INFO: AppInfo = { name: "OpenBot", version: "web", platform: "darwin", variant: "production" };
-const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
@@ -914,14 +913,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (show) setLoadingCover(true);
     },
   );
-  const phoneQuery = window.matchMedia?.(PHONE_QUERY);
-  const [phone, setPhone] = createSignal(phoneQuery?.matches ?? false);
-  onSettled(() => {
-    const update = (event: MediaQueryListEvent) => setPhone(event.matches);
-    phoneQuery?.addEventListener("change", update);
-    return () => phoneQuery?.removeEventListener("change", update);
-  });
-  const compact = () => !phone() && layout.leftPanelCompact();
+  const phone = layout.narrowWindow;
+  const compact = layout.leftPanelCompact;
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
@@ -3663,7 +3656,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
             />
             <WorkspaceFrame
               class="web-app-frame"
-              data-web-mobile-pane={mobilePane()}
+              narrowPane={mobilePane()}
               compact={compact()}
               blockedServer={blockedServer()}
               paywall={paywall}

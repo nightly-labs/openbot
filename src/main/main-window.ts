@@ -52,7 +52,12 @@ import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
 import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
-import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
+import {
+  desktopLayoutZoomFactor,
+  NARROWEST_LAYOUT_WIDTH,
+  onTilingLinuxDesktop,
+  windowMinimumSize,
+} from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
 import {
   hidePanelFromWindowSwitchers,
@@ -318,7 +323,7 @@ export function createMainWindowController({
 
   function createWindow(): BrowserWindow {
     const cursor = screen.getCursorScreenPoint();
-    const minimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
+    const minimumSize = windowMinimumSize({ minWidth: NARROWEST_LAYOUT_WIDTH, minHeight: 480 });
     const bounds = resolveMainWindowBounds(
       currentMainWindowBounds(),
       screen.getAllDisplays().map((display) => display.workArea),
