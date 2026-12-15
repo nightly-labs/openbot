@@ -23,11 +23,10 @@ jobs:
   backlog:
     if: vars.XARDAS_HOME != ''
     runs-on: [xardas]
-    # the workflow token expires after 24 h
     timeout-minutes: 1380
     concurrency: xardas-backlog
     steps:
-      - uses: openbot-hub/xardas@v1
+      - uses: openbot-hub/xardas@dd5262979a11b3bd666b897df328dec8ca24121f # v1
         with:
           command: backlog
           home: ${{ vars.XARDAS_HOME }}
