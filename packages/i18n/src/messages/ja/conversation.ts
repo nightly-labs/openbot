@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "スレッド名",
   "conversation.threads.closeTab": "タブを閉じる",
   "conversation.threads.closeOthers": "他のタブを閉じる",
+  "conversation.threads.closeLeft": "左のタブを閉じる",
   "conversation.threads.closeRight": "右のタブを閉じる",
   "conversation.threads.toSide": "チャットの横に開く",
   "conversation.threads.toChat": "チャットで開く",
