@@ -431,6 +431,17 @@ export const messages = defineMessages("provider", {
   "provider.settings.environmentDiscard": "Discard",
   "provider.settings.environmentSave": "Save",
   "provider.settings.environmentLoadFailed": "Could not load the variables of {name}.",
+  "provider.settings.pool": "Account pool",
+  "provider.settings.teamClaude": "TeamClaude proxy",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude shares Claude requests across more than one Claude subscription. Enter the address and the key of your proxy. The usage panel then shows the usage of each account in the pool.",
+  "provider.settings.teamClaudeOn":
+    "On. {name} sends its requests to {address}. The usage panel shows each account in the pool.",
+  "provider.settings.teamClaudeAddress": "Proxy address",
+  "provider.settings.teamClaudeKey": "Proxy key",
+  "provider.settings.teamClaudeAddressInvalid": "Enter an address that starts with http:// or https://.",
+  "provider.settings.teamClaudeRemove": "Turn off",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Models",
   "provider.settings.modelsDescription": {
     one: "{shown} of {count} model shows in the model picker.",

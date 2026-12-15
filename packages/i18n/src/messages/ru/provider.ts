@@ -397,6 +397,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "Отменить",
   "provider.settings.environmentSave": "Сохранить",
   "provider.settings.environmentLoadFailed": "Не удалось загрузить переменные {name}.",
+  "provider.settings.pool": "Пул аккаунтов",
+  "provider.settings.teamClaude": "Прокси TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude распределяет запросы к Claude между несколькими подписками Claude. Введите адрес и ключ вашего прокси. Тогда панель использования покажет расход каждого аккаунта в пуле.",
+  "provider.settings.teamClaudeOn":
+    "Включено. {name} отправляет запросы на {address}. Панель использования показывает каждый аккаунт в пуле.",
+  "provider.settings.teamClaudeAddress": "Адрес прокси",
+  "provider.settings.teamClaudeKey": "Ключ прокси",
+  "provider.settings.teamClaudeAddressInvalid": "Введите адрес, который начинается с http:// или https://.",
+  "provider.settings.teamClaudeRemove": "Выключить",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Модели",
   "provider.settings.modelsDescription": {
     one: "{shown} из {count} модели видно в выборе модели.",

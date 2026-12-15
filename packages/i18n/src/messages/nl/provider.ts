@@ -418,6 +418,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "Verwerpen",
   "provider.settings.environmentSave": "Opslaan",
   "provider.settings.environmentLoadFailed": "Kan de variabelen van {name} niet laden.",
+  "provider.settings.pool": "Accountpool",
+  "provider.settings.teamClaude": "TeamClaude-proxy",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude verdeelt Claude-verzoeken over meer dan één Claude-abonnement. Vul het adres en de sleutel van je proxy in. Het gebruikspaneel toont dan het gebruik van elk account in de pool.",
+  "provider.settings.teamClaudeOn":
+    "Aan. {name} stuurt zijn verzoeken naar {address}. Het gebruikspaneel toont elk account in de pool.",
+  "provider.settings.teamClaudeAddress": "Proxyadres",
+  "provider.settings.teamClaudeKey": "Proxysleutel",
+  "provider.settings.teamClaudeAddressInvalid": "Vul een adres in dat begint met http:// of https://.",
+  "provider.settings.teamClaudeRemove": "Uitzetten",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Modellen",
   "provider.settings.modelsDescription": {
     one: "{shown} van {count} model staat in de modelkiezer.",

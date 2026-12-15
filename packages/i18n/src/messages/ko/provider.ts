@@ -411,6 +411,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "취소",
   "provider.settings.environmentSave": "저장",
   "provider.settings.environmentLoadFailed": "{name}의 변수를 불러올 수 없었어요.",
+  "provider.settings.pool": "계정 풀",
+  "provider.settings.teamClaude": "TeamClaude 프록시",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude는 Claude 요청을 여러 Claude 구독에 나누어 보냅니다. 프록시 주소와 키를 입력하세요. 그러면 사용량 패널에 풀의 각 계정 사용량이 표시됩니다.",
+  "provider.settings.teamClaudeOn":
+    "켜짐. {name}이(가) {address}(으)로 요청을 보냅니다. 사용량 패널에 풀의 각 계정이 표시됩니다.",
+  "provider.settings.teamClaudeAddress": "프록시 주소",
+  "provider.settings.teamClaudeKey": "프록시 키",
+  "provider.settings.teamClaudeAddressInvalid": "http:// 또는 https://로 시작하는 주소를 입력하세요.",
+  "provider.settings.teamClaudeRemove": "끄기",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "모델",
   "provider.settings.modelsDescription": { other: "모델 {count}개 중 {shown}개가 모델 선택에 보여요." },
   "provider.settings.modelsSearch": "모델 검색",

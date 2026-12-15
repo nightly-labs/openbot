@@ -383,6 +383,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "Descartar",
   "provider.settings.environmentSave": "Guardar",
   "provider.settings.environmentLoadFailed": "No se pudieron cargar las variables de {name}.",
+  "provider.settings.pool": "Grupo de cuentas",
+  "provider.settings.teamClaude": "Proxy de TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude reparte las solicitudes de Claude entre más de una suscripción de Claude. Introduce la dirección y la clave de tu proxy. El panel de uso mostrará el uso de cada cuenta del grupo.",
+  "provider.settings.teamClaudeOn":
+    "Activado. {name} envía sus solicitudes a {address}. El panel de uso muestra cada cuenta del grupo.",
+  "provider.settings.teamClaudeAddress": "Dirección del proxy",
+  "provider.settings.teamClaudeKey": "Clave del proxy",
+  "provider.settings.teamClaudeAddressInvalid": "Introduce una dirección que empiece por http:// o https://.",
+  "provider.settings.teamClaudeRemove": "Desactivar",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Modelos",
   "provider.settings.modelsDescription": {
     one: "{shown} de {count} modelo aparece en el selector de modelos.",

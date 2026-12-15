@@ -432,6 +432,16 @@ export const messages = {
   "provider.settings.environmentDiscard": "ביטול",
   "provider.settings.environmentSave": "שמירה",
   "provider.settings.environmentLoadFailed": "לא ניתן לטעון את המשתנים של {name}.",
+  "provider.settings.pool": "מאגר חשבונות",
+  "provider.settings.teamClaude": "פרוקסי TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "‏TeamClaude מחלק את הבקשות ל-Claude בין יותר ממינוי Claude אחד. יש להזין את הכתובת והמפתח של הפרוקסי. לוח השימוש יציג אז את השימוש של כל חשבון במאגר.",
+  "provider.settings.teamClaudeOn": "פעיל. {name} שולח את הבקשות שלו אל {address}. לוח השימוש מציג כל חשבון במאגר.",
+  "provider.settings.teamClaudeAddress": "כתובת הפרוקסי",
+  "provider.settings.teamClaudeKey": "מפתח הפרוקסי",
+  "provider.settings.teamClaudeAddressInvalid": "יש להזין כתובת שמתחילה ב-http://‎ או https://‎.",
+  "provider.settings.teamClaudeRemove": "כיבוי",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "מודלים",
   "provider.settings.modelsDescription": {
     one: "{shown} מתוך מודל אחד מוצג בבורר המודלים.",

@@ -380,6 +380,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "破棄",
   "provider.settings.environmentSave": "保存",
   "provider.settings.environmentLoadFailed": "{name} の変数を読み込めませんでした。",
+  "provider.settings.pool": "アカウントプール",
+  "provider.settings.teamClaude": "TeamClaude プロキシ",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude は Claude へのリクエストを複数の Claude サブスクリプションに分散します。プロキシのアドレスとキーを入力してください。使用状況パネルにプール内の各アカウントの使用状況が表示されます。",
+  "provider.settings.teamClaudeOn":
+    "オン。{name} は {address} にリクエストを送信します。使用状況パネルにプール内の各アカウントが表示されます。",
+  "provider.settings.teamClaudeAddress": "プロキシのアドレス",
+  "provider.settings.teamClaudeKey": "プロキシのキー",
+  "provider.settings.teamClaudeAddressInvalid": "http:// または https:// で始まるアドレスを入力してください。",
+  "provider.settings.teamClaudeRemove": "オフにする",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "モデル",
   "provider.settings.modelsDescription": { other: "{count} 件中 {shown} 件のモデルがモデル選択に表示されます。" },
   "provider.settings.modelsSearch": "モデルを検索",

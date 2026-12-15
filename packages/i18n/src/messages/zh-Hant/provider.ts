@@ -415,6 +415,16 @@ export const messages = {
   "provider.settings.environmentDiscard": "放棄",
   "provider.settings.environmentSave": "儲存",
   "provider.settings.environmentLoadFailed": "無法載入 {name} 的變數。",
+  "provider.settings.pool": "帳號池",
+  "provider.settings.teamClaude": "TeamClaude 代理",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude 會把 Claude 請求分配到多個 Claude 訂閱。請輸入代理的地址和金鑰。之後用量面板會顯示池中每個帳號的用量。",
+  "provider.settings.teamClaudeOn": "已開啟。{name} 會把請求傳送到 {address}。用量面板會顯示池中的每個帳號。",
+  "provider.settings.teamClaudeAddress": "代理地址",
+  "provider.settings.teamClaudeKey": "代理金鑰",
+  "provider.settings.teamClaudeAddressInvalid": "請輸入以 http:// 或 https:// 開頭的地址。",
+  "provider.settings.teamClaudeRemove": "關閉",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "模型",
   "provider.settings.modelsDescription": {
     one: "{count} 個模型中有 {shown} 個顯示在模型選擇器中。",

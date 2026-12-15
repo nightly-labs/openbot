@@ -414,6 +414,16 @@ export const messages = {
   "provider.settings.environmentDiscard": "ทิ้ง",
   "provider.settings.environmentSave": "บันทึก",
   "provider.settings.environmentLoadFailed": "โหลดตัวแปรของ {name} ไม่สำเร็จ",
+  "provider.settings.pool": "กลุ่มบัญชี",
+  "provider.settings.teamClaude": "พร็อกซี TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude กระจายคำขอไปยัง Claude ผ่านการสมัครใช้งาน Claude มากกว่าหนึ่งรายการ ป้อนที่อยู่และคีย์ของพร็อกซี จากนั้นแผงการใช้งานจะแสดงการใช้งานของแต่ละบัญชีในกลุ่ม",
+  "provider.settings.teamClaudeOn": "เปิดอยู่ {name} ส่งคำขอไปที่ {address} แผงการใช้งานแสดงแต่ละบัญชีในกลุ่ม",
+  "provider.settings.teamClaudeAddress": "ที่อยู่พร็อกซี",
+  "provider.settings.teamClaudeKey": "คีย์พร็อกซี",
+  "provider.settings.teamClaudeAddressInvalid": "ป้อนที่อยู่ที่ขึ้นต้นด้วย http:// หรือ https://",
+  "provider.settings.teamClaudeRemove": "ปิด",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "โมเดล",
   "provider.settings.modelsDescription": {
     other: "{shown} จาก {count} โมเดลแสดงในตัวเลือกโมเดล",

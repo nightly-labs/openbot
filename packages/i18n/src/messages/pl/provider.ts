@@ -402,6 +402,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "Odrzuć",
   "provider.settings.environmentSave": "Zapisz",
   "provider.settings.environmentLoadFailed": "Nie udało się wczytać zmiennych {name}.",
+  "provider.settings.pool": "Pula kont",
+  "provider.settings.teamClaude": "Proxy TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude rozdziela zapytania do Claude na więcej niż jedną subskrypcję Claude. Wpisz adres i klucz swojego proxy. Panel użycia pokaże wtedy użycie każdego konta w puli.",
+  "provider.settings.teamClaudeOn":
+    "Włączone. {name} wysyła zapytania do {address}. Panel użycia pokazuje każde konto w puli.",
+  "provider.settings.teamClaudeAddress": "Adres proxy",
+  "provider.settings.teamClaudeKey": "Klucz proxy",
+  "provider.settings.teamClaudeAddressInvalid": "Wpisz adres, który zaczyna się od http:// lub https://.",
+  "provider.settings.teamClaudeRemove": "Wyłącz",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Modele",
   "provider.settings.modelsDescription": {
     one: "{shown} z {count} modelu jest w wyborze modelu.",

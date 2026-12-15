@@ -388,6 +388,17 @@ export const messages = {
   "provider.settings.environmentDiscard": "Vazgeç",
   "provider.settings.environmentSave": "Kaydet",
   "provider.settings.environmentLoadFailed": "{name} değişkenleri yüklenemedi.",
+  "provider.settings.pool": "Hesap havuzu",
+  "provider.settings.teamClaude": "TeamClaude proxy’si",
+  "provider.settings.teamClaudeDescription":
+    "TeamClaude, Claude isteklerini birden fazla Claude aboneliğine dağıtır. Proxy’nizin adresini ve anahtarını girin. Kullanım paneli bundan sonra havuzdaki her hesabın kullanımını gösterir.",
+  "provider.settings.teamClaudeOn":
+    "Açık. {name} isteklerini {address} adresine gönderir. Kullanım paneli havuzdaki her hesabı gösterir.",
+  "provider.settings.teamClaudeAddress": "Proxy adresi",
+  "provider.settings.teamClaudeKey": "Proxy anahtarı",
+  "provider.settings.teamClaudeAddressInvalid": "http:// veya https:// ile başlayan bir adres girin.",
+  "provider.settings.teamClaudeRemove": "Kapat",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "Modeller",
   "provider.settings.modelsDescription": {
     one: "{count} modelden {shown} tanesi model seçicide görünür.",

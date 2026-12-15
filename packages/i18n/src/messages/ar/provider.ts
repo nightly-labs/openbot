@@ -467,6 +467,16 @@ export const messages = {
   "provider.settings.environmentDiscard": "تجاهل",
   "provider.settings.environmentSave": "حفظ",
   "provider.settings.environmentLoadFailed": "تعذّر تحميل متغيرات {name}.",
+  "provider.settings.pool": "مجموعة الحسابات",
+  "provider.settings.teamClaude": "وكيل TeamClaude",
+  "provider.settings.teamClaudeDescription":
+    "يوزّع TeamClaude طلبات Claude على أكثر من اشتراك في Claude. أدخل عنوان الوكيل ومفتاحه. ستعرض لوحة الاستخدام بعد ذلك استخدام كل حساب في المجموعة.",
+  "provider.settings.teamClaudeOn": "مفعّل. يرسل {name} طلباته إلى {address}. تعرض لوحة الاستخدام كل حساب في المجموعة.",
+  "provider.settings.teamClaudeAddress": "عنوان الوكيل",
+  "provider.settings.teamClaudeKey": "مفتاح الوكيل",
+  "provider.settings.teamClaudeAddressInvalid": "أدخل عنوانًا يبدأ بـ http://‎ أو https://‎.",
+  "provider.settings.teamClaudeRemove": "إيقاف",
+  "provider.settings.teamClaudeAddressPlaceholder": "http://127.0.0.1:3456",
   "provider.settings.models": "النماذج",
   "provider.settings.modelsDescription": {
     zero: "لا تتوفر نماذج لعرضها في منتقي النماذج.",

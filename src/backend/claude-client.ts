@@ -186,6 +186,7 @@ import {
 } from "./provider-client-effects";
 import type { ReadProviderHistory } from "./provider-history";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { readTeamClaudeUsage } from "./teamclaude-usage";
 
 const execFileAsync = promisify(execFile);
 const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -1605,6 +1606,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     model: string | null,
     timeoutMs: number,
   ): Effect.fn.Return<AccountRateLimitsReadResult, ProviderClientOperationError, Scope.Scope> {
+    const pooled = yield* this.#readPooledUsageEffect(model);
+    if (pooled) return pooled;
     const options = yield* this.#probeOptionsEffect();
     const input = new AsyncMessageQueue();
     const claudeQuery = yield* providerSync(() =>
@@ -1639,6 +1642,26 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ),
     );
   }, Effect.scoped);
+
+  readonly #readPooledUsageEffect = Effect.fn("ClaudeAgentClient.readPooledUsage")(function* (
+    this: ClaudeAgentClient,
+    model: string | null,
+  ) {
+    const settings = yield* readClaudeSettingsFile(join(this.#configDirectory(), "settings.json"));
+    const settingsEnvironment = isDynamicRecord(settings.env)
+      ? Object.fromEntries(
+          Object.entries(settings.env).filter((entry): entry is [string, string] => isString(entry[1])),
+        )
+      : {};
+    const environment = { ...claudeEnvironment(this.#cli), ...settingsEnvironment, ...this.#environment(false) };
+    const baseUrl = environment.ANTHROPIC_BASE_URL;
+    if (!baseUrl || !customClaudeApiHost(baseUrl)) return null;
+    return yield* readTeamClaudeUsage(
+      baseUrl,
+      environment.ANTHROPIC_API_KEY || environment.ANTHROPIC_AUTH_TOKEN || null,
+      model,
+    );
+  });
 
   readonly #readAccountEffect = Effect.fn("ClaudeAgentClient.readAccount")(function* (
     this: ClaudeAgentClient,
