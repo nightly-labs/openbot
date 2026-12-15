@@ -144,9 +144,7 @@ function literal(value: string | number, pattern?: RegExp): string {
   return `'${value}'`;
 }
 
-const statementSchema = z.array(
-  z.object({ results: z.array(z.record(z.string(), z.unknown())), meta: z.object({ changes: z.number() }).partial() }),
-);
+const statementSchema = z.array(z.object({ results: z.array(z.record(z.string(), z.unknown())) }));
 
 const wranglerErrorSchema = z.object({
   error: z.object({ text: z.string(), notes: z.array(z.object({ text: z.string() })).default([]) }),
