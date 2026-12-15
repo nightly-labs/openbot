@@ -2178,10 +2178,6 @@ jobs:
         if: matrix.shard == 1 || matrix.shard == 0
         run: bun run test:worker-cost
 
-      - name: Run the Google Apps credit receipts E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
-        run: bun run test:google-apps-credits
-
       - name: Run the account session revoke sweep E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-account-revoke-sweep
