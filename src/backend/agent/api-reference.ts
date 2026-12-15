@@ -60,7 +60,7 @@ const loadSource = Effect.fn("ApiReference.loadSource")(function* (
   const response = yield* Effect.tryPromise({
     try: () =>
       fetcher(url, {
-        headers: metadata ? { Accept: "application/vnd.npm.install-v1+json" } : undefined,
+        ...(metadata ? { headers: { Accept: "application/vnd.npm.install-v1+json" } } : {}),
         redirect: "error",
         credentials: "omit",
         signal: controller.signal,
