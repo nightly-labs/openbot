@@ -2949,7 +2949,8 @@ export class HostedServerService {
     const first = yield* hostedCall(() =>
       dependencies.hosts
         .prepare(
-          `UPDATE hosted_servers SET start_requested_at = ?, checkout_session_id = NULL
+          `UPDATE hosted_servers SET start_requested_at = ?,
+           checkout_session_id = CASE WHEN configuration IS NULL THEN checkout_session_id ELSE NULL END
          WHERE server_id = ? AND start_requested_at IS NULL AND observed_state = 'awaiting_payment'
            AND operator_host IS NULL`,
         )
