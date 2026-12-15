@@ -1512,7 +1512,7 @@ export const messages = {
     "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
   "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
   "mobile.server.providers.promptSuggestionsHint":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "mobile.server.providers.compactWindow": "Kompaktuj czaty przy",
   "mobile.server.providers.compactWindowHint":

@@ -1291,7 +1291,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
   "mobile.server.providers.promptSuggestions": "建議下一條訊息",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
+    "助手回覆後，輸入框可能會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "mobile.server.providers.compactWindow": "壓縮聊天的大小",
   "mobile.server.providers.compactWindowHint":

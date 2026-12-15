@@ -1712,7 +1712,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
   "mobile.server.providers.promptSuggestions": "اقتراح الرسالة التالية",
   "mobile.server.providers.promptSuggestionsHint":
-    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":

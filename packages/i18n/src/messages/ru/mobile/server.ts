@@ -1503,7 +1503,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":

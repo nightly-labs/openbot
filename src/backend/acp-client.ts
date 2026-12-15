@@ -446,6 +446,7 @@ interface AcpThread {
   relays: Effect.Effect<void>;
   relayed: RelayedMcpServers;
   activeTurn: AcpTurn | null;
+  lastTurnId: string | null;
   needsResume: boolean;
   abandonedTurn: boolean;
   openPrompts: number;
@@ -545,6 +546,18 @@ export const OPENBOT_ACP_CLIENT_CAPABILITIES = {
   session: { configOptions: { boolean: {} } },
 } as const;
 
+const PROMPT_SUGGESTIONS_UPDATE = "prompt_suggestions_update";
+
+function promptSuggestionText(update: DynamicRecord | null): string | null {
+  for (const suggestion of getArray(update, "suggestions")) {
+    const blocks = getArray(suggestion, "prompt");
+    if (!blocks.every((block) => getString(block, "type") === "text")) continue;
+    const text = blocks.map((block) => getString(block, "text") ?? "").join("");
+    if (text.trim()) return text;
+  }
+  return null;
+}
+
 export const OPENBOT_ACP_CLIENT_INFO = { name: "openbot", title: "OpenBot", version: "0.1.0" } as const;
 
 const START_MODELS_PARAM = "openbotStartModels";
@@ -591,6 +604,7 @@ export interface AcpSavedSignInCheck {
 
 export interface AcpProviderOptions {
   provider: AgentProvider;
+  promptSuggestions?: (() => boolean) | undefined;
   history?: AcpHistoryPersistence | undefined;
   label?: string;
   flavor: AcpFlavor;
@@ -811,7 +825,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       launchProcess: this.options.launchProcess,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
-      peek: (message) => this.#peekMessage(message, permissionRequests),
+      consume: (message) => this.#consumeMessage(message, permissionRequests),
       diagnostic: (message, origin) => {
         const failedSession = this.options.flavor.sdkHarness?.failedSession(message);
         const failedTurn = failedSession ? this.#threads.get(failedSession)?.activeTurn : undefined;
@@ -1788,14 +1802,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initializeConnection(
     connection: ClientSideConnection,
   ): Effect.Effect<InitializeResponse, ProviderClientOperationError> {
+    const capabilities = this.options.promptSuggestions?.()
+      ? {
+          ...OPENBOT_ACP_CLIENT_CAPABILITIES,
+          session: { ...OPENBOT_ACP_CLIENT_CAPABILITIES.session, promptSuggestions: {} },
+        }
+      : OPENBOT_ACP_CLIENT_CAPABILITIES;
     return providerCall(() =>
       connection.initialize({
         protocolVersion: 1,
         clientCapabilities: this.#flavor.childSessionUpdates
-          ? { ...OPENBOT_ACP_CLIENT_CAPABILITIES, _meta: { [OPENCODE_CHILD_SESSION_UPDATES]: true } }
+          ? { ...capabilities, _meta: { [OPENCODE_CHILD_SESSION_UPDATES]: true } }
           : this.#flavor.clientMeta
-            ? { ...OPENBOT_ACP_CLIENT_CAPABILITIES, _meta: this.#flavor.clientMeta }
-            : OPENBOT_ACP_CLIENT_CAPABILITIES,
+            ? { ...capabilities, _meta: this.#flavor.clientMeta }
+            : capabilities,
         clientInfo: this.#flavor.clientInfo ?? OPENBOT_ACP_CLIENT_INFO,
       }),
     );
@@ -2341,6 +2361,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               relays: closeRelays ?? Effect.void,
               relayed: relayedServers,
               activeTurn: null,
+              lastTurnId: null,
               needsResume: false,
               abandonedTurn: false,
               openPrompts: 0,
@@ -3047,6 +3068,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       beforeWakeEcho: wake ? [] : null,
     };
     thread.activeTurn = turn;
+    thread.lastTurnId = turn.id;
     this.#threads.holdForTurn(thread);
     this.#showCommandWait(thread, false);
     this.emit("notification", {
@@ -3967,16 +3989,33 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return true;
   }
 
-  #peekMessage(message: unknown, permissionRequests: PermissionRequestCalls): void {
-    if (!isRecord(message) || typeof message.method !== "string" || !isRecord(message.params)) return;
+  #consumeMessage(message: unknown, permissionRequests: PermissionRequestCalls): boolean {
+    if (!isRecord(message) || typeof message.method !== "string" || !isRecord(message.params)) return false;
+    if (message.method === CLIENT_METHODS.session_update && this.#promptSuggestionUpdate(message.params)) return true;
     if (message.method === CLIENT_METHODS.session_request_permission)
       this.#notePermissionRequest(permissionRequests, message.id, message.params);
     if (message.method === PROTOCOL_METHODS.cancel_request)
       this.#permissionRequestCancelled(permissionRequests, message.params.requestId);
     const event = this.#flavor.replyEvent?.(message.method, message.params);
     const turn = event ? this.#threads.get(event.sessionId)?.activeTurn : undefined;
-    if (!event || !turn || turn.completing || turn.stopped) return;
+    if (!event || !turn || turn.completing || turn.stopped) return false;
     turn.eventReplies.push({ reply: event.reply, failure: event.failure });
+    return false;
+  }
+
+  #promptSuggestionUpdate(params: DynamicRecord): boolean {
+    const update = getRecord(params, "update");
+    if (getString(update, "sessionUpdate") !== PROMPT_SUGGESTIONS_UPDATE) return false;
+    const sessionId = getString(params, "sessionId");
+    const thread = sessionId ? this.#threads.get(sessionId) : undefined;
+    const turnId = thread?.activeTurn?.id ?? thread?.lastTurnId;
+    const text = promptSuggestionText(update);
+    if (thread && turnId && text)
+      this.emit("notification", {
+        method: "openbot/prompt-suggestion",
+        params: { threadId: thread.id, turnId, text },
+      });
+    return true;
   }
 
   #notePermissionRequest(permissionRequests: PermissionRequestCalls, id: unknown, params: DynamicRecord): void {

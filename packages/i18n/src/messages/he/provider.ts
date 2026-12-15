@@ -385,7 +385,7 @@ export const messages = {
   "provider.settings.suggestions": "הצעות",
   "provider.settings.promptSuggestions": "הצעה להודעה הבאה",
   "provider.settings.promptSuggestionsDescription":
-    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. לחצו על Tab כדי להשתמש בה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+    "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. לחצו על Tab כדי להשתמש בה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
   "provider.settings.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "provider.settings.voice": "קול",
   "provider.settings.voiceAudio": "שליחת קול כשמע",

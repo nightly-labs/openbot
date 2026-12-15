@@ -341,7 +341,7 @@ export const messages = {
   "provider.settings.suggestions": "Öneriler",
   "provider.settings.promptSuggestions": "Sonraki mesajı öner",
   "provider.settings.promptSuggestionsDescription":
-    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
+    "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
   "provider.settings.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "provider.settings.voice": "Ses",
   "provider.settings.voiceAudio": "Sesi ses kaydı olarak gönder",

@@ -1661,6 +1661,14 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/pi-empty-answer-e2e.ts
 
+      - name: Check the suggested next message of Pi agents
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun scripts/pi-prompt-suggestion-e2e.ts
+
+      - name: Check the suggested next message of ACP agents
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/acp-prompt-suggestion-e2e.ts
+
       - name: Run the Pi idle release E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
@@ -1746,6 +1754,8 @@ jobs:
             .openbot-build/pi-steer-e2e/
             .openbot-build/pi-step-note-e2e/
             .openbot-build/pi-empty-answer-e2e/
+            .openbot-build/pi-prompt-suggestion-e2e/
+            .openbot-build/acp-prompt-suggestion-e2e/
             .openbot-build/pi-idle-release-e2e/
             .openbot-build/muse-instructions-once-e2e/
             .openbot-build/provider-conformance-e2e/

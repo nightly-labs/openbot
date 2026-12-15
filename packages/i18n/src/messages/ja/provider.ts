@@ -333,7 +333,7 @@ export const messages = {
   "provider.settings.suggestions": "提案",
   "provider.settings.promptSuggestions": "次のメッセージを提案",
   "provider.settings.promptSuggestionsDescription":
-    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
   "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "provider.settings.voice": "音声",
   "provider.settings.voiceAudio": "音声をオーディオで送信",

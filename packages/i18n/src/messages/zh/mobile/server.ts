@@ -1289,7 +1289,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
   "mobile.server.providers.promptSuggestions": "建议下一条消息",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
+    "助手回复后，输入框可能会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":

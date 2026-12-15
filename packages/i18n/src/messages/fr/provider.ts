@@ -335,7 +335,7 @@ export const messages = {
   "provider.settings.suggestions": "Suggestions",
   "provider.settings.promptSuggestions": "Suggérer le message suivant",
   "provider.settings.promptSuggestionsDescription":
-    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Appuyez sur Tab pour l’utiliser. Chaque suggestion utilise une courte requête de modèle en plus.",
+    "Après la réponse d’un agent, la zone de saisie peut proposer un message suivant. Appuyez sur Tab pour l’utiliser. Chaque suggestion utilise une courte requête de modèle en plus.",
   "provider.settings.promptSuggestionsLoadFailed": "Impossible de charger le réglage des suggestions de ce serveur.",
   "provider.settings.voice": "Voix",
   "provider.settings.voiceAudio": "Envoyer la voix en audio",

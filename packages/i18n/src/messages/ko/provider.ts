@@ -364,7 +364,7 @@ export const messages = {
   "provider.settings.suggestions": "제안",
   "provider.settings.promptSuggestions": "다음 메시지 제안",
   "provider.settings.promptSuggestionsDescription":
-    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+    "에이전트가 답한 뒤 입력창에 다음 메시지 제안이 표시될 수 있습니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
   "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "provider.settings.voice": "음성",
   "provider.settings.voiceAudio": "음성을 오디오로 보내기",
