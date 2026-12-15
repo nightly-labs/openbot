@@ -35,6 +35,7 @@ const MAX_SCREENSHOT_WINDOWS = 32;
 const COMPUTER_USE_SESSION_IDLE_MS = 60_000;
 
 const SESSION_END_TIMEOUT_MS = 2_000;
+const TYPING_WAIT_MAX_MS = 30_000;
 
 const MAX_ELEMENT_SNAPSHOTS = 64;
 
@@ -88,6 +89,11 @@ interface AgentTap {
   pointer: ObservedPointer | null;
   lastCallAt: number | null;
   stoppedThreadIds: Set<string>;
+}
+
+interface TypingWaiter {
+  agent: AgentTap | null;
+  resume: () => void;
 }
 
 function isStopped(agent: AgentTap | null): boolean {
@@ -616,7 +622,7 @@ export class CuaDriverActionTap {
   readonly #foregroundInput: boolean;
   #deliveryModeTools: ReadonlySet<string> = new Set();
   #typing = false;
-  readonly #typingWaiters: Array<() => void> = [];
+  readonly #typingWaiters: TypingWaiter[] = [];
   readonly #snapshots = new Map<string, ElementSnapshot>();
   readonly #elementReads = new CuaDriverDaemonClient(() => this.#upstream, ELEMENT_READ_SESSION_ID);
   #elementWanted: { agent: AgentTap | null; element: ElementTarget; snapshot: ElementSnapshot } | null = null;
@@ -694,6 +700,10 @@ export class CuaDriverActionTap {
     const sessionIds = [...agent.sessionIds];
     agent.sessionIds.clear();
     for (const sessionId of sessionIds) agent.endedSessionIds.add(sessionId);
+    for (const waiter of this.#typingWaiters.filter((waiting) => waiting.agent === agent)) {
+      this.#stopWaitingToType(waiter.resume);
+      waiter.resume();
+    }
     this.#forgetActivity(agent);
     this.#announceSessions();
     yield* this.#endDriverSessions(upstream, sessionIds);
@@ -906,6 +916,12 @@ export class CuaDriverActionTap {
     );
     const queue: RequestPiece[] = [];
     let waitingToType: (() => void) | null = null;
+    let typingWait: ReturnType<typeof setTimeout> | null = null;
+    let skipTypingLock = false;
+    const stopTypingWait = () => {
+      if (typingWait) clearTimeout(typingWait);
+      typingWait = null;
+    };
     const end = () => {
       for (const call of answers.takeUnanswered()) {
         this.#logUnanswered(call.tool, this.#now() - call.at);
@@ -913,6 +929,7 @@ export class CuaDriverActionTap {
       }
       if (waitingToType) this.#stopWaitingToType(waitingToType);
       waitingToType = null;
+      stopTypingWait();
       queue.length = 0;
       this.#sockets.delete(client);
       this.#sockets.delete(daemon);
@@ -958,8 +975,16 @@ export class CuaDriverActionTap {
       if (tool !== null) for (const listener of this.#toolCallListeners) listener();
     };
     const resumeTyping = () => {
+      stopTypingWait();
       waitingToType = null;
       drain();
+    };
+    const typeWithoutLock = () => {
+      typingWait = null;
+      if (!waitingToType) return;
+      this.#stopWaitingToType(waitingToType);
+      skipTypingLock = true;
+      resumeTyping();
     };
     const drain = () => {
       while (waitingToType === null) {
@@ -972,12 +997,15 @@ export class CuaDriverActionTap {
         } else {
           const at = this.#now();
           const request = readRequest(piece.text, at, (windowId) => this.#screenshotWidth(windowId));
-          const types = request.typesText && !isStopped(agent);
-          if (types && !this.#startTyping(resumeTyping)) {
+          const locks = request.typesText && !isStopped(agent) && !skipTypingLock;
+          if (locks && !this.#startTyping(agent, resumeTyping)) {
             waitingToType = resumeTyping;
+            typingWait = setTimeout(typeWithoutLock, TYPING_WAIT_MAX_MS);
+            typingWait.unref?.();
             return;
           }
-          send(piece.text, at, request, types ? this.#typingSettler() : undefined);
+          skipTypingLock = false;
+          send(piece.text, at, request, locks ? this.#typingSettler() : undefined);
         }
         queue.shift();
       }
@@ -1084,17 +1112,17 @@ export class CuaDriverActionTap {
     this.#pointerAgent = agent;
   }
 
-  #startTyping(resume: () => void): boolean {
+  #startTyping(agent: AgentTap | null, resume: () => void): boolean {
     if (!this.#typing) {
       this.#typing = true;
       return true;
     }
-    this.#typingWaiters.push(resume);
+    this.#typingWaiters.push({ agent, resume });
     return false;
   }
 
   #stopWaitingToType(resume: () => void): void {
-    const at = this.#typingWaiters.indexOf(resume);
+    const at = this.#typingWaiters.findIndex((waiter) => waiter.resume === resume);
     if (at >= 0) this.#typingWaiters.splice(at, 1);
   }
 
@@ -1104,7 +1132,7 @@ export class CuaDriverActionTap {
       if (settled) return;
       settled = true;
       this.#typing = false;
-      this.#typingWaiters.shift()?.();
+      this.#typingWaiters.shift()?.resume();
     };
   }
 

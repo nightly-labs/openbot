@@ -242,7 +242,8 @@ window that covers the target. The agent instructions tell the agent to work on 
 background and not to call `bring_to_front` or `set_window_frame` or use `delivery_mode foreground`
 unless the task or a rule needs it. Element actions also reach covered and minimized windows.
 
-The highlight controller sends the placements to an overlay only when they change. It reads
+The highlight controller sends the placements to an overlay when they change, and again each second
+(`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
 `list_windows` every 33 ms while the placements change, and every 100 ms after 1 s with no change. Each
 tool call of an agent wakes it at once, so a click does not wait for the slower poll.
 `scripts/computer-use-cursor-motion-e2e.ts` measures these rules on the `AgentCursorMotion` story,
@@ -255,7 +256,9 @@ then try again. A `type_text` that names only an `element_token` has no pid in t
 tap sends all `type_text` calls, also those in `run_steps`, one at a time across the agents. A
 `type_text` waits until the previous one has its answer, then the tap sends it. The calls after it on
 the same connection wait with it, so their order stays the same. Typing takes about 1 s, so the wait
-is short. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
+is short. A wait ends after 30 s (`TYPING_WAIT_MAX_MS`): then the tap sends the call, and the driver can
+refuse it with `input_busy` as before. When the agent that waits is stopped, its call gets the stopped
+answer at once. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
 two agents into two TextEdit documents at the same time, through the tap and straight to the driver.
 
 The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
@@ -378,8 +381,9 @@ need this: tini signals only OpenBot.
 
 Because the driver draws no cursor, its motion styles do not apply. The renderer plays the driver's
 `adaptive` style itself (`agent-cursor-motion.ts`, a port of the driver's `trajectory.rs`): a Fitts
-min-jerk glide, or a wide swoop for a move over 900 points. The tap delays only a `type_text` that waits for another one, so the
-cursor shows where an action went, from 180 ms to about 1.1 s after the driver acts.
+min-jerk glide with a gentle bow, as "Cursor motion" above says. The tap delays only a `type_text` that waits for another
+one, so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
+cursor uses the same planner.
 
 On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
 itself. The tap starts before the daemon, and the daemon gets the variable only when the tap listens:

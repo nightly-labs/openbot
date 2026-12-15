@@ -136,7 +136,10 @@ export function ComputerUseAgentCursor(props: ComputerUseAgentCursorProps) {
       playing?.animation.cancel();
       playing = null;
       target = to;
-      if (!at) return;
+      if (!at) {
+        if (pressed && !prefersReducedMotion()) land();
+        return;
+      }
       travel({ x: at.x + previous.x - next.x, y: at.y + previous.y - next.y }, to, velocity, pressed);
     },
   );
