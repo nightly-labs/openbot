@@ -63,6 +63,10 @@ export const messages = defineMessages("agent", {
   "agent.screenAsk.cover": "Hide details",
   "agent.screenAsk.shortcut": "Click the keys to set a shortcut that works in any app.",
   "agent.screenAsk.taken": "{shortcut} is unavailable. Try another shortcut.",
+  "agent.screenAsk.inFrontOnly":
+    "On this desktop, {shortcut} works only while OpenBot is in front. To use it in other apps, add a custom shortcut with this command in your keyboard settings.",
+  "agent.screenAsk.copyCommand": "Copy command",
+  "agent.screenAsk.keyboardSettings": "Keyboard settings",
   "agent.screenAsk.takenNotice.title": "{shortcut} does not open OpenBot",
   "agent.screenAsk.takenNotice.description":
     "Another app uses {shortcut}. Choose a different shortcut to ask about the screen.",

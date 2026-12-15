@@ -12,6 +12,7 @@ import {
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
   type QuitGuard,
+  SCREEN_ASK_COMMAND_ARGUMENT,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@openbot/i18n";
@@ -183,6 +184,7 @@ import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
 import { RoutineWake, type RoutineWakeOptions } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
+import { openKeyboardSettings, screenAskSystemShortcut } from "./screen-ask-system-shortcut";
 import { memberAuditName } from "./server-audit-store";
 import { takeServerModeEnvironment } from "./server-mode";
 import { type ServerSafeMode, safeModeMarkerDirectory, startServerSafeMode } from "./server-safe-mode";
@@ -513,7 +515,14 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+function takeArgument(argv: string[], argument: string): boolean {
+  const count = argv.length;
+  argv.splice(0, count, ...argv.filter((value) => value !== argument));
+  return argv.length < count;
+}
+
 let services: ApplicationServices | null = null;
+let screenAskRequestedAtStart = takeArgument(process.argv, SCREEN_ASK_COMMAND_ARGUMENT);
 let activeRemotePrincipalId: string | null = null;
 let centralAuthGeneration = 0;
 let activeAnalyticsPrincipalId: string | null = null;
@@ -1006,6 +1015,10 @@ function registerIpcHandlers({
       screenAsk,
       mainRendererIds: () => agentDock.mainRendererIds,
       dockRendererIds: () => agentDock.dockRendererIds,
+      systemShortcut: () => (screenAsk.inFrontOnly ? screenAskSystemShortcut() : null),
+      openKeyboardSettings: () => {
+        if (screenAsk.inFrontOnly) openKeyboardSettings();
+      },
     }),
     ...agentDockIpcHandlers({
       agentDock,
@@ -1643,6 +1656,10 @@ if (!hasSingleInstanceLock) {
       openStartRecovery.present();
       return;
     }
+    if (argv.includes(SCREEN_ASK_COMMAND_ARGUMENT) && !isQuitting && !systemSessionEnding) {
+      if (!services) screenAskRequestedAtStart = true;
+      else if (services.screenAsk.requestPress()) return;
+    }
     const window = windowHolder.current;
     const hasMainWindow = Boolean(window && !window.isDestroyed());
     const response = secondLaunchResponse({
@@ -1746,6 +1763,7 @@ if (!hasSingleInstanceLock) {
         quitting: () => quitStarted || shutdownStarted,
       });
       services = built;
+      if (screenAskRequestedAtStart) built.screenAsk.requestPress();
       if (built.localServers?.cleanupPending)
         void dialog.showMessageBox({
           type: "warning",

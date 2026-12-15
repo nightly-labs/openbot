@@ -60,6 +60,10 @@ export const messages = {
   "agent.screenAsk.cover": "ปิดบังรายละเอียด",
   "agent.screenAsk.shortcut": "คลิกปุ่มเพื่อกำหนดปุ่มลัดที่ใช้ได้ในทุกแอป",
   "agent.screenAsk.taken": "ใช้ {shortcut} ไม่ได้ ลองใช้ปุ่มลัดอื่น",
+  "agent.screenAsk.inFrontOnly":
+    "บนเดสก์ท็อปนี้ {shortcut} ใช้ได้เฉพาะตอนที่ OpenBot อยู่ด้านหน้า หากต้องการใช้ในแอปอื่น ให้เพิ่มปุ่มลัดที่กำหนดเองด้วยคำสั่งนี้ในการตั้งค่าแป้นพิมพ์",
+  "agent.screenAsk.copyCommand": "คัดลอกคำสั่ง",
+  "agent.screenAsk.keyboardSettings": "แป้นพิมพ์",
   "agent.screenAsk.takenNotice.title": "{shortcut} ไม่เปิด OpenBot",
   "agent.screenAsk.takenNotice.description": "แอปอื่นใช้ {shortcut} อยู่ เลือกปุ่มลัดอื่นเพื่อถามเกี่ยวกับหน้าจอ",
   "agent.screenAsk.takenNotice.action": "เลือกปุ่มลัด",

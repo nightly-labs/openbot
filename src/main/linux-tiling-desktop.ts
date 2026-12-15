@@ -18,7 +18,7 @@ const TILING_DESKTOPS: ReadonlySet<string> = new Set([
   "spectrwm",
 ]);
 
-function currentDesktopNames(environment: NodeJS.ProcessEnv): string[] {
+export function currentDesktopNames(environment: NodeJS.ProcessEnv): string[] {
   return (environment.XDG_CURRENT_DESKTOP ?? "").split(":").map((desktop) => desktop.trim().toLowerCase());
 }
 

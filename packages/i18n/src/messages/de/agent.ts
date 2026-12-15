@@ -67,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Details schwärzen",
   "agent.screenAsk.shortcut": "Klicke auf die Tasten, um einen Kurzbefehl für alle Apps festzulegen.",
   "agent.screenAsk.taken": "{shortcut} ist nicht verfügbar. Wähle einen anderen Kurzbefehl.",
+  "agent.screenAsk.inFrontOnly":
+    "Auf diesem Desktop funktioniert {shortcut} nur, wenn OpenBot im Vordergrund ist. Um es in anderen Apps zu nutzen, füge in den Tastatureinstellungen einen eigenen Kurzbefehl mit diesem Befehl hinzu.",
+  "agent.screenAsk.copyCommand": "Befehl kopieren",
+  "agent.screenAsk.keyboardSettings": "Tastatur",
   "agent.screenAsk.takenNotice.title": "{shortcut} öffnet OpenBot nicht",
   "agent.screenAsk.takenNotice.description":
     "Eine andere App verwendet {shortcut}. Wähle einen anderen Kurzbefehl, um zum Bildschirm zu fragen.",

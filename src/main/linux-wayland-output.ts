@@ -189,7 +189,7 @@ export function aboveAppsScreenSupport(): AboveAppsSupport | undefined {
   return app.isPackaged && process.env.DISPLAY && runsOnWayland() ? "restart" : "unsupported";
 }
 
-function onXWayland(): boolean {
+export function onXWayland(): boolean {
   return usesX11Windows() && Boolean(process.env.WAYLAND_DISPLAY?.trim() || process.env.XDG_SESSION_TYPE === "wayland");
 }
 

@@ -661,6 +661,7 @@ import type {
   ScreenAskShortcut,
   ScreenAskSnapshot,
   ScreenAskStatus,
+  ScreenAskSystemShortcut,
   ScreenAskTarget,
   ScreenAskWorkspace,
 } from "./ipc-screen-ask";
@@ -1103,6 +1104,8 @@ export const IPC_ENDPOINTS = {
   screenAsk: {
     configure: request<ScreenAskWorkspace | null, ScreenAskStatus>()("screen-ask:configure"),
     previewShortcut: request<ScreenAskShortcut | null, ScreenAskStatus>()("screen-ask:preview-shortcut"),
+    systemShortcut: request<undefined, ScreenAskSystemShortcut | null>()("screen-ask:system-shortcut"),
+    openShortcutSettings: request<undefined, void>()("screen-ask:open-shortcut-settings"),
     open: request<ChatWindowTarget, void>()("screen-ask:open"),
     takeSnapshot: request<undefined, ScreenAskSnapshot>()("screen-ask:take-snapshot"),
     ready: request<undefined, void>()("screen-ask:ready"),

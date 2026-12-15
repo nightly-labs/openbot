@@ -1,5 +1,6 @@
 import {
   Button,
+  CopyButton,
   Item,
   ItemActions,
   ItemContent,
@@ -46,8 +47,34 @@ export interface KeyboardShortcutsSettingsProps {
 interface ScreenShortcutSettings {
   enabled: boolean;
   unavailable: ShortcutChord | null;
+  inFrontOnly?: ScreenShortcutInFrontOnly | null | undefined;
   onEnabledChange: (enabled: boolean) => void;
   onRecordingChange?: (recording: boolean) => void;
+}
+
+interface ScreenShortcutInFrontOnly {
+  command: string;
+  onOpenSettings?: (() => void) | undefined;
+}
+
+function ScreenShortcutInFrontOnlyNotice(props: { notice: ScreenShortcutInFrontOnly; shortcut: string }): JSX.Element {
+  const { t } = useText();
+  return (
+    <>
+      <ItemDescription>{t("agent.screenAsk.inFrontOnly", { shortcut: props.shortcut })}</ItemDescription>
+      <span class="keyboard-shortcut-command">
+        <code title={props.notice.command}>{props.notice.command}</code>
+        <CopyButton value={props.notice.command} iconOnly label={t("agent.screenAsk.copyCommand")} />
+        <Show when={props.notice.onOpenSettings}>
+          {(open) => (
+            <Button variant="ghost" size="sm" type="button" onClick={() => open()()}>
+              {t("agent.screenAsk.keyboardSettings")}
+            </Button>
+          )}
+        </Show>
+      </span>
+    </>
+  );
 }
 
 interface ShortcutRowProps {
@@ -258,7 +285,23 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
           when={problem()}
           fallback={
             <Show when={screenControl()}>
-              <ItemDescription>{t("agent.screenAsk.shortcut")}</ItemDescription>
+              {(control) => (
+                <Show
+                  when={control().inFrontOnly}
+                  fallback={<ItemDescription>{t("agent.screenAsk.shortcut")}</ItemDescription>}
+                >
+                  {(notice) => (
+                    <ScreenShortcutInFrontOnlyNotice
+                      notice={notice()}
+                      shortcut={shortcutText(
+                        resolveShortcut("askScreen", props.overrides, props.environment),
+                        props.environment.platform,
+                        t,
+                      )}
+                    />
+                  )}
+                </Show>
+              )}
             </Show>
           }
         >

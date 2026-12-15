@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Скрыть детали",
   "agent.screenAsk.shortcut": "Нажмите на клавиши, чтобы задать сочетание для всех приложений.",
   "agent.screenAsk.taken": "Сочетание {shortcut} недоступно. Попробуйте другое.",
+  "agent.screenAsk.inFrontOnly":
+    "На этом рабочем столе {shortcut} работает, только когда OpenBot на переднем плане. Чтобы использовать его в других приложениях, добавьте своё сочетание клавиш с этой командой в настройках клавиатуры.",
+  "agent.screenAsk.copyCommand": "Копировать команду",
+  "agent.screenAsk.keyboardSettings": "Клавиатура",
   "agent.screenAsk.takenNotice.title": "Сочетание {shortcut} не открывает OpenBot",
   "agent.screenAsk.takenNotice.description":
     "Другое приложение использует {shortcut}. Выберите другое сочетание, чтобы спрашивать об экране.",

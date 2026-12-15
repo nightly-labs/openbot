@@ -1,4 +1,4 @@
-import type { ScreenAskStatus } from "@openbot/contracts/ipc";
+import { type ScreenAskStatus, type ScreenAskSystemShortcut, screenAskShortcutActive } from "@openbot/contracts/ipc";
 import {
   defaultShortcut,
   resolveShortcut,
@@ -36,6 +36,19 @@ const [pending, setPending] = createSignal<ScreenShortcutChange | null>(null);
 const [rejected, setRejected] = createSignal<ShortcutChord | null>(null);
 const [status, setStatus] = createSignal<ScreenAskStatus>("unavailable");
 const [blocked, setBlocked] = createSignal<ShortcutChord | null>(null);
+const [systemShortcut, setSystemShortcut] = createSignal<ScreenAskSystemShortcut | null>(null);
+let systemShortcutRequested = false;
+
+function loadSystemShortcut(): void {
+  if (systemShortcutRequested) return;
+  systemShortcutRequested = true;
+  void screenAskPort()
+    .screenAsk.systemShortcut()
+    .then(setSystemShortcut)
+    .catch(() => {
+      systemShortcutRequested = false;
+    });
+}
 
 export { blocked as blockedScreenShortcut, pending as pendingScreenShortcut, status as screenShortcutStatus };
 
@@ -71,9 +84,10 @@ export function changeScreenShortcut(key: ShortcutChord | null, resetAll = false
 export function configuredScreenShortcut(next: ScreenAskStatus, change: ScreenShortcutChange | null): void {
   if (change !== pending()) return;
   setStatus(next);
+  if (next === "foreground") loadSystemShortcut();
   setBlocked(!change && next === "taken" ? screenAskShortcut() : null);
   if (!change) return;
-  if (next === "on") applyChange(change);
+  if (screenAskShortcutActive(next)) applyChange(change);
   else {
     if (change.resetAll) resetShortcuts("askScreen");
     if (next === "taken") setRejected(requestedKey(change));
@@ -93,15 +107,26 @@ function setShortcutEnabled(value: boolean): void {
 export function screenShortcutSettings() {
   if (!screenAskAvailable()) return;
   const unavailable = enabled() && !recording() && (status() === "taken" || !screenAskShortcut());
+  const system = enabled() && status() === "foreground" ? systemShortcut() : null;
   return {
     enabled: enabled(),
     unavailable: rejected() ?? (unavailable ? resolveShortcut("askScreen", overrides(), shortcutEnvironment()) : null),
+    inFrontOnly: system && {
+      command: system.command,
+      onOpenSettings: system.settings ? openKeyboardSettings : undefined,
+    },
     onEnabledChange: setShortcutEnabled,
     onRecordingChange: (value: boolean) => {
       if (value) setRejected(null);
       setRecording(value);
     },
   };
+}
+
+function openKeyboardSettings(): void {
+  void screenAskPort()
+    .screenAsk.openShortcutSettings()
+    .catch(() => undefined);
 }
 
 export function openScreenAsk(serverId: string, agentId: string): void {

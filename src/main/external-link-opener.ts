@@ -132,7 +132,7 @@ function findChrome(platform: NodeJS.Platform): Effect.Effect<string | null> {
   });
 }
 
-function findLinuxProgram(names: string[]): string | null {
+export function findLinuxProgram(names: string[]): string | null {
   const folders = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
   for (const name of names) {
     for (const folder of folders) {

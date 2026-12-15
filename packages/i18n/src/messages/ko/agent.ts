@@ -64,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "세부 정보 가리기",
   "agent.screenAsk.shortcut": "키를 클릭하여 모든 앱에서 사용할 단축키를 설정하세요.",
   "agent.screenAsk.taken": "{shortcut}을(를) 사용할 수 없습니다. 다른 단축키를 사용해 보세요.",
+  "agent.screenAsk.inFrontOnly":
+    "이 데스크톱에서는 OpenBot이 앞에 있을 때만 {shortcut}이(가) 작동해요. 다른 앱에서 사용하려면 키보드 설정에서 이 명령으로 사용자 지정 단축키를 추가하세요.",
+  "agent.screenAsk.copyCommand": "명령 복사",
+  "agent.screenAsk.keyboardSettings": "키보드 설정",
   "agent.screenAsk.takenNotice.title": "{shortcut}(으)로 OpenBot이 열리지 않습니다",
   "agent.screenAsk.takenNotice.description":
     "다른 앱이 {shortcut}을(를) 사용 중입니다. 화면에 대해 물어볼 다른 단축키를 선택하세요.",

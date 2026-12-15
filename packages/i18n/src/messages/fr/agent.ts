@@ -67,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Masquer des détails",
   "agent.screenAsk.shortcut": "Cliquez sur les touches pour définir un raccourci utilisable dans toutes les apps.",
   "agent.screenAsk.taken": "{shortcut} est indisponible. Essayez un autre raccourci.",
+  "agent.screenAsk.inFrontOnly":
+    "Sur ce bureau, {shortcut} ne fonctionne que lorsque OpenBot est au premier plan. Pour l’utiliser dans d’autres apps, ajoutez un raccourci personnalisé avec cette commande dans les réglages du clavier.",
+  "agent.screenAsk.copyCommand": "Copier la commande",
+  "agent.screenAsk.keyboardSettings": "Clavier",
   "agent.screenAsk.takenNotice.title": "{shortcut} n’ouvre pas OpenBot",
   "agent.screenAsk.takenNotice.description":
     "Une autre app utilise {shortcut}. Choisissez un autre raccourci pour poser une question sur l’écran.",
