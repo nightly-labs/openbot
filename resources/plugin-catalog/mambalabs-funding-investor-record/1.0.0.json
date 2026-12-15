@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-funding-investor-record",
+  "name": "Funding Investor Record",
+  "tagline": "Get a company funding record from SEC Form D, Companies House and press, each labelled",
+  "description": "Get a company funding record from SEC Form D, Companies House and press, each labelled. Funding Investor Record runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-investor-record/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Funding Investor Record on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-funding-investor-record",
+      "name": "Funding Investor Record",
+      "description": "Funding Investor Record over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-investor-record/main/logo.png",
+      "server": {
+        "name": "mambalabs-funding-investor-record",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-funding-investor-record@1.2.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-funding-investor-record",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

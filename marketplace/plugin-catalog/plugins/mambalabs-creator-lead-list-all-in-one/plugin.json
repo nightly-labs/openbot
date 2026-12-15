@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-creator-lead-list-all-in-one",
+  "name": "Influencer Lead List Builder",
+  "tagline": "Discovery, the profile read, and the link check in one run, on one flat row per creator",
+  "description": "Discovery, the profile read, and the link check in one run, on one flat row per creator. Influencer Lead List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-lead-list-all-in-one/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Influencer Lead List Builder on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-creator-lead-list-all-in-one",
+      "name": "Influencer Lead List Builder",
+      "description": "Influencer Lead List Builder over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-lead-list-all-in-one/main/logo.png",
+      "server": {
+        "name": "mambalabs-creator-lead-list-all-in-one",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-creator-lead-list-all-in-one@1.2.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-creator-lead-list-all-in-one",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-healthcare-provider-npi-enricher",
+  "name": "Healthcare Provider Npi Enricher",
+  "tagline": "Turn NPIs or provider names into NPI Registry records with taxonomy and practice address",
+  "description": "Turn NPIs or provider names into NPI Registry records with taxonomy and practice address. Runs. Healthcare Provider Npi Enricher runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-healthcare-provider-npi-enricher/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Healthcare Provider Npi Enricher on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-healthcare-provider-npi-enricher",
+      "name": "Healthcare Provider Npi Enricher",
+      "description": "Healthcare Provider Npi Enricher over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-healthcare-provider-npi-enricher/main/logo.png",
+      "server": {
+        "name": "mambalabs-healthcare-provider-npi-enricher",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-healthcare-provider-npi-enricher@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-healthcare-provider-npi-enricher",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

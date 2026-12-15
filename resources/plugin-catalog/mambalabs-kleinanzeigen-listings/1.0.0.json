@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-kleinanzeigen-listings",
+  "name": "Kleinanzeigen Listings",
+  "tagline": "Kleinanzeigen.de listings by keyword or search URL, with price and location",
+  "description": "Kleinanzeigen.de listings by keyword or search URL, with price and location. Runs. Kleinanzeigen Listings runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-kleinanzeigen-listings/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Kleinanzeigen Listings on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-kleinanzeigen-listings",
+      "name": "Kleinanzeigen Listings",
+      "description": "Kleinanzeigen Listings over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-kleinanzeigen-listings/main/logo.png",
+      "server": {
+        "name": "mambalabs-kleinanzeigen-listings",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-kleinanzeigen-listings@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-kleinanzeigen-listings",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

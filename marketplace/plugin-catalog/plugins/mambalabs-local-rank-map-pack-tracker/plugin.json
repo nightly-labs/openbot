@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-local-rank-map-pack-tracker",
+  "name": "Local Rank Map Pack Tracker",
+  "tagline": "Google organic position, map pack position",
+  "description": "Google organic position, map pack position, and local finder position of a business for each keyword and location, searched from the location itself, with ratings, competitors, and rank change. Local Rank Map Pack Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-local-rank-map-pack-tracker/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Local Rank Map Pack Tracker on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-local-rank-map-pack-tracker",
+      "name": "Local Rank Map Pack Tracker",
+      "description": "Local Rank Map Pack Tracker over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-local-rank-map-pack-tracker/main/logo.png",
+      "server": {
+        "name": "mambalabs-local-rank-map-pack-tracker",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-local-rank-map-pack-tracker@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-local-rank-map-pack-tracker",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

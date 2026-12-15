@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-multi-platform-social-posts-comments",
+  "name": "Multi Platform Social Posts Comments",
+  "tagline": "Public posts and comments from 6 platforms in one row layout",
+  "description": "Public posts and comments from 6 platforms in one row layout. Runs. Multi Platform Social Posts Comments runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-multi-platform-social-posts-comments/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Multi Platform Social Posts Comments on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-multi-platform-social-posts-comments",
+      "name": "Multi Platform Social Posts Comments",
+      "description": "Multi Platform Social Posts Comments over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-multi-platform-social-posts-comments/main/logo.png",
+      "server": {
+        "name": "mambalabs-multi-platform-social-posts-comments",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-multi-platform-social-posts-comments@1.1.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-multi-platform-social-posts-comments",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-private-company-funding-history",
+  "name": "Private Company Funding History",
+  "tagline": "Every SEC Form D and Form C funding round a private US company filed, from EDGAR",
+  "description": "Every SEC Form D and Form C funding round a private US company filed, from EDGAR. Runs. Private Company Funding History runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-private-company-funding-history/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Private Company Funding History on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-private-company-funding-history",
+      "name": "Private Company Funding History",
+      "description": "Private Company Funding History over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-private-company-funding-history/main/logo.png",
+      "server": {
+        "name": "mambalabs-private-company-funding-history",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-private-company-funding-history@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-private-company-funding-history",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

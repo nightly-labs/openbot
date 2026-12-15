@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-moz-domain-authority-checker",
+  "name": "Moz Domain Authority Checker",
+  "tagline": "Bulk Moz DA, PA, and Spam Score on your own Moz API token",
+  "description": "Bulk Moz DA, PA, and Spam Score on your own Moz API token. Runs. Moz Domain Authority Checker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-moz-domain-authority-checker/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Moz Domain Authority Checker on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-moz-domain-authority-checker",
+      "name": "Moz Domain Authority Checker",
+      "description": "Moz Domain Authority Checker over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-moz-domain-authority-checker/main/logo.png",
+      "server": {
+        "name": "mambalabs-moz-domain-authority-checker",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-moz-domain-authority-checker@1.0.4"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-moz-domain-authority-checker",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}
