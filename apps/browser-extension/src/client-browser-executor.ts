@@ -31,6 +31,7 @@ const OTHER_EXTENSION_BLOCKS =
   'Another Chrome extension shows its own part inside this page, so Chrome does not let OpenBot read or use the page. Do not try again now. Tell the person: in Chrome, click the Extensions button (the puzzle piece) next to the address bar, and turn off the other extensions for this site one at a time, or set their site access to "When you click the extension". Password managers and writing helpers often do this. Then reload the page. Try again only after the person says that it is done.';
 const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
+const SHADOW_ROOTS = 500;
 const FRAME_WAIT_MS = 5_000;
 const MAX_FRAMES = 12;
 const FRAME_BUDGET_MS = 30_000;
@@ -942,7 +943,7 @@ async function frameSections(id: number, budget: { start: number; elements: numb
     if (box && (box.width < 1 || box.height < 1)) continue;
     read += 1;
     const name = isWebUrl(frame.url) ? new URL(frame.url).origin : "an embedded document";
-    const input = { ...budget, interactive: INTERACTIVE };
+    const input = { ...budget, interactive: INTERACTIVE, shadowRoots: SHADOW_ROOTS };
     const value =
       budget.elements > 0 && budget.text > 0 ? await inPage(id, pageSnapshot, input, frame).catch(quiet) : null;
     if (!value || !isString(value.elements) || !isString(value.text) || !isNumber(value.count)) {
@@ -969,6 +970,7 @@ async function snapshot(id: number): Promise<ClientBrowserResult> {
     text: SNAPSHOT_TEXT,
     elements: SNAPSHOT_ELEMENTS,
     interactive: INTERACTIVE,
+    shadowRoots: SHADOW_ROOTS,
     start: 0,
   });
   if (
@@ -1078,12 +1080,15 @@ interface Located {
 async function locate(id: number, target: ClientBrowserTarget, focus: boolean): Promise<Located> {
   const frame = frameOf(id, target);
   const gone = `No element matches ${targetWords(target)}. Take a new snapshot.`;
-  const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive: INTERACTIVE }, frame).catch(
-    (error: unknown) => {
-      if (!frame || endsCommand(error)) throw error;
-      return { found: false, reason: gone };
-    },
-  );
+  const value: DynamicRecord = await inPage(
+    id,
+    pageLocate,
+    { target, focus, interactive: INTERACTIVE, shadowRoots: SHADOW_ROOTS },
+    frame,
+  ).catch((error: unknown) => {
+    if (!frame || endsCommand(error)) throw error;
+    return { found: false, reason: gone };
+  });
   if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
   const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
@@ -1297,16 +1302,43 @@ async function pressKey(id: number, key: string): Promise<void> {
 const INTERACTIVE =
   "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=radio], [role=tab], [role=menuitem], [role=option], [role=switch], [role=textbox], [role=combobox], [role=searchbox], [contenteditable=''], [contenteditable=true]";
 
-function pageSnapshot(input: { text: number; elements: number; interactive: string; start: number }) {
+function pageSnapshot(input: {
+  text: number;
+  elements: number;
+  interactive: string;
+  shadowRoots: number;
+  start: number;
+}) {
   const clean = (value: string, max: number) => {
     const text = value.replace(/\s+/g, " ").trim();
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   };
+  const roots: (Document | ShadowRoot)[] = [document];
+  for (const root of roots) {
+    if (roots.length > input.shadowRoots) break;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node && roots.length <= input.shadowRoots; node = walker.nextNode()) {
+      if (node instanceof Element && node.shadowRoot && node.localName !== "openbot-agent-overlay")
+        roots.push(node.shadowRoot);
+    }
+  }
+  const shownText = (parent: Node): string[] =>
+    [...parent.childNodes].flatMap((node) => {
+      if (node instanceof Text) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length > 0 ? [node.data.replace(/\s+/g, " ").trim()] : [];
+      }
+      if (!(node instanceof HTMLElement)) return [];
+      if (node instanceof HTMLSlotElement) return node.assignedNodes().length > 0 ? [] : shownText(node);
+      if (getComputedStyle(node).display === "contents") return shownText(node);
+      return node.checkVisibility() ? [node.innerText] : [];
+    });
   const refs = new Map<string, WeakRef<Element>>();
   globalThis.openbotRefs = refs;
   const lines: string[] = [];
   let count = 0;
-  for (const element of document.querySelectorAll(input.interactive)) {
+  for (const element of roots.flatMap((root) => [...root.querySelectorAll(input.interactive)])) {
     if (count >= input.elements) break;
     if (!(element instanceof HTMLElement)) continue;
     const box = element.getBoundingClientRect();
@@ -1346,7 +1378,11 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
       `[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags.length ? ` (${flags.join(", ")})` : ""}${href}`,
     );
   }
-  const text = (document.body?.innerText ?? "").replace(/\n{3,}/g, "\n\n").trim();
+  const text = [document.body?.innerText ?? "", ...roots.slice(1).flatMap(shownText)]
+    .filter(Boolean)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   return {
     title: document.title,
     url: location.href,
@@ -1672,7 +1708,7 @@ function pageHasText(text: string) {
   return { found: (document.body?.innerText ?? "").toLowerCase().includes(text.toLowerCase()) };
 }
 
-function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string }) {
+function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string; shadowRoots: number }) {
   const { target } = input;
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
@@ -1701,8 +1737,17 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     }
   } else if ("text" in target) {
     const wanted = target.text.replace(/\s+/g, " ").trim().toLowerCase();
+    const roots: (Document | ShadowRoot)[] = [document];
+    for (const root of roots) {
+      if (roots.length > input.shadowRoots) break;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node && roots.length <= input.shadowRoots; node = walker.nextNode()) {
+        if (node instanceof Element && node.shadowRoot && node.localName !== "openbot-agent-overlay")
+          roots.push(node.shadowRoot);
+      }
+    }
     let loose: Element | null = null;
-    for (const candidate of document.querySelectorAll(input.interactive)) {
+    for (const candidate of roots.flatMap((root) => [...root.querySelectorAll(input.interactive)])) {
       if (!visible(candidate)) continue;
       const name = nameOf(candidate).toLowerCase();
       if (name === wanted) {
@@ -1712,8 +1757,10 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
       if (!loose && name.includes(wanted)) loose = candidate;
     }
     element ??= loose;
-    if (!element && document.body) {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (const root of [document.body, ...roots.slice(1)]) {
+      if (element) break;
+      if (!root) continue;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const parent = node.parentElement;
         if (parent && visible(parent) && (node.textContent ?? "").toLowerCase().includes(wanted)) {
