@@ -275,6 +275,28 @@
     margin-inline-end: 0;
   }
 }
+@media (max-height: 880px) {
+  .server-options {
+    padding-block: var(--openbot-space-4);
+    gap: var(--openbot-space-4);
+  }
+  .server-options .so-settings {
+    gap: var(--openbot-space-4);
+  }
+  .server-options .so-places {
+    gap: var(--openbot-space-1-5);
+  }
+  .server-options .so-city {
+    padding-block: var(--openbot-space-0-5);
+  }
+  .server-options .so-specs {
+    padding-block: var(--openbot-space-3);
+  }
+  .server-options .so-settings .so-breakdown,
+  .server-options footer {
+    padding-top: var(--openbot-space-3);
+  }
+}
 @media (max-width: 930px) {
   .server-options .so-split {
     grid-template-columns: 1fr;
