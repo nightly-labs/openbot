@@ -830,6 +830,7 @@ function registerIpcHandlers({
   browserPictureInPicture,
   detachedBrowserWindow,
   localSignIn,
+  humanCheck,
   browserDock,
   browserView,
   updater,
@@ -1051,6 +1052,7 @@ function registerIpcHandlers({
     }),
     ...accountIpcHandlers({
       centralAuth,
+      humanCheck,
       host,
       selectedMobileHost: () =>
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
