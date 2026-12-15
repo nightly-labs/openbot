@@ -115,8 +115,10 @@ export function OpenBotMcpPanel(props: {
     return key ? t(key) : label(action);
   };
   const agentsSummary = (grant: McpManagementState["grants"][number]) => {
-    const total = panel.state?.agents.length ?? 0;
-    if (total > 1 && grant.agentIds.length === total) return t("server.mcp.allAgents", { count: total });
+    const agents = panel.state?.agents ?? [];
+    const granted = new Set(grant.agentIds);
+    if (agents.length > 1 && agents.every((agent) => granted.has(agent.id)))
+      return t("server.mcp.allAgents", { count: agents.length });
     const names = grant.agentIds.map((id) => panel.state?.agents.find((agent) => agent.id === id)?.name ?? id);
     if (names.length <= SUMMARY_AGENT_NAMES) return names.length ? format.list(names) : "";
     const shown = names.slice(0, SUMMARY_AGENT_NAMES - 1);

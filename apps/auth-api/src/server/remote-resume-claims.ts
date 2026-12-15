@@ -8,5 +8,5 @@ export const remoteResumeClaimsSchema = z.object({
   role: z.enum(["host", "owner", "admin", "member", "peer"]),
   authEpoch: z.number().int().nonnegative(),
   sessionExpiresAt: z.number().int().positive(),
-  peerHostId: z.string().min(1).max(256).optional(),
+  peerHostId: z.string().min(1).max(256).exactOptional(),
 });

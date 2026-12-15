@@ -992,6 +992,14 @@ export interface ApplicationServices {
   centralAuthInitialization: Effect.Effect<CentralAuthState, RemoteWorkflowError>;
 }
 
+class LinkSessionEnded extends Error {
+  readonly status = 404;
+
+  constructor() {
+    super(sourceText("error.mcp.linkUnavailable"));
+  }
+}
+
 function emailPostFailure(code: EmailErrorCode): MessagingPostFailure {
   switch (code) {
     case "missing":
@@ -3028,22 +3036,12 @@ export async function createApplicationServices({
     const own = linkHostId();
     return own ? centralAuth.startLinkSession(own, targetHostId, clientPublicKey) : linkUnavailable();
   };
-  const linkSessions = new Map<string, string>();
   const linkTransport = new TeamWebRtcClientTransport({
     bridge: linkBridge,
     listHosts: () => Effect.succeed([]),
-    startSession: (targetHostId, clientPublicKey) =>
-      startLink(targetHostId, clientPublicKey).pipe(
-        Effect.tap((session) => Effect.sync(() => linkSessions.set(session.sessionId, targetHostId))),
-      ),
-    issueTicket: (sessionId, clientPublicKey) => {
-      const target = linkSessions.get(sessionId);
-      if (!target) return linkUnavailable();
-      return startLink(target, clientPublicKey).pipe(
-        Effect.flatMap((session) => (session.ticket ? Effect.succeed(session.ticket) : linkUnavailable())),
-      );
-    },
-    endSession: (sessionId) => Effect.sync(() => void linkSessions.delete(sessionId)),
+    startSession: startLink,
+    issueTicket: () => Effect.fail(new CentralAuthOperationError({ cause: new LinkSessionEnded() })),
+    endSession: () => Effect.void,
     createInvite: linkUnavailable,
     listInvites: linkUnavailable,
     previewInvite: linkUnavailable,
