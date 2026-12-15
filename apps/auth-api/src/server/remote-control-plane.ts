@@ -1036,9 +1036,6 @@ const HOST_COPY_CREDENTIALS_SQL = `SELECT ${HOST_CREDENTIAL_COLUMNS} FROM remote
 
 const HOST_COPY_SESSIONS_SQL = `SELECT ${SESSION_COPY_COLUMNS} WHERE s.session_id IN (SELECT value FROM json_each(?))`;
 
-const HOST_COPY_LISTINGS_SQL = `SELECT h.host_id, ${HOST_LISTING_COLUMNS}
-             FROM remote_hosts h WHERE h.host_id IN (SELECT value FROM json_each(?))`;
-
 const LISTED_HOST_SOURCE = `FROM remote_memberships m
          JOIN remote_hosts h ON h.host_id = m.host_id
          LEFT JOIN custom_server_offers o ON o.host_id = h.host_id
@@ -1105,17 +1102,11 @@ function listedHost(row: ListedHostRow, now: number) {
 interface HostCopyRequest {
   credential: boolean;
   sessions: string[];
-  listing: boolean;
 }
 
 interface HostCopies {
   hosts: Map<string, RemoteHostRow>;
   sessions: Map<string, HostStateCopy<HostStateSession>>;
-  listings: Map<string, HostStateListing>;
-}
-
-interface HostListingRow extends HostStateListing {
-  host_id: string;
 }
 
 type HostCopyRead = D1SessionBookmark | "first-primary";
@@ -1144,7 +1135,6 @@ const PRIMARY_HOST_COPY_READS: HostCopyReads = { account: "first-primary", hosts
 interface HostCopyMisses {
   hosts: string[];
   sessions: string[];
-  listings: string[];
 }
 
 type HostCopySessionRow = Omit<HostStateSession, "auth_live">;
@@ -1152,7 +1142,6 @@ type HostCopySessionRow = Omit<HostStateSession, "auth_live">;
 interface HostCopyRows {
   hosts: RemoteHostRow[];
   sessions: HostStateSession[];
-  listings: HostListingRow[];
   bookmarks: HostCopyBookmarks;
 }
 
@@ -1164,7 +1153,6 @@ interface SessionRows<T> {
 const NO_HOST_COPY_ROWS: HostCopyRows = {
   hosts: [],
   sessions: [],
-  listings: [],
   bookmarks: { account: null, hosts: null },
 };
 
@@ -1306,11 +1294,10 @@ function hostCopyRows(
     [
       sessionRows<RemoteHostRow>(databases.hosts, reads.hosts, HOST_COPY_CREDENTIALS_SQL, idsBind(misses.hosts)),
       sessionRows<HostCopySessionRow>(databases.hosts, reads.hosts, HOST_COPY_SESSIONS_SQL, idsBind(misses.sessions)),
-      hostListingRows(databases, reads, misses.listings),
     ],
     { concurrency: "unbounded" },
   ).pipe(
-    Effect.flatMap(([hosts, sessions, listings]) =>
+    Effect.flatMap(([hosts, sessions]) =>
       sessionRows<AccountSessionOwner>(
         databases.database,
         reads.account,
@@ -1325,43 +1312,9 @@ function hostCopyRows(
               ...session,
               auth_live: signedIn.has(session.session_id) ? 1 : 0,
             })),
-            listings: listings.rows,
-            bookmarks: hostCopyBookmarks(
-              databases,
-              [listings.accountBookmark, owners.bookmark],
-              [hosts.bookmark, sessions.bookmark, listings.hostBookmark],
-            ),
+            bookmarks: hostCopyBookmarks(databases, [owners.bookmark], [hosts.bookmark, sessions.bookmark]),
           };
         }),
-      ),
-    ),
-  );
-}
-
-interface HostListingRows {
-  rows: HostListingRow[];
-  hostBookmark: string | null;
-  accountBookmark: string | null;
-}
-
-function hostListingRows(
-  databases: EntitlementDatabases,
-  reads: HostCopyReads,
-  hostIds: readonly string[],
-): Effect.Effect<HostListingRows, RemoteFailure> {
-  return sessionRows<HostListingSource>(databases.hosts, reads.hosts, HOST_COPY_LISTINGS_SQL, idsBind(hostIds)).pipe(
-    Effect.flatMap((sources) =>
-      sessionRows<ServerPaymentRow>(
-        databases.database,
-        reads.account,
-        SERVER_PAYMENTS_SQL,
-        hostPaymentsBinds(sources.rows),
-      ).pipe(
-        Effect.map((payments) => ({
-          rows: sources.rows.map((source) => ({ host_id: source.host_id, ...hostStateListing(source, payments.rows) })),
-          hostBookmark: sources.bookmark,
-          accountBookmark: payments.bookmark,
-        })),
       ),
     ),
   );
@@ -1370,11 +1323,9 @@ function hostListingRows(
 function unreadHostCopies(misses: HostCopyMisses, rows: HostCopyRows): HostCopyMisses {
   const hosts = new Set(rows.hosts.map((host) => host.host_id));
   const sessions = new Set(rows.sessions.map((session) => session.session_id));
-  const listings = new Set(rows.listings.map((listing) => listing.host_id));
   return {
     hosts: misses.hosts.filter((hostId) => !hosts.has(hostId)),
     sessions: misses.sessions.filter((sessionId) => !sessions.has(sessionId)),
-    listings: misses.listings.filter((hostId) => !listings.has(hostId)),
   };
 }
 
@@ -1382,7 +1333,6 @@ function joinedHostCopyMisses(first: HostCopyMisses, second: HostCopyMisses): Ho
   return {
     hosts: [...first.hosts, ...second.hosts],
     sessions: [...first.sessions, ...second.sessions],
-    listings: [...first.listings, ...second.listings],
   };
 }
 
@@ -1390,7 +1340,6 @@ function joinedHostCopyRows(first: HostCopyRows, second: HostCopyRows): HostCopy
   return {
     hosts: [...first.hosts, ...second.hosts],
     sessions: [...first.sessions, ...second.sessions],
-    listings: [...first.listings, ...second.listings],
     bookmarks: newerHostCopyBookmarks(first.bookmarks, second.bookmarks),
   };
 }
@@ -1407,44 +1356,22 @@ function bookmarkFill(
 }
 
 function hasHostCopyMisses(misses: HostCopyMisses): boolean {
-  return misses.hosts.length + misses.sessions.length + misses.listings.length > 0;
+  return misses.hosts.length + misses.sessions.length > 0;
 }
 
 function hostCopyRequest(hostId: string, request: Partial<HostCopyRequest>): Map<string, HostCopyRequest> {
-  return new Map([
-    [
-      hostId,
-      { credential: request.credential ?? false, sessions: request.sessions ?? [], listing: request.listing ?? false },
-    ],
-  ]);
+  return new Map([[hostId, { credential: request.credential ?? false, sessions: request.sessions ?? [] }]]);
 }
 
 function resumeCopyRequests(claims: readonly RemoteResumeClaims[]): Map<string, HostCopyRequest> {
   const requests = new Map<string, HostCopyRequest>();
   for (const claim of claims) {
-    const request = requests.get(claim.hostId) ?? { credential: false, sessions: [], listing: false };
+    const request = requests.get(claim.hostId) ?? { credential: false, sessions: [] };
     if (claim.role === "host") request.credential = true;
     else if (!request.sessions.includes(claim.sessionId)) request.sessions.push(claim.sessionId);
     requests.set(claim.hostId, request);
   }
   return requests;
-}
-
-function periodEndPassed(rows: readonly { current_period_end: number | null }[], since: number, now: number): boolean {
-  return rows.some(
-    (row) => row.current_period_end !== null && row.current_period_end > since && row.current_period_end <= now,
-  );
-}
-
-function listingCopyFresh(
-  copy: HostStateCopy<HostStateListing> | null | undefined,
-  now: number,
-): copy is HostStateCopy<HostStateListing> {
-  if (!hostCopyFresh(copy, now)) return false;
-  return (
-    !periodEndPassed(jsonRows<OwnerLicenseJsonRow>(copy.value.owner_licenses), copy.checkedAt, now) &&
-    !periodEndPassed(jsonRows<ServerEntitlementJsonRow>(copy.value.server_entitlements), copy.checkedAt, now)
-  );
 }
 
 function sessionCopyOpen(session: HostStateSession, hostId: string, now: number): boolean {
@@ -7157,7 +7084,7 @@ export class RemoteControlPlane {
       yield* hostState.fill(hostId, snapshot.generation, checkedAt, { credential: { value: truth, checkedAt } });
       return { host: truth };
     }
-    const misses: HostCopyMisses = { hosts: [hostId], sessions: [], listings: [] };
+    const misses: HostCopyMisses = { hosts: [hostId], sessions: [] };
     const stored = snapshotReads(dependencies, snapshot);
     const replica = !fresh && stored ? yield* hostCopyRows(dependencies, stored, misses, checkedAt) : NO_HOST_COPY_ROWS;
     const replicaHost = replica.hosts.find((row) => row.host_id === hostId);
@@ -7237,30 +7164,26 @@ export class RemoteControlPlane {
     const snapshots = yield* Effect.forEach(entries, ([hostId, request]) => hostState.read(hostId, request), {
       concurrency: "unbounded",
     });
-    const copies: HostCopies = { hosts: new Map(), sessions: new Map(), listings: new Map() };
-    const replicaMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
-    const primaryMisses: HostCopyMisses = { hosts: [], sessions: [], listings: [] };
+    const copies: HostCopies = { hosts: new Map(), sessions: new Map() };
+    const replicaMisses: HostCopyMisses = { hosts: [], sessions: [] };
+    const primaryMisses: HostCopyMisses = { hosts: [], sessions: [] };
     let replicaReads: JoinedReplicaReads | null = null;
     for (const [index, [hostId, request]] of entries.entries()) {
       const snapshot = snapshots[index];
       const stored = snapshotReads(dependencies, snapshot);
       const misses = stored ? replicaMisses : primaryMisses;
-      const missedBefore = misses.hosts.length + misses.sessions.length + misses.listings.length;
-      const accountMissedBefore = misses.sessions.length + misses.listings.length;
+      const missedBefore = misses.hosts.length + misses.sessions.length;
+      const accountMissedBefore = misses.sessions.length;
       const credential = snapshot?.credential;
       if (request.credential && hostCopyFresh(credential, now)) copies.hosts.set(hostId, credential.value);
       else if (request.credential) misses.hosts.push(hostId);
-      const listing = snapshot?.listing;
-      if (request.listing && listingCopyFresh(listing, now)) copies.listings.set(hostId, listing.value);
-      else if (request.listing) misses.listings.push(hostId);
       for (const sessionId of request.sessions) {
         const copy = snapshot?.sessions[sessionId];
         if (hostCopyFresh(copy, now)) copies.sessions.set(sessionId, copy);
         else misses.sessions.push(sessionId);
       }
-      const missed = misses.hosts.length + misses.sessions.length + misses.listings.length > missedBefore;
-      const accountMissed =
-        !dependencies.hostTruthDatabase || misses.sessions.length + misses.listings.length > accountMissedBefore;
+      const missed = misses.hosts.length + misses.sessions.length > missedBefore;
+      const accountMissed = !dependencies.hostTruthDatabase || misses.sessions.length > accountMissedBefore;
       if (stored && missed) replicaReads = newerReplicaReads(replicaReads, stored, accountMissed);
     }
     const truthHosts = yield* this.#truthHosts([...replicaMisses.hosts, ...primaryMisses.hosts]);
@@ -7281,13 +7204,7 @@ export class RemoteControlPlane {
       : NO_HOST_COPY_ROWS;
     const read = joinedHostCopyRows(replica, primary);
     const hostRows = [...truthHosts.values(), ...read.hosts];
-    const listingRows = read.listings;
     const readHosts = new Map(hostRows.map((host) => [host.host_id, host]));
-    const readListings = new Map<string, HostStateListing>();
-    for (const { host_id, ...listing } of listingRows) {
-      readListings.set(host_id, listing);
-      copies.listings.set(host_id, listing);
-    }
     for (const host of hostRows) copies.hosts.set(host.host_id, host);
     for (const session of read.sessions) copies.sessions.set(session.session_id, { value: session, checkedAt: now });
     yield* Effect.forEach(
@@ -7303,12 +7220,10 @@ export class RemoteControlPlane {
               request.sessions.includes(session.session_id),
           )
           .map((value) => ({ value, checkedAt: now }));
-        const listing = request.listing ? readListings.get(hostId) : undefined;
-        if (!snapshot || (!credential && !listing && sessions.length === 0)) return Effect.void;
+        if (!snapshot || (!credential && sessions.length === 0)) return Effect.void;
         return hostState.fill(hostId, snapshot.generation, now, {
           ...(credential ? { credential: { value: credential, checkedAt: now } } : {}),
           ...(sessions.length > 0 ? { sessions } : {}),
-          ...(listing ? { listing: { value: listing, checkedAt: now } } : {}),
           ...bookmarkFill(dependencies, read.bookmarks, now),
         });
       },
