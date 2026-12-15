@@ -39,6 +39,8 @@ const fakeFetch = async (input: Parameters<typeof fetch>[0], init?: Parameters<t
       { model_id: TIER_MODEL, service_tier: "priority", provider_name: "DeepSeek" },
       { model_id: TIER_MODEL, service_tier: "ultrafast", provider_name: "DeepSeek" },
       { model_id: PLAIN_MODEL, service_tier: null, provider_name: "Fake" },
+      { model_id: null, service_tier: "priority", provider_name: "Fake" },
+      "not an endpoint",
     ],
   });
 };

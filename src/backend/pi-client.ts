@@ -983,7 +983,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       yield* thread.rpc.request({ type: "set_model", ...selection });
     }
     if (this.options.serviceTiers && thread.keyExtension && isRecord(params) && "serviceTier" in params)
-      yield* writePiServiceTier(thread.keyExtension.path, params.serviceTier);
+      yield* writePiServiceTier(thread.keyExtension.path, params.serviceTier).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Pi could not save the speed of the turn.", {
+              provider: this.provider,
+              error: this.#redact(String(failure)),
+            }),
+          ),
+        ),
+      );
     const effort = getString(params, "effort") ?? getString(params, "reasoningEffort");
     if (effort) yield* thread.rpc.request({ type: "set_thinking_level", level: effort === "none" ? "off" : effort });
   });
