@@ -25,9 +25,12 @@ export interface CustomAgentUsageRow {
 export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | undefined) {
   const [state, setState] = createStore<CustomAgentsState>({ agents: [], loaded: false, usage: [] });
   let generation = 0;
+  let started = 0;
+  let applied = 0;
 
-  function apply(agents: CustomAgentSummary[], from: number): void {
-    if (from !== generation) return;
+  function apply(agents: CustomAgentSummary[], from: number, order: number): void {
+    if (from !== generation || order < applied) return;
+    applied = order;
     setState((current) => {
       current.agents = agents;
       current.loaded = true;
@@ -46,7 +49,8 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
     const group = api();
     if (!group) return;
     const from = generation;
-    apply(await group.list(), from);
+    const order = ++started;
+    apply(await group.list(), from, order);
   }
 
   function resetCustomAgents(): void {
@@ -78,8 +82,9 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
     const group = api();
     if (!group) throw new Error(currentText().t("customProvider.saveUnavailable"));
     const from = generation;
+    const order = ++started;
     const result = await group.save(input);
-    apply(result.agents, from);
+    apply(result.agents, from, order);
     return result.restart;
   }
 
@@ -87,8 +92,9 @@ export function createCustomAgentsStore(api: () => CustomAgentsEndpointApi | und
     const group = api();
     if (!group) throw new Error(currentText().t("customProvider.removeUnavailable"));
     const from = generation;
+    const order = ++started;
     const result = await group.delete({ id });
-    apply(result.agents, from);
+    apply(result.agents, from, order);
     return result.restart;
   }
 
