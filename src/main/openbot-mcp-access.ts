@@ -42,7 +42,7 @@ const linkSchema = z.strictObject({
 });
 const linkActions = mcpActions.filter((action) => action !== "delegate");
 
-export const mcpLinkGrantName = (hostId: string) => `link-${digest(hostId).slice(0, 24)}`;
+const mcpLinkGrantName = (hostId: string) => `link-${digest(hostId).slice(0, 24)}`;
 
 function linkServerName(name: string): string {
   const trimmed = name.trim().slice(0, 80);
