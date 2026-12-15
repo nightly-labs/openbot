@@ -342,6 +342,7 @@ function RailMoreMenu(props: {
   pages: readonly RailPage[];
   current: PageRailPage | null;
   pinned: readonly PageRailPinnablePage[];
+  shown: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
 }) {
   const { t } = useText();
@@ -353,7 +354,7 @@ function RailMoreMenu(props: {
     setOpen(next);
   };
   const pinned = (page: PageRailPinnablePage) => props.pinned.includes(page);
-  const currentInMenu = () => props.pages.some((page) => page.id === props.current && !pinned(page.id));
+  const currentInMenu = () => props.pages.some((page) => page.id === props.current && !props.shown.includes(page.id));
   return (
     <DropdownMenu.Root
       placement="right-start"
@@ -486,6 +487,7 @@ function RailLogo(props: { variant: AppLogoVariant; href: string | undefined }) 
 export function PageRail(props: PageRailProps) {
   const { t } = useText();
   const [ringSlots, setRingSlots] = createSignal(START_RING_PLACES);
+  const [pageSlots, setPageSlots] = createSignal(Number.POSITIVE_INFINITY);
   const ringLayout = createMemo(() => usageRingLayout(props.usageRows, ringSlots()));
   let rail: HTMLElement | undefined;
   let pageGroup: HTMLElement | undefined;
@@ -500,12 +502,17 @@ export function PageRail(props: PageRailProps) {
       const slot = button.offsetHeight + Number.parseFloat(getComputedStyle(end).rowGap);
       const rendered = ringLayout().shown.length + (ringLayout().more.length > 0 ? 1 : 0);
       const endWithoutRings = endBox.offsetHeight - rendered * slot;
-      const free =
+      const ringMinimum = rendered > 0 ? slot : 0;
+      const pagesWithoutPinned = pagesBox.offsetHeight - shownPinnedPages().length * slot;
+      const height =
         nav.getBoundingClientRect().bottom -
         Number.parseFloat(getComputedStyle(nav).paddingBlockEnd) -
-        pagesBox.getBoundingClientRect().bottom -
-        endWithoutRings -
+        pagesBox.getBoundingClientRect().top -
         RAIL_MIN_FREE;
+      const pinnedRoom = height - pagesWithoutPinned - endWithoutRings - ringMinimum;
+      const pinnedFit = Math.max(0, Math.min(pinnedPages().length, Math.floor(pinnedRoom / slot)));
+      setPageSlots(pinnedFit === pinnedPages().length ? Number.POSITIVE_INFINITY : pinnedFit);
+      const free = height - pagesWithoutPinned - pinnedFit * slot - endWithoutRings;
       setRingSlots(Math.max(1, Math.floor(free / slot)));
     };
     let frame = 0;
@@ -583,6 +590,8 @@ export function PageRail(props: PageRailProps) {
     }
     return list;
   });
+  const pinnedPages = createMemo(() => pages().filter((page) => props.pinned.includes(page.id)));
+  const shownPinnedPages = createMemo(() => pinnedPages().slice(0, pageSlots()));
   const shown = (item: PageRailHideableItem) => !props.hiddenItems?.includes(item);
   const serverResourcesAlwaysChange = () => {
     const onHiddenChange = props.onHiddenChange;
@@ -615,7 +624,7 @@ export function PageRail(props: PageRailProps) {
           <RailButton label={t("app.rail.agents")} current={props.current === "agents"} onClick={props.onAgents}>
             <RailIcon name="agents" />
           </RailButton>
-          <For each={pages().filter((page) => props.pinned.includes(page.id))} keyed={(page) => page.id}>
+          <For each={shownPinnedPages()} keyed={(page) => page.id}>
             {(page) => (
               <RailButton
                 label={page().label}
@@ -631,7 +640,13 @@ export function PageRail(props: PageRailProps) {
               </RailButton>
             )}
           </For>
-          <RailMoreMenu pages={pages()} current={props.current} pinned={props.pinned} onPinChange={props.onPinChange} />
+          <RailMoreMenu
+            pages={pages()}
+            current={props.current}
+            pinned={props.pinned}
+            shown={shownPinnedPages().map((page) => page.id)}
+            onPinChange={props.onPinChange}
+          />
         </div>
         <div
           class="window-rail-end"
