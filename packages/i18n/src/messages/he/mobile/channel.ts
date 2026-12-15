@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "אין תשובה מהסוכן",
+  "mobile.channel.retry.wait": "להמתין לי",
+  "mobile.channel.retry.backup": "לנסות עד 3 פעמים ואז להשתמש במודל גיבוי",
+  "mobile.channel.retry.lead": "לנסות עד 3 פעמים ואז להעביר למוביל הערוץ",
+  "mobile.channel.retry.now": "לנסות שוב עכשיו",
+  "mobile.channel.retry.pause": "השהיה",
+  "mobile.channel.retry.all": "להמשיך הכול",
+  "mobile.channel.retry.pauseAll": "להשהות את כל הניסיונות",
+  "mobile.channel.retry.settings": "הגדרות ניסיון חוזר",
+  "mobile.channel.retry.cost": "אם עלות התור עולה על 0.25 דולר, לנסות שוב פעם אחת בלבד.",
   "mobile.channel.route.info": "מידע",
   "mobile.channel.route.memories": "זיכרונות",
   "mobile.channel.route.memory": "זיכרון",

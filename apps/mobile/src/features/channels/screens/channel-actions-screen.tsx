@@ -20,7 +20,7 @@ export function ChannelActionsScreen() {
   const members = agents.filter(
     (agent) => agent.serverId === serverId && channel?.members.some((member) => member.agentId === agent.id),
   );
-  const tasks = channelTasksNeedingAction(page?.tasks ?? []).map((task) => ({
+  const tasks = channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks).map((task) => ({
     ...task,
     runAgentIds: channelRunAgentIds(page?.tasks ?? [], task.rootTaskId),
   }));
