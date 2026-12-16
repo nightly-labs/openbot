@@ -54,6 +54,7 @@ interface TimedStepInputs {
   readonly items: readonly string[];
   readonly itemIds: readonly (string | undefined)[];
   readonly itemCreatedAt: readonly (string | undefined)[];
+  readonly itemStreaming: readonly (boolean | undefined)[];
   readonly answerTexts: readonly string[];
   readonly answerAt: string | undefined;
   readonly lines: unknown;
@@ -72,6 +73,7 @@ function sameTimedStepInputs(left: TimedStepInputs, right: TimedStepInputs): boo
     sameList(left.items, right.items) &&
     sameList(left.itemIds, right.itemIds) &&
     sameList(left.itemCreatedAt, right.itemCreatedAt) &&
+    sameList(left.itemStreaming, right.itemStreaming) &&
     sameList(left.answerTexts, right.answerTexts)
   );
 }
@@ -280,6 +282,7 @@ export function createTurnSteps(deps: {
       items: [...items],
       itemIds: items.map((_, index) => thoughts?.itemIds?.[index]),
       itemCreatedAt: items.map((_, index) => thoughts?.itemCreatedAt?.[index]),
+      itemStreaming: items.map((_, index) => thoughts?.itemStreaming?.[index]),
       answerTexts: [...(answer?.texts ?? [])],
       answerAt: answer?.at,
       lines: deps.lines()?.[turnId],
